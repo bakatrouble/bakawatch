@@ -15,6 +15,7 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_schema::shared::PlaybackMode;
 use yt_dlp::model::caption::{Extension, Subtitle};
+use yt_dlp::model::chapter::Chapter;
 
 struct FakeDns;
 
@@ -36,6 +37,7 @@ struct FakeExtractor {
     language: Option<String>,
     author: Option<String>,
     extractor: String,
+    chapters: Vec<Chapter>,
 }
 
 impl FakeExtractor {
@@ -57,6 +59,7 @@ impl FakeExtractor {
                 language: None,
                 author: None,
                 extractor: "fake".to_owned(),
+                chapters: Vec::new(),
             },
             called,
             seen_args,
@@ -90,6 +93,7 @@ impl Extractor for FakeExtractor {
             subtitles: self.subtitles.clone(),
             language: self.language.clone(),
             extractor: self.extractor.clone(),
+            chapters: self.chapters.clone(),
         })
     }
 }
@@ -150,6 +154,7 @@ fn input<'a, E: Extractor, T: ProbeTransport>(
 
 mod args_tests;
 mod audio_lang_tests;
+mod chapter_tests;
 mod direct_link_tests;
 mod ladder_tests;
 mod paired_tests;

@@ -1,7 +1,5 @@
 // Local media fixture host for the web e2e suite. Started by Playwright's
 // `webServer` (see playwright.config.ts), so it lives as long as the run.
-// The fake Jellyfin host (items, HLS, WebVTT) is mounted from
-// jellyfin-fixture.js under /jellyfin/.
 //
 // Serves generated WebM clips with Range support under two prefixes:
 //   /cors/...     Access-Control-Allow-Origin: *
@@ -17,16 +15,18 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
 import { handleJellyfin, prepareJellyfinHls } from './jellyfin-fixture.js';
 
 const PORT = Number(process.env.E2E_FIXTURE_PORT ?? 4410);
 const HOST = '127.0.0.1';
 const MEDIA_DIR = join(tmpdir(), 'bakawatch-e2e-media');
 const CLIPS = {
-    'short.webm': { seconds: 3, file: 'short.webm' },
-    'long.webm': { seconds: 15, file: 'long.webm' },
+    'short.webm': { seconds: 3, file: 'short.webm', size: '320x180' },
+    'long.webm': { seconds: 15, file: 'long.webm', size: '320x180' },
+    // 21:9 in a 16:9 stage: the letterbox ambient glow test.
+    'wide.webm': { seconds: 15, file: 'wide.webm', size: '840x360' },
 };
-
 // Extensionless alias -> CLIPS key. The yt-dlp generic-extractor fixtures
 // have no media extension; each e2e test keeps its own alias so the per-path
 // status overrides never collide in a parallel run.
@@ -52,7 +52,7 @@ function generate() {
                 '-f',
                 'lavfi',
                 '-i',
-                `testsrc=size=320x180:rate=25:duration=${clip.seconds}`,
+                `testsrc=size=${clip.size}:rate=25:duration=${clip.seconds}`,
                 '-f',
                 'lavfi',
                 '-i',

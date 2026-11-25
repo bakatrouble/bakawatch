@@ -17,6 +17,8 @@ export const MEDIA = {
     short: `${FIXTURE_URL}/cors/short.webm`,
     /** ~15 s clip; long enough for the +10 s seek. */
     long: `${FIXTURE_URL}/cors/long.webm`,
+    /** ~15 s 21:9 clip: letterbox bars in the room's 16:9 stage. */
+    wide: `${FIXTURE_URL}/cors/wide.webm`,
     /** Same clip without CORS headers (relay-plan fixture). */
     shortNoCors: `${FIXTURE_URL}/no-cors/short.webm`,
     /**

@@ -6,7 +6,7 @@ use std::future::Future;
 
 use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_schema::room::{Role, RoomState};
+use bakawatch_schema::room::{Role, RoomState, SponsorBlockPatch};
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::RenameOutcome;
 use bakawatch_store::Store;
@@ -16,6 +16,7 @@ use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
 use crate::room::lifecycle::delete::{check_owner, is_site_admin};
 
+pub mod sponsor;
 pub mod validate;
 
 #[cfg(test)]
@@ -38,6 +39,8 @@ pub struct SettingsPatch {
     pub display_name: Option<Option<String>>,
     /// Requested new slug (renames the room).
     pub slug: Option<String>,
+    /// SponsorBlock on/off and per-category modes (owner only).
+    pub sponsor_block: Option<SponsorBlockPatch>,
 }
 
 /// Why a settings change was refused or failed.

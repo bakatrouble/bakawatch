@@ -5,11 +5,12 @@
 //! `room:control` / `presence:batch` envelopes from these structs directly;
 //! `ServerMessage` (in `bakawatch-ws`) wraps them for the wire.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
 
 use crate::room::PresenceFields;
+use crate::room::SponsorMode;
 use crate::room::{ActionLogSnapshotEntry, action_log_newest_first};
 use crate::room::{Participant, Playback, PlaylistItem, Role, RoomState, youtube_iframe_effective};
 use crate::room::{RoomSecurityPublic, public_projection};
@@ -91,12 +92,37 @@ pub struct RoomSnapshotPayload {
     pub youtube_iframe: bool,
     /// Per-room override, null when unset.
     pub youtube_iframe_override: Option<bool>,
+    /// SponsorBlock settings with every known category filled in (defaults
+    /// included): `enabled` plus the mode of each category.
+    pub sponsor_block: SponsorBlockView,
     /// Custom-slug rooms are permanent; random-slug rooms are swept.
     pub permanent: bool,
     /// Server clock (ms) of the room's last update.
     pub updated_at: i64,
     /// Room generation.
     pub generation: u64,
+}
+
+/// SponsorBlock settings as the snapshot carries them: `enabled` and the
+/// effective mode of every known category.
+/// @openapi
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SponsorBlockView {
+    /// Whether SponsorBlock applies to the room.
+    pub enabled: bool,
+    /// Effective mode per category id.
+    pub categories: BTreeMap<String, SponsorMode>,
+}
+
+/// The snapshot view of the room's SponsorBlock settings (defaults applied).
+#[must_use]
+pub fn sponsor_block_view(state: &RoomState) -> SponsorBlockView {
+    let settings = state.sponsor_block.clone().unwrap_or_default();
+    SponsorBlockView {
+        enabled: settings.enabled,
+        categories: settings.effective(),
+    }
 }
 
 /// Build the [`RoomSnapshotPayload`] projection for `state`.
@@ -116,6 +142,7 @@ pub fn snapshot_payload(
         room_security: public_projection(state),
         youtube_iframe: youtube_iframe_effective(state, youtube_iframe_default),
         youtube_iframe_override: state.youtube_iframe,
+        sponsor_block: sponsor_block_view(state),
         permanent,
         updated_at: state.updated_at,
         generation: state.generation,

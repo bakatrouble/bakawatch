@@ -97,7 +97,7 @@ pub(crate) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, action: &str, 
 }
 
 /// Find an item by id.
-fn find<'a>(
+pub(crate) fn find<'a>(
     state: &'a mut RoomState,
     item_id: &str,
 ) -> Result<&'a mut PlaylistItem, PlaylistCmdError> {
@@ -128,6 +128,8 @@ pub fn add_resolving(
         .map_err(|e| PlaylistCmdError::Ssrf(e.to_string()))?;
     let id = format!("item-{}", state.structural_revision);
     state.playlist.push(PlaylistItem {
+        chapters: Vec::new(),
+        sponsor_segments: Vec::new(),
         id: id.clone(),
         name: name
             .filter(|n| !n.trim().is_empty())
@@ -183,6 +185,8 @@ pub fn apply_resolved(
     );
     item.extra
         .insert("isLive".to_owned(), json!(resolved.is_live));
+    item.chapters.clone_from(&resolved.chapters);
+    item.sponsor_segments.clone_from(&resolved.sponsor_segments);
     // A resolved thumbnail (Jellyfin `Images/Primary`, already minted) is
     // served as `thumbnailUrl`; without one, a stale value is dropped so the
     // generated-thumbnail job can run again.
@@ -241,6 +245,9 @@ pub fn apply_resolve_error(
 pub(super) fn reset_timeline(state: &mut RoomState, now_ms: i64) {
     state.playback.timeline_anchor_ms = 0;
     state.playback.server_now_ms = state.playback.server_now_ms.saturating_add(1).max(now_ms);
+    // SponsorBlock skip state (pending skip, cancellations, undo target)
+    // describes the item that was playing; the new head starts clean.
+    state.playback.sponsor = None;
 }
 
 /// Move the item at `from` to `to`, tracking the current item by id. The
@@ -326,87 +333,5 @@ pub fn retry_reset(
     item.extra.remove("ingestError");
     item.extra.remove("error");
     touch(state, ctx, "playlist.retry", json!({"itemId": item_id}));
-    Ok(())
-}
-
-// Player write-back: record a playback error message for an item.
-//
-/// @channel /api/ws
-/// Report an item error.
-/// Marks the item failed so it can be retried or skipped.
-/// @tag playlist
-/// @send PlaylistItemError: $PlaylistItemErrorMessage
-/// @openapi message PlaylistItemError
-/// name: playlist:item:error
-pub fn item_error(
-    state: &mut RoomState,
-    item_id: &str,
-    message: &str,
-    ctx: &PlaylistCtx<'_>,
-) -> Result<(), PlaylistCmdError> {
-    find(state, item_id)?
-        .extra
-        .insert("error".to_owned(), json!(message));
-    touch(
-        state,
-        ctx,
-        "playlist.item_error",
-        json!({"itemId": item_id, "error": message}),
-    );
-    Ok(())
-}
-
-// Player write-back: record duration seconds for an item.
-//
-/// @channel /api/ws
-/// Stamp an item's duration.
-/// Known durations keep seeks and the progress bar exact.
-/// @tag playlist
-/// @send PlaylistItemDuration: $PlaylistItemDurationMessage
-/// @openapi message PlaylistItemDuration
-/// name: playlist:item:duration
-pub fn item_duration(
-    state: &mut RoomState,
-    item_id: &str,
-    secs: f64,
-    ctx: &PlaylistCtx<'_>,
-) -> Result<(), PlaylistCmdError> {
-    if !secs.is_finite() || secs < 0.0 {
-        return Err(PlaylistCmdError::BadPayload);
-    }
-    find(state, item_id)?
-        .extra
-        .insert("durationSeconds".to_owned(), json!(secs));
-    touch(
-        state,
-        ctx,
-        "playlist.item_duration",
-        json!({"itemId": item_id, "durationSeconds": secs}),
-    );
-    Ok(())
-}
-
-// Player write-back: set an item's title.
-//
-/// @channel /api/ws
-/// Stamp an item's title.
-/// Display names from the player override the probed fallback.
-/// @tag playlist
-/// @send PlaylistItemTitle: $PlaylistItemTitleMessage
-/// @openapi message PlaylistItemTitle
-/// name: playlist:item:title
-pub fn item_title(
-    state: &mut RoomState,
-    item_id: &str,
-    title: &str,
-    ctx: &PlaylistCtx<'_>,
-) -> Result<(), PlaylistCmdError> {
-    title.clone_into(&mut find(state, item_id)?.name);
-    touch(
-        state,
-        ctx,
-        "playlist.item_title",
-        json!({"itemId": item_id, "title": title}),
-    );
     Ok(())
 }

@@ -7,6 +7,7 @@ import {
     joinRoom,
     loginViaUi,
     openAccountDialog,
+    openDeleteRoomDialog,
     registerViaApi,
     uniqueTag,
 } from './support/helpers';
@@ -67,8 +68,7 @@ test('account deletion is refused while the account still owns rooms', async ({ 
     await dialog.getByRole('button', { name: 'Close' }).click();
     // /account is an entry point only: return to the room to delete it.
     await page.goto(`/room/${slug}`);
-    await page.getByRole('button', { name: 'Delete room' }).click();
-    const deleteRoom = page.getByRole('dialog', { name: /Delete room/ });
+    const deleteRoom = await openDeleteRoomDialog(page);
     await deleteRoom.getByRole('textbox', { name: 'confirm slug' }).fill(slug);
     await deleteRoom.getByRole('button', { name: 'Delete room' }).click();
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });

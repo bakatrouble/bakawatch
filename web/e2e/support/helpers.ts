@@ -38,6 +38,9 @@ export async function registerViaApi(
 /** localStorage key of the device's mobile room layout (src/stores/device-prefs.ts). */
 export const MOBILE_LAYOUT_KEY = 'bakawatch.mobileRoomLayout';
 
+/** localStorage key of the device's ambient light setting (the same store). */
+export const AMBIENT_LIGHT_KEY = 'bakawatch.ambientLight';
+
 /**
  * Choose the mobile room layout for every page of this context. The init
  * script writes the key only when it is absent, so a reload keeps the value
@@ -160,7 +163,23 @@ export async function expectViewerCount(page: Page, count: number): Promise<void
 /** A `<video>` element inside the room player, or null when not mounted yet. */
 export function mediaState(page: Page) {
     return page.evaluate(() => {
-        const video = document.querySelector('video');
+        // The HLS path renders the element inside the hlsjs-video shadow root.
+        const findVideo = (root: Document | ShadowRoot | Element): HTMLVideoElement | null => {
+            const direct = root.querySelector('video');
+            if (direct) {
+                return direct;
+            }
+            for (const element of root.querySelectorAll('*')) {
+                if (element.shadowRoot) {
+                    const found = findVideo(element.shadowRoot);
+                    if (found) {
+                        return found;
+                    }
+                }
+            }
+            return null;
+        };
+        const video = findVideo(document);
         if (!video) {
             return null;
         }
@@ -227,10 +246,22 @@ export async function openAccountDialog(page: Page) {
     return dialog;
 }
 
-/** The room settings dialog, opened from the sidebar's Settings button. */
+/** The room settings dialog, opened from the sidebar's Room settings icon. */
 export async function openRoomSettings(page: Page) {
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Room settings', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Room settings' });
+    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
+    return dialog;
+}
+
+/**
+ * Delete room, from the Danger zone of the room settings dialog. Returns the
+ * slug confirmation dialog that the delete opens.
+ */
+export async function openDeleteRoomDialog(page: Page) {
+    const settings = await openRoomSettings(page);
+    await settings.getByRole('button', { name: 'Delete room', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: /Delete room/ });
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
     return dialog;
 }

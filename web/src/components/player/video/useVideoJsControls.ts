@@ -5,6 +5,8 @@
 // component stay the single owner. Autoplay refusals are retried muted; only
 // a refusal that survives the muted retry reports through
 // `notifyAutoplayBlocked`, so the room can show a click-to-play prompt.
+import { markAutomaticMute } from '../../../player/automatic-mute';
+
 export interface PlayableMedia extends HTMLElement {
     play(): Promise<void>;
     pause(): void;
@@ -36,6 +38,9 @@ export function useVideoJsControls(
                     }
                     // Muted autoplay is allowed by browsers; a refusal that
                     // survives the muted retry leaves the element paused.
+                    if (!media.muted) {
+                        markAutomaticMute(media);
+                    }
                     media.muted = true;
                     try {
                         const retry = media.play();

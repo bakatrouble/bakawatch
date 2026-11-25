@@ -26,6 +26,7 @@ useLocalShare controller prop.
     import { describePlaylistRow } from '../../composables/playlistMessages';
     import type { LocalShareController } from '../../composables/useLocalShare';
     import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist';
+    import { originalMediaLink } from '../../utils/mediaLink';
     import './PlaylistPanel.css';
     import PlaylistImportInline from './PlaylistImportInline.vue';
 
@@ -259,7 +260,17 @@ useLocalShare controller prop.
                         <span v-if="item.isLive" class="playlist-live-badge"> live </span>
                     </div>
                     <div v-if="displayUrl(item) !== ''" class="playlist-row-url">
-                        <span class="playlist-row-url-text" :title="displayUrl(item)">
+                        <a
+                            v-if="originalMediaLink(item.sourceUrl) !== null"
+                            class="playlist-row-url-text playlist-row-url-link"
+                            :href="originalMediaLink(item.sourceUrl) ?? undefined"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            :title="displayUrl(item)"
+                        >
+                            {{ shortUrl(item) }}
+                        </a>
+                        <span v-else class="playlist-row-url-text" :title="displayUrl(item)">
                             {{ shortUrl(item) }}
                         </span>
                         <button

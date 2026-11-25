@@ -198,3 +198,60 @@ fn a_bad_value_names_the_layer_and_the_key() {
     assert!(text.contains("STORE__VALKEY_OP_TIMEOUT_MS"), "{text}");
     assert!(text.contains("store.valkey_op_timeout_ms"), "{text}");
 }
+
+#[test]
+fn sponsorblock_base_url_comes_from_toml_and_the_env() {
+    let dir = tempfile::tempdir().unwrap();
+    let toml = dir.path().join("bakawatch.toml");
+    write(
+        &toml,
+        "[store]\nvalkey_url = \"redis://from-toml\"\n\
+         [media]\nsponsorblock_base_url = \"https://sb.toml.example\"\n",
+    );
+    let cfg = serve_all(
+        &[],
+        &[],
+        &FileLayers {
+            config: Some(toml.clone()),
+            env_file: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        cfg.media.sponsorblock_base_url.as_deref(),
+        Some("https://sb.toml.example")
+    );
+    let cfg = serve_all(
+        &[],
+        &[("MEDIA__SPONSORBLOCK_BASE_URL", "https://sb.env.example")],
+        &FileLayers {
+            config: Some(toml),
+            env_file: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        cfg.media.sponsorblock_base_url.as_deref(),
+        Some("https://sb.env.example"),
+        "the environment sits above the TOML file"
+    );
+    let cfg = serve_env(&[], &[("STORE__VALKEY_URL", VALKEY_URL)]).unwrap();
+    assert_eq!(
+        cfg.media.sponsorblock_base_url.as_deref(),
+        Some("https://sponsor.ajay.app"),
+        "the public API is the default"
+    );
+    let cfg = serve_env(
+        &[],
+        &[
+            ("STORE__VALKEY_URL", VALKEY_URL),
+            ("MEDIA__SPONSORBLOCK_BASE_URL", ""),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        cfg.media.sponsorblock_base_url.as_deref(),
+        Some(""),
+        "an empty value turns the fetch off (the engine drops empty bases)"
+    );
+}

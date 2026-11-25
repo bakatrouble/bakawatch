@@ -36,9 +36,9 @@ async function ownName(page: Page): Promise<string> {
     return (name ?? '').trim();
 }
 
-/** The buffering-wait notice on a page, when it is showing. */
+/** The buffering-wait description inside its toast, when it is showing. */
 function waitNotice(page: Page) {
-    return page.getByRole('status').filter({ hasText: 'Waiting for' });
+    return page.getByText(/^Waiting for /);
 }
 
 test('a stalled owner holds the room, and Play anyway resumes it', async ({ page, browser }) => {
@@ -65,8 +65,12 @@ test('a stalled owner holds the room, and Play anyway resumes it', async ({ page
             })
             .toBe(true);
 
-        // Only the owner gets the release; it resumes and stops waiting.
+        // Only the owner gets the release; it resumes and stops waiting. The
+        // toast sits outside the player, so the stage itself never shows it.
         await expect(waitNotice(viewerPage)).toHaveCount(1);
+        await expect(
+            viewerPage.locator('.room-player-box').filter({ hasText: 'Waiting for' }),
+        ).toHaveCount(0);
         await page.getByRole('button', { name: 'Play anyway' }).click();
         await expect(waitNotice(viewerPage)).toHaveCount(0, { timeout: TIMEOUTS.playback });
         await expect(page.getByRole('button', { name: 'Play anyway' })).toHaveCount(0);

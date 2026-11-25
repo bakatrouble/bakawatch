@@ -36,6 +36,8 @@ async fn abr_publish_restamps_parent_playable_to_hls() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let mut room = create_room_state(ROOM, OWNER, OwnerKind::User, 1_700_000_000_000);
     room.playlist.push(PlaylistItem {
+        sponsor_segments: Vec::new(),
+        chapters: Vec::new(),
         id: "item-0".to_owned(),
         name: "clip.mp4".to_owned(),
         source_kind: "local_file".to_owned(),

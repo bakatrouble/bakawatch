@@ -16,7 +16,8 @@ use crate::config::WsConfig;
 use crate::dispatch::router::error_event;
 use crate::dispatch::snapshot::build_snapshot_value;
 use crate::playlist::advance::{ADVANCE_MESSAGE_TYPE, AdvanceOutcome, advance};
-use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, item_duration, item_error, item_title};
+use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
+use crate::playlist::player_writeback::{item_duration, item_error, item_title};
 use crate::resolve::duration::{DurationJob, duration_job_for};
 use crate::resolve::thumbnail::{ThumbnailJob, thumbnail_job_for};
 use crate::room::store::RoomStateUpdateError;
@@ -25,6 +26,7 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakawatch_media::resolve::{ResolveInput, resolve_media_source};
+use bakawatch_media::sponsorblock::enrich_resolved;
 use bakawatch_media::ytdlp::YtDlp;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaylistCommand;
@@ -94,7 +96,7 @@ pub fn apply_sync_op(
                     // resolve once, like add/retry. Local files carry no
                     // source URL (the provider publishes
                     // `local-media:ready`), so they stay Done.
-                    if item.ingest_status == "resolving" && !item.source_url.trim().is_empty() {
+                    if item.is_lazy_remote() {
                         Ok(SyncOutcome::Resolve {
                             item_id: item.id.clone(),
                             url: item.source_url.clone(),
@@ -146,7 +148,7 @@ pub async fn run_resolver(
     );
     match Box::pin(YtDlp::build(&serve.ytdlp)).await {
         Ok(extractor) => {
-            resolve_media_source(ResolveInput {
+            let mut resolved = resolve_media_source(ResolveInput {
                 url,
                 name,
                 allow,
@@ -155,7 +157,9 @@ pub async fn run_resolver(
                 cors: &cors,
                 jellyfin: &serve.jellyfin,
             })
-            .await
+            .await?;
+            enrich_resolved(&mut resolved, url, serve.sponsorblock_base_url.as_deref()).await;
+            Ok(resolved)
         }
         Err(e) => Err(ResolveFailure::MetadataFailed(format!(
             "resolver unavailable: {e}"

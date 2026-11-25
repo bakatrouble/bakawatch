@@ -14,11 +14,13 @@ player store. */
         captionLabelForSelection,
         DEFAULT_CAPTION_SELECTION,
     } from '../../../player/caption-selection';
+    import type { ChapterMark } from '../../../player/chapters';
     import type { CaptionChoice, StreamChoice } from '../../../player/media-choices';
+    import type { SponsorMark } from '../../../player/sponsorblock';
     import { heightForStreamId } from '../../../player/videojs-choices';
     import CustomVideoSkin from '../skin/VideoSkin.vue';
     import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls';
-    import { isHlsMime, sourceForLoaded } from './video-source';
+    import { type HlsJsMedia, useVideoSource } from './useVideoSource';
 
     export interface VideoJsPlayerApi {
         play: () => void;
@@ -45,8 +47,14 @@ player store. */
             // MIME type for extensionless sources (local-file range route);
             // null leaves source selection exactly as before.
             mimeType?: string | null;
+            // Chapters of the item for the seekbar (SYNC-260); empty for none.
+            chapters?: ChapterMark[];
+            // SponsorBlock segments the room shows on the seekbar (SYNC-259).
+            sponsorMarks?: SponsorMark[];
         }>(),
         {
+            chapters: () => [],
+            sponsorMarks: () => [],
             streams: () => [],
             captions: () => [],
             streamId: null,
@@ -75,10 +83,6 @@ player store. */
 
     // The v10 player element owns the store; the media element (a native
     // video element or hlsjs-video, which forwards the same media API) plays.
-    interface HlsJsMedia extends PlayableMedia {
-        source: { src: string; type?: string } | null;
-    }
-
     type PlayerElement = HTMLElement & { readonly store: VideoPlayerStore };
 
     const playerRef = ref<PlayerElement | null>(null);
@@ -216,47 +220,15 @@ player store. */
         syncCaptions();
     }
 
-    // The resolved playback engine: the useHls prop (extension-based URLs)
-    // plus extensionless proxy URLs whose probed Content-Type is an HLS
-    // manifest. The useHls prop now carries the probe's decision.
-    const isHlsMedia = ref(props.useHls);
-
-    // Latest request wins: a slow HEAD for an old source never overwrites a newer one.
-    let sourceSeq = 0;
-    function applySource(src: string): void {
-        if (src === '') {
-            return;
-        }
-        const seq = ++sourceSeq;
-        void sourceForLoaded(src, props.useHls, props.mimeType).then(async (source) => {
-            if (seq !== sourceSeq) {
-                return;
-            }
-            // An HLS manifest behind an extensionless proxy URL needs the hlsjs
-            // engine, which native playback cannot handle.
-            const hls = props.useHls || isHlsMime(source.type);
-            if (hls !== isHlsMedia.value) {
-                isHlsMedia.value = hls;
-                await nextTick();
-                if (seq !== sourceSeq) {
-                    return;
-                }
-            }
-            const media = mediaRef.value;
-            if (!media) {
-                return;
-            }
-            try {
-                if (isHlsMedia.value) {
-                    (media as HlsJsMedia).source = { src: source.src, type: source.type };
-                } else {
-                    (media as HTMLVideoElement).src = source.src;
-                }
-            } catch {
-                // Media mid-rebuild; the next snapshot retries.
-            }
-        });
-    }
+    // Source loading (engine flip, CORS mode and its fallback) lives in
+    // useVideoSource; the skin's store updates stay here.
+    const { isHlsMedia, crossOrigin, applySource, onMediaError, cancel } = useVideoSource({
+        src: () => props.src,
+        useHls: () => props.useHls,
+        mimeType: () => props.mimeType,
+        media: () => mediaRef.value,
+        onError: () => emit('error'),
+    });
 
     function onLoadedMetadata(): void {
         // A remounted media element (engine flip) resets to the default rate.
@@ -293,23 +265,23 @@ player store. */
                 unsubscribe = null;
             }
         }
-        applySource(props.src);
+        applySource();
     });
 
     watch(mediaRef, (media) => {
         if (media) {
-            applySource(props.src);
+            applySource();
         }
     });
 
     watch(
         () => props.src,
-        (next) => applySource(next),
+        () => applySource(),
     );
 
     watch(
         () => props.useHls,
-        () => applySource(props.src),
+        () => applySource(),
     );
 
     watch(
@@ -325,7 +297,7 @@ player store. */
 
     onBeforeUnmount(() => {
         ready = false;
-        sourceSeq += 1;
+        cancel();
         if (unsubscribe) {
             try {
                 unsubscribe();
@@ -351,12 +323,17 @@ player store. */
 <template>
     <div class="size-full bg-black">
         <video-player ref="playerRef" class="block size-full">
-            <custom-video-skin class="block size-full">
+            <custom-video-skin
+                class="block size-full"
+                :chapters="props.chapters"
+                :sponsor-marks="props.sponsorMarks"
+            >
                 <component
                     :is="isHlsMedia ? 'hlsjs-video' : 'video'"
                     ref="mediaRef"
                     playsinline
                     preload="auto"
+                    :crossorigin="crossOrigin ? 'anonymous' : undefined"
                     class="block size-full object-contain"
                     @loadedmetadata="onLoadedMetadata"
                     @play="$emit('play')"
@@ -370,7 +347,7 @@ player store. */
                     @loadstart="$emit('loadstart')"
                     @timeupdate="$emit('timeupdate')"
                     @ended="$emit('ended')"
-                    @error="$emit('error')"
+                    @error="onMediaError"
                 >
                     <track
                         v-for="track in playableCaptions"

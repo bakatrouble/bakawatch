@@ -11,6 +11,8 @@ use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 
 fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
     PlaylistItem {
+        sponsor_segments: Vec::new(),
+        chapters: Vec::new(),
         id: id.to_owned(),
         name: "clip".to_owned(),
         source_kind: "remote_url".to_owned(),

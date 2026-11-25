@@ -261,7 +261,9 @@ the episodes through `GET /Shows/{seriesId}/Episodes` (with `SeasonId` for a
 season), in season then episode order. A series lists its specials (season 0)
 last; a season link lists its season as is. Each entry is titled
 `SxxEyy – Name`, carries its runtime, and links to the episode's key-free item
-page, so an import adds plain items that resolve when they play. Episodes the
+page, so an import adds plain items that resolve lazily. The new queue head
+resolves right after the import (it is the item that plays next); the entries
+behind it resolve when the queue advances onto them. Episodes the
 server lists as virtual (missing from disk) stay in the preview, unavailable.
 The preview cap (`playlist_import_max_items`) applies, and the result carries
 `truncated` and `totalCount`. A Movie or Episode link given to the preview
@@ -282,6 +284,32 @@ Tracks (SYNC-246), read from the chosen media source's streams:
   conversion. Image streams (PGS, VobSub, DVB) are not burned in; their labels
   are listed in `unavailableTextTracks` on the item.
 - every track URL carries the key and is minted before it is stored.
+
+## SponsorBlock segments (SYNC-259)
+
+YouTube items can carry SponsorBlock segments (sponsor, self-promo, intro,
+outro, …): they are drawn on the room seekbar and the room skips the
+categories it is set to skip, server-side, so every viewer skips together.
+The room's SponsorBlock switch and per-category modes (Skip / Show only / Off)
+live in Room settings, owner-only.
+
+Segments come from the SponsorBlock `skipSegments` API by YouTube video id,
+fetched once per item at resolve time through the media egress with a 5 s
+timeout. The base URL is configuration and defaults to the public API
+(`https://sponsor.ajay.app`):
+
+- env: `MEDIA__SPONSORBLOCK_BASE_URL`;
+- TOML: `sponsorblock_base_url` under `[media]`.
+
+There is no flag form: the base URL is a deployment setting. An empty value
+turns the fetch off.
+
+The request is `<base>/api/skipSegments?videoID=…&categories=…&actionType=skip`,
+so a base with a path prefix keeps it. An empty or invalid base means no
+fetch at all and every item plays as before; a failed fetch, a non-YouTube
+source, or an unknown body shape also just leaves the item without segments.
+Only `skip` actions in the eight known categories are kept, clamped to the
+item duration, sorted, and capped at 100 per item.
 
 ## `.env` files
 

@@ -27,8 +27,8 @@ fn error(status: StatusCode, code: &str) -> Response {
 }
 
 /// The L01 viewer gate: parent meta ready with a known size, `vt`/`uid`
-/// valid for the request IP, provider online (zero presence invalidates the
-/// room's viewers and answers 410). Errors are `(status, code)` pairs; the
+/// valid for the request IP, provider online (while the owner is away the
+/// viewer capability stays valid and the answer is 410). Errors are `(status, code)` pairs; the
 /// handlers render them (a `Result<_, Response>` would trip
 /// `result_large_err`: `Response` is ≥128 bytes).
 fn playlist_response(text: String) -> Response {
@@ -68,7 +68,7 @@ fn playlist_response(text: String) -> Response {
 /// @return 200: { type: string } application/vnd.apple.mpegurl "Master playlist"
 /// @return 403: $ProblemBody application/problem+json "Missing or invalid viewer capability"
 /// @return 404: $ProblemBody application/problem+json "Unknown id or media not ready"
-/// @return 410: $ProblemBody application/problem+json "Provider offline; room viewers invalidated"
+/// @return 410: $ProblemBody application/problem+json "Provider offline (owner away; the capability stays valid)"
 /// @return 429: $ProblemBody application/problem+json "Over a rate limit"
 /// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
 async fn master_handler(
@@ -104,7 +104,7 @@ async fn master_handler(
 /// @return 200: { type: string } application/vnd.apple.mpegurl "Variant playlist"
 /// @return 403: $ProblemBody application/problem+json "Missing or invalid viewer capability"
 /// @return 404: $ProblemBody application/problem+json "Unknown id, media not ready, or unknown variant"
-/// @return 410: $ProblemBody application/problem+json "Provider offline; room viewers invalidated"
+/// @return 410: $ProblemBody application/problem+json "Provider offline (owner away; the capability stays valid)"
 /// @return 429: $ProblemBody application/problem+json "Over a rate limit"
 /// @return 500: $ProblemBody application/problem+json "Store failure or missing peer address"
 async fn variant_handler(

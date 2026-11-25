@@ -95,7 +95,8 @@ export function useRoomFeed(
         presenceLines,
         presenceUsers,
         seekPreviewText,
-        waitText,
+        sponsor,
+        sponsorMarks,
     } = storeToRefs(store);
 
     return {
@@ -112,7 +113,8 @@ export function useRoomFeed(
         presenceLines,
         presenceUsers,
         seekPreviewText,
-        waitText,
+        sponsor,
+        sponsorMarks,
         onSnapshot,
         onControl,
         onPresence,

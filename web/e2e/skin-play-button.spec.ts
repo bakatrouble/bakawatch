@@ -39,8 +39,12 @@ test('the center play button keeps its padding at compact size', async ({ page }
 
     const center = page.locator(CENTER);
     await expect(center).toBeVisible({ timeout: TIMEOUTS.playback });
+    // The skin picks its compact control size from its own ResizeObserver, so
+    // the class lands one layout pass after the resize: poll for it.
+    await expect
+        .poll(async () => (await paddingOf(center)).padding, { timeout: TIMEOUTS.ui })
+        .toBe('12px');
     const style = await paddingOf(center);
-    expect(style.padding).toBe('12px');
     expect(style.paddingRight).toBe('12px');
 });
 

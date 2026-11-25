@@ -12,7 +12,8 @@ pub use media::AbrVariant;
 pub use playback::PlaybackMode;
 pub use playback::command::{
     PlaybackCommand, PlaybackError, PlaybackLoopVideoMessage, PlaybackOp, PlaybackPauseMessage,
-    PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage,
+    PlaybackPlayMessage, PlaybackRateMessage, PlaybackSeekMessage, SponsorCancelMessage,
+    SponsorUndoMessage,
 };
 pub use playlist::command::{
     AdvanceReason, PlaylistAdvanceMessage, PlaylistCommand, PlaylistItemDurationMessage,

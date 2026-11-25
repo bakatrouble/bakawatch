@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { JELLYFIN, TIMEOUTS } from './support/config';
-import { addMedia, createRandomRoom, playlistRows } from './support/helpers';
+import {
+    addMedia,
+    createRandomRoom,
+    expectMedia,
+    expectPlaying,
+    mediaState,
+    playlistRows,
+    togglePlayback,
+} from './support/helpers';
 
 // Fake Jellyfin ids (see the fixture server's /jellyfin routes).
 const SERIES = '00000000000000000000000000000100';
@@ -73,4 +81,57 @@ test('a series preview lists every season in order, specials last', async ({ pag
     await preview.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByLabel('playlist import')).toHaveCount(0);
     await expect(playlistRows(page)).toHaveCount(0);
+});
+
+test('an imported season resolves its first episode and plays it through the proxy', async ({
+    page,
+}) => {
+    // Everything the browser asks for, to prove the relay keeps the key.
+    const proxied: string[] = [];
+    const upstream: string[] = [];
+    page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.pathname.startsWith('/api/media/proxy/')) {
+            proxied.push(url.pathname);
+        }
+        if (`${url.protocol}//${url.host}` === new URL(JELLYFIN.base).origin) {
+            upstream.push(request.url());
+        }
+    });
+
+    await createRandomRoom(page);
+    await addMedia(page, itemPage(SEASON_1));
+    const preview = page.getByLabel('playlist import');
+    await expect(preview).toBeVisible({ timeout: TIMEOUTS.ui });
+    await preview.getByRole('button', { name: 'Import (2)' }).click();
+    await expect(playlistRows(page)).toHaveCount(2, { timeout: TIMEOUTS.ui });
+
+    // The imported head plays next, so the import resolves it: the row leaves
+    // `resolving` and the stage mounts without a skip.
+    const head = playlistRows(page).first();
+    await expect(head.locator('.playlist-row-status')).toHaveCount(0, {
+        timeout: TIMEOUTS.resolve,
+    });
+    const media = await expectMedia(page);
+    expect(media).not.toBeNull();
+
+    await togglePlayback(page);
+    await expectPlaying(page);
+    expect((await mediaState(page))?.paused).toBe(false);
+
+    expect(proxied.length).toBeGreaterThan(0);
+    // The key never reaches the browser, and the server keyed the upstream.
+    expect(upstream).toEqual([]);
+    expect(await page.content()).not.toContain(JELLYFIN.key);
+
+    // Skipping onto the second imported entry resolves it on the way, and
+    // the room resumes playing.
+    await playlistRows(page).first().getByLabel('skip').click();
+    await expect(playlistRows(page)).toHaveCount(1, { timeout: TIMEOUTS.ui });
+    await expect(playlistRows(page).first().locator('.playlist-row-status')).toHaveCount(0, {
+        timeout: TIMEOUTS.resolve,
+    });
+    await expectMedia(page);
+    await expectPlaying(page);
+    expect((await mediaState(page))?.paused).toBe(false);
 });

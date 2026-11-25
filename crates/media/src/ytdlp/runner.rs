@@ -24,6 +24,7 @@ use tokio::sync::Semaphore;
 use yt_dlp::client::deps::Libraries;
 use yt_dlp::client::proxy::{ProxyConfig, ProxyType};
 use yt_dlp::model::caption::Subtitle;
+use yt_dlp::model::chapter::Chapter;
 
 use super::error::YtDlpError;
 use super::gate::with_slot;
@@ -122,6 +123,8 @@ pub struct VideoInfo {
     /// yt-dlp extractor id (`generic`, `youtube`, …). The resolve pipeline
     /// uses it to recognize the generic extractor's direct-link fallback.
     pub extractor: String,
+    /// Chapters the extractor reported (`Video::chapters`), unfiltered.
+    pub chapters: Vec<Chapter>,
 }
 
 impl From<yt_dlp::model::Video> for VideoInfo {
@@ -154,6 +157,7 @@ impl From<yt_dlp::model::Video> for VideoInfo {
             subtitles,
             language: v.language.clone(),
             extractor: v.extractor_info.extractor,
+            chapters: v.chapters,
         }
     }
 }

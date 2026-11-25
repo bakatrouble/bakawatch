@@ -82,6 +82,10 @@ channels:
         $ref: "#/components/messages/PlaybackRate"
       PlaybackLoopVideo:
         $ref: "#/components/messages/PlaybackLoopVideo"
+      SponsorBlockCancel:
+        $ref: "#/components/messages/SponsorBlockCancel"
+      SponsorBlockUndo:
+        $ref: "#/components/messages/SponsorBlockUndo"
       LocalMediaReadyReply:
         $ref: "#/components/messages/LocalMediaReadyReply"
 operations:
@@ -437,6 +441,28 @@ operations:
     description: One of off, once, always.
     tags:
     - name: playback
+  cancel:
+    action: send
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/SponsorBlockCancel"
+    summary: Cancel the pending SponsorBlock skip.
+    description: The room plays through that segment; without a pending skip nothing changes.
+    tags:
+    - name: playback
+  undo:
+    action: send
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/SponsorBlockUndo"
+    summary: Undo the last automatic SponsorBlock skip.
+    description: >-
+      Seeks back to the segment start, which then plays through; without a skip to
+      undo nothing changes.
+    tags:
+    - name: playback
   local_media_ready_reply:
     action: receive
     channel:
@@ -585,6 +611,14 @@ components:
       name: session:clock
       payload:
         $ref: "#/components/schemas/SessionClockMessage"
+    SponsorBlockCancel:
+      name: sponsorblock:cancel
+      payload:
+        $ref: "#/components/schemas/SponsorCancelMessage"
+    SponsorBlockUndo:
+      name: sponsorblock:undo
+      payload:
+        $ref: "#/components/schemas/SponsorUndoMessage"
     ViewerMediaPreferences:
       name: viewer:media:preferences
       payload:
@@ -1023,6 +1057,30 @@ components:
         Presence heartbeat: per-viewer playback write-back (`paused`, `loading`, `error`, `currentTimeMs`; all optional, provided fields patch).
 
         Stored on the sender's participant entry and fanned out as `presence:batch` (~2 s cadence, or on change). `currentTimeMs` must be finite and `>= 0`; `error: null`/`""` clears the error.
+    PendingSkip:
+      type: object
+      properties:
+        startMs:
+          type: integer
+          format: int64
+          description: Segment start (ms) on the item timeline.
+        endMs:
+          type: integer
+          format: int64
+          description: "Segment end (ms): the seek target."
+        category:
+          type: string
+          description: Category of the segment.
+        sinceMs:
+          type: integer
+          format: int64
+          description: Server clock (ms) when the room entered the segment.
+      required:
+      - startMs
+      - endMs
+      - category
+      - sinceMs
+      description: A segment the room entered and will seek past once the grace ends.
     Playback:
       type: object
       properties:
@@ -1063,6 +1121,11 @@ components:
           - $ref: "#/components/schemas/StallNotice"
           - type: "null"
           description: Set when the last wait ended with viewers stalled past the cap.
+        sponsor:
+          anyOf:
+          - $ref: "#/components/schemas/SponsorPlayback"
+          - type: "null"
+          description: SponsorBlock skip state of the current item; `None` until a segment is entered.
       required:
       - paused
       - playbackRate
@@ -1206,6 +1269,26 @@ components:
         Advance the queue past its current item.
 
         Applies only when `itemId` is the current item's id (duplicates and stale reports are no-ops); the last item is never removed. `reason` is `skip` (the skip button, owner/moderator only) or `ended` (a viewer's end-of-media report, accepted from any joined member and deduped by id).
+    PlaylistChapter:
+      type: object
+      properties:
+        startMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Chapter start on the item timeline (ms).
+        endMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Chapter end on the item timeline (ms), after the start.
+        title:
+          type: string
+          description: Chapter title from the extractor; empty when the extractor gave none.
+      required:
+      - startMs
+      - endMs
+      description: "One chapter of a playlist item: a labelled span of the timeline. Sorted by start, inside the item's duration, never overlapping the next."
     PlaylistItem:
       type: object
       properties:
@@ -1223,6 +1306,18 @@ components:
           type: string
         ingestStatus:
           type: string
+        chapters:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlaylistChapter"
+          description: Chapters from the resolver (two or more, or none). Omitted when empty.
+        sponsorSegments:
+          type: array
+          items:
+            $ref: "#/components/schemas/SponsorSegment"
+          description: >-
+            SponsorBlock segments fetched at resolve (YouTube items only). Omitted when
+            empty.
       required:
       - id
       additionalProperties: {}
@@ -1864,6 +1959,9 @@ components:
           - boolean
           - "null"
           description: Per-room override, null when unset.
+        sponsorBlock:
+          $ref: "#/components/schemas/SponsorBlockView"
+          description: "SponsorBlock settings with every known category filled in (defaults included): `enabled` plus the mode of each category."
         permanent:
           type: boolean
           description: Custom-slug rooms are permanent; random-slug rooms are swept.
@@ -1884,6 +1982,7 @@ components:
       - actionLog
       - roomSecurity
       - youtubeIframe
+      - sponsorBlock
       - permanent
       - updatedAt
       - generation
@@ -2101,6 +2200,133 @@ components:
       - ice
       - hangup
       description: "The four signal kinds (`schemas.ts`: offer | answer | ice | hangup)."
+    SkipRecord:
+      type: object
+      properties:
+        startMs:
+          type: integer
+          format: int64
+          description: Segment start (ms).
+        endMs:
+          type: integer
+          format: int64
+          description: "Segment end (ms): where the room was seeked to."
+        category:
+          type: string
+          description: Category of the segment.
+        fromMs:
+          type: integer
+          format: int64
+          description: Playhead (ms) the room was at before the seek.
+        atMs:
+          type: integer
+          format: int64
+          description: Server clock (ms) of the skip.
+      required:
+      - startMs
+      - endMs
+      - category
+      - fromMs
+      - atMs
+      description: The last automatic skip, kept so an owner or moderator can undo it.
+    SponsorBlockView:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+          description: Whether SponsorBlock applies to the room.
+        categories:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/SponsorMode"
+          description: Effective mode per category id.
+      required:
+      - enabled
+      - categories
+      description: "SponsorBlock settings as the snapshot carries them: `enabled` and the effective mode of every known category."
+    SponsorCancelMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `sponsorblock:cancel`.
+          const: sponsorblock:cancel
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
+      description: >-
+        Cancel the room's pending SponsorBlock skip (owner or moderator). The room
+        plays through that segment.
+    SponsorMode:
+      type: string
+      enum:
+      - skip
+      - show
+      - "off"
+      description: "Per-category choice: `skip` seeks past the segment, `show` only draws it, `off` neither draws nor skips it."
+    SponsorPlayback:
+      type: object
+      properties:
+        itemId:
+          type: string
+          description: Item the state belongs to.
+        pending:
+          anyOf:
+          - $ref: "#/components/schemas/PendingSkip"
+          - type: "null"
+          description: Skip in its grace period, when the room entered a skip segment.
+        cancelled:
+          type: array
+          items:
+            type: integer
+            format: int64
+          description: >-
+            Start (ms) of each segment the room plays through without skipping (cancelled,
+            or undone). A seek back before the start clears its entry.
+        lastSkip:
+          anyOf:
+          - $ref: "#/components/schemas/SkipRecord"
+          - type: "null"
+          description: Last automatic skip, for undo.
+      required:
+      - itemId
+      description: Ephemeral SponsorBlock state of the current item. Reset when the item changes.
+    SponsorSegment:
+      type: object
+      properties:
+        startMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Segment start on the item timeline (ms).
+        endMs:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Segment end on the item timeline (ms), after the start.
+        category:
+          type: string
+          description: SponsorBlock category id, one of [`SPONSOR_CATEGORIES`].
+        actionType:
+          type: string
+          description: SponsorBlock action type; `skip` for every segment kept.
+      required:
+      - startMs
+      - endMs
+      - category
+      - actionType
+      description: >-
+        One SponsorBlock segment on an item's timeline. Only `skip` actions are kept by
+        the resolver; `actionType` is kept on the wire for clients.
+    SponsorUndoMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `sponsorblock:undo`.
+          const: sponsorblock:undo
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
+      description: "Undo the room's last automatic SponsorBlock skip (owner or moderator): seeks back to the segment start, which then plays through."
     StallNotice:
       type: object
       properties:

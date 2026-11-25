@@ -4,6 +4,8 @@
 // and the preferences composable records it (per-item preference, device
 // on/off + language) and reconciles the player through the plain caption
 // props. Same module-level hand-off as the switchable-audio chooser.
+import { ref } from 'vue';
+
 import type { CaptionPick } from './caption-selection';
 
 let picker: ((pick: CaptionPick) => void) | null = null;
@@ -15,4 +17,19 @@ export function registerCaptionPicker(next: ((pick: CaptionPick) => void) | null
 
 export function requestCaptionPick(pick: CaptionPick): void {
     picker?.(pick);
+}
+
+// Subtitle tracks the player cannot show for the current item (SYNC-246):
+// image subtitles (PGS, VobSub, DVB) that the server lists by label. The skin
+// menu shows them disabled with a note, so the viewer sees they exist. The
+// preferences composable publishes the current item's labels; a label never
+// becomes a choice.
+const published = ref<readonly string[]>([]);
+
+export function publishUnavailableCaptions(labels: readonly string[]): void {
+    published.value = labels;
+}
+
+export function useUnavailableCaptions() {
+    return { published };
 }

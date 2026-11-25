@@ -293,6 +293,8 @@ pub fn apply_command(
         }
         PlaybackCommand::Rate(msg) => apply_rate(state, msg.playback_rate, actor, now_ms, limit),
         PlaybackCommand::LoopVideo(msg) => apply_loop_video(state, msg.mode, actor, now_ms, limit),
+        PlaybackCommand::SponsorCancel(_) => sponsor::cancel(state, actor, now_ms, limit),
+        PlaybackCommand::SponsorUndo(_) => sponsor::undo(state, actor, now_ms, limit),
     }
 }
 
@@ -305,6 +307,7 @@ pub fn control_event(state: &RoomState, server_wall_now_ms: i64) -> Value {
         .unwrap_or(Value::Null)
 }
 
+pub mod sponsor;
 pub mod wait;
 
 #[cfg(test)]

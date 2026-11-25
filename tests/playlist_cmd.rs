@@ -27,11 +27,12 @@ use bakawatch_media::resolve::{
 use bakawatch_media::ytdlp::{FormatInfo, VideoInfo};
 use bakawatch_realtime::playlist::advance::{AdvanceOutcome, advance};
 use bakawatch_realtime::playlist::cmd::{
-    PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
-    item_duration, item_error, item_title, remove, rename, reorder, retry_reset,
+    PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved, remove,
+    rename, reorder, retry_reset,
 };
+use bakawatch_realtime::playlist::player_writeback::{item_duration, item_error, item_title};
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::room::{OwnerKind, PendingSkip, RoomState, SponsorPlayback};
 use bakawatch_schema::shared::AdvanceReason;
 use bakawatch_schema::shared::PlaybackMode;
 
@@ -59,6 +60,7 @@ impl Extractor for FakeExtractor {
     ) -> Result<VideoInfo, ExtractFailure> {
         self.called.store(true, Ordering::SeqCst);
         Ok(VideoInfo {
+            chapters: Vec::new(),
             title: "Fake Video".to_owned(),
             duration_secs: Some(120),
             author: None,
@@ -115,6 +117,8 @@ fn add_ready(state: &mut RoomState, ctx: &PlaylistCtx<'_>, url: &str) -> String 
     let allow = AllowList::empty();
     let id = add_resolving(state, url, None, ctx, &dns, &allow).expect("add");
     let media = ResolvedMedia {
+        sponsor_segments: Vec::new(),
+        chapters: Vec::new(),
         source_url: url.to_owned(),
         playable_url: "https://cdn.example/720.mp4".to_owned(),
         title: format!("title for {url}"),
@@ -349,5 +353,30 @@ fn write_backs_reject_unknown_item() {
         item_duration(&mut s, &id, -1.0, &c),
         Err(PlaylistCmdError::BadPayload),
         "negative durations are rejected"
+    );
+}
+
+#[test]
+fn advancing_drops_the_sponsorblock_state_of_the_old_item() {
+    let mut s = state();
+    let c = ctx();
+    let first = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
+    add_ready(&mut s, &c, "https://cdn.example/b.mp4");
+    s.playback.sponsor = Some(Box::new(SponsorPlayback {
+        item_id: first.clone(),
+        pending: Some(PendingSkip {
+            start_ms: 10_000,
+            end_ms: 20_000,
+            category: "sponsor".to_owned(),
+            since_ms: c.now_ms,
+        }),
+        cancelled: Vec::new(),
+        last_skip: None,
+    }));
+    let outcome = advance(&mut s, &first, AdvanceReason::Skip, &c, true).expect("advance");
+    assert_eq!(outcome, AdvanceOutcome::Advanced { index: 0 });
+    assert!(
+        s.playback.sponsor.is_none(),
+        "the new head item starts without the old item's skip state"
     );
 }

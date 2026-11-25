@@ -1,7 +1,7 @@
 //! Rooms schemas.
 
 use crate::http::AnonymousIdentity;
-use crate::room::Role;
+use crate::room::{Role, SponsorBlockPatch};
 use crate::shared::ImportOutcome;
 use crate::shared::RoomStateView;
 use serde::{Deserialize, Deserializer, Serialize};
@@ -274,6 +274,9 @@ pub struct RoomSettingsPatch {
     /// New custom slug for the room (signed-in owner only).
     #[serde(default)]
     pub slug: Option<String>,
+    /// SponsorBlock settings (owner only): on/off and per-category modes.
+    #[serde(default)]
+    pub sponsor_block: Option<SponsorBlockPatch>,
     /// Anonymous owner identity (ignored when a session is present).
     #[serde(default)]
     pub identity: AnonymousIdentity,
@@ -282,6 +285,7 @@ pub struct RoomSettingsPatch {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::room::SponsorMode;
 
     fn patch(json: serde_json::Value) -> RoomSettingsPatch {
         serde_json::from_value(json).expect("patch parses")
@@ -319,6 +323,20 @@ mod tests {
     }
 
     #[test]
+    fn sponsor_block_patch_takes_the_switch_and_named_categories() {
+        let parsed = patch(serde_json::json!({
+            "sponsorBlock": { "enabled": false, "categories": { "sponsor": "show", "intro": "skip" } },
+        }));
+        let block = parsed.sponsor_block.expect("sponsorBlock present");
+        assert_eq!(block.enabled, Some(false));
+        assert_eq!(block.categories.get("sponsor"), Some(&SponsorMode::Show));
+        assert_eq!(block.categories.get("intro"), Some(&SponsorMode::Skip));
+        let parsed = patch(serde_json::json!({ "sponsorBlock": {} }));
+        assert_eq!(parsed.sponsor_block, Some(SponsorBlockPatch::default()));
+        assert_eq!(patch(serde_json::json!({})).sponsor_block, None);
+    }
+
+    #[test]
     fn wrongly_typed_values_reject_the_body() {
         for body in [
             serde_json::json!({ "joinPassword": 42 }),
@@ -327,6 +345,8 @@ mod tests {
             serde_json::json!({ "defaultRole": "superadmin" }),
             serde_json::json!({ "defaultRole": 42 }),
             serde_json::json!({ "slug": 42 }),
+            serde_json::json!({ "sponsorBlock": { "categories": { "sponsor": "maybe" } } }),
+            serde_json::json!({ "sponsorBlock": { "enabled": "yes" } }),
         ] {
             assert!(
                 serde_json::from_value::<RoomSettingsPatch>(body.clone()).is_err(),

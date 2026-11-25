@@ -47,6 +47,7 @@ pub mod local;
 pub mod model;
 pub mod proxy;
 pub mod resolve;
+pub mod sponsorblock;
 pub mod thumbnail;
 pub mod upstream;
 pub mod ytdlp;

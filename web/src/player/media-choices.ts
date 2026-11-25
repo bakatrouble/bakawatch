@@ -44,6 +44,9 @@ export interface ItemMediaChoices {
     streams: StreamChoice[];
     captions: CaptionChoice[];
     audios: AudioChoice[];
+    // Labels of subtitles the player cannot show (image subtitles such as
+    // PGS, server `unavailableTextTracks`). Listed disabled, never selectable.
+    unavailableCaptions: string[];
     defaultStreamId: string | null;
 }
 
@@ -76,6 +79,7 @@ export function parseItemMediaChoices(raw: unknown): ItemMediaChoices {
         streams: [],
         captions: [],
         audios: [],
+        unavailableCaptions: [],
         defaultStreamId: null,
     };
     if (!record) {
@@ -126,8 +130,19 @@ export function parseItemMediaChoices(raw: unknown): ItemMediaChoices {
         streams,
         captions,
         audios: parseAudioChoices(record.audioTracks),
+        unavailableCaptions: parseLabels(record.unavailableTextTracks),
         defaultStreamId: asId(record.defaultStreamId),
     };
+}
+
+// Non-empty string labels of a list; anything else is skipped.
+function parseLabels(raw: unknown): string[] {
+    if (!Array.isArray(raw)) {
+        return [];
+    }
+    return raw
+        .filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== '')
+        .map((label) => label.trim());
 }
 
 // One snapshot `audioTracks` entry: server order (default first) is kept;

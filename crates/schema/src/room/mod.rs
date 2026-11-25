@@ -8,6 +8,7 @@ pub mod actionlog;
 pub mod caller;
 pub mod presence;
 pub mod split;
+pub mod sponsor;
 pub mod state;
 
 pub use actionlog::{
@@ -16,9 +17,13 @@ pub use actionlog::{
 pub use caller::{Caller, SiteRole};
 pub use presence::{PresenceFields, SeekPreview, ViewerMediaPreference};
 pub use split::{DurableRoom, EphemeralRoom};
+pub use sponsor::{
+    PendingSkip, SKIP_GRACE_MS, SPONSOR_CATEGORIES, SkipRecord, SponsorBlockPatch,
+    SponsorBlockSettings, SponsorMode, SponsorPlayback, SponsorSegment,
+};
 pub use state::{
     ActionLogEntry, Creator, LoopMode, OwnerKind, Participant, Playback, PlaybackWait,
-    PlaylistItem, Role, RoomSecurity, RoomState, StallNotice, create_room_state,
+    PlaylistChapter, PlaylistItem, Role, RoomSecurity, RoomState, StallNotice, create_room_state,
     youtube_iframe_effective,
 };
 

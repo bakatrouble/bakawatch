@@ -3,9 +3,35 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
 <script setup lang="ts">
     import { selectBuffer, selectTime, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import {
+        type ChapterMark,
+        coveredWithin,
+        previewLabel,
+        seekSegments,
+        segmentIndexAt,
+        segmentStyle,
+    } from '../../../player/chapters';
     import { usePlaybackRights } from '../../../player/playback-rights';
     import { scrubbing } from '../../../player/scrubbing';
+    import {
+        type SponsorMark,
+        sponsorMarkAt,
+        sponsorMarkLabel,
+        sponsorMarkStyle,
+    } from '../../../player/sponsorblock';
     import { findPlayerStore, formatTime, seekToAction } from './usePlayerSkin';
+
+    // Chapters of the current item (SYNC-260): the rail splits into segments at
+    // their boundaries. Empty (or a single entry) keeps the plain seekbar.
+    // SponsorBlock segments the room shows (SYNC-259): a thin bar along the rail
+    // in each category's color; the hover legend names the segment under the pointer.
+    const props = withDefaults(
+        defineProps<{ chapters?: ChapterMark[]; sponsorMarks?: SponsorMark[] }>(),
+        {
+            chapters: () => [],
+            sponsorMarks: () => [],
+        },
+    );
 
     const rootRef = ref<HTMLDivElement | null>(null);
     // Seeks are server-gated: viewers without playback rights may not scrub or step.
@@ -25,12 +51,37 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
             ? Math.min(100, Math.max(0, (currentTime.value / duration.value) * 100))
             : 0,
     );
-    const bufferPercent = computed(() =>
-        duration.value > 0
-            ? Math.min(100, Math.max(0, (bufferedEnd.value / duration.value) * 100))
-            : 0,
-    );
     const pointerTime = computed(() => pointerPercent.value * duration.value);
+    // Playhead in seconds: the drag position while scrubbing, else the media time.
+    const displaySeconds = computed(() => (dragging.value ? pointerTime.value : currentTime.value));
+    const displayPercent = computed(() =>
+        dragging.value ? pointerPercent.value * 100 : fillPercent.value,
+    );
+    const segments = computed(() => seekSegments(props.chapters, duration.value));
+    const segmented = computed(() => segments.value.length > 1);
+    const hoveredSegment = computed(() =>
+        pointing.value || dragging.value
+            ? segmentIndexAt(segments.value, pointerPercent.value * 100)
+            : -1,
+    );
+    const sponsorBars = computed(() =>
+        props.sponsorMarks.flatMap((mark) => {
+            const style = sponsorMarkStyle(mark, duration.value);
+            return style ? [{ key: `${mark.startSec}-${mark.category}`, style }] : [];
+        }),
+    );
+    // Preview bubble: the sponsor segment under the pointer, then the chapter, then the time.
+    const previewText = computed(() => {
+        const sponsor = sponsorMarkAt(props.sponsorMarks, pointerTime.value);
+        if (sponsor) {
+            return sponsorMarkLabel(sponsor);
+        }
+        return previewLabel(
+            props.chapters,
+            pointerTime.value,
+            formatTime(pointerTime.value, duration.value),
+        );
+    });
 
     function readState(): void {
         if (!store) {
@@ -160,11 +211,32 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
         @blur="focused = false"
     >
         <div class="skin-slider-track">
-            <span class="skin-time-slider-rail" />
-            <span class="skin-time-slider-buffered" :style="{ width: `${bufferPercent}%` }" />
             <span
-                class="skin-time-slider-fill"
-                :style="{ width: `${dragging ? pointerPercent * 100 : fillPercent}%` }"
+                v-for="segment in segments"
+                :key="segment.index"
+                class="skin-time-slider-segment"
+                :class="{
+                    'skin-time-slider-hovered': segmented && segment.index === hoveredSegment,
+                }"
+                :style="segmentStyle(segment)"
+            >
+                <span class="skin-time-slider-rail" />
+                <span
+                    class="skin-time-slider-buffered"
+                    :class="segmented ? '' : 'min-w-1'"
+                    :style="{ width: `${coveredWithin(segment, bufferedEnd)}%` }"
+                />
+                <span
+                    class="skin-time-slider-fill"
+                    :class="segmented ? '' : 'min-w-1'"
+                    :style="{ width: `${coveredWithin(segment, displaySeconds)}%` }"
+                />
+            </span>
+            <span
+                v-for="bar in sponsorBars"
+                :key="bar.key"
+                class="skin-time-slider-sponsor"
+                :style="bar.style"
             />
         </div>
         <span
@@ -174,7 +246,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
                     ? 'scale-90 opacity-100'
                     : 'scale-80 opacity-0 group-hover:scale-100 group-hover:opacity-100'
             "
-            :style="{ left: `${dragging ? pointerPercent * 100 : fillPercent}%` }"
+            :style="{ left: `${displayPercent}%` }"
         />
         <span
             class="skin-time-slider-pointer"
@@ -189,7 +261,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
                 class="skin-time-slider-preview-label"
                 :style="{ left: `${pointerPercent * 100}%` }"
                 >{{
-                    formatTime(pointerTime, duration)
+                    previewText
                 }}</span
             >
         </span>
@@ -203,16 +275,28 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
         @apply flex h-8 flex-1 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none;
     }
 
+    .skin-time-slider-segment {
+        @apply pointer-events-none absolute inset-y-0 rounded-full transition-transform duration-100 ease-out;
+    }
+
+    .skin-time-slider-segment.skin-time-slider-hovered {
+        transform: scaleY(1.6);
+    }
+
     .skin-time-slider-rail {
         @apply pointer-events-none absolute inset-0 rounded-full bg-white/20;
     }
 
+    .skin-time-slider-sponsor {
+        @apply pointer-events-none absolute bottom-0 h-[3px] rounded-full;
+    }
+
     .skin-time-slider-buffered {
-        @apply pointer-events-none absolute inset-y-0 left-0 min-w-1 rounded-full bg-white/20;
+        @apply pointer-events-none absolute inset-y-0 left-0 rounded-full bg-white/20;
     }
 
     .skin-time-slider-fill {
-        @apply pointer-events-none absolute inset-y-0 left-0 min-w-1 rounded-full bg-white;
+        @apply pointer-events-none absolute inset-y-0 left-0 rounded-full bg-white;
     }
 
     .skin-time-slider-thumb {

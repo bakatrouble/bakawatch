@@ -5,7 +5,6 @@
 use serde_json::Value;
 
 use crate::room::state::now_ms;
-use bakawatch_media::local::invalidate_room_viewers;
 use bakawatch_media::local::relay::{
     ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
 };
@@ -148,14 +147,17 @@ pub async fn mark_ready(
     }
 }
 
-/// `local-media:ready` with `ready: false`: unmark the socket and, at zero
-/// presence, invalidate the room's viewer capabilities.
-pub async fn mark_unready(hub: &RoomHub, room: &str, media_id: &str, sock: SocketId) {
-    if hub.providers().mark_unready(room, media_id, sock)
-        && let Err(err) = invalidate_room_viewers(hub.store(), room).await
-    {
-        tracing::warn!(room = %bakawatch_telemetry::redact::redact("room", room), %err, "local-media: viewer invalidation failed");
-    }
+/// `local-media:ready` with `ready: false`: unmark the socket for this media.
+/// Viewer capabilities are kept; the range route answers 410 while the owner
+/// is offline and the viewers resume once it is back.
+pub fn mark_unready(hub: &RoomHub, room: &str, media_id: &str, sock: SocketId) {
+    let _ = hub.providers().mark_unready(room, media_id, sock);
+}
+
+/// A socket closed: drop it from every media it provided, so a closed owner
+/// tab reads as offline (410) instead of timing out every block read.
+pub fn provider_socket_closed(hub: &RoomHub, sock: SocketId) {
+    let _ = hub.providers().socket_gone(sock);
 }
 
 /// `viewer:remint`: rotate the range-route capability for the sender and

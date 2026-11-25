@@ -2,13 +2,16 @@
 Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
     import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+    import { usePlayerVolume } from '../../composables/usePlayerVolume';
     import {
         type CaptionSelection,
         DEFAULT_CAPTION_SELECTION,
     } from '../../player/caption-selection';
+    import type { ChapterMark } from '../../player/chapters';
     import type { CaptionChoice, StreamChoice } from '../../player/media-choices';
     import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog';
     import { scrubbing } from '../../player/scrubbing';
+    import type { SponsorMark } from '../../player/sponsorblock';
     import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync';
     import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync';
     import { extractYouTubeVideoId } from '../../player/youtube';
@@ -17,6 +20,7 @@ Playback corrections arrive imperatively // through applyActions.
         logPlayerTransition,
         type PlayerTransition,
     } from '../../telemetry/events';
+    import { dismissPlayerError } from './skin/usePlayerSkin';
     import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue';
     import VideoJsPlayer from './video/VideoJsPlayer.vue';
     import YoutubeIframePlayer from './YoutubeIframePlayer.vue';
@@ -45,6 +49,10 @@ Playback corrections arrive imperatively // through applyActions.
             caption?: CaptionSelection;
             // MIME type for extensionless local sources; null leaves the type to the HEAD probe.
             mimeType?: string | null;
+            // Chapters of the current item for the seekbar (SYNC-260).
+            chapters?: ChapterMark[];
+            // SponsorBlock segments the room shows on the seekbar (SYNC-259).
+            sponsorMarks?: SponsorMark[];
             // Queue advance: the current item's id when a next
             // item exists, else null. End-of-media emits `local-ended` instead
             // of the seek+pause stop; Embed/Player omit it (no queue advance there).
@@ -53,10 +61,6 @@ Playback corrections arrive imperatively // through applyActions.
             roomId?: string | null;
             // Current item id, attached to buffer telemetry.
             itemId?: string | null;
-            // Buffering-wait notice ("Waiting for …"); null when the room is not waiting.
-            waitText?: string | null;
-            // Owner only: whether the notice offers "Play anyway".
-            canReleaseWait?: boolean;
         }>(),
         {
             streams: () => [],
@@ -64,10 +68,10 @@ Playback corrections arrive imperatively // through applyActions.
             streamId: null,
             caption: () => DEFAULT_CAPTION_SELECTION,
             mimeType: null,
+            chapters: () => [],
+            sponsorMarks: () => [],
             advanceOnEnded: null,
             itemId: null,
-            waitText: null,
-            canReleaseWait: false,
         },
     );
 
@@ -85,8 +89,6 @@ Playback corrections arrive imperatively // through applyActions.
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
         (e: 'stream-change', id: string | null): void;
-        // Owner pressed "Play anyway" on the buffering-wait notice.
-        (e: 'release-wait'): void;
     }>();
 
     const player = ref<VideoJsPlayerApi | null>(null);
@@ -130,6 +132,8 @@ Playback corrections arrive imperatively // through applyActions.
     // The browser refused autoplay even muted: the element stays paused until
     // the viewer clicks the prompt (see resumeFromPrompt).
     const autoplayBlocked = ref(false);
+    // The device's saved volume and mute: applied on every load, saved on change.
+    const volume = usePlayerVolume(() => mediaElement());
     // Live seek-preview: throttled while scrubbing, debounced on release.
     let lastPreviewSentAt = 0;
     let lastLocalSeekAt = 0;
@@ -162,11 +166,22 @@ Playback corrections arrive imperatively // through applyActions.
         return player.value?.getMediaElement() ?? null;
     }
 
+    // Whether the media element of this player has a source attached. A fresh
+    // element on its way to the item's stream has none yet (its `currentSrc`
+    // is empty); its events say nothing about the viewer until it does. A
+    // provider without a media element (the YouTube iframe) has nothing to
+    // attach and always counts as attached.
+    function sourceAttached(): boolean {
+        const media = mediaElement();
+        return media === null || media.currentSrc !== '';
+    }
+
     function readTimeSec(): number {
         return player.value?.currentTimeSec() ?? 0;
     }
 
     function onReady(): void {
+        volume.apply();
         emit('ready');
     }
 
@@ -185,8 +200,12 @@ Playback corrections arrive imperatively // through applyActions.
         const echo = takeEcho('pause');
         playerLog('local', 'pause', { echo, ...mediaSnapshot(mediaElement()) });
         // After `ended` the pause is already reported by onEnded (with the end
-        // position); a second bare pause would only double-send.
-        if (!echo && mediaElement()?.ended !== true) {
+        // position); a second bare pause would only double-send. A pause from
+        // an element with no source attached yet is not a viewer action either:
+        // the queue advanced onto a lazy item and its player mounts before the
+        // stream attaches, so reporting it would pause the room before the new
+        // item can start.
+        if (!echo && mediaElement()?.ended !== true && sourceAttached()) {
             emit('local-pause');
         }
         logTransition('pause', readTimeSec());
@@ -269,6 +288,7 @@ Playback corrections arrive imperatively // through applyActions.
             logTransition('loading-end', readTimeSec());
         }
         buffering = false;
+        clearRecoveredError();
         emit('presence-change');
     }
 
@@ -277,13 +297,31 @@ Playback corrections arrive imperatively // through applyActions.
             logTransition('loading-end', readTimeSec());
         }
         buffering = false;
+        clearRecoveredError();
         emit('presence-change');
+        // The room's drift correction skips a stalled element, so a freshly
+        // loaded source (a switched audio rendition) gets its position and play
+        // state once it can play, not while it is still loading.
+        emit('ready');
     }
 
     function onLoadstart(): void {
         logTransition('loading-start', readTimeSec());
         buffering = true;
         mediaError = null;
+        volume.apply();
+    }
+
+    // Playback is running again on an element without an error: drop the
+    // presence error and the engine's error dialog left by an earlier failed
+    // load (a transient start error that recovered must not stay on screen).
+    function clearRecoveredError(): void {
+        const media = mediaElement();
+        if (!media || media.error !== null) {
+            return;
+        }
+        mediaError = null;
+        dismissPlayerError(media);
     }
 
     function onMediaError(): void {
@@ -332,7 +370,8 @@ Playback corrections arrive imperatively // through applyActions.
         if (!handle || !media) {
             return;
         }
-        media.muted = false;
+        // The saved volume and mute, not a forced unmute: a mute the viewer chose stays.
+        volume.apply();
         echoKind = 'play';
         echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
         try {
@@ -506,6 +545,8 @@ Playback corrections arrive imperatively // through applyActions.
             :stream-id="props.streamId"
             :caption="props.caption"
             :mime-type="props.mimeType"
+            :chapters="props.chapters"
+            :sponsor-marks="props.sponsorMarks"
             class="size-full"
             @ready="onReady"
             @play="onPlay"
@@ -533,21 +574,6 @@ Playback corrections arrive imperatively // through applyActions.
         >
             Click to play
         </button>
-        <div
-            v-if="props.waitText"
-            class="absolute inset-x-2 bottom-2 flex flex-wrap items-center justify-center gap-3 rounded bg-black/75 px-3 py-2 text-sm text-white"
-            role="status"
-        >
-            <span>{{ props.waitText }}</span>
-            <button
-                v-if="props.canReleaseWait"
-                type="button"
-                class="cursor-pointer rounded bg-primary px-3 py-1 text-xs font-medium text-primary-foreground"
-                @click="$emit('release-wait')"
-            >
-                Play anyway
-            </button>
-        </div>
     </div>
 </template>
 

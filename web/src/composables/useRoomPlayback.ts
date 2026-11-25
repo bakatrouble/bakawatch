@@ -7,6 +7,7 @@ import type { RoomSocket } from '../realtime/ws';
 import { logSeekPreview } from '../telemetry/events';
 
 export type PlaybackSendType = 'playback:play' | 'playback:pause' | 'playback:seek';
+export type SponsorCommandType = 'sponsorblock:cancel' | 'sponsorblock:undo';
 
 export function useRoomPlayback(options: {
     socket: RoomSocket;
@@ -54,5 +55,14 @@ export function useRoomPlayback(options: {
         socket.send({ type: 'playlist:advance', roomId: getRoomId(), itemId, reason: 'ended' });
     }
 
-    return { sendPlayback, sendSeekPreview, sendAdvanceEnded };
+    // sponsorblock:cancel / sponsorblock:undo (SYNC-259): owner or moderator,
+    // so gated like the playback senders.
+    function sendSponsorCommand(type: SponsorCommandType): void {
+        if (!canSend()) {
+            return;
+        }
+        socket.send({ type, roomId: getRoomId() });
+    }
+
+    return { sendPlayback, sendSeekPreview, sendAdvanceEnded, sendSponsorCommand };
 }

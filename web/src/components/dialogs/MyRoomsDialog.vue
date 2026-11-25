@@ -6,6 +6,7 @@
     import { useMyRoomsStore } from '../../stores/my-rooms';
     import { currentlyPlaying, partitionRooms } from '../../utils/myRooms';
     import { roomTitle } from '../../utils/roomTitle';
+    import LoadingRows from '../common/LoadingRows.vue';
 
     const props = defineProps<{ open: boolean }>();
     const emit = defineEmits<(event: 'update:open', value: boolean) => void>();
@@ -66,9 +67,7 @@
         @update:open="onOpenChange"
     >
         <template #body>
-            <p v-if="loading" class="py-4 text-center text-sm text-muted-foreground">
-                Loading rooms…
-            </p>
+            <loading-rows v-if="loading" label="Loading rooms" :rows="3" row-class="h-14" />
             <p v-else-if="error !== null" class="py-4 text-center text-sm text-destructive">
                 {{ error }}
             </p>

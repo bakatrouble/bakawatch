@@ -250,5 +250,6 @@ fn info_of(extractor: &FakeExtractor) -> VideoInfo {
         subtitles: Vec::new(),
         language: None,
         extractor: extractor.extractor.clone(),
+        chapters: Vec::new(),
     }
 }

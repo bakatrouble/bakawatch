@@ -15,7 +15,7 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
 import { publishSwitchableAudio, registerAudioChooser } from '../player/audio-choices';
 import { autoDubbedLabelSet, setAutoDubbedAudioLabels } from '../player/auto-tracks';
-import { registerCaptionPicker } from '../player/caption-choices';
+import { publishUnavailableCaptions, registerCaptionPicker } from '../player/caption-choices';
 import {
     CAPTIONS_OFF_SELECTION,
     type CaptionPick,
@@ -63,7 +63,12 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
     // along so the skin can mark auto-dubbed labels without a second map.
     const choicesByItem = new Map<
         string,
-        { streams: StreamChoice[]; captions: CaptionChoice[]; audios: AudioChoice[] }
+        {
+            streams: StreamChoice[];
+            captions: CaptionChoice[];
+            audios: AudioChoice[];
+            unavailableCaptions: string[];
+        }
     >();
     let stored = new Map<string, StoredMediaPreference>();
 
@@ -205,6 +210,7 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         streams.value = choices?.streams ?? [];
         captions.value = choices?.captions ?? [];
         audios.value = choices?.audios ?? [];
+        publishUnavailableCaptions(choices?.unavailableCaptions ?? []);
         // The skin matches its audio tracks by label, so it only needs the
         // current item's auto-dubbed labels, not the full audio list.
         setAutoDubbedAudioLabels(autoDubbedLabelSet(choices?.audios ?? []));
@@ -248,6 +254,7 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
                         streams: parsed.streams,
                         captions: parsed.captions,
                         audios: parsed.audios,
+                        unavailableCaptions: parsed.unavailableCaptions,
                     });
                 }
             }

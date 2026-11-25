@@ -9,6 +9,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use super::presence::{PresenceFields, SeekPreview};
+use super::sponsor::{SponsorBlockSettings, SponsorPlayback, SponsorSegment};
 
 /// Who owns a room: a logged-in user id, or an anonymous `userId` identity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,6 +41,21 @@ pub struct Creator {
     pub kind: OwnerKind,
 }
 
+/// One chapter of a playlist item: a labelled span of the timeline.
+/// Sorted by start, inside the item's duration, never overlapping the next.
+/// @openapi
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistChapter {
+    /// Chapter start on the item timeline (ms).
+    pub start_ms: u64,
+    /// Chapter end on the item timeline (ms), after the start.
+    pub end_ms: u64,
+    /// Chapter title from the extractor; empty when the extractor gave none.
+    #[serde(default)]
+    pub title: String,
+}
+
 /// One playlist entry. Anything beyond the core fields rides along in `extra`.
 /// @openapi
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -58,6 +74,12 @@ pub struct PlaylistItem {
     pub playable_url: String,
     #[serde(default)]
     pub ingest_status: String,
+    /// Chapters from the resolver (two or more, or none). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chapters: Vec<PlaylistChapter>,
+    /// SponsorBlock segments fetched at resolve (YouTube items only). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sponsor_segments: Vec<SponsorSegment>,
     #[serde(default, flatten)]
     pub extra: HashMap<String, serde_json::Value>,
 }
@@ -69,6 +91,15 @@ impl PlaylistItem {
         self.extra
             .get("localMediaId")
             .and_then(serde_json::Value::as_str)
+    }
+
+    /// Whether the item is a lazy remote item: still `resolving` with a
+    /// source URL to resolve. Its first play must run the resolver; a local
+    /// file waits for its provider instead (empty source URL), and a ready
+    /// or failed item has nothing left to run.
+    #[must_use]
+    pub fn is_lazy_remote(&self) -> bool {
+        self.ingest_status == "resolving" && !self.source_url.trim().is_empty()
     }
 
     /// Whether the resolver stamped this item as a live broadcast.
@@ -176,6 +207,9 @@ pub struct Playback {
     /// Set when the last wait ended with viewers stalled past the cap.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stall_notice: Option<StallNotice>,
+    /// SponsorBlock skip state of the current item; `None` until a segment is entered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sponsor: Option<Box<SponsorPlayback>>,
 }
 
 impl Default for Playback {
@@ -190,6 +224,7 @@ impl Default for Playback {
             wait: None,
             waived: HashMap::new(),
             stall_notice: None,
+            sponsor: None,
         }
     }
 }
@@ -295,6 +330,10 @@ pub struct RoomState {
     /// backfills `None`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub youtube_iframe: Option<bool>,
+    /// The room's SponsorBlock settings; `None` means the defaults (on, with
+    /// [`SponsorMode::default_for`] per category).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sponsor_block: Option<SponsorBlockSettings>,
     /// Optional room display name: shown in the header and My
     /// rooms instead of the slug. The slug stays the room id, the URL, and
     /// the telemetry key. `None` (or absent in stored records without the
@@ -353,6 +392,7 @@ pub fn create_room_state(
             kind: owner_kind,
         },
         youtube_iframe: None,
+        sponsor_block: None,
         display_name: None,
         permanent: false,
         // Created with no participants: empty from the start.

@@ -17,7 +17,7 @@ use serde::Deserialize;
 use crate::shared::{ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage};
 use crate::shared::{
     PlaybackLoopVideoMessage, PlaybackPauseMessage, PlaybackPlayMessage, PlaybackRateMessage,
-    PlaybackSeekMessage,
+    PlaybackSeekMessage, SponsorCancelMessage, SponsorUndoMessage,
 };
 use crate::shared::{
     PlaylistAdvanceMessage, PlaylistItemDurationMessage, PlaylistItemErrorMessage,
@@ -58,6 +58,12 @@ pub enum ClientMessage {
     /// Set the video loop mode.
     #[serde(rename = "playback:loop:video")]
     PlaybackLoopVideo(PlaybackLoopVideoMessage),
+    /// Cancel the pending SponsorBlock skip.
+    #[serde(rename = "sponsorblock:cancel")]
+    SponsorBlockCancel(SponsorCancelMessage),
+    /// Undo the last automatic SponsorBlock skip.
+    #[serde(rename = "sponsorblock:undo")]
+    SponsorBlockUndo(SponsorUndoMessage),
     /// Set the playlist loop mode.
     /// Select an item (rejected with `selection_locked`: rows never switch the
     /// playing item).
@@ -116,6 +122,8 @@ impl ClientMessage {
             Self::PlaybackSeek(_) => "playback:seek",
             Self::PlaybackRate(_) => "playback:rate",
             Self::PlaybackLoopVideo(_) => "playback:loop:video",
+            Self::SponsorBlockCancel(_) => "sponsorblock:cancel",
+            Self::SponsorBlockUndo(_) => "sponsorblock:undo",
             Self::PlaylistSelect(_) => "playlist:select",
             Self::PlaylistAdvance(_) => "playlist:advance",
             Self::PlaylistItemError(_) => "playlist:item:error",
@@ -147,6 +155,8 @@ impl ClientMessage {
             Self::PlaybackSeek(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaybackRate(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaybackLoopVideo(msg) => msg.envelope.request_id.as_deref(),
+            Self::SponsorBlockCancel(msg) => msg.envelope.request_id.as_deref(),
+            Self::SponsorBlockUndo(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaylistSelect(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaylistAdvance(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaylistItemError(msg) => msg.envelope.request_id.as_deref(),
@@ -177,6 +187,8 @@ impl ClientMessage {
             Self::PlaybackSeek(msg) => msg.envelope.room_slug(),
             Self::PlaybackRate(msg) => msg.envelope.room_slug(),
             Self::PlaybackLoopVideo(msg) => msg.envelope.room_slug(),
+            Self::SponsorBlockCancel(msg) => msg.envelope.room_slug(),
+            Self::SponsorBlockUndo(msg) => msg.envelope.room_slug(),
             Self::PlaylistSelect(msg) => msg.envelope.room_slug(),
             Self::PlaylistAdvance(msg) => msg.envelope.room_slug(),
             Self::PlaylistItemError(msg) => msg.envelope.room_slug(),
@@ -210,6 +222,8 @@ impl ClientMessage {
             Self::PlaybackSeek(msg) => msg.envelope.source_user(),
             Self::PlaybackRate(msg) => msg.envelope.source_user(),
             Self::PlaybackLoopVideo(msg) => msg.envelope.source_user(),
+            Self::SponsorBlockCancel(msg) => msg.envelope.source_user(),
+            Self::SponsorBlockUndo(msg) => msg.envelope.source_user(),
             Self::PlaylistSelect(msg) => msg.envelope.source_user(),
             Self::PlaylistAdvance(msg) => msg.envelope.source_user(),
             Self::PlaylistItemError(msg) => msg.envelope.source_user(),

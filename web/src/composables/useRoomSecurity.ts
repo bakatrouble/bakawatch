@@ -12,6 +12,12 @@ import {
     type RoomSnapshotPayload,
 } from '../api/http/rooms';
 import { ApiError } from '../api/types';
+import {
+    DEFAULT_SPONSOR_SETTINGS,
+    parseSponsorSettings,
+    type SponsorBlockSettings,
+    type SponsorMode,
+} from '../player/sponsorblock';
 import type { RoomSocket, WireMessage } from '../realtime/ws';
 import { parseRoomErrorText, unwrapPayload } from './usePlaylist';
 
@@ -63,6 +69,12 @@ export function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity>
     return partial;
 }
 
+// SponsorBlock settings patch (SYNC-259): absent parts keep their value.
+export interface SponsorBlockPatchInput {
+    enabled?: boolean;
+    categories?: Record<string, SponsorMode>;
+}
+
 export interface RoomSecurityOptions {
     getRoomId: () => string;
     // Anonymous browser-kept pair, sent only when there is no session.
@@ -86,6 +98,8 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
     // Current room slug from room:snapshot (the rename target moves
     // here, so the page can navigate after an upgrade).
     const slug = ref<string | null>(null);
+    // SponsorBlock settings from room:snapshot (SYNC-259); defaults until one arrives.
+    const sponsorBlock = ref<SponsorBlockSettings>(DEFAULT_SPONSOR_SETTINGS);
 
     function markPending(): void {
         settingsError.value = '';
@@ -102,6 +116,10 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         const frame = unwrapPayload(message);
         if (typeof frame.roomId === 'string' && frame.roomId !== '') {
             slug.value = frame.roomId;
+        }
+        const sponsor = parseSponsorSettings(frame.sponsorBlock);
+        if (sponsor) {
+            sponsorBlock.value = sponsor;
         }
         // Snapshot-only fields (admission frames carry no change).
         if (typeof frame.youtubeIframe === 'boolean') {
@@ -172,6 +190,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         youtubeIframe?: YoutubeIframeOverride;
         displayName?: string | null;
         slug?: string;
+        sponsorBlock?: SponsorBlockPatchInput;
     }): Promise<boolean> {
         if (settingsPending.value) {
             return false;
@@ -243,6 +262,11 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         return sendPatch({ displayName: trimmed === '' ? null : trimmed });
     }
 
+    // sponsorBlock set (owner only): the on/off switch and/or per-category modes.
+    async function setSponsorBlock(patch: SponsorBlockPatchInput): Promise<boolean> {
+        return sendPatch({ sponsorBlock: patch });
+    }
+
     // slug set: signed-in owner only. Moves the room to the new
     // slug and makes it permanent; the page navigates to the new id.
     async function setSlug(next: string): Promise<boolean> {
@@ -267,6 +291,8 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         setYoutubeIframe,
         setDisplayName,
         setSlug,
+        sponsorBlock,
+        setSponsorBlock,
         dispose,
     };
 }

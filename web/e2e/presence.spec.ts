@@ -85,7 +85,7 @@ test('a guest gets no playlist form, settings or delete until the default role c
     await joinRoom(guestPage, roomId);
 
     await expect(guestPage.getByRole('textbox', { name: 'media url', exact: true })).toHaveCount(0);
-    await expect(guestPage.getByRole('button', { name: 'Settings' })).toHaveCount(0);
+    await expect(guestPage.getByRole('button', { name: 'Room settings' })).toHaveCount(0);
     await expect(guestPage.getByRole('button', { name: 'Delete room' })).toHaveCount(0);
 
     const settings = await openRoomSettings(page);
@@ -101,7 +101,13 @@ test('a guest gets no playlist form, settings or delete until the default role c
     await expect(
         moderatorPage.getByRole('textbox', { name: 'media url', exact: true }),
     ).toBeVisible({ timeout: TIMEOUTS.ui });
-    await expect(moderatorPage.getByRole('button', { name: 'Settings' })).toBeVisible();
+    // A moderator opens settings but the Danger zone (Delete room) is owner/admin only.
+    await expect(moderatorPage.getByRole('button', { name: 'Room settings' })).toBeVisible();
+    await moderatorPage.getByRole('button', { name: 'Room settings' }).click();
+    const modSettings = moderatorPage.getByRole('dialog', { name: 'Room settings' });
+    await expect(modSettings).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(modSettings.getByRole('button', { name: 'Delete room' })).toHaveCount(0);
+    await expect(moderatorPage.getByRole('button', { name: 'Delete room' })).toHaveCount(0);
 });
 
 test('a join password gates the room until it is cleared', async ({ page, browser }) => {
@@ -120,6 +126,9 @@ test('a join password gates the room until it is cleared', async ({ page, browse
     await visitorPage.goto(`/room/${roomId}`);
     const prompt = visitorPage.getByRole('form', { name: 'room password' });
     await expect(prompt).toBeVisible({ timeout: TIMEOUTS.ui });
+    // The prompt is an input in the stage, where the player would be, not a
+    // message line above it.
+    await expect(visitorPage.locator('.room-stage form[aria-label="room password"]')).toBeVisible();
 
     await visitorPage.getByPlaceholder('Room password').fill('not-the-password');
     await visitorPage.getByRole('button', { name: 'Join room' }).click();

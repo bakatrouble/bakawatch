@@ -1,14 +1,16 @@
 import { expect, test } from '@playwright/test';
-import { createRandomRoom, roomIdFromUrl } from './support/helpers';
+import { createRandomRoom, openRoomSettings, roomIdFromUrl } from './support/helpers';
 
 test('random room button lands on a room owned by the anonymous creator', async ({ page }) => {
     const roomId = await createRandomRoom(page);
 
     expect(roomId).not.toBe('new');
-    // Owner controls: the playlist add form, Settings and Delete room.
+    // Owner controls: the playlist add form, the Room settings icon, and Delete room
+    // in the settings dialog's Danger zone.
     await expect(page.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Delete room' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Room settings', exact: true })).toBeVisible();
+    const settings = await openRoomSettings(page);
+    await expect(settings.getByRole('button', { name: 'Delete room', exact: true })).toBeVisible();
 });
 
 test('a pasted room link or a bare id opens that room', async ({ page }) => {

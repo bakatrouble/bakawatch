@@ -2,9 +2,12 @@
 primary/secondary groups. Wide containers render one bar; // narrow ones split into a bottom primary
 pill and a top secondary pill.
 <script setup lang="ts">
+    import type { ChapterMark } from '../../../player/chapters';
+    import type { SponsorMark } from '../../../player/sponsorblock';
     import SkinCaptionsButton from './SkinCaptionsButton.vue';
     import SkinPlayButton from './SkinPlayButton.vue';
     import SkinSettingsMenu from './SkinSettingsMenu.vue';
+    import SkinSponsorSkip from './SkinSponsorSkip.vue';
     import SkinTimeDisplay from './SkinTimeDisplay.vue';
     import SkinTimeSlider from './SkinTimeSlider.vue';
     import SkinTopControls from './SkinTopControls.vue';
@@ -23,8 +26,14 @@ pill and a top secondary pill.
             lt480?: boolean;
             fullscreenSupported?: boolean;
             isFullscreen?: boolean;
+            // Chapters of the current item (SYNC-260); fewer than two draws no chapter UI.
+            chapters?: ChapterMark[];
+            // SponsorBlock segments of the item the room shows (SYNC-259).
+            sponsorMarks?: SponsorMark[];
         }>(),
         {
+            chapters: () => [],
+            sponsorMarks: () => [],
             visible: true,
             started: false,
             narrow: false,
@@ -96,10 +105,22 @@ pill and a top secondary pill.
                             : '',
                         lt240 && !lt200 ? 'pr-3.5' : '',
                         lt384 ? '[&_.video-controls-remaining-time-value]:hidden' : '',
+                        lt384 ? '[&_.skin-chapter-title]:hidden' : '',
                     ]"
                 >
                     <skin-time-display part="current" />
-                    <skin-time-slider v-show="!lt200" class="min-w-0" />
+                    <skin-time-display
+                        v-if="chapters.length > 1"
+                        part="chapter"
+                        :chapters="chapters"
+                    />
+                    <skin-time-slider
+                        v-show="!lt200"
+                        class="min-w-0"
+                        :chapters="chapters"
+                        :sponsor-marks="sponsorMarks"
+                    />
+                    <skin-sponsor-skip v-if="!lt200" :marks="sponsorMarks" />
                     <skin-time-display part="remaining" />
                 </div>
                 <skin-captions-button v-if="!narrow" />

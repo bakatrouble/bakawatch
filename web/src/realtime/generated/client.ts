@@ -374,6 +374,30 @@ export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } 
   mode: ("off" | "once" | "always");
 });
 
+export type SponsorblockCancelMessage = { readonly type: "sponsorblock:cancel" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `sponsorblock:cancel`. */
+  type?: "sponsorblock:cancel";
+});
+
+export type SponsorblockUndoMessage = { readonly type: "sponsorblock:undo" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `sponsorblock:undo`. */
+  type?: "sponsorblock:undo";
+});
+
 export type LocalMediaReadMessage = { readonly type: "local-media:read" } & {
   /** Message name, fixed to `local-media:read`. */
   type: "local-media:read";
@@ -459,6 +483,26 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
         sourceUrl?: string;
         playableUrl?: string;
         ingestStatus?: string;
+        /** Chapters from the resolver (two or more, or none). Omitted when empty. */
+        chapters?: ({
+          /** Chapter start on the item timeline (ms). */
+          startMs: number;
+          /** Chapter end on the item timeline (ms), after the start. */
+          endMs: number;
+          /** Chapter title from the extractor; empty when the extractor gave none. */
+          title?: string;
+        })[];
+        /** SponsorBlock segments fetched at resolve (YouTube items only). Omitted when empty. */
+        sponsorSegments?: ({
+          /** Segment start on the item timeline (ms). */
+          startMs: number;
+          /** Segment end on the item timeline (ms), after the start. */
+          endMs: number;
+          /** SponsorBlock category id, one of [`SPONSOR_CATEGORIES`]. */
+          category: string;
+          /** SponsorBlock action type; `skip` for every segment kept. */
+          actionType: string;
+        })[];
         [key: string]: unknown;
       })[];
       /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
@@ -497,6 +541,37 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
             userIds: string[];
             /** Server clock (ms) when the wait ended. */
             atMs: number;
+          } | null);
+          /** SponsorBlock skip state of the current item; `None` until a segment is entered. */
+          sponsor?: ({
+            /** Item the state belongs to. */
+            itemId: string;
+            /** Skip in its grace period, when the room entered a skip segment. */
+            pending?: ({
+              /** Segment start (ms) on the item timeline. */
+              startMs: number;
+              /** Segment end (ms): the seek target. */
+              endMs: number;
+              /** Category of the segment. */
+              category: string;
+              /** Server clock (ms) when the room entered the segment. */
+              sinceMs: number;
+            } | null);
+            /** Start (ms) of each segment the room plays through without skipping (cancelled, or undone). A seek back before the start clears its entry. */
+            cancelled?: number[];
+            /** Last automatic skip, for undo. */
+            lastSkip?: ({
+              /** Segment start (ms). */
+              startMs: number;
+              /** Segment end (ms): where the room was seeked to. */
+              endMs: number;
+              /** Category of the segment. */
+              category: string;
+              /** Playhead (ms) the room was at before the seek. */
+              fromMs: number;
+              /** Server clock (ms) of the skip. */
+              atMs: number;
+            } | null);
           } | null);
         };
       };
@@ -542,6 +617,37 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           userIds: string[];
           /** Server clock (ms) when the wait ended. */
           atMs: number;
+        } | null);
+        /** SponsorBlock skip state of the current item; `None` until a segment is entered. */
+        sponsor?: ({
+          /** Item the state belongs to. */
+          itemId: string;
+          /** Skip in its grace period, when the room entered a skip segment. */
+          pending?: ({
+            /** Segment start (ms) on the item timeline. */
+            startMs: number;
+            /** Segment end (ms): the seek target. */
+            endMs: number;
+            /** Category of the segment. */
+            category: string;
+            /** Server clock (ms) when the room entered the segment. */
+            sinceMs: number;
+          } | null);
+          /** Start (ms) of each segment the room plays through without skipping (cancelled, or undone). A seek back before the start clears its entry. */
+          cancelled?: number[];
+          /** Last automatic skip, for undo. */
+          lastSkip?: ({
+            /** Segment start (ms). */
+            startMs: number;
+            /** Segment end (ms): where the room was seeked to. */
+            endMs: number;
+            /** Category of the segment. */
+            category: string;
+            /** Playhead (ms) the room was at before the seek. */
+            fromMs: number;
+            /** Server clock (ms) of the skip. */
+            atMs: number;
+          } | null);
         } | null);
       };
     };
@@ -710,6 +816,26 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
         sourceUrl?: string;
         playableUrl?: string;
         ingestStatus?: string;
+        /** Chapters from the resolver (two or more, or none). Omitted when empty. */
+        chapters?: ({
+          /** Chapter start on the item timeline (ms). */
+          startMs: number;
+          /** Chapter end on the item timeline (ms), after the start. */
+          endMs: number;
+          /** Chapter title from the extractor; empty when the extractor gave none. */
+          title?: string;
+        })[];
+        /** SponsorBlock segments fetched at resolve (YouTube items only). Omitted when empty. */
+        sponsorSegments?: ({
+          /** Segment start on the item timeline (ms). */
+          startMs: number;
+          /** Segment end on the item timeline (ms), after the start. */
+          endMs: number;
+          /** SponsorBlock category id, one of [`SPONSOR_CATEGORIES`]. */
+          category: string;
+          /** SponsorBlock action type; `skip` for every segment kept. */
+          actionType: string;
+        })[];
         [key: string]: unknown;
       })[];
       /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
@@ -748,6 +874,37 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
             userIds: string[];
             /** Server clock (ms) when the wait ended. */
             atMs: number;
+          } | null);
+          /** SponsorBlock skip state of the current item; `None` until a segment is entered. */
+          sponsor?: ({
+            /** Item the state belongs to. */
+            itemId: string;
+            /** Skip in its grace period, when the room entered a skip segment. */
+            pending?: ({
+              /** Segment start (ms) on the item timeline. */
+              startMs: number;
+              /** Segment end (ms): the seek target. */
+              endMs: number;
+              /** Category of the segment. */
+              category: string;
+              /** Server clock (ms) when the room entered the segment. */
+              sinceMs: number;
+            } | null);
+            /** Start (ms) of each segment the room plays through without skipping (cancelled, or undone). A seek back before the start clears its entry. */
+            cancelled?: number[];
+            /** Last automatic skip, for undo. */
+            lastSkip?: ({
+              /** Segment start (ms). */
+              startMs: number;
+              /** Segment end (ms): where the room was seeked to. */
+              endMs: number;
+              /** Category of the segment. */
+              category: string;
+              /** Playhead (ms) the room was at before the seek. */
+              fromMs: number;
+              /** Server clock (ms) of the skip. */
+              atMs: number;
+            } | null);
           } | null);
         };
       };
@@ -802,6 +959,15 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     youtubeIframe: boolean;
     /** Per-room override, null when unset. */
     youtubeIframeOverride?: (boolean | null);
+    /** SponsorBlock settings as the snapshot carries them: `enabled` and the effective mode of every known category. */
+    sponsorBlock: {
+      /** Whether SponsorBlock applies to the room. */
+      enabled: boolean;
+      /** Effective mode per category id. */
+      categories: {
+        [key: string]: ("skip" | "show" | "off");
+      };
+    };
     /** Custom-slug rooms are permanent; random-slug rooms are swept. */
     permanent: boolean;
     /** Server clock (ms) of the room's last update. */
@@ -853,7 +1019,7 @@ export type ServerLocalMediaReadyMessage = { readonly type: "local-media:ready" 
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage;
+export type ClientMessage = RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
 export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
 export type ServerMessageType = ServerMessage["type"];

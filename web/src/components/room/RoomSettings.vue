@@ -12,6 +12,7 @@ sends go // through the useRoomSecurity controller prop, like PlaylistPanel does
         RoomSecurityController,
         YoutubeIframeOverride,
     } from '../../composables/useRoomSecurity';
+    import RoomSponsorBlockSettings from './RoomSponsorBlockSettings.vue';
 
     const props = withDefaults(
         defineProps<{
@@ -220,6 +221,7 @@ sends go // through the useRoomSecurity controller prop, like PlaylistPanel does
                 @update:model-value="onYoutubeSelect"
             />
         </div>
+        <room-sponsor-block-settings v-if="isOwner" :controller="controller" />
         <p class="text-xs text-muted-foreground">
             Admission version {{ security.admissionVersion }} • password updated
             {{ formatUpdatedAt(security.joinPasswordUpdatedAt) }}

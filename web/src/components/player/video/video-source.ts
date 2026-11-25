@@ -50,3 +50,18 @@ export function isHlsMime(type: string | null | undefined): boolean {
     const mime = (type ?? '').split(';', 1)[0].trim().toLowerCase();
     return mime === 'application/vnd.apple.mpegurl' || mime === 'application/x-mpegurl';
 }
+
+// A cross-origin source needs CORS mode on the media element for its frames to
+// be readable (the room's ambient glow samples them). Blob and data sources are
+// same-origin by construction; anything that fails to parse is not treated as
+// cross-origin.
+export function isCrossOriginSource(src: string, pageOrigin: string): boolean {
+    if (src === '' || src.startsWith('blob:') || src.startsWith('data:')) {
+        return false;
+    }
+    try {
+        return new URL(src, pageOrigin).origin !== pageOrigin;
+    } catch {
+        return false;
+    }
+}

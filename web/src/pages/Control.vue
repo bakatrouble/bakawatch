@@ -3,7 +3,9 @@
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
     import { useRoute } from 'vue-router';
     import ControlPanel from '../components/room/ControlPanel.vue';
+    import { useConnectionToast } from '../composables/useConnectionToast';
     import { readHashIdentity } from '../composables/useHashIdentity';
+    import { useRoomToast } from '../composables/useRoomToast';
     import { useSession } from '../composables/useSession';
     import { expectedTimeSec } from '../player/playback-sync';
     import { observeServerNowMs, serverNowEstimateMs } from '../player/server-clock';
@@ -15,9 +17,9 @@
     const route = useRoute();
     const { fetchMe } = useSession();
     const socket = new RoomSocket();
+    const toasts = useRoomToast();
+    const connectionToast = useConnectionToast();
 
-    const error = ref('');
-    const connected = ref(false);
     const playback = ref<RoomPlayback | null>(null);
     const role = ref<RoomRole | null>(null);
     const currentName = ref('Nothing queued');
@@ -100,7 +102,10 @@
 
     function onRoomError(message: WireMessage): void {
         const detail = message.message;
-        error.value = typeof detail === 'string' && detail !== '' ? detail : 'Room error.';
+        toasts.error(
+            'Room error',
+            typeof detail === 'string' && detail !== '' ? detail : 'Room error.',
+        );
     }
 
     function onJoinRejected(message: WireMessage): void {
@@ -152,7 +157,7 @@
 
     onMounted(() => {
         socket.onStatusChange = (status) => {
-            connected.value = status === 'open';
+            connectionToast.onStatus(status);
         };
         socket.on('room:snapshot', onSnapshot);
         socket.on('room:control', onControl);
@@ -191,6 +196,8 @@
 
     onBeforeUnmount(() => {
         pauseTick();
+        connectionToast.dispose();
+        toasts.dispose();
         socket.close();
     });
 </script>
@@ -205,10 +212,6 @@
             </div>
             <p v-if="!canMutate" class="control-page-viewonly">View-only</p>
         </header>
-        <p v-if="error !== ''" class="text-center text-sm text-red-400">{{ error }}</p>
-        <p v-if="!connected && error === ''" class="text-center text-sm text-gray-500">
-            Connecting to room…
-        </p>
         <control-panel
             :paused="paused"
             :position-sec="positionSec"

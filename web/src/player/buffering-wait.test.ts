@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STALL_NOTICE_MS, stallNoticeText, waitingText, waitNoticeText } from './buffering-wait';
+import { STALL_NOTICE_MS, stallNoticeText, waitingText } from './buffering-wait';
 
 const names = (userId: string): string => ({ 'mod-1': 'Mira', 'owner-1': 'Ola' })[userId] ?? userId;
 
@@ -39,26 +39,5 @@ describe('stallNoticeText', () => {
 
     it('shows nothing without a notice', () => {
         expect(stallNoticeText(null, 1000, names)).toBeNull();
-    });
-});
-
-describe('waitNoticeText', () => {
-    const held = { wait: { viewers: ['mod-1'], capped: [] }, stallNotice: null };
-    const dropped = { wait: null, stallNotice: { userIds: ['owner-1'], atMs: 1000 } };
-
-    it('shows the wait while the room holds', () => {
-        expect(waitNoticeText(held, false, names, 1000)).toBe('Waiting for Mira…');
-    });
-
-    it('shows the stopped note only while its window is open', () => {
-        expect(waitNoticeText(dropped, true, names, 1000)).toBe(
-            'Stopped waiting for Ola after 30 s',
-        );
-        expect(waitNoticeText(dropped, false, names, 1000)).toBeNull();
-    });
-
-    it('shows nothing without a wait or an open note', () => {
-        expect(waitNoticeText(null, true, names, 1000)).toBeNull();
-        expect(waitNoticeText({ wait: null, stallNotice: null }, true, names, 1000)).toBeNull();
     });
 });

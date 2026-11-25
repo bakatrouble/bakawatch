@@ -123,6 +123,44 @@ test.describe('desktop', () => {
     });
 });
 
+test.describe('desktop sidebar fill', () => {
+    test.use({ viewport: { width: 1440, height: 900 } });
+
+    test('the playlist fills the sidebar height and the viewers list sits at its bottom', async ({
+        page,
+    }) => {
+        await createRandomRoom(page);
+        await addMedia(page, MEDIA.short);
+        await expectReady(page, 0);
+        await expect
+            .poll(() => width(page.locator('.room-sidebar')), {
+                timeout: TIMEOUTS.ui,
+            })
+            .toBeGreaterThan(350);
+
+        // A short playlist: the space below it must still belong to the playlist.
+        const boxes = await page.evaluate(() => {
+            const rect = (el: Element | null) => {
+                if (el === null) {
+                    throw new Error('missing element');
+                }
+                const r = el.getBoundingClientRect();
+                return { top: r.top, bottom: r.bottom, height: r.height };
+            };
+            return {
+                inner: rect(document.querySelector('.room-sidebar-inner')),
+                playlist: rect(document.querySelector('[aria-label="playlist"]')),
+                viewers: rect(document.querySelector('.room-presence')),
+            };
+        });
+        // The viewers list ends at the sidebar's bottom padding (0.75rem).
+        expect(Math.abs(boxes.viewers.bottom - (boxes.inner.bottom - 12))).toBeLessThan(2);
+        // The playlist fills the space between the tabs and the viewers (gap 0.5rem).
+        expect(Math.abs(boxes.viewers.top - boxes.playlist.bottom - 8)).toBeLessThan(2);
+        expect(boxes.playlist.height).toBeGreaterThan(200);
+    });
+});
+
 test.describe('desktop with reduced motion', () => {
     test.use({ reducedMotion: 'reduce' });
 
