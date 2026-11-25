@@ -2276,6 +2276,23 @@ components:
       - name
       - thumbnailUrl
       description: "The current playlist item of one `GET /api/me/rooms` row: the name (or the URL when the item has no name) plus the server thumbnail when one was generated. Null when the room has nothing queued."
+    CursorPointer:
+      type: object
+      properties:
+        x:
+          type: number
+          format: double
+        "y":
+          type: number
+          format: double
+        updatedAt:
+          type: integer
+          format: int64
+      required:
+      - x
+      - "y"
+      - updatedAt
+      description: "A viewer's shared pointer on the video: `x`/`y` normalized `0..=1` inside the picture rect; `updatedAt` drives the inactivity TTL."
     DeleteAccountRequest:
       type: object
       properties:
@@ -2675,6 +2692,11 @@ components:
           - $ref: "#/components/schemas/SeekPreview"
           - type: "null"
           description: Live seek-bar probe; `None` while nobody previews.
+        pointers:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/CursorPointer"
+          description: "Live shared pointers, keyed by user id: a viewer pointing at the video (`cursor:point`). Ephemeral like `seek_preview`: no revision bump, and cleared on release, on the TTL, on leave, and on item change."
         wait:
           anyOf:
           - $ref: "#/components/schemas/PlaybackWait"
@@ -3129,7 +3151,7 @@ components:
       - targetMs
       - active
       - updatedAt
-      description: "Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release."
+      description: "Live seek-bar probe on [`Playback`](super::playback::Playback): set while dragging, cleared on release."
     SkipRecord:
       type: object
       properties:

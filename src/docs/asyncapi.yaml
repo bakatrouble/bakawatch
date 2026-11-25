@@ -14,6 +14,8 @@ channels:
     messages:
       LocalMediaRead:
         $ref: "#/components/messages/LocalMediaRead"
+      CursorPoint:
+        $ref: "#/components/messages/CursorPoint"
       RoomDelete:
         $ref: "#/components/messages/RoomDelete"
       RoomJoin:
@@ -99,6 +101,18 @@ operations:
     description: Answered with the requested chunk or an error.
     tags:
     - name: local-media
+  handle_cursor_point:
+    action: send
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/CursorPoint"
+    summary: Show or move your shared pointer on the video.
+    description: |-
+      Places a labelled marker at normalized `x`/`y` for every viewer; `active:
+      false` clears it. Never seeks playback.
+    tags:
+    - name: presence
   handle_room_delete:
     action: send
     channel:
@@ -487,6 +501,10 @@ components:
       name: room:admission:changed
       payload:
         $ref: "#/components/schemas/AdmissionChangedMessage"
+    CursorPoint:
+      name: cursor:point
+      payload:
+        $ref: "#/components/schemas/CursorPointMessage"
     LocalMediaChunk:
       name: local-media:chunk
       payload:
@@ -777,6 +795,53 @@ components:
       - skip
       - ended
       description: "Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode."
+    CursorPointMessage:
+      type: object
+      properties:
+        type:
+          type: string
+          description: Message name, fixed to `cursor:point`.
+          const: cursor:point
+        active:
+          type: boolean
+          description: "`true` places or moves the marker, `false` clears it. Required."
+        x:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Horizontal position in the picture rect, `0..=1`. Required when `active`.
+        "y":
+          type:
+          - number
+          - "null"
+          format: double
+          description: Vertical position in the picture rect, `0..=1`. Required when `active`.
+      required:
+      - active
+      allOf:
+      - $ref: "#/components/schemas/Envelope"
+      description: |-
+        Shared pointer on the video: `active: true` sets the sender's marker at normalized `x`/`y` (both required, finite, `0..=1`, measured inside the picture rect); `active: false` clears the sender's marker.
+
+        Sets `playback.pointers[sender]` and fans out `room:control`. Never moves the playback anchor and never bumps the revision. Any joined viewer may send it, guests included.
+    CursorPointer:
+      type: object
+      properties:
+        x:
+          type: number
+          format: double
+        "y":
+          type: number
+          format: double
+        updatedAt:
+          type: integer
+          format: int64
+      required:
+      - x
+      - "y"
+      - updatedAt
+      description: "A viewer's shared pointer on the video: `x`/`y` normalized `0..=1` inside the picture rect; `updatedAt` drives the inactivity TTL."
     Envelope:
       type: object
       properties:
@@ -1106,6 +1171,11 @@ components:
           - $ref: "#/components/schemas/SeekPreview"
           - type: "null"
           description: Live seek-bar probe; `None` while nobody previews.
+        pointers:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/CursorPointer"
+          description: "Live shared pointers, keyed by user id: a viewer pointing at the video (`cursor:point`). Ephemeral like `seek_preview`: no revision bump, and cleared on release, on the TTL, on leave, and on item change."
         wait:
           anyOf:
           - $ref: "#/components/schemas/PlaybackWait"
@@ -2046,7 +2116,7 @@ components:
       - targetMs
       - active
       - updatedAt
-      description: "Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release."
+      description: "Live seek-bar probe on [`Playback`](super::playback::Playback): set while dragging, cleared on release."
     SeekPreviewMessage:
       type: object
       properties:

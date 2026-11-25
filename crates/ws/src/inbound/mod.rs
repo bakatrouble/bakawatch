@@ -12,6 +12,9 @@
 //! capabilities back on the joining socket, and fans `room:control` out to
 //! the room. Anything the router answers directly is sent back on the
 //! sender's socket only.
+mod cursor_point;
+#[cfg(test)]
+mod cursor_point_tests;
 mod join;
 mod local_media;
 mod playback;
@@ -39,6 +42,7 @@ use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::RoomErrorMessage;
 use bakawatch_schema::ws::ClientMessage;
 
+use cursor_point::handle_cursor_point;
 use join::{handle_join, handle_room_delete};
 pub(crate) use local_media::handle_binary_chunk;
 use local_media::{
@@ -264,6 +268,15 @@ pub async fn dispatch_inbound_envelope(
             (
                 handle_seek_preview(state, out_tx, sock, inner).await,
                 "seek_preview".to_owned(),
+            )
+        }
+        RouteOutcome::CursorPoint => {
+            let ClientMessage::CursorPoint(inner) = &msg else {
+                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+            };
+            (
+                handle_cursor_point(state, out_tx, sock, inner).await,
+                "cursor_point".to_owned(),
             )
         }
         RouteOutcome::ViewerPreferences => {

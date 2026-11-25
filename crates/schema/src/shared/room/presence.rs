@@ -131,3 +131,41 @@ pub struct ViewerMediaPreferencesMessage {
     )]
     pub audio_track_id: Option<Option<String>>,
 }
+
+/// Shared pointer on the video: `active: true` sets the sender's marker at
+/// normalized `x`/`y` (both required, finite, `0..=1`, measured inside the
+/// picture rect); `active: false` clears the sender's marker.
+///
+/// Sets `playback.pointers[sender]` and fans out `room:control`. Never moves
+/// the playback anchor and never bumps the revision. Any joined viewer may
+/// send it, guests included.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "cursor:point"
+pub struct CursorPointMessage {
+    /// Message name, fixed to `cursor:point`.
+    #[serde(rename = "type", default)]
+    pub msg_type: String,
+    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
+    #[serde(flatten)]
+    pub envelope: Envelope,
+    /// `true` places or moves the marker, `false` clears it. Required.
+    pub active: bool,
+    /// Horizontal position in the picture rect, `0..=1`. Required when `active`.
+    #[serde(
+        default,
+        deserialize_with = "opt_finite_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub x: Option<f64>,
+    /// Vertical position in the picture rect, `0..=1`. Required when `active`.
+    #[serde(
+        default,
+        deserialize_with = "opt_finite_lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub y: Option<f64>,
+}

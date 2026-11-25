@@ -14,7 +14,9 @@
 
 use serde::Deserialize;
 
-use crate::shared::{ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage};
+use crate::shared::{
+    CursorPointMessage, ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
+};
 use crate::shared::{
     PlaybackLoopVideoMessage, PlaybackPauseMessage, PlaybackPlayMessage, PlaybackRateMessage,
     PlaybackSeekMessage, SponsorCancelMessage, SponsorUndoMessage,
@@ -90,6 +92,9 @@ pub enum ClientMessage {
     /// Live seek indicator.
     #[serde(rename = "seek:preview")]
     SeekPreview(SeekPreviewMessage),
+    /// Shared pointer on the video (`active`, normalized `x`/`y`).
+    #[serde(rename = "cursor:point")]
+    CursorPoint(CursorPointMessage),
     /// Per-viewer per-item media choice.
     #[serde(rename = "viewer:media:preferences")]
     ViewerMediaPreferences(ViewerMediaPreferencesMessage),
@@ -132,6 +137,7 @@ impl ClientMessage {
             Self::PlaylistPreview(_) => "playlist:preview",
             Self::ParticipantUpdate(_) => "participant:update",
             Self::SeekPreview(_) => "seek:preview",
+            Self::CursorPoint(_) => "cursor:point",
             Self::ViewerMediaPreferences(_) => "viewer:media:preferences",
             Self::LocalMediaChunk(_) => "local-media:chunk",
             Self::LocalMediaReady(_) => "local-media:ready",
@@ -165,6 +171,7 @@ impl ClientMessage {
             Self::PlaylistPreview(msg) => msg.envelope.request_id.as_deref(),
             Self::ParticipantUpdate(msg) => msg.envelope.request_id.as_deref(),
             Self::SeekPreview(msg) => msg.envelope.request_id.as_deref(),
+            Self::CursorPoint(msg) => msg.envelope.request_id.as_deref(),
             Self::ViewerMediaPreferences(msg) => msg.envelope.request_id.as_deref(),
             Self::LocalMediaReady(msg) => msg.envelope.request_id.as_deref(),
             Self::LocalMediaAbrPublish(msg) => msg.envelope.request_id.as_deref(),
@@ -197,6 +204,7 @@ impl ClientMessage {
             Self::PlaylistPreview(msg) => msg.envelope.room_slug(),
             Self::ParticipantUpdate(msg) => msg.envelope.room_slug(),
             Self::SeekPreview(msg) => msg.envelope.room_slug(),
+            Self::CursorPoint(msg) => msg.envelope.room_slug(),
             Self::ViewerMediaPreferences(msg) => msg.envelope.room_slug(),
             Self::LocalMediaReady(msg) => msg.envelope.room_slug(),
             Self::LocalMediaAbrPublish(msg) => msg.envelope.room_slug(),
@@ -232,6 +240,7 @@ impl ClientMessage {
             Self::PlaylistPreview(msg) => msg.envelope.source_user(),
             Self::ParticipantUpdate(msg) => msg.envelope.source_user(),
             Self::SeekPreview(msg) => msg.envelope.source_user(),
+            Self::CursorPoint(msg) => msg.envelope.source_user(),
             Self::ViewerMediaPreferences(msg) => msg.envelope.source_user(),
             Self::LocalMediaReady(msg) => msg.envelope.source_user(),
             Self::LocalMediaAbrPublish(msg) => msg.envelope.source_user(),
@@ -245,6 +254,7 @@ impl ClientMessage {
     pub fn rate_limit_kind(&self) -> Option<MessageKind> {
         match self {
             Self::SeekPreview(_) => Some(MessageKind::SeekPreview),
+            Self::CursorPoint(_) => Some(MessageKind::CursorPoint),
             Self::PlaybackSeek(_) => Some(MessageKind::PlaybackSeek),
             Self::ParticipantUpdate(_) => Some(MessageKind::ParticipantUpdate),
             Self::LocalMediaSignal(_) => Some(MessageKind::WebrtcSignal),

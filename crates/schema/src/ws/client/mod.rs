@@ -22,6 +22,8 @@ pub enum MessageKind {
     PlaybackSeek,
     /// `participant:update`: 30 per 15 s.
     ParticipantUpdate,
+    /// `cursor:point`: 60 cells, one per 50 ms (sustained 20 per second).
+    CursorPoint,
     /// `webrtc:signal`: 60 cells per 20 s, 4 cells per message.
     WebrtcSignal,
     /// `playlist:preview`: 30 per minute.

@@ -1,6 +1,6 @@
 // Room playback senders (extracted from Room.vue to keep the page under
-// the file cap): the playback:* control sender plus the seek:preview
-// sender, each gated on the caller's mutate/join state.
+// the file cap): the playback:* control sender plus the seek:preview and
+// cursor:point senders, each gated on the caller's mutate/join state.
 
 import { playerLog } from '../player/playerLog';
 import type { RoomSocket } from '../realtime/ws';
@@ -45,6 +45,21 @@ export function useRoomPlayback(options: {
         });
     }
 
+    // cursor:point {active, x, y} (SYNC-270): any joined member, guests
+    // included, so like sendAdvanceEnded only connected plus a seen snapshot
+    // gate it. Positions are normalized to the picture rect.
+    function sendCursorPoint(active: boolean, x?: number, y?: number): void {
+        if (!isConnected() || !isSnapshotSeen()) {
+            return;
+        }
+        socket.send({
+            type: 'cursor:point',
+            roomId: getRoomId(),
+            active,
+            ...(active ? { x, y } : {}),
+        });
+    }
+
     // playlist:advance {itemId, reason:'ended'} — end-of-media from any
     // joined member (guests included), so unlike sendPlayback this is not
     // canSend-gated: connected plus a seen snapshot is the join check.
@@ -64,5 +79,5 @@ export function useRoomPlayback(options: {
         socket.send({ type, roomId: getRoomId() });
     }
 
-    return { sendPlayback, sendSeekPreview, sendAdvanceEnded, sendSponsorCommand };
+    return { sendPlayback, sendSeekPreview, sendCursorPoint, sendAdvanceEnded, sendSponsorCommand };
 }

@@ -194,6 +194,7 @@
         youtubeIframe,
         presenceUsers,
         seekPreviewText,
+        remotePointers,
         sponsor,
         sponsorMarks,
         onSnapshot,
@@ -295,15 +296,14 @@
     }
 
     // Playback/seek-preview/advance senders live in useRoomPlayback.
-    const { sendPlayback, sendSeekPreview, sendAdvanceEnded, sendSponsorCommand } = useRoomPlayback(
-        {
+    const { sendPlayback, sendSeekPreview, sendCursorPoint, sendAdvanceEnded, sendSponsorCommand } =
+        useRoomPlayback({
             socket,
             getRoomId: () => roomId.value,
             canSend: () => canMutate.value,
             isConnected: () => connected.value,
             isSnapshotSeen: () => snapshotSeen.value,
-        },
-    );
+        });
     // SponsorBlock toasts (SYNC-259): Skipping/Skipped with owner and moderator actions.
     useSponsorBlockToasts({
         sponsor,
@@ -443,6 +443,7 @@
                                     :youtube-iframe="youtubeIframe"
                                     :source-url="currentItem?.sourceUrl ?? ''"
                                     :remote-seeker="seekPreviewText"
+                                    :remote-pointers="remotePointers"
                                     :item-id="currentItem?.id ?? null"
                                     :advance-on-ended="advanceOnEndedId"
                                     :streams="streams"
@@ -466,6 +467,7 @@
                                     @local-ended="sendAdvanceEnded"
                                     @presence-change="reporter.reportNow()"
                                     @seek-preview="sendSeekPreview"
+                                    @cursor-point="sendCursorPoint"
                                 />
                                 <room-stage-empty v-else :name="currentName" :item="currentItem" />
                             </template>

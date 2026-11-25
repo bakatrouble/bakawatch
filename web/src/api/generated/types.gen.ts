@@ -237,6 +237,15 @@ export type CurrentItem = {
 };
 
 /**
+ * A viewer's shared pointer on the video: `x`/`y` normalized `0..=1` inside the picture rect; `updatedAt` drives the inactivity TTL.
+ */
+export type CursorPointer = {
+    x: number;
+    y: number;
+    updatedAt: number;
+};
+
+/**
  * Request body for `DELETE /api/account`.
  */
 export type DeleteAccountRequest = {
@@ -615,6 +624,12 @@ export type Playback = {
      */
     seekPreview?: SeekPreview | null;
     /**
+     * Live shared pointers, keyed by user id: a viewer pointing at the video (`cursor:point`). Ephemeral like `seek_preview`: no revision bump, and cleared on release, on the TTL, on leave, and on item change.
+     */
+    pointers?: {
+        [key: string]: CursorPointer;
+    };
+    /**
      * Active buffering wait; `None` when the room is not waiting.
      */
     wait?: PlaybackWait | null;
@@ -984,7 +999,7 @@ export type RoomStateView = {
 };
 
 /**
- * Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release.
+ * Live seek-bar probe on [`Playback`](super::playback::Playback): set while dragging, cleared on release.
  */
 export type SeekPreview = {
     userId: string;

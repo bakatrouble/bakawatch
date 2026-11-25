@@ -8,8 +8,9 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::presence::{PresenceFields, SeekPreview};
-use super::sponsor::{SponsorBlockSettings, SponsorPlayback, SponsorSegment};
+use super::playback::Playback;
+use super::presence::PresenceFields;
+use super::sponsor::{SponsorBlockSettings, SponsorSegment};
 
 /// Who owns a room: a logged-in user id, or an anonymous `userId` identity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -181,52 +182,6 @@ pub struct StallNotice {
     pub user_ids: Vec<String>,
     /// Server clock (ms) when the wait ended.
     pub at_ms: i64,
-}
-
-/// Playback anchor block of the room state.
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Playback {
-    pub paused: bool,
-    pub playback_rate: f64,
-    pub timeline_anchor_ms: i64,
-    pub server_now_ms: i64,
-    pub video_loop: LoopMode,
-    /// Live seek-bar probe; `None` while nobody previews.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub seek_preview: Option<SeekPreview>,
-    /// Active buffering wait; `None` when the room is not waiting.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub wait: Option<PlaybackWait>,
-    /// Viewers whose current stall "Play anyway" released, keyed by user id
-    /// with the `loadingSinceMs` of the released episode. A new stall (a new
-    /// `loadingSinceMs`) waits again.
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    pub waived: HashMap<String, i64>,
-    /// Set when the last wait ended with viewers stalled past the cap.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub stall_notice: Option<StallNotice>,
-    /// SponsorBlock skip state of the current item; `None` until a segment is entered.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sponsor: Option<Box<SponsorPlayback>>,
-}
-
-impl Default for Playback {
-    fn default() -> Self {
-        Self {
-            paused: true,
-            playback_rate: 1.0,
-            timeline_anchor_ms: 0,
-            server_now_ms: 0,
-            video_loop: LoopMode::Off,
-            seek_preview: None,
-            wait: None,
-            waived: HashMap::new(),
-            stall_notice: None,
-            sponsor: None,
-        }
-    }
 }
 
 /// One entry in the room's `participants` map (keyed by user id).

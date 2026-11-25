@@ -10,6 +10,9 @@ import {
     parseMobileRoomLayout,
     parsePlayerMuted,
     parsePlayerVolume,
+    parsePointerActivation,
+    parsePointerKey,
+    parsePointerSharing,
     parseSubtitleEnabled,
     parseSubtitleLanguage,
     useDevicePrefsStore,
@@ -219,5 +222,27 @@ describe('device prefs store, ambient light', () => {
         setActivePinia(createPinia());
         const prefs = useDevicePrefsStore();
         expect(prefs.ambientLight).toBe(false);
+    });
+});
+
+describe('shared pointer preferences (SYNC-270)', () => {
+    it('activation reads right, middle or key; anything else is the right button', () => {
+        expect(parsePointerActivation(null)).toBe('right');
+        expect(parsePointerActivation('middle')).toBe('middle');
+        expect(parsePointerActivation('key')).toBe('key');
+        expect(parsePointerActivation('left')).toBe('right');
+    });
+
+    it('key reads a trimmed KeyboardEvent.code; absent or empty is the default key', () => {
+        expect(parsePointerKey(null)).toBe('KeyP');
+        expect(parsePointerKey('  ')).toBe('KeyP');
+        expect(parsePointerKey(' KeyZ ')).toBe('KeyZ');
+        expect(parsePointerKey('x'.repeat(33))).toBe('KeyP');
+    });
+
+    it('sharing is on unless the stored value is off', () => {
+        expect(parsePointerSharing(null)).toBe(true);
+        expect(parsePointerSharing('on')).toBe(true);
+        expect(parsePointerSharing('off')).toBe(false);
     });
 });

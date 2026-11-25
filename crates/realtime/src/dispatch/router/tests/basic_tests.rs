@@ -8,6 +8,7 @@ pub(crate) fn rate_kind(msg_type: &str) -> Option<MessageKind> {
         "participant:update" => Some(MessageKind::ParticipantUpdate),
         "local-media:webrtc:signal" => Some(MessageKind::WebrtcSignal),
         "playlist:preview" => Some(MessageKind::PlaylistPreview),
+        "cursor:point" => Some(MessageKind::CursorPoint),
         _ => None,
     }
 }
