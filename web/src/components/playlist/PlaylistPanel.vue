@@ -13,9 +13,6 @@ useLocalShare controller prop.
         LoaderCircleIcon,
         PlayIcon,
         PlusIcon,
-        RotateCcwIcon,
-        SkipForwardIcon,
-        Trash2Icon,
     } from '@lucide/vue';
     import UButton from '@nuxt/ui/components/Button.vue';
     import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue';
@@ -29,6 +26,7 @@ useLocalShare controller prop.
     import { originalMediaLink } from '../../utils/mediaLink';
     import './PlaylistPanel.css';
     import PlaylistImportInline from './PlaylistImportInline.vue';
+    import PlaylistRowActions from './PlaylistRowActions.vue';
 
     const props = defineProps<{
         items: PlaylistSnapshotItem[];
@@ -224,11 +222,8 @@ useLocalShare controller prop.
             <li
                 v-for="{ item, index } in rows"
                 :key="item.id"
-                class="playlist-row group"
-                :style="[
-                    props.canMutate ? { paddingRight: '2.25rem' } : {},
-                    canDrag(index) ? { touchAction: 'none' } : {},
-                ]"
+                class="playlist-row"
+                :style="canDrag(index) ? { touchAction: 'none' } : undefined"
                 :class="[
                     index === 0 ? 'playlist-row-current' : '',
                     canDrag(index) ? 'cursor-grab active:cursor-grabbing' : '',
@@ -259,34 +254,44 @@ useLocalShare controller prop.
                         </span>
                         <span v-if="item.isLive" class="playlist-live-badge"> live </span>
                     </div>
-                    <div v-if="displayUrl(item) !== ''" class="playlist-row-url">
-                        <a
-                            v-if="originalMediaLink(item.sourceUrl) !== null"
-                            class="playlist-row-url-text playlist-row-url-link"
-                            :href="originalMediaLink(item.sourceUrl) ?? undefined"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            :title="displayUrl(item)"
-                        >
-                            {{ shortUrl(item) }}
-                        </a>
-                        <span v-else class="playlist-row-url-text" :title="displayUrl(item)">
-                            {{ shortUrl(item) }}
-                        </span>
-                        <button
-                            class="playlist-copy-button"
-                            type="button"
-                            aria-label="Copy media URL"
-                            :title="copiedId === item.id ? 'Copied' : 'Copy media URL'"
-                            @click="copyUrl(item)"
-                        >
-                            <check-icon
-                                v-if="copiedId === item.id"
-                                class="size-3.5"
-                                aria-hidden="true"
-                            />
-                            <copy-icon v-else class="size-3.5" aria-hidden="true" />
-                        </button>
+                    <p v-if="item.author" class="playlist-row-author">{{ item.author }}</p>
+                    <div v-if="displayUrl(item) !== '' || props.canMutate" class="playlist-row-url">
+                        <template v-if="displayUrl(item) !== ''">
+                            <a
+                                v-if="originalMediaLink(item.sourceUrl) !== null"
+                                class="playlist-row-url-text playlist-row-url-link"
+                                :href="originalMediaLink(item.sourceUrl) ?? undefined"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                :title="displayUrl(item)"
+                            >
+                                {{ shortUrl(item) }}
+                            </a>
+                            <span v-else class="playlist-row-url-text" :title="displayUrl(item)">
+                                {{ shortUrl(item) }}
+                            </span>
+                            <button
+                                class="playlist-copy-button"
+                                type="button"
+                                aria-label="Copy media URL"
+                                :title="copiedId === item.id ? 'Copied' : 'Copy media URL'"
+                                @click="copyUrl(item)"
+                            >
+                                <check-icon
+                                    v-if="copiedId === item.id"
+                                    class="size-3.5"
+                                    aria-hidden="true"
+                                />
+                                <copy-icon v-else class="size-3.5" aria-hidden="true" />
+                            </button>
+                        </template>
+                        <playlist-row-actions
+                            v-if="props.canMutate"
+                            :item="item"
+                            :index="index"
+                            :count="props.items.length"
+                            :controller="props.controller"
+                        />
                     </div>
                     <p
                         v-if="describePlaylistRow(item).statusKind === 'error'"
@@ -306,62 +311,6 @@ useLocalShare controller prop.
                         {{ describePlaylistRow(item).statusText }}
                     </p>
                 </div>
-                <div
-                    v-if="props.canMutate && item.ingestStatus === 'error'"
-                    class="flex shrink-0 flex-col gap-0.5"
-                >
-                    <u-button
-                        class="size-6 text-muted-foreground hover:text-foreground"
-                        type="button"
-                        color="neutral"
-                        variant="ghost"
-                        square
-                        aria-label="retry"
-                        title="Retry"
-                        @click="void props.controller.retryItem(item.id)"
-                    >
-                        <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
-                    </u-button>
-                    <u-button
-                        class="size-6 text-muted-foreground hover:text-destructive"
-                        type="button"
-                        color="error"
-                        variant="ghost"
-                        square
-                        aria-label="remove"
-                        title="Remove"
-                        @click="void props.controller.removeItem(item.id)"
-                    >
-                        <trash2-icon class="size-3.5" aria-hidden="true" />
-                    </u-button>
-                </div>
-                <u-button
-                    v-if="props.canMutate && index === 0"
-                    class="playlist-item-action"
-                    type="button"
-                    color="neutral"
-                    variant="subtle"
-                    square
-                    aria-label="skip"
-                    title="Skip to next"
-                    :disabled="index >= props.items.length - 1"
-                    @click="props.controller.advanceItem(item.id, 'skip')"
-                >
-                    <skip-forward-icon class="size-3.5" aria-hidden="true" />
-                </u-button>
-                <u-button
-                    v-if="props.canMutate && index !== 0"
-                    class="playlist-item-action"
-                    type="button"
-                    color="error"
-                    variant="ghost"
-                    square
-                    aria-label="remove"
-                    title="Remove"
-                    @click="void props.controller.removeItem(item.id)"
-                >
-                    <trash2-icon class="size-3.5" aria-hidden="true" />
-                </u-button>
             </li>
         </ul>
         <p v-else class="text-sm text-muted-foreground">No items yet.</p>

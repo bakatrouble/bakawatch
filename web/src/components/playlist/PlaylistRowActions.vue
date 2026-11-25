@@ -1,0 +1,110 @@
+<!-- The owner/moderator action group of one playlist row, drawn inline in the row's
+URL line beside the media link. The current row (index 0) gets skip plus the
+advance dropdown; other rows get remove. An errored row gets retry and remove. -->
+<script setup lang="ts">
+    import { EllipsisIcon, RotateCcwIcon, SkipForwardIcon, Trash2Icon } from '@lucide/vue';
+    import UButton from '@nuxt/ui/components/Button.vue';
+    import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue';
+    import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist';
+
+    const props = defineProps<{
+        item: PlaylistSnapshotItem;
+        index: number;
+        count: number;
+        controller: PlaylistController;
+    }>();
+
+    function reAddMenuItems() {
+        return [
+            {
+                label: 'Re-add and advance',
+                disabled: props.item.sourceUrl === '',
+                onSelect: () => void reAddAndAdvance(),
+            },
+        ];
+    }
+
+    // Re-adds the current item's source to the end of the queue, then advances
+    // past it, so it plays again later. The advance waits for the add: a refused
+    // add leaves the current item playing.
+    async function reAddAndAdvance(): Promise<void> {
+        if (props.item.sourceUrl === '') {
+            return;
+        }
+        if (await props.controller.addUrl(props.item.sourceUrl)) {
+            props.controller.advanceItem(props.item.id, 'skip');
+        }
+    }
+</script>
+
+<template>
+    <div class="ml-auto flex shrink-0 items-center gap-0.5">
+        <template v-if="props.item.ingestStatus === 'error'">
+            <u-button
+                class="size-6 text-muted-foreground hover:text-foreground"
+                type="button"
+                color="neutral"
+                variant="ghost"
+                square
+                aria-label="retry"
+                title="Retry"
+                @click="void props.controller.retryItem(props.item.id)"
+            >
+                <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
+            </u-button>
+            <u-button
+                class="size-6 text-muted-foreground hover:text-destructive"
+                type="button"
+                color="error"
+                variant="ghost"
+                square
+                aria-label="remove"
+                title="Remove"
+                @click="void props.controller.removeItem(props.item.id)"
+            >
+                <trash2-icon class="size-3.5" aria-hidden="true" />
+            </u-button>
+        </template>
+        <div v-if="props.index === 0" class="flex items-center">
+            <u-button
+                class="size-6 rounded-r-none"
+                type="button"
+                color="neutral"
+                variant="subtle"
+                square
+                aria-label="skip"
+                title="Skip to next"
+                :disabled="props.index >= props.count - 1"
+                @click="props.controller.advanceItem(props.item.id, 'skip')"
+            >
+                <skip-forward-icon class="size-3.5" aria-hidden="true" />
+            </u-button>
+            <u-dropdown-menu :items="reAddMenuItems()" :content="{ align: 'end' }">
+                <u-button
+                    class="-ml-px size-6 rounded-l-none"
+                    type="button"
+                    color="neutral"
+                    variant="subtle"
+                    square
+                    aria-label="More advance options"
+                    title="More advance options"
+                >
+                    <ellipsis-icon class="size-3.5" aria-hidden="true" />
+                </u-button>
+            </u-dropdown-menu>
+        </div>
+        <u-button
+            v-else-if="props.item.ingestStatus !== 'error'"
+            class="size-6 text-muted-foreground hover:text-destructive"
+            type="button"
+            color="error"
+            variant="ghost"
+            square
+            aria-label="remove"
+            title="Remove"
+            @click="void props.controller.removeItem(props.item.id)"
+        >
+            <trash2-icon class="size-3.5" aria-hidden="true" />
+        </u-button>
+    </div>
+</template>

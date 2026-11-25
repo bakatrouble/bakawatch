@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { TIMEOUTS } from './support/config';
 import {
     chooseSelectOption,
+    createRandomRoom,
     joinRoom,
     openRoomSettings,
     registerViaApi,
@@ -82,7 +83,8 @@ test('a display name change and a slug rename reach the owner', async ({ page, b
     await settings.getByRole('button', { name: 'Save slug' }).click();
     await expect(page).toHaveURL(new RegExp(`/room/${nextSlug}$`), { timeout: TIMEOUTS.ui });
 
-    // The default-join-role select is part of the same dialog.
+    // The default-join-role select is on the Security tab of the same dialog.
+    await settings.getByRole('tab', { name: 'Security', exact: true }).click();
     await chooseSelectOption(page, 'Default join role', 'moderator');
     await expect(settings.getByRole('combobox', { name: 'Default join role' })).toContainText(
         'moderator',
@@ -111,4 +113,33 @@ test('a slug rename moves the other clients to the new slug', async ({ page, bro
         timeout: TIMEOUTS.ui,
     });
     await viewer.close();
+});
+
+// The settings form is split into tabs. Each tab keeps its own fields, a draft
+// typed on one tab survives a switch, and the Danger zone stays on every tab.
+test('room settings tabs group the fields and keep the Danger zone visible', async ({ page }) => {
+    await createRandomRoom(page);
+
+    const settings = await openRoomSettings(page);
+    const general = settings.getByRole('tab', { name: 'General', exact: true });
+    const security = settings.getByRole('tab', { name: 'Security', exact: true });
+    const playback = settings.getByRole('tab', { name: 'Playback', exact: true });
+    await expect(general).toHaveAttribute('aria-selected', 'true');
+    await expect(settings.getByRole('textbox', { name: 'room display name' })).toBeVisible();
+    await expect(settings.getByRole('combobox', { name: 'Default join role' })).toBeHidden();
+
+    await settings.getByRole('textbox', { name: 'room display name' }).fill('draft name');
+    await security.click();
+    await expect(settings.getByRole('combobox', { name: 'Default join role' })).toBeVisible();
+    await expect(settings.getByRole('textbox', { name: 'room display name' })).toBeHidden();
+    await expect(settings.getByRole('button', { name: 'Delete room', exact: true })).toBeVisible();
+
+    await playback.click();
+    await expect(settings.getByRole('combobox', { name: 'YouTube player' })).toBeVisible();
+    await expect(settings.getByRole('button', { name: 'Delete room', exact: true })).toBeVisible();
+
+    await general.click();
+    await expect(settings.getByRole('textbox', { name: 'room display name' })).toHaveValue(
+        'draft name',
+    );
 });

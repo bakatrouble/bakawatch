@@ -9,6 +9,7 @@ import {
     expectReady,
     joinRoom,
     playlistRows,
+    routeAuthor,
     setFixtureStatus,
     togglePlayback,
 } from './support/helpers';
@@ -212,4 +213,93 @@ test('a row and the room header link to the original URL; a local file has no li
     const localRow = await expectReady(page, 1);
     await expect(localRow.getByRole('link')).toHaveCount(0);
     await expect(localRow.getByRole('button', { name: 'Copy media URL' })).toHaveCount(1);
+});
+
+test('row actions sit in the URL row, stay visible, and the title spans the row', async ({
+    page,
+}) => {
+    await createRandomRoom(page);
+    await addMedia(page, MEDIA.short);
+    const row = await expectReady(page, 0);
+
+    const urlRow = row.locator('.playlist-row-url');
+    const skip = urlRow.getByLabel('skip');
+    await expect(skip).toBeVisible();
+    // No hover reveal: the enabled advance trigger is fully opaque with no pointer over the row.
+    // (Skip is disabled with a single item, so its opacity is the disabled style.)
+    await expect(urlRow.getByRole('button', { name: 'More advance options' })).toHaveCSS(
+        'opacity',
+        '1',
+    );
+
+    // In line with the media link: same vertical band as the link.
+    const linkBox = await urlRow.getByRole('link').boundingBox();
+    const skipBox = await skip.boundingBox();
+    expect(linkBox).not.toBeNull();
+    expect(skipBox).not.toBeNull();
+    if (linkBox === null || skipBox === null) {
+        return;
+    }
+    expect(skipBox.y).toBeGreaterThanOrEqual(linkBox.y - 4);
+    expect(skipBox.y + skipBox.height).toBeLessThanOrEqual(linkBox.y + linkBox.height + 4);
+
+    // The title is not clipped on the right: it reaches the row's content edge.
+    const titleBox = await row.locator('.playlist-row-title').boundingBox();
+    const rowBox = await row.boundingBox();
+    expect(titleBox).not.toBeNull();
+    expect(rowBox).not.toBeNull();
+    if (titleBox === null || rowBox === null) {
+        return;
+    }
+    expect(titleBox.x + titleBox.width).toBeGreaterThan(rowBox.x + rowBox.width - 16);
+});
+
+test('the row shows the author under the title when the item has one', async ({ page }) => {
+    await routeAuthor(page);
+    await createRandomRoom(page);
+    await addMedia(page, MEDIA.short);
+    const row = await expectReady(page, 0);
+    await expect(row.locator('.playlist-row-author')).toHaveText('Test Channel', {
+        timeout: TIMEOUTS.ui,
+    });
+});
+
+test('a row without an author renders no author line', async ({ page }) => {
+    await createRandomRoom(page);
+    await addMedia(page, MEDIA.short);
+    const row = await expectReady(page, 0);
+    await expect(row.locator('.playlist-row-author')).toHaveCount(0);
+});
+
+test('the advance dropdown re-adds the current item and advances past it', async ({ page }) => {
+    await createRandomRoom(page);
+    await addMedia(page, MEDIA.short);
+    await expectReady(page, 0);
+    await addMedia(page, MEDIA.long);
+    await expectReady(page, 1);
+
+    const rows = playlistRows(page);
+    await expect(rows.nth(0)).toContainText('cors/short.webm');
+    await rows.nth(0).getByRole('button', { name: 'More advance options' }).click();
+    await page.getByRole('menuitem', { name: 'Re-add and advance' }).click();
+
+    // The played item leaves the head; the re-added copy waits at the end.
+    await expect(rows.nth(0)).toContainText('cors/long.webm', { timeout: TIMEOUTS.ui });
+    await expect(rows.nth(0)).toHaveClass(/playlist-row-current/);
+    await expect(rows).toHaveCount(2, { timeout: TIMEOUTS.ui });
+    await expect(rows.nth(1)).toContainText('cors/short.webm', { timeout: TIMEOUTS.ui });
+});
+
+test('the re-add entry is disabled for a local file, which has no source URL', async ({ page }) => {
+    await page.addInitScript(() => {
+        Reflect.deleteProperty(window, 'showOpenFilePicker');
+    });
+    await createRandomRoom(page);
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Share Local File' }).click();
+    await (await chooser).setFiles(CLIP_FILES.short);
+    const row = await expectReady(page, 0);
+
+    await row.getByRole('button', { name: 'More advance options' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Re-add and advance' })).toBeDisabled();
 });

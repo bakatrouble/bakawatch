@@ -35,7 +35,7 @@ v-if on canSettings.
     <u-modal
         :open="props.open"
         title="Room settings"
-        description="Display name, room slug, join password, default join role, and YouTube player for this room."
+        description="Name, slug, join password, default join role, YouTube player and SponsorBlock for this room."
         :ui="{ content: 'max-h-[80vh] overflow-y-auto sm:max-w-lg' }"
         @update:open="onOpenChange"
     >
