@@ -1,5 +1,8 @@
 # Cross-check: message inventory vs `src/docs/asyncapi.yaml`
 
+> **Status:** this page records the drift found before the spec fix in commit `0d22ab5`, which corrected the description and security mismatches and documented `GET /api/thumbnails/{key}` (34 paths now). See [findings.md](../../findings.md).
+
+
 The AsyncAPI document is generated at build time by `build.rs` (oas-forge,
 `OutputKind::AsyncApi`) from the `@asyncapi` / `@channel` / `@send` / `@receive`
 doc comments in `crates/schema` and `crates/realtime` / `crates/ws` /

@@ -1,5 +1,8 @@
 # HTTP API flows
 
+> **Status:** this page records the drift found before the spec fix in commit `0d22ab5`, which corrected the description and security mismatches and documented `GET /api/thumbnails/{key}` (34 paths now). See [findings.md](../../findings.md).
+
+
 How every HTTP endpoint of bakawatch is mounted, authenticated, rate limited, executed,
 and which web code calls it.
 

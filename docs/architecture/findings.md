@@ -33,10 +33,11 @@ These are places where the code disagrees with its comments or with the publishe
 
 ## Published documents versus code
 
-- AsyncAPI: message names match the code exactly. Eight descriptions disagree with the code, `action: send/receive` is reversed relative to the spec, the binary `local-media:chunk` form is not modelled, and `room:renamed` has no `ServerMessage` variant. See [flows/ws/11-asyncapi-check.md](flows/ws/11-asyncapi-check.md).
-- OpenAPI: all 38 operations match the code. Six mounted endpoints are not documented, and six descriptions deviate from the code (for example, the `kick` and `settings` bodies are marked required but are optional). See [flows/http/README.md](flows/http/README.md).
+**Fixed in `0d22ab5`.** AsyncAPI: seven descriptions now describe the code. Both `room:delete` items (who may delete, and the order of steps) were one fix. The `send`/`receive` direction and the binary `local-media:chunk` form stay as they are, because the WS client generator builds `ClientMessage`/`ServerMessage` from them. OpenAPI: all six description deviations are corrected, and `GET /api/thumbnails/{key}` is now documented. The served documents, `/api/ws` and the OTLP proxy stay out of the REST document on purpose. Still open: `room:renamed` has no `ServerMessage` variant, which needs a code change. The pre-fix analysis is kept in [flows/ws/11-asyncapi-check.md](flows/ws/11-asyncapi-check.md) and [flows/http/README.md](flows/http/README.md).
 
 ## Stale comments
+
+**Fixed in `fb66c9b`** (merged in `d1870c5`), together with about 30 more of the same kind. Spec-owned comments were fixed in `0d22ab5`. The list below is the original record.
 
 - `dispatch/join.rs`, `join_core.rs` and `store_join.rs` refer to `super::flow`, which does not exist. The "not yet emitted" list in `dispatch/mod.rs` is out of date.
 - `crates/api/src/lib.rs` names a `login_throttle` module. The throttle is in `crates/auth/src/throttle.rs`.
