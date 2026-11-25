@@ -17,7 +17,7 @@ use super::router::error_event;
 use crate::config::WsConfig;
 use crate::identity::argon::verify_secret_async;
 use crate::identity::store_identity;
-use crate::room::lifecycle::admission::create_room;
+use crate::room::lifecycle::admission::{AdmissionError, RoomCreated, create_room};
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_store::RoomRegistration;
@@ -26,6 +26,121 @@ use bakawatch_store::Store;
 /// `room:error` for Valkey failures during join (fail-closed).
 fn internal_error() -> Value {
     error_event("internal", None)
+}
+
+/// Why the creation path did not produce a room to join.
+enum ClaimFailure {
+    /// Admission refused the request; the wire reason is reported.
+    Rejected(JoinReject),
+    /// A store or registry failure (fail-closed).
+    Internal,
+}
+
+/// Join `room_key` if the live store already holds it. `Ok(None)` means the
+/// room is absent and the caller must create it.
+async fn join_existing_room(
+    store: &Store,
+    room_key: &str,
+    parsed: &JoinPayload,
+    caller: &Caller,
+    config: &WsConfig,
+    now_ms: i64,
+) -> Result<Option<Vec<Value>>, ()> {
+    match store.live.get_state(room_key).await {
+        Ok(Some(_)) => Ok(Some(
+            join_room(
+                store,
+                room_key,
+                parsed,
+                caller,
+                config.youtube_iframe_default,
+                now_ms,
+            )
+            .await,
+        )),
+        Ok(None) => Ok(None),
+        Err(_) => Err(()),
+    }
+}
+
+/// Register a fresh claim in the SQL registry from its creation-time state.
+/// A lost claim race (`created: false`) leaves the winner's row alone.
+async fn register_created_room(store: &Store, created: &RoomCreated) -> Result<(), ()> {
+    if !created.created {
+        return Ok(());
+    }
+    let reg = RoomRegistration {
+        slug: &created.slug,
+        owner_id: &created.state.owner_id,
+        owner_kind: created.state.owner_kind,
+        permanent: created.state.permanent,
+        display_name: created.state.display_name.as_deref(),
+        now_ms: created.state.owner_updated_at,
+    };
+    match store.rooms.register_room(reg).await {
+        Ok(_) => Ok(()),
+        Err(_) => Err(()),
+    }
+}
+
+/// Log one admission outcome: outcome, redacted slug, and admission version.
+fn log_admission(created: &RoomCreated) {
+    tracing::debug!(
+        outcome = if created.created { "created" } else { "joined" },
+        room = %bakawatch_telemetry::redact::redact("roomId", &created.slug),
+        admission_version = created.state.room_security.admission_version,
+        "room admission"
+    );
+}
+
+/// Claim the requested room (or join the claim-race winner) and register a
+/// fresh claim. Logs the admission outcome exactly once.
+async fn claim_room(
+    store: &Store,
+    caller: &Caller,
+    requested: Option<&str>,
+    config: &WsConfig,
+) -> Result<RoomCreated, ClaimFailure> {
+    let created = match create_room(store, caller, requested, config).await {
+        Ok(created) => created,
+        Err(AdmissionError::Rejected(reason)) => {
+            tracing::debug!(outcome = "rejected", reason = %reason.reason(), "room admission");
+            return Err(ClaimFailure::Rejected(reason.into()));
+        }
+        Err(_) => return Err(ClaimFailure::Internal),
+    };
+    log_admission(&created);
+    register_created_room(store, &created)
+        .await
+        .map_err(|()| ClaimFailure::Internal)?;
+    Ok(created)
+}
+
+/// Creation path: admit, register, then run the join against the new slug.
+async fn create_and_join(
+    store: &Store,
+    parsed: &JoinPayload,
+    caller: &Caller,
+    requested: Option<&str>,
+    config: &WsConfig,
+    now_ms: i64,
+) -> Vec<Value> {
+    let created = match claim_room(store, caller, requested, config).await {
+        Ok(created) => created,
+        Err(ClaimFailure::Rejected(reason)) => {
+            return vec![rejected_event(reason, requested)];
+        }
+        Err(ClaimFailure::Internal) => return vec![internal_error()],
+    };
+    join_room(
+        store,
+        &created.slug,
+        parsed,
+        caller,
+        config.youtube_iframe_default,
+        now_ms,
+    )
+    .await
 }
 
 /// Run the full join flow against Valkey.
@@ -55,69 +170,17 @@ pub async fn handle_join_live(
         Err(reason) => return vec![rejected_event(reason, requested)],
     };
     let room_key = requested.unwrap_or_default();
-    if !room_key.is_empty() {
-        match store.live.get_state(room_key).await {
-            Ok(Some(_)) => {
-                return join_room(
-                    store,
-                    room_key,
-                    &parsed,
-                    &caller,
-                    config.youtube_iframe_default,
-                    now_ms,
-                )
-                .await;
-            }
-            Ok(None) => {}
-            Err(_) => return vec![internal_error()],
-        }
+    if room_key.is_empty() {
+        return create_and_join(store, &parsed, &caller, requested, config, now_ms).await;
     }
-    // Missing room: creation path. A claim race that loses to a concurrent
-    // creator returns the winner's record (`created: false`) and joins it.
-    let created = match create_room(store, &caller, requested, config).await {
-        Ok(created) => {
-            tracing::debug!(
-                outcome = if created.created { "created" } else { "joined" },
-                room = %bakawatch_telemetry::redact::redact("roomId", &created.slug),
-                admission_version = created.state.room_security.admission_version,
-                "room admission"
-            );
-            created
-        }
-        Err(crate::room::lifecycle::admission::AdmissionError::Rejected(reason)) => {
-            tracing::debug!(outcome = "rejected", reason = %reason.reason(), "room admission");
-            return vec![rejected_event(reason.into(), requested)];
-        }
-        Err(_) => return vec![internal_error()],
-    };
-    // Fresh claims register the SQL row from the creation-time state: the
-    // registry keeps the empty age from before this join's participant
-    // insert, so the sweeper's cutoff compares against creation. A lost
-    // claim race (`created: false`) leaves the winner's row alone.
-    if created.created {
-        let registry = &store.rooms;
-        let reg = RoomRegistration {
-            slug: &created.slug,
-            owner_id: &created.state.owner_id,
-            owner_kind: created.state.owner_kind,
-            permanent: created.state.permanent,
-            display_name: created.state.display_name.as_deref(),
-            now_ms: created.state.owner_updated_at,
-        };
-        match registry.register_room(reg).await {
-            Ok(_) => {}
-            Err(_) => return vec![internal_error()],
-        }
+    // Missing room falls through to the creation path. A claim race that
+    // loses to a concurrent creator returns the winner's record
+    // (`created: false`) and joins it.
+    match join_existing_room(store, room_key, &parsed, &caller, config, now_ms).await {
+        Ok(Some(events)) => events,
+        Ok(None) => create_and_join(store, &parsed, &caller, requested, config, now_ms).await,
+        Err(()) => vec![internal_error()],
     }
-    join_room(
-        store,
-        &created.slug,
-        &parsed,
-        &caller,
-        config.youtube_iframe_default,
-        now_ms,
-    )
-    .await
 }
 
 /// Verify-or-store the anonymous identity, gate on the room password, add

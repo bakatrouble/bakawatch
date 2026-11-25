@@ -22,6 +22,7 @@ use crate::resolve::live::{allowlist, run_resolver};
 use crate::room::state::now_ms;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
+use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 use bakawatch_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 
@@ -38,6 +39,41 @@ pub fn reclaim_task_interval(serve: &WsConfig) -> Duration {
     Duration::from_millis(reclaim_interval_ms(serve.ytdlp_timeout_ms))
 }
 
+/// The still-`resolving` item selected for a re-run, with its room state.
+struct PendingResolve {
+    state: RoomState,
+    url: String,
+    name: Option<String>,
+}
+
+/// Load the room and pick `item_id` when still `resolving`; `Ok(None)` is a
+/// drop, `Err(())` a failed load (mark the item error).
+async fn load_pending_resolve(
+    store: &Store,
+    room_id: &str,
+    item_id: &str,
+) -> Result<Option<PendingResolve>, ()> {
+    let state = match store.live.get_state(room_id).await {
+        Ok(Some(state)) => state,
+        Ok(None) => return Ok(None),
+        Err(err) => {
+            tracing::warn!(room = %room_id, item = %item_id, %err, "reclaim: room load failed");
+            return Err(());
+        }
+    };
+    let Some(item) = state.playlist.iter().find(|item| item.id == item_id) else {
+        return Ok(None);
+    };
+    if item.ingest_status != "resolving" {
+        return Ok(None);
+    }
+    Ok(Some(PendingResolve {
+        url: item.source_url.clone(),
+        name: (!item.name.trim().is_empty()).then(|| item.name.clone()),
+        state,
+    }))
+}
+
 /// Re-run one abandoned resolve: `resolve` maps `(url, name)` to the T19
 /// outcome, minted before apply. A still-`resolving` item resolves-or-errors and
 /// persists; anything else is dropped without a re-run or a write.
@@ -52,23 +88,13 @@ where
     F: FnOnce(String, Option<String>) -> Fut,
     Fut: Future<Output = Result<ResolvedMedia, ResolveFailure>> + Send,
 {
-    let mut state = match store.live.get_state(&room_id).await {
-        Ok(Some(state)) => state,
+    let pending = match load_pending_resolve(store, &room_id, &item_id).await {
+        Ok(Some(pending)) => pending,
         Ok(None) => return ReclaimDecision::Dropped,
-        Err(err) => {
-            tracing::warn!(room = %room_id, item = %item_id, %err, "reclaim: room load failed");
-            return ReclaimDecision::MarkedError;
-        }
+        Err(()) => return ReclaimDecision::MarkedError,
     };
-    let Some(item) = state.playlist.iter().find(|item| item.id == item_id) else {
-        return ReclaimDecision::Dropped;
-    };
-    if item.ingest_status != "resolving" {
-        return ReclaimDecision::Dropped;
-    }
-    let url = item.source_url.clone();
-    let name = (!item.name.trim().is_empty()).then(|| item.name.clone());
-    let outcome = resolve(url, name).await;
+    let mut state = pending.state;
+    let outcome = resolve(pending.url, pending.name).await;
     let ctx = PlaylistCtx {
         actor_id: None,
         now_ms: now_ms(),
@@ -76,10 +102,8 @@ where
         action_log_limit: serve.room_action_log_limit,
     };
     let decision = if let Ok(media) = outcome {
-        match apply_resolved(&mut state, &item_id, &media, &ctx) {
-            Ok(()) => ReclaimDecision::Requeued,
-            Err(_) => ReclaimDecision::MarkedError,
-        }
+        apply_resolved(&mut state, &item_id, &media, &ctx)
+            .map_or(ReclaimDecision::MarkedError, |()| ReclaimDecision::Requeued)
     } else {
         let _ = apply_resolve_error(&mut state, &item_id, RESOLVE_ABANDONED, &ctx);
         ReclaimDecision::MarkedError

@@ -72,6 +72,97 @@ pub fn sweepable(state: &RoomState, now_ms: i64) -> bool {
     }
 }
 
+/// Read the canonical live state for `room_id`, mapping a Valkey failure to
+/// [`SweepError::Store`].
+async fn load_live_state(store: &Store, room_id: &str) -> Result<Option<RoomState>, SweepError> {
+    store
+        .live
+        .get_state(room_id)
+        .await
+        .map_err(|err| SweepError::Store(DeleteError::Store(format!("{err:?}"))))
+}
+
+/// Drop a stale registry row whose Valkey state is gone so later passes stop
+/// seeing it; counts as kept. `true` is never returned.
+async fn drop_stale_row(store: &Store, room_id: &str) -> Result<bool, SweepError> {
+    store
+        .rooms
+        .remove_room(room_id)
+        .await
+        .map_err(SweepError::Registry)?;
+    Ok(false)
+}
+
+/// Delete `live` when it is [`sweepable`], else keep it; `true` means deleted.
+async fn delete_if_sweepable(
+    store: &Store,
+    room_id: &str,
+    live: &RoomState,
+    now_ms: i64,
+) -> Result<bool, SweepError> {
+    if !sweepable(live, now_ms) {
+        return Ok(false);
+    }
+    remove_room_data(store, room_id, live)
+        .await
+        .map_err(SweepError::Store)?;
+    store
+        .rooms
+        .remove_room(room_id)
+        .await
+        .map_err(SweepError::Registry)?;
+    tracing::debug!(
+        room = %bakawatch_telemetry::redact::redact("roomId", room_id),
+        "temporary room swept"
+    );
+    Ok(true)
+}
+
+/// Judge and act on one registry candidate: `true` when the room was deleted,
+/// `false` when it is kept. A stale registry row (no live state) is removed
+/// from the registry and counts as kept.
+async fn sweep_candidate(
+    store: &Store,
+    candidate: &RoomState,
+    now_ms: i64,
+    is_live: &(dyn Fn(&str) -> bool + Send + Sync),
+) -> Result<bool, SweepError> {
+    let room_id = candidate.room_id.as_str();
+    // Registry-side permanence short-circuits the Valkey read; the live
+    // recheck judges permanence again (migration rule included).
+    if is_permanent(candidate) || is_live(room_id) {
+        return Ok(false);
+    }
+    match load_live_state(store, room_id).await? {
+        Some(live) => delete_if_sweepable(store, room_id, &live, now_ms).await,
+        None => drop_stale_row(store, room_id).await,
+    }
+}
+
+/// Counts only at info: no room names or slugs (see module docs).
+fn log_sweep(outcome: SweepOutcome) {
+    if outcome.deleted > 0 {
+        log_sweep_deleted(outcome);
+    } else {
+        log_sweep_empty(outcome);
+    }
+}
+
+fn log_sweep_deleted(outcome: SweepOutcome) {
+    tracing::info!(
+        checked = outcome.checked,
+        deleted = outcome.deleted,
+        "temporary room sweep deleted rooms"
+    );
+}
+
+fn log_sweep_empty(outcome: SweepOutcome) {
+    tracing::debug!(
+        checked = outcome.checked,
+        "temporary room sweep: nothing to delete"
+    );
+}
+
 /// One sweep pass at `now_ms`: read candidates from `registry`, recheck each
 /// against live Valkey `store`, and delete through [`remove_room_data`]
 /// plus the registry row. Rooms still live on sockets (`is_live`), rooms
@@ -94,60 +185,11 @@ pub async fn sweep_once(
         deleted: 0,
     };
     for candidate in &candidates {
-        let room_id = candidate.room_id.as_str();
-        // Registry-side permanence short-circuits the Valkey read; the live
-        // recheck below judges permanence again (migration rule included).
-        if is_permanent(candidate) {
-            continue;
+        if sweep_candidate(store, candidate, now_ms, is_live).await? {
+            outcome.deleted += 1;
         }
-        if is_live(room_id) {
-            continue;
-        }
-        let live = store
-            .live
-            .get_state(room_id)
-            .await
-            .map_err(|err| SweepError::Store(DeleteError::Store(format!("{err:?}"))))?;
-        let Some(live) = live else {
-            // Valkey state is gone (deleted without registry cleanup):
-            // drop the stale row so later passes stop seeing it.
-            store
-                .rooms
-                .remove_room(room_id)
-                .await
-                .map_err(SweepError::Registry)?;
-            continue;
-        };
-        if !sweepable(&live, now_ms) {
-            continue;
-        }
-        remove_room_data(store, room_id, &live)
-            .await
-            .map_err(SweepError::Store)?;
-        store
-            .rooms
-            .remove_room(room_id)
-            .await
-            .map_err(SweepError::Registry)?;
-        outcome.deleted += 1;
-        tracing::debug!(
-            room = %bakawatch_telemetry::redact::redact("roomId", room_id),
-            "temporary room swept"
-        );
     }
-    // Counts only at info: no room names or slugs (see module docs).
-    if outcome.deleted > 0 {
-        tracing::info!(
-            checked = outcome.checked,
-            deleted = outcome.deleted,
-            "temporary room sweep deleted rooms"
-        );
-    } else {
-        tracing::debug!(
-            checked = outcome.checked,
-            "temporary room sweep: nothing to delete"
-        );
-    }
+    log_sweep(outcome);
     Ok(outcome)
 }
 

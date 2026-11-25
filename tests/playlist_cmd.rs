@@ -188,6 +188,28 @@ fn add_private_host_rejected_without_resolve() {
     assert!(s.action_log.is_empty(), "rejected add logs nothing");
 }
 
+/// Assert that advancing past `id` is a no-op for `reason`.
+fn assert_advance_noop(
+    s: &mut RoomState,
+    id: &str,
+    reason: AdvanceReason,
+    can_mutate: bool,
+    c: &PlaylistCtx<'_>,
+) {
+    let outcome = advance(s, id, reason, c, can_mutate);
+    assert!(matches!(outcome, Ok(AdvanceOutcome::Noop)), "noop advance");
+}
+
+fn skip_hands_playback_to_next(s: &mut RoomState, head: &str, next: &str, c: &PlaylistCtx<'_>) {
+    s.playback.paused = true;
+    let outcome = advance(s, head, AdvanceReason::Skip, c, true).expect("skip applies");
+    assert!(matches!(outcome, AdvanceOutcome::Advanced { index: 0 }));
+    assert_eq!(s.playlist.len(), 1);
+    assert_eq!(s.playlist[0].id, next);
+    assert!(!s.playback.paused);
+    assert_eq!(s.playback.timeline_anchor_ms, 0);
+}
+
 #[test]
 fn advance_stale_or_last_item_is_noop() {
     let mut s = state();
@@ -197,27 +219,15 @@ fn advance_stale_or_last_item_is_noop() {
     let rev = s.structural_revision;
     let log_len = s.action_log.len();
     // The head item is current: advancing past the other id is stale.
-    assert!(matches!(
-        advance(&mut s, &b, AdvanceReason::Ended, &c, false),
-        Ok(AdvanceOutcome::Noop)
-    ));
+    assert_advance_noop(&mut s, &b, AdvanceReason::Ended, false, &c);
     assert_eq!(s.playlist.len(), 2, "stale advance removes nothing");
     assert_eq!(s.structural_revision, rev, "stale advance bumps nothing");
     assert_eq!(s.action_log.len(), log_len, "stale advance logs nothing");
     // Skip past the head: the next item plays from 0, unpaused.
-    s.playback.paused = true;
-    let outcome = advance(&mut s, &a, AdvanceReason::Skip, &c, true).expect("skip applies");
-    assert!(matches!(outcome, AdvanceOutcome::Advanced { index: 0 }));
-    assert_eq!(s.playlist.len(), 1);
-    assert_eq!(s.playlist[0].id, b);
-    assert!(!s.playback.paused);
-    assert_eq!(s.playback.timeline_anchor_ms, 0);
+    skip_hands_playback_to_next(&mut s, &a, &b, &c);
     // The last item is never removed by advance.
     let rev = s.structural_revision;
-    assert!(matches!(
-        advance(&mut s, &b, AdvanceReason::Skip, &c, true),
-        Ok(AdvanceOutcome::Noop)
-    ));
+    assert_advance_noop(&mut s, &b, AdvanceReason::Skip, true, &c);
     assert_eq!(s.playlist.len(), 1);
     assert_eq!(s.structural_revision, rev);
 }
