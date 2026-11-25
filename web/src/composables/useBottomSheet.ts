@@ -256,13 +256,33 @@ export function useBottomSheet(options: BottomSheetOptions) {
         },
     };
 
-    /** The pill's click: a tap opens the sheet; the click after a drag does nothing. */
+    /** Opens the closed sheet the way a completed drag up does: it starts pulled
+     *  down by its full height, and the layout's --sheet-drag transition takes it to
+     *  0, so the sheet rises from the footer. The start pose is set without a
+     *  transition, and the layout is read once so the browser commits it first. */
+    async function slideOpen(onOpen: () => void): Promise<void> {
+        dragging.value = true;
+        onOpen();
+        await nextTick();
+        offset.value = sheetHeight();
+        await nextTick();
+        options.layoutEl.value?.getBoundingClientRect();
+        dragging.value = false;
+        offset.value = 0;
+    }
+
+    /** The pill's click: a tap opens the sheet with the slide-up; the click after a
+     *  drag does nothing. Off the sheet layout, or under reduced motion, it just opens. */
     function pillClick(onOpen: () => void): void {
         if (pillDragged) {
             pillDragged = false;
             return;
         }
-        onOpen();
+        if (!options.enabled.value || reducedMotion.value) {
+            onOpen();
+            return;
+        }
+        void slideOpen(onOpen);
     }
 
     // Content: a downward swipe closes the sheet only while the body is

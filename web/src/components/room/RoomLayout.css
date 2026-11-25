@@ -5,11 +5,23 @@
    sidebar is the side panel). Desktop (lg+) ignores the setting. */
 @reference "../../style.css";
 
+/* The glow and the closed narrow-screen panel reach past the layout's sides;
+   the page clips them at its own edges, so nothing scrolls sideways. */
+.room-page {
+    overflow-x: clip;
+}
+
 /* Viewport of the stage and the sidebar. Clips the track on narrow screens.
+   overflow-clip-margin lets the ambient glow reach past the stage on every side
+   (the glow ring overhangs by 1.75rem and its blur fades beyond that); the
+   sidebar is hidden with visibility when it is closed, so the wider clip never
+   shows it (see .room-sidebar).
    --room-panel-width: the narrow-screen side panel, 85% of the screen. */
 .room-layout {
-    @apply relative flex min-h-0 flex-1 overflow-hidden;
+    @apply relative flex min-h-0 flex-1;
     --room-panel-width: 85vw;
+    overflow: clip;
+    overflow-clip-margin: 5rem;
 }
 
 /* Stage and sidebar move together: the track is pushed left on narrow screens
@@ -44,6 +56,7 @@
 }
 
 .room-stage[data-ambient="on"] .room-player-box,
+.room-stage[data-ambient="on"] .video-player-frame,
 .room-stage[data-ambient="on"] .video-skin-root {
     background-color: transparent;
 }
@@ -57,12 +70,23 @@
     @apply flex shrink-0 items-center justify-between gap-2 px-3 pt-3 pb-2;
 }
 
-/* Narrow screens: a side panel pushed in from the right. */
+/* Narrow screens: a side panel pushed in from the right. Positioned so it paints
+   above the glow ring, which overhangs it. A closed sidebar turns invisible once
+   its slide-out ends (the delay matches the track's 200ms); opening is at once. */
 .room-sidebar {
-    @apply flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card;
+    @apply relative flex min-h-0 flex-col overflow-hidden rounded-xl border border-border bg-card;
     flex: 0 0 var(--room-panel-width);
     margin-left: 0.75rem;
     outline: none;
+    transition: visibility 0s linear 200ms;
+}
+
+.room-sidebar:not(.room-sidebar-collapsed) {
+    transition-delay: 0s;
+}
+
+.room-sidebar.room-sidebar-collapsed {
+    visibility: hidden;
 }
 
 .room-sidebar-inner {
@@ -134,19 +158,19 @@
     box-shadow: 0 -8px 24px rgb(0 0 0 / 0.35);
 }
 
-/* Footer height in sheet mode, so the covering layout can match it: the pill
-   (2.25rem) plus the gap and the legal line (1rem). */
+/* Footer height in sheet mode, so the covering layout can match it: the footer is
+   one row, as tall as the sheet pill (2.25rem) that sits in its middle. */
 .room-page:has(.room-layout-sheet) .room-footer {
-    height: 3.5rem;
+    height: 2.25rem;
 }
 
 .room-page:has(.room-layout-sheet .room-track-open) {
     padding-bottom: 0;
 }
 
-/* Footer height (3.5rem) plus the page's gap (0.75rem): the open sheet runs to the screen's bottom edge. */
+/* Footer height (2.25rem) plus the page's gap (0.75rem): the open sheet runs to the screen's bottom edge. */
 .room-layout-sheet:has(.room-track-open) {
-    margin-bottom: -4.25rem;
+    margin-bottom: -3rem;
 }
 
 .room-layout-sheet .room-sidebar.room-sidebar-collapsed {
@@ -197,7 +221,8 @@
         border-width: 1px;
         transition:
             width 200ms ease,
-            margin-left 200ms ease;
+            margin-left 200ms ease,
+            visibility 0s linear 200ms;
     }
 
     .room-sidebar.room-sidebar-collapsed {

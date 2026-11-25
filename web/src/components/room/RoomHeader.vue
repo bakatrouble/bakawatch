@@ -57,25 +57,31 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 </script>
 
 <template>
-    <div class="flex flex-wrap items-center gap-2">
-        <router-link to="/" class="text-sm font-semibold tracking-tight text-foreground">
+    <div class="room-header">
+        <router-link
+            to="/"
+            class="room-header-brand text-sm font-semibold tracking-tight text-foreground"
+        >
             bakawatch
         </router-link>
         <span class="room-header-divider" aria-hidden="true" />
-        <h1 class="room-header-title">Room {{ title }}</h1>
-        <u-button
-            type="button"
-            color="neutral"
-            variant="outline"
-            square
-            size="sm"
-            aria-label="Copy room link"
-            :title="copied ? 'Copied' : 'Copy room link'"
-            @click="copyRoomLink"
-        >
-            <copy-icon v-if="!copied" class="size-3.5" aria-hidden="true" />
-            <check-icon v-else class="size-3.5" aria-hidden="true" />
-        </u-button>
+        <div class="room-header-heading">
+            <h1 class="room-header-title">Room {{ title }}</h1>
+            <u-button
+                type="button"
+                color="neutral"
+                variant="outline"
+                square
+                size="sm"
+                class="room-header-hit shrink-0"
+                aria-label="Copy room link"
+                :title="copied ? 'Copied' : 'Copy room link'"
+                @click="copyRoomLink"
+            >
+                <copy-icon v-if="!copied" class="size-3.5" aria-hidden="true" />
+                <check-icon v-else class="size-3.5" aria-hidden="true" />
+            </u-button>
+        </div>
         <div class="room-header-status">
             <span class="room-header-playback-badge">
                 {{ playbackLabel }}
@@ -100,7 +106,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
             >
             <span v-else class="min-w-0 truncate text-muted-foreground">{{ props.mediaName }}</span>
         </div>
-        <div class="flex items-center gap-1.5">
+        <div class="room-header-controls">
             <u-button
                 ref="panelToggle"
                 type="button"
@@ -108,6 +114,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
                 variant="outline"
                 square
                 size="sm"
+                class="room-header-hit"
                 :aria-label="props.panelOpen ? 'Hide panel' : 'Show panel'"
                 :title="props.panelOpen ? 'Hide panel' : 'Show panel'"
                 :aria-pressed="props.panelOpen"
@@ -124,19 +131,56 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 <style scoped>
     @reference "../../style.css";
 
+    /* Phone (below sm): three rows, each one fixed on purpose. Row 1 is the
+       brand and the controls, row 2 the room title with its copy button, row 3
+       the media status. From sm up it is one row in DOM order. */
+    .room-header {
+        @apply flex flex-wrap items-center gap-2;
+    }
+
+    .room-header-brand {
+        @apply order-1 shrink-0 sm:order-none;
+    }
+
     .room-header-divider {
         @apply hidden h-4 w-px bg-border sm:block;
+    }
+
+    .room-header-heading {
+        @apply order-3 flex min-w-0 basis-full items-center gap-2 sm:order-none sm:basis-auto sm:max-w-[25%];
     }
 
     .room-header-title {
         @apply min-w-0 truncate text-sm font-semibold text-foreground;
     }
 
+    .room-header-controls {
+        @apply order-2 ml-auto flex shrink-0 items-center gap-1.5 sm:order-none;
+    }
+
     .room-header-status {
-        /* Grows from 8rem, so at phone widths the group wraps onto its own line
-           with room for the badge and a truncated title instead of being squeezed
-           under the badge and overflowing the header. */
-        @apply flex min-w-0 grow shrink basis-32 items-center gap-2 text-sm;
+        /* Full row on phones, so the badge, the author and a truncated media
+           title all fit. From sm it grows from 8rem and keeps 12rem, so a long
+           room title truncates before the media name does. */
+        @apply order-4 flex min-w-0 grow shrink basis-full items-center gap-2 text-sm sm:order-none sm:basis-32 sm:min-w-48;
+    }
+
+    /* Icon-only header buttons keep their size; on touch screens the hit area
+       grows to about 44px around them. */
+    .room-header-hit {
+        @apply relative;
+    }
+
+    @media (pointer: coarse) {
+        .room-header-hit::before {
+            content: "";
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 2.75rem;
+            height: 2.75rem;
+            transform: translate(-50%, -50%);
+        }
     }
 
     .room-header-media-link {

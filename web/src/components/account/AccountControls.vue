@@ -71,9 +71,15 @@
         <u-skeleton v-if="!known" class="h-7 w-24 motion-reduce:animate-none" aria-hidden="true" />
         <template v-else-if="isLoggedIn">
             <u-dropdown-menu :items="accountItems" :content="{ align: 'end' }">
-                <u-button type="button" color="neutral" variant="outline" size="sm">
-                    <user-icon class="size-3.5" aria-hidden="true" />
-                    {{ accountLabel }}
+                <u-button
+                    type="button"
+                    color="neutral"
+                    variant="outline"
+                    size="sm"
+                    class="max-w-36 min-w-0"
+                >
+                    <user-icon class="size-3.5 shrink-0" aria-hidden="true" />
+                    <span class="min-w-0 truncate">{{ accountLabel }}</span>
                 </u-button>
             </u-dropdown-menu>
         </template>

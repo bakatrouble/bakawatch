@@ -312,7 +312,7 @@ test.describe('bottom sheet footer and edges', () => {
 
         // The footer's legal line sits under the open sheet.
         const underSheet = await page.evaluate(() => {
-            const legal = document.querySelector('.room-footer-legal p');
+            const legal = document.querySelector('.room-footer p');
             if (legal === null) {
                 throw new Error('missing footer');
             }

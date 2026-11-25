@@ -1,26 +1,25 @@
 // Room page: WS player, playlist/logs panel, users strip, owner/admin delete.
 <script setup lang="ts">
-    import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import type { RoomDetail } from '../api';
     import type { AnonymousRoomPair } from '../api/http/rooms';
-    import RoomActionLog from '../components/logs/RoomActionLog.vue';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
     import RoomPlayer from '../components/player/RoomPlayer.vue';
     import LocalFilePicker from '../components/playlist/LocalFilePicker.vue';
-    import PlaylistPanel from '../components/playlist/PlaylistPanel.vue';
     import DeleteRoomDialog from '../components/room/DeleteRoomDialog.vue';
     import JoinPasswordPrompt from '../components/room/JoinPasswordPrompt.vue';
     import RoomFooter from '../components/room/RoomFooter.vue';
     import RoomHeader from '../components/room/RoomHeader.vue';
-    import RoomPresence from '../components/room/RoomPresence.vue';
     import RoomSettingsDialog from '../components/room/RoomSettingsDialog.vue';
     import RoomSheetHandle from '../components/room/RoomSheetHandle.vue';
     import RoomSheetPill from '../components/room/RoomSheetPill.vue';
+    import RoomSidebarBody from '../components/room/RoomSidebarBody.vue';
     import RoomSidebarHead from '../components/room/RoomSidebarHead.vue';
     import RoomSkeleton from '../components/room/RoomSkeleton.vue';
     import RoomStage from '../components/room/RoomStage.vue';
     import RoomStageEmpty from '../components/room/RoomStageEmpty.vue';
+    import type { SidebarTab } from '../components/room/sidebar-tab';
     import '../components/room/RoomLayout.css';
     import { useBottomSheet } from '../composables/useBottomSheet';
     import { useBufferingWaitToast } from '../composables/useBufferingWaitToast';
@@ -126,7 +125,13 @@
             toggleSidebar();
         }
     }
-    const panelTab = ref<'playlist' | 'logs'>('playlist');
+    const panelTab = ref<SidebarTab>('playlist');
+    // The Watchers tab exists only in the bottom sheet: leaving it falls back to Playlist.
+    watch(sheetMode, (sheet) => {
+        if (!sheet && panelTab.value === 'watchers') {
+            panelTab.value = 'playlist';
+        }
+    });
     const settingsOpen = ref(false);
     const snapshotSeen = ref(false);
 
@@ -477,6 +482,7 @@
                         <room-sheet-handle :grab="sheet.grab" />
                         <room-sidebar-head
                             :panel-tab="panelTab"
+                            :show-watchers="sheetMode"
                             :room-id="roomId"
                             :can-mutate="canMutate"
                             :can-settings="canSettings"
@@ -489,26 +495,16 @@
                             @pointercancel="sheet.grab.pointercancel"
                         />
                         <div ref="sheetBodyRef" class="room-sidebar-inner">
-                            <div class="flex min-h-0 flex-1 flex-col">
-                                <playlist-panel
-                                    v-if="panelTab === 'playlist'"
-                                    class="min-h-0 flex-1"
-                                    :items="panelItems"
-                                    :can-mutate="canMutate"
-                                    :controller="playlist"
-                                    :share="localShare"
-                                />
-                                <room-action-log
-                                    v-else
-                                    class="min-h-0 flex-1"
-                                    :default-open="true"
-                                />
-                            </div>
-                            <room-presence
+                            <room-sidebar-body
+                                :panel-tab="panelTab"
+                                :sheet-mode="sheetMode"
+                                :can-mutate="canMutate"
+                                :items="panelItems"
+                                :playlist="playlist"
+                                :share="localShare"
                                 :users="presenceUsers"
                                 :viewer-role="role"
-                                @set-role="moderation.setRole"
-                                @kick="moderation.kick"
+                                :moderation="moderation"
                             />
                         </div>
                     </aside>
