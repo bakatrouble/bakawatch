@@ -162,6 +162,46 @@ describe('useViewerMediaPreferences audio choice', () => {
         fire(snapshot([{ id: 'a-en', label: 'English', language: 'en-US', isDefault: true }]));
         expect(useSwitchableAudio().published.value).toEqual([]);
     });
+
+    // SYNC-283: the labeled default is a per-track master too; a deliberate
+    // pick of it plays its own source, not the item's base source.
+    it('plays the labeled default own source when it is picked', () => {
+        const { socket, sent, fire } = fakeSocket();
+        const api = mount(socket);
+        const withDefaultSrc = [{ ...JELLY[0], src: '/api/media/proxy/en' }, JELLY[1]];
+        fire(snapshot(withDefaultSrc));
+        expect(api.preferredAudioSrc.value).toBeNull();
+        api.chooseAudio('2');
+        expect(sent).toContainEqual({
+            type: 'viewer:media:preferences',
+            roomId: 'room-1',
+            itemId: ITEM,
+            audioTrackId: '2',
+        });
+        expect(api.audioId.value).toBe('2');
+        expect(api.preferredAudioSrc.value).toBe('/api/media/proxy/en');
+    });
+
+    it('restores a stored pick of the labeled default with its own source', () => {
+        const { socket, fire } = fakeSocket();
+        const api = mount(socket);
+        const withDefaultSrc = [{ ...JELLY[0], src: '/api/media/proxy/en' }, JELLY[1]];
+        fire(snapshot(withDefaultSrc, { [ITEM]: { audioTrackId: '2' } }));
+        expect(api.audioId.value).toBe('2');
+        expect(api.preferredAudioSrc.value).toBe('/api/media/proxy/en');
+    });
+
+    it('still plays the item base source for the default when it has no own source', () => {
+        const { socket, sent, fire } = fakeSocket();
+        const api = mount(socket);
+        fire(snapshot(JELLY, { [ITEM]: { audioTrackId: '2' } }));
+        // The stored id names a rendition that exists, so it is restored; with
+        // no source of its own it cannot override the room source.
+        expect(api.audioId.value).toBe('2');
+        expect(api.preferredAudioSrc.value).toBeNull();
+        api.chooseAudio('2');
+        expect(sent).toEqual([]);
+    });
 });
 
 describe('useViewerMediaPreferences subtitle choice', () => {

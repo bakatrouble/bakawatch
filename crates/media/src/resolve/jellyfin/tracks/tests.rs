@@ -73,6 +73,34 @@ fn each_audio_track_names_its_own_master_with_audio_stream_index() {
 }
 
 #[test]
+fn each_audio_choice_has_its_own_stable_play_session() {
+    let session_of = |src: &str| {
+        let url = url::Url::parse(src).expect("track url");
+        url.query_pairs()
+            .find(|(k, _)| k == "PlaySessionId")
+            .map(|(_, v)| v.into_owned())
+            .expect("PlaySessionId")
+    };
+    let first = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
+    let again = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
+    let sessions: Vec<String> = first
+        .audio
+        .iter()
+        .map(|t| session_of(t.src.as_deref().unwrap_or_default()))
+        .collect();
+    let repeat: Vec<String> = again
+        .audio
+        .iter()
+        .map(|t| session_of(t.src.as_deref().unwrap_or_default()))
+        .collect();
+    assert_eq!(sessions, repeat, "same choice, same session on every call");
+    let mut unique = sessions.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), sessions.len(), "one session per audio index");
+}
+
+#[test]
 fn text_subtitles_are_served_as_vtt_and_image_subtitles_are_unavailable() {
     let tracks = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
     assert_eq!(tracks.unavailable, ["Signs (PGS)", "ara"]);

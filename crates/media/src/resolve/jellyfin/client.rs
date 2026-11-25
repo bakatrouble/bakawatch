@@ -7,10 +7,12 @@
 //! stripped of its URL before it can reach a message.
 
 use std::collections::HashMap;
+use std::fmt::Write as _;
 
 use reqwest::StatusCode;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
+use sha2::{Digest, Sha256};
 use url::Url;
 
 use super::tracks::{MediaStreamDto, SourceTracks, source_tracks};
@@ -217,8 +219,10 @@ fn playable_master_url(
 ) -> Result<Url, ResolveFailure> {
     if audio {
         let bitrate = MAX_STREAMING_BITRATE.to_string();
+        let session = play_session_id(&["audio", item_id, media_source_id]);
         let pairs = [
             ("MediaSourceId", media_source_id),
+            ("PlaySessionId", session.as_str()),
             ("AudioCodec", "aac"),
             ("SegmentContainer", "ts"),
             ("MaxStreamingBitrate", bitrate.as_str()),
@@ -231,6 +235,10 @@ fn playable_master_url(
 /// `Videos/{id}/master.m3u8` for one item and media source. `audio_index`
 /// picks the audio stream (`AudioStreamIndex`); `None` keeps Jellyfin's
 /// default audio.
+///
+/// Each choice carries its own `PlaySessionId`. Jellyfin keys its transcode
+/// job on the session, not on `AudioStreamIndex` alone, so without one a
+/// different audio pick reuses the job of the first (SYNC-283).
 pub(super) fn video_master_url(
     server: &JellyfinServer,
     item_id: &str,
@@ -239,8 +247,15 @@ pub(super) fn video_master_url(
 ) -> Result<Url, ResolveFailure> {
     let bitrate = MAX_STREAMING_BITRATE.to_string();
     let index = audio_index.map(|index| index.to_string());
+    let session = play_session_id(&[
+        "video",
+        item_id,
+        media_source_id,
+        index.as_deref().unwrap_or("default"),
+    ]);
     let mut pairs = vec![
         ("MediaSourceId", media_source_id),
+        ("PlaySessionId", session.as_str()),
         ("VideoCodec", "h264"),
         ("AudioCodec", "aac"),
         ("SegmentContainer", "ts"),
@@ -250,6 +265,25 @@ pub(super) fn video_master_url(
         pairs.push(("AudioStreamIndex", index));
     }
     keyed_url(server, &format!("Videos/{item_id}/master.m3u8"), &pairs)
+}
+
+/// Deterministic Jellyfin `PlaySessionId` for one transcode choice: the first
+/// 16 bytes of a SHA-256 over `parts`, as 32 lowercase hex characters (the
+/// shape Jellyfin uses for session ids). The same parts always give the same
+/// id, so a manifest re-fetch reuses the job; a different part gives a new one.
+/// Parts are ids and numbers, never NUL, so the NUL separator is unambiguous.
+fn play_session_id(parts: &[&str]) -> String {
+    let mut hasher = Sha256::new();
+    for part in parts {
+        hasher.update(part.as_bytes());
+        hasher.update([0u8]);
+    }
+    let digest = hasher.finalize();
+    let mut hex = String::with_capacity(32);
+    for byte in &digest[..16] {
+        let _ = write!(hex, "{byte:02x}");
+    }
+    hex
 }
 
 /// `<base>/<path>?<pairs…>&ApiKey=<key>`. The key is always last.
