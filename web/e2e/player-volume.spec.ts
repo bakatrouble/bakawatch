@@ -122,16 +122,20 @@ test('an HLS item that loads already muted by device preference still unmutes', 
     await expectMedia(page);
     await togglePlayback(page);
     await expectPlaying(page);
-    await expect.poll(() => videoState(page), { timeout: TIMEOUTS.ui }).toMatchObject({
-        muted: true,
-    });
+    await expect
+        .poll(() => videoState(page), { timeout: TIMEOUTS.ui })
+        .toMatchObject({
+            muted: true,
+        });
 
     await revealControls(page);
     await page.getByRole('button', { name: 'Unmute' }).click();
     await expect(page.getByRole('button', { name: 'Mute' })).toBeVisible({ timeout: TIMEOUTS.ui });
-    await expect.poll(() => videoState(page), { timeout: TIMEOUTS.ui }).toMatchObject({
-        muted: false,
-    });
+    await expect
+        .poll(() => videoState(page), { timeout: TIMEOUTS.ui })
+        .toMatchObject({
+            muted: false,
+        });
 });
 
 /** Moves the pointer over the stage so the skin shows its controls. */

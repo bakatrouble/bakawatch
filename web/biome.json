@@ -9,7 +9,8 @@
             "!src/realtime/generated",
             "!src/style.css",
             "!auto-imports.d.ts",
-            "!components.d.ts"
+            "!components.d.ts",
+            "!assets"
         ]
     },
     "formatter": {

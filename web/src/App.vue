@@ -2,6 +2,7 @@
     import UApp from '@nuxt/ui/components/App.vue';
     import { computed } from 'vue';
     import { useRoute } from 'vue-router';
+    import logoSvg from '../assets/favicon.svg';
     import AccountControls from './components/account/AccountControls.vue';
     import AuthModal from './components/auth/AuthModal.vue';
     import AccountDialog from './components/dialogs/AccountDialog.vue';
@@ -10,7 +11,6 @@
     import { useAccountDialogStore } from './stores/account-dialog';
     import { useMyRoomsStore } from './stores/my-rooms';
     import { useSettingsDialogStore } from './stores/settings-dialog';
-    import logoSvg from '../assets/favicon.svg';
 
     // The room page renders its own compact top bar and footer, so the
     // global shell chrome hides there and stays everywhere else.
