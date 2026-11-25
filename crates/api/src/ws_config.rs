@@ -30,7 +30,12 @@ pub fn ws_config(
         proxy_allow_private_hosts: media.proxy_allow_private_hosts_normalized(),
         // Startup validation rejects a malformed list before this runs.
         jellyfin: media.jellyfin_servers().unwrap_or_default(),
-        sponsorblock_base_url: media.sponsorblock_base_url.clone(),
+        sponsorblock_base_url: media
+            .sponsorblock_base_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|base| !base.is_empty())
+            .map(str::to_owned),
         ytdlp: media.ytdlp_config(store.valkey_url.clone()),
     }
 }

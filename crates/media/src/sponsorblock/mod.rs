@@ -6,10 +6,11 @@
 //! `skipSegments` API by YouTube video id, fetched once per item at resolve
 //! time through the media egress.
 //!
-//! The API base URL is configuration (`MEDIA__SPONSORBLOCK_BASE_URL`), with
-//! no default: without it nothing is fetched and every item plays as before.
-//! Any failure (no id, transport error, bad body) also leaves the item
-//! without segments. Only `skip` segments in the known categories are kept.
+//! The API base URL is configuration (`MEDIA__SPONSORBLOCK_BASE_URL`) and
+//! defaults to the public SponsorBlock API ([`DEFAULT_API_BASE_URL`]); an
+//! empty value turns the fetch off, so every item plays as before. Any
+//! failure (no id, transport error, bad body) also leaves the item without
+//! segments. Only `skip` segments in the known categories are kept.
 
 use std::time::Duration;
 
@@ -27,6 +28,8 @@ mod tests;
 pub const FETCH_TIMEOUT: Duration = Duration::from_secs(5);
 /// Most segments kept for one item; the rest are dropped after sorting.
 pub const MAX_SEGMENTS: usize = 100;
+/// The public SponsorBlock API, the default base for `skipSegments`.
+pub const DEFAULT_API_BASE_URL: &str = "https://sponsor.ajay.app";
 
 /// One GET against the SponsorBlock API. The real one uses the media egress;
 /// tests use a fake. `None` on any failure.

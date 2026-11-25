@@ -142,3 +142,14 @@ async fn fetch_failure_leaves_the_item_without_segments() {
     let parsed = fetch_segments(&transport, "https://sponsor.example", "dQw4w9WgXcQ", None).await;
     assert!(parsed.is_empty());
 }
+
+#[tokio::test]
+async fn an_empty_base_fetches_nothing() {
+    let transport = Scripted {
+        body: Some(json!([{"segment": [1.0, 2.0], "category": "intro"}]).to_string()),
+        asked: Mutex::new(Vec::new()),
+    };
+    let parsed = fetch_segments(&transport, "", "dQw4w9WgXcQ", None).await;
+    assert!(parsed.is_empty());
+    assert!(transport.asked.lock().expect("lock").is_empty());
+}

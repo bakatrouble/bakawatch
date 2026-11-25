@@ -150,8 +150,9 @@ pub struct MediaArgs {
     /// Single-server form: the API key (`MEDIA__JELLYFIN_API_KEY`).
     pub jellyfin_api_key: Option<JellyfinApiKey>,
 
-    /// SponsorBlock API base URL (`MEDIA__SPONSORBLOCK_BASE_URL`). No default:
-    /// unset means YouTube items carry no SponsorBlock segments.
+    /// SponsorBlock API base URL (`MEDIA__SPONSORBLOCK_BASE_URL`). Defaults
+    /// to the public API ([`DEFAULT_API_BASE_URL`]); an empty value turns the
+    /// fetch off, so YouTube items carry no SponsorBlock segments.
     pub sponsorblock_base_url: Option<String>,
 }
 
@@ -169,7 +170,7 @@ impl Default for MediaArgs {
             jellyfin: Vec::new(),
             jellyfin_base_url: None,
             jellyfin_api_key: None,
-            sponsorblock_base_url: None,
+            sponsorblock_base_url: Some(crate::sponsorblock::DEFAULT_API_BASE_URL.to_owned()),
         }
     }
 }

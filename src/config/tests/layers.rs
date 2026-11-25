@@ -236,5 +236,22 @@ fn sponsorblock_base_url_comes_from_toml_and_the_env() {
         "the environment sits above the TOML file"
     );
     let cfg = serve_env(&[], &[("STORE__VALKEY_URL", VALKEY_URL)]).unwrap();
-    assert_eq!(cfg.media.sponsorblock_base_url, None, "unset by default");
+    assert_eq!(
+        cfg.media.sponsorblock_base_url.as_deref(),
+        Some("https://sponsor.ajay.app"),
+        "the public API is the default"
+    );
+    let cfg = serve_env(
+        &[],
+        &[
+            ("STORE__VALKEY_URL", VALKEY_URL),
+            ("MEDIA__SPONSORBLOCK_BASE_URL", ""),
+        ],
+    )
+    .unwrap();
+    assert_eq!(
+        cfg.media.sponsorblock_base_url.as_deref(),
+        Some(""),
+        "an empty value turns the fetch off (the engine drops empty bases)"
+    );
 }
