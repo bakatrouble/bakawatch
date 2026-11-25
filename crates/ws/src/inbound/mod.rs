@@ -28,6 +28,7 @@ mod presence_media_tests;
 use std::collections::HashSet;
 
 use axum::extract::FromRequestParts;
+use axum::extract::ws::Message;
 use axum::http::request::Parts;
 use serde_json::Value;
 use tokio::sync::mpsc;
@@ -154,63 +155,186 @@ fn reply_code(events: &[Value]) -> String {
         .map_or_else(|| "reply".to_owned(), |msg| msg.payload.code)
 }
 
-/// Route one validated, de-duplicated message and answer on this socket.
-///
-/// Room-wide effects (`room:control`) are fanned out with the room id; the
-/// joining socket receives them through its own fan-out subscription.
-/// Returns `false` when the outbound queue overflowed and the socket must
-/// close with 1013.
-#[allow(
-    clippy::too_many_lines,
-    reason = "dispatch table shares the socket/session/outcome plumbing."
-)]
-pub async fn dispatch_inbound_envelope(
+/// Direct replies for a routed message: the socket-survival flag and the
+/// outcome label recorded on the span.
+struct RouteRun {
+    ok: bool,
+    outcome: String,
+}
+
+/// A route's answer. `InvalidPayload` means the typed payload did not match
+/// the routed message; the dispatch sends that nack.
+enum RouteReply {
+    Completed(RouteRun),
+    InvalidPayload,
+}
+
+/// Run the route's handler and collect its outcome. `room:delete` (T25) and
+/// the L01/L03 relay messages have no router handler and never reach here.
+async fn run_route(
     state: &WsState,
-    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
+    out_tx: &mpsc::Sender<Message>,
     sock: &mut SocketState,
-    session: &Option<tower_sessions::Session>,
-    msg: ClientMessage,
-) -> bool {
+    session: Option<&tower_sessions::Session>,
+    msg: &ClientMessage,
+    route: RouteOutcome,
+) -> RouteReply {
+    match route {
+        RouteOutcome::Reply(events) => {
+            let code = reply_code(&events);
+            RouteReply::Completed(RouteRun {
+                ok: send_values(out_tx, &events).await,
+                outcome: code,
+            })
+        }
+        RouteOutcome::Join => {
+            let ClientMessage::RoomJoin(inner) = msg else {
+                return RouteReply::InvalidPayload;
+            };
+            RouteReply::Completed(RouteRun {
+                ok: handle_join(state, out_tx, sock, session, inner).await,
+                outcome: "join".to_owned(),
+            })
+        }
+        RouteOutcome::Playback(op) => RouteReply::Completed(RouteRun {
+            ok: handle_playback(state, out_tx, sock, msg, op).await,
+            outcome: "playback".to_owned(),
+        }),
+        RouteOutcome::Playlist => RouteReply::Completed(RouteRun {
+            ok: Box::pin(handle_playlist(state, out_tx, sock, msg)).await,
+            outcome: "playlist".to_owned(),
+        }),
+        RouteOutcome::PlaylistPreview => {
+            let ClientMessage::PlaylistPreview(inner) = msg else {
+                return RouteReply::InvalidPayload;
+            };
+            RouteReply::Completed(RouteRun {
+                ok: handle_playlist_preview(state, out_tx, sock, inner).await,
+                outcome: "playlist_preview".to_owned(),
+            })
+        }
+        RouteOutcome::Signal => {
+            let ClientMessage::LocalMediaSignal(inner) = msg else {
+                return RouteReply::InvalidPayload;
+            };
+            RouteReply::Completed(RouteRun {
+                ok: super::signal::handle_webrtc_signal(state, out_tx, sock, inner).await,
+                outcome: "signal".to_owned(),
+            })
+        }
+        RouteOutcome::ParticipantUpdate => {
+            let ClientMessage::ParticipantUpdate(inner) = msg else {
+                return RouteReply::InvalidPayload;
+            };
+            RouteReply::Completed(RouteRun {
+                ok: handle_participant_update(state, out_tx, sock, inner).await,
+                outcome: "participant_update".to_owned(),
+            })
+        }
+        RouteOutcome::SeekPreview => {
+            let ClientMessage::SeekPreview(inner) = msg else {
+                return RouteReply::InvalidPayload;
+            };
+            RouteReply::Completed(RouteRun {
+                ok: handle_seek_preview(state, out_tx, sock, inner).await,
+                outcome: "seek_preview".to_owned(),
+            })
+        }
+        RouteOutcome::CursorPoint => {
+            let ClientMessage::CursorPoint(inner) = msg else {
+                return RouteReply::InvalidPayload;
+            };
+            RouteReply::Completed(RouteRun {
+                ok: handle_cursor_point(state, out_tx, sock, inner).await,
+                outcome: "cursor_point".to_owned(),
+            })
+        }
+        RouteOutcome::ViewerPreferences => {
+            let ClientMessage::ViewerMediaPreferences(inner) = msg else {
+                return RouteReply::InvalidPayload;
+            };
+            RouteReply::Completed(RouteRun {
+                ok: handle_viewer_preferences(state, out_tx, sock, inner).await,
+                outcome: "viewer_preferences".to_owned(),
+            })
+        }
+    }
+}
+
+/// Handlers with no router entry; `Some` ends the dispatch with their result.
+async fn dispatch_direct(
+    state: &WsState,
+    out_tx: &mpsc::Sender<Message>,
+    sock: &mut SocketState,
+    msg: &ClientMessage,
+) -> Option<bool> {
     // `room:delete` (T25) is handled here: the router has no handler for it
     // and would nack `invalid_payload`. The gate already restricts it to
     // owners.
-    if let ClientMessage::RoomDelete(inner) = &msg {
-        return handle_room_delete(state, out_tx, sock, inner).await;
-    }
     // L01 local-file relay: `local-media:chunk` completes a parked provider
     // read, `local-media:ready` publishes relay meta + provider presence,
     // `viewer:remint` rotates the range-route capability. L03 adds
     // `local-media:abr:publish` (ABR record + snapshot fan-out + ready
     // reply). None has a router handler; all are mutation-gated here like
     // the router would.
-    if let ClientMessage::LocalMediaChunk(inner) = &msg {
-        return handle_local_chunk(state, out_tx, sock, inner).await;
+    match msg {
+        ClientMessage::RoomDelete(inner) => {
+            Some(handle_room_delete(state, out_tx, sock, inner).await)
+        }
+        ClientMessage::LocalMediaChunk(inner) => {
+            Some(handle_local_chunk(state, out_tx, sock, inner).await)
+        }
+        ClientMessage::LocalMediaReady(inner) => {
+            Some(handle_local_ready(state, out_tx, sock, inner).await)
+        }
+        ClientMessage::LocalMediaAbrPublish(inner) => {
+            Some(handle_abr_publish(state, out_tx, sock, inner).await)
+        }
+        ClientMessage::ViewerRemint(inner) => {
+            Some(handle_viewer_remint(state, out_tx, sock, inner).await)
+        }
+        _ => None,
     }
-    if let ClientMessage::LocalMediaReady(inner) = &msg {
-        return handle_local_ready(state, out_tx, sock, inner).await;
-    }
-    if let ClientMessage::LocalMediaAbrPublish(inner) = &msg {
-        return handle_abr_publish(state, out_tx, sock, inner).await;
-    }
-    if let ClientMessage::ViewerRemint(inner) = &msg {
-        return handle_viewer_remint(state, out_tx, sock, inner).await;
+}
+
+/// The `room:join` payload identity, used for WS rate-limit keys when the
+/// socket has not joined yet.
+fn join_user_id(msg: &ClientMessage) -> Option<String> {
+    let ClientMessage::RoomJoin(join) = msg else {
+        return None;
+    };
+    join.user_id.clone()
+}
+
+/// Identity for `(room, user)` rate-limit buckets: the joined account first,
+/// else the envelope's identity.
+fn rate_limit_user(sock: &SocketState, msg: &ClientMessage) -> Option<String> {
+    sock.user_id.clone().or_else(|| {
+        msg.source_user_id()
+            .or_else(|| join_user_id(msg))
+            .filter(|u| !u.trim().is_empty())
+    })
+}
+
+/// Route one validated, de-duplicated message and answer on this socket.
+///
+/// Room-wide effects (`room:control`) are fanned out with the room id; the
+/// joining socket receives them through its own fan-out subscription.
+/// Returns `false` when the outbound queue overflowed and the socket must
+/// close with 1013.
+pub async fn dispatch_inbound_envelope(
+    state: &WsState,
+    out_tx: &mpsc::Sender<Message>,
+    sock: &mut SocketState,
+    session: &Option<tower_sessions::Session>,
+    msg: ClientMessage,
+) -> bool {
+    if let Some(ok) = dispatch_direct(state, out_tx, sock, &msg).await {
+        return ok;
     }
     let room = room_for_message(sock, &msg);
-    let user = sock.user_id.clone().or_else(|| {
-        msg.source_user_id()
-            .or_else(|| {
-                if let ClientMessage::RoomJoin(join) = &msg {
-                    join.user_id.clone()
-                } else {
-                    None
-                }
-            })
-            .filter(|u| !u.trim().is_empty())
-    });
-    let key = match (&room, &user) {
-        (Some(room), Some(user)) => Some(RoomUser::new(room, user)),
-        _ => None,
-    };
+    let user = rate_limit_user(sock, &msg);
+    let key = route_key(room.as_deref(), user.as_deref());
     let started = std::time::Instant::now();
     // The `ws.inbound` span (created by the transport) carries the room slug
     // when it was known up front; fill it in here otherwise so every
@@ -219,99 +343,61 @@ pub async fn dispatch_inbound_envelope(
         tracing::Span::current().record("room", room);
     }
     let msg_type = msg.message_type();
-    let (ok, outcome) = match state.router().route(
-        msg_type,
-        msg.rate_limit_kind(),
-        key.as_ref(),
-        sock.session_kind,
-        sock.role,
-    ) {
-        RouteOutcome::Reply(events) => {
-            let code = reply_code(&events);
-            (send_values(out_tx, &events).await, code)
-        }
-        RouteOutcome::Join => {
-            let ClientMessage::RoomJoin(inner) = &msg else {
-                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-            };
-            (
-                handle_join(state, out_tx, sock, session.as_ref(), inner).await,
-                "join".to_owned(),
-            )
-        }
-        RouteOutcome::Playback(op) => (
-            handle_playback(state, out_tx, sock, &msg, op).await,
-            "playback".to_owned(),
+    let routed = run_route(
+        state,
+        out_tx,
+        sock,
+        session.as_ref(),
+        &msg,
+        state.router().route(
+            msg_type,
+            msg.rate_limit_kind(),
+            key.as_ref(),
+            sock.session_kind,
+            sock.role,
         ),
-        RouteOutcome::Playlist => (
-            Box::pin(handle_playlist(state, out_tx, sock, &msg)).await,
-            "playlist".to_owned(),
-        ),
-        RouteOutcome::PlaylistPreview => {
-            let ClientMessage::PlaylistPreview(inner) = &msg else {
-                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-            };
-            (
-                handle_playlist_preview(state, out_tx, sock, inner).await,
-                "playlist_preview".to_owned(),
-            )
-        }
-        RouteOutcome::Signal => {
-            let ClientMessage::LocalMediaSignal(inner) = &msg else {
-                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-            };
-            (
-                super::signal::handle_webrtc_signal(state, out_tx, sock, inner).await,
-                "signal".to_owned(),
-            )
-        }
-        RouteOutcome::ParticipantUpdate => {
-            let ClientMessage::ParticipantUpdate(inner) = &msg else {
-                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-            };
-            (
-                handle_participant_update(state, out_tx, sock, inner).await,
-                "participant_update".to_owned(),
-            )
-        }
-        RouteOutcome::SeekPreview => {
-            let ClientMessage::SeekPreview(inner) = &msg else {
-                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-            };
-            (
-                handle_seek_preview(state, out_tx, sock, inner).await,
-                "seek_preview".to_owned(),
-            )
-        }
-        RouteOutcome::CursorPoint => {
-            let ClientMessage::CursorPoint(inner) = &msg else {
-                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-            };
-            (
-                handle_cursor_point(state, out_tx, sock, inner).await,
-                "cursor_point".to_owned(),
-            )
-        }
-        RouteOutcome::ViewerPreferences => {
-            let ClientMessage::ViewerMediaPreferences(inner) = &msg else {
-                return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-            };
-            (
-                handle_viewer_preferences(state, out_tx, sock, inner).await,
-                "viewer_preferences".to_owned(),
-            )
+    )
+    .await;
+    let (ok, outcome) = match routed {
+        RouteReply::Completed(run) => (run.ok, run.outcome),
+        RouteReply::InvalidPayload => {
+            return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
         }
     };
     tracing::Span::current().record("ws_outcome", &outcome);
+    log_dispatch(
+        msg_type,
+        &outcome,
+        started,
+        room.as_deref(),
+        user.as_deref(),
+    );
+    ok
+}
+
+/// The WS rate-limit bucket of a message: `(room, user)` when both are known.
+fn route_key(room: Option<&str>, user: Option<&str>) -> Option<RoomUser> {
+    match (room, user) {
+        (Some(room), Some(user)) => Some(RoomUser::new(room, user)),
+        _ => None,
+    }
+}
+
+fn log_dispatch(
+    msg_type: &str,
+    outcome: &str,
+    started: std::time::Instant,
+    room: Option<&str>,
+    user: Option<&str>,
+) {
     tracing::debug!(
         msg_type = %msg_type,
         outcome = %outcome,
         elapsed_ms = started.elapsed().as_millis(),
-        room = ?room.as_deref().map(|id| bakawatch_telemetry::redact::redact("roomId", id)),
-        user = ?user.as_deref().map(|id| bakawatch_telemetry::redact::redact("userId", id)),
+        room = ?room.map(|id| bakawatch_telemetry::redact::redact("roomId", id)),
+        user = ?user.map(|id| bakawatch_telemetry::redact::redact("userId", id)),
         "ws dispatch"
     );
-    ok
 }
 
 #[cfg(test)]

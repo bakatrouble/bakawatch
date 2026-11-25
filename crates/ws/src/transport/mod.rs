@@ -19,6 +19,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::Value;
 use std::time::{Duration, Instant};
@@ -27,6 +28,7 @@ use tower_sessions::Session;
 use tracing::Instrument as _;
 
 use bakawatch_realtime::dispatch::router::error_event;
+use bakawatch_schema::shared::FanoutEvent;
 
 use super::{
     MaybeSession, RequestIdDedupe, WsState, clock_message,
@@ -130,24 +132,309 @@ fn nack_unparsable(
         .is_ok()
 }
 
+/// How the forwarder loop ended: the close frame to emit and whether the
+/// closing handshake still waits for the peer's reply.
+struct SocketExit {
+    frame: CloseFrame,
+    wait_for_reply: bool,
+}
+
+impl SocketExit {
+    fn new(code: u16, reason: &'static str, wait_for_reply: bool) -> Self {
+        Self {
+            frame: close_frame(code, reason),
+            wait_for_reply,
+        }
+    }
+
+    fn queue_full() -> Self {
+        Self::new(CLOSE_QUEUE_FULL, "outbound queue full", true)
+    }
+
+    fn peer_gone() -> Self {
+        Self::new(1000, "bye", false)
+    }
+}
+
+/// Queue one outbound message; `Some` closes the socket when the queue is full.
+fn send_or_close(out_tx: &mpsc::Sender<Message>, msg: Message) -> Option<SocketExit> {
+    if out_tx.try_send(msg).is_err() {
+        return Some(SocketExit::queue_full());
+    }
+    None
+}
+
+/// Heartbeat deadlines and the clock reply sent after each pong.
+struct Heartbeat {
+    last_pong: Instant,
+    last_ping_at: Option<Instant>,
+}
+
+impl Heartbeat {
+    fn new() -> Self {
+        Self {
+            last_pong: Instant::now(),
+            last_ping_at: None,
+        }
+    }
+
+    /// Arm the next ping, or end the socket when the pong deadline passed.
+    fn tick(&mut self, pong_timeout: Duration) -> Option<SocketExit> {
+        if self.last_pong.elapsed() > pong_timeout {
+            return Some(SocketExit::new(CLOSE_PONG_TIMEOUT, "pong timeout", true));
+        }
+        self.last_ping_at = Some(Instant::now());
+        None
+    }
+
+    fn clock_after_pong(&mut self) -> Message {
+        self.last_pong = Instant::now();
+        let rtt_ms = self.last_ping_at.map_or(0, |t| {
+            u64::try_from(t.elapsed().as_millis()).unwrap_or(u64::MAX)
+        });
+        Message::Text(clock_message(now_ms(), rtt_ms).into())
+    }
+}
+
+/// Writer task: drains the queue into the sink, then emits exactly one close
+/// frame from the forwarder's oneshot.
+fn spawn_writer(
+    mut sink: SplitSink<WebSocket, Message>,
+    mut out_rx: mpsc::Receiver<Message>,
+    close_rx: oneshot::Receiver<CloseFrame>,
+) -> tokio::task::JoinHandle<()> {
+    tokio::spawn(async move {
+        while let Some(msg) = out_rx.recv().await {
+            if sink.send(msg).await.is_err() {
+                return;
+            }
+        }
+        let frame = close_rx.await.unwrap_or_else(|_| close_frame(1000, "bye"));
+        // Exactly one close frame. A second `sink.close()` raced with the
+        // peer's close reply and produced TCP RSTs that discarded this frame.
+        // The sink is dropped here; the forwarder completes the closing
+        // handshake before dropping the stream.
+        let _ = sink.send(Message::Close(Some(frame))).await;
+    })
+}
+
+/// Borrowed per-socket pieces every frame handler needs.
+struct FrameContext<'a> {
+    state: &'a WsState,
+    out_tx: &'a mpsc::Sender<Message>,
+    session: &'a Option<Session>,
+    dedupe: &'a mut RequestIdDedupe,
+    heartbeat: &'a mut Heartbeat,
+}
+
+impl FrameContext<'_> {
+    /// Parse one text frame and dispatch it. `None` means the loop continues.
+    async fn text_frame(&mut self, sock: &mut SocketState, text: &str) -> Option<SocketExit> {
+        // Unparsable frames are ignored; nothing is echoed.
+        let value: Value = serde_json::from_str(text).ok()?;
+        // Inbound frames parse once into the typed union. A failed parse
+        // answers `invalid_payload` when a `type` is present (unknown or
+        // removed types land here too) and is ignored otherwise, like the
+        // envelope parse which requires `type`.
+        let msg: ClientMessage = if let Ok(msg) = serde_json::from_value(value.clone()) {
+            msg
+        } else {
+            // Frames without a `type` stay ignored, as the envelope parse
+            // requires it.
+            let msg_type = value.get("type").and_then(Value::as_str)?;
+            if nack_unparsable(self.out_tx, sock, self.dedupe, &value, msg_type) {
+                return None;
+            }
+            return Some(SocketExit::queue_full());
+        };
+        let fresh = match msg.request_id() {
+            Some(id) => self.dedupe.insert(id.to_owned()),
+            None => true,
+        };
+        // Duplicate requestIds are silently ignored: no ack, no dispatch. Kept
+        // simple per T08; no cached ack is stored. The span carries the
+        // message type and the room slug only, never the payload.
+        let room = room_for_message(sock, &msg);
+        let ws_span =
+            bakawatch_telemetry::ws_span::ws_message_span(msg.message_type(), room.as_deref());
+        if fresh
+            && !Box::pin(dispatch_inbound_envelope(
+                self.state,
+                self.out_tx,
+                sock,
+                self.session,
+                msg,
+            ))
+            .instrument(ws_span)
+            .await
+        {
+            return Some(SocketExit::queue_full());
+        }
+        None
+    }
+
+    /// Binary chunk frame for the parked provider read (G03 fast path).
+    async fn binary_frame(&self, sock: &mut SocketState, data: &[u8]) -> Option<SocketExit> {
+        // Malformed frames are dropped inside the handler (documented in
+        // relay); only a full outbound queue closes the socket.
+        let room = sock.rooms.iter().next().cloned();
+        let ok = super::handle_binary_chunk(self.state, self.out_tx, sock, data)
+            .instrument(bakawatch_telemetry::ws_span::ws_message_span(
+                "local-media:chunk",
+                room.as_deref(),
+            ))
+            .await;
+        if ok {
+            None
+        } else {
+            Some(SocketExit::queue_full())
+        }
+    }
+
+    async fn fanout(
+        &self,
+        sock: &mut SocketState,
+        event: Result<FanoutEvent, tokio::sync::broadcast::error::RecvError>,
+    ) -> Option<SocketExit> {
+        let event = match event {
+            Ok(event) => event,
+            Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => return None,
+            Err(tokio::sync::broadcast::error::RecvError::Closed) => {
+                return Some(SocketExit::new(1000, "bye", true));
+            }
+        };
+        // Room-filtered fan-out: broadcast events reach every socket, room
+        // events only their members, and targeted events only the target
+        // user's sockets.
+        if !event.delivers_to(&sock.rooms, sock.user_id.as_deref()) {
+            return None;
+        }
+        notices::apply_targeted_notice(&event, sock, self.state.registry()).await;
+        // The room is gone (T25 owns the deletion); the message above is the
+        // last frame this socket sends.
+        if is_room_deleted(&event) {
+            send_or_close(self.out_tx, Message::Text(event.value.to_string().into()))?;
+            return Some(SocketExit::new(1000, "room deleted", true));
+        }
+        send_or_close(self.out_tx, Message::Text(event.value.to_string().into()))
+    }
+
+    async fn frame(&mut self, sock: &mut SocketState, message: Message) -> Option<SocketExit> {
+        match message {
+            Message::Text(text) => self.text_frame(sock, &text).await,
+            Message::Binary(data) => self.binary_frame(sock, &data).await,
+            Message::Ping(data) => send_or_close(self.out_tx, Message::Pong(data)),
+            Message::Pong(_) => send_or_close(self.out_tx, self.heartbeat.clock_after_pong()),
+            // Peer initiated the close; our reply completes it.
+            Message::Close(_) => Some(SocketExit::peer_gone()),
+        }
+    }
+}
+
+fn is_room_deleted(event: &FanoutEvent) -> bool {
+    serde_json::from_value::<bakawatch_schema::shared::RoomDeletedMessage>(event.value.clone())
+        .is_ok_and(|msg| msg.msg_type == "room:deleted")
+}
+
+/// One thing the forwarder loop woke up for.
+enum LoopEvent {
+    Frame(Option<Result<Message, axum::Error>>),
+    Tick,
+    Fanout(Result<FanoutEvent, tokio::sync::broadcast::error::RecvError>),
+    Shutdown,
+}
+
+/// Wait for the next frame, heartbeat tick, fan-out event, or drain signal.
+async fn next_event(
+    stream: &mut SplitStream<WebSocket>,
+    ticker: &mut tokio::time::Interval,
+    fanout_rx: &mut tokio::sync::broadcast::Receiver<FanoutEvent>,
+    shutdown_rx: &mut tokio::sync::watch::Receiver<bool>,
+) -> LoopEvent {
+    tokio::select! {
+        message = stream.next() => LoopEvent::Frame(message),
+        _ = ticker.tick() => LoopEvent::Tick,
+        event = fanout_rx.recv() => LoopEvent::Fanout(event),
+        _ = shutdown_rx.changed() => LoopEvent::Shutdown,
+    }
+}
+
+impl LoopEvent {
+    /// Run the wakeup: `Some` exits the forwarder loop.
+    async fn run(
+        self,
+        ctx: &mut FrameContext<'_>,
+        sock: &mut SocketState,
+        pong_timeout: Duration,
+    ) -> Option<SocketExit> {
+        match self {
+            LoopEvent::Frame(Some(Ok(message))) => ctx.frame(sock, message).await,
+            // Peer is gone; no reply to wait for.
+            LoopEvent::Frame(Some(Err(_)) | None) => Some(SocketExit::peer_gone()),
+            LoopEvent::Tick => ctx.heartbeat.tick(pong_timeout).or_else(|| {
+                send_or_close(ctx.out_tx, Message::Ping(Bytes::from_static(b"bakawatch")))
+            }),
+            LoopEvent::Fanout(event) => ctx.fanout(sock, event).await,
+            LoopEvent::Shutdown => Some(SocketExit::new(CLOSE_DRAINING, "server draining", true)),
+        }
+    }
+}
+
+/// Complete the closing handshake (RFC 6455 section 7.1.1): read until the
+/// peer's close reply so no unread data remains when the socket is dropped.
+/// Dropping with unread data makes the kernel send RST, which can discard our
+/// queued Close frame before the peer reads it.
+async fn complete_close_handshake(stream: &mut SplitStream<WebSocket>) {
+    let _ = tokio::time::timeout(CLOSE_HANDSHAKE_TIMEOUT, async {
+        while let Some(message) = stream.next().await {
+            if matches!(message, Ok(Message::Close(_)) | Err(_)) {
+                break;
+            }
+        }
+    })
+    .await;
+}
+
+/// Record the departure, emit the close frame, and complete the closing
+/// handshake when the peer still owes a reply.
+async fn close_socket(
+    state: &WsState,
+    sock: &SocketState,
+    exit: SocketExit,
+    close_tx: oneshot::Sender<CloseFrame>,
+    out_tx: mpsc::Sender<Message>,
+    writer: tokio::task::JoinHandle<()>,
+    stream: &mut SplitStream<WebSocket>,
+) {
+    bakawatch_realtime::hub::local_media::provider_socket_closed(state.hub(), sock.id);
+    let departed = state.registry().leave_all(sock.id).await;
+    state.note_participants_left(&departed).await; // Drop rows, announce the room.
+    state.note_rooms_quiet(&sock.rooms).await; // Stamp emptied rooms.
+    tracing::info!(
+        socket_id = sock.id,
+        close_code = exit.frame.code,
+        rooms = sock.rooms.len(),
+        "ws disconnected"
+    );
+    let wait_for_reply = exit.wait_for_reply;
+    let _ = close_tx.send(exit.frame);
+    drop(out_tx);
+    let _ = writer.await;
+    if wait_for_reply {
+        complete_close_handshake(stream).await;
+    }
+}
+
 /// Run one socket until it closes, times out, overflows, drains, or its
 /// room is deleted.
 ///
 /// The writer task owns the sink; this task ends by sending the final close
 /// reason through a oneshot and dropping the queue sender, after which the
 /// writer emits the close frame and closes the socket.
-#[allow(
-    clippy::cast_possible_truncation,
-    reason = "RTT millis are clamped to u64 range above."
-)]
-#[allow(
-    clippy::too_many_lines,
-    reason = "socket state machine; arms share the sink/stream/dedupe locals."
-)]
 pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Session>) {
     let config = state.socket_config().clone();
-    let (mut sink, mut stream) = socket.split();
-    let (out_tx, mut out_rx) = mpsc::channel::<Message>(config.outbound_cap.max(1));
+    let (sink, mut stream) = socket.split();
+    let (out_tx, out_rx) = mpsc::channel::<Message>(config.outbound_cap.max(1));
     let mut fanout_rx = state.subscribe();
     let mut shutdown_rx = state.shutdown_watcher();
     let mut dedupe = RequestIdDedupe::new(config.dedupe_cap);
@@ -159,230 +446,33 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
         "ws connected"
     );
 
-    let writer = tokio::spawn(async move {
-        while let Some(msg) = out_rx.recv().await {
-            if sink.send(msg).await.is_err() {
-                return;
-            }
-        }
-        let frame = close_rx.await.unwrap_or_else(|_| close_frame(1000, "bye"));
-        // Exactly one close frame. A second `sink.close()` raced with the
-        // peer's close reply and produced TCP RSTs that discarded this frame.
-        // The sink is dropped here; the forwarder below completes the
-        // closing handshake before dropping the stream.
-        let _ = sink.send(Message::Close(Some(frame))).await;
-    });
+    let writer = spawn_writer(sink, out_rx, close_rx);
 
     let mut ticker = tokio::time::interval(config.heartbeat.ping_interval);
     ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-    let mut last_pong = Instant::now();
-    let mut last_ping_at: Option<Instant> = None;
+    let mut heartbeat = Heartbeat::new();
 
-    let (reason, wait_for_reply) = loop {
-        tokio::select! {
-            message = stream.next() => {
-                let Some(message) = message else {
-                    // Peer is gone; no reply to wait for.
-                    break (close_frame(1000, "bye"), false);
-                };
-                match message {
-                    Ok(Message::Text(text)) => {
-                        let value: Value = match serde_json::from_str(&text) {
-                            Ok(value) => value,
-                            // Unparsable frames are ignored; nothing is echoed.
-                            Err(_) => continue,
-                        };
-                        // Inbound frames parse once into the typed union. A
-                        // failed parse answers `invalid_payload` when a
-                        // `type` is present (unknown or removed types land
-                        // here too) and is ignored otherwise, like the
-                        // envelope parse which requires `type`.
-                        let msg: ClientMessage = if let Ok(msg) = serde_json::from_value(value.clone()) { msg } else {
-                            // Unknown or removed types, or a bad shape:
-                            // today's `invalid_payload` reply. Frames
-                            // without a `type` stay ignored, as the
-                            // envelope parse requires it.
-                            let Some(msg_type) =
-                                value.get("type").and_then(Value::as_str)
-                            else {
-                                continue;
-                            };
-                            if !nack_unparsable(&out_tx, &sock, &mut dedupe, &value, msg_type)
-                            {
-                                break (
-                                    close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
-                                    true,
-                                );
-                            }
-                            continue;
-                        };
-                        let fresh = match msg.request_id() {
-                            Some(id) => dedupe.insert(id.to_owned()),
-                            None => true,
-                        };
-                        // Duplicate requestIds are silently ignored: no
-                        // ack, no dispatch. Kept simple per T08; no cached
-                        // ack is stored. The span carries the message type
-                        // and the room slug only, never the payload.
-                        let room = room_for_message(&sock, &msg);
-                        let ws_span = bakawatch_telemetry::ws_span::ws_message_span(
-                            msg.message_type(),
-                            room.as_deref(),
-                        );
-                        if fresh && !Box::pin(dispatch_inbound_envelope(
-                            &state, &out_tx, &mut sock, &session, msg,
-                        ))
-                        .instrument(ws_span)
-                        .await
-                        {
-                            break (
-                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
-                                true,
-                            );
-                        }
-                    }
-                    Ok(Message::Binary(data)) => {
-                        // G03 fast path: binary chunk frame for the parked
-                        // provider read. Malformed frames are dropped inside
-                        // the handler (documented in relay); only a full
-                        // outbound queue closes the socket.
-                        let room = sock.rooms.iter().next().cloned();
-                        if !super::handle_binary_chunk(&state, &out_tx, &mut sock, &data)
-                            .instrument(bakawatch_telemetry::ws_span::ws_message_span(
-                                "local-media:chunk",
-                                room.as_deref(),
-                            ))
-                            .await
-                        {
-                            break (
-                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
-                                true,
-                            );
-                        }
-                    }
-                    Ok(Message::Ping(data)) => {
-                        if out_tx.try_send(Message::Pong(data)).is_err() {
-                            break (
-                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
-                                true,
-                            );
-                        }
-                    }
-                    Ok(Message::Pong(_)) => {
-                        last_pong = Instant::now();
-                        let rtt_ms = last_ping_at
-                            .map_or(0, |t| t.elapsed().as_millis().min(u128::from(u64::MAX)) as u64);
-                        let clock = Message::Text(
-                            clock_message(now_ms(), rtt_ms).into(),
-                        );
-                        if out_tx.try_send(clock).is_err() {
-                            break (
-                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
-                                true,
-                            );
-                        }
-                    }
-                    Ok(Message::Close(_)) => {
-                        // Peer initiated the close; our reply completes it.
-                        break (close_frame(1000, "bye"), false);
-                    }
-                    Err(_) => {
-                        // Transport is dead; no reply to wait for.
-                        break (close_frame(1000, "bye"), false);
-                    }
-                }
-            }
-            _ = ticker.tick() => {
-                if last_pong.elapsed() > config.heartbeat.pong_timeout {
-                    break (close_frame(CLOSE_PONG_TIMEOUT, "pong timeout"), true);
-                }
-                last_ping_at = Some(Instant::now());
-                if out_tx
-                    .try_send(Message::Ping(Bytes::from_static(b"bakawatch")))
-                    .is_err()
-                {
-                    break (close_frame(CLOSE_QUEUE_FULL, "outbound queue full"), true);
-                }
-            }
-            event = fanout_rx.recv() => {
-                match event {
-                    Ok(event) => {
-                        // Room-filtered fan-out: broadcast events reach every
-                        // socket, room events only their members,
-                        // and targeted events only the target user's sockets.
-                        if !event.delivers_to(&sock.rooms, sock.user_id.as_deref()) {
-                            continue;
-                        }
-                        notices::apply_targeted_notice(&event, &mut sock, state.registry()).await;
-                        // The room is gone (T25 owns the deletion); the
-                        // message above is the last frame this socket sends.
-                        // The type is read through the typed S2C struct.
-                        let room_deleted = serde_json::from_value::<
-                            bakawatch_schema::shared::RoomDeletedMessage,
-                        >(event.value.clone())
-                        .is_ok_and(|msg| msg.msg_type == "room:deleted");
-                        if room_deleted {
-                            if out_tx
-                                .try_send(Message::Text(event.value.to_string().into()))
-                                .is_err()
-                            {
-                                break (
-                                    close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
-                                    true,
-                                );
-                            }
-                            break (close_frame(1000, "room deleted"), true);
-                        }
-                        let text = Message::Text(event.value.to_string().into());
-                        if out_tx.try_send(text).is_err() {
-                            break (
-                                close_frame(CLOSE_QUEUE_FULL, "outbound queue full"),
-                                true,
-                            );
-                        }
-                    }
-                    Err(tokio::sync::broadcast::error::RecvError::Lagged(_)) => {}
-                    Err(tokio::sync::broadcast::error::RecvError::Closed) => {
-                        break (close_frame(1000, "bye"), true);
-                    }
-                }
-            }
-            _ = shutdown_rx.changed() => {
-                break (close_frame(CLOSE_DRAINING, "server draining"), true);
-            }
+    let exit = loop {
+        let mut ctx = FrameContext {
+            state: &state,
+            out_tx: &out_tx,
+            session: &session,
+            dedupe: &mut dedupe,
+            heartbeat: &mut heartbeat,
+        };
+        let event = next_event(&mut stream, &mut ticker, &mut fanout_rx, &mut shutdown_rx).await;
+        let next = event
+            .run(&mut ctx, &mut sock, config.heartbeat.pong_timeout)
+            .await;
+        if let Some(exit) = next {
+            break exit;
         }
         if state.is_draining() {
-            break (close_frame(CLOSE_DRAINING, "server draining"), true);
+            break SocketExit::new(CLOSE_DRAINING, "server draining", true);
         }
     };
 
-    bakawatch_realtime::hub::local_media::provider_socket_closed(state.hub(), sock.id);
-    let departed = state.registry().leave_all(sock.id).await;
-    state.note_participants_left(&departed).await; // Drop rows, announce the room.
-    state.note_rooms_quiet(&sock.rooms).await; // Stamp emptied rooms.
-    tracing::info!(
-        socket_id = sock.id,
-        close_code = reason.code,
-        rooms = sock.rooms.len(),
-        "ws disconnected"
-    );
-    let _ = close_tx.send(reason);
-    drop(out_tx);
-    let _ = writer.await;
-    if wait_for_reply {
-        // Complete the closing handshake (RFC 6455 section 7.1.1): read until
-        // the peer's close reply so no unread data remains when the socket is
-        // dropped. Dropping with unread data makes the kernel send RST, which
-        // can discard our queued Close frame before the peer reads it.
-        let _ = tokio::time::timeout(CLOSE_HANDSHAKE_TIMEOUT, async {
-            while let Some(message) = stream.next().await {
-                if matches!(message, Ok(Message::Close(_)) | Err(_)) {
-                    break;
-                }
-            }
-        })
-        .await;
-    }
+    close_socket(&state, &sock, exit, close_tx, out_tx, writer, &mut stream).await;
 }
 
 #[cfg(test)]

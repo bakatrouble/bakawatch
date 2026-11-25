@@ -9,9 +9,59 @@ use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
 use bakawatch_realtime::room::playback;
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_realtime::room::store::RoomStateUpdateError;
+use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaybackOp;
 use bakawatch_schema::ws::ClientMessage;
 use bakawatch_schema::ws::client::playback_command_from_message;
+
+/// The command's room: the envelope slug, else the first joined room.
+fn command_room(sock: &SocketState, msg: &ClientMessage) -> Option<String> {
+    msg.room_slug()
+        .or_else(|| sock.rooms.iter().next().cloned())
+}
+
+/// The updated room state and whether the command changed anything.
+struct UpdatedRoom {
+    state: RoomState,
+    changed: bool,
+}
+
+/// Apply the command under the room's CAS loop; the `Err` value is the nack
+/// code of the first refusal.
+async fn apply_update(
+    state: &WsState,
+    room: &str,
+    msg: &ClientMessage,
+    op: PlaybackOp,
+    actor: &str,
+    now: i64,
+    limit: u32,
+) -> Result<UpdatedRoom, &'static str> {
+    let updated = state
+        .backend()
+        .update_room(room, |room_state| {
+            let cmd = playback_command_from_message(msg).map_err(|_| "invalid_payload")?;
+            debug_assert_eq!(cmd.op(), op);
+            Ok::<bool, &'static str>(playback::apply_command(room_state, &cmd, actor, now, limit))
+        })
+        .await;
+    match updated {
+        Ok((room_state, changed)) => Ok(UpdatedRoom {
+            state: room_state,
+            changed,
+        }),
+        Err(err) => Err(update_error_code(&err)),
+    }
+}
+
+/// The nack code for a failed room-state update.
+fn update_error_code<E>(err: &RoomStateUpdateError<E>) -> &'static str {
+    match err {
+        RoomStateUpdateError::Mutate(_) => "invalid_payload",
+        RoomStateUpdateError::NotFound => "room_not_found",
+        _ => "internal",
+    }
+}
 
 /// Run a playback command (T11): load the room, apply the pure mutation,
 /// persist, and fan out `room:control` plus `room:snapshot` on the room
@@ -31,10 +81,7 @@ pub(crate) async fn handle_playback(
     msg: &ClientMessage,
     op: PlaybackOp,
 ) -> bool {
-    let room = msg
-        .room_slug()
-        .or_else(|| sock.rooms.iter().next().cloned());
-    let Some(room) = room else {
+    let Some(room) = command_room(sock, msg) else {
         return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
     };
     // Post-gate sockets joined with an identity, so this is only empty for
@@ -42,46 +89,48 @@ pub(crate) async fn handle_playback(
     let actor = sock.user_id.clone().unwrap_or_default();
     let now = now_ms();
     let serve = state.serve_config();
-    let limit = serve.room_action_log_limit;
-    let youtube_iframe_default = serve.youtube_iframe_default;
     // The message already parsed once at the transport; only the range
     // checks can still fail, nacking `invalid_payload` the same way.
     // reads did. The room lookup still runs first in each branch below so
     // `room_not_found` keeps its precedence over `invalid_payload`.
-    let updated = state
-        .backend()
-        .update_room(&room, |room_state| {
-            let cmd = playback_command_from_message(msg).map_err(|_| "invalid_payload")?;
-            debug_assert_eq!(cmd.op(), op);
-            Ok::<bool, &'static str>(playback::apply_command(
-                room_state, &cmd, &actor, now, limit,
-            ))
-        })
-        .await;
-    let (room_state, changed) = match updated {
-        Ok((saved, changed)) => (saved, changed),
-        Err(RoomStateUpdateError::Mutate(_)) => {
-            return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-        }
-        Err(RoomStateUpdateError::NotFound) => {
-            return send_values(out_tx, &[error_event("room_not_found", None)]).await;
-        }
-        Err(_) => return send_values(out_tx, &[error_event("internal", None)]).await,
+    let updated = match apply_update(
+        state,
+        &room,
+        msg,
+        op,
+        &actor,
+        now,
+        serve.room_action_log_limit,
+    )
+    .await
+    {
+        Ok(updated) => updated,
+        Err(code) => return send_values(out_tx, &[error_event(code, None)]).await,
     };
-    if !changed {
+    if !updated.changed {
         // Already in the requested state: nothing to announce to the room.
         // The sender gets the current control so a stale view self-corrects.
         tracing::debug!(op = ?op, "playback command was a no-op");
-        return send_values(out_tx, &[playback::control_event(&room_state, now)]).await;
+        return send_values(out_tx, &[playback::control_event(&updated.state, now)]).await;
     }
     state.fanout().publish(FanoutEvent::room(
         &room,
-        playback::control_event(&room_state, now),
+        playback::control_event(&updated.state, now),
     ));
     state.fanout().publish(FanoutEvent::room(
         &room,
-        build_snapshot_value(&room_state, youtube_iframe_default),
+        build_snapshot_value(&updated.state, serve.youtube_iframe_default),
     ));
-    tracing::debug!(op = ?op, room = %bakawatch_telemetry::redact::redact("roomId", &room), revision = room_state.revision, "playback command");
+    log_playback(op, &room, updated.state.revision);
     true
+}
+
+/// Log a persisted playback command with its room and revision.
+fn log_playback(op: PlaybackOp, room: &str, revision: u64) {
+    tracing::debug!(
+        op = ?op,
+        room = %bakawatch_telemetry::redact::redact("roomId", room),
+        revision = revision,
+        "playback command"
+    );
 }
