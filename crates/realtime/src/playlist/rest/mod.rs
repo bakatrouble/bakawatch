@@ -425,8 +425,11 @@ where
 /// Import entries of a stored preview into the room: authorize, check the
 /// preview against the room and caller, import, persist, and fan out. The
 /// queue head resolves right after the save — it is the item that plays
-/// next, so its first play is now; the other entries stay lazy until the
-/// queue reaches them.
+/// next, so its first play is now; every other imported entry is handed to
+/// the process-wide paced resolve queue (SYNC-281), so a season or series
+/// import resolves in the background instead of waiting for playback to
+/// reach each entry. A backend with no hub (tests) leaves them lazy, same as
+/// before.
 ///
 /// # Errors
 /// [`PlaylistRestError`] for the authorization, preview, or store refusal.
@@ -486,6 +489,24 @@ where
             follow.name.as_deref(),
         )
         .await?;
+    }
+    if let Some(hub) = mutation.hub {
+        // The head (if any) just resolved above and is no longer lazy, so
+        // this only reaches the entries the import left `resolving`. The
+        // queue's own lease (N02, in resolve_item_once) makes a later
+        // advance onto one of these race-safe: whichever side runs first
+        // resolves it, the other sees it already settled and skips.
+        for item in state.playlist.iter().filter(|item| item.is_lazy_remote()) {
+            hub.resolve_queue()
+                .enqueue(crate::hub::playlist::ResolveJob {
+                    store: store.clone(),
+                    fanout: hub.fanout().clone(),
+                    serve: mutation.serve.clone(),
+                    room: room_id.to_owned(),
+                    actor: Some(actor.clone()),
+                    item_id: item.id.clone(),
+                });
+        }
     }
     Ok(Mutated {
         state,

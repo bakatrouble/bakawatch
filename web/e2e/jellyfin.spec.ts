@@ -143,3 +143,26 @@ test('an imported season resolves its first episode and plays it through the pro
     await expectPlaying(page);
     expect((await mediaState(page))?.paused).toBe(false);
 });
+
+test('an imported entry behind the head resolves in the background, without being played', async ({
+    page,
+}) => {
+    await createRandomRoom(page);
+    await addMedia(page, itemPage(SEASON_1));
+    const preview = page.getByLabel('playlist import');
+    await expect(preview).toBeVisible({ timeout: TIMEOUTS.ui });
+    await importDialog(page).getByRole('button', { name: 'Import (2)' }).click();
+    await expect(playlistRows(page)).toHaveCount(2, { timeout: TIMEOUTS.ui });
+    await importDialog(page).getByRole('button', { name: 'Cancel' }).click();
+    await expect(page.getByLabel('playlist import')).toHaveCount(0);
+
+    // The head resolves on import (it plays next); never skip onto the
+    // second row, so the only way it can resolve is the paced background
+    // queue (SYNC-281) the import now also feeds.
+    await expect(playlistRows(page).first().locator('.playlist-row-status')).toHaveCount(0, {
+        timeout: TIMEOUTS.resolve,
+    });
+    await expect(playlistRows(page).nth(1).locator('.playlist-row-status')).toHaveCount(0, {
+        timeout: TIMEOUTS.resolve,
+    });
+});
