@@ -1,7 +1,8 @@
 # bakawatch example configuration.
 #
-# Pass this file with `--config bakawatch.example.toml` (or set
-# BAKAWATCH_CONFIG). Copy it and edit the copy; do not commit real secrets.
+# Copy it to `config.toml` in the working directory and it is read on start;
+# `--config <path>` or BAKAWATCH_CONFIG names a file elsewhere. Do not commit
+# real secrets.
 #
 # Precedence, highest first: command-line flags, environment variables,
 # the .env file (only with --env-file), this file, built-in defaults.

@@ -40,8 +40,9 @@ cargo run -- serve --valkey-url redis://127.0.0.1:6379
 cd web && pnpm install && pnpm run dev
 ```
 
-Without `--config` or `--env-file`, no file is read. Settings come from flags
-and environment variables only.
+`./config.toml` in the working directory is read when it exists (copy
+`bakawatch.example.toml` there); `--config`/`BAKAWATCH_CONFIG` names another
+file, and no `.env` file is read unless `--env-file` names it.
 
 ## Configuration reference
 
@@ -53,8 +54,8 @@ Settings come from five layers, highest first:
 2. **Environment variables**.
 3. **A `.env` file**, read only when named with `--env-file <path>` or
    `BAKAWATCH_ENV_FILE`. Values are literal; no `${VAR}` expansion.
-4. **A TOML file**, read only when named with `--config <path>` or
-   `BAKAWATCH_CONFIG`.
+4. **A TOML file**: `./config.toml` in the working directory when it exists,
+   or the file named with `--config <path>` or `BAKAWATCH_CONFIG`.
 5. **Built-in defaults** (listed below).
 
 A file that is named must exist and parse. Errors name the layer and the key,

@@ -16,7 +16,7 @@
 //! keep working the way clap's parser accepted them, and the one list,
 //! so `MEDIA__PROXY_ALLOW_PRIVATE_HOSTS=a,b` is a list and not a string.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use rune_config::{
     CliOverrides, ConfigErrors, ConfigLoader, DotenvOptions, EnvMapping, LoadedConfig, ValueKind,
@@ -77,15 +77,33 @@ pub struct Loaded {
     pub report: String,
 }
 
-/// Loads the serve settings for this process: the two selected files (when
-/// given), the environment, then the flags.
+/// Name of the TOML file read from the working directory when no file is
+/// selected.
+pub const DEFAULT_CONFIG_FILE: &str = "config.toml";
+
+/// The default config file of `dir`, only when it exists as a file.
+#[must_use]
+pub fn default_config_file(dir: &Path) -> Option<PathBuf> {
+    let path = dir.join(DEFAULT_CONFIG_FILE);
+    path.is_file().then_some(path)
+}
+
+/// Loads the serve settings for this process: the file layers (the named ones,
+/// else `./config.toml` when it exists), the environment, then the flags.
 ///
 /// # Errors
 ///
 /// Every problem in every layer, each naming its layer and, where known, its
 /// key.
 pub fn load(flags: &ServeFlags) -> Result<Loaded, ConfigErrors> {
-    load_with(flags, &FileLayers::selected_by(flags), config_env_vars())
+    let mut files = FileLayers::selected_by(flags);
+    // Nothing named on purpose: `./config.toml` is used when it exists, so a
+    // checkout or a directory can carry its settings without a flag. Absent
+    // means no file layer at all.
+    if files.config.is_none() {
+        files.config = default_config_file(Path::new("."));
+    }
+    load_with(flags, &files, config_env_vars())
 }
 
 /// Loads the serve settings from explicit inputs instead of the process.

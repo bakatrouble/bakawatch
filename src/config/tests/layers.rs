@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use super::{VALKEY_URL, serve_all, serve_env, write};
-use crate::config::{ConfigError, FileLayers};
+use crate::config::{ConfigError, FileLayers, default_config_file};
 
 #[test]
 fn nested_env_names_fill_the_sections_and_defaults_fill_the_rest() {
@@ -253,5 +253,34 @@ fn sponsorblock_base_url_comes_from_toml_and_the_env() {
         cfg.media.sponsorblock_base_url.as_deref(),
         Some(""),
         "an empty value turns the fetch off (the engine drops empty bases)"
+    );
+}
+
+#[test]
+fn a_config_toml_in_the_directory_is_used_only_when_it_exists() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(
+        default_config_file(dir.path()).is_none(),
+        "an absent config.toml means no file layer"
+    );
+
+    let toml = dir.path().join("config.toml");
+    write(
+        &toml,
+        "[store]\nvalkey_url = \"redis://from-default-file\"\n",
+    );
+    let found = default_config_file(dir.path()).expect("the file exists");
+    let cfg = serve_all(
+        &[],
+        &[],
+        &FileLayers {
+            config: Some(found),
+            env_file: None,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        cfg.store.valkey_url.as_deref(),
+        Some("redis://from-default-file")
     );
 }

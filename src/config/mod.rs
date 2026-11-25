@@ -10,11 +10,12 @@
 //! 2. environment variables,
 //! 3. the `.env` file, only with `--env-file <path>` or
 //!    `BAKAWATCH_ENV_FILE`,
-//! 4. the TOML file, only with `--config <path>` or `BAKAWATCH_CONFIG`,
+//! 4. the TOML file: `--config <path>`, `BAKAWATCH_CONFIG`, or `./config.toml`
+//!    in the working directory when that file exists,
 //! 5. the defaults in each owning crate's `Default` impl (through serde).
 //!
-//! No file is searched by default, so production never reads a `./.env` or
-//! a per-user config. Unknown TOML keys are ignored (no
+//! Only `./config.toml` is picked up on its own, and only when it exists; the
+//! `.env` file is never read unless named. Unknown TOML keys are ignored (no
 //! `deny_unknown_fields`); a bad value is reported with its layer and key.
 //!
 //! # Names
@@ -49,7 +50,7 @@ mod loader;
 mod tests;
 
 pub use flags::ServeFlags;
-pub use loader::{FileLayers, Loaded, env_mapping, load, load_with};
+pub use loader::{FileLayers, Loaded, default_config_file, env_mapping, load, load_with};
 
 use bakawatch_api::config::ApiArgs;
 use bakawatch_auth::config::AuthArgs;

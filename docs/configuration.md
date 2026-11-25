@@ -7,15 +7,16 @@ Precedence, highest first:
 2. **environment variables**,
 3. **the `.env` file**, only when selected with `--env-file <path>` or
    `BAKAWATCH_ENV_FILE`,
-4. **the TOML file**, only when selected with `--config <path>` or
-   `BAKAWATCH_CONFIG`,
+4. **the TOML file**: `--config <path>`, `BAKAWATCH_CONFIG`, or `./config.toml`
+   in the working directory when that file exists,
 5. **built-in defaults**.
 
-No file is searched by default: without `--config`/`--env-file` (or their
-`BAKAWATCH_*` variables) nothing on disk is read, so production never picks up
-a stray `./.env` or a per-user config. A file that *is* selected must exist and
-parse; a bad value is reported with the layer it came from and the key, for
-example `environment variable STORE__VALKEY_URL: ...` or
+Only `./config.toml` is picked up on its own: with no `--config` and no
+`BAKAWATCH_CONFIG`, the working directory's `config.toml` is used when it is
+there, and nothing is read when it is not. The `.env` file is never read
+without `--env-file`/`BAKAWATCH_ENV_FILE`. A file that is selected or found
+must parse; a bad value is reported with the layer it came from and the key,
+for example `environment variable STORE__VALKEY_URL: ...` or
 `project file /etc/bakawatch.toml: \`store.valkey_url\`: ...`.
 
 ## Names
