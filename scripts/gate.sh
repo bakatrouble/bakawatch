@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run the project gates in order and print how long each step took:
 # cargo check, the test suite (scripts/test-suite.sh), fmt, clippy with
-# default and no-default features, the generated-docs comparison against
+# default and no-default features, cargo deny (advisories, licenses,
+# sources, bans), the generated-docs comparison against
 # HEAD, then the web checks (biome + eslint, vue-tsc, vitest) and the
 # Playwright suite (scripts/web-e2e.sh). Step logs go to /tmp/opencode. Stops at the first failing
 # check step; the later steps still run and report their own status.
@@ -38,6 +39,8 @@ sed 's/\x1b\[[0-9;]*m//g' "$LOG_DIR/tests.txt" | grep -E "Summary|^\s+FAIL|TIMEO
 if step fmt "cargo fmt --check"; then :; else failed+=(fmt); fi
 if step clippy "timeout 900 cargo clippy --all-targets --workspace -- -D warnings"; then :; else failed+=(clippy); fi
 if step clippy_nodef "timeout 900 cargo clippy --all-targets --workspace --no-default-features -- -D warnings"; then :; else failed+=(clippy_nodef); fi
+
+if step deny "timeout 900 cargo deny check"; then :; else failed+=(deny); fi
 
 if git show HEAD:src/docs/openapi.yaml 2>/dev/null | cmp -s - src/docs/openapi.yaml; then o=same; else o=DIFF; fi
 if git show HEAD:src/docs/asyncapi.yaml 2>/dev/null | cmp -s - src/docs/asyncapi.yaml; then a=same; else a=DIFF; fi
