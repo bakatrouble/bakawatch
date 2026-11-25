@@ -1,0 +1,105 @@
+# Storage contract and test helpers
+
+Files: `crates/store/src/contract.rs`, `crates/store/src/contract_checks.rs`,
+`crates/store/src/contract_rename.rs`, `crates/store/src/test_helpers.rs`.
+
+## Contract suite
+
+`run_storage_contract(repo: &SqlStore) -> Result<(), String>` runs one
+behaviour suite through `SqlStore`'s repository methods, so SQLite and Postgres
+prove the same behaviour. A failure is `"contract {check}: {detail}"`
+(`contract::fail`). Tests assert on `Ok`.
+
+Order of phases:
+
+| Phase | Function | Asserts |
+| --- | --- | --- |
+| Accounts | `check_accounts` | `create_account("Alice", "hash-1")` wins with a non-empty uid; `Alice`, `ALICE`, `alice`, `aLiCe` are all `NameTaken`; `find_by_username("aLiCe")` returns the row with `username == "Alice"` and `disabled == false`; `find_by_uid` matches; unknown name and uid miss. Returns the uid |
+| Disable | `check_disable` | `set_disabled(true)` reads back true; `set_disabled(false)` re-enables |
+| Password | `check_password` | Hash reads `hash-1`; `set_password_hash("hash-2")` reads back; an unknown uid returns `None` |
+| Identities | `check_identities` | An unlinked `("oidc", "contract-sub-1")` misses; first link is `Linked`; relink is `AlreadyLinked`; lookup points at the uid; `load_identities` contains `oidc`; a second account's link attempt is `Conflict`; unlink is `Removed`; re-unlink is `NoLink`. Returns the second account's uid |
+| Rooms | `check_rooms` | `register_room("contract-room", uid, ...)` wins with owner, `displayName == "Lounge"`, `permanent`; `"Contract-Room"` for another owner is refused (case-insensitive); `find_room` returns the owner; unknown slug misses; a second owner's room is registered; `list_owned_rooms(uid)` is exactly `["contract-room"]` |
+| Sweep | `check_sweep` | Registers `contract-temp-old` with `permanent: false`, `now_ms: 1000`; `sweep_candidates(2000)` contains it and not the fresh rooms |
+| Rename | `check_room_rename` (in `contract_rename.rs`) | See below |
+| Remove | `check_remove` | `remove_room("contract-room")` makes `find_room` miss and the owner list drop it |
+| Audit | `check_audit` | Appends `{"n":1}`, `{"n":2}`, `{"n":3}`; `list_audit(0, 10)` has at least 3 and contains `{"n":1}`; `list_audit(1, 1)` is exactly `[{"n":2}]`; `list_audit(99, 10)` is empty |
+
+### Rename checks (`contract_rename.rs`)
+
+`check_room_rename(repo, uid, other)`:
+
+1. Registers `rename-src` (owner `uid`, `permanent: false`, `displayName:
+   "Src"`) and `rename-taken` (owner `other`, `permanent: true`).
+2. `rename_room("rename-src", "Rename-Taken", ...)` → `Taken`; the source must
+   still exist with its old id and `permanent == false`.
+3. `rename_room("rename-missing", "rename-dst", ...)` → `NotFound`.
+4. `check_rename_upgrade`: `rename_room("rename-src", "rename-dst", ...)` →
+   `Renamed` with `roomId == "rename-dst"`, `permanent == true`, original owner
+   and `displayName`; the old slug stops resolving; the new slug is permanent;
+   `list_owned_rooms(uid)` is `["contract-room", "contract-temp-old",
+   "rename-dst"]`.
+
+The suite is not run against the Valkey backend; Valkey has its own unit tests
+under `crates/store/tests/`.
+
+## Test helpers (`test_helpers.rs`)
+
+Gated on `#[cfg(any(test, feature = "test-helpers"))]`. Never a regular
+dependency, so release builds contain none of it. The module may use `expect`
+because test setup fails loudly by design.
+
+### Valkey helpers
+
+| Function | Behaviour |
+| --- | --- |
+| `valkey_test_url() -> String` | `VALKEY_TEST_URL`; panics with an operator hint when unset |
+| `connect_store(url)` | `Store::connect` with the default op bound |
+| `connect_store_with_timeout(url, op_timeout)` | Explicit bound |
+| `connect_test_store()` | Live server plus a unique key prefix |
+| `connect_test_store_with_timeout(op_timeout)` | Same without a prefix (tight-SLO tests) |
+| `default_test_op_timeout_ms()` | `DEFAULT_OP_TIMEOUT_MS` |
+| `unique_test_key(prefix)` | `"{prefix}-{pid % 1000}-{nanos:x}-{counter:04x}"` |
+| `unique_prefix()` (private) | `"t:{pid}:{nanos:x}:{n}:"` for one test's keyspace |
+| `live_valkey() -> LiveValkey` | Connects to `VALKEY_TEST_URL`, applies a unique prefix, and opens a raw `ConnectionManager` on the same prefix |
+| `live_sql(valkey: &Store) -> SqlStore` | In-memory SQLite on a shared-cache name unique per process/counter, with the live Valkey handle attached |
+| `live_store() -> crate::Store` | `live_valkey` + `live_sql`, wired with `Store::from_parts` |
+
+`LiveValkey { store: Store, kv: Kv }`.
+
+`Kv` wraps a raw `ConnectionManager` plus the prefix and exposes assertion
+commands (`p(key)` applies the prefix):
+
+| Method | Command |
+| --- | --- |
+| `has_key(key) -> bool` | `EXISTS` |
+| `set(key, value)` | `SET` |
+| `set_ex(key, value, ttl_secs)` | `SET ... EX` |
+| `get(key) -> Option<String>` | `GET` |
+| `del(key)` | `DEL` |
+| `hset(key, field, value)` | `HSET` |
+| `hget(key, field) -> Option<String>` | `HGET` |
+| `sadd(key, member)` | `SADD` |
+| `srem(key, member)` | `SREM` |
+| `set_members(key) -> Vec<String>` | `SMEMBERS`, sorted |
+| `list(key) -> Vec<String>` | `LRANGE key 0 -1` |
+| `ttl(key) -> Option<i64>` | `TTL`; negative → `None` |
+| `expire(key, ttl_secs)` | `EXPIRE` |
+
+Each `Kv` command panics on failure (`expect("raw Valkey command")`).
+
+### SQL helpers
+
+| Function | Behaviour |
+| --- | --- |
+| `sqlite_test_url(db_file: &Path)` | `sqlite://{path}?mode=rwc` |
+| `connect_sqlite_test(db_file)` | `SqlStore::connect_sql_only`; migrations run on connect |
+| `connect_sql(url, valkey)` | Production shape: SQL plus live Valkey |
+| `connect_sql_only(url)` | No Valkey handle |
+| `postgres_test_base_url() -> Option<String>` | `BAKAWATCH_TEST_POSTGRES_URL`, `None` when unset (the test prints SKIP and passes) |
+| `connect_postgres_scratch(base_url, db)` | Creates a scratch database through the `postgres` maintenance database, then connects SQL-only |
+| `drop_postgres_scratch(base_url, db)` | Best-effort `DROP DATABASE IF EXISTS "{db}" WITH (FORCE)`; a failure only prints |
+| `with_postgres_db_name(base, db)` (private) | Parses the URL and replaces its path |
+| `create_postgres_database(base_url, db)` (private) | `CREATE DATABASE "{db}"` on the maintenance connection |
+
+Generated scratch names must be `[a-z0-9_]`; quoting is defensive. The caller
+drops the database after the run so parallel runs never see each other's data.

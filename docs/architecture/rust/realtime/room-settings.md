@@ -1,0 +1,94 @@
+# room/settings — `PATCH /api/rooms/{id}/settings`
+
+Files: `crates/realtime/src/room/settings/mod.rs` (205 lines),
+`crates/realtime/src/room/settings/validate.rs` (144 lines),
+`crates/realtime/src/room/settings/sponsor.rs` (36 lines).
+
+Purpose: validate a settings patch against the caller's role, apply it
+all-or-nothing to a clone, persist, rename the slug when asked, and publish.
+The API maps `SettingsRefusal` to HTTP statuses.
+
+Owns: `SettingsPatch` / `ValidatedPatch` shapes. Persistence is
+`store.live.put_state` and (for a rename) `store.rooms.rename_room`.
+
+Depends on: `crate::room::state::now_ms`, `bakawatch_schema::room`,
+`bakawatch_store::{Store, RenameOutcome}`,
+`crate::dispatch::s2c::room_renamed_event`,
+`crate::hub::{RoomHub, changes::publish_room_changed}`,
+`crate::room::lifecycle::delete::{check_owner, is_site_admin}`,
+`crate::room::{display_name, security, settings::sponsor, lifecycle::slugs}`,
+`crate::identity::{stored_identity_matches, argon::set_join_password_async}`.
+
+---
+
+## room/settings/mod.rs
+
+### Types
+
+| Item | Shape | Notes |
+| --- | --- | --- |
+| `SettingsPatch` | `Clone, Debug, Default, PartialEq`; fields `join_password: Option<Option<String>>`, `default_role: Option<Option<Role>>`, `youtube_iframe: Option<Option<bool>>`, `display_name: Option<Option<String>>`, `slug: Option<String>`, `sponsor_block: Option<SponsorBlockPatch>` | Tri-state fields: absent = keep, `Some(None)` = clear. `default_role: Some(None)` is refused later. |
+| `SettingsRefusal` | `Clone, Copy, Debug, PartialEq, Eq`; `InvalidPayload, Unauthorized, Forbidden, RoomNotFound, SlugTaken, SlugInvalid, Internal` | No `Display` impl; the API renders statuses. |
+| `SettingsAttempt<'a, F>` | `struct { room_id: &'a str, patch: SettingsPatch, session_actor: F, anonymous: Option<(&'a str, &'a str)> }` | One request. `session_actor` resolves after the room lookup. |
+
+### Functions
+
+`patch_settings<F>(store: &Store, hub: Option<&RoomHub>, attempt: SettingsAttempt<'_, F>) -> Result<RoomState, SettingsRefusal>`
+where `F: Future<Output = Result<Option<Caller>, ()>>`
+
+Order of operations:
+1. `store.live.get_state(room_id)`; absent → `RoomNotFound`, error → `Internal`.
+2. Await `session_actor` (`Err(())` → `Internal`); a session caller wins,
+   otherwise a non-blank anonymous pair, otherwise `Forbidden`.
+3. Anonymous callers verify against `store.live.identity_hash`; mismatch →
+   `Unauthorized`.
+4. `check_owner` (owner flag) and `is_site_admin`.
+5. `authorize_and_validate(...)` (no writes yet).
+6. Clone, `apply_patch(&mut next, &patch).await`.
+7. Slug path: `Some(new) if new != room_id` → `rename(...)`; otherwise
+   `put_state` and, with a hub, `publish_room_changed`.
+
+`rename(store, hub, saved, next, room_id, new) -> Result<RoomState, SettingsRefusal>`
+(private):
+- persists the mutated record first (`put_state`),
+- `store.rooms.rename_room(room_id, new, now)`:
+  - `Renamed(moved)` → publishes `room:renamed(old, new)` on the **old** room
+    channel, then `publish_room_changed` on the new room, then
+    `hub.room_cache().evict(old)`; returns the moved record.
+  - `Taken` → `restore_original`, `SlugTaken`.
+  - `NotFound` → `restore_original`, `RoomNotFound`.
+  - `Err` → `restore_original`, `Internal`.
+
+`restore_original(store, saved)` (private): `put_state(saved)`; a failed
+rollback logs `warn!` and leaves the mutated record.
+
+Side effects: one or two `put_state` writes, one SQL registry rename, up to
+three publishes, one cache eviction. Errors: `SettingsRefusal`.
+
+---
+
+## room/settings/validate.rs
+
+### Types
+
+`ValidatedPatch` — `Clone, Debug, PartialEq`; same fields as `SettingsPatch`
+with the slug already normalized. Public fields, no methods.
+
+### Functions
+
+| Item | Signature | Behaviour |
+| --- | --- | --- |
+| `authorize_and_validate` | `fn authorize_and_validate(saved: &RoomState, actor: &Caller, owner: bool, admin: bool, patch: SettingsPatch) -> Result<ValidatedPatch, SettingsRefusal>` | Resolves the role (owner flag → `Owner`, else the participant row, else `Guest`). Per-field authorization, all before any value check: `join_password` owner, `default_role` owner, `youtube_iframe` owner **or** site admin, `display_name` owner/moderator, `sponsor_block` owner. `slug` requires owner **and** an `Account` caller **and** `saved.owner_kind == User` (anonymous owners get `Unauthorized`). Then value checks: empty password string → `InvalidPayload`; `default_role == Some(None)` → `InvalidPayload`; `default_role == Some(Some(Owner))` → `InvalidPayload`; slug trimmed empty → `InvalidPayload`, `normalize_custom_slug` failure → `SlugInvalid`. |
+| `apply_patch` | `async fn apply_patch(state: &mut RoomState, patch: &ValidatedPatch) -> Result<(), SettingsRefusal>` | Password: `Some(None)` → `clear_join_password`; `Some(Some(pw))` → `set_join_password_async` (a hashing error maps to `InvalidPayload`). `default_role` → `set_default_role` (`Err` → `InvalidPayload`). `youtube_iframe` → `set_youtube_iframe`. `display_name` → `set_display_name` (`Err` → `InvalidPayload`). `sponsor_block` → `set_sponsor_block` (its error propagates). Order is fixed, so earlier fields may already be applied when a later one refuses — but the caller applies to a throwaway clone, so nothing persists. |
+
+Side effects: state only (hashing runs off-thread). Errors: `SettingsRefusal`.
+
+---
+
+## room/settings/sponsor.rs
+
+| Item | Signature | Behaviour |
+| --- | --- | --- |
+| `set_sponsor_block` | `fn set_sponsor_block(state: &mut RoomState, patch: &SponsorBlockPatch, now_ms: i64) -> Result<(), SettingsRefusal>` | Rejects any category not in `SPONSOR_CATEGORIES` (`InvalidPayload`) before mutating. Starts from the current settings (or default), applies `enabled` when present and merges `categories`, stores `Some(next)`, stamps `updated_at`. |
+
+Side effects: state only.

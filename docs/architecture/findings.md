@@ -1,0 +1,47 @@
+# Findings recorded while documenting
+
+These are places where the code disagrees with its comments or with the published API documents, or where the code looks unfinished. The documentation agents reported each one from the code they read. None has been fixed yet, and none of the possible defects has been confirmed by a test. Each entry names the page that has the detail.
+
+## Possible defects
+
+| # | Finding | Detail |
+| --- | --- | --- |
+| 1 | `playlist::rest::mutation::mutate` writes with an unfenced `put_state`, while the WS paths use the CAS loop. A REST playlist write can overwrite a concurrent WS write. | [rust/realtime/playlist-rest.md](rust/realtime/playlist-rest.md) |
+| 2 | The join-password argon2 verify runs synchronously inside the CAS closure, not on the blocking pool that `identity::argon` requires. `verify_join_password_async` and `set_join_password` have no callers. | [rust/realtime/identity.md](rust/realtime/identity.md) |
+| 3 | The live resolve lease (`first_play.rs`) has no heartbeat. A resolve that runs longer than the 10 to 30 second TTL loses its lease, and the reclaim pass can run it a second time. | [workers/03-resolve-workers.md](workers/03-resolve-workers.md) |
+| 4 | When a per-room ticker panics, its `claim_ticker` entry stays set, so later joins never restart that room's ticker. | [workers/02-room-runtime.md](workers/02-room-runtime.md) |
+| 5 | `local-media:read` fans out with `FanoutEvent::room`, so every room member receives each read request. `targetUserId` only marks the intended reader. | [flows/ws/09-server-media.md](flows/ws/09-server-media.md) |
+| 6 | `RoomSocket` reconnects after any close, whatever its close code. A client that was kicked, or whose room was deleted, can try to rejoin. | [web/logic/realtime.md](web/logic/realtime.md) |
+| 7 | `logBufferEvent` sends the raw `itemId`, but `telemetry/events.ts` says item ids are always hashed. | [web/logic/telemetry.md](web/logic/telemetry.md) |
+| 8 | The router guard awaits `fetchMe()` without a catch. When `GET /api/me` fails, navigation rejects instead of redirecting. `useRoomConnection` makes the same uncaught call on mount. | [web/logic/router.md](web/logic/router.md) |
+| 9 | `src/main.rs` applies the problem normalizer before merging the OTLP and SPA routers, so errors from those routes do not get the `bakasync:problem` format. | [rust/api/02-problem-origin.md](rust/api/02-problem-origin.md) |
+| 10 | `playlist_preview_limit()` (30 requests per minute per user) is defined but no route uses it. | [rust/ratelimit/01-http-keys.md](rust/ratelimit/01-http-keys.md) |
+| 11 | The in-room Speed setting changes only the local rate. No `playback:rate` is sent, so sync reverts the change. Only `/control` sends a rate. | [flows/user-actions/02-playback.md](flows/user-actions/02-playback.md) |
+| 12 | After an ABR publish, `playableUrl` points at `/hls`, but the client picks the HLS engine only for `.m3u8` URLs. It may not play that URL through HLS. | [flows/user-actions/03-playlist.md](flows/user-actions/03-playlist.md) |
+| 13 | `YoutubeVideoRenditionList.replace` sets `active` from its `selected` argument. | [web/player/youtube-player.md](web/player/youtube-player.md) |
+
+## Unused code
+
+- Workers with no production caller: `spawn_caption_enrichment`, `spawn_reclaim_task` (the variant without shutdown), `ResolveLease`, `HeartbeatGuard`, `with_extract_lock`, `fetch_with_neg_cache`. See [workers/README.md](workers/README.md).
+- Store methods with no production caller: `LiveRoomsRepo::rename_record`, `Store::claim_room_slug` and `release_room_slug`, `hgetall_many`, `mget_many`, `account_exists`, `tokens::proxy_url`. See [rust/store/README.md](rust/store/README.md).
+- Valkey keys that no code writes: `rate:{key}`, `app:alive`, `room:pending-prunes`, `room:{id}:presence`. The legacy `user:*` and `audit:admin` key builders have been unused since SQL took over.
+- WS messages the web client never sends: `room:delete`, `playback:loop:video`, `playlist:select` (the server always refuses it), `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`, `viewer:remint`, `local-media:webrtc:signal`. The web client also has no handler for two server-to-client types. See [flows/ws/10-web-client.md](flows/ws/10-web-client.md).
+- `initialMediaUrl` (`?media=`) is parsed but no join path reads it. `JoinReject::RateLimited` is defined but never constructed.
+- `usePlaylist.renameItem` and `addLocalFile` have no caller.
+- `AllowListError::Empty` is never constructed. `is_native_provider` is duplicated in `check.rs` and `classify.rs`. `mint_synthetic_playlist` ignores `MintMeta::playlist_body`.
+- Several player component props and one emit are declared but unused. See [web/player/README.md](web/player/README.md).
+
+## Published documents versus code
+
+- AsyncAPI: message names match the code exactly. Eight descriptions disagree with the code, `action: send/receive` is reversed relative to the spec, the binary `local-media:chunk` form is not modelled, and `room:renamed` has no `ServerMessage` variant. See [flows/ws/11-asyncapi-check.md](flows/ws/11-asyncapi-check.md).
+- OpenAPI: all 38 operations match the code. Six mounted endpoints are not documented, and six descriptions deviate from the code (for example, the `kick` and `settings` bodies are marked required but are optional). See [flows/http/README.md](flows/http/README.md).
+
+## Stale comments
+
+- `dispatch/join.rs`, `join_core.rs` and `store_join.rs` refer to `super::flow`, which does not exist. The "not yet emitted" list in `dispatch/mod.rs` is out of date.
+- `crates/api/src/lib.rs` names a `login_throttle` module. The throttle is in `crates/auth/src/throttle.rs`.
+- The rate-limit comments in `metrics.rs` say 240/min and 120/min. `http.rs` installs 2400/min and 1200/min.
+- The `RoomLimits` comment says `Clone` shares the buckets, but `RoomLimits` does not implement `Clone`.
+- `PlaylistImportDialog` says it sends `playlist:import`, but it calls REST import. `playlistDrag.ts` says it sends `playlist:reorder`, but it calls the REST move endpoint.
+- The `useRoomFeed.ts` comment says `session:clock` arrives about once per second. The server sends it once per ping, every 20 seconds.
+- The `media` crate's `proxy/mod.rs` links to `[store]` and `[token]` modules that do not exist. The `repos/mod.rs` comment says "traits". `sql/migration.rs` says one migration, but there are two.

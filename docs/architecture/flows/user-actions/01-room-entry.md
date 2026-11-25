@@ -1,0 +1,597 @@
+# User actions: room entry and session lifecycle
+
+Scope: opening the app, opening a room page, creating a room, joining an
+existing room (with and without a password), join rejections, reconnects,
+slug moves, leaving, being kicked, and the room being deleted.
+
+UI selectors: the web app sets no `data-testid` attributes (verified: zero
+occurrences under `web/src`). This document names elements by their visible
+text, `aria-label`, `title`, or component instead.
+
+Roles used below: `owner`, `moderator`, `guest`. The server derives the role
+from the room record, never from the surface: `can_mutate` is true for owner
+and moderator only (`crates/realtime/src/room/gate.rs:can_mutate`). Surface
+(`room`, `player`, `control`, `embed`) is carried on the socket but does not
+change the gate.
+
+---
+
+## 1. App load and session resolution
+
+**Where it starts.** Any route. `web/src/App.vue` mounts `AccountControls`
+(`web/src/components/account/AccountControls.vue`), which calls
+`useSession().ensureKnown()` on mount.
+
+**Frontend chain.**
+
+1. `web/src/stores/session.ts:ensureKnown` → `fetchMe` (once per page load).
+2. `fetchMe` → `api.me.getMe()` (`web/src/api/http/account.ts:getMe`) →
+   `GET /api/me`.
+3. The answer becomes the Pinia session (`status` is `logged-in` when
+   `userId !== null`, else `anonymous`) and is seeded into the Pinia Colada
+   query cache under `queryKeys.me`.
+
+**Backend chain.** `crates/api/src/routes/me.rs:me` resolves the session
+account through `crates/auth/src/caller.rs:session_account`, then answers
+`{user, loginMethods, canCreateRooms, canChooseSlug}`.
+
+**UI result.** Header shows a skeleton until `known` is true, then either the
+account dropdown or `Log in` / `Register` / `Preferences` buttons.
+`canCreateRooms` and `canChooseSlug` gate the landing-page actions.
+
+**Route guards.** `web/src/router/index.ts:router.beforeEach` loads the
+session for `meta.requiresAuth` routes (`/account`, `/admin`), redirecting to
+`/login?redirect=…` when anonymous or, for `/admin`, when
+`session.role !== 'admin'`. `/account` has a `beforeEnter` that opens the
+account dialog and replaces the URL with the previous page.
+
+---
+
+## 2. Open a room page and join
+
+**Where it starts.** Navigation to `/room/:id` (typed URL, a room link, a
+`My rooms` row, the landing page form, or `/room/:id/embed`,
+`/room/:id/player`, `/room/:id/control`).
+
+**Preconditions.** None for viewing; creating may require a login or
+`ALLOW_ANONYMOUS` depending on the target (see actions 3–6).
+
+**Frontend chain.**
+
+1. `web/src/pages/Room.vue` setup creates `new RoomSocket()` and
+   `useRoomConnection({socket, route, router, session, fetchMe})`.
+2. Most feature composables (`usePlaylist`, `useLocalShare`,
+   `useRoomSecurity`, `useViewerMediaPreferences`) register their own S2C
+   subscriptions on that socket; `useRoomFeed` is a thin facade whose handlers
+   the page binds.
+3. `useRoomConnection.bind` registers `room:snapshot`, `room:control`,
+   `presence:batch`, `session:capabilities`, `session:clock`, `room:deleted`,
+   `room:renamed`, `room:kicked`, `room:join:rejected`, then `onMounted`:
+   - `fetchMe()`;
+   - `room.value = {id, slug: id, …}` (`id` is `''` when
+     `roomId === 'new'` and `?create=random`);
+   - anonymous session: `ensureAnonymousIdentity()` (localStorage
+     `bakawatch.anon.uid` / `.secret`) → `socket.connect({roomId, userId,
+     userSecret, sessionKind:'room'})`;
+   - logged-in session: `socket.connect({roomId, username:
+     displayName || username || 'Member', sessionKind:'room'})`.
+4. `web/src/realtime/ws.ts:RoomSocket.connect` → `open` →
+   `BakawatchWebSocketAPIClient.connect()` opens `GET /api/ws`; on open the
+   socket sends `room:join` (`sendJoin`): `{type, requestId, sessionKind,
+   roomId?, userId?, userSecret?, username?, joinPassword?,
+   initialMediaUrl?}`. `roomId` is omitted when blank (random create).
+
+**Wire.** `room:join` (client → server). No rate-limit bucket; never
+role-gated (`crates/realtime/src/dispatch/router/mod.rs:route` skips the gate
+for `room:join`).
+
+**Backend chain.**
+
+1. `crates/ws/src/transport/socket.rs:handle_socket` → `frame.rs:text_frame`
+   parses the JSON into `ClientMessage::RoomJoin`
+   (`crates/schema/src/ws/client/message.rs`), de-duplicates `requestId`
+   (`transport/queue.rs:RequestIdDedupe`), and calls
+   `crates/ws/src/inbound/mod.rs:dispatch_inbound_envelope`.
+2. `Router::route` returns `RouteOutcome::Join`; `handle_join`
+   (`crates/ws/src/inbound/join.rs`) runs:
+   - `prepare_join`: `WsState::account_session` resolves the session to a
+     `Caller` (`crates/auth/src/caller.rs`); an account display name fills
+     `username` when the client sent none;
+   - `join_display_fields_valid`: `username` longer than 64 chars nacks
+     `room:error` / `invalid_payload`;
+   - `state.backend().handle_join(payload, account, serve_config, now)` →
+     `crates/realtime/src/dispatch/store_join.rs:handle_join_live`.
+3. `handle_join_live`: `parse_join_payload` → `resolve_caller` (account wins,
+   else anonymous `userId`+`userSecret`, else `identity_mismatch`) → if the
+   requested slug exists, `join_room`; else `create_and_join` (actions 3–4).
+4. `join_room` verifies (or first stores) the anonymous identity hash through
+   `store.live.identity_hash` / `identity::store_identity`, then runs
+   `room_state_update` with `join_core::apply_join`
+   (`crates/realtime/src/dispatch/join_core.rs`):
+   `check_password` → role = `owner` when `caller.user_id() == owner_id`, else
+   `room_security.default_join_role` → `add_participant` (inserts the
+   participant, clears `empty_since_ms`).
+5. `join_core::join_events` builds `[room:snapshot, session:capabilities,
+   room:control]`.
+6. `split_join_events` sends `room:snapshot` and `session:capabilities`
+   directly on the joining socket (with a `viewerToken` attached by
+   `hub::local_media::attach_viewer_token`; the implementation mints one for
+   every joined user, and local-file playback consumes it), then
+   `record_join_identity` stores `session_kind`, `role`, `user_id`, `caller`
+   on the socket, and `announce_join`:
+   - `sock.rooms.insert(room)`;
+   - `registry.join(room, socket_id, user_id)`;
+   - `hub::ticker::ensure_started(room, hub)`;
+   - fan-out `room:control` to the room (the joining socket included).
+
+**Store writes.** `room:{id}:state` (`live.put_state` through the CAS loop);
+for a first anonymous join also `room:{id}:identity` (hash only).
+
+**Message flow.**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant UI as Room.vue
+    participant SC as useRoomConnection
+    participant RS as RoomSocket
+    participant WS as ws transport
+    participant RT as realtime join
+    participant ST as Store
+    participant F as fanout
+    U->>UI: open /room/{id}
+    UI->>SC: setup + bind()
+    SC->>SC: fetchMe()
+    SC->>RS: connect(room:join input)
+    RS->>WS: GET /api/ws + room:join
+    WS->>RT: handle_join
+    RT->>ST: identity check + apply_join (CAS)
+    ST-->>RT: new RoomState + role
+    RT-->>WS: room:snapshot + session:capabilities
+    WS-->>RS: direct frames on this socket
+    RT->>F: room:control (structure)
+    F-->>RS: room:control
+    RS-->>SC: dispatch
+    SC-->>UI: role, snapshotSeen, room id
+```
+
+**Resulting UI, actor.** `useRoomConnection.handleSnapshot` sets
+`snapshotSeen`, calls `useJoinPassword.onSnapshotSeen` (clears the prompt),
+then `useRoomFeed.onSnapshot` → `web/src/stores/room.ts:onSnapshot`, which stores the
+playlist (`state.playlist`), the action log (newest first), participants,
+`youtubeIframe`, `displayName`, SponsorBlock settings, and resets the control
+clock. `session:capabilities` sets `role`, `canMutate`, `canSettings`,
+`canDelete`; `isOwner` is `role === 'owner'`. If `creationPending`, the
+snapshot's `roomId` is adopted: `router.replace({name:'room', params:{id}})`,
+so `/room/new?create=random` becomes the generated slug.
+
+**Resulting UI, other members.** The `room:control` structure frame updates
+their store (playlist and position) through `onControl`; `presence:batch` from
+the 250 ms ticker adds the new viewer within a tick.
+
+---
+
+## 3. Create a room with a random slug
+
+**Where it starts.** `web/src/pages/Landing.vue`: the dice button
+(`aria-label="random room"`) → `onRandomRoom`.
+
+**Preconditions.** `session.canCreateRooms` (from `GET /api/me`, which
+reflects `ALLOW_ANONYMOUS` for anonymous callers). When false the page shows
+`Room creation is disabled for guests right now. Log in first.` and sends
+nothing.
+
+**Frontend chain.** `router.push({name:'room', params:{id:'new'},
+query:{create:'random'}})` → room page mounts with `roomId === 'new'` →
+`useRoomConnection` sets `creationPending = true` and connects with `roomId:
+''`, so `sendJoin` omits `roomId`.
+
+**Backend chain.** `handle_join_live`: `requested = None` → `create_and_join`
+→ `claim_room` → `create_room` (`crates/realtime/src/room/lifecycle/admission/create.rs`):
+`decide` returns `Admission::Create{SlugMode::Random}` for an anonymous caller
+when `allow_anonymous`, or for an account caller with no requested slug;
+`slugs::claim_random_slug` generates and retries a slug, writing
+`create_room_state` (owner = caller, `OwnerKind::Anonymous` or `User`,
+`permanent: false`); `register_created_room` writes the SQL registry row when
+the claim is fresh; then `join_room` on the new slug. The join path is the
+same as action 2, and the creator becomes `owner` because
+`caller.user_id() == owner_id`.
+
+**Store writes.** `room:{id}:state`, `room:index` (slug claim),
+`user:{uid}:rooms` for account owners (the claim script), SQL `rooms` row.
+
+**Wire.** `room:join` without `roomId`; answer `room:snapshot` (with the
+generated `roomId`) plus `session:capabilities`, then `room:control` fan-out.
+
+**Resulting UI.** The URL is replaced with `/room/<generated-slug>` when the
+snapshot arrives; the room page renders the empty stage and the sidebar with
+`No items yet.` Other members do not exist yet.
+
+**Errors.** `create_forbidden` → `useJoinPassword` shows
+`Room creation is disabled for guests right now. Log in first.` and logs
+`room_join` rejected. Store failures answer `room:error` / `internal`
+(fail-closed).
+
+---
+
+## 4. Create a room with a custom slug (signed-in)
+
+**Where it starts.** `web/src/pages/Landing.vue`, the `Custom slug (logged in)`
+form (`aria-label="custom slug"`), shown only when
+`session.canChooseSlug` → `onCustomSlug`.
+
+**Preconditions.** Logged-in account. The form validates locally with
+valibot: 1–128 chars, `^[a-z0-9\-_]+$`.
+
+**Frontend chain.** `router.push({name:'room', params:{id: slug}})`; the room
+page joins that id with the normal `room:join`.
+
+**Backend chain.** `handle_join_live`: the slug is absent from the live store
+→ `create_and_join` → `create_room` → `decide` for `Caller::Account` with
+`Some(raw)` → `slugs::normalize_custom_slug`; invalid → `slug_invalid`;
+valid → `SlugMode::Custom(slug)`. `claim_custom_slug` claims atomically with
+`permanent: true`. If another creator won the race, the winner's record is
+loaded and joined (`created: false`).
+
+**Store writes.** Same keys as action 3; the record is `permanent: true`.
+
+**Resulting UI.** The room opens with the chosen slug; later the room appears
+under `Permanent Rooms` in `My rooms` (`permanent` comes from the record).
+
+**Errors.** `slug_invalid` → `That slug is not valid. Use 1–128 chars: a–z,
+0–9, - or _.`; `slug_taken` (claim race, winner record unreadable) → `That
+slug is already taken.`; anonymous custom slugs are rejected before this
+path (action 6).
+
+---
+
+## 5. Join an existing room (no password)
+
+**Where it starts.** Any navigation to `/room/:id` for an existing room.
+
+**Frontend chain.** Same as action 2; `room:join` carries the slug.
+
+**Backend chain.** `handle_join_live` → `store.live.get_state(slug)` returns
+the record → `join_room` → identity check → `apply_join` (no password, role =
+owner by id or `default_join_role`) → `join_events`.
+
+**Wire.** `room:snapshot`, `session:capabilities` on the joining socket;
+`room:control` fanned out to the room.
+
+**Resulting UI.** Actor and existing members see the same state; the new
+participant appears in the viewers strip after the next `presence:batch`.
+
+**Note.** A socket that is already joined and sends `room:join` again (the
+rename re-join, action 8; or `retryJoin`) simply repeats this flow. The
+participant row is replaced (`add_participant` inserts), so `connected_at`
+and presence reset.
+
+---
+
+## 6. Join a room that has a password
+
+**Where it starts.** Same join; the first `room:join` carries no
+`joinPassword` and is rejected.
+
+**Frontend chain.**
+
+1. Server answers `room:join:rejected {reason:"password_required"}`.
+2. `web/src/composables/useJoinPassword.ts:onJoinRejected` sets
+   `needsPassword = true`, `passwordInvalid = false` and clears the error
+   toast. `RoomPlayerArea` renders `JoinPasswordPrompt`
+   (`web/src/components/room/JoinPasswordPrompt.vue`) instead of the player.
+3. The user types the password and submits → `onPasswordSubmit` →
+   `RoomSocket.retryJoin(password)`, which stores the password **in memory
+   only** (`this.joinInput`) and re-sends `room:join` with `joinPassword`.
+4. Wrong password → `invalid_password` → `passwordInvalid = true`; the prompt
+   shows the invalid state and the user can retry.
+5. Accepted → `room:snapshot` → `onSnapshotSeen` clears both flags and the
+   player mounts.
+
+**Backend chain.** `join_core::apply_join` → `check_password`
+(`crates/realtime/src/dispatch/join.rs`): no password configured → pass;
+configured and no password given → `password_required`; mismatch →
+`invalid_password` (argon2id verify against `room_security.join_password_hash`
+through `identity::argon::verify_join_password`). The gate runs inside the
+CAS mutation, so a rejected password leaves the record untouched.
+
+**Wire.** `room:join` (with `joinPassword`) → `room:join:rejected` or the
+normal join triple.
+
+**Resulting UI.** Actor: player or empty stage after acceptance. Other
+members: the new participant appears in the viewers strip on the next
+presence batch, and the join's `room:control` re-syncs their structure view.
+`room_join` telemetry records `password_required` / `invalid_password` /
+`accepted`.
+
+**Also on the surface pages.** `/room/:id/player` and `/room/:id/embed` run
+their own inline copies of this gate (`web/src/pages/Player.vue`,
+`web/src/pages/Embed.vue`): same `needsPassword` / `passwordInvalid` refs,
+same `retryJoin`. The socket there uses `sessionKind: 'player'` or `'embed'`.
+`/room/:id/control` has no password gate: a rejection is toasted as a room
+error and the panel stays view-only.
+
+**Diagram (both password and non-password joins).**
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant UI as JoinPasswordPrompt
+    participant JP as useJoinPassword
+    participant RS as RoomSocket
+    participant WS as ws transport
+    participant RT as join_core
+    U->>RS: room:join (no password)
+    RS->>WS: room:join
+    WS->>RT: apply_join -> check_password
+    RT-->>WS: room:join:rejected password_required
+    WS-->>RS: room:join:rejected
+    RS-->>JP: onJoinRejected
+    JP-->>UI: needsPassword = true
+    U->>UI: type password + submit
+    UI->>JP: onPasswordSubmit
+    JP->>RS: retryJoin(password)
+    RS->>WS: room:join + joinPassword
+    WS->>RT: apply_join -> check_password
+    alt correct
+        RT-->>WS: room:snapshot + capabilities
+        WS-->>RS: room:snapshot + capabilities
+        RS-->>JP: onSnapshotSeen
+        JP-->>UI: prompt cleared
+    else wrong
+        RT-->>WS: room:join:rejected invalid_password
+        WS-->>RS: room:join:rejected invalid_password
+        RS-->>JP: onJoinRejected
+        JP-->>UI: passwordInvalid = true
+    end
+```
+
+---
+
+## 7. Join rejections other than the password gate
+
+All arrive as `room:join:rejected {reason, roomId}` and are handled by
+`useJoinPassword.onJoinRejected` (Room page) or the inline copies on
+Player/Embed.
+
+| reason | when the server sends it | UI text |
+| --- | --- | --- |
+| `create_forbidden` | anonymous creation while `ALLOW_ANONYMOUS=false` | `Room creation is disabled for guests right now. Log in first.` |
+| `custom_slug_requires_login` | anonymous caller requested a slug that does not exist | `Custom slugs need a login. Use the random room button or log in.` |
+| `slug_taken` | custom claim lost and the winner record is unreadable | `That slug is already taken.` |
+| `slug_invalid` | custom slug failed `normalize_custom_slug`, or the join payload did not parse | `That slug is not valid. Use 1–128 chars: a–z, 0–9, - or _.` |
+| `identity_mismatch` | no account and no `userId`+`userSecret`, or the stored hash rejects the secret | generic `Cannot join this room` / `Room error.` toast (the frame carries no message text) |
+| `rate_limited` | reserved by `JoinReject`; the current join flow does not emit it (unclear which limiter would) | generic |
+
+**Reconnect suppression.** `RoomSocket.dispatch` sets `joinRejected = true`
+on any `room:join:rejected` and `scheduleReconnect` refuses to run while it
+is set, so a rejected join does not loop. A successful `room:snapshot` or
+`session:capabilities` clears the latch.
+
+**Backend mapping.** `crates/realtime/src/dispatch/join.rs:JoinReject::reason`
+maps `RejectReason` (`crates/realtime/src/room/lifecycle/admission/mod.rs`)
+to the wire strings; `crates/realtime/src/dispatch/store_join.rs` builds `rejected_event`.
+
+**Embed-only reasons.** `web/src/pages/Embed.vue:onJoinRejected` also maps
+`media_unsupported` / `media_url_unsupported` to
+`MediaUnsupportedView`. The current server join flow never emits these
+strings (`JoinReject` has no such variant), so this branch is unreachable
+with this backend — recorded here as unclear/legacy.
+
+---
+
+## 8. Reconnect after a dropped socket, and re-join after a slug rename
+
+**Reconnect.** `RoomSocket.open` installs `client.onClose`; when the socket is
+still current and not deliberately closed, `scheduleReconnect` waits
+`min(10 s, 500 ms · 2^attempt) · (0.8…1.2)` (jitter) and re-opens, re-sending
+the stored `room:join` input (including a retried join password) on open.
+`onStatusChange` drives `connected` and `useConnectionToast` (`Reconnecting…`,
+`Connected`). Status transitions are logged by `web/src/telemetry/events.ts`.
+
+**Server side.** A reconnect is a new socket: new `SocketId`, new registry
+entry, `add_participant` replaces the participant row (presence resets),
+`ensure_started` sees the room already has a ticker. The room state itself is
+unchanged.
+
+**Slug rename (`room:renamed`).** The owner's `PATCH /api/rooms/{id}/settings
+{slug}` (see `05-settings-and-moderation.md`) publishes `room:renamed
+{roomId, payload:{roomId, nextRoomId}}` on the **old** slug's channel, then
+the snapshot on the new one. `useRoomConnection.onSocketRenamed` reads
+`nextRoomId` → `socket.rejoin(next)` (re-sends `room:join` for the new slug)
+and `adoptRoomId(next)` (`router.replace`). The old slug is dead.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant RS as RoomSocket
+    participant WS as ws transport
+    participant RT as settings rename
+    participant F as fanout
+    RS->>WS: socket drops / close
+    WS->>WS: close_socket -> leave_all + presence:batch
+    RS->>RS: scheduleReconnect (backoff)
+    RS->>WS: reconnect + room:join
+    WS-->>RS: room:snapshot + capabilities
+
+    RT->>F: room:renamed (old slug)
+    F-->>RS: room:renamed
+    RS->>WS: room:join nextRoomId
+    RS->>RS: router.replace(/room/next)
+```
+
+---
+
+## 9. Leave a room (navigate away, close the tab, or unmount)
+
+**Where it starts.** Route change away from the room page, or tab close. No
+button sends a "leave" message.
+
+**Frontend chain.** `useRoomConnection.bind`'s `onBeforeUnmount` disposes the
+connection toasts and calls `socket.close()` (sets `closed`, clears the
+reconnect timer, closes the WebSocket). Page-local feature subscriptions
+(`usePlaylist`, `useLocalShare`, `useRoomSecurity`,
+`useViewerMediaPreferences`) unregister in their own `onUnmounted`.
+
+**Backend chain.** The transport sees the close:
+`crates/ws/src/transport/close.rs:close_socket` →
+`hub::local_media::provider_socket_closed` (a local-file provider stops being
+counted as online) → `registry.leave_all(socket)` returns departures (rooms
+where the user's last socket left) → `hub::departure.rs:note_participants_left`
+removes each participant row (`remove_participant`, which also drops that
+user's pointer and stamps `empty_since_ms` when the room empties) and fans
+out `presence:batch` immediately → `note_rooms_quiet` stamps
+`empty_since_ms` on rooms with no members left.
+
+**Store writes.** `room:{id}:state` (participant removal, `empty_since_ms`).
+
+**Resulting UI, others.** The departed viewer disappears from the viewers
+strip on the next `presence:batch` (immediate, not ticker-paced).
+
+**Note.** The participant row is ephemeral; the durable role lives in the SQL
+half and is restored on rejoin (the comment in
+`crates/realtime/src/hub/departure.rs`). The store leaves the room record
+itself in place; sweeping is a separate lifecycle (`crates/realtime/src/room/lifecycle/sweep.rs`).
+
+---
+
+## 10. Being kicked
+
+**Where it starts.** Another user (owner, or a moderator on a guest) runs the
+kick action (`05-settings-and-moderation.md`).
+
+**Wire.** Server → target user's sockets only:
+`room:kicked {roomId, payload:{roomId}}` (`FanoutEvent::room_target`).
+
+**Frontend chain.** `useRoomConnection` subscribed `room:kicked` →
+`handleRoomKicked`: `toasts.warning('You were removed from this room')` then
+`router.push('/')`. The socket stays open until the page unmount closes it.
+
+**Backend chain before delivery.** On the target's socket the transport calls
+`crates/ws/src/transport/notices.rs:apply_targeted_notice` **before**
+forwarding: it removes the room from `sock.rooms` and calls
+`registry.leave(room, socket)`. Room-wide events published afterwards (the
+snapshot and presence batch from `apply_kick`) therefore never reach this
+socket.
+
+**Store writes.** The kicker's request removed the participant row and
+appended a `participant.kick` action-log entry
+(`crates/realtime/src/room/participant_kick.rs`).
+
+**Resulting UI, actor/others.** The room snapshot no longer lists the kicked
+participant; the viewers strip updates. The kicked user sees the landing page
+and may rejoin immediately (nothing is blocked server-side beyond the removed
+row).
+
+---
+
+## 11. The room is deleted
+
+**Where it starts.** Owner: settings → Danger zone → `Delete room` → type the
+slug (`web/src/components/room/DeleteRoomDialog.vue`) → `useRoomDelete`
+→ `DELETE /api/rooms/{id}`. Admin: `AdminRooms` delete button, same endpoint.
+There is **no UI** that sends the WS `room:delete` message; the socket path is
+implemented (`handle_room_delete`) but unused by the web app.
+
+**Full path (owner UI).**
+
+1. `web/src/composables/useRoomDelete.ts:onConfirmDelete` → mutation →
+   `web/src/api/http/rooms.ts:deleteRoom` → `DELETE /api/rooms/{id}` with
+   `{confirm, identity?}` (the anonymous pair is attached when the browser has
+   one; a session cookie wins server-side).
+2. `crates/api/src/routes/rooms/mod.rs:delete_room_handler` →
+   `crates/realtime/src/room/lifecycle/delete/request.rs:request_delete`:
+   load room (`404`), resolve actor (session or pair; none → `403`), owner or
+   site admin (`403`), confirm equals the slug (`400`), then
+   `delete_room` (removes the state, identities, presence, local-media meta
+   and index sets, previews, viewer capabilities, `room:index`,
+   `user:{uid}:rooms`, pending prunes, SQL registry row; an admin deleting
+   someone else's room appends one `audit:admin` entry).
+3. On success the handler publishes `room:deleted` to the room and removes the
+   registry entry, then answers `204`.
+4. `useRoomDelete` closes the dialog and `router.push('/')`.
+
+**Other clients.** They receive `room:deleted`
+(`crates/realtime/src/dispatch/s2c.rs:room_deleted_event`). The transport
+sends that frame and then closes the socket with code 1000 / `room deleted`
+(`frame.rs:fanout` → `is_room_deleted`). Clients:
+`useRoomConnection.handleRoomDeleted` clears the delete dialog, warns
+`Room deleted` / `This room was deleted.` and navigates to `/`. On Player /
+Embed / Control the frame has no registered handler, so the socket simply
+closes.
+
+**Errors (actor).** `400 confirm_mismatch`, `403 forbidden`, `404
+room_not_found`, `500 internal_error`; the dialog stays open with the mapped
+text (`Confirmation does not match the room slug.`, etc.). All are also
+reachable from `AdminRooms`, which shows its own `Log in as a site admin to
+delete rooms.` for `401`.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor O as Owner
+    participant D as DeleteRoomDialog
+    participant H as api/http/rooms
+    participant A as api delete_room_handler
+    participant RT as delete request_delete
+    participant ST as Store
+    participant F as fanout
+    participant C as other clients
+    O->>D: type slug + Delete room
+    D->>H: deleteRoom(id, confirm)
+    H->>A: DELETE /api/rooms/{id}
+    A->>RT: request_delete
+    RT->>ST: ownership + confirm + delete_room
+    ST-->>RT: deleted
+    RT->>F: room:deleted
+    F-->>C: room:deleted then close 1000
+    A-->>D: 204
+    D->>D: close + router.push(/)
+    C->>C: toast + router.push(/)
+```
+
+---
+
+## 12. A room no longer exists during use
+
+**Where it starts.** Any mutation or read targeting a deleted/expired slug.
+
+**Wire.** `room:error {code:"room_not_found"}` on the socket, or HTTP `404`
+with problem type `room_not_found` on REST calls.
+
+**Frontend chain.** `web/src/composables/useRoomErrorToast.ts` toasts
+`Room error` + `Room not found.` and calls the page's `onRoomMissing`, which
+is `router.push('/')` (`Room.vue`). REST failures surface through their
+composable's own message (`Room not found.`) without navigation.
+
+**Note.** Passive sockets are normally disconnected by the `room:deleted`
+path, so this is mostly reachable for a stale link or a deleted room whose
+client missed the notice.
+
+---
+
+## 13. Surface pages: player, embed, control
+
+- `web/src/pages/Player.vue` (`/room/:id/player`): joins with
+  `sessionKind:'player'`; shows only `RoomPlayer` (or
+  `JoinPasswordPrompt`) and a `Connecting to room…` / `Nothing queued yet.`
+  line. It reads the anonymous identity from the URL hash
+  (`useHashIdentity.readHashIdentity`, `#uid=&secret=`) before falling back to
+  localStorage or the session; the hash is stripped with
+  `history.replaceState`. It sends playback/seek but no presence, playlist or
+  settings messages.
+- `web/src/pages/Embed.vue` (`/room/:id/embed`): the same player and password
+  gate with `sessionKind:'embed'`, plus `?media=<url>` → `initialMediaUrl` on
+  `room:join`. It does not read the URL hash; the anonymous pair comes from
+  localStorage, or the session cookie. The join payload type carries
+  `initialMediaUrl`, but no backend code reads it (grep shows only the two
+  struct declarations), so the seed does not create a playlist item. The page
+  also has a `MediaUnsupportedView` branch for `media_unsupported` reasons the
+  server never sends (see action 7).
+- `web/src/pages/Control.vue` (`/room/:id/control`): `sessionKind:'control'`,
+  renders `ControlPanel`; sends `playback:play`, `playback:pause`,
+  `playback:seek` (±10 s from the projected clock) and `playback:rate`
+  (0.5/1/1.25/1.5/2 clamped to 0.25–3). It reads the hash identity first too.
+  No join-password prompt; a view-only badge appears when the role is guest.
