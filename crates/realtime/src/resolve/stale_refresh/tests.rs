@@ -10,7 +10,7 @@ use tokio::time::timeout;
 
 use super::*;
 use bakawatch_egress::guard::DnsLookupError;
-use bakawatch_media::model::{SourceKind, TextTrack};
+use bakawatch_media::model::{SourceKind, TextTrack, TrackKind};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::shared::PlaybackMode;
@@ -44,6 +44,7 @@ impl StaleClock for FakeClock {
 struct FakeResolve {
     calls: Arc<AtomicU64>,
     fresh_playable: String,
+    fresh_track_id: String,
 }
 
 #[allow(clippy::unused_async_trait_impl)] // fake of an async trait for hermetic tests; nothing to await.
@@ -66,7 +67,16 @@ impl StaleResolve for FakeResolve {
             source_kind: SourceKind::Extracted,
             streams: Vec::new(),
             default_stream_id: None,
-            text_tracks: Vec::<TextTrack>::new(),
+            text_tracks: vec![TextTrack {
+                id: self.fresh_track_id.clone(),
+                src: "https://cdn.example/fresh.vtt".to_owned(),
+                label: "Fresh".to_owned(),
+                language: None,
+                kind: TrackKind::Subtitles,
+                track_type: "vtt".to_owned(),
+                is_default: true,
+                needs_mint: false,
+            }],
             audio_tracks: Vec::new(),
             is_live: false,
             paired_hls: None,
@@ -132,6 +142,7 @@ async fn fixture(store: Store) -> Fixture {
         resolve: FakeResolve {
             calls: calls.clone(),
             fresh_playable: "https://cdn.example/fresh.mp4".to_owned(),
+            fresh_track_id: "fresh-1".to_owned(),
         },
     });
     Fixture {
@@ -183,6 +194,33 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
         event["payload"]["state"]["playlist"][0]["playableUrl"],
         playable
     );
+}
+
+#[tokio::test]
+async fn refresh_replaces_the_items_tracks_not_only_its_playable_url() {
+    let tokens = bakawatch_store::test_helpers::live_store().await;
+    let f = fixture(tokens).await;
+    let mut rx = f.fanout.subscribe();
+    f.hook
+        .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
+        .await;
+    timeout(Duration::from_secs(5), rx.recv())
+        .await
+        .expect("snapshot fanned out")
+        .expect("fanout live");
+    let saved = f
+        .store
+        .live
+        .get_state("r1")
+        .await
+        .expect("read")
+        .expect("room saved");
+    let item = saved
+        .playlist
+        .iter()
+        .find(|item| item.id == "i1")
+        .expect("item kept");
+    assert_eq!(item.extra["textTracks"][0]["id"], "fresh-1");
 }
 
 #[tokio::test]

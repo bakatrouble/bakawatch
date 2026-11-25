@@ -27,7 +27,7 @@ use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakawatch_media::resolve::{ResolveInput, resolve_media_source};
 use bakawatch_media::sponsorblock::enrich_resolved;
-use bakawatch_media::ytdlp::YtDlp;
+use bakawatch_media::ytdlp::{YtDlp, YtDlpConfig};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaylistCommand;
 use bakawatch_store::Store;
@@ -141,12 +141,40 @@ pub async fn run_resolver(
     url: &str,
     name: Option<&str>,
 ) -> Result<ResolvedMedia, ResolveFailure> {
+    resolve_with(&serve.ytdlp, serve, allow, url, name).await
+}
+
+/// [`run_resolver`] with the shared yt-dlp cache bypassed: the extract hits
+/// YouTube, not the Valkey video cache. The stale refresh uses this, because
+/// a cached extract returns the same expired signed URLs it was refreshing.
+///
+/// # Errors
+///
+/// The same failures as [`run_resolver`].
+pub async fn run_resolver_uncached(
+    serve: &WsConfig,
+    allow: &AllowList,
+    url: &str,
+    name: Option<&str>,
+) -> Result<ResolvedMedia, ResolveFailure> {
+    let mut ytdlp = serve.ytdlp.clone();
+    ytdlp.valkey_url = None;
+    resolve_with(&ytdlp, serve, allow, url, name).await
+}
+
+async fn resolve_with(
+    ytdlp: &YtDlpConfig,
+    serve: &WsConfig,
+    allow: &AllowList,
+    url: &str,
+    name: Option<&str>,
+) -> Result<ResolvedMedia, ResolveFailure> {
     let dns = SystemDns;
     let cors = CorsProbe::new(
         ReqwestTransport::with_upstream()
             .map_err(|e| ResolveFailure::MetadataFailed(format!("resolver unavailable: {e}")))?,
     );
-    match Box::pin(YtDlp::build(&serve.ytdlp)).await {
+    match Box::pin(YtDlp::build(ytdlp)).await {
         Ok(extractor) => {
             let mut resolved = resolve_media_source(ResolveInput {
                 url,

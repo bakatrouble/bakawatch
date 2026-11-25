@@ -5,14 +5,14 @@
 //! with 409 `upstream_expired` and fires
 //! [`StaleRefreshHook`](bakawatch_media::proxy::StaleRefreshHook); this module is
 //! the real hook. On a 401/403/404/410 for a payload carrying `room_id` and
-//! `media_id`, it re-resolves the item's `source_url` through the same
-//! [`run_resolver`](crate::resolve::live::run_resolver) the playlist add path
-//! uses, mints the fresh playable through the same
-//! [`mint_playable_url`](crate::resolve::mint::mint_playable_url) the playlist
-//! add path uses, stamps the item, and fans out `room:snapshot` so viewers
-//! pick up the new playable URL (the player reloads its source when the URL
-//! changes). The first 409 stands, so the client retries against the new
-//! source.
+//! `media_id`, it re-resolves the item's `source_url` with
+//! [`run_resolver_uncached`](crate::resolve::live::run_resolver_uncached), so
+//! the yt-dlp video cache cannot return the same expired URLs again. It mints
+//! the whole result through [`mint_resolved`](crate::resolve::mint::mint_resolved)
+//! and applies it with [`apply_resolved`](crate::playlist::cmd::apply_resolved)
+//! (playable URL, streams, caption and audio tracks, thumbnail), then fans out
+//! `room:snapshot` so viewers pick up the new URLs. The first 409 stands, so
+//! the client retries against the new source.
 //!
 //! Loop protection: a second stale response for the same `(room, item)`
 //! within [`STALE_REFRESH_COOLDOWN_MS`] starts no new refresh. Cooldowns live
@@ -25,13 +25,11 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
 
-use serde_json::json;
-
 use crate::config::WsConfig;
 use crate::dispatch::snapshot::build_snapshot_value;
-use crate::playlist::cmd::{PlaylistCtx, touch};
-use crate::resolve::live::{allowlist, run_resolver};
-use crate::resolve::mint::{MintTarget, mint_playable_url};
+use crate::playlist::cmd::{PlaylistCtx, apply_resolved};
+use crate::resolve::live::{allowlist, run_resolver_uncached};
+use crate::resolve::mint::{MintTarget, mint_resolved};
 use crate::room::state::now_ms;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
@@ -91,7 +89,7 @@ impl StaleResolve for LiveStaleResolve {
         url: String,
         name: Option<String>,
     ) -> Result<ResolvedMedia, ResolveFailure> {
-        Box::pin(run_resolver(
+        Box::pin(run_resolver_uncached(
             &self.serve,
             &self.allow,
             &url,
@@ -277,10 +275,11 @@ where
             allow: &target.allow,
             now_ms,
         };
-        let playable = match mint_playable_url(&target.store, &target.dns, &media, &mint_target)
-            .await
-        {
-            Ok(playable) => playable,
+        // Every upstream URL of the fresh resolve is minted (playable, streams,
+        // caption and audio tracks, thumbnail), so no stale token survives the
+        // refresh.
+        let minted = match mint_resolved(&target.store, &target.dns, media, &mint_target).await {
+            Ok(minted) => minted,
             Err(err) => {
                 tracing::warn!(room = %room_id, item = %item_id, error = %err, "stale refresh: mint failed");
                 return;
@@ -294,19 +293,16 @@ where
             tracing::debug!(room = %room_id, item = %item_id, "stale refresh: source changed during resolve");
             return;
         }
-        item.playable_url = playable;
         let ctx = PlaylistCtx {
             actor_id: None,
             now_ms: i64::try_from(now_ms).unwrap_or(i64::MAX),
             playlist_limit: target.playlist_limit,
             action_log_limit: target.action_log_limit,
         };
-        touch(
-            &mut state,
-            &ctx,
-            "playlist.refresh",
-            json!({"itemId": item_id}),
-        );
+        if let Err(err) = apply_resolved(&mut state, &item_id, &minted, &ctx) {
+            tracing::warn!(room = %room_id, item = %item_id, error = ?err, "stale refresh: apply failed");
+            return;
+        }
         if let Err(err) = target.store.live.put_state(&state).await {
             tracing::warn!(room = %room_id, item = %item_id, %err, "stale refresh: room save failed");
             return;
