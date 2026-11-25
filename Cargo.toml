@@ -162,6 +162,8 @@ missing_panics_doc = "allow"
 assert_is_empty = "allow"
 # Every lint suppression states why it is there.
 allow_attributes_without_reason = "warn"
+# Module layout: `foo/` submodules live under `foo/mod.rs`, never beside `foo.rs`.
+self_named_module_files = "warn"
 
 # Dev builds: line tables only (backtraces keep file and line), no full DWARF.
 [profile.dev]
