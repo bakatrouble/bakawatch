@@ -8,9 +8,10 @@
 //! does not add a further wait: the next item starts as soon as it finishes.
 //!
 //! An item that arrives to an idle queue, with the delay already elapsed,
-//! waits for nothing. That is the "run immediately" case: the wait is
-//! computed from the last start, so an empty backlog past the window yields
-//! zero wait without a separate code path.
+//! waits for nothing. That is the "run immediately" case: the worker's
+//! post-run sleep already ran out while the queue sat empty, so the next
+//! `recv` returns the moment the item is enqueued, with no separate code
+//! path for it.
 
 use std::future::Future;
 use std::time::Duration;
@@ -36,16 +37,12 @@ impl<J: Send + 'static> ResolveQueue<J> {
     {
         let (tx, mut rx) = mpsc::unbounded_channel::<J>();
         tokio::spawn(async move {
-            let mut last_start: Option<Instant> = None;
             while let Some(job) = rx.recv().await {
-                if let Some(previous) = last_start {
-                    let due = previous + delay;
-                    if due > Instant::now() {
-                        tokio::time::sleep_until(due).await;
-                    }
-                }
-                last_start = Some(Instant::now());
+                let started = Instant::now();
                 run(job).await;
+                if let Some(remaining) = delay.checked_sub(started.elapsed()) {
+                    tokio::time::sleep(remaining).await;
+                }
             }
         });
         Self { tx }
