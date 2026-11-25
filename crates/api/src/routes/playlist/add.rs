@@ -36,6 +36,7 @@ use bakawatch_schema::http::{AddLocalRequest, AddUrlRequest};
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @body $AddUrlRequest "Remote URL plus the anonymous identity pair when there is no session"
 /// @return 201: $PlaylistItem "The created playlist item"
@@ -118,6 +119,7 @@ pub async fn add_url_handler(
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @body $AddLocalRequest "Local media descriptor plus the anonymous identity pair when there is no session"
 /// @return 201: $PlaylistItem "The created playlist item"

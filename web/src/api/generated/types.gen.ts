@@ -1833,55 +1833,51 @@ export type LocalRangeHandlerHeadApiMediaLocalIdErrors = {
     /**
      * Missing viewer id
      */
-    400: ProblemBody;
+    400: unknown;
     /**
      * Missing or invalid viewer capability
      */
-    403: ProblemBody;
+    403: unknown;
     /**
      * Unknown id or media not ready
      */
-    404: ProblemBody;
+    404: unknown;
     /**
      * Provider offline (owner away; the capability stays valid)
      */
-    410: ProblemBody;
+    410: unknown;
     /**
-     * Unsatisfiable range
+     * Unsatisfiable range; `Content-Range` carries the size
      */
-    416: ProblemBody;
+    416: unknown;
     /**
      * Over a rate limit
      */
-    429: ProblemBody;
+    429: unknown;
     /**
      * Store failure or missing peer address
      */
-    500: ProblemBody;
+    500: unknown;
     /**
      * Provider answered with an error
      */
-    502: ProblemBody;
+    502: unknown;
     /**
      * Provider read timed out
      */
-    504: ProblemBody;
+    504: unknown;
 };
-
-export type LocalRangeHandlerHeadApiMediaLocalIdError = LocalRangeHandlerHeadApiMediaLocalIdErrors[keyof LocalRangeHandlerHeadApiMediaLocalIdErrors];
 
 export type LocalRangeHandlerHeadApiMediaLocalIdResponses = {
     /**
-     * Full body
+     * Full body headers (no body)
      */
-    200: Blob | File;
+    200: unknown;
     /**
-     * Requested byte range
+     * Requested byte range headers (no body)
      */
-    206: Blob | File;
+    206: unknown;
 };
-
-export type LocalRangeHandlerHeadApiMediaLocalIdResponse = LocalRangeHandlerHeadApiMediaLocalIdResponses[keyof LocalRangeHandlerHeadApiMediaLocalIdResponses];
 
 export type MeData = {
     body?: never;
@@ -1928,6 +1924,10 @@ export type CheckHandlerErrors = {
      * Missing or malformed URL
      */
     400: ProblemBody;
+    /**
+     * yt-dlp is not configured, so the route is not mounted
+     */
+    404: ProblemBody;
     /**
      * Over the 10/min per-IP limit
      */
@@ -1991,7 +1991,7 @@ export type OidcUnlinkData = {
 
 export type OidcUnlinkErrors = {
     /**
-     * Last login method, or unknown provider
+     * Unlinking would leave no login method
      */
     400: ProblemBody;
     /**
@@ -1999,7 +1999,7 @@ export type OidcUnlinkErrors = {
      */
     401: ProblemBody;
     /**
-     * Nothing linked, or OIDC disabled
+     * Unknown provider, nothing linked, or OIDC disabled
      */
     404: ProblemBody;
     /**
@@ -2476,7 +2476,7 @@ export type KickParticipantData = {
     /**
      * Anonymous caller pair when there is no session; may be empty
      */
-    body: ParticipantKickRequest;
+    body?: ParticipantKickRequest;
     path: {
         /**
          * Room slug
@@ -2617,9 +2617,9 @@ export type UpdateParticipantRoleResponse = UpdateParticipantRoleResponses[keyof
 
 export type PatchRoomSettingsData = {
     /**
-     * Settings to change; absent fields stay unchanged (defaultRole rejects explicit null)
+     * Settings to change; absent fields stay unchanged (defaultRole rejects explicit null); an absent or empty body changes nothing
      */
-    body: RoomSettingsPatch;
+    body?: RoomSettingsPatch;
     path: {
         /**
          * Room slug
@@ -2664,6 +2664,36 @@ export type PatchRoomSettingsResponses = {
 
 export type PatchRoomSettingsResponse = PatchRoomSettingsResponses[keyof PatchRoomSettingsResponses];
 
+export type ServeThumbnailData = {
+    body?: never;
+    path: {
+        /**
+         * sha256(source_url) hex cache key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/thumbnails/{key}';
+};
+
+export type ServeThumbnailErrors = {
+    /**
+     * Malformed or uncached key
+     */
+    404: ProblemBody;
+};
+
+export type ServeThumbnailError = ServeThumbnailErrors[keyof ServeThumbnailErrors];
+
+export type ServeThumbnailResponses = {
+    /**
+     * Cached thumbnail JPEG
+     */
+    200: Blob | File;
+};
+
+export type ServeThumbnailResponse = ServeThumbnailResponses[keyof ServeThumbnailResponses];
+
 export type ProxyHandlerGetApiMediaProxyTokenData = {
     body?: never;
     path: {
@@ -2677,6 +2707,10 @@ export type ProxyHandlerGetApiMediaProxyTokenData = {
 };
 
 export type ProxyHandlerGetApiMediaProxyTokenErrors = {
+    /**
+     * Upstream URL or redirect blocked by the SSRF guard
+     */
+    403: ProblemBody;
     /**
      * Unknown token or deleted room
      */
@@ -2728,38 +2762,34 @@ export type ProxyHandlerHeadApiMediaProxyTokenData = {
 
 export type ProxyHandlerHeadApiMediaProxyTokenErrors = {
     /**
-     * Unknown token or deleted room
+     * Upstream URL or redirect blocked by the SSRF guard
      */
-    404: ProblemBody;
+    403: unknown;
     /**
-     * Signed upstream URL expired; refresh runs async
+     * Unknown or expired token, or deleted room
      */
-    409: ProblemBody;
+    404: unknown;
     /**
      * Over the IP or per-token rate limit
      */
-    429: ProblemBody;
+    429: unknown;
     /**
      * Store or upstream failure
      */
-    500: ProblemBody;
+    500: unknown;
     /**
      * Upstream fetch failed
      */
-    502: ProblemBody;
+    502: unknown;
 };
-
-export type ProxyHandlerHeadApiMediaProxyTokenError = ProxyHandlerHeadApiMediaProxyTokenErrors[keyof ProxyHandlerHeadApiMediaProxyTokenErrors];
 
 export type ProxyHandlerHeadApiMediaProxyTokenResponses = {
     /**
-     * Upstream bytes (full body or HLS playlist)
+     * Upstream headers (no body)
      */
-    200: Blob | File;
+    200: unknown;
     /**
-     * Upstream byte range
+     * Upstream range headers (no body)
      */
-    206: Blob | File;
+    206: unknown;
 };
-
-export type ProxyHandlerHeadApiMediaProxyTokenResponse = ProxyHandlerHeadApiMediaProxyTokenResponses[keyof ProxyHandlerHeadApiMediaProxyTokenResponses];

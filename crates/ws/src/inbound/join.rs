@@ -22,7 +22,10 @@ use bakawatch_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessa
 //
 /// @channel /api/ws
 /// Delete a room over the socket.
-/// Owner or admin only; fans out room:deleted before the room goes away.
+/// The socket path is owner-only (a site admin who is not the owner cannot
+/// delete over it; admin deletion is `DELETE /api/rooms/{id}`). The record is
+/// deleted first, then `room:deleted` is fanned out and the transport closes
+/// the room's sockets.
 /// @tag room
 /// @send RoomDelete: $RoomDeleteMessage
 /// @openapi message RoomDelete

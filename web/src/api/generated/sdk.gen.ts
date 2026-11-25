@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AddLocalHandlerData, AddLocalHandlerErrors, AddLocalHandlerResponses, AddUrlHandlerData, AddUrlHandlerErrors, AddUrlHandlerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ImportHandlerData, ImportHandlerErrors, ImportHandlerResponses, KickParticipantData, KickParticipantErrors, KickParticipantResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandlerGetApiMediaLocalIdData, LocalRangeHandlerGetApiMediaLocalIdErrors, LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdData, LocalRangeHandlerHeadApiMediaLocalIdErrors, LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, MoveHandlerData, MoveHandlerErrors, MoveHandlerResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchRoomSettingsData, PatchRoomSettingsErrors, PatchRoomSettingsResponses, PatchUserData, PatchUserErrors, PatchUserResponses, PolicyData, PolicyResponses, ProxyHandlerGetApiMediaProxyTokenData, ProxyHandlerGetApiMediaProxyTokenErrors, ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenData, ProxyHandlerHeadApiMediaProxyTokenErrors, ProxyHandlerHeadApiMediaProxyTokenResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, RemoveHandlerData, RemoveHandlerErrors, RemoveHandlerResponses, RenameHandlerData, RenameHandlerErrors, RenameHandlerResponses, RetryHandlerData, RetryHandlerErrors, RetryHandlerResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, UpdateParticipantRoleData, UpdateParticipantRoleErrors, UpdateParticipantRoleResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
+import type { AddLocalHandlerData, AddLocalHandlerErrors, AddLocalHandlerResponses, AddUrlHandlerData, AddUrlHandlerErrors, AddUrlHandlerResponses, ChangePasswordData, ChangePasswordErrors, ChangePasswordResponses, CheckHandlerData, CheckHandlerErrors, CheckHandlerResponses, DeleteAccountData, DeleteAccountErrors, DeleteAccountResponses, DeleteRoomHandlerData, DeleteRoomHandlerErrors, DeleteRoomHandlerResponses, HealthData, HealthErrors, HealthResponses, ImportHandlerData, ImportHandlerErrors, ImportHandlerResponses, KickParticipantData, KickParticipantErrors, KickParticipantResponses, ListMyRoomsData, ListMyRoomsErrors, ListMyRoomsResponses, ListRoomsData, ListRoomsErrors, ListRoomsResponses, ListUsersData, ListUsersErrors, ListUsersResponses, LocalRangeHandlerGetApiMediaLocalIdData, LocalRangeHandlerGetApiMediaLocalIdErrors, LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdData, LocalRangeHandlerHeadApiMediaLocalIdErrors, LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalUploadDisabledData, LocalUploadDisabledErrors, LoginData, LoginErrors, LoginResponses, LogoutData, LogoutErrors, LogoutResponses, MasterHandlerData, MasterHandlerErrors, MasterHandlerResponses, MeData, MeErrors, MeResponses, MoveHandlerData, MoveHandlerErrors, MoveHandlerResponses, OidcCallbackData, OidcCallbackErrors, OidcCallbackResponses, OidcLinkData, OidcLinkErrors, OidcLoginData, OidcLoginErrors, OidcUnlinkData, OidcUnlinkErrors, OidcUnlinkResponses, PatchRoomSettingsData, PatchRoomSettingsErrors, PatchRoomSettingsResponses, PatchUserData, PatchUserErrors, PatchUserResponses, PolicyData, PolicyResponses, ProxyHandlerGetApiMediaProxyTokenData, ProxyHandlerGetApiMediaProxyTokenErrors, ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenData, ProxyHandlerHeadApiMediaProxyTokenErrors, ProxyHandlerHeadApiMediaProxyTokenResponses, ReadyData, ReadyErrors, ReadyResponses, RegisterData, RegisterErrors, RegisterResponses, RemoveHandlerData, RemoveHandlerErrors, RemoveHandlerResponses, RenameHandlerData, RenameHandlerErrors, RenameHandlerResponses, RetryHandlerData, RetryHandlerErrors, RetryHandlerResponses, ServeThumbnailData, ServeThumbnailErrors, ServeThumbnailResponses, SetDisplayNameData, SetDisplayNameErrors, SetDisplayNameResponses, UpdateParticipantRoleData, UpdateParticipantRoleErrors, UpdateParticipantRoleResponses, VariantHandlerData, VariantHandlerErrors, VariantHandlerResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -226,11 +226,11 @@ export const variantHandler = <ThrowOnError extends boolean = false>(options: Op
 export const localRangeHandlerGetApiMediaLocalId = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandlerGetApiMediaLocalIdData, ThrowOnError>): RequestResult<LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerGetApiMediaLocalIdErrors, ThrowOnError> => (options.client ?? client).get<LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerGetApiMediaLocalIdErrors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
 
 /**
- * Read a local file as capability-gated byte ranges.
+ * Read a local file's headers as capability-gated byte ranges.
  *
- * Serves cached 256 KiB blocks (`private, max-age=15`). The `vt`/`uid`
- * query pair is required; the viewer id keys the per-viewer limit
- * (missing answers 400 like the governor's own denial).
+ * The `HEAD` form of [`local_range_handler`]: status and headers only. Every
+ * answer is bodiless, including failures (the handler returns a bare status
+ * for `HEAD`); a `416` still carries `Content-Range`.
  */
 export const localRangeHandlerHeadApiMediaLocalId = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandlerHeadApiMediaLocalIdData, ThrowOnError>): RequestResult<LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdErrors, ThrowOnError> => (options.client ?? client).head<LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdErrors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
 
@@ -247,6 +247,8 @@ export const me = <ThrowOnError extends boolean = false>(options?: Options<MeDat
  * `{url}` in, verdict shape out. Malformed bodies are 400 with
  * `invalid_url`/`invalid_json` problems; resolver failures are 200 with
  * `playable: false` (SSRF denials included: a failure, not a 500).
+ * The route is mounted only when yt-dlp was available at startup; without
+ * it the path is not mounted and the `/api` fallback answers 404.
  */
 export const checkHandler = <ThrowOnError extends boolean = false>(options: Options<CheckHandlerData, ThrowOnError>): RequestResult<CheckHandlerResponses, CheckHandlerErrors, ThrowOnError> => (options.client ?? client).post<CheckHandlerResponses, CheckHandlerErrors, ThrowOnError>({
     url: '/api/media/check',
@@ -277,7 +279,7 @@ export const listMyRooms = <ThrowOnError extends boolean = false>(options?: Opti
  * Unlink an OIDC identity.
  *
  * Requires a session. `400` when the unlink would leave no login method,
- * `404` when nothing is linked.
+ * `404` when the provider is unknown or nothing is linked.
  */
 export const oidcUnlink = <ThrowOnError extends boolean = false>(options?: Options<OidcUnlinkData, ThrowOnError>): RequestResult<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError> => (options?.client ?? client).delete<OidcUnlinkResponses, OidcUnlinkErrors, ThrowOnError>({
     security: [{
@@ -546,6 +548,16 @@ export const patchRoomSettings = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
+ * Serve a cached thumbnail JPEG.
+ *
+ * Answers one cached JPEG, or a `404` problem when the key is malformed or
+ * uncached. Keys are `sha256(source_url)` hex, so a frame never reveals its
+ * source URL. Served frames carry `Cache-Control: public, max-age=31536000,
+ * immutable`.
+ */
+export const serveThumbnail = <ThrowOnError extends boolean = false>(options: Options<ServeThumbnailData, ThrowOnError>): RequestResult<ServeThumbnailResponses, ServeThumbnailErrors, ThrowOnError> => (options.client ?? client).get<ServeThumbnailResponses, ServeThumbnailErrors, ThrowOnError>({ url: '/api/thumbnails/{key}', ...options });
+
+/**
  * Fetch media bytes through a one-time proxy token.
  *
  * Mints nothing: the token was minted at join time. Serves upstream bytes
@@ -555,10 +567,11 @@ export const patchRoomSettings = <ThrowOnError extends boolean = false>(options:
 export const proxyHandlerGetApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerGetApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).get<ProxyHandlerGetApiMediaProxyTokenResponses, ProxyHandlerGetApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });
 
 /**
- * Fetch media bytes through a one-time proxy token.
+ * Fetch media headers through a one-time proxy token.
  *
- * Mints nothing: the token was minted at join time. Serves upstream bytes
- * (full body or rewritten HLS playlist), honoring range requests.
- * Crate-visible so the route constructors can live in their own module.
+ * The `HEAD` form of [`proxy_handler`]: status and headers only. Every
+ * answer is bodiless, including failures (the handler records `head_only`
+ * and the API crate renders a bare status), and the expired-upstream `409`
+ * refresh check runs on `GET` only.
  */
 export const proxyHandlerHeadApiMediaProxyToken = <ThrowOnError extends boolean = false>(options: Options<ProxyHandlerHeadApiMediaProxyTokenData, ThrowOnError>): RequestResult<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError> => (options.client ?? client).head<ProxyHandlerHeadApiMediaProxyTokenResponses, ProxyHandlerHeadApiMediaProxyTokenErrors, ThrowOnError>({ url: '/api/media/proxy/{token}', ...options });

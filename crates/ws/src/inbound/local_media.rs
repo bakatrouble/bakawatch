@@ -15,8 +15,10 @@ use bakawatch_realtime::room::gate::{self, UNAUTHORIZED_CODE};
 // dropped silently; the provider gets no reply either way.
 //
 /// @channel /api/ws
-/// Upload a local file chunk.
-/// Binary chunk for a provider-held file, addressed by local media id.
+/// Answer a parked local-media:read.
+/// The provider's chunk for the read the server forwarded; the JSON form
+/// carries the request id, media id and base64 bytes, and late or unknown
+/// request ids are dropped without a reply.
 /// @tag local-media
 /// @send LocalMediaChunk: $LocalMediaChunkMessage
 /// @openapi message LocalMediaChunk
@@ -135,8 +137,10 @@ pub(crate) async fn handle_abr_publish(
 // sender's identity and answer with `session:capabilities` + `viewerToken`.
 //
 /// @channel /api/ws
-/// Ask the provider to re-mint a viewer token.
-/// Refreshes an expired capability without rejoining.
+/// Ask the server to re-mint your viewer capability.
+/// Rotates the range-route capability for the sender and answers with
+/// `session:capabilities` carrying a fresh `viewerToken`; the provider
+/// browser is not involved and no rejoin is needed.
 /// @tag local-media
 /// @send ViewerRemint: $ViewerRemintMessage
 /// @openapi message ViewerRemint

@@ -166,10 +166,10 @@ fn served_response(served: ServedRange, head_only: bool) -> Response {
 /// query pair is required; the viewer id keys the per-viewer limit
 /// (missing answers 400 like the governor's own denial).
 /// @route GET /api/media/local/{id}
-/// @route HEAD /api/media/local/{id}
 /// @tag Media
 /// @scope http
 /// @security none
+/// @operation-id local_range_handler_get_api_media_local_id
 /// @path-param id: String "Local media id"
 /// @query-param vt: String "Viewer capability token"
 /// @query-param uid: String "Viewer user id"
@@ -224,3 +224,29 @@ pub fn router(state: RangeService) -> axum::Router {
         .layer(crate::ratelimit_layers::proxy_ip_limit())
         .with_state(state)
 }
+
+/// Read a local file's headers as capability-gated byte ranges.
+/// The `HEAD` form of [`local_range_handler`]: status and headers only. Every
+/// answer is bodiless, including failures (the handler returns a bare status
+/// for `HEAD`); a `416` still carries `Content-Range`.
+/// @route HEAD /api/media/local/{id}
+/// @tag Media
+/// @scope http
+/// @security none
+/// @operation-id local_range_handler_head_api_media_local_id
+/// @path-param id: String "Local media id"
+/// @query-param vt: String "Viewer capability token"
+/// @query-param uid: String "Viewer user id"
+/// @return 200: "Full body headers (no body)"
+/// @return 206: "Requested byte range headers (no body)"
+/// @return 400: "Missing viewer id"
+/// @return 403: "Missing or invalid viewer capability"
+/// @return 404: "Unknown id or media not ready"
+/// @return 410: "Provider offline (owner away; the capability stays valid)"
+/// @return 416: "Unsatisfiable range; `Content-Range` carries the size"
+/// @return 429: "Over a rate limit"
+/// @return 500: "Store failure or missing peer address"
+/// @return 502: "Provider answered with an error"
+/// @return 504: "Provider read timed out"
+#[allow(dead_code, reason = "anchors the OpenAPI HEAD operation; never called")]
+fn local_range_head_annotations() {}

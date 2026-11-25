@@ -43,7 +43,12 @@ use axum::{
 ///       type: apiKey
 ///       in: cookie
 ///       name: bakawatch_session
-///       description: Session cookie set by login and read by every protected operation.
+///       description: >-
+///         Session cookie set by login and read by every protected operation.
+///         Room and playlist mutations, and room deletion, also accept the
+///         anonymous `userId` + `userSecret` pair in the body; those operations
+///         list an empty alternative requirement, so their `security` reads as
+///         "session cookie, or anonymous body".
 // Anchor for the generator only (never called from Rust code).
 #[allow(dead_code, reason = "anchors the OpenAPI doc comments; never called")]
 fn http_api_root() {}

@@ -52,9 +52,10 @@ fn refusal_response(refusal: KickRefusal) -> Response {
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @path-param userId: String "Participant to remove"
-/// @body $ParticipantKickRequest "Anonymous caller pair when there is no session; may be empty"
+/// @body optional $ParticipantKickRequest "Anonymous caller pair when there is no session; may be empty"
 /// @return 200: $RoomSnapshotPayload "Updated room state without the removed participant"
 /// @return 400: $ProblemBody application/problem+json "Bad JSON shape, or the caller's own entry"
 /// @return 403: $ProblemBody application/problem+json "Missing identity, or a caller that may not kick this participant"

@@ -83,7 +83,7 @@ pub async fn link(State(state): State<OidcState>, session: Session) -> Response 
 
 /// Unlink an OIDC identity.
 /// Requires a session. `400` when the unlink would leave no login method,
-/// `404` when nothing is linked.
+/// `404` when the provider is unknown or nothing is linked.
 /// @route DELETE /api/auth/oidc/link
 /// @tag Auth
 /// @scope http
@@ -92,9 +92,9 @@ pub async fn link(State(state): State<OidcState>, session: Session) -> Response 
 /// @query-param provider: String optional "Identity provider; defaults to oidc"
 /// @body optional $ProviderSelect "Provider selector as a JSON body"
 /// @return 200: $UnlinkResponse "Identity unlinked"
-/// @return 400: $ProblemBody application/problem+json "Last login method, or unknown provider"
+/// @return 400: $ProblemBody application/problem+json "Unlinking would leave no login method"
 /// @return 401: $ProblemBody application/problem+json "No session"
-/// @return 404: $ProblemBody application/problem+json "Nothing linked, or OIDC disabled"
+/// @return 404: $ProblemBody application/problem+json "Unknown provider, nothing linked, or OIDC disabled"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn unlink(
     State(state): State<OidcState>,

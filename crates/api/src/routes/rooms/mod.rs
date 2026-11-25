@@ -73,6 +73,7 @@ fn err(status: StatusCode, code: &str) -> Response {
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @body $DeleteRequest "Confirm plus the anonymous owner pair when there is no session"
 /// @return 204: "Room deleted"

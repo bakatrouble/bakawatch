@@ -64,6 +64,16 @@ async fn openapi_yaml_documents_problem_errors_with_the_real_content_type() {
                 if status < 400 {
                     continue;
                 }
+                // HEAD answers carry status and headers only: handler-level
+                // errors are bare statuses (the problem normalizer skips HEAD),
+                // so no error response declares a body.
+                if method == "head" {
+                    assert!(
+                        response.get("content").is_none(),
+                        "{method} {path} {code} must be bodiless"
+                    );
+                    continue;
+                }
                 let content = response["content"]
                     .as_object()
                     .unwrap_or_else(|| panic!("{method} {path} {code} has no content"));
@@ -100,14 +110,16 @@ async fn openapi_yaml_documents_problem_errors_with_the_real_content_type() {
 #[tokio::test]
 async fn openapi_yaml_names_the_session_cookie_scheme_and_its_use() {
     let doc = spec().await;
-    assert_eq!(
-        doc["components"]["securitySchemes"]["sessionCookie"],
-        serde_json::json!({
-            "type": "apiKey",
-            "in": "cookie",
-            "name": "bakawatch_session",
-            "description": "Session cookie set by login and read by every protected operation.",
-        })
+    let scheme = &doc["components"]["securitySchemes"]["sessionCookie"];
+    assert_eq!(scheme["type"], serde_json::json!("apiKey"));
+    assert_eq!(scheme["in"], serde_json::json!("cookie"));
+    assert_eq!(scheme["name"], serde_json::json!("bakawatch_session"));
+    let description = scheme["description"]
+        .as_str()
+        .expect("the scheme has a description");
+    assert!(
+        description.contains("anonymous"),
+        "the scheme description names the anonymous alternative: {description}"
     );
     // A protected operation requires the scheme; a public one opts out.
     assert_eq!(
@@ -117,6 +129,12 @@ async fn openapi_yaml_names_the_session_cookie_scheme_and_its_use() {
     assert_eq!(
         doc["paths"]["/api/health"]["get"]["security"],
         serde_json::json!([])
+    );
+    // A room mutation that accepts the anonymous identity pair lists the
+    // empty requirement as its alternative.
+    assert_eq!(
+        doc["paths"]["/api/rooms/{id}"]["delete"]["security"],
+        serde_json::json!([{"sessionCookie": []}, {}])
     );
     // Every operation says which it is.
     for (path, ops) in doc["paths"].as_object().expect("paths is an object") {

@@ -759,11 +759,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
     head:
-      summary: Read a local file as capability-gated byte ranges.
+      summary: Read a local file's headers as capability-gated byte ranges.
       description: |-
-        Serves cached 256 KiB blocks (`private, max-age=15`). The `vt`/`uid`
-        query pair is required; the viewer id keys the per-viewer limit
-        (missing answers 400 like the governor's own denial).
+        The `HEAD` form of [`local_range_handler`]: status and headers only. Every
+        answer is bodiless, including failures (the handler returns a bare status
+        for `HEAD`); a `416` still carries `Content-Range`.
       operationId: local_range_handler_head_api_media_local_id
       tags:
       - Media
@@ -789,73 +789,27 @@ paths:
       security: []
       responses:
         "200":
-          description: Full body
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
+          description: Full body headers (no body)
         "206":
-          description: Requested byte range
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
+          description: Requested byte range headers (no body)
         "400":
           description: Missing viewer id
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
         "403":
           description: Missing or invalid viewer capability
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
         "404":
           description: Unknown id or media not ready
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
         "410":
           description: Provider offline (owner away; the capability stays valid)
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
         "416":
-          description: Unsatisfiable range
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
+          description: Unsatisfiable range; `Content-Range` carries the size
         "429":
           description: Over a rate limit
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
         "500":
           description: Store failure or missing peer address
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
         "502":
           description: Provider answered with an error
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
         "504":
           description: Provider read timed out
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
   /api/me:
     get:
       summary: Read your identity and room rights.
@@ -884,6 +838,8 @@ paths:
         `{url}` in, verdict shape out. Malformed bodies are 400 with
         `invalid_url`/`invalid_json` problems; resolver failures are 200 with
         `playable: false` (SSRF denials included: a failure, not a 500).
+        The route is mounted only when yt-dlp was available at startup; without
+        it the path is not mounted and the `/api` fallback answers 404.
       operationId: check_handler
       tags:
       - Media
@@ -912,6 +868,12 @@ paths:
                 - $ref: "#/components/schemas/CheckFailure"
         "400":
           description: Missing or malformed URL
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: yt-dlp is not configured, so the route is not mounted
           content:
             application/problem+json:
               schema:
@@ -1000,7 +962,7 @@ paths:
       summary: Unlink an OIDC identity.
       description: |-
         Requires a session. `400` when the unlink would leave no login method,
-        `404` when nothing is linked.
+        `404` when the provider is unknown or nothing is linked.
       operationId: oidc_unlink
       tags:
       - Auth
@@ -1028,7 +990,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/UnlinkResponse"
         "400":
-          description: Last login method, or unknown provider
+          description: Unlinking would leave no login method
           content:
             application/problem+json:
               schema:
@@ -1040,7 +1002,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
         "404":
-          description: Nothing linked, or OIDC disabled
+          description: Unknown provider, nothing linked, or OIDC disabled
           content:
             application/problem+json:
               schema:
@@ -1188,6 +1150,7 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
@@ -1252,6 +1215,7 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
@@ -1317,6 +1281,7 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
@@ -1376,6 +1341,7 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
@@ -1435,6 +1401,7 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
@@ -1494,6 +1461,7 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
@@ -1552,6 +1520,7 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
@@ -1617,12 +1586,13 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/ParticipantKickRequest"
-        required: true
+        required: false
         description: Anonymous caller pair when there is no session; may be empty
       responses:
         "200":
@@ -1674,6 +1644,7 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
@@ -1732,6 +1703,7 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
@@ -1790,15 +1762,16 @@ paths:
           type: string
       security:
       - sessionCookie: []
+      - {}
       requestBody:
         content:
           application/json:
             schema:
               $ref: "#/components/schemas/RoomSettingsPatch"
-        required: true
+        required: false
         description: >-
           Settings to change; absent fields stay unchanged (defaultRole rejects explicit
-          null)
+          null); an absent or empty body changes nothing
       responses:
         "200":
           description: Updated room state; the new roomId after a rename
@@ -1836,6 +1809,39 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
+  "/api/thumbnails/{key}":
+    get:
+      summary: Serve a cached thumbnail JPEG.
+      description: |-
+        Answers one cached JPEG, or a `404` problem when the key is malformed or
+        uncached. Keys are `sha256(source_url)` hex, so a frame never reveals its
+        source URL. Served frames carry `Cache-Control: public, max-age=31536000,
+        immutable`.
+      operationId: serve_thumbnail
+      tags:
+      - Media
+      parameters:
+      - name: key
+        in: path
+        required: true
+        description: sha256(source_url) hex cache key
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Cached thumbnail JPEG
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Malformed or uncached key
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
   "/api/media/proxy/{token}":
     get:
       summary: Fetch media bytes through a one-time proxy token.
@@ -1869,6 +1875,12 @@ paths:
               schema:
                 type: string
                 format: binary
+        "403":
+          description: Upstream URL or redirect blocked by the SSRF guard
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
         "404":
           description: Unknown token or deleted room
           content:
@@ -1900,11 +1912,12 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
     head:
-      summary: Fetch media bytes through a one-time proxy token.
+      summary: Fetch media headers through a one-time proxy token.
       description: |-
-        Mints nothing: the token was minted at join time. Serves upstream bytes
-        (full body or rewritten HLS playlist), honoring range requests.
-        Crate-visible so the route constructors can live in their own module.
+        The `HEAD` form of [`proxy_handler`]: status and headers only. Every
+        answer is bodiless, including failures (the handler records `head_only`
+        and the API crate renders a bare status), and the expired-upstream `409`
+        refresh check runs on `GET` only.
       operationId: proxy_handler_head_api_media_proxy_token
       tags:
       - Media
@@ -1918,56 +1931,30 @@ paths:
       security: []
       responses:
         "200":
-          description: Upstream bytes (full body or HLS playlist)
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
+          description: Upstream headers (no body)
         "206":
-          description: Upstream byte range
-          content:
-            application/octet-stream:
-              schema:
-                type: string
-                format: binary
+          description: Upstream range headers (no body)
+        "403":
+          description: Upstream URL or redirect blocked by the SSRF guard
         "404":
-          description: Unknown token or deleted room
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "409":
-          description: Signed upstream URL expired; refresh runs async
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
+          description: Unknown or expired token, or deleted room
         "429":
           description: Over the IP or per-token rate limit
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
         "500":
           description: Store or upstream failure
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
         "502":
           description: Upstream fetch failed
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
 components:
   securitySchemes:
     sessionCookie:
       type: apiKey
       in: cookie
       name: bakawatch_session
-      description: Session cookie set by login and read by every protected operation.
+      description: >-
+        Session cookie set by login and read by every protected operation. Room and
+        playlist mutations, and room deletion, also accept the anonymous `userId` +
+        `userSecret` pair in the body; those operations list an empty alternative requirement, so
+        their `security` reads as "session cookie, or anonymous body".
   schemas:
     ActionLogSnapshotEntry:
       type: object

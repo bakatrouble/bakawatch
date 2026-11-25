@@ -48,8 +48,11 @@ pub enum AdvanceOutcome {
 // / `unauthorized`) and change nothing.
 //
 /// @channel /api/ws
-/// Advance to the next item.
-/// Honors the playlist loop mode when the end is reached.
+/// Advance the queue past the current item.
+/// `skip` needs the mutation permission; `ended` needs the server's projection
+/// to have reached the item's known duration (or the mutation permission when
+/// the duration is unknown). A stale or duplicate item id, and the last item,
+/// are no-ops; the last item is never removed.
 /// @tag playlist
 /// @send PlaylistAdvance: $PlaylistAdvanceMessage
 /// @openapi message PlaylistAdvance

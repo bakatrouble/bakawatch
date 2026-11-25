@@ -60,6 +60,7 @@ fn refusal_response(refusal: RoleRefusal) -> Response {
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @path-param userId: String "Participant whose role changes"
 /// @body $ParticipantRoleRequest "New role plus the anonymous pair when there is no session"

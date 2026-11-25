@@ -216,8 +216,10 @@ impl ServerMessage {
     // Stored-ABR reply for a parent file.
     //
     /// @channel /api/ws
-    /// Receive a local-file readiness reply.
-    /// Confirms the provider registered the announced file.
+    /// Confirm the stored ABR record.
+    /// Sent after `local-media:abr:publish` with the room and the parent media
+    /// id. The provider's own `local-media:ready` announcement is never
+    /// answered.
     /// @tag local-media
     /// @receive LocalMediaReadyReply: $LocalMediaReadyReplyMessage
     /// @openapi message LocalMediaReadyReply

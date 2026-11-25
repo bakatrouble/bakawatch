@@ -72,8 +72,9 @@ fn refusal_response(refusal: SettingsRefusal) -> Response {
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
-/// @body $RoomSettingsPatch "Settings to change; absent fields stay unchanged (defaultRole rejects explicit null)"
+/// @body optional $RoomSettingsPatch "Settings to change; absent fields stay unchanged (defaultRole rejects explicit null); an absent or empty body changes nothing"
 /// @return 200: $RoomSnapshotPayload "Updated room state; the new roomId after a rename"
 /// @return 400: $ProblemBody application/problem+json "Bad JSON shape or field value"
 /// @return 403: $ProblemBody application/problem+json "Missing identity, or a field needs a role the caller lacks"

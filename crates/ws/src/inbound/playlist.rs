@@ -84,7 +84,9 @@ pub(crate) async fn handle_playlist(
 //
 /// @channel /api/ws
 /// Preview a URL without queueing it.
-/// Runs resolve and probe, answers with playlist:preview:result.
+/// Runs an SSRF-gated flat enumeration (`--flat-playlist`, or the Jellyfin
+/// API), stores a preview record bound to the room and caller, and answers
+/// with `playlist:preview:result`; the media resolver is not run.
 /// @tag playlist
 /// @send PlaylistPreview: $PlaylistPreviewMessage
 /// @openapi message PlaylistPreview

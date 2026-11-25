@@ -120,7 +120,11 @@ operations:
     messages:
     - $ref: "#/channels/api_ws/messages/RoomDelete"
     summary: Delete a room over the socket.
-    description: Owner or admin only; fans out room:deleted before the room goes away.
+    description: |-
+      The socket path is owner-only (a site admin who is not the owner cannot
+      delete over it; admin deletion is `DELETE /api/rooms/{id}`). The record is
+      deleted first, then `room:deleted` is fanned out and the transport closes
+      the room's sockets.
     tags:
     - name: room
   handle_join:
@@ -141,8 +145,11 @@ operations:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/LocalMediaChunk"
-    summary: Upload a local file chunk.
-    description: Binary chunk for a provider-held file, addressed by local media id.
+    summary: Answer a parked local-media:read.
+    description: |-
+      The provider's chunk for the read the server forwarded; the JSON form
+      carries the request id, media id and base64 bytes, and late or unknown
+      request ids are dropped without a reply.
     tags:
     - name: local-media
   handle_local_ready:
@@ -171,8 +178,11 @@ operations:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/ViewerRemint"
-    summary: Ask the provider to re-mint a viewer token.
-    description: Refreshes an expired capability without rejoining.
+    summary: Ask the server to re-mint your viewer capability.
+    description: |-
+      Rotates the range-route capability for the sender and answers with
+      `session:capabilities` carrying a fresh `viewerToken`; the provider
+      browser is not involved and no rejoin is needed.
     tags:
     - name: local-media
   handle_playlist_preview:
@@ -182,7 +192,10 @@ operations:
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistPreview"
     summary: Preview a URL without queueing it.
-    description: Runs resolve and probe, answers with playlist:preview:result.
+    description: |-
+      Runs an SSRF-gated flat enumeration (`--flat-playlist`, or the Jellyfin
+      API), stores a preview record bound to the room and caller, and answers
+      with `playlist:preview:result`; the media resolver is not run.
     tags:
     - name: playlist
   handle_participant_update:
@@ -351,8 +364,12 @@ operations:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistAdvance"
-    summary: Advance to the next item.
-    description: Honors the playlist loop mode when the end is reached.
+    summary: Advance the queue past the current item.
+    description: |-
+      `skip` needs the mutation permission; `ended` needs the server's projection
+      to have reached the item's known duration (or the mutation permission when
+      the duration is unknown). A stale or duplicate item id, and the last item,
+      are no-ops; the last item is never removed.
     tags:
     - name: playlist
   item_error:
@@ -401,8 +418,11 @@ operations:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/PlaylistSelect"
-    summary: Jump the playlist to an item.
-    description: Reanchors playback at the item start.
+    summary: Ask to jump the playlist to an item.
+    description: |-
+      Always rejected: the queue has no click-to-play, so the server answers
+      `room:error` / `selection_locked`. The playing item moves only through
+      `playlist:advance`.
     tags:
     - name: playlist
   apply_play:
@@ -487,8 +507,11 @@ operations:
       $ref: "#/channels/api_ws"
     messages:
     - $ref: "#/channels/api_ws/messages/LocalMediaReadyReply"
-    summary: Receive a local-file readiness reply.
-    description: Confirms the provider registered the announced file.
+    summary: Confirm the stored ABR record.
+    description: |-
+      Sent after `local-media:abr:publish` with the room and the parent media
+      id. The provider's own `local-media:ready` announcement is never
+      answered.
     tags:
     - name: local-media
 components:

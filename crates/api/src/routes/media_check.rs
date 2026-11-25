@@ -48,6 +48,8 @@ type CheckResponse = Response;
 /// `{url}` in, verdict shape out. Malformed bodies are 400 with
 /// `invalid_url`/`invalid_json` problems; resolver failures are 200 with
 /// `playable: false` (SSRF denials included: a failure, not a 500).
+/// The route is mounted only when yt-dlp was available at startup; without
+/// it the path is not mounted and the `/api` fallback answers 404.
 /// @route POST /api/media/check
 /// @tag Media
 /// @scope http
@@ -55,6 +57,7 @@ type CheckResponse = Response;
 /// @body { type: object, properties: { url: { type: string, description: 'URL (or bare host, upgraded to https://) to check for playability.' } }, required: [url] } "URL to check for playability"
 /// @return 200: { oneOf: [{ $ref: '#/components/schemas/CheckSuccess' }, { $ref: '#/components/schemas/CheckFailure' }] } "Playability verdict: CheckSuccess, or CheckFailure with playable false"
 /// @return 400: $ProblemBody application/problem+json "Missing or malformed URL"
+/// @return 404: $ProblemBody application/problem+json "yt-dlp is not configured, so the route is not mounted"
 /// @return 429: $ProblemBody application/problem+json "Over the 10/min per-IP limit"
 async fn check_handler<E, T, D>(
     State(deps): State<CheckDeps<E, T, D>>,

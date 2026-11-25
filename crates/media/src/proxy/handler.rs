@@ -343,13 +343,14 @@ fn body_response(status: StatusCode, headers: HeaderMap, body: Option<Vec<u8>>) 
 /// (full body or rewritten HLS playlist), honoring range requests.
 /// Crate-visible so the route constructors can live in their own module.
 /// @route GET /api/media/proxy/{token}
-/// @route HEAD /api/media/proxy/{token}
 /// @tag Media
 /// @scope http
 /// @security none
+/// @operation-id proxy_handler_get_api_media_proxy_token
 /// @path-param token: String "Proxy token minted at join time"
 /// @return 200: { type: string, format: binary } application/octet-stream "Upstream bytes (full body or HLS playlist)"
 /// @return 206: { type: string, format: binary } application/octet-stream "Upstream byte range"
+/// @return 403: $ProblemBody application/problem+json "Upstream URL or redirect blocked by the SSRF guard"
 /// @return 404: $ProblemBody application/problem+json "Unknown token or deleted room"
 /// @return 409: $ProblemBody application/problem+json "Signed upstream URL expired; refresh runs async"
 /// @return 429: $ProblemBody application/problem+json "Over the IP or per-token rate limit"
@@ -373,3 +374,24 @@ where
         Err(err) => map_error(err),
     }
 }
+
+/// Fetch media headers through a one-time proxy token.
+/// The `HEAD` form of [`proxy_handler`]: status and headers only. Every
+/// answer is bodiless, including failures (the handler records `head_only`
+/// and the API crate renders a bare status), and the expired-upstream `409`
+/// refresh check runs on `GET` only.
+/// @route HEAD /api/media/proxy/{token}
+/// @tag Media
+/// @scope http
+/// @security none
+/// @operation-id proxy_handler_head_api_media_proxy_token
+/// @path-param token: String "Proxy token minted at join time"
+/// @return 200: "Upstream headers (no body)"
+/// @return 206: "Upstream range headers (no body)"
+/// @return 403: "Upstream URL or redirect blocked by the SSRF guard"
+/// @return 404: "Unknown or expired token, or deleted room"
+/// @return 429: "Over the IP or per-token rate limit"
+/// @return 500: "Store or upstream failure"
+/// @return 502: "Upstream fetch failed"
+#[allow(dead_code, reason = "anchors the OpenAPI HEAD operation; never called")]
+fn proxy_head_annotations() {}

@@ -25,6 +25,7 @@ use bakawatch_schema::http::{MoveRequest, PlaylistAuthBody, RenameRequest};
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @path-param itemId: String "Playlist item id"
 /// @body $RenameRequest "New display name plus the anonymous identity pair when there is no session"
@@ -74,6 +75,7 @@ pub async fn rename_handler(
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @path-param itemId: String "Playlist item id"
 /// @body $PlaylistAuthBody "The anonymous identity pair when there is no session"
@@ -122,6 +124,7 @@ pub async fn remove_handler(
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @path-param itemId: String "Playlist item id"
 /// @body $PlaylistAuthBody "The anonymous identity pair when there is no session"
@@ -184,6 +187,7 @@ pub async fn retry_handler(
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @path-param itemId: String "Playlist item id"
 /// @body $MoveRequest "Destination index plus the anonymous identity pair when there is no session"

@@ -58,8 +58,10 @@ pub fn allowlist(serve: &WsConfig) -> AllowList {
 // identically.
 //
 /// @channel /api/ws
-/// Jump the playlist to an item.
-/// Reanchors playback at the item start.
+/// Ask to jump the playlist to an item.
+/// Always rejected: the queue has no click-to-play, so the server answers
+/// `room:error` / `selection_locked`. The playing item moves only through
+/// `playlist:advance`.
 /// @tag playlist
 /// @send PlaylistSelect: $PlaylistSelectMessage
 /// @openapi message PlaylistSelect

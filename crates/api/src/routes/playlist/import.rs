@@ -31,6 +31,7 @@ use bakawatch_schema::http::{ImportRequest, ImportResponse};
 /// @tag Rooms
 /// @scope http
 /// @security sessionCookie
+/// @security none
 /// @path-param id: String "Room slug"
 /// @body $ImportRequest "Preview id and entry ids plus the anonymous identity pair when there is no session"
 /// @return 200: $ImportResponse "The per-entry import outcome"
