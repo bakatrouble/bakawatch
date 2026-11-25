@@ -243,7 +243,7 @@
     }
 
     .landing-start {
-        @apply mt-8 flex w-full max-w-xl items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 pl-5 shadow-lg;
+        @apply mt-8 flex w-full max-w-xl items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 shadow-lg;
     }
     .landing-start-input {
         @apply min-w-0 flex-1 border-0 bg-transparent px-0 text-base shadow-none;

@@ -60,7 +60,7 @@
     @reference "../../style.css";
 
     .media-tester-form {
-        @apply flex items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 pl-5 shadow-lg;
+        @apply flex items-center gap-1 rounded-2xl border border-border bg-black/40 p-2 shadow-lg;
     }
 
     .media-tester-input {
