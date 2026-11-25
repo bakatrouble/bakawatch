@@ -1,21 +1,23 @@
 <script setup lang="ts">
-    // Title row of the room sidebar: the Playlist / Logs tabs, the Embeds and
+    // Title row of the room sidebar: the Playlist / Logs (/ Watchers) tabs, the Embeds and
     // Room settings icons on the right, and the close X in the bottom sheet.
     // The sheet's drag listeners fall through to the row from the page.
     import { XIcon } from '@lucide/vue';
     import UButton from '@nuxt/ui/components/Button.vue';
     import RoomSidebarActions from './RoomSidebarActions.vue';
     import RoomSidebarTabs from './RoomSidebarTabs.vue';
+    import type { SidebarTab } from './sidebar-tab';
 
     defineProps<{
-        panelTab: 'playlist' | 'logs';
+        panelTab: SidebarTab;
+        showWatchers: boolean;
         roomId: string;
         canMutate: boolean;
         canSettings: boolean;
     }>();
 
     const emit = defineEmits<{
-        (e: 'update:tab', value: 'playlist' | 'logs'): void;
+        (e: 'update:tab', value: SidebarTab): void;
         (e: 'settings-click'): void;
         (e: 'close'): void;
     }>();
@@ -23,7 +25,11 @@
 
 <template>
     <div class="room-sidebar-head">
-        <room-sidebar-tabs :panel-tab="panelTab" @update:tab="emit('update:tab', $event)" />
+        <room-sidebar-tabs
+            :panel-tab="panelTab"
+            :show-watchers="showWatchers"
+            @update:tab="emit('update:tab', $event)"
+        />
         <div class="flex items-center gap-1">
             <room-sidebar-actions
                 :room-id="roomId"

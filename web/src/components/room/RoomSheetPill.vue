@@ -3,14 +3,20 @@
     // with its item count. It fades and slides in and out with the sheet; the page
     // wires the pointer and click handlers, which fall through to the wrapper.
     import { computed } from 'vue';
+    import type { SidebarTab } from './sidebar-tab';
 
     const props = defineProps<{
         show: boolean;
-        tab: 'playlist' | 'logs';
+        tab: SidebarTab;
         count: number;
     }>();
 
-    const label = computed(() => (props.tab === 'playlist' ? `Playlist · ${props.count}` : 'Logs'));
+    const label = computed(() => {
+        if (props.tab === 'playlist') {
+            return `Playlist · ${props.count}`;
+        }
+        return props.tab === 'logs' ? 'Logs' : 'Watchers';
+    });
 </script>
 
 <template>
