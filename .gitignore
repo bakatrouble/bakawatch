@@ -6,3 +6,6 @@
 
 # coverage data
 *.profraw
+
+# Local configuration (migrated from the old .env).
+config.toml
