@@ -164,6 +164,9 @@ assert_is_empty = "allow"
 allow_attributes_without_reason = "warn"
 # Module layout: `foo/` submodules live under `foo/mod.rs`, never beside `foo.rs`.
 self_named_module_files = "warn"
+# Threshold set in clippy.toml (15). Each tracing event adds several points, so
+# keep one log per helper.
+cognitive_complexity = "warn"
 
 # Dev builds: line tables only (backtraces keep file and line), no full DWARF.
 [profile.dev]
