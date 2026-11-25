@@ -122,6 +122,7 @@ fn nack_unparsable(
     let ws_span = bakawatch_telemetry::ws_span::ws_message_span(msg_type, room.as_deref());
     let _entered = ws_span.enter();
     tracing::Span::current().record("ws_outcome", "invalid_payload");
+    bakawatch_telemetry::ws_span::record_nack("invalid_payload");
     out_tx
         .try_send(Message::Text(
             error_event("invalid_payload", None).to_string().into(),

@@ -124,6 +124,13 @@ pub(crate) fn room_for_message(sock: &SocketState, msg: &ClientMessage) -> Optio
 async fn send_values(out_tx: &mpsc::Sender<axum::extract::ws::Message>, events: &[Value]) -> bool {
     use axum::extract::ws::Message;
     for event in events {
+        let refusal = event.get("type").and_then(Value::as_str) == Some("room:error");
+        if let Some(code) = refusal
+            .then(|| event.pointer("/payload/code").and_then(Value::as_str))
+            .flatten()
+        {
+            bakawatch_telemetry::ws_span::record_nack(code);
+        }
         if out_tx
             .try_send(Message::Text(event.to_string().into()))
             .is_err()
