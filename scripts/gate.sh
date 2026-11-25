@@ -41,6 +41,7 @@ if step clippy "timeout 900 cargo clippy --all-targets --workspace -- -D warning
 if step clippy_nodef "timeout 900 cargo clippy --all-targets --workspace --no-default-features -- -D warnings"; then :; else failed+=(clippy_nodef); fi
 
 if step deny "timeout 900 cargo deny check"; then :; else failed+=(deny); fi
+if step machete "cargo machete"; then :; else failed+=(machete); fi
 
 if git show HEAD:src/docs/openapi.yaml 2>/dev/null | cmp -s - src/docs/openapi.yaml; then o=same; else o=DIFF; fi
 if git show HEAD:src/docs/asyncapi.yaml 2>/dev/null | cmp -s - src/docs/asyncapi.yaml; then a=same; else a=DIFF; fi

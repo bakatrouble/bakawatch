@@ -604,7 +604,6 @@ dependencies = [
 name = "bakawatch-api"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "axum",
  "axum-reverse-proxy",
  "bakawatch-auth",
@@ -615,21 +614,17 @@ dependencies = [
  "bakawatch-schema",
  "bakawatch-store",
  "bakawatch-telemetry",
- "futures-util",
  "http",
- "openidconnect",
  "problemdetails",
  "rustls",
  "serde",
  "serde_json",
- "thiserror 2.0.21",
  "time",
  "tokio",
  "tower",
  "tower-sessions",
  "tower_governor",
  "tracing",
- "url",
 ]
 
 [[package]]
@@ -695,7 +690,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.1",
- "subtle",
  "thiserror 2.0.21",
  "tokio",
  "tracing",
@@ -712,7 +706,6 @@ dependencies = [
  "governor",
  "http",
  "ipnet",
- "serde",
  "serde_json",
  "tokio",
  "tower",
@@ -802,15 +795,12 @@ dependencies = [
  "bakawatch-schema",
  "bakawatch-store",
  "bakawatch-telemetry",
- "base64 0.23.1",
  "futures-util",
- "serde",
  "serde_json",
  "tokio",
  "tower-sessions",
  "tracing",
  "tracing-subscriber",
- "url",
 ]
 
 [[package]]
