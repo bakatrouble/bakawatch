@@ -28,8 +28,10 @@ use bakawatch_store::Store;
 use crate::config::WsConfig;
 use crate::dispatch::router::Router as DispatchRouter;
 use crate::hub::fanout::{FANOUT_CAPACITY, Fanout};
+use crate::resolve::queue::ResolveQueue;
 
 use backend::RoomBackend;
+use playlist::{ResolveJob, run_resolve_job};
 use room_cache::RoomCache;
 use rooms::RoomRegistry;
 
@@ -38,6 +40,14 @@ use rooms::RoomRegistry;
 /// overrides this via [`RoomHub::with_serve_config`].
 fn default_serve_config() -> WsConfig {
     WsConfig::test_config()
+}
+
+/// Start the process-wide resolve worker paced by the configured delay.
+fn spawn_resolve_queue(serve: &WsConfig) -> ResolveQueue<ResolveJob> {
+    ResolveQueue::spawn(
+        std::time::Duration::from_millis(serve.resolve_queue_delay_ms),
+        run_resolve_job,
+    )
 }
 
 /// Shared engine state for every socket, cloned into each socket task.
@@ -51,20 +61,24 @@ pub struct RoomHub {
     router: Arc<DispatchRouter>,
     pending: PendingChunks,
     providers: ProviderTable,
+    /// Lazy-item resolves, paced across every room (SYNC-281).
+    resolve_queue: ResolveQueue<ResolveJob>,
     /// Server-wide drain flag: every socket closes once it is set.
     shutdown_tx: watch::Sender<bool>,
 }
 
 impl RoomHub {
     /// Hub over the connected store: 1024-event fan-out and the test config
-    /// by default.
+    /// by default. Starts the resolve worker, so it needs a Tokio runtime.
     #[must_use]
     pub fn new(store: Store) -> Self {
         let backend = RoomBackend::new(store);
+        let serve = default_serve_config();
         Self {
             fanout: Fanout::new(FANOUT_CAPACITY),
             backend,
-            serve: default_serve_config(),
+            resolve_queue: spawn_resolve_queue(&serve),
+            serve,
             registry: RoomRegistry::default(),
             room_cache: RoomCache::default(),
             router: Arc::new(DispatchRouter::new()),
@@ -82,10 +96,19 @@ impl RoomHub {
     }
 
     /// Override the engine config (production wires the real config here).
+    /// Restarts the resolve worker so the configured delay applies; the old
+    /// worker stops once its queue handle is dropped.
     #[must_use]
     pub fn with_serve_config(mut self, serve: WsConfig) -> Self {
+        self.resolve_queue = spawn_resolve_queue(&serve);
         self.serve = serve;
         self
+    }
+
+    /// The paced queue that runs lazy-item resolves.
+    #[must_use]
+    pub fn resolve_queue(&self) -> &ResolveQueue<ResolveJob> {
+        &self.resolve_queue
     }
 
     /// The in-process fan-out channel.

@@ -47,6 +47,11 @@ pub struct RealtimeArgs {
 
     /// Max playlist-import entries enumerated per preview (default 50).
     pub playlist_import_max_items: u32,
+
+    /// Minimum gap in milliseconds between the starts of two lazy playlist
+    /// resolves, across all rooms (default 5000, range 0..=60000, enforced
+    /// by the root crate's validation). 0 turns the pacing off.
+    pub resolve_queue_delay_ms: u64,
 }
 
 impl Default for RealtimeArgs {
@@ -59,6 +64,7 @@ impl Default for RealtimeArgs {
             room_playlist_limit: 50,
             room_action_log_limit: 500,
             playlist_import_max_items: 50,
+            resolve_queue_delay_ms: 5_000,
         }
     }
 }
@@ -81,6 +87,9 @@ pub struct WsConfig {
     /// `REALTIME__PLAYLIST_IMPORT_MAX_ITEMS`: cap on import entries per
     /// request.
     pub playlist_import_max_items: u32,
+    /// `REALTIME__RESOLVE_QUEUE_DELAY_MS`: minimum gap between the starts of
+    /// two lazy playlist resolves, process-wide.
+    pub resolve_queue_delay_ms: u64,
     /// `MEDIA__YTDLP_TIMEOUT_MS`: per-extract wall-clock budget (also derives
     /// the resolve-lease heartbeat TTL and the reclaim interval).
     pub ytdlp_timeout_ms: u64,
@@ -110,6 +119,7 @@ impl WsConfig {
             room_playlist_limit: 50,
             room_action_log_limit: 500,
             playlist_import_max_items: 50,
+            resolve_queue_delay_ms: 5_000,
             ytdlp_timeout_ms: 30_000,
             proxy_allow_private_hosts: Vec::new(),
             jellyfin: Vec::new(),

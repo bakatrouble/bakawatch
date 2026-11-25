@@ -131,6 +131,7 @@ Defaults are shown as they apply when the key is absent from every layer.
 | `room_playlist_limit` | `REALTIME__ROOM_PLAYLIST_LIMIT` | `--room-playlist-limit` | `50` | 1..=200 items. |
 | `room_action_log_limit` | `REALTIME__ROOM_ACTION_LOG_LIMIT` | `--room-action-log-limit` | `500` | 1..=1000 entries. |
 | `playlist_import_max_items` | `REALTIME__PLAYLIST_IMPORT_MAX_ITEMS` | `--playlist-import-max-items` | `50` | Entries enumerated per import preview. |
+| `resolve_queue_delay_ms` | `REALTIME__RESOLVE_QUEUE_DELAY_MS` | `--resolve-queue-delay-ms` | `5000` | 0..=60000 ms. Minimum gap between the starts of two lazy-item resolves across all rooms; 0 turns the pacing off. |
 
 #### `[auth]`: accounts and OIDC
 

@@ -122,6 +122,11 @@ pub struct ServeFlags {
     #[arg(long)]
     pub playlist_import_max_items: Option<u32>,
 
+    /// Minimum ms between the starts of two lazy playlist resolves, across
+    /// all rooms (`REALTIME__RESOLVE_QUEUE_DELAY_MS`, default 5000, 0..=60000).
+    #[arg(long)]
+    pub resolve_queue_delay_ms: Option<u64>,
+
     /// Local-account password minimum length
     /// (`AUTH__PASSWORD_MIN_LENGTH`, default 12, at least 8).
     #[arg(long)]
@@ -294,6 +299,11 @@ impl ServeFlags {
             "--playlist-import-max-items",
             "realtime.playlist_import_max_items",
             self.playlist_import_max_items.map(i64::from),
+        )
+        .set_opt(
+            "--resolve-queue-delay-ms",
+            "realtime.resolve_queue_delay_ms",
+            self.resolve_queue_delay_ms.map(as_int),
         )
     }
 

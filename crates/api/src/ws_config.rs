@@ -26,6 +26,7 @@ pub fn ws_config(
         room_playlist_limit: realtime.room_playlist_limit,
         room_action_log_limit: realtime.room_action_log_limit,
         playlist_import_max_items: realtime.playlist_import_max_items,
+        resolve_queue_delay_ms: realtime.resolve_queue_delay_ms,
         ytdlp_timeout_ms: media.ytdlp_timeout_ms,
         proxy_allow_private_hosts: media.proxy_allow_private_hosts_normalized(),
         // Startup validation rejects a malformed list before this runs.
