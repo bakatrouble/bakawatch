@@ -7,6 +7,7 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { chooseSwitchableAudio, useSwitchableAudio } from '../../../player/audio-choices';
     import { splitMenuEntries, useAutoDubbedAudioLabels } from '../../../player/auto-tracks';
+    import { requestCaptionPick } from '../../../player/caption-choices';
     import { filterTracks } from '../../../player/track-filter';
     import SkinIcon from './SkinIcon';
     import { findPlayerStore } from './usePlayerSkin';
@@ -137,6 +138,9 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
             } else {
                 selectTextTrack(store.state)?.selectSubtitlesTrack(
                     entry.id === OFF_ID ? null : entry.id,
+                );
+                requestCaptionPick(
+                    entry.id === OFF_ID ? { kind: 'off' } : { kind: 'track', label: entry.label },
                 );
             }
         } catch {

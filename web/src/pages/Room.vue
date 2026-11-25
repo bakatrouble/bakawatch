@@ -215,11 +215,10 @@
         streams,
         captions,
         streamId: preferredStreamId,
-        captionId: preferredCaptionId,
+        captionSelection: preferredCaption,
         preferredSrc,
         preferredAudioSrc,
         chooseStream,
-        chooseCaption,
         onPlayerReady: applyPrefsToPlayer,
     } = useViewerMediaPreferences({
         socket,
@@ -424,10 +423,9 @@
                                 :streams="streams"
                                 :captions="captions"
                                 :stream-id="preferredStreamId"
-                                :caption-id="preferredCaptionId"
+                                :caption="preferredCaption"
                                 @ready="onPlayerReady"
                                 @stream-change="chooseStream"
-                                @caption-change="chooseCaption"
                                 @local-play="sendPlayback('playback:play')"
                                 @local-pause="sendPlayback('playback:pause')"
                                 @local-seek="

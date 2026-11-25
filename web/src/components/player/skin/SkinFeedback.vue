@@ -5,12 +5,14 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
         selectPiP,
         selectPlayback,
         selectPlaybackRate,
+        selectTextTrack,
         selectTime,
         selectVolume,
         type VideoPlayerStore,
     } from '@videojs/html';
     import { useEventListener } from '@vueuse/core';
     import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { requestCaptionPick } from '../../../player/caption-choices';
     import { usePlaybackRights } from '../../../player/playback-rights';
     import SkinIcon from './SkinIcon';
     import SkinIndicator from './SkinIndicator.vue';
@@ -299,7 +301,11 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
         } else if (key === 'f') {
             doToggleFullscreen();
         } else if (key === 'c') {
+            const showing = store
+                ? (selectTextTrack(store.state)?.subtitlesShowing ?? false)
+                : false;
             toggleSubtitlesAction(store);
+            requestCaptionPick(showing ? { kind: 'off' } : { kind: 'on' });
             announce('Captions');
         } else if (key === 'i') {
             doTogglePip();

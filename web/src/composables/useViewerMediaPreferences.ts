@@ -5,10 +5,26 @@
 // (`null` clears a key), and applies caption tracks to the player element
 // directly so captions never remount the player. The chosen non-default
 // stream surfaces as `preferredSrc` for the page to feed the player.
+//
+// Captions have three states (SYNC-268): no choice yet keeps the item
+// default, an explicit off, and a chosen track. The server preference cannot
+// tell "off" from "no choice" (`textTrackId: null` clears the key), so off is
+// kept client-side and in the device prefs store together with the preferred
+// language; the per-item track preference still wins for its item.
 import { computed, onUnmounted, ref, watch } from 'vue';
 import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
 import { publishSwitchableAudio, registerAudioChooser } from '../player/audio-choices';
 import { autoDubbedLabelSet, setAutoDubbedAudioLabels } from '../player/auto-tracks';
+import { registerCaptionPicker } from '../player/caption-choices';
+import {
+    CAPTIONS_OFF_SELECTION,
+    type CaptionPick,
+    type CaptionSelection,
+    captionLabelForSelection,
+    captionLanguageForTrack,
+    captionSelectionForDevice,
+    DEFAULT_CAPTION_SELECTION,
+} from '../player/caption-selection';
 import {
     type AudioChoice,
     type CaptionChoice,
@@ -18,6 +34,7 @@ import {
     type StreamChoice,
 } from '../player/media-choices';
 import type { RoomSocket, WireMessage } from '../realtime/ws';
+import { useDevicePrefsStore } from '../stores/device-prefs';
 import { logPreferenceSend } from '../telemetry/events';
 import { unwrapPayload } from './usePlaylist';
 
@@ -32,12 +49,14 @@ export interface ViewerMediaPreferencesOptions {
 }
 
 export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions) {
+    const devicePrefs = useDevicePrefsStore();
     const streams = ref<StreamChoice[]>([]);
     const captions = ref<CaptionChoice[]>([]);
     const audios = ref<AudioChoice[]>([]);
-    // Null means the default: default stream, server-default captions and audio.
+    // Null means the default: default stream and audio, server-default captions.
     const streamId = ref<string | null>(null);
-    const captionId = ref<string | null>(null);
+    // Three-state caption choice; see the module comment.
+    const captionSelection = ref<CaptionSelection>(DEFAULT_CAPTION_SELECTION);
     const audioId = ref<string | null>(null);
     // Full-playlist choices from the last snapshot (controls can move the
     // current item without a snapshot following immediately). Audios ride
@@ -111,33 +130,54 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         publishAudio();
     }
 
-    function chooseCaption(id: string | null): void {
+    // Record a control-bar pick: a chosen track, captions off, or on with the
+    // viewer's preferred/default track. Only user picks land here, so this is
+    // the only place the device state changes; the player applying an item
+    // default stays silent.
+    function chooseCaption(pick: CaptionPick): void {
         const itemId = options.getItemId();
         if (!itemId) {
             return;
         }
-        if (id !== null && !captions.value.some((track) => track.id === id)) {
-            return;
+        let selection: CaptionSelection;
+        if (pick.kind === 'track') {
+            const track = captions.value.find((entry) => entry.label === pick.label) ?? null;
+            if (!track) {
+                return;
+            }
+            selection = { kind: 'track', id: track.id };
+            devicePrefs.setSubtitlesEnabled('on');
+            devicePrefs.setSubtitleLanguage(captionLanguageForTrack(track));
+        } else if (pick.kind === 'off') {
+            selection = CAPTIONS_OFF_SELECTION;
+            devicePrefs.setSubtitlesEnabled('off');
+        } else {
+            selection = captionSelectionForDevice(
+                'on',
+                devicePrefs.subtitleLanguage,
+                captions.value,
+            );
+            devicePrefs.setSubtitlesEnabled('on');
         }
-        captionId.value = id;
-        send(itemId, { textTrackId: id });
+        captionSelection.value = selection;
+        // Off clears the per-item track (the wire cannot store "off"), so a
+        // reload falls back to the device state instead of a stale track.
+        if (pick.kind !== 'on') {
+            send(itemId, { textTrackId: selection.kind === 'track' ? selection.id : null });
+        }
         applyCaptionToPlayer();
     }
 
-    // Show the stored choice (or the server default when none is stored) on
-    // the player-owned caption tracks. The v10 wrapper adds the <track>
-    // elements for same-origin sources, so this only flips the
-    // showing/disabled mode and never touches the DOM: modes converge from
-    // both this call and the player's own watcher.
+    // Show the item's selection on the player-owned caption tracks. The v10
+    // wrapper adds the <track> elements for same-origin sources, so this only
+    // flips the showing/disabled mode and never touches the DOM: modes
+    // converge from both this call and the player's own watcher.
     function applyCaptionToPlayer(): void {
         const media = options.getPlayer()?.getMediaElement() ?? null;
         if (!media || captions.value.length === 0) {
             return;
         }
-        const wanted =
-            captionId.value !== null
-                ? (captions.value.find((track) => track.id === captionId.value)?.label ?? null)
-                : (captions.value.find((track) => track.isDefault)?.label ?? null);
+        const wanted = captionLabelForSelection(captionSelection.value, captions.value);
         const managed = new Set(captions.value.map((track) => track.label));
         const list = media.textTracks;
         for (let index = 0; index < list.length; index += 1) {
@@ -173,10 +213,15 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
             pref?.streamId && streams.value.some((stream) => stream.id === pref.streamId)
                 ? pref.streamId
                 : null;
-        captionId.value =
-            pref?.textTrackId && captions.value.some((track) => track.id === pref.textTrackId)
-                ? pref.textTrackId
-                : null;
+        const storedTrack = pref?.textTrackId ?? null;
+        captionSelection.value =
+            storedTrack !== null && captions.value.some((track) => track.id === storedTrack)
+                ? { kind: 'track', id: storedTrack }
+                : captionSelectionForDevice(
+                      devicePrefs.subtitlesEnabled,
+                      devicePrefs.subtitleLanguage,
+                      captions.value,
+                  );
         audioId.value =
             pref?.audioTrackId && audios.value.some((audio) => audio.id === pref.audioTrackId)
                 ? pref.audioTrackId
@@ -216,10 +261,12 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
     );
     const offSnapshot = options.socket.on('room:snapshot', onSnapshot);
     registerAudioChooser(chooseAudio);
+    registerCaptionPicker(chooseCaption);
     onUnmounted(() => {
         stopWatch();
         offSnapshot();
         registerAudioChooser(null);
+        registerCaptionPicker(null);
     });
 
     return {
@@ -227,7 +274,7 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         captions,
         audios,
         streamId,
-        captionId,
+        captionSelection,
         audioId,
         preferredSrc,
         preferredAudioSrc,

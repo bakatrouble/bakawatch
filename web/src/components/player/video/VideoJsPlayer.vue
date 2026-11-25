@@ -9,6 +9,11 @@ player store. */
     import '@videojs/html/video/player';
     import { selectQuality, selectTextTrack, type VideoPlayerStore } from '@videojs/html';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import {
+        type CaptionSelection,
+        captionLabelForSelection,
+        DEFAULT_CAPTION_SELECTION,
+    } from '../../../player/caption-selection';
     import type { CaptionChoice, StreamChoice } from '../../../player/media-choices';
     import { heightForStreamId } from '../../../player/videojs-choices';
     import CustomVideoSkin from '../skin/VideoSkin.vue';
@@ -34,7 +39,9 @@ player store. */
             streams?: StreamChoice[];
             captions?: CaptionChoice[];
             streamId?: string | null;
-            captionId?: string | null;
+            // Three-state subtitle choice: no choice yet (item default), off,
+            // or one track. The player only renders it.
+            caption?: CaptionSelection;
             // MIME type for extensionless sources (local-file range route);
             // null leaves source selection exactly as before.
             mimeType?: string | null;
@@ -43,7 +50,7 @@ player store. */
             streams: () => [],
             captions: () => [],
             streamId: null,
-            captionId: null,
+            caption: () => DEFAULT_CAPTION_SELECTION,
             mimeType: null,
         },
     );
@@ -63,7 +70,6 @@ player store. */
         (e: 'ended'): void;
         (e: 'error'): void;
         (e: 'stream-change', id: string | null): void;
-        (e: 'caption-change', id: string | null): void;
         (e: 'autoplay-blocked'): void;
     }>();
 
@@ -79,10 +85,9 @@ player store. */
     const mediaRef = ref<PlayableMedia | null>(null);
     let ready = false;
     let unsubscribe: (() => void) | null = null;
-    // Last selection we enforced ourselves, so store updates can tell our
-    // pins apart from the user's skin-menu picks (which we adopt + emit).
+    // Last quality we enforced ourselves, so store updates can tell our pins
+    // apart from the user's skin-menu picks (which we adopt + emit).
     let appliedHeight: number | null = null;
-    let appliedCaption: string | null = null;
 
     // Caption tracks must be same-origin: the server still puts raw upstream
     // URLs (e.g. youtube.com/api/timedtext, no CORS headers) on the wire, and
@@ -101,14 +106,7 @@ player store. */
     );
 
     function wantedCaptionLabel(): string | null {
-        if (props.captionId !== null) {
-            return props.captions.find((track) => track.id === props.captionId)?.label ?? null;
-        }
-        return props.captions.find((track) => track.isDefault)?.label ?? null;
-    }
-
-    function captionIdForLabel(label: string): string | null {
-        return props.captions.find((track) => track.label === label)?.id ?? null;
+        return captionLabelForSelection(props.caption, props.captions);
     }
 
     function streamIdForHeight(height: number | null | undefined): string | null {
@@ -160,8 +158,13 @@ player store. */
     }
 
     // Server caption tracks render as track children; selection flips the
-    // showing track through the store. In-manifest tracks the server did not
-    // list are left alone; a skin-menu pick is adopted and emitted.
+    // showing track through the store. The player only converges the engine
+    // to the app's three-state choice (off clears the managed track, a track
+    // replaces it); in-manifest tracks the server did not list are left
+    // alone, and a wanted track with no engine entry yet (cross-origin
+    // skipped, or cues still loading) waits for the next store update. Picks
+    // from the skin are reported to the views separately (caption picks), so
+    // nothing here needs to guess user intent.
     function syncCaptions(): void {
         const player = playerRef.value;
         if (!player || props.captions.length === 0) {
@@ -177,39 +180,32 @@ player store. */
             return;
         }
         const managed = new Set(props.captions.map((track) => track.label));
-        const wanted = wantedCaptionLabel();
+        const isCaptionTrack = (track: { kind: string }) =>
+            track.kind === 'captions' || track.kind === 'subtitles';
         const showing =
             text.textTrackList.find(
                 (track) =>
-                    (track.kind === 'captions' || track.kind === 'subtitles') &&
-                    track.mode === 'showing',
+                    isCaptionTrack(track) && track.mode === 'showing' && managed.has(track.label),
             ) ?? null;
+        const wanted = wantedCaptionLabel();
+        if (wanted === (showing?.label ?? null)) {
+            return;
+        }
+        const entry =
+            wanted !== null
+                ? (text.textTrackList.find(
+                      (track) => isCaptionTrack(track) && track.label === wanted,
+                  ) ?? null)
+                : null;
         try {
-            if (showing && showing.label !== appliedCaption && managed.has(showing.label)) {
-                appliedCaption = showing.label;
-                emit('caption-change', captionIdForLabel(showing.label));
-                return;
-            }
-            if (wanted === appliedCaption) {
-                return;
-            }
-            const entry =
-                wanted !== null
-                    ? (text.textTrackList.find(
-                          (track) =>
-                              (track.kind === 'captions' || track.kind === 'subtitles') &&
-                              track.label === wanted,
-                      ) ?? null)
-                    : null;
-            if (entry) {
+            if (showing !== null) {
+                // Replace the wrong managed track, or clear it when off.
+                text.selectSubtitlesTrack(entry ? entry.id : null);
+            } else if (entry) {
                 text.selectSubtitlesTrack(entry.id);
-                appliedCaption = wanted;
-            } else if (wanted === null && showing && managed.has(showing.label)) {
-                text.selectSubtitlesTrack(null);
-                appliedCaption = null;
             }
-            // A wanted track with no entry yet (cross-origin skipped, or cues
-            // still loading) waits for the next store update.
+            // Otherwise the wanted track has no entry yet; the next store
+            // update retries.
         } catch {
             // Engine mid-rebuild; the next store update retries.
         }
@@ -323,8 +319,7 @@ player store. */
 
     watch([() => props.streams, () => props.streamId], () => syncQuality());
 
-    watch([() => props.captions, () => props.captionId], () => {
-        appliedCaption = null;
+    watch([() => props.captions, () => props.caption], () => {
         syncCaptions();
     });
 

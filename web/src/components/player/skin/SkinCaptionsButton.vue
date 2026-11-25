@@ -3,6 +3,7 @@ captions button availability.
 <script setup lang="ts">
     import { selectTextTrack, type VideoPlayerStore } from '@videojs/html';
     import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { requestCaptionPick } from '../../../player/caption-choices';
     import SkinIcon from './SkinIcon';
     import SkinTooltip from './SkinTooltip.vue';
     import { findPlayerStore, toggleSubtitlesAction } from './usePlayerSkin';
@@ -50,6 +51,14 @@ captions button availability.
         }
         unsubscribe = null;
     });
+
+    // The store action keeps the media element's own captions (the YouTube
+    // IFrame bridge) responding; the pick lets the views record the choice.
+    function onToggle(): void {
+        const next = active.value;
+        toggleSubtitlesAction(store);
+        requestCaptionPick(next ? { kind: 'off' } : { kind: 'on' });
+    }
 </script>
 
 <template>
@@ -58,7 +67,7 @@ captions button availability.
             type="button"
             :aria-label="active ? 'Disable captions' : 'Enable captions'"
             class="skin-captions-button skin-ctrl-btn"
-            @click="toggleSubtitlesAction(store)"
+            @click="onToggle"
         >
             <skin-icon
                 name="captions-off"

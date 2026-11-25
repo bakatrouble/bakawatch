@@ -1,0 +1,184 @@
+// Subtitle state (SYNC-268): turning captions off keeps them off through
+// play/pause, seeks and a reload, and a chosen language carries to the next
+// item. The fixture Jellyfin episodes carry a default English subtitle track
+// and a Spanish one (see support/fixture-server.js).
+import { expect, type Page, test } from '@playwright/test';
+import { JELLYFIN, TIMEOUTS } from './support/config';
+import { addMedia, createRandomRoom, expectReady, playlistRows } from './support/helpers';
+
+const PILOT = '00000000000000000000000000001000';
+const SECOND = '00000000000000000000000000001001';
+
+function episodeUrl(id: string): string {
+    return `${JELLYFIN.base}/web/#/details?id=${id}`;
+}
+
+/** Drop focus from the add form so the player hotkeys apply. */
+async function blurActive(page: Page): Promise<void> {
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+}
+
+// The HLS path renders <hlsjs-video> (a custom element with the real <video>
+// in its shadow root), so both tags are the same media surface here.
+const MEDIA_SELECTOR = 'video, hlsjs-video';
+
+/** Labels of the text tracks the media element is showing right now. */
+function showingTracks(page: Page): Promise<string[]> {
+    return page.evaluate((selector) => {
+        const media = document.querySelector<HTMLMediaElement>(selector);
+        if (!media) {
+            return [];
+        }
+        return [...media.textTracks]
+            .filter((track) => track.mode === 'showing')
+            .map((t) => t.label);
+    }, MEDIA_SELECTOR);
+}
+
+/** Number of text tracks the media element carries. */
+function trackCount(page: Page): Promise<number> {
+    return page.evaluate(
+        (selector) => document.querySelector<HTMLMediaElement>(selector)?.textTracks.length ?? 0,
+        MEDIA_SELECTOR,
+    );
+}
+
+/** Paused state, position and source of the media surface (hls.js plays through MSE). */
+function mediaInfo(
+    page: Page,
+): Promise<{ paused: boolean; currentTime: number; src: string } | null> {
+    return page.evaluate((selector) => {
+        const media = document.querySelector<HTMLMediaElement>(selector);
+        return media
+            ? { paused: media.paused, currentTime: media.currentTime, src: media.currentSrc }
+            : null;
+    }, MEDIA_SELECTOR);
+}
+
+/** Wait for the item's tracks to arrive and the default one to show. */
+async function expectDefaultCaption(page: Page): Promise<void> {
+    await expect.poll(() => trackCount(page), { timeout: TIMEOUTS.playback }).toBeGreaterThan(0);
+    await expect
+        .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
+        .toEqual(['English']);
+}
+
+/**
+ * Play/pause through the skin's own hotkey (the click layer can sit under an
+ * open bar). The room badge is the shared state the player converges to, so
+ * waiting for it keeps a stale snapshot from flipping the next press.
+ */
+async function togglePaused(page: Page, paused: boolean): Promise<void> {
+    await blurActive(page);
+    await page.keyboard.press('k');
+    await expect(page.locator('.room-header-playback-badge')).toHaveText(
+        paused ? 'Paused' : 'Playing',
+        { timeout: TIMEOUTS.playback },
+    );
+    await expect
+        .poll(async () => (await mediaInfo(page))?.paused, { timeout: TIMEOUTS.playback })
+        .toBe(paused);
+}
+
+/** The skin hides its control bar until playback has started once. */
+async function startAndPause(page: Page): Promise<void> {
+    await togglePaused(page, false);
+    // Playback actually starting is what reveals the skin's control bar.
+    await expect
+        .poll(async () => (await mediaInfo(page))?.currentTime ?? 0, { timeout: TIMEOUTS.playback })
+        .toBeGreaterThan(0);
+    await togglePaused(page, true);
+}
+
+async function addEpisodes(page: Page, ids: string[]): Promise<void> {
+    for (const [index, id] of ids.entries()) {
+        await addMedia(page, episodeUrl(id));
+        await expectReady(page, index);
+        await expect(playlistRows(page).nth(index)).toContainText(`id=${id}`);
+    }
+}
+
+test('subtitles turned off stay off through play/pause, seeks and a reload', async ({ page }) => {
+    await createRandomRoom(page);
+    await addEpisodes(page, [PILOT, SECOND]);
+    await expectDefaultCaption(page);
+    await startAndPause(page);
+
+    // The captions button reports the applied default and turns it off.
+    const captionsButton = page
+        .locator('.video-controls')
+        .getByRole('button', { name: 'Disable captions' });
+    await expect(captionsButton).toBeVisible({ timeout: TIMEOUTS.playback });
+    await captionsButton.click();
+    await expect(page.getByRole('button', { name: 'Enable captions' })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    await expect.poll(() => showingTracks(page)).toEqual([]);
+
+    // Play/pause several times and seek; nothing turns captions back on.
+    for (let round = 0; round < 3; round += 1) {
+        await togglePaused(page, false);
+        await togglePaused(page, true);
+        await expect.poll(() => showingTracks(page)).toEqual([]);
+    }
+    await page.keyboard.press('ArrowRight');
+    await expect
+        .poll(async () => (await mediaInfo(page))?.currentTime ?? 0, {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBeGreaterThan(8);
+    await expect.poll(() => showingTracks(page)).toEqual([]);
+
+    // The item's preference does not carry a stale track into the reload.
+    await page.reload();
+    await expect.poll(() => trackCount(page), { timeout: TIMEOUTS.playback }).toBeGreaterThan(0);
+    await expect.poll(() => showingTracks(page)).toEqual([]);
+    await togglePaused(page, false);
+    await expect
+        .poll(async () => (await mediaInfo(page))?.currentTime ?? 0, { timeout: TIMEOUTS.playback })
+        .toBeGreaterThan(0);
+    await expect.poll(() => showingTracks(page)).toEqual([]);
+
+    // The next item has a default track of its own; the stored off state wins.
+    const previousSrc = (await mediaInfo(page))?.src;
+    await page.getByRole('button', { name: 'skip' }).click();
+    await expect
+        .poll(async () => (await playlistRows(page).first().textContent()) ?? '', {
+            timeout: TIMEOUTS.ui,
+        })
+        .toContain(`id=${SECOND}`);
+    await expect
+        .poll(async () => (await mediaInfo(page))?.src, { timeout: TIMEOUTS.playback })
+        .not.toBe(previousSrc);
+    await expect.poll(() => trackCount(page), { timeout: TIMEOUTS.playback }).toBeGreaterThan(0);
+    // A negative assertion needs a window: give the item's own selection time
+    // to be applied before checking that nothing turned captions back on.
+    await page.waitForTimeout(750);
+    await expect.poll(() => showingTracks(page)).toEqual([]);
+});
+
+test('the next item starts with the subtitle language the viewer chose', async ({ page }) => {
+    await createRandomRoom(page);
+    await addEpisodes(page, [PILOT, SECOND]);
+    await expectDefaultCaption(page);
+    await startAndPause(page);
+
+    // The player skin's own menu (the sidebar has a Settings dialog too).
+    await page.locator('.video-controls').getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('menuitem', { name: 'Captions' }).click();
+    await page.getByRole('menuitemradio', { name: 'Spanish' }).click();
+    await expect
+        .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
+        .toEqual(['Spanish']);
+
+    await page.getByRole('button', { name: 'skip' }).click();
+    await expect
+        .poll(async () => (await playlistRows(page).first().textContent()) ?? '', {
+            timeout: TIMEOUTS.ui,
+        })
+        .toContain(`id=${SECOND}`);
+    // The chosen language wins over the item's English default.
+    await expect
+        .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
+        .toEqual(['Spanish']);
+});

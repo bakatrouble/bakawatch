@@ -2,6 +2,10 @@
 Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
     import { computed, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+    import {
+        type CaptionSelection,
+        DEFAULT_CAPTION_SELECTION,
+    } from '../../player/caption-selection';
     import type { CaptionChoice, StreamChoice } from '../../player/media-choices';
     import { installMediaDebugLog, mediaSnapshot, playerLog } from '../../player/playerLog';
     import { scrubbing } from '../../player/scrubbing';
@@ -37,7 +41,8 @@ Playback corrections arrive imperatively // through applyActions.
             streams?: StreamChoice[];
             captions?: CaptionChoice[];
             streamId?: string | null;
-            captionId?: string | null;
+            // Three-state subtitle choice; the player only renders it.
+            caption?: CaptionSelection;
             // MIME type for extensionless local sources; null leaves the type to the HEAD probe.
             mimeType?: string | null;
             // Queue advance: the current item's id when a next
@@ -57,7 +62,7 @@ Playback corrections arrive imperatively // through applyActions.
             streams: () => [],
             captions: () => [],
             streamId: null,
-            captionId: null,
+            caption: () => DEFAULT_CAPTION_SELECTION,
             mimeType: null,
             advanceOnEnded: null,
             itemId: null,
@@ -79,7 +84,7 @@ Playback corrections arrive imperatively // through applyActions.
         (e: 'local-ended', itemId: string): void;
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
-        (e: 'stream-change' | 'caption-change', id: string | null): void;
+        (e: 'stream-change', id: string | null): void;
         // Owner pressed "Play anyway" on the buffering-wait notice.
         (e: 'release-wait'): void;
     }>();
@@ -499,7 +504,7 @@ Playback corrections arrive imperatively // through applyActions.
             :streams="props.streams"
             :captions="props.captions"
             :stream-id="props.streamId"
-            :caption-id="props.captionId"
+            :caption="props.caption"
             :mime-type="props.mimeType"
             class="size-full"
             @ready="onReady"
@@ -516,7 +521,6 @@ Playback corrections arrive imperatively // through applyActions.
             @ended="onEnded"
             @autoplay-blocked="onAutoplayBlocked"
             @stream-change="$emit('stream-change', $event)"
-            @caption-change="$emit('caption-change', $event)"
         />
         <p v-if="props.remoteSeeker" class="room-player-remote">
             {{ props.remoteSeeker }}
