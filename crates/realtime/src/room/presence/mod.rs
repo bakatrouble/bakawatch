@@ -1,4 +1,4 @@
-//! Presence, seek-preview, and viewer-preference mutations.
+//! Presence, seek-preview, shared-pointer, and viewer-preference mutations.
 //!
 //! Pure `apply_*` functions over [`RoomState`](bakawatch_schema::room::RoomState): the transport persists
 //! (CAS on live, direct on fake) and fans out. The gate restricts these to owner/moderator;
@@ -13,6 +13,10 @@ use bakawatch_schema::shared::{
 };
 
 use bakawatch_schema::room::SeekPreview;
+
+mod cursor;
+
+pub use cursor::{CURSOR_POINT_TTL_MS, apply_cursor_point};
 
 /// Per-viewer per-item preference cap (oldest `updatedAt` evicted first).
 pub const MAX_VIEWER_PREFERENCES: usize = 50;
@@ -213,5 +217,7 @@ pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<PresenceEntry>
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
+mod cursor_tests;
 #[cfg(test)]
 mod seek_log_tests;

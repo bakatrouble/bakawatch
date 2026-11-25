@@ -48,6 +48,9 @@ pub enum HandlerId {
     /// [`crate::room::presence`]): sets/clears
     /// `playback.seekPreview` and fans out `room:control`.
     SeekPreview,
+    /// `cursor:point` shared pointer (see [`crate::room::presence`]): sets or
+    /// clears the sender's `playback.pointers` entry and fans out `room:control`.
+    CursorPoint,
     /// `viewer:media:preferences` per-viewer per-item choice (see
     /// [`crate::room::presence`]): stored on the sender's entry, no
     /// fan-out; success answers nothing directly.
@@ -82,6 +85,7 @@ impl HandlerId {
             "local-media:webrtc:signal" => Some(Self::Signal),
             "participant:update" => Some(Self::ParticipantUpdate),
             "seek:preview" => Some(Self::SeekPreview),
+            "cursor:point" => Some(Self::CursorPoint),
             "viewer:media:preferences" => Some(Self::ViewerPreferences),
             _ => None,
         }
@@ -115,6 +119,9 @@ pub enum RouteOutcome {
     /// Run `seek:preview`: set/clear `playback.seekPreview`, persist, and
     /// fan out `room:control`. The playback anchor never moves.
     SeekPreview,
+    /// Run `cursor:point`: set/clear the sender's `playback.pointers` entry and
+    /// fan out `room:control`. The playback anchor never moves.
+    CursorPoint,
     /// Run `viewer:media:preferences`: store the sender's per-item choice
     /// (validated against the playlist, bounded), persist, answer nothing.
     ViewerPreferences,
@@ -174,6 +181,7 @@ impl Router {
             Some(HandlerId::Signal) => RouteOutcome::Signal,
             Some(HandlerId::ParticipantUpdate) => RouteOutcome::ParticipantUpdate,
             Some(HandlerId::SeekPreview) => RouteOutcome::SeekPreview,
+            Some(HandlerId::CursorPoint) => RouteOutcome::CursorPoint,
             Some(HandlerId::ViewerPreferences) => RouteOutcome::ViewerPreferences,
             None => RouteOutcome::Reply(vec![error_event(INVALID_PAYLOAD_CODE, None)]),
         }

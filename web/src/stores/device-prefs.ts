@@ -12,6 +12,9 @@ export const PLAYER_MUTED_KEY = 'bakawatch.playerMuted';
 export const AMBIENT_LIGHT_KEY = 'bakawatch.ambientLight';
 export const SUBTITLES_ENABLED_KEY = 'bakawatch.subtitlesEnabled';
 export const SUBTITLE_LANGUAGE_KEY = 'bakawatch.subtitleLanguage';
+export const POINTER_ACTIVATION_KEY = 'bakawatch.pointerActivation';
+export const POINTER_KEY_KEY = 'bakawatch.pointerKey';
+export const POINTER_SHARING_KEY = 'bakawatch.pointerSharing';
 
 // 'sheet': the sidebar opens as a bottom sheet under the video (default).
 // 'panel': the sidebar slides in from the right and pushes the video.
@@ -68,6 +71,31 @@ export function parseSubtitleLanguage(stored: string | null): string | null {
         return null;
     }
     return value;
+}
+
+// Shared pointer (`cursor:point`): the button or key that holds the pointer
+// active over the video. 'right' (default) and 'middle' are mouse buttons;
+// 'key' holds the `pointerKey` (a KeyboardEvent.code) instead.
+export type PointerActivation = 'right' | 'middle' | 'key';
+
+export const DEFAULT_POINTER_ACTIVATION: PointerActivation = 'right';
+export const DEFAULT_POINTER_KEY = 'KeyP';
+const MAX_POINTER_KEY_CHARS = 32;
+
+/** 'middle'/'key' read as themselves; absent or corrupt reads as the right button. */
+export function parsePointerActivation(stored: string | null): PointerActivation {
+    return stored === 'middle' || stored === 'key' ? stored : DEFAULT_POINTER_ACTIVATION;
+}
+
+/** A KeyboardEvent.code string; absent, empty or corrupt reads as the default key. */
+export function parsePointerKey(stored: string | null): string {
+    const value = stored?.trim() ?? '';
+    return value === '' || value.length > MAX_POINTER_KEY_CHARS ? DEFAULT_POINTER_KEY : value;
+}
+
+/** Only the stored 'off' turns sharing off; anything else (absent, corrupt) keeps it on. */
+export function parsePointerSharing(stored: string | null): boolean {
+    return stored !== 'off';
 }
 
 export const useDevicePrefsStore = defineStore('devicePrefs', () => {
@@ -174,6 +202,58 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         storedLanguage.value = parseSubtitleLanguage(language);
     }
 
+    // Shared pointer: activation, its key (used when activation is 'key'),
+    // and whether this device shares a pointer at all.
+    const storedActivation = useLocalStorage<PointerActivation>(
+        POINTER_ACTIVATION_KEY,
+        DEFAULT_POINTER_ACTIVATION,
+        {
+            serializer: {
+                read: (raw) => parsePointerActivation(raw),
+                write: (value) => value,
+            },
+            writeDefaults: false,
+            listenToStorageChanges: false,
+            flush: 'sync',
+            onError: () => undefined,
+        },
+    );
+    const storedPointerKey = useLocalStorage<string>(POINTER_KEY_KEY, DEFAULT_POINTER_KEY, {
+        serializer: {
+            read: (raw) => parsePointerKey(raw),
+            write: (value) => value,
+        },
+        writeDefaults: false,
+        listenToStorageChanges: false,
+        flush: 'sync',
+        onError: () => undefined,
+    });
+    const storedPointerSharing = useLocalStorage<boolean>(POINTER_SHARING_KEY, true, {
+        serializer: {
+            read: (raw) => parsePointerSharing(raw),
+            write: (value) => (value ? 'on' : 'off'),
+        },
+        writeDefaults: false,
+        listenToStorageChanges: false,
+        flush: 'sync',
+        onError: () => undefined,
+    });
+    const pointerActivation = computed<PointerActivation>(() => storedActivation.value);
+    const pointerKey = computed<string>(() => storedPointerKey.value);
+    const pointerSharing = computed<boolean>(() => storedPointerSharing.value);
+
+    function setPointerActivation(activation: PointerActivation): void {
+        storedActivation.value = activation;
+    }
+
+    function setPointerKey(code: string): void {
+        storedPointerKey.value = parsePointerKey(code);
+    }
+
+    function setPointerSharing(enabled: boolean): void {
+        storedPointerSharing.value = enabled;
+    }
+
     return {
         mobileRoomLayout,
         setMobileRoomLayout,
@@ -187,5 +267,11 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         subtitleLanguage,
         setSubtitlesEnabled,
         setSubtitleLanguage,
+        pointerActivation,
+        pointerKey,
+        pointerSharing,
+        setPointerActivation,
+        setPointerKey,
+        setPointerSharing,
     };
 });

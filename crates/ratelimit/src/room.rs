@@ -52,6 +52,10 @@ pub const PLAYBACK_SEEK_PERIOD: Duration = Duration::from_millis(10);
 pub const PARTICIPANT_UPDATE_CELLS: u32 = 30;
 /// `participant:update` replenishment period: 15 s / 30.
 pub const PARTICIPANT_UPDATE_PERIOD: Duration = Duration::from_millis(500);
+/// `cursor:point`: 60 cells, one per 50 ms (sustained 20 per second).
+pub const CURSOR_POINT_CELLS: u32 = 60;
+/// `cursor:point` replenishment period: 50 ms (20 per second).
+pub const CURSOR_POINT_PERIOD: Duration = Duration::from_millis(50);
 /// `webrtc:signal`: 60 cells per 20 s.
 pub const WEBRTC_SIGNAL_CELLS: u32 = 60;
 /// `webrtc:signal` replenishment period: 20 s / 60.
@@ -67,6 +71,7 @@ pub const WEBRTC_SIGNAL_BATCH: u32 = 4;
 /// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
 /// time so a zero literal fails the build instead of panicking at runtime.
 const SEEK_PREVIEW_CELLS_NZ: NonZeroU32 = nonzero(SEEK_PREVIEW_CELLS);
+const CURSOR_POINT_CELLS_NZ: NonZeroU32 = nonzero(CURSOR_POINT_CELLS);
 /// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
 /// time so a zero literal fails the build instead of panicking at runtime.
 const PLAYBACK_SEEK_CELLS_NZ: NonZeroU32 = nonzero(PLAYBACK_SEEK_CELLS);
@@ -128,6 +133,7 @@ pub struct RoomLimits {
     seek_preview: RoomLimiter,
     playback_seek: RoomLimiter,
     participant_update: RoomLimiter,
+    cursor_point: RoomLimiter,
     webrtc_signal: RoomLimiter,
     playlist_preview: RoomLimiter,
 }
@@ -146,6 +152,7 @@ impl RoomLimits {
                 PARTICIPANT_UPDATE_CELLS_NZ,
                 PARTICIPANT_UPDATE_PERIOD,
             )),
+            cursor_point: RoomLimiter::dashmap(quota(CURSOR_POINT_CELLS_NZ, CURSOR_POINT_PERIOD)),
             webrtc_signal: RoomLimiter::dashmap(quota(
                 WEBRTC_SIGNAL_CELLS_NZ,
                 WEBRTC_SIGNAL_PERIOD,
@@ -169,6 +176,7 @@ impl RoomLimits {
             MessageKind::SeekPreview => (&self.seek_preview, NonZeroU32::MIN),
             MessageKind::PlaybackSeek => (&self.playback_seek, NonZeroU32::MIN),
             MessageKind::ParticipantUpdate => (&self.participant_update, NonZeroU32::MIN),
+            MessageKind::CursorPoint => (&self.cursor_point, NonZeroU32::MIN),
             MessageKind::WebrtcSignal => (&self.webrtc_signal, WEBRTC_SIGNAL_BATCH_NZ),
             MessageKind::PlaylistPreview => (&self.playlist_preview, NonZeroU32::MIN),
         };
@@ -184,6 +192,7 @@ impl RoomLimits {
         self.seek_preview.retain_recent();
         self.playback_seek.retain_recent();
         self.participant_update.retain_recent();
+        self.cursor_point.retain_recent();
         self.webrtc_signal.retain_recent();
         self.playlist_preview.retain_recent();
     }
@@ -194,6 +203,7 @@ impl RoomLimits {
         self.seek_preview.len()
             + self.playback_seek.len()
             + self.participant_update.len()
+            + self.cursor_point.len()
             + self.webrtc_signal.len()
             + self.playlist_preview.len()
     }
@@ -211,6 +221,18 @@ mod tests {
 
     fn key(room: &str, user: &str) -> RoomUser {
         RoomUser::new(room, user)
+    }
+
+    #[test]
+    fn cursor_point_allows_burst_then_denies() {
+        let limits = RoomLimits::new();
+        let k = key("room-a", "guest-1");
+        for _ in 0..CURSOR_POINT_CELLS {
+            assert!(limits.check(MessageKind::CursorPoint, &k).allowed);
+        }
+        let denied = limits.check(MessageKind::CursorPoint, &k);
+        assert!(!denied.allowed);
+        assert!(denied.retry_after <= CURSOR_POINT_PERIOD);
     }
 
     #[test]

@@ -15,11 +15,13 @@ Playback corrections arrive imperatively // through applyActions.
     import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../player/sync';
     import { REMOTE_SEEK_LOCKOUT_MS } from '../../player/sync';
     import { extractYouTubeVideoId } from '../../player/youtube';
+    import type { RemotePointerView } from '../../stores/room-pointers';
     import {
         logBufferEvent,
         logPlayerTransition,
         type PlayerTransition,
     } from '../../telemetry/events';
+    import RoomPointerLayer from './RoomPointerLayer.vue';
     import { dismissPlayerError } from './skin/usePlayerSkin';
     import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue';
     import VideoJsPlayer from './video/VideoJsPlayer.vue';
@@ -38,6 +40,8 @@ Playback corrections arrive imperatively // through applyActions.
             useHls: boolean;
             playbackRate: number;
             remoteSeeker?: string | null;
+            // Other viewers' shared pointers (SYNC-270), already faded.
+            remotePointers?: RemotePointerView[];
             youtubeIframe?: boolean;
             sourceUrl?: string;
             // Viewer media choices; each control-bar picker hides when
@@ -88,6 +92,8 @@ Playback corrections arrive imperatively // through applyActions.
         (e: 'local-ended', itemId: string): void;
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
+        // This viewer's shared pointer (SYNC-270): normalized x/y in the picture rect.
+        (e: 'cursor-point', active: boolean, x?: number, y?: number): void;
         (e: 'stream-change', id: string | null): void;
     }>();
 
@@ -562,6 +568,11 @@ Playback corrections arrive imperatively // through applyActions.
             @ended="onEnded"
             @autoplay-blocked="onAutoplayBlocked"
             @stream-change="$emit('stream-change', $event)"
+        />
+        <room-pointer-layer
+            :native="youtubeVideoId === null"
+            :remote-pointers="props.remotePointers ?? []"
+            @cursor-point="(active, x, y) => $emit('cursor-point', active, x, y)"
         />
         <p v-if="props.remoteSeeker" class="room-player-remote">
             {{ props.remoteSeeker }}

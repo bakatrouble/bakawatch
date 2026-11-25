@@ -245,6 +245,7 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "PresenceFields",
     "Role",
     "RoomSecurityPublic",
+    "CursorPointer",
     "SeekPreview",
     "StallNotice",
     "ViewerMediaPreference",

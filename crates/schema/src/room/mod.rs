@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 pub mod actionlog;
 pub mod caller;
+pub mod playback;
 pub mod presence;
 pub mod split;
 pub mod sponsor;
@@ -15,15 +16,16 @@ pub use actionlog::{
     ActionLogSnapshotEntry, action_log_newest_first, persisted_newest_first, snapshot_entry,
 };
 pub use caller::{Caller, SiteRole};
-pub use presence::{PresenceFields, SeekPreview, ViewerMediaPreference};
+pub use playback::Playback;
+pub use presence::{CursorPointer, PresenceFields, SeekPreview, ViewerMediaPreference};
 pub use split::{DurableRoom, EphemeralRoom};
 pub use sponsor::{
     PendingSkip, SKIP_GRACE_MS, SPONSOR_CATEGORIES, SkipRecord, SponsorBlockPatch,
     SponsorBlockSettings, SponsorMode, SponsorPlayback, SponsorSegment,
 };
 pub use state::{
-    ActionLogEntry, Creator, LoopMode, OwnerKind, Participant, Playback, PlaybackWait,
-    PlaylistChapter, PlaylistItem, Role, RoomSecurity, RoomState, StallNotice, create_room_state,
+    ActionLogEntry, Creator, LoopMode, OwnerKind, Participant, PlaybackWait, PlaylistChapter,
+    PlaylistItem, Role, RoomSecurity, RoomState, StallNotice, create_room_state,
     youtube_iframe_effective,
 };
 

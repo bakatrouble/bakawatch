@@ -2,6 +2,24 @@
 // Do not edit by hand: regenerate from the AsyncAPI document.
 // Browser client: native WebSocket, no runtime dependencies.
 
+export type CursorPointMessage = { readonly type: "cursor:point" } & ({
+  /** Client-supplied id used for `requestId` dedupe. */
+  requestId?: (string | null);
+  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
+  roomId?: (string | null);
+  /** Sender identity, when present. */
+  sourceUserId?: (string | null);
+} & {
+  /** Message name, fixed to `cursor:point`. */
+  type?: "cursor:point";
+  /** `true` places or moves the marker, `false` clears it. Required. */
+  active: boolean;
+  /** Horizontal position in the picture rect, `0..=1`. Required when `active`. */
+  x?: (number | null);
+  /** Vertical position in the picture rect, `0..=1`. Required when `active`. */
+  y?: (number | null);
+});
+
 export type RoomDeleteMessage = { readonly type: "room:delete" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
@@ -522,6 +540,14 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
             active: boolean;
             updatedAt: number;
           } | null);
+          /** Live shared pointers, keyed by user id: a viewer pointing at the video (`cursor:point`). Ephemeral like `seek_preview`: no revision bump, and cleared on release, on the TTL, on leave, and on item change. */
+          pointers?: {
+            [key: string]: {
+              x: number;
+              y: number;
+              updatedAt: number;
+            };
+          };
           /** Active buffering wait; `None` when the room is not waiting. */
           wait?: ({
             /** Server clock (ms) when the room started waiting. */
@@ -598,6 +624,14 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           active: boolean;
           updatedAt: number;
         } | null);
+        /** Live shared pointers, keyed by user id: a viewer pointing at the video (`cursor:point`). Ephemeral like `seek_preview`: no revision bump, and cleared on release, on the TTL, on leave, and on item change. */
+        pointers?: {
+          [key: string]: {
+            x: number;
+            y: number;
+            updatedAt: number;
+          };
+        };
         /** Active buffering wait; `None` when the room is not waiting. */
         wait?: ({
           /** Server clock (ms) when the room started waiting. */
@@ -855,6 +889,14 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
             active: boolean;
             updatedAt: number;
           } | null);
+          /** Live shared pointers, keyed by user id: a viewer pointing at the video (`cursor:point`). Ephemeral like `seek_preview`: no revision bump, and cleared on release, on the TTL, on leave, and on item change. */
+          pointers?: {
+            [key: string]: {
+              x: number;
+              y: number;
+              updatedAt: number;
+            };
+          };
           /** Active buffering wait; `None` when the room is not waiting. */
           wait?: ({
             /** Server clock (ms) when the room started waiting. */
@@ -1019,7 +1061,7 @@ export type ServerLocalMediaReadyMessage = { readonly type: "local-media:ready" 
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
+export type ClientMessage = CursorPointMessage | RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
 export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
 export type ServerMessageType = ServerMessage["type"];

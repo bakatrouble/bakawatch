@@ -248,6 +248,8 @@ pub(super) fn reset_timeline(state: &mut RoomState, now_ms: i64) {
     // SponsorBlock skip state (pending skip, cancellations, undo target)
     // describes the item that was playing; the new head starts clean.
     state.playback.sponsor = None;
+    // Shared pointers point at the item that was playing.
+    state.playback.pointers.clear();
 }
 
 /// Move the item at `from` to `to`, tracking the current item by id. The

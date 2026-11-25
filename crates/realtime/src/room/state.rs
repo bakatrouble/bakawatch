@@ -36,6 +36,7 @@ pub fn remove_participant(
     now_ms: i64,
 ) -> Option<Participant> {
     let removed = state.participants.remove(user_id);
+    state.playback.pointers.remove(user_id);
     if removed.is_some() {
         if state.participants.is_empty() {
             state.empty_since_ms = Some(now_ms);

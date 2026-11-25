@@ -10,6 +10,7 @@ import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
 import { observeServerNowMs } from '../player/server-clock';
 import type { WireMessage } from '../realtime/ws';
 import { type PresenceUser, useRoomStore } from '../stores/room';
+import { useRemotePointers } from '../stores/room-pointers';
 import type { PlaylistSnapshotItem } from './usePlaylist';
 
 export type { PresenceUser };
@@ -54,6 +55,7 @@ export function useRoomFeed(
     function onControl(message: Parameters<typeof store.onControl>[0]): void {
         store.setSelfUid(getSelfUid());
         store.onControl(message, getPlayer());
+        remotePointers.set(message.pointers);
     }
 
     function onPresence(message: Parameters<typeof store.onPresence>[0]): void {
@@ -97,7 +99,11 @@ export function useRoomFeed(
         seekPreviewText,
         sponsor,
         sponsorMarks,
+        selfUid,
+        seekerNames,
     } = storeToRefs(store);
+    // Other viewers' shared pointers, fed from room:control (see room-pointers).
+    const remotePointers = useRemotePointers(selfUid, seekerNames);
 
     return {
         panelItems,
@@ -113,6 +119,7 @@ export function useRoomFeed(
         presenceLines,
         presenceUsers,
         seekPreviewText,
+        remotePointers: remotePointers.views,
         sponsor,
         sponsorMarks,
         onSnapshot,

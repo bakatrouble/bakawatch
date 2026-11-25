@@ -31,7 +31,7 @@ pub use room::notices::{
     SessionClockPayload,
 };
 pub use room::presence::{
-    ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
+    CursorPointMessage, ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 pub use room::snapshot::{
     PlaybackPosition, PresenceBatchBody, PresenceBatchMessage, PresenceEntry, RoomControlMessage,

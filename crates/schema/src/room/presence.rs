@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-/// Live seek-bar probe on [`Playback`](super::state::Playback): set while dragging, cleared on release.
+/// Live seek-bar probe on [`Playback`](super::playback::Playback): set while dragging, cleared on release.
 /// @openapi
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -13,6 +13,17 @@ pub struct SeekPreview {
     pub user_id: String,
     pub target_ms: f64,
     pub active: bool,
+    pub updated_at: i64,
+}
+
+/// A viewer's shared pointer on the video: `x`/`y` normalized `0..=1` inside
+/// the picture rect; `updatedAt` drives the inactivity TTL.
+/// @openapi
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CursorPointer {
+    pub x: f64,
+    pub y: f64,
     pub updated_at: i64,
 }
 
