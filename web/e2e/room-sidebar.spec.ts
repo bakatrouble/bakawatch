@@ -6,6 +6,7 @@ import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
     createRandomRoom,
+    enterRandomRoom,
     expectMedia,
     expectReady,
     mediaState,
@@ -183,7 +184,7 @@ test.describe('narrow screen, side panel layout', () => {
     test('the panel pushes the stage left, the strip closes it, playback continues', async ({
         page,
     }) => {
-        await createRandomRoom(page);
+        await enterRandomRoom(page);
         // The add form lives in the panel: open it to add media, then hide it again.
         await page.getByRole('button', { name: 'Show panel' }).click();
         await addMedia(page, MEDIA.long);
@@ -250,7 +251,7 @@ test.describe('narrow screen, side panel layout', () => {
     });
 
     test('swipe left opens the panel and swipe right closes it', async ({ page }) => {
-        await createRandomRoom(page);
+        await enterRandomRoom(page);
         const panel = page.locator('.room-sidebar');
         await expect(panel).toHaveAttribute('inert', '');
 

@@ -321,7 +321,7 @@ player store. */
 </script>
 
 <template>
-    <div class="size-full bg-black">
+    <div class="video-player-frame size-full bg-black">
         <video-player ref="playerRef" class="block size-full">
             <custom-video-skin
                 class="block size-full"
