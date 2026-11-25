@@ -235,7 +235,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn key_builders_match_plan_section_4() {
+    fn room_and_user_keys_match_plan_section_4() {
         assert_eq!(room_state("abc"), "room:abc:state");
         assert_eq!(room_identity("abc"), "room:abc:identity");
         assert_eq!(room_presence("abc"), "room:abc:presence");
@@ -244,6 +244,10 @@ mod tests {
         assert_eq!(user("u1"), "user:u1");
         assert_eq!(user_index(), "user:index");
         assert_eq!(user_rooms("u1"), "user:u1:rooms");
+    }
+
+    #[test]
+    fn user_identity_and_session_keys_match_plan_section_4() {
         assert_eq!(user_name("Alice"), "user:name:alice");
         assert_eq!(user_name("ALICE"), "user:name:alice");
         assert_eq!(user_identities("u1"), "user:u1:identities");
@@ -251,10 +255,18 @@ mod tests {
         assert_eq!(user_sessions("u1"), "user:u1:sessions");
         assert_eq!(session_record("abc"), "session:abc");
         assert_eq!(audit_admin(), "audit:admin");
+    }
+
+    #[test]
+    fn viewer_and_playlist_keys_match_plan_section_4() {
         assert_eq!(viewer_capability("r1", "u1"), "viewer:r1:u1");
         assert_eq!(viewer_room_members("r1"), "viewer:r1:members");
         assert_eq!(playlist_preview("p1"), "playlist:preview:p1");
         assert_eq!(playlist_room_previews("r1"), "playlist:room:r1:previews");
+    }
+
+    #[test]
+    fn media_proxy_and_auth_keys_match_plan_section_4() {
         assert_eq!(media_proxy("tok"), "media:proxy:tok");
         assert_eq!(
             media_proxy_by_url("deadbeef"),
@@ -262,6 +274,10 @@ mod tests {
         );
         assert_eq!(auth_fail_ip("1.2.3.4"), "auth:fail:ip:1.2.3.4");
         assert_eq!(auth_fail_user("alice"), "auth:fail:user:alice");
+    }
+
+    #[test]
+    fn ytdlp_and_local_media_keys_match_plan_section_4() {
         assert_eq!(ytdlp_lock("h1"), "media:ytdlp:lock:h1");
         assert_eq!(ytdlp_neg("h1"), "media:ytdlp:neg:h1");
         assert_eq!(
@@ -274,6 +290,10 @@ mod tests {
             local_media_block("m1", 262_144),
             "media:local:block:m1:262144"
         );
+    }
+
+    #[test]
+    fn local_media_index_and_rate_keys_match_plan_section_4() {
         assert_eq!(local_media_blocks("m1"), "media:local:blocks:m1");
         assert_eq!(
             local_media_room_owner("r1", "u1"),

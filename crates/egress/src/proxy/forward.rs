@@ -22,8 +22,9 @@ use http_body_util::BodyExt;
 use hyper::body::Incoming;
 use hyper_util::rt::TokioIo;
 
+use crate::config::UpstreamProxy;
 use crate::guard::UrlSafetyError;
-use crate::target::guard_target;
+use crate::target::{GuardedTarget, guard_target};
 
 use super::server::{Policy, ProxyBody, connect_pinned, refusal_for, refuse};
 use super::upstream;
@@ -41,23 +42,10 @@ const STRIPPED_HEADERS: &[&str] = &[
 
 /// Answer one absolute-form request. Every failure is a refusal response.
 pub async fn handle(request: Request<Incoming>, policy: &Policy) -> Response<ProxyBody> {
-    if request.method() != Method::GET && request.method() != Method::HEAD {
-        return refuse(
-            StatusCode::METHOD_NOT_ALLOWED,
-            "egress accepts CONNECT and absolute-form GET/HEAD only",
-        );
+    if let Some(refusal) = rejection(&request) {
+        return refusal;
     }
     let uri = request.uri().clone();
-    match uri.scheme_str() {
-        Some("http") => {}
-        Some("https") => return refuse(StatusCode::BAD_REQUEST, "https targets use CONNECT"),
-        _ => {
-            return refuse(
-                StatusCode::BAD_REQUEST,
-                "absolute-form http:// URL required",
-            );
-        }
-    }
     let Some(authority) = uri.authority() else {
         return refuse(
             StatusCode::BAD_REQUEST,
@@ -72,18 +60,61 @@ pub async fn handle(request: Request<Incoming>, policy: &Policy) -> Response<Pro
         Err(err) => return refusal_for(&err),
     };
 
-    let direct = policy.config.no_proxy.matches(&target.host);
-    if !direct && let Some(upstream) = policy.config.upstream_for(port) {
+    if let Some(upstream) = chain_upstream(policy, &target.host, port) {
         tracing::debug!(host = %target.host, port, upstream = %upstream.authority, "egress plain-HTTP chain");
-        return match upstream::forward(upstream, request).await {
-            Ok(response) => response.map(BodyExt::boxed),
-            Err(err) => refuse(
-                StatusCode::BAD_GATEWAY,
-                &format!("upstream proxy failed: {err}"),
-            ),
-        };
+        return forward_via_upstream(upstream, request).await;
     }
 
+    forward_direct(request, &target, port, authority.as_str()).await
+}
+
+/// The refusal for a request this module cannot forward, if any.
+fn rejection(request: &Request<Incoming>) -> Option<Response<ProxyBody>> {
+    if request.method() != Method::GET && request.method() != Method::HEAD {
+        return Some(refuse(
+            StatusCode::METHOD_NOT_ALLOWED,
+            "egress accepts CONNECT and absolute-form GET/HEAD only",
+        ));
+    }
+    match request.uri().scheme_str() {
+        Some("http") => None,
+        Some("https") => Some(refuse(StatusCode::BAD_REQUEST, "https targets use CONNECT")),
+        _ => Some(refuse(
+            StatusCode::BAD_REQUEST,
+            "absolute-form http:// URL required",
+        )),
+    }
+}
+
+/// The upstream proxy to chain to, or `None` when the host bypasses it.
+fn chain_upstream<'a>(policy: &'a Policy, host: &str, port: u16) -> Option<&'a UpstreamProxy> {
+    if policy.config.no_proxy.matches(host) {
+        return None;
+    }
+    policy.config.upstream_for(port)
+}
+
+/// Forward the request unchanged through `upstream`.
+async fn forward_via_upstream(
+    upstream: &UpstreamProxy,
+    request: Request<Incoming>,
+) -> Response<ProxyBody> {
+    match upstream::forward(upstream, request).await {
+        Ok(response) => response.map(BodyExt::boxed),
+        Err(err) => refuse(
+            StatusCode::BAD_GATEWAY,
+            &format!("upstream proxy failed: {err}"),
+        ),
+    }
+}
+
+/// Dial a checked address, send the origin-form request, stream the answer.
+async fn forward_direct(
+    request: Request<Incoming>,
+    target: &GuardedTarget,
+    port: u16,
+    authority: &str,
+) -> Response<ProxyBody> {
     let stream = match connect_pinned(&target.addresses, port).await {
         Ok(stream) => stream,
         Err(err) => return refuse(StatusCode::BAD_GATEWAY, &format!("connect failed: {err}")),
@@ -104,7 +135,7 @@ pub async fn handle(request: Request<Incoming>, policy: &Policy) -> Response<Pro
         }
     });
 
-    let outgoing = match origin_form(request, authority.as_str()) {
+    let outgoing = match origin_form(request, authority) {
         Ok(outgoing) => outgoing,
         Err(err) => return refusal_for(&err),
     };

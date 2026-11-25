@@ -21,9 +21,9 @@ use hyper_util::rt::TokioIo;
 use tokio::io::{AsyncRead, AsyncWrite};
 use tokio::net::{TcpListener, TcpStream};
 
-use crate::config::EgressConfig;
+use crate::config::{EgressConfig, UpstreamProxy};
 use crate::guard::{DnsLookup, UrlSafetyError};
-use crate::target::guard_target;
+use crate::target::{GuardedTarget, guard_target};
 
 use super::CONNECT_TIMEOUT;
 use super::upstream;
@@ -103,31 +103,56 @@ async fn handle(
         Err(err) => return Ok(refusal_for(&err)),
     };
 
-    let direct = policy.config.no_proxy.matches(&target.host);
-    if !direct && let Some(upstream) = policy.config.upstream_for(port) {
-        tracing::debug!(host = %target.host, port, upstream = %upstream.authority, "egress CONNECT");
-        return match upstream::tunnel(upstream, &target.host, port).await {
-            Ok(tunnel) => {
-                spawn_relay(request, tunnel);
-                Ok(established())
-            }
-            Err(err) => Ok(refuse(
-                StatusCode::BAD_GATEWAY,
-                &format!("upstream proxy failed: {err}"),
-            )),
-        };
+    Ok(tunnel(request, policy.as_ref(), &target, port).await)
+}
+
+/// Open the tunnel chosen for `target`: an upstream proxy when one applies,
+/// otherwise a pinned direct connection.
+async fn tunnel(
+    request: Request<Incoming>,
+    policy: &Policy,
+    target: &GuardedTarget,
+    port: u16,
+) -> Response<ProxyBody> {
+    if let Some(upstream) = chain_upstream(policy, &target.host, port) {
+        return tunnel_via(request, upstream, &target.host, port).await;
     }
 
     tracing::debug!(host = %target.host, port, "egress CONNECT direct");
     match connect_pinned(&target.addresses, port).await {
         Ok(stream) => {
             spawn_relay(request, stream);
-            Ok(established())
+            established()
         }
-        Err(err) => Ok(refuse(
+        Err(err) => refuse(StatusCode::BAD_GATEWAY, &format!("connect failed: {err}")),
+    }
+}
+
+/// The upstream proxy to chain to, or `None` when the host bypasses it.
+fn chain_upstream<'a>(policy: &'a Policy, host: &str, port: u16) -> Option<&'a UpstreamProxy> {
+    if policy.config.no_proxy.matches(host) {
+        return None;
+    }
+    policy.config.upstream_for(port)
+}
+
+/// Open the CONNECT tunnel through `upstream` and relay the client to it.
+async fn tunnel_via(
+    request: Request<Incoming>,
+    upstream: &UpstreamProxy,
+    host: &str,
+    port: u16,
+) -> Response<ProxyBody> {
+    tracing::debug!(host = %host, port, upstream = %upstream.authority, "egress CONNECT");
+    match upstream::tunnel(upstream, host, port).await {
+        Ok(tunnel) => {
+            spawn_relay(request, tunnel);
+            established()
+        }
+        Err(err) => refuse(
             StatusCode::BAD_GATEWAY,
-            &format!("connect failed: {err}"),
-        )),
+            &format!("upstream proxy failed: {err}"),
+        ),
     }
 }
 
@@ -135,28 +160,36 @@ async fn handle(
 pub async fn connect_pinned(addresses: &[IpAddr], port: u16) -> std::io::Result<TcpStream> {
     let mut last = None;
     for address in addresses {
-        let target = SocketAddr::new(*address, port);
-        match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(target)).await {
-            Ok(Ok(stream)) => {
-                let _ = stream.set_nodelay(true);
-                return Ok(stream);
-            }
-            Ok(Err(err)) => {
-                tracing::debug!(%target, %err, "egress connect attempt failed");
-                last = Some(err);
-            }
-            Err(_) => {
-                tracing::debug!(%target, "egress connect attempt timed out");
-                last = Some(std::io::Error::new(
-                    std::io::ErrorKind::TimedOut,
-                    "connect timed out",
-                ));
-            }
+        match connect_one(SocketAddr::new(*address, port)).await {
+            Ok(stream) => return Ok(stream),
+            Err(err) => last = Some(err),
         }
     }
     Err(last.unwrap_or_else(|| {
         std::io::Error::new(std::io::ErrorKind::InvalidInput, "no address to connect to")
     }))
+}
+
+/// One direct connect attempt, bounded by [`CONNECT_TIMEOUT`].
+async fn connect_one(target: SocketAddr) -> std::io::Result<TcpStream> {
+    let stream = tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(target))
+        .await
+        .map_err(|_| attempt_timed_out(target))?
+        .map_err(|err| attempt_failed(target, err))?;
+    let _ = stream.set_nodelay(true);
+    Ok(stream)
+}
+
+/// Log a failed dial and hand the error back to the caller.
+fn attempt_failed(target: SocketAddr, err: std::io::Error) -> std::io::Error {
+    tracing::debug!(%target, %err, "egress connect attempt failed");
+    err
+}
+
+/// Log a dial that ran out of time and build its timeout error.
+fn attempt_timed_out(target: SocketAddr) -> std::io::Error {
+    tracing::debug!(%target, "egress connect attempt timed out");
+    std::io::Error::new(std::io::ErrorKind::TimedOut, "connect timed out")
 }
 
 /// Answer 200, then relay the upgraded client socket to `target`.
@@ -179,11 +212,19 @@ where
     T: AsyncRead + AsyncWrite + Unpin,
 {
     match tokio::io::copy_bidirectional(&mut client, &mut target).await {
-        Ok((from_client, from_target)) => {
-            tracing::debug!(from_client, from_target, "egress tunnel closed");
-        }
-        Err(err) => tracing::debug!(%err, "egress tunnel copy failed"),
+        Ok((from_client, from_target)) => log_tunnel_closed(from_client, from_target),
+        Err(err) => log_tunnel_failed(&err),
     }
+}
+
+/// Log a tunnel that ended cleanly, with both byte counts.
+fn log_tunnel_closed(from_client: u64, from_target: u64) {
+    tracing::debug!(from_client, from_target, "egress tunnel closed");
+}
+
+/// Log a tunnel that ended with a copy error.
+fn log_tunnel_failed(err: &std::io::Error) {
+    tracing::debug!(%err, "egress tunnel copy failed");
 }
 
 /// The tunnel is open: empty 200, no body.
