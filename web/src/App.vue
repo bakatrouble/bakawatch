@@ -10,6 +10,7 @@
     import { useAccountDialogStore } from './stores/account-dialog';
     import { useMyRoomsStore } from './stores/my-rooms';
     import { useSettingsDialogStore } from './stores/settings-dialog';
+    import logoSvg from '../assets/favicon.svg';
 
     // The room page renders its own compact top bar and footer, so the
     // global shell chrome hides there and stays everywhere else.
@@ -31,7 +32,7 @@
                         to="/"
                         class="flex items-center gap-2 text-sm font-semibold tracking-tight"
                     >
-                        <img :src="'/logo.svg'" alt="" width="24" height="24" class="size-6">
+                        <img :src="logoSvg" alt="" width="24" height="24" class="size-6">
                         bakawatch
                     </router-link>
                     <nav class="flex items-center gap-1 text-sm" aria-label="account">
