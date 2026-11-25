@@ -9,8 +9,8 @@ use std::path::Path;
 use clap::Parser;
 use rune_config::ConfigErrors;
 
-use crate::cli::{AdminCommand, Cli, Commands};
-use crate::config::{ConfigError, FileLayers, ServeArgs, load_with};
+use bakawatch::cli::{AdminCommand, Cli, Commands};
+use bakawatch::config::{ConfigError, FileLayers, ServeArgs, load_with};
 
 mod jellyfin;
 mod layers;

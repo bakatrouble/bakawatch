@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use super::{VALKEY_URL, serve_all, serve_env, write};
-use crate::config::{ConfigError, FileLayers, default_config_file};
+use bakawatch::config::{ConfigError, FileLayers, default_config_file};
 
 #[test]
 fn nested_env_names_fill_the_sections_and_defaults_fill_the_rest() {

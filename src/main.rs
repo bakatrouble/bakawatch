@@ -10,12 +10,10 @@ use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
 
-mod shutdown;
-
 use bakawatch::cli::admin::create::run_create;
 use bakawatch::cli::{AdminCommand, Cli};
 use bakawatch::config::ServeArgs;
-use shutdown::wait_for_shutdown_signal;
+use bakawatch::shutdown::wait_for_shutdown_signal;
 
 #[tokio::main]
 async fn main() -> ExitCode {

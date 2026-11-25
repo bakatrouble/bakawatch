@@ -46,9 +46,6 @@
 mod flags;
 mod loader;
 
-#[cfg(test)]
-mod tests;
-
 pub use flags::ServeFlags;
 pub use loader::{FileLayers, Loaded, default_config_file, env_mapping, load, load_with};
 

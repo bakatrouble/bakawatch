@@ -22,7 +22,5 @@ pub mod cli;
 pub mod config;
 pub mod error;
 pub mod openapi;
+pub mod shutdown;
 pub mod web;
-
-#[cfg(test)]
-extern crate self as bakawatch;

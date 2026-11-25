@@ -2,7 +2,7 @@
 //! single-server env form, startup validation, and key redaction.
 
 use super::{VALKEY_URL, serve_all, serve_env, write};
-use crate::config::{ConfigError, FileLayers};
+use bakawatch::config::{ConfigError, FileLayers};
 
 const KEY: &str = "jf-KEY-0123456789";
 
@@ -87,7 +87,7 @@ fn key_and_list_stay_out_of_the_summary_and_the_report() {
         env_file: None,
     };
     let flags = super::parse(&[]).serve;
-    let loaded = crate::config::load_with(
+    let loaded = bakawatch::config::load_with(
         &flags,
         &files,
         vec![
