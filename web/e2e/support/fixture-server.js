@@ -249,11 +249,37 @@ function jfEpisode(id, season, index, name, ticks, virtual = false) {
     };
 }
 
-// The movie's playable files, keyed like Jellyfin's: `master.m3u8` answers
-// one variant per `AudioStreamIndex` (default track 1), each variant is a VOD
-// playlist of one segment, and text subtitles come as WebVTT. Every URI keeps
-// the key so the relay can fetch it.
-function serveJellyfinMovie(res, url, rest) {
+// An episode's streams when fetched as an item (the listing omits sources,
+// like Jellyfin's Episodes call without Fields): one audio track, so an
+// imported episode resolves and plays the same way the movie does.
+const JF_EPISODE_STREAMS = [
+    { Type: 'Video', Index: 0, Codec: 'h264' },
+    {
+        Type: 'Audio',
+        Index: 1,
+        Language: 'eng',
+        DisplayTitle: 'English',
+        Codec: 'aac',
+        IsDefault: true,
+    },
+];
+
+function jfEpisodeItem(episode) {
+    if (episode.LocationType === 'Virtual') {
+        return episode;
+    }
+    return {
+        ...episode,
+        MediaSources: [{ Id: episode.Id, MediaStreams: JF_EPISODE_STREAMS }],
+    };
+}
+
+// A Jellyfin item's playable files (the movie and every episode), keyed like
+// Jellyfin's: `master.m3u8` answers one variant per `AudioStreamIndex`
+// (default track 1), each variant is a VOD playlist of one segment, and the
+// movie's text subtitle comes as WebVTT. Every URI keeps the key so the relay
+// can fetch it.
+function serveJellyfinVideo(res, url, rest) {
     const key = `ApiKey=${JELLYFIN_KEY}`;
     const playlist = (body) =>
         res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl' }).end(body);
@@ -327,9 +353,12 @@ function serveJellyfin(req, res, pathname) {
         json(res, 200, { Items: items, TotalRecordCount: items.length });
         return;
     }
-    if (path.startsWith(`/Videos/${JF_MOVIE}/`)) {
-        serveJellyfinMovie(res, url, path.slice(`/Videos/${JF_MOVIE}/`.length));
-        return;
+    if (path.startsWith('/Videos/')) {
+        const video = /^\/Videos\/[0-9a-f]{32}\//.exec(path);
+        if (video !== null) {
+            serveJellyfinVideo(res, url, path.slice(video[0].length));
+            return;
+        }
     }
     // Jellyfin 12.4 refuses the single-item path without a user id, which an
     // API key never has; the server must use the list query below.
@@ -340,6 +369,7 @@ function serveJellyfin(req, res, pathname) {
     if (path === '/Items') {
         const id = url.searchParams.get('ids') ?? '';
         const season = JF_SEASONS[id];
+        const episode = JF_EPISODES.find((item) => item.Id === id);
         let found = null;
         if (id === JF_SERIES) {
             found = { Id: id, Type: 'Series', Name: 'Show' };
@@ -352,6 +382,8 @@ function serveJellyfin(req, res, pathname) {
                 ImageTags: {},
                 MediaSources: [{ Id: JF_SOURCE, MediaStreams: JF_MOVIE_STREAMS }],
             };
+        } else if (episode !== undefined) {
+            found = jfEpisodeItem(episode);
         } else if (season !== undefined) {
             found = {
                 Id: id,
