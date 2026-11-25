@@ -226,7 +226,8 @@ async fn run_serve(config: ServeArgs) -> ExitCode {
         bakawatch_telemetry::http_span::http_span_middleware,
     ));
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
-    tracing::info!(%addr, "listening");
+    // Logged as a URL so the same line can be pasted into a browser or curl.
+    tracing::info!(url = %format!("http://{addr}"), "listening");
 
     let listener = match tokio::net::TcpListener::bind(addr).await {
         Ok(listener) => listener,
