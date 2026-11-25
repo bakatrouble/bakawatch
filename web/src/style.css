@@ -93,7 +93,7 @@
     --card-foreground: oklch(0.93 0.012 270);
     --popover: oklch(0.2 0.035 276);
     --popover-foreground: oklch(0.93 0.012 270);
-    --primary: oklch(0.72 0.18 52);
+    --primary: oklch(0.73 0.13 58);
     --primary-foreground: oklch(0.18 0.03 40);
     --secondary: oklch(0.26 0.04 276);
     --secondary-foreground: oklch(0.93 0.012 270);
@@ -101,11 +101,15 @@
     --muted-foreground: oklch(0.7 0.025 270);
     --accent: oklch(0.3 0.07 45);
     --accent-foreground: oklch(0.93 0.012 270);
-    --destructive: oklch(0.704 0.191 22.216);
+    --destructive: oklch(0.637 0.237 25.331);
+    /* Danger is the vivid red above; the orange accent stays muted so the
+       two never read as the same colour. Nuxt UI's own tokens follow them. */
+    --ui-primary: var(--primary);
+    --ui-error: var(--destructive);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 14%);
-    --ring: oklch(0.7 0.17 52);
-    --chart-1: oklch(0.72 0.18 52);
+    --ring: oklch(0.72 0.13 58);
+    --chart-1: oklch(0.73 0.13 58);
     --chart-2: oklch(0.65 0.09 200);
     --chart-3: oklch(0.55 0.07 280);
     --chart-4: oklch(0.45 0.05 270);
@@ -113,12 +117,12 @@
     --radius: 0.625rem;
     --sidebar: oklch(0.19 0.03 276);
     --sidebar-foreground: oklch(0.93 0.012 270);
-    --sidebar-primary: oklch(0.72 0.18 52);
+    --sidebar-primary: oklch(0.73 0.13 58);
     --sidebar-primary-foreground: oklch(0.18 0.03 40);
     --sidebar-accent: oklch(0.28 0.06 45);
     --sidebar-accent-foreground: oklch(0.93 0.012 270);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.7 0.17 52);
+    --sidebar-ring: oklch(0.72 0.13 58);
 }
 
 .dark {
@@ -128,7 +132,7 @@
     --card-foreground: oklch(0.93 0.012 270);
     --popover: oklch(0.2 0.035 276);
     --popover-foreground: oklch(0.93 0.012 270);
-    --primary: oklch(0.72 0.18 52);
+    --primary: oklch(0.73 0.13 58);
     --primary-foreground: oklch(0.18 0.03 40);
     --secondary: oklch(0.26 0.04 276);
     --secondary-foreground: oklch(0.93 0.012 270);
@@ -136,23 +140,27 @@
     --muted-foreground: oklch(0.7 0.025 270);
     --accent: oklch(0.3 0.07 45);
     --accent-foreground: oklch(0.93 0.012 270);
-    --destructive: oklch(0.704 0.191 22.216);
+    --destructive: oklch(0.637 0.237 25.331);
+    /* Danger is the vivid red above; the orange accent stays muted so the
+       two never read as the same colour. Nuxt UI's own tokens follow them. */
+    --ui-primary: var(--primary);
+    --ui-error: var(--destructive);
     --border: oklch(1 0 0 / 10%);
     --input: oklch(1 0 0 / 14%);
-    --ring: oklch(0.7 0.17 52);
-    --chart-1: oklch(0.72 0.18 52);
+    --ring: oklch(0.72 0.13 58);
+    --chart-1: oklch(0.73 0.13 58);
     --chart-2: oklch(0.65 0.09 200);
     --chart-3: oklch(0.55 0.07 280);
     --chart-4: oklch(0.45 0.05 270);
     --chart-5: oklch(0.35 0.04 270);
     --sidebar: oklch(0.19 0.03 276);
     --sidebar-foreground: oklch(0.93 0.012 270);
-    --sidebar-primary: oklch(0.72 0.18 52);
+    --sidebar-primary: oklch(0.73 0.13 58);
     --sidebar-primary-foreground: oklch(0.18 0.03 40);
     --sidebar-accent: oklch(0.28 0.06 45);
     --sidebar-accent-foreground: oklch(0.93 0.012 270);
     --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.7 0.17 52);
+    --sidebar-ring: oklch(0.72 0.13 58);
 }
 
 @layer base {
@@ -194,7 +202,7 @@ hlsjs-video::cue {
     --card-foreground: oklch(0.2 0.02 276);
     --popover: oklch(1 0 0);
     --popover-foreground: oklch(0.2 0.02 276);
-    --primary: oklch(0.7 0.18 52);
+    --primary: oklch(0.68 0.13 58);
     --primary-foreground: oklch(0.99 0 0);
     --secondary: oklch(0.94 0.01 276);
     --secondary-foreground: oklch(0.25 0.03 276);
@@ -203,9 +211,11 @@ hlsjs-video::cue {
     --accent: oklch(0.95 0.03 52);
     --accent-foreground: oklch(0.2 0.02 276);
     --destructive: oklch(0.577 0.245 27);
+    --ui-primary: var(--primary);
+    --ui-error: var(--destructive);
     --border: oklch(0 0 0 / 12%);
     --input: oklch(0 0 0 / 14%);
-    --ring: oklch(0.7 0.17 52);
+    --ring: oklch(0.68 0.13 58);
     /* Nuxt UI's own tokens (its dark values are white text); the light scope sets its light ones. */
     --ui-bg: #fff;
     --ui-bg-inverted: var(--ui-color-neutral-900);
