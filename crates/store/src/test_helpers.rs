@@ -10,7 +10,8 @@
 //! operator hint, so `expect` is allowed in this module.
 //!
 //! Integration tests run against a live Valkey at `VALKEY_TEST_URL` (the
-//! workspace script `scripts/test-suite.py` starts a local kevy for it). Use
+//! `mise run test` runs `scripts/test-suite.py`, which starts a local kevy for
+//! it). Use
 //! [`live_valkey`] to get a store with an empty keyspace and a lock that
 //! serializes tests on that database. SQL helpers build on
 //! [`SqlStore`](crate::sql::SqlStore): in-memory SQLite per test

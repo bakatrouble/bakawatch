@@ -223,31 +223,37 @@ does not use the egress.
 
 ## Development
 
+The repository scripts (`scripts/*.py`) run through [mise](https://mise.jdx.dev)
+tasks, which call `uv run --script`; `uv` installs the scripts' dependencies
+(the `sh` library) on first use. `uv` must be on `PATH`.
+
 ```sh
-scripts/gate.py                 # check, tests, fmt, clippy (default and
-                                # no-default-features), generated-docs check
-cd web && pnpm run check        # biome + eslint
-cd web && pnpm test             # vitest
+mise run gate                    # check, tests, fmt, clippy (default and
+                                 # no-default-features), generated-docs check
+mise run test -- -p bakawatch-ratelimit   # extra args go to cargo nextest
+mise run layout                  # layout rules (scripts/check-layout.py)
+cd web && pnpm run check         # biome + eslint
+cd web && pnpm test              # vitest
 ```
 
-Integration tests need a live Valkey; see `scripts/test-suite.py`. The
-generated API and WebSocket client types come from `src/docs/*.yaml`:
-`cd web && pnpm run gen:api && pnpm run gen:ws-client`.
+Integration tests need a live Valkey; `mise run test` starts a kevy of its own
+(`scripts/test-suite.py`). The generated API and WebSocket client types come
+from `src/docs/*.yaml`: `cd web && pnpm run gen:api && pnpm run gen:ws-client`.
 
 ### Web end-to-end tests
 
-`scripts/web-e2e.py` is the whole suite: it builds the debug binary, owns a
-kevy instance through `scripts/test-suite.py --exec`, and runs Playwright
-(`web/playwright.config.ts`) against the debug server with the Vite dev server
-behind it. Playwright starts three processes itself: a local media fixture
-host (`web/e2e/support/fixture-server.js`, which generates the clips with
-ffmpeg), Vite, and the debug server with a throwaway SQLite database. It also
-bootstraps a site admin through `bakawatch admin create`.
+`mise run e2e` (`scripts/web-e2e.py`) is the whole suite: it builds the debug
+binary, owns a kevy instance through `scripts/test-suite.py --exec`, and runs
+Playwright (`web/playwright.config.ts`) against the debug server with the Vite
+dev server behind it. Playwright starts three processes itself: a local media
+fixture host (`web/e2e/support/fixture-server.js`, which generates the clips
+with ffmpeg), Vite, and the debug server with a throwaway SQLite database. It
+also bootstraps a site admin through `bakawatch admin create`.
 
 ```sh
-scripts/web-e2e.py                       # everything, headless Chromium
-scripts/web-e2e.py presence              # filter by spec file/text
-env E2E_NETWORK=1 scripts/web-e2e.py     # adds the @network specs (real internet)
+mise run e2e                             # everything, headless Chromium
+mise run e2e -- presence                 # filter by spec file/text
+env E2E_NETWORK=1 mise run e2e           # adds the @network specs (real internet)
 ```
 
 No test uses the internet by default: media comes from the fixture host on
@@ -258,7 +264,7 @@ The run starts in a private network namespace that holds only loopback
 DHCP renewals) cannot reach the browser as `net::ERR_NETWORK_CHANGED`. Set
 `E2E_NETNS=0` to run in the host namespace; the script does that by itself
 when `unshare` cannot create a user namespace. Ports are overridable when the defaults are taken:
-`env E2E_APP_PORT=4320 E2E_VITE_PORT=5320 E2E_FIXTURE_PORT=4420 KEVY_TEST_PORT=6420 scripts/web-e2e.py`.
+`env E2E_APP_PORT=4320 E2E_VITE_PORT=5320 E2E_FIXTURE_PORT=4420 KEVY_TEST_PORT=6420 mise run e2e`.
 
 The suite needs `@playwright/test` (a dev dependency, pinned to the version
 whose Chromium build is installed) and its browsers:

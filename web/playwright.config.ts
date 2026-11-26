@@ -1,7 +1,8 @@
 // Playwright config for the bakawatch web app e2e suite.
 //
-// `scripts/web-e2e.py` is the entry point: it builds the debug binary, owns a
-// kevy instance through scripts/test-suite.py and passes the store URLs here.
+// `mise run e2e` (scripts/web-e2e.py) is the entry point: it builds the debug
+// binary, owns a kevy instance through scripts/test-suite.py and passes the
+// store URLs here.
 // The webServer entries start the fixture media host, the Vite dev server and
 // the debug server (which reverse-proxies Vite for non-`/api/` paths).
 import { defineConfig, devices } from '@playwright/test';

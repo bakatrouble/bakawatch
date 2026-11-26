@@ -1,0 +1,22 @@
+# Entry points for the scripts in scripts/. Each script declares its own
+# dependencies (PEP 723) and runs through `uv run --script`, which installs them
+# into a cached environment on first use.
+#
+# Arguments after `--` are passed to the script:
+#   mise run test -- -p bakawatch-ratelimit
+
+[tasks.test]
+description = "Workspace tests against a kevy this script owns (args go to cargo nextest)"
+run = "uv run --script scripts/test-suite.py"
+
+[tasks.e2e]
+description = "Web e2e suite: build, kevy, Playwright (args go to playwright test)"
+run = "uv run --script scripts/web-e2e.py"
+
+[tasks.gate]
+description = "All project gates; step logs in $GATE_LOG_DIR (default /tmp/opencode/gate)"
+run = "uv run --script scripts/gate.py"
+
+[tasks.layout]
+description = "Layout rules from CONTRIBUTING.md (stdlib only)"
+run = "uv run --script scripts/check-layout.py"
