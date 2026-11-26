@@ -53,12 +53,26 @@ Reads only `config.allow_anonymous`.
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
-| `AdmissionError` | `enum { Rejected(RejectReason), Store(#[from] StoreError), RoomStore(#[from] RoomStoreError), Registry(#[from] SqlStoreError), Identity(#[from] IdentityError) }` | `Rejected` maps to a problem (`crates/api/src/routes/room_create.rs`); the others are `500 internal_error`. `From<SlugError>` maps `Invalid` → `SlugInvalid`, `Taken`/`RetriesExhausted` → `SlugTaken`, store/room errors through. |
-| `create_room` | `async fn create_room(store: &Store, caller: &Caller, requested_slug: Option<&str>, config: &WsConfig) -> Result<String, AdmissionError>` | Returns the claimed slug. Order: `decide`; claim; load the winner (missing → `Rejected(SlugTaken)`); `store_identity` for an anonymous owner (after the claim, so a refused slug never gets a foreign identity row); `store.rooms.register_room` (SQL registry row). |
+| `AdmissionError` | `enum { Rejected(RejectReason), Store(#[from] StoreError), RoomStore(#[from] RoomStoreError), Identity(#[from] IdentityError) }` | `Rejected` maps to a problem (`crates/api/src/routes/room_create.rs`); the others are `500 internal_error`. `From<SlugError>` maps `Invalid` → `SlugInvalid`, `Taken`/`RetriesExhausted` → `SlugTaken`, store/room errors through. |
+| `create_room` | `async fn create_room(store: &Store, caller: &Caller, requested_slug: Option<&str>, config: &WsConfig) -> Result<String, AdmissionError>` | Returns the claimed slug. Order: `decide`; `claim` (the SQL registry row, then the live record); `finish_claim`. No separate registry write: the claim is the row. |
+| `finish_claim` | `async fn finish_claim(store: &Store, caller: &Caller, slug: &str) -> Result<(), AdmissionError>` | Load the winner (missing → `Rejected(SlugTaken)`); `store_identity` for an anonymous owner (after the claim, so a refused slug never gets a foreign identity row); debug log. **Any error here calls `store.live.release_claim(slug)` before it returns**, so the slug is free again and the caller's answer is unchanged (`500 internal_error`, or `slug_taken` for a missing winner). A release failure is logged; the original error is still returned. |
 | `claim` (private) | `async fn claim(store, caller, slug_mode) -> Result<String, AdmissionError>` | State built with `create_room_state(slug, owner_id, owner_kind, now_ms)`; `permanent` true for custom, false for random. **Custom**: an existing live record → `Rejected(SlugTaken)`; otherwise `claim_custom_slug` (a lost race is `SlugTaken`). **Random**: `claim_random_slug` with a per-candidate state builder. |
 
-Side effects: atomic slug claim (`SET NX` + `room:index` + owner set, inside
-the store), identity hash write, SQL registry row. Errors: `AdmissionError`.
+Side effects: the slug claim (SQL registry row, live record, `room:index`; see
+the store's `LiveRoomsRepo::claim_record`), then the anonymous identity hash
+write. A failed create leaves none of them behind: `finish_claim` releases the
+claim (`LiveRoomsRepo::release_claim`). Errors: `AdmissionError`.
+
+```mermaid
+flowchart TD
+  A[decide] --> B{claim}
+  B -->|lost race or taken| R1[slug_taken]
+  B -->|store error inside claim| R2[500, store undoes any row it wrote]
+  B -->|won| C[finish_claim: get_state, store_identity]
+  C -->|ok| OK[slug returned, 201]
+  C -->|error| U[release_claim: SQL row, identity, live key, index]
+  U --> R3[500, slug free again]
+```
 
 ---
 
@@ -73,7 +87,7 @@ always within the custom charset.
 | `CLAIM_MAX_ATTEMPTS` | `pub const usize = 8` | Random-claim attempts. |
 | `SlugError` | `enum { Invalid, Taken, RetriesExhausted, Store(StoreError), Room(RoomStoreError) }` | `reason()` → `slug_invalid`, `slug_taken` (Taken/RetriesExhausted), `internal` (store/room). |
 | `normalize_custom_slug` | `fn normalize_custom_slug(raw: &str) -> Result<String, SlugError>` | Delegates to `bakawatch_store::slugs::normalize_custom_slug`; failure maps to `Invalid`. |
-| `claim` (private) | `async fn claim(store, slug, state_json) -> Result<bool, SlugError>` | `store.live.claim_slug`. One atomic Lua step: `SET NX room:{id}:state`, `SADD room:index`, and `SADD user:{uid}:rooms` when the stored JSON is user-owned. |
+| `claim` (private) | `async fn claim(store, slug, state_json) -> Result<bool, SlugError>` | `store.live.claim_slug` (`claim_record`). The SQL row insert is the exclusive claim; then `SET room:{id}:state` and `SADD room:index`. A failure after the row is written calls `release_claim`, so the slug is free again. |
 | `claim_custom_slug` | `async fn claim_custom_slug(store, raw, state_json) -> Result<String, SlugError>` | Normalize then claim; `Taken` on a loss. |
 | `claim_random_slug` | `async fn claim_random_slug(store, make_state: impl Fn(&str) -> Result<String, RoomStoreError>) -> Result<String, SlugError>` | Up to 8 candidates: generate, `is_valid_slug` (defensive), serialize (`Room` error surfaces), claim. `RetriesExhausted` after the loop. |
 | `release_slug` | `async fn release_slug(store, slug) -> Result<(), SlugError>` | `store.live.release_slug`: removes from `room:index` and deletes `room:{id}:state` atomically. Called by deletion. |

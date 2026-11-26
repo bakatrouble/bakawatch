@@ -312,3 +312,21 @@ pub async fn live_store() -> crate::Store {
     let sql = live_sql(&valkey.store).await;
     crate::Store::from_parts(valkey.store, sql)
 }
+
+/// Make the room's identity write fail for real: a plain string at
+/// `room:{room_id}:identity` turns the identity HASH write into a Valkey
+/// `WRONGTYPE` error, with no fake in the path.
+///
+/// # Errors
+///
+/// A Valkey failure while planting the key.
+pub async fn plant_identity_wrong_type(
+    store: &crate::Store,
+    room_id: &str,
+) -> Result<(), crate::valkey::StoreError> {
+    store
+        .live
+        .cache
+        .set(&crate::valkey::keys::room_identity(room_id), "not-a-hash")
+        .await
+}

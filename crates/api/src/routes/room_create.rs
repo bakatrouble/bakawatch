@@ -72,10 +72,7 @@ fn admission_problem(error: &AdmissionError) -> Response {
             "slug_taken",
             Some("that slug is already taken"),
         ),
-        AdmissionError::Store(_)
-        | AdmissionError::RoomStore(_)
-        | AdmissionError::Registry(_)
-        | AdmissionError::Identity(_) => {
+        AdmissionError::Store(_) | AdmissionError::RoomStore(_) | AdmissionError::Identity(_) => {
             problem_response(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", None)
         }
     }

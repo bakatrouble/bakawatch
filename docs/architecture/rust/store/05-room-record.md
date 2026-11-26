@@ -217,7 +217,9 @@ store failure to `RoomCheckError::Store` (fail closed).
 | Method | Behaviour |
 | --- | --- |
 | `claim_slug(slug, state_json) -> Result<bool, StoreError>` | Delegates to `claim_record` |
-| `claim_record(slug, state_json)` | Parses `RoomState`, forces `state.room_id = slug`, splits, then: (1) `durable_insert` — the unique slug is the exclusive claim, `false` → `Ok(false)`; (2) `SET room:{slug}:state` with the ephemeral JSON — on error removes the durable row and returns the error; (3) `SADD room:index` — on error removes the durable row and the state key, then returns the error. Success returns `true` |
+| `claim_record(slug, state_json)` | Parses `RoomState`, forces `state.room_id = slug`, splits, then: (1) `durable_insert` — the unique slug is the exclusive claim, `false` → `Ok(false)`; (2) `SET room:{slug}:state` with the ephemeral JSON — on error calls `undo_claim` (`release_claim`) and returns the error; (3) `SADD room:index` — on error calls `undo_claim` and returns the error. Success returns `true` |
+| `undo_claim(slug)` (private) | `release_claim`; a failure is logged and the original error is returned |
+| `release_claim(slug) -> Result<(), StoreError>` | Used when a claim fails after the row is written, and by `finish_claim` in realtime. Order: `durable_remove` (the SQL row goes first, so a half-failed release cannot block the slug: the next claim overwrites a stale live record), then `DEL room:{slug}:identity`, then `Store::release_room_slug` (SREM index + DEL state) |
 | `move_live_keys(cache, old_slug, new_slug)` (private, `sql/rooms.rs`) | Called by `RoomsRepo::rename_room` after the SQL row moves. Runs `RENAME_LIVE_KEYS_SCRIPT` (11 keys, see [04-valkey-scripts.md](04-valkey-scripts.md)). The `viewer:{old}:members` set moves with it; the per-viewer `viewer:{old}:{user}` keys are not listed and stay under the old slug until they expire |
 | `release_slug(slug)` | `durable_remove`, then `Store::release_room_slug` (SREM index + DEL state; script also drops the owner index) |
 | `slug_indexed(slug)` | `SISMEMBER room:index slug` |

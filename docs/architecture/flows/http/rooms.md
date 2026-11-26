@@ -34,10 +34,14 @@ Handler chain (`crates/api/src/routes/room_create.rs:create_room_handler`):
      `RejectReason` (`create_forbidden`, `custom_slug_requires_login`, `slug_invalid`).
    - Custom: a live record already present → `slug_taken`; otherwise
      `slugs::claim_custom_slug` claims atomically. Random: `slugs::claim_random_slug`.
-   - Anonymous owner: `identity::store_identity` stores the argon2id hash of the secret after
-     the claim, so the owner's first join verifies it (a refused slug never gets an identity row).
-   - `store.rooms.register_room` writes the SQL registry row (My Rooms and the sweeper see it).
-3. Success `201`; a store failure at any step is `500 internal_error`.
+     The claim writes the SQL registry row first (My Rooms and the sweeper see it), then the
+     live record and the index entry.
+   - `finish_claim`: the winner is read back; an anonymous owner gets
+     `identity::store_identity` (the argon2id hash of the secret, so the owner's first join
+     verifies it; a refused slug never gets an identity row).
+   - Any failure after the claim releases it (`LiveRoomsRepo::release_claim`): the registry row,
+     the identity hash, the live record and the index entry go, so the slug is free for a retry.
+3. Success `201`; a store failure at any step is `500 internal_error`, with the slug released.
 
 All four are inside the session layer, share `RoomsState { store, hub: Option<RoomHub> }`,
 and identify the caller the same way: the session account when present, otherwise the

@@ -170,16 +170,19 @@ Custom-slug rooms are permanent; random-slug rooms are temporary.
 | `sweep_candidates(empty_older_than_ms) -> Vec<RoomState>` | Rows empty at or before the cutoff, merged |
 | `live_room_state(slug) -> Option<RoomState>` | Alias of `find_room` |
 
-Call sites observed: `register_room` in
-`crates/realtime/src/room/lifecycle/admission/create.rs::create_room`;
-`rename_room` in `crates/realtime/src/room/settings/mod.rs`;
+`register_room` has no production caller: room creation's claim
+(`LiveRoomsRepo::claim_record`, below) writes the registry row itself. Its
+callers are the store contract checks and realtime tests.
+
+Call sites observed: `rename_room` in `crates/realtime/src/room/settings/mod.rs`;
 `sweep_candidates` in `crates/realtime/src/room/lifecycle/sweep.rs`;
 `list_owned_rooms` in `crates/auth/src/account.rs` and
 `crates/realtime/src/listing/owned_rooms.rs`.
 
-Room creation has a second, older path: `LiveRoomsRepo::claim_slug`
-(`crates/realtime/src/room/lifecycle/slugs.rs::claim_custom_slug`), which
-writes SQL and the Valkey half itself. Both paths end with the same row shape.
+Room creation writes the registry row through `LiveRoomsRepo::claim_slug`
+(`crates/realtime/src/room/lifecycle/slugs.rs::claim_custom_slug` and
+`claim_random_slug`), which writes the SQL row and the Valkey half. The row
+shape is the same as `register_room`'s.
 
 ## `AuditRepo` (`repos/audit.rs`)
 

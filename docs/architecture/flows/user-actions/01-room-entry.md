@@ -200,8 +200,9 @@ the session caller, else `anonymous_caller(identity)`. `create_room`
 (`crates/realtime/src/room/lifecycle/admission/create.rs`): `decide` →
 `SlugMode::Random`; `slugs::claim_random_slug` generates and retries a slug,
 writing `create_room_state` (owner = caller, `OwnerKind::Anonymous` or `User`,
-`permanent: false`); the anonymous owner's identity is stored as a hash; the
-SQL registry row is written (`store.rooms.register_room`).
+`permanent: false`). The claim writes the SQL registry row; then `finish_claim`
+stores the anonymous owner's identity as a hash. A failure in `finish_claim`
+releases the claim, so the request can be retried.
 
 **Store writes.** `room:{id}:state`, `room:index` (slug claim),
 `user:{uid}:rooms` for account owners (the claim script), `room:{id}:identity`
@@ -236,7 +237,8 @@ opens, as a typed name always did.
 `Some(raw)` → `slugs::normalize_custom_slug`; invalid → `slug_invalid` (400).
 A live record already present → `slug_taken` (409). Otherwise
 `slugs::claim_custom_slug` claims atomically with `permanent: true`; a lost
-claim race is `slug_taken` (409).
+claim race is `slug_taken` (409). A registry row for the slug with no live
+record is the same `slug_taken`, and the refused create leaves nothing behind.
 
 **Store writes.** Same keys as action 3; the record is `permanent: true`.
 

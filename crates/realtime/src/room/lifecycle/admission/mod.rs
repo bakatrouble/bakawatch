@@ -14,7 +14,7 @@
 
 pub mod create;
 
-pub use create::{AdmissionError, create_room};
+pub use create::{AdmissionError, create_room, finish_claim};
 
 use crate::config::WsConfig;
 use crate::room::lifecycle::slugs;
