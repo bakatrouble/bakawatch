@@ -3,7 +3,6 @@
 Files: `crates/store/src/sql/mod.rs`,
 `crates/store/src/sql/entities/{mod,account,identity,room,room_role,playlist_item,playlist_chapter,playlist_segment,audit}.rs`,
 `crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns}.rs`,
-`crates/store/src/sql/migration/m20261126_000001_room_columns/convert.rs`,
 `crates/store/src/sql/{room_load,room_rows,room_write,rooms,txn,audit_log}.rs`.
 
 `SqlStore` holds the durable operations as crate-private inherent methods. The
@@ -80,8 +79,8 @@ Migration 3, step by step:
 2. Creates `room_roles`, `playlist_items` (with `idx_playlist_items_position`),
    `playlist_item_chapters`, and `playlist_item_sponsor_segments`, each with its
    foreign key.
-3. Converts every `rooms.state_json` row (`convert.rs`). The record is parsed
-   with **frozen** serde structs in that file (`OldRoom`, `OldItem`, and
+3. Converts every `rooms.state_json` row (`convert_rooms`). The record is parsed
+   with **frozen** serde structs in the migration file (`OldRoom`, `OldItem`, and
    their parts), which describe the JSON the previous code wrote. They are not
    the live schema types, so a later change to those cannot change what this
    migration reads. The SponsorBlock settings are copied as the same JSON text.

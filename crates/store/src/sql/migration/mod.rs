@@ -4,9 +4,9 @@
 //! them in the `seaql_migrations` table, so restarts are no-ops. One file per
 //! migration, named `m<date>_<seq>_<name>.rs` after its
 //! `MigrationName`, in the order listed in [`Migrator::migrations`]. A
-//! migration that needs more than one file is a folder of the same name with
-//! its own `mod.rs`. Migrations are never edited once released; a schema
-//! change adds a new file.
+//! migration stays one file whatever its length: migration files are exempt
+//! from the 400-line cap (PLAN.md). Migrations are never edited once
+//! released; a schema change adds a new file.
 //!
 //! The migrations use only builder types that map cleanly to both SQLite and
 //! Postgres (string/text, boolean, big integers, doubles, an autoincrement
