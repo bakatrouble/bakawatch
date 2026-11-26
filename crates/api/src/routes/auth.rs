@@ -10,11 +10,11 @@
 //! accounts are refused with `403`. Any store error denies (fail-closed).
 
 use bakawatch_schema::http::{AuthPolicy, LogoutResponse};
-use std::net::SocketAddr;
+use std::net::IpAddr;
 
 use axum::{
     Json, Router,
-    extract::{ConnectInfo, FromRequestParts, State},
+    extract::{FromRequestParts, State},
     http::{HeaderMap, StatusCode, header, request::Parts},
     response::{IntoResponse, Response},
     routing::{get, post},
@@ -26,6 +26,7 @@ use crate::routes::http_problem::{problem_response, problem_response_with_header
 use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::local::effective_password_min;
 use bakawatch_auth::local::flow::{self, LoginRefusal, RegisterRefusal};
+use bakawatch_ratelimit::keys::{ClientIpExtractor, peer_ip};
 use bakawatch_schema::http::{AuthUser, Credentials};
 use bakawatch_store::Store;
 
@@ -52,20 +53,34 @@ impl From<&AuthArgs> for AuthConfig {
     }
 }
 
-/// Shared handler state: the connected store plus config.
+/// Shared handler state: the connected store, config, and the client-IP
+/// resolver the login throttle keys on.
 #[derive(Debug, Clone)]
 pub struct AuthState {
     /// The store: accounts and the login throttle counters.
     pub store: Store,
     /// Copied from [`AuthArgs`] at startup.
     pub config: AuthConfig,
+    /// Trusted-proxy policy; the default trusts no proxy.
+    pub client_ip: ClientIpExtractor,
 }
 
 impl AuthState {
     /// Build handler state from the store and config.
     #[must_use]
     pub fn new(store: Store, config: AuthConfig) -> Self {
-        Self { store, config }
+        Self {
+            store,
+            config,
+            client_ip: ClientIpExtractor::new(),
+        }
+    }
+
+    /// Key the login throttle on `client_ip` (the configured trusted proxies).
+    #[must_use]
+    pub fn with_client_ip(mut self, client_ip: ClientIpExtractor) -> Self {
+        self.client_ip = client_ip;
+        self
     }
 }
 
@@ -89,17 +104,21 @@ fn internal_error() -> AuthResponse {
     )
 }
 
-fn client_ip(client: &ClientIp) -> String {
+/// The throttle key for a login: the resolved client address, or `"unknown"`
+/// when it cannot be resolved (no peer, or a trusted proxy without a usable
+/// `X-Forwarded-For`).
+fn client_ip(resolver: &ClientIpExtractor, client: &ClientIp, headers: &HeaderMap) -> String {
     client
         .0
-        .map_or_else(|| "unknown".to_owned(), |addr| addr.ip().to_string())
+        .and_then(|peer| resolver.resolve(peer, headers))
+        .map_or_else(|| "unknown".to_owned(), |ip| ip.to_string())
 }
 
 /// Client address that never rejects: `Some` when the server was built
 /// with `into_make_service_with_connect_info`, `None` (throttled under the
 /// `"unknown"` bucket) otherwise. axum has no `Option<ConnectInfo>`
 /// extractor, hence this wrapper.
-pub struct ClientIp(pub Option<SocketAddr>);
+pub struct ClientIp(pub Option<IpAddr>);
 
 #[allow(
     clippy::unused_async_trait_impl,
@@ -109,12 +128,7 @@ impl<S: Send + Sync> FromRequestParts<S> for ClientIp {
     type Rejection = std::convert::Infallible;
 
     async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        Ok(Self(
-            parts
-                .extensions
-                .get::<ConnectInfo<SocketAddr>>()
-                .map(|c| c.0),
-        ))
+        Ok(Self(peer_ip(&parts.extensions)))
     }
 }
 
@@ -178,9 +192,10 @@ pub async fn login(
     State(state): State<AuthState>,
     session: Session,
     client: ClientIp,
+    headers: HeaderMap,
     Json(body): Json<Credentials>,
 ) -> AuthResponse {
-    let ip = client_ip(&client);
+    let ip = client_ip(&state.client_ip, &client, &headers);
     let result = flow::login(
         &state.store,
         &session,

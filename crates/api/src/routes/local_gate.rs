@@ -7,14 +7,15 @@
 //! (Named `local_gate`, not `local_auth`: it has nothing to do with the
 //! password-login `local_auth_enabled` setting.)
 
-use std::net::{IpAddr, SocketAddr};
+use std::net::IpAddr;
 
-use axum::extract::{ConnectInfo, FromRequestParts};
-use axum::http::StatusCode;
+use axum::extract::FromRequestParts;
+use axum::http::{HeaderMap, StatusCode};
+use bakawatch_ratelimit::keys::{ClientIpExtractor, peer_ip};
 use tower_governor::{GovernorError, key_extractor::KeyExtractor};
 
-/// Peer address for the local-file routes: `None` fails closed with 500.
-/// Newtype because axum 0.8's `Option<T>` extractor needs
+/// Socket peer address for the local-file routes: `None` fails closed with
+/// 500. Newtype because axum 0.8's `Option<T>` extractor needs
 /// `OptionalFromRequestParts`.
 pub struct MaybePeer(pub Option<IpAddr>);
 
@@ -32,13 +33,20 @@ where
         parts: &mut axum::http::request::Parts,
         _state: &St,
     ) -> Result<Self, Self::Rejection> {
-        Ok(Self(
-            parts
-                .extensions
-                .get::<ConnectInfo<SocketAddr>>()
-                .map(|info| info.0.ip()),
-        ))
+        Ok(Self(peer_ip(&parts.extensions)))
     }
+}
+
+/// The client address the local-file gate binds and limits on: the forwarded
+/// client when the peer is a trusted proxy (see [`ClientIpExtractor::resolve`]),
+/// else the peer. `None` fails closed.
+#[must_use]
+pub fn client_address(
+    client_ip: &ClientIpExtractor,
+    peer: Option<IpAddr>,
+    headers: &HeaderMap,
+) -> Option<IpAddr> {
+    client_ip.resolve(peer?, headers)
 }
 
 /// Keys the per-viewer limit on the `uid` query value (missing denies 400).

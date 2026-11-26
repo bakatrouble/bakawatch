@@ -693,6 +693,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "bakawatch-egress",
+ "bakawatch-ratelimit",
  "bakawatch-schema",
  "bakawatch-store",
  "bakawatch-telemetry",

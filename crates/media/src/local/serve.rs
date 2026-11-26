@@ -13,6 +13,7 @@ use super::range::{ParsedRange, RangeError, parse_range_header};
 use super::relay::{PendingChunks, ProviderTable};
 use super::viewer::{ValidateOutcome, validate_viewer_capability};
 use super::{ChunkError, MAX_SINGLE_READ_BYTES, local_media_read_event_for};
+use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_store::Store;
 use bakawatch_store::media::LocalMediaMeta;
 
@@ -32,6 +33,9 @@ pub struct RangeService {
     pub providers: ProviderTable,
     /// How long a provider block read may take.
     pub provider_timeout: Duration,
+    /// Resolves the viewer's client address behind a trusted proxy (the api
+    /// routes call it before passing the address to [`serve`]).
+    pub client_ip: ClientIpExtractor,
 }
 
 /// Why a read was refused. `RangeNotSatisfiable` carries the file size for the

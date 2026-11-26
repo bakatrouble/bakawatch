@@ -5,6 +5,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::HeaderMap;
+use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_telemetry::otlp_headers::{GENERIC_HEADERS_VAR, Signal, otlp_headers_with};
 use http::{Request, StatusCode};
 use tower::ServiceExt as _;
@@ -25,15 +26,15 @@ fn with_ip(mut req: Request<Body>) -> Request<Body> {
 
 #[test]
 fn no_router_without_endpoint() {
-    assert!(router(endpoint(None)).is_none());
-    assert!(router(endpoint(Some("   "))).is_none());
-    assert!(router(endpoint(Some("not a url"))).is_none());
+    assert!(router(endpoint(None), ClientIpExtractor::new()).is_none());
+    assert!(router(endpoint(Some("   ")), ClientIpExtractor::new()).is_none());
+    assert!(router(endpoint(Some("not a url")), ClientIpExtractor::new()).is_none());
 }
 
 #[test]
 fn invalid_endpoint_never_panics() {
     for bad in ["notaurl", "ftp://", "http://", "://missing-scheme"] {
-        let _ = router(endpoint(Some(bad)));
+        let _ = router(endpoint(Some(bad)), ClientIpExtractor::new());
     }
 }
 
@@ -112,6 +113,7 @@ fn proxy_with(addr: SocketAddr, traces: HeaderMap, logs: HeaderMap) -> Router {
         format!("http://{addr}/v1/logs"),
         traces,
         logs,
+        ClientIpExtractor::new(),
     )
 }
 
@@ -129,7 +131,11 @@ fn post(path: &str, body: Vec<u8>) -> Request<Body> {
 #[tokio::test]
 async fn forwards_body_and_content_type() {
     let (addr, seen) = fake_collector().await;
-    let app = router(endpoint(Some(&format!("http://{addr}")))).unwrap();
+    let app = router(
+        endpoint(Some(&format!("http://{addr}"))),
+        ClientIpExtractor::new(),
+    )
+    .unwrap();
     let req = post(OTLP_TRACES_PATH, vec![10u8, 20, 30]);
     let res = app.oneshot(req).await.unwrap();
     assert_eq!(res.status(), StatusCode::ACCEPTED);
@@ -210,7 +216,11 @@ async fn configured_header_replaces_client_supplied_value() {
 #[tokio::test]
 async fn body_over_256kib_is_413() {
     let (addr, _seen) = fake_collector().await;
-    let app = router(endpoint(Some(&format!("http://{addr}")))).unwrap();
+    let app = router(
+        endpoint(Some(&format!("http://{addr}"))),
+        ClientIpExtractor::new(),
+    )
+    .unwrap();
     let big = vec![0u8; OTLP_BODY_LIMIT_BYTES + 1];
     let req = with_ip(
         Request::builder()
@@ -229,7 +239,11 @@ async fn body_over_256kib_is_413() {
 #[ignore = "needs a live OTLP collector at http://127.0.0.1:4318 (see docs/telemetry.md)"]
 #[tokio::test]
 async fn live_collector_accepts_traces() {
-    let app = router(endpoint(Some("http://127.0.0.1:4318"))).unwrap();
+    let app = router(
+        endpoint(Some("http://127.0.0.1:4318")),
+        ClientIpExtractor::new(),
+    )
+    .unwrap();
     let req = with_ip(
         Request::builder()
             .method("POST")

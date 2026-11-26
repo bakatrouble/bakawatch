@@ -17,6 +17,7 @@ use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::config::MediaArgs;
 use bakawatch_media::proxy::{ProxyError, ProxyHls, ProxyState, ReqwestUpstream};
+use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_ratelimit::metrics::{PROXY_IP, PROXY_TOKEN, RejectionCounter, count_rejections};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::fanout::Fanout;
@@ -53,17 +54,20 @@ pub fn router(
         ws_config,
         fanout,
         bakawatch_ratelimit::metrics::RateLimitMetrics::new(),
+        ClientIpExtractor::new(),
     )
 }
 
 /// Build the proxy route counting 429s into `metrics` (the handle
-/// `/api/health` snapshots). Same failure behavior as [`router`].
+/// `/api/health` snapshots), keying the per-IP limit on `client_ip`. Same
+/// failure behavior as [`router`].
 pub fn router_with_metrics(
     store: &Store,
     media: &MediaArgs,
     ws_config: &WsConfig,
     fanout: &Fanout,
     metrics: bakawatch_ratelimit::metrics::RateLimitMetrics,
+    client_ip: ClientIpExtractor,
 ) -> Result<Router, String> {
     let allow = AllowList::from_entries(&media.proxy_allow_private_hosts_normalized())
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
@@ -84,7 +88,7 @@ pub fn router_with_metrics(
                     RejectionCounter::new(metrics.clone(), PROXY_TOKEN),
                     count_rejections,
                 ))
-                .layer(proxy_ip_limit())
+                .layer(proxy_ip_limit(client_ip))
                 .layer(axum::middleware::from_fn_with_state(
                     RejectionCounter::new(metrics, PROXY_IP),
                     count_rejections,

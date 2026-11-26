@@ -45,17 +45,13 @@ pub fn governor_problem(error: GovernorError) -> Response {
     }
 }
 
-/// Proxy per-IP limit: 2400/min per client IP.
+/// Proxy per-IP limit: 2400/min per client IP. `client_ip` resolves the key
+/// (trusted-proxy aware, see [`ClientIpExtractor`]).
 #[must_use]
-pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
+pub fn proxy_ip_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(PROXY_IP_PER_MINUTE);
     const BURST: NonZeroU32 = nonzero(PROXY_IP_BURST);
-    keyed_limit_nonzero(
-        PER_MINUTE,
-        BURST,
-        ClientIpExtractor::new(),
-        governor_problem,
-    )
+    keyed_limit_nonzero(PER_MINUTE, BURST, client_ip, governor_problem)
 }
 
 /// Proxy per-token limit: 1200/min per token.
@@ -68,29 +64,19 @@ pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
 
 /// Media-check limit: 10/min per IP.
 #[must_use]
-pub fn media_check_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
+pub fn media_check_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(MEDIA_CHECK_PER_MINUTE);
     const BURST: NonZeroU32 = nonzero(MEDIA_CHECK_BURST);
-    keyed_limit_nonzero(
-        PER_MINUTE,
-        BURST,
-        ClientIpExtractor::new(),
-        governor_problem,
-    )
+    keyed_limit_nonzero(PER_MINUTE, BURST, client_ip, governor_problem)
 }
 
 /// OTLP browser proxy limit: 120/min per IP (browsers flush every few
 /// seconds per tab; same order as the media-proxy token limit).
 #[must_use]
-pub fn otlp_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor> {
+pub fn otlp_ip_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(OTLP_IP_PER_MINUTE);
     const BURST: NonZeroU32 = nonzero(OTLP_IP_BURST);
-    keyed_limit_nonzero(
-        PER_MINUTE,
-        BURST,
-        ClientIpExtractor::new(),
-        governor_problem,
-    )
+    keyed_limit_nonzero(PER_MINUTE, BURST, client_ip, governor_problem)
 }
 
 /// Playlist-preview limit: 30/min per user (number chosen here).

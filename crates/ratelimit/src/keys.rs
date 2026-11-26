@@ -4,7 +4,7 @@
 use std::net::{IpAddr, SocketAddr};
 
 use axum::extract::ConnectInfo;
-use http::{Request, StatusCode};
+use http::{HeaderMap, Request, StatusCode};
 use ipnet::IpNet;
 use tower_governor::{GovernorError, key_extractor::KeyExtractor};
 
@@ -35,24 +35,59 @@ impl ClientIpExtractor {
             trusted_proxies: proxies,
         }
     }
+
+    /// Resolver trusting `X-Forwarded-For` from the given entries, each a CIDR
+    /// network or a bare address (a single-host network). The empty list is
+    /// the trust-no-proxy default.
+    ///
+    /// # Errors
+    /// The first entry that is neither a CIDR nor an IP address.
+    pub fn from_cidrs<S: AsRef<str>>(entries: &[S]) -> Result<Self, std::net::AddrParseError> {
+        let nets = entries
+            .iter()
+            .map(|entry| {
+                let entry = entry.as_ref().trim();
+                entry
+                    .parse::<IpNet>()
+                    .or_else(|_| entry.parse::<IpAddr>().map(IpNet::from))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Self::with_trusted_proxies(nets))
+    }
+
+    /// The client address for a request that arrived from socket peer `peer`
+    /// with `headers`. This is the one resolution every client-IP consumer
+    /// uses (governor keys, the login throttle, the local-media gate).
+    ///
+    /// `None` only when `peer` is a trusted proxy and `X-Forwarded-For` has no
+    /// usable entry: the client cannot be identified, and callers fail closed.
+    #[must_use]
+    pub fn resolve(&self, peer: IpAddr, headers: &HeaderMap) -> Option<IpAddr> {
+        if self.trusted_proxies.iter().any(|net| net.contains(&peer)) {
+            forwarded_client_ip(headers)
+        } else {
+            Some(peer)
+        }
+    }
+}
+
+/// Socket peer address from axum's `ConnectInfo<SocketAddr>`; `None` when the
+/// server was not built with connect info.
+#[must_use]
+pub fn peer_ip(extensions: &http::Extensions) -> Option<IpAddr> {
+    extensions
+        .get::<ConnectInfo<SocketAddr>>()
+        .map(|info| info.0.ip())
 }
 
 impl KeyExtractor for ClientIpExtractor {
     type Key = IpAddr;
 
     fn extract<T>(&self, req: &Request<T>) -> Result<IpAddr, GovernorError> {
-        let peer = req
-            .extensions()
-            .get::<ConnectInfo<SocketAddr>>()
-            .map(|info| info.0.ip())
-            .ok_or(GovernorError::UnableToExtractKey)?;
-        if self.trusted_proxies.iter().any(|net| net.contains(&peer)) {
-            // Trusted proxy but no usable header: the client cannot be
-            // identified, so deny rather than rate-limit the proxy as one key.
-            forwarded_client_ip(req).ok_or_else(bad_key)
-        } else {
-            Ok(peer)
-        }
+        let peer = peer_ip(req.extensions()).ok_or(GovernorError::UnableToExtractKey)?;
+        // A trusted proxy without a usable header denies (fail-closed) rather
+        // than rate-limiting the proxy as one key.
+        self.resolve(peer, req.headers()).ok_or_else(bad_key)
     }
 }
 
@@ -65,9 +100,10 @@ fn bad_key() -> GovernorError {
         headers: None,
     }
 }
-/// Leftmost entry of `X-Forwarded-For`, parsed as an IP address.
-fn forwarded_client_ip<T>(req: &Request<T>) -> Option<IpAddr> {
-    let value = req.headers().get("x-forwarded-for")?.to_str().ok()?;
+/// Leftmost entry of `X-Forwarded-For`, parsed as an IP address. The proxy in
+/// front must overwrite the header, not append to a client-sent one.
+fn forwarded_client_ip(headers: &HeaderMap) -> Option<IpAddr> {
+    let value = headers.get("x-forwarded-for")?.to_str().ok()?;
     value.split(',').next()?.trim().parse().ok()
 }
 

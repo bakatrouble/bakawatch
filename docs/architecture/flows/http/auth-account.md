@@ -94,9 +94,9 @@ Username and password login.
 
 Handler chain:
 
-1. `crates/api/src/routes/auth.rs:login` reads the peer address via the never-failing
-   `ClientIp` extractor (`"unknown"` when the server was built without
-   `ConnectInfo`), then calls `flow::login`.
+1. `crates/api/src/routes/auth.rs:login` reads the socket peer via the never-failing
+   `ClientIp` extractor and resolves it through `AuthState::client_ip` (the forwarded client
+   behind a trusted proxy). `"unknown"` when it cannot be resolved, then calls `flow::login`.
 2. `crates/auth/src/local/flow.rs:login`: `check_throttle`, then `authenticate`.
 3. `authenticate`: `store.accounts.find_by_username`; `disabled` → record a failure and
    `AccountDisabled`; `has_password == false` → uniform denial; otherwise

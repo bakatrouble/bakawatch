@@ -163,7 +163,7 @@ impl ServeArgs {
     #[must_use]
     pub fn summary(&self) -> String {
         format!(
-            "port={} valkey={} public_domain={:?} ytdlp_bin={:?} ytdlp_max_concurrent={} \
+            "port={} valkey={} public_domain={:?} trusted_proxies={:?} ytdlp_bin={:?} ytdlp_max_concurrent={} \
              ytdlp_timeout_ms={} egress_listen={} youtube_iframe_default={} \
              room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} temp_room_sweep_interval_secs={} \
              proxy_allow_private_hosts={:?} jellyfin_servers={} proxy={{http:{},https:{},no_proxy:{}}} \
@@ -171,6 +171,7 @@ impl ServeArgs {
             self.port,
             self.redacted_valkey_url(),
             self.api.public_domain,
+            self.api.trusted_proxies,
             self.media.ytdlp_bin,
             self.media.ytdlp_max_concurrent,
             self.media.ytdlp_timeout_ms,
@@ -197,6 +198,18 @@ impl ServeArgs {
             self.telemetry.otel_service_name,
             self.telemetry.log_directive(),
         )
+    }
+
+    /// Every trusted-proxy entry must be a CIDR or an IP address.
+    fn validate_trusted_proxies(&self) -> Result<(), ConfigError> {
+        self.api
+            .client_ip()
+            .map(drop)
+            .map_err(|reason| ConfigError::Invalid {
+                key: "API__TRUSTED_PROXIES",
+                value: self.api.trusted_proxies.join(","),
+                reason,
+            })
     }
 
     /// Cross-field rules and the numeric ranges every layer shares. Flags are
@@ -299,6 +312,7 @@ impl ServeArgs {
             8,
             None,
         )?;
+        self.validate_trusted_proxies()?;
         if !self.auth.oidc_enabled() && !self.auth.local_auth_enabled && !self.auth.allow_anonymous
         {
             return Err(ConfigError::NoRoomCreators);

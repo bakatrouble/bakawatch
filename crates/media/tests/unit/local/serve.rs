@@ -20,6 +20,7 @@ fn service(store: Store, providers: ProviderTable) -> RangeService {
         pending: PendingChunks::default(),
         providers,
         provider_timeout: Duration::from_millis(50),
+        client_ip: bakawatch_ratelimit::keys::ClientIpExtractor::new(),
     }
 }
 

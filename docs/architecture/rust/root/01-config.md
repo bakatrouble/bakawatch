@@ -108,6 +108,7 @@ flag and outrank the environment. Defaults live in each crate's `Default`.
 | `--log-filter` | `telemetry.log_filter` | default `info`. |
 | `--public-domain` | `api.public_domain` | CORS/CSP/Secure-cookie origin. |
 | `--embed-frame-ancestors` | `api.embed_frame_ancestors` | space-separated extra origins. |
+| `--trusted-proxies` | `api.trusted_proxies` | comma-separated CIDRs (or bare addresses) whose `X-Forwarded-For` is trusted; default empty. Validated in `ServeArgs::validate`. |
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |

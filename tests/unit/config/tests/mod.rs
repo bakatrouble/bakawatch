@@ -14,6 +14,7 @@ use bakawatch::config::{ConfigError, FileLayers, ServeArgs, load_with};
 
 mod jellyfin;
 mod layers;
+mod trusted_proxies;
 
 const VALKEY_URL: &str = "redis://valkey:6379";
 

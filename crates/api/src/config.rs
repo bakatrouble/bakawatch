@@ -11,6 +11,7 @@
 
 use bakawatch_auth::config::AuthArgs;
 use bakawatch_media::config::MediaArgs;
+use bakawatch_ratelimit::keys::ClientIpExtractor;
 use serde::Deserialize;
 
 /// Domain and embedding settings for the HTTP surface.
@@ -23,6 +24,22 @@ pub struct ApiArgs {
 
     /// Extra origins allowed to embed rooms, space-separated.
     pub embed_frame_ancestors: Option<String>,
+
+    /// Reverse proxies whose `X-Forwarded-For` is trusted, as CIDR entries
+    /// (`API__TRUSTED_PROXIES`, comma-separated). Empty trusts no proxy: the
+    /// socket peer is the client.
+    pub trusted_proxies: Vec<String>,
+}
+
+impl ApiArgs {
+    /// The client-IP resolver for `trusted_proxies`.
+    ///
+    /// # Errors
+    /// The first entry that is neither a CIDR nor an IP address, as text.
+    pub fn client_ip(&self) -> Result<ClientIpExtractor, String> {
+        ClientIpExtractor::from_cidrs(&self.trusted_proxies)
+            .map_err(|err| format!("entry is not a CIDR (like 10.0.0.0/8) or an IP address: {err}"))
+    }
 }
 
 /// The owning arg groups [`build_api_router`](crate::app::build_api_router)

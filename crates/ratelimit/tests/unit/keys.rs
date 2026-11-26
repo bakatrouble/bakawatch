@@ -80,3 +80,34 @@ fn session_user_denies_missing_cookie() {
     let req = Request::builder().uri("/").body(()).unwrap();
     assert!(SessionUserExtractor::new("sid").extract(&req).is_err());
 }
+
+#[test]
+fn from_cidrs_takes_networks_and_bare_addresses_and_rejects_garbage() {
+    use bakawatch_ratelimit::keys::ClientIpExtractor;
+    use http::HeaderMap;
+    use std::net::IpAddr;
+
+    let extractor = ClientIpExtractor::from_cidrs(&["10.0.0.0/8", " 192.0.2.1 "]).unwrap();
+    let mut headers = HeaderMap::new();
+    headers.insert("x-forwarded-for", "203.0.113.9, 10.9.9.9".parse().unwrap());
+    let ip = |text: &str| -> IpAddr { text.parse().unwrap() };
+    // Trusted network: the leftmost forwarded entry.
+    assert_eq!(
+        extractor.resolve(ip("10.1.2.3"), &headers),
+        Some(ip("203.0.113.9"))
+    );
+    // Bare address counts as a single-host network.
+    assert_eq!(
+        extractor.resolve(ip("192.0.2.1"), &headers),
+        Some(ip("203.0.113.9"))
+    );
+    // Untrusted peer: header ignored.
+    assert_eq!(
+        extractor.resolve(ip("198.51.100.1"), &headers),
+        Some(ip("198.51.100.1"))
+    );
+    // Trusted peer without a usable header cannot be identified.
+    assert_eq!(extractor.resolve(ip("10.1.2.3"), &HeaderMap::new()), None);
+    assert!(ClientIpExtractor::from_cidrs(&["10.0.0.0/33"]).is_err());
+    assert!(ClientIpExtractor::from_cidrs(&["not-an-ip"]).is_err());
+}

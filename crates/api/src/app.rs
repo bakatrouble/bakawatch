@@ -19,6 +19,7 @@ use crate::routes::{
 use crate::session::session_layer;
 use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::session::store::ValkeySessionStore;
+use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
@@ -33,11 +34,13 @@ async fn api_not_found() -> axum::response::Response {
 fn auth_group(
     api: &ApiArgs,
     auth_args: &AuthArgs,
+    client_ip: &ClientIpExtractor,
     ws_config: &WsConfig,
     store: &Store,
     hub: &RoomHub,
 ) -> Router {
-    let auth_state = auth::AuthState::new(store.clone(), auth_args.into());
+    let auth_state =
+        auth::AuthState::new(store.clone(), auth_args.into()).with_client_ip(client_ip.clone());
     let me_state = me::MeState::new(store.clone(), auth_args.into());
     let my_rooms_state = my_rooms::MyRoomsState::new(store.clone());
     let password_state = account_routes::PasswordState::new(
@@ -81,6 +84,7 @@ pub fn build_api_router(
     rate_metrics: &RateLimitMetrics,
     docs: Router,
 ) -> Result<Router, String> {
+    let client_ip = config.api.client_ip()?;
     let health_state = health::HealthState::live(store, hub, ytdlp.as_ref())
         .with_rate_metrics(rate_metrics.clone());
     let fanout = hub.fanout().clone();
@@ -90,6 +94,7 @@ pub fn build_api_router(
         ws_config,
         &fanout,
         rate_metrics.clone(),
+        client_ip.clone(),
     )
     .map_err(|err| format!("media proxy disabled: {err}"))?;
     let mut api = health::router(health_state)
@@ -102,15 +107,23 @@ pub fn build_api_router(
             &config.media,
             handle,
             rate_metrics.clone(),
+            client_ip.clone(),
         )
         .map_err(|err| format!("media check disabled: {err}"))?;
         api = api.merge(check);
     }
-    if let Some(local_range) = local_range::live_range_service(hub) {
+    if let Some(local_range) = local_range::live_range_service(hub, client_ip.clone()) {
         api = api.merge(local_range::router(local_range.clone()));
         api = api.merge(local_hls::router(local_range));
     }
-    api = api.merge(auth_group(&config.api, &config.auth, ws_config, store, hub));
+    api = api.merge(auth_group(
+        &config.api,
+        &config.auth,
+        &client_ip,
+        ws_config,
+        store,
+        hub,
+    ));
     api = api.fallback(api_not_found);
     Ok(Router::new().nest("/api", api))
 }

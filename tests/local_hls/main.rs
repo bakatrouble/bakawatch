@@ -108,7 +108,9 @@ fn abr_info() -> AbrInfo {
 async fn state() -> (RangeService, Store) {
     let store = bakawatch_store::test_helpers::live_store().await;
     let hub = RoomHub::new(store.clone());
-    let range = local_range::live_range_service(&hub).expect("live range service");
+    let range =
+        local_range::live_range_service(&hub, bakawatch_ratelimit::keys::ClientIpExtractor::new())
+            .expect("live range service");
     (range, store)
 }
 

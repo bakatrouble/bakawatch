@@ -49,8 +49,9 @@ their `503` bodies stay status reports. No rate limit and no session.
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
-| `MaybePeer` | `pub struct MaybePeer(pub Option<IpAddr>)` | Peer address extractor that never rejects; `None` makes the range service fail closed with 500. | — |
-| `impl FromRequestParts<St> for MaybePeer` | `async fn from_request_parts(parts, _state) -> Result<Self, Infallible>` | Reads `ConnectInfo<SocketAddr>`. | Infallible. |
+| `MaybePeer` | `pub struct MaybePeer(pub Option<IpAddr>)` | Socket peer extractor that never rejects; `None` makes the range service fail closed with 500. | — |
+| `client_address` | `pub fn client_address(client_ip: &ClientIpExtractor, peer: MaybePeer, headers: &HeaderMap) -> Option<IpAddr>` | The client the gate binds and limits on: the peer resolved through the trusted-proxy policy. `None` fails closed. | — |
+| `impl FromRequestParts<St> for MaybePeer` | `async fn from_request_parts(parts, _state) -> Result<Self, Infallible>` | Reads the peer through `peer_ip` (`ConnectInfo`). | Infallible. |
 | `LocalViewerExtractor` | `#[derive(Clone, Debug, Default)] pub struct` | Governor key extractor keyed on the `uid` query value. | — |
 | `impl KeyExtractor for LocalViewerExtractor` | `fn extract<T>(&self, req: &http::Request<T>) -> Result<String, GovernorError>` | First non-empty `uid` query parameter, trimmed; missing/empty → `GovernorError::Other` with 400. | None. |
 
@@ -68,7 +69,7 @@ their `503` bodies stay status reports. No rate limit and no session.
 | `serve_local_range` | `pub async fn serve_local_range(state: &RangeService, media_id: &str, vt: Option<&str>, uid: Option<&str>, client_ip: Option<IpAddr>, range: Option<&str>, head_only: bool) -> Response` | Delegates to `bakawatch_media::local::serve::serve`, then renders success or refusal. | May request byte blocks from the provider socket (with timeout), read/write the block cache. |
 | `refusal_response` | `pub(crate) fn refusal_response(RangeRefusal, head_only: bool) -> Response` | `InvalidCapability` 403; `ConnectInfoMissing`/`StoreUnavailable` 500; `NotFound`/`NotReady` 404; `OwnerOffline` 410; `RangeNotSatisfiable{size}` 416 + `Content-Range: bytes */{size}`; `ProviderTimeout` 504; `ProviderError` 502. | None. |
 | `served_response` | `fn served_response(ServedRange, head_only: bool) -> Response` (private) | `200` (full) or `206` (partial) with `content-type`, `accept-ranges: bytes`, `cache-control: private, max-age=15`, `access-control-allow-origin: *`, `content-length`, and `content-range` for partial. `HEAD` sends no body. A builder failure (corrupt provider content type) → 500 `store_unavailable`. | None. |
-| `local_range_handler` | `async fn local_range_handler(State, Path(media_id), Query(LocalQuery), method: Method, headers: HeaderMap, MaybePeer) -> Response` (private) | Reads the `Range` header, calls `serve_local_range`, `head_only = method == HEAD`. | As above. |
+| `local_range_handler` | `async fn local_range_handler(State, Path(media_id), Query(LocalQuery), method: Method, headers: HeaderMap, MaybePeer) -> Response` (private) | Reads the `Range` header, resolves the client with `client_address(&state.client_ip, …)`, calls `serve_local_range`, `head_only = method == HEAD`. | As above. |
 | `router` | `pub fn router(state: RangeService) -> Router` | `/media/local/{id}` GET + HEAD, layered with the per-viewer limit (1200/min) then the per-IP `proxy_ip_limit` (2400/min, outermost). | Installs governor layers. |
 
 ## `routes/local_hls.rs` — HLS playlists
@@ -77,8 +78,8 @@ their `503` bodies stay status reports. No rate limit and no session.
 | --- | --- | --- | --- |
 | `error` | `fn error(status, code) -> Response` (private) | Problem body; HLS routes are GET-only. | None. |
 | `playlist_response` | `fn playlist_response(text: String) -> Response` (private) | `200 application/vnd.apple.mpegurl`, `cache-control: private, max-age=5`, `access-control-allow-origin: *`, `content-length`. | None. |
-| `master_handler` | `async fn master_handler(State(RangeService), Path(media_id), Query(HlsQuery), MaybePeer) -> Response` (private) | `master_playlist`: one variant per ABR rendition, else a single variant wrapping the parent file. Refusals reuse `local_range::refusal_response(_, false)`. | Reads meta and ABR records; provider gate. |
-| `variant_handler` | `async fn variant_handler(State, Path((media_id, variant_id)), Query(HlsQuery), MaybePeer) -> Response` (private) | `variant_playlist`: VOD, fixed 6 s segments as byte ranges over the range route. `VariantNotFound` 404 `variant_not_found`; `NotReady` 404 `not_ready`; gate refusals as above. | Same. |
+| `master_handler` | `async fn master_handler(State(RangeService), Path(media_id), Query(HlsQuery), HeaderMap, MaybePeer) -> Response` (private) | `master_playlist`: one variant per ABR rendition, else a single variant wrapping the parent file. Refusals reuse `local_range::refusal_response(_, false)`. | Reads meta and ABR records; provider gate. |
+| `variant_handler` | `async fn variant_handler(State, Path((media_id, variant_id)), Query(HlsQuery), HeaderMap, MaybePeer) -> Response` (private) | `variant_playlist`: VOD, fixed 6 s segments as byte ranges over the range route. `VariantNotFound` 404 `variant_not_found`; `NotReady` 404 `not_ready`; gate refusals as above. | Same. |
 | `router` | `pub fn router(state: RangeService) -> axum::Router` | `/media/local/{id}/hls` and `/media/local/{id}/hls/{variantId}` GET, with the same per-viewer + per-IP layers as the range route. | Installs governor layers. |
 
 ## `routes/media_check.rs` — `POST /api/media/check`
