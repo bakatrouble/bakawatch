@@ -126,12 +126,14 @@ Key facts:
 
 - The single-flight guard is the Valkey key
   `media:ytdlp:resolve-lease:{room}:{item}`, taken with `try_acquire`
-  (`SET NX` + TTL), **without** a heartbeat on this path. The TTL is
-  `lock_heartbeat_ttl_secs(ytdlp_timeout_ms)`
+  (`SET NX` + TTL), renewed while the resolve runs by a
+  `bakawatch_media::ytdlp::HeartbeatGuard` (tick = `heartbeat_interval(ttl)`).
+  The TTL is `lock_heartbeat_ttl_secs(ytdlp_timeout_ms)`
   (`crates/store/src/leases.rs`): `ceil(timeout_ms/2000)+5`, clamped to 10–30 s.
-  A resolve running longer than that leaves the key expired while the work
-  continues; the reclaim pass (see [04](04-reclaim-and-sweep.md)) can then see
-  the member as abandoned.
+  The guard is dropped before the lease is released, so a resolve that outlives
+  the TTL keeps the key alive and the reclaim pass (see
+  [04](04-reclaim-and-sweep.md)) does not see the member as abandoned. A crash
+  stops the renewals, so the key expires and the member is reclaimed as before.
 - `track_pending` adds `room\titem` to `media:ytdlp:pending-resolves` with a
   TTL of twice the lease TTL, using the `TRACK_SCRIPT` Lua (SADD + EXPIRE).
 - The resolver is `run_resolver` → `resolve_with`: builds a `YtDlp` (which opens
