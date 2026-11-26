@@ -25,7 +25,6 @@ fn every_variant_reports_its_wire_type() {
         ServerMessage::room_error_with_reason("resolve_failed", "boom"),
         ServerMessage::preview_result("p1".to_owned(), false, 0, Vec::new()),
         ServerMessage::local_media_read("room-1", "q1", "owner-1", "m1", 0, 99),
-        ServerMessage::local_media_ready_reply("room-1", "m1"),
         ServerMessage::local_media_signal_receive(
             "room-1",
             "u1",
@@ -54,7 +53,6 @@ fn every_variant_reports_its_wire_type() {
         "room:error",
         "playlist:preview:result",
         "local-media:read",
-        "local-media:ready",
         "local-media:webrtc:signal",
     ];
     assert_eq!(messages.len(), expected.len());

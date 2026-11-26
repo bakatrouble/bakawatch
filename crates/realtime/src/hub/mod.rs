@@ -5,7 +5,6 @@
 //! router, and local-file provider state. The WebSocket transport in
 //! `bakawatch-ws` wraps it and adds only per-socket config and the drain flag.
 
-pub mod abr;
 pub mod backend;
 pub mod changes;
 pub mod departure;

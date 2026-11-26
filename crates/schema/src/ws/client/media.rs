@@ -7,7 +7,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::shared::AbrVariant;
 use crate::ws::Envelope;
 
 /// Provider answer to a parked `local-media:read` (L01).
@@ -45,8 +44,6 @@ pub struct LocalMediaChunkMessage {
 /// Provider presence + relay meta publish (L01).
 ///
 /// `ready: false` unmarks the socket and may invalidate the room's viewers.
-/// The same wire name travels S2C as the ABR stored reply (see
-/// `LocalMediaReadyReplyMessage`).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -74,31 +71,6 @@ pub struct LocalMediaReadyMessage {
     /// `false` unmarks the provider; defaults to `true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ready: Option<bool>,
-}
-
-/// ABR rendition-set publish for a parent file (L03).
-///
-/// 1–8 renditions; the sender must own the parent meta. Success fans out
-/// `room:snapshot` and replies S2C `local-media:ready` for the parent.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "local-media:abr:publish"
-pub struct AbrPublishMessage {
-    /// Message name, fixed to `local-media:abr:publish`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// Parent local media id the renditions belong to.
-    pub parent_local_media_id: String,
-    /// Parent duration in seconds.
-    pub duration_sec: f64,
-    /// Rendition objects (`localMediaId`, `height`, …), 1–8 entries.
-    pub variants: Vec<AbrVariant>,
 }
 
 /// Range-route capability rotation (L01).

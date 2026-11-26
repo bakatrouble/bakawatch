@@ -117,7 +117,6 @@ async fn put_local_media(
         size_bytes: None,
         content_type: None,
         ready: false,
-        abr: None,
     };
     store.media.meta_put(&meta).await.expect("meta put");
     store

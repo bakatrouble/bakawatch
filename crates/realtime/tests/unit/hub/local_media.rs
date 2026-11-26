@@ -65,7 +65,6 @@ async fn a_guest_cannot_announce_another_users_media() {
         size_bytes: Some(8),
         content_type: Some("video/webm".to_owned()),
         ready: false,
-        abr: None,
     };
     store.media.meta_put(&owned).await.expect("seed meta");
 

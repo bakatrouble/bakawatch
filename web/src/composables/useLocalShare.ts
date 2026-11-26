@@ -2,10 +2,9 @@
 // browser holds the File in memory (no upload), probes duration with a
 // hidden video element, queues it through the REST add:local route, answers the server's
 // local-media:read range requests with local-media:chunk (binary G03 frame
-// first, JSON base64 fallback), then sends local-media:ready. ABR
-// publishing lives in useLocalAbr (composed here); the FSA handle persist
-// and the reload-restore flow live in localMediaFiles plus the restore
-// section below. The room page owns one instance and passes it to
+// first, JSON base64 fallback), then sends local-media:ready. The FSA handle
+// persist and the reload-restore flow live in localMediaFiles plus the
+// restore section below. The room page owns one instance and passes it to
 // LocalShareButton; every inbound read is routed through the page's
 // RoomSocket subscription here.
 import { onMounted, onUnmounted, ref } from 'vue';
@@ -28,7 +27,6 @@ import {
     requestHandlePermission,
     resolveShareableMimeType,
 } from './localMediaFiles';
-import { useLocalAbr } from './useLocalAbr';
 import { unwrapPayload } from './usePlaylist';
 
 export type { PickedLocalFile };
@@ -87,9 +85,6 @@ export function useLocalShare(
     const restoreCandidates = ref<RestoreCandidate[]>([]);
     const restoreNotice = ref('');
     const regranting = ref(false);
-    // ABR multi-file publish (≤8 variants), composed here so the
-    // share button needs only one controller.
-    const abr = useLocalAbr(socket, getRoomId);
 
     function send(type: string, fields: Record<string, unknown>): boolean {
         return socket.send({ type, roomId: getRoomId(), ...fields });
@@ -243,7 +238,6 @@ export function useLocalShare(
 
     function dispose(): void {
         offRead();
-        abr.dispose();
     }
 
     onUnmounted(dispose);
@@ -335,9 +329,6 @@ export function useLocalShare(
         regranting,
         refreshRestore,
         regrantAccess,
-        abrSharing: abr.abrSharing,
-        abrError: abr.abrError,
-        pickAndShareAbr: abr.pickAndShareAbr,
         dispose,
     };
 }

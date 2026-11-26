@@ -1,8 +1,8 @@
-//! Flat S2C media events: preview/import results, relay reads, ABR replies,
-//! and the forwarded P2P signal.
+//! Flat S2C media events: relay reads and the forwarded P2P signal.
 //!
-//! Preview/import views live in [`crate::shared::playlist::import`] and are re-exported here. The local-media relay reads, ABR
-//! replies, and P2P signal echoes stay here — realtime never builds them.
+//! Preview/import views live in [`crate::shared::playlist::import`]. The
+//! local-media relay reads and P2P signal echoes stay here; realtime never
+//! builds them.
 
 use serde::{Deserialize, Serialize};
 
@@ -62,44 +62,6 @@ impl LocalMediaReadMessage {
             local_media_id: local_media_id.to_owned(),
             start,
             end,
-        }
-    }
-}
-
-/// ABR stored reply for a parent file (L03, S2C side of `local-media:ready`).
-///
-/// Sent to the publishing provider after the record is stored; the room
-/// learns the new renditions through `room:snapshot` instead.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "local-media:ready"
-pub struct LocalMediaReadyReplyMessage {
-    /// Message name, fixed to `local-media:ready`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Room the media belongs to.
-    pub room_id: String,
-    /// Parent local media id the ABR record was stored on.
-    pub local_media_id: String,
-    /// Always `true`: the stored ABR record is ready.
-    pub ready: bool,
-}
-
-impl LocalMediaReadyReplyMessage {
-    /// Wire name of this message.
-    pub const TYPE: &'static str = "local-media:ready";
-
-    /// Build the stored-ABR reply for a parent file.
-    #[must_use]
-    pub fn new(room_id: &str, local_media_id: &str) -> Self {
-        Self {
-            msg_type: Self::TYPE.to_owned(),
-            room_id: room_id.to_owned(),
-            local_media_id: local_media_id.to_owned(),
-            ready: true,
         }
     }
 }

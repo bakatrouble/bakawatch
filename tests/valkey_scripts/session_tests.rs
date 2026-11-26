@@ -196,7 +196,6 @@ async fn valkey_take_room_previews_and_media() {
                 size_bytes: None,
                 content_type: None,
                 ready: true,
-                abr: None,
             })
             .await
             .expect("meta");

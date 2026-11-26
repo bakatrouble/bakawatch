@@ -595,7 +595,6 @@ dependencies = [
  "futures-util",
  "hmac 0.13.0",
  "http",
- "m3u8-rs",
  "oas-forge",
  "reqwest 0.13.5",
  "rune-config",

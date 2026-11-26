@@ -29,9 +29,7 @@ use crate::shared::{RoomDeleteMessage, RoomJoinMessage};
 use crate::ws::LocalMediaSignalMessage;
 use crate::ws::MessageKind;
 use crate::ws::PlaylistPreviewMessage;
-use crate::ws::{
-    AbrPublishMessage, LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage,
-};
+use crate::ws::{LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage};
 
 /// Every client-to-server message, one variant per wire `type`.
 #[derive(Clone, Debug, Deserialize)]
@@ -100,9 +98,6 @@ pub enum ClientMessage {
     /// Provider presence + relay meta publish.
     #[serde(rename = "local-media:ready")]
     LocalMediaReady(LocalMediaReadyMessage),
-    /// ABR rendition-set publish for a parent file.
-    #[serde(rename = "local-media:abr:publish")]
-    LocalMediaAbrPublish(AbrPublishMessage),
     /// Range-route capability rotation.
     #[serde(rename = "viewer:remint")]
     ViewerRemint(ViewerRemintMessage),
@@ -136,7 +131,6 @@ impl ClientMessage {
             Self::ViewerMediaPreferences(_) => "viewer:media:preferences",
             Self::LocalMediaChunk(_) => "local-media:chunk",
             Self::LocalMediaReady(_) => "local-media:ready",
-            Self::LocalMediaAbrPublish(_) => "local-media:abr:publish",
             Self::ViewerRemint(_) => "viewer:remint",
             Self::LocalMediaSignal(_) => "local-media:webrtc:signal",
         }
@@ -168,7 +162,6 @@ impl ClientMessage {
             Self::CursorPoint(msg) => msg.envelope.request_id.as_deref(),
             Self::ViewerMediaPreferences(msg) => msg.envelope.request_id.as_deref(),
             Self::LocalMediaReady(msg) => msg.envelope.request_id.as_deref(),
-            Self::LocalMediaAbrPublish(msg) => msg.envelope.request_id.as_deref(),
             Self::ViewerRemint(msg) => msg.envelope.request_id.as_deref(),
             Self::LocalMediaSignal(msg) => msg.envelope.request_id.as_deref(),
         }
@@ -200,7 +193,6 @@ impl ClientMessage {
             Self::CursorPoint(msg) => msg.envelope.room_slug(),
             Self::ViewerMediaPreferences(msg) => msg.envelope.room_slug(),
             Self::LocalMediaReady(msg) => msg.envelope.room_slug(),
-            Self::LocalMediaAbrPublish(msg) => msg.envelope.room_slug(),
             Self::ViewerRemint(msg) => msg.envelope.room_slug(),
             Self::LocalMediaSignal(msg) => msg.envelope.room_slug(),
         }
@@ -235,7 +227,6 @@ impl ClientMessage {
             Self::CursorPoint(msg) => msg.envelope.source_user(),
             Self::ViewerMediaPreferences(msg) => msg.envelope.source_user(),
             Self::LocalMediaReady(msg) => msg.envelope.source_user(),
-            Self::LocalMediaAbrPublish(msg) => msg.envelope.source_user(),
             Self::ViewerRemint(msg) => msg.envelope.source_user(),
             Self::LocalMediaSignal(msg) => msg.envelope.source_user(),
         }

@@ -45,7 +45,7 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         "room:delete" => Some(OpClass::ManageSecurity),
         // Playback state; playlist state, preview, and import
         // (owner/moderator only); preferences and local-media relay
-        // chunks/ready/abr.
+        // chunks/ready.
         // `playlist:select` stays Mutate-gated (defense in depth: the op
         // itself also rejects with `selection_locked`); `playlist:advance`
         // is reason-gated in the transport instead (see [`authorize_advance`]).
@@ -74,8 +74,7 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         | "seek:preview"
         | "viewer:media:preferences"
         | "local-media:chunk"
-        | "local-media:ready"
-        | "local-media:abr:publish" => Some(OpClass::Mutate),
+        | "local-media:ready" => Some(OpClass::Mutate),
         _ => None,
     }
 }

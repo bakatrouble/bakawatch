@@ -2,13 +2,11 @@
 //! the in-process fan-out channel. Each module stays a single vocabulary.
 
 pub mod fanout;
-pub mod media;
 pub mod playback;
 pub mod playlist;
 pub mod room;
 
 pub use fanout::FanoutEvent;
-pub use media::AbrVariant;
 pub use playback::PlaybackMode;
 pub use playback::command::{
     PlaybackCommand, PlaybackError, PlaybackOp, PlaybackPauseMessage, PlaybackPlayMessage,

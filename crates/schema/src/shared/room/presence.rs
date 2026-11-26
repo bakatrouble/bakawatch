@@ -3,7 +3,7 @@
 //! The three presence-related message types only (`participant:update`,
 //! `seek:preview`, `viewer:media:preferences`). The local-media provider
 //! messages (`local-media:chunk`, `local-media:ready`,
-//! `local-media:abr:publish`, `viewer:remint`) live in `bakawatch-ws` —
+//! `viewer:remint`) live in `bakawatch-ws` —
 //! realtime never decodes them.
 
 use serde::{Deserialize, Serialize};

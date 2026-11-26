@@ -266,7 +266,6 @@ async fn seed_local_media(store: &Store) -> String {
             size_bytes: Some(4096),
             content_type: Some("video/mp4".to_owned()),
             ready: true,
-            abr: None,
         })
         .await
         .unwrap();

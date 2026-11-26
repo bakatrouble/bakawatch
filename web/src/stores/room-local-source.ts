@@ -18,14 +18,10 @@ export function parseViewerCapability(frame: WireMessage): ViewerCapability | nu
 // Local-file source: append the viewer capability to the stored range-route
 // path. Without a token the player gets '' (never a guess); non-local URLs
 // pass through untouched.
-// HLS sources: a manifest URL (.m3u8, any query or fragment), or the local ABR
-// master path /api/media/local/{id}/hls (the server's playableUrl after an ABR
-// publish, which has no extension). Used by every page that picks the HLS
-// engine, so the three call sites agree.
-const LOCAL_HLS_PATH = /^\/api\/media\/local\/[^/?#]+\/hls(?:[?#]|$)/;
-
+// HLS sources: a manifest URL (.m3u8, any query or fragment). Used by every
+// page that picks the HLS engine, so the three call sites agree.
 export function isHlsSource(src: string): boolean {
-    return /\.m3u8(?:[?#]|$)/i.test(src) || LOCAL_HLS_PATH.test(src);
+    return /\.m3u8(?:[?#]|$)/i.test(src);
 }
 
 export function buildLocalSource(path: string, capability: ViewerCapability | null): string | null {

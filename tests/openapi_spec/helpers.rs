@@ -133,8 +133,6 @@ pub(crate) const EXPECTED_PATHS: &[&str] = &[
     "/api/media/proxy/{token}",
     "/api/media/local",
     "/api/media/local/{id}",
-    "/api/media/local/{id}/hls",
-    "/api/media/local/{id}/hls/{variantId}",
     "/api/thumbnails/{key}",
     "/api/auth/policy",
     "/api/me",
@@ -165,7 +163,7 @@ pub(crate) const EXPECTED_PATHS: &[&str] = &[
 
 /// Every named request/response type in the spec.
 ///
-/// Gone vs the utoipa document: `CallbackQuery`, `HlsQuery`, `ListQuery`
+/// Gone vs the utoipa document: `CallbackQuery`, `ListQuery`
 /// and `LocalQuery` are query-only structs now expanded inline on their
 /// operations (no separate components), and `OwnerKind` lives in WS-owned
 /// `realtime::state` without an HTTP annotation, so its values are written

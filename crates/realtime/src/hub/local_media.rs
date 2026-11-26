@@ -111,7 +111,6 @@ pub async fn mark_ready(
         size_bytes: meta.size_bytes,
         content_type: meta.content_type,
         ready: true,
-        abr: None,
     };
     let store = hub.store();
     // A socket may only provide media its own user owns: an existing record

@@ -7,7 +7,6 @@ useLocalShare controller prop.
     import {
         CheckIcon,
         CopyIcon,
-        EllipsisIcon,
         FileUpIcon,
         FilmIcon,
         LoaderCircleIcon,
@@ -15,7 +14,6 @@ useLocalShare controller prop.
         PlusIcon,
     } from '@lucide/vue';
     import UButton from '@nuxt/ui/components/Button.vue';
-    import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue';
     import UInput from '@nuxt/ui/components/Input.vue';
     import { computed, ref } from 'vue';
     import { thumbnailForItem, usePlaylistDrag } from '../../composables/playlistDrag';
@@ -49,19 +47,9 @@ useLocalShare controller prop.
     const addError = computed(() => props.controller.addError.value);
     const shareBusy = computed(() => props.share?.sharing.value ?? false);
     const shareError = computed(() => props.share?.shareError.value ?? '');
-    const abrBusy = computed(() => props.share?.abrSharing.value ?? false);
-    const abrError = computed(() => props.share?.abrError.value ?? '');
     const restoreList = computed(() => props.share?.restoreCandidates.value ?? []);
     const restoreMessage = computed(() => props.share?.restoreNotice.value ?? '');
     const regrantBusy = computed(() => props.share?.regranting.value ?? false);
-
-    const shareMenuItems = computed(() => [
-        {
-            label: abrBusy.value ? 'Sharing ABR…' : 'Share ABR set (up to 8 files)',
-            disabled: abrBusy.value,
-            onSelect: onShareAbr,
-        },
-    ]);
 
     async function onAdd(): Promise<void> {
         // Playlist links open the import dialog; single links keep the direct add path.
@@ -76,10 +64,6 @@ useLocalShare controller prop.
 
     function onShare(): void {
         void props.share?.pickAndShare();
-    }
-
-    function onShareAbr(): void {
-        void props.share?.pickAndShareAbr();
     }
 
     function onRegrant(): void {
@@ -150,7 +134,7 @@ useLocalShare controller prop.
                 <fieldset class="playlist-share-field">
                     <legend class="sr-only">Share local media</legend>
                     <u-button
-                        class="min-w-0 flex-1 rounded-r-none"
+                        class="min-w-0 flex-1"
                         type="button"
                         color="neutral"
                         variant="subtle"
@@ -161,25 +145,6 @@ useLocalShare controller prop.
                         <file-up-icon class="size-4" aria-hidden="true" />
                         {{ shareBusy ? 'Sharing…' : 'Share Local File' }}
                     </u-button>
-                    <u-dropdown-menu
-                        :items="shareMenuItems"
-                        :content="{ align: 'end' }"
-                        :disabled="!props.share || abrBusy"
-                    >
-                        <u-button
-                            class="-ml-px rounded-l-none"
-                            type="button"
-                            color="neutral"
-                            variant="subtle"
-                            square
-                            size="sm"
-                            aria-label="More share options"
-                            title="More share options"
-                            :disabled="!props.share || abrBusy"
-                        >
-                            <ellipsis-icon class="size-4" aria-hidden="true" />
-                        </u-button>
-                    </u-dropdown-menu>
                 </fieldset>
             </div>
         </form>
@@ -187,7 +152,6 @@ useLocalShare controller prop.
         <p v-if="shareError !== ''" class="text-xs text-destructive" role="alert">
             {{ shareError }}
         </p>
-        <p v-if="abrError !== ''" class="text-xs text-destructive" role="alert">{{ abrError }}</p>
         <div v-if="props.canMutate && props.share" class="flex flex-col gap-1">
             <div v-if="restoreList.length > 0" class="flex flex-col gap-1">
                 <p class="text-xs text-amber-300" role="status">{{ restoreMessage }}</p>

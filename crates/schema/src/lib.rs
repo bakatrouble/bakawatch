@@ -3,8 +3,8 @@
 //! * [`ws`]: the WebSocket protocol: client envelopes and commands, and the
 //!   server envelope.
 //! * [`shared`]: payloads both the WebSocket and HTTP layers use (snapshots,
-//!   notices, playlist and playback messages, the ABR rendition, the playback
-//!   mode, and the in-process fan-out channel).
+//!   notices, playlist and playback messages, the playback mode, and the
+//!   in-process fan-out channel).
 //! * [`room`]: the room record and its value types (roles, playlist, playback,
 //!   participants, presence, the action log, the join-password record).
 //! * [`http`]: the HTTP request and response DTOs.

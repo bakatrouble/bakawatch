@@ -57,7 +57,6 @@ const KNOWN_SERVER_TYPES: readonly ServerMessageType[] = [
     'room:error',
     'playlist:preview:result',
     'local-media:read',
-    'local-media:ready',
     'local-media:webrtc:signal',
 ];
 

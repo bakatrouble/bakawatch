@@ -24,11 +24,10 @@
 //!   (`HEAD`); the media crate never imports the API layer.
 //! * Telemetry redaction is the shared [`bakawatch_telemetry::redact`] copy
 //!   for span fields.
-//! * [`local::relay`] / [`local::hls`]: the S2C `local-media:read` /
-//!   `local-media:ready` JSON is built directly (shapes pinned by unit
-//!   tests), and the C2S parse functions take plain media-owned view structs
-//!   ([`local::relay::ChunkMessage`], [`local::hls::AbrPublishFields`])
-//!   the WS transport adapts its schema structs into.
+//! * [`local::relay`]: the S2C `local-media:read` JSON is built directly
+//!   (shapes pinned by unit tests), and the C2S parse functions take plain
+//!   media-owned view structs ([`local::relay::ChunkMessage`]) the WS
+//!   transport adapts its schema structs into.
 //!   [`local::relay::SocketId`] mirrors the WS `SocketId` (`u64`).
 //!
 //! I/O lives here: Valkey commands, reqwest fetches, yt-dlp extracts, and

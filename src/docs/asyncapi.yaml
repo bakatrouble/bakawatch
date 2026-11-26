@@ -24,8 +24,6 @@ channels:
         $ref: "#/components/messages/LocalMediaChunk"
       LocalMediaReady:
         $ref: "#/components/messages/LocalMediaReady"
-      AbrPublish:
-        $ref: "#/components/messages/AbrPublish"
       ViewerRemint:
         $ref: "#/components/messages/ViewerRemint"
       PlaylistPreview:
@@ -86,8 +84,6 @@ channels:
         $ref: "#/components/messages/SponsorBlockCancel"
       SponsorBlockUndo:
         $ref: "#/components/messages/SponsorBlockUndo"
-      LocalMediaReadyReply:
-        $ref: "#/components/messages/LocalMediaReadyReply"
 operations:
   local_media_read_event:
     action: receive
@@ -158,16 +154,6 @@ operations:
     - $ref: "#/channels/api_ws/messages/LocalMediaReady"
     summary: Announce a local file is ready.
     description: Carries name, size, and content type so others can queue it.
-    tags:
-    - name: local-media
-  handle_abr_publish:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/AbrPublish"
-    summary: Publish local ABR renditions.
-    description: One entry per variant with size and optional display name.
     tags:
     - name: local-media
   handle_viewer_remint:
@@ -489,25 +475,8 @@ operations:
       undo nothing changes.
     tags:
     - name: playback
-  local_media_ready_reply:
-    action: receive
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaReadyReply"
-    summary: Confirm the stored ABR record.
-    description: |-
-      Sent after `local-media:abr:publish` with the room and the parent media
-      id. The provider's own `local-media:ready` announcement is never
-      answered.
-    tags:
-    - name: local-media
 components:
   messages:
-    AbrPublish:
-      name: local-media:abr:publish
-      payload:
-        $ref: "#/components/schemas/AbrPublishMessage"
     AdmissionChanged:
       name: room:admission:changed
       payload:
@@ -528,10 +497,6 @@ components:
       name: local-media:ready
       payload:
         $ref: "#/components/schemas/LocalMediaReadyMessage"
-    LocalMediaReadyReply:
-      name: local-media:ready
-      payload:
-        $ref: "#/components/schemas/LocalMediaReadyReplyMessage"
     LocalMediaSignal:
       name: local-media:webrtc:signal
       payload:
@@ -657,74 +622,6 @@ components:
       payload:
         $ref: "#/components/schemas/ViewerRemintMessage"
   schemas:
-    AbrPublishMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `local-media:abr:publish`.
-          const: local-media:abr:publish
-        parentLocalMediaId:
-          type: string
-          description: Parent local media id the renditions belong to.
-        durationSec:
-          type: number
-          format: double
-          description: Parent duration in seconds.
-        variants:
-          type: array
-          items:
-            $ref: "#/components/schemas/AbrVariant"
-          description: Rendition objects (`localMediaId`, `height`, …), 1–8 entries.
-      required:
-      - parentLocalMediaId
-      - durationSec
-      - variants
-      allOf:
-      - $ref: "#/components/schemas/Envelope"
-      description: |-
-        ABR rendition-set publish for a parent file (L03).
-
-        1–8 renditions; the sender must own the parent meta. Success fans out `room:snapshot` and replies S2C `local-media:ready` for the parent.
-    AbrVariant:
-      type: object
-      properties:
-        localMediaId:
-          type: string
-          description: Rendition file's own `media:local:{id}`.
-        height:
-          type: integer
-          format: int64
-          minimum: 0
-          maximum: 4294967295
-          description: Height in px (width estimated 16:9, see module docs).
-        bandwidth:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Bits per second (1..=[`MAX_BANDWIDTH_BPS`]).
-        label:
-          type: string
-          description: Display label (≤64 chars).
-        mimeType:
-          type:
-          - string
-          - "null"
-        sizeBytes:
-          type:
-          - integer
-          - "null"
-          format: int64
-          minimum: 0
-          description: Rendition size in bytes (1..=[`MAX_VARIANT_BYTES`]).
-        name:
-          type: string
-          description: Display name.
-      required:
-      - localMediaId
-      - height
-      - bandwidth
-      description: One ABR rendition, as published by the provider browser.
     ActionLogSnapshotEntry:
       type: object
       properties:
@@ -989,32 +886,7 @@ components:
       description: |-
         Provider presence + relay meta publish (L01).
 
-        `ready: false` unmarks the socket and may invalidate the room's viewers. The same wire name travels S2C as the ABR stored reply (see `LocalMediaReadyReplyMessage`).
-    LocalMediaReadyReplyMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `local-media:ready`.
-          const: local-media:ready
-        roomId:
-          type: string
-          description: Room the media belongs to.
-        localMediaId:
-          type: string
-          description: Parent local media id the ABR record was stored on.
-        ready:
-          type: boolean
-          description: "Always `true`: the stored ABR record is ready."
-      required:
-      - type
-      - roomId
-      - localMediaId
-      - ready
-      description: |-
-        ABR stored reply for a parent file (L03, S2C side of `local-media:ready`).
-
-        Sent to the publishing provider after the record is stored; the room learns the new renditions through `room:snapshot` instead.
+        `ready: false` unmarks the socket and may invalidate the room's viewers.
     LocalMediaSignalMessage:
       type: object
       properties:

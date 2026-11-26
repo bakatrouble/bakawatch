@@ -19,7 +19,6 @@ pub use account::{MeResponse, MeUser};
 pub use account::{ProviderSelect, UnlinkResponse};
 pub use admin::{AdminRoomRow, AdminRoomsResponse};
 pub use admin::{AdminUserRow, ListQuery, PatchUser};
-pub use media::HlsQuery;
 pub use media::LocalQuery;
 pub use media::{CheckFailure, CheckSuccess, MediaCheckBody};
 pub use rooms::RoomSettingsPatch;

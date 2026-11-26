@@ -198,7 +198,6 @@ fn every_mutating_table_type_is_classified() {
         "viewer:media:preferences",
         "local-media:chunk",
         "local-media:ready",
-        "local-media:abr:publish",
     ];
     for msg in mutate {
         assert_eq!(op_class_for(msg), Some(OpClass::Mutate), "{msg}");

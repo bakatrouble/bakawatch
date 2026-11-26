@@ -201,11 +201,6 @@ pub fn add_local(
 /// on the client-built query, never in stored state). Returns whether an item
 /// flipped (no item, or none still resolving, means no revision bump and no
 /// log entry).
-///
-/// Follow-up: when an ABR set is published for this media, prefer the HLS
-/// path (`/api/media/local/{id}/hls`). The ABR record lives on the meta
-/// store, which this pure state helper cannot see; the publish handler
-/// would need to restamp the item (or this helper take a flag).
 pub fn apply_local_ready(
     state: &mut RoomState,
     local_media_id: &str,

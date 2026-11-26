@@ -42,9 +42,7 @@ use bakawatch_schema::ws::ClientMessage;
 use cursor_point::handle_cursor_point;
 use join::{handle_join, handle_room_delete};
 pub(crate) use local_media::handle_binary_chunk;
-use local_media::{
-    handle_abr_publish, handle_local_chunk, handle_local_ready, handle_viewer_remint,
-};
+use local_media::{handle_local_chunk, handle_local_ready, handle_viewer_remint};
 use playback::handle_playback;
 use playlist::{handle_playlist, handle_playlist_preview};
 use presence_media::{handle_participant_update, handle_seek_preview, handle_viewer_preferences};
@@ -270,10 +268,8 @@ async fn dispatch_direct(
     // owners.
     // L01 local-file relay: `local-media:chunk` completes a parked provider
     // read, `local-media:ready` publishes relay meta + provider presence,
-    // `viewer:remint` rotates the range-route capability. L03 adds
-    // `local-media:abr:publish` (ABR record + snapshot fan-out + ready
-    // reply). None has a router handler; all are mutation-gated here like
-    // the router would.
+    // `viewer:remint` rotates the range-route capability. None has a router
+    // handler; all are mutation-gated here like the router would.
     match msg {
         ClientMessage::RoomDelete(inner) => {
             Some(handle_room_delete(state, out_tx, sock, inner).await)
@@ -283,9 +279,6 @@ async fn dispatch_direct(
         }
         ClientMessage::LocalMediaReady(inner) => {
             Some(handle_local_ready(state, out_tx, sock, inner).await)
-        }
-        ClientMessage::LocalMediaAbrPublish(inner) => {
-            Some(handle_abr_publish(state, out_tx, sock, inner).await)
         }
         ClientMessage::ViewerRemint(inner) => {
             Some(handle_viewer_remint(state, out_tx, sock, inner).await)

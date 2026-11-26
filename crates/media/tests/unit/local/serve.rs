@@ -35,7 +35,6 @@ async fn seed(store: &Store, id: &str, room: &str) {
         size_bytes: Some(CONTENT.len() as u64),
         content_type: Some("video/webm".to_owned()),
         ready: true,
-        abr: None,
     };
     store.media.meta_put(&meta).await.unwrap();
     store.media.block_put(id, 0, CONTENT).await.unwrap();

@@ -4,21 +4,10 @@
 //! [`MediaCacheRepo`](crate::repos::MediaCacheRepo); the media crate builds its
 //! policy on these.
 
-use bakawatch_schema::shared::AbrVariant;
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
 use crate::valkey::StoreError;
-
-/// ABR record stored on the parent meta (`abr` field): `status` is always
-/// `"ready"`; `duration_sec` drives the 6 s segmentation.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AbrInfo {
-    pub status: String,
-    pub duration_sec: f64,
-    pub variants: Vec<AbrVariant>,
-}
 
 /// Local media meta (`media:local:{id}`, no TTL, removed with its room).
 /// Mirrors the `local_file` playlist item fields the range route needs.
@@ -43,10 +32,6 @@ pub struct LocalMediaMeta {
     /// Provider marked the item ready via `local-media:ready`.
     #[serde(default)]
     pub ready: bool,
-    /// ABR record from `local-media:abr:publish`, if the provider published
-    /// renditions (L03; absent until the first publish).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub abr: Option<AbrInfo>,
 }
 
 /// Stored capability: the token hash plus the viewer identity and bound IP.

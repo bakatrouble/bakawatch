@@ -92,15 +92,6 @@ fn emitted_events_match_the_ws_wire_shapes() {
             "end": 4,
         })
     );
-    assert_eq!(
-        bakawatch_media::local::hls::abr_ready_event("r", "m"),
-        serde_json::json!({
-            "type": "local-media:ready",
-            "roomId": "r",
-            "localMediaId": "m",
-            "ready": true,
-        })
-    );
 }
 
 #[test]

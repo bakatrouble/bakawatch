@@ -1,9 +1,9 @@
 // Shared local-media file helpers (task S06): the in-memory
 // provider registry, the shareable-mime gate, the metadata probe (duration
-// + height), ABR bitrate/label math, the FSA picker (single + multi) with
-// an <input> fallback, the best-effort FSA handle persist to IndexedDB,
-// and the permission helpers for the reload-restore flow. No socket code:
-// useLocalShare and useLocalAbr build their sends on top of this module.
+// + height), the FSA picker (single + multi) with an <input> fallback, the
+// best-effort FSA handle persist to IndexedDB, and the permission helpers
+// for the reload-restore flow. No socket code: useLocalShare builds its
+// sends on top of this module.
 export interface FsFileHandle {
     getFile: () => Promise<File>;
     queryPermission?: (opts?: { mode?: string }) => Promise<PermissionState>;
@@ -229,21 +229,6 @@ export function probeLocalMedia(file: File): Promise<ProbedMedia> {
 // Duration probe kept for the single-file share path.
 export async function probeLocalDurationSeconds(file: File): Promise<number | null> {
     return (await probeLocalMedia(file)).durationSeconds;
-}
-
-// Average-bits-per-second estimate for an ABR variant (the server slices
-// 6 s segments by sizeBytes/durationSec, so this is the matching ladder
-// value). Always a positive integer within the server's 1..200M bound.
-export function estimateBandwidth(sizeBytes: number, durationSeconds: number): number {
-    if (!Number.isFinite(durationSeconds) || durationSeconds <= 0 || sizeBytes <= 0) {
-        return 1;
-    }
-    const bps = Math.floor((sizeBytes * 8) / durationSeconds);
-    return Math.min(200_000_000, Math.max(1, bps));
-}
-
-export function labelForHeight(height: number): string {
-    return `${Math.round(height)}p`;
 }
 
 export interface PickedLocalFile {

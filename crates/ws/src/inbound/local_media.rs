@@ -1,12 +1,11 @@
 //! Local-file media handlers: decode, gate, then hand the work to
-//! `bakawatch_realtime::hub::{local_media, abr}` and send what comes back.
+//! `bakawatch_realtime::hub::local_media` and send what comes back.
 
 use tokio::sync::mpsc;
 
 use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
-use bakawatch_realtime::hub::abr;
 use bakawatch_realtime::hub::local_media::{self, ReadyMeta};
 use bakawatch_realtime::room::gate::{self, UNAUTHORIZED_CODE};
 
@@ -96,41 +95,6 @@ pub(crate) async fn handle_local_ready(
     };
     let events =
         local_media::mark_ready(state.hub(), &room, &owner, sock.id, &media_id, meta).await;
-    send_values(out_tx, &events).await
-}
-
-// Run a C2S `local-media:abr:publish` (L03): validate 1..=8 renditions and
-// the sender's ownership, store the ABR record, and reply with
-// `local-media:ready` for the parent.
-//
-/// @channel /api/ws
-/// Publish local ABR renditions.
-/// One entry per variant with size and optional display name.
-/// @tag local-media
-/// @send AbrPublish: $AbrPublishMessage
-/// @openapi message AbrPublish
-/// name: local-media:abr:publish
-pub(crate) async fn handle_abr_publish(
-    state: &WsState,
-    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
-    sock: &mut SocketState,
-    msg: &bakawatch_schema::ws::AbrPublishMessage,
-) -> bool {
-    if !gate::authorize(sock.session_kind, sock.role, "local-media:abr:publish") {
-        return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
-    }
-    let Some((room, owner)) = room_and_owner(sock, msg.envelope.room_slug()) else {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
-    };
-    let events = abr::publish(
-        state.hub(),
-        &room,
-        &owner,
-        &msg.parent_local_media_id,
-        msg.duration_sec,
-        &msg.variants,
-    )
-    .await;
     send_values(out_tx, &events).await
 }
 

@@ -13,8 +13,8 @@ use axum::http::StatusCode;
 use crate::config::{ApiArgs, ApiConfig};
 use crate::routes::http_problem::problem_for_status;
 use crate::routes::{
-    account_routes, admin, admin_rooms, auth, health, local, local_hls, local_range, me,
-    media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
+    account_routes, admin, admin_rooms, auth, health, local, local_range, me, media_check,
+    my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
 };
 use crate::session::session_layer;
 use bakawatch_auth::config::AuthArgs;
@@ -113,8 +113,7 @@ pub fn build_api_router(
         api = api.merge(check);
     }
     if let Some(local_range) = local_range::live_range_service(hub, client_ip.clone()) {
-        api = api.merge(local_range::router(local_range.clone()));
-        api = api.merge(local_hls::router(local_range));
+        api = api.merge(local_range::router(local_range));
     }
     api = api.merge(auth_group(
         &config.api,

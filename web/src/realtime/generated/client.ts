@@ -71,7 +71,7 @@ export type LocalMediaChunkMessage = { readonly type: "local-media:chunk" } & {
   error?: (string | null);
 };
 
-export type ClientLocalMediaReadyMessage = { readonly type: "local-media:ready" } & ({
+export type LocalMediaReadyMessage = { readonly type: "local-media:ready" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
   /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
@@ -91,38 +91,6 @@ export type ClientLocalMediaReadyMessage = { readonly type: "local-media:ready" 
   contentType?: (string | null);
   /** `false` unmarks the provider; defaults to `true`. */
   ready?: (boolean | null);
-});
-
-export type LocalMediaAbrPublishMessage = { readonly type: "local-media:abr:publish" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `local-media:abr:publish`. */
-  type?: "local-media:abr:publish";
-  /** Parent local media id the renditions belong to. */
-  parentLocalMediaId: string;
-  /** Parent duration in seconds. */
-  durationSec: number;
-  /** Rendition objects (`localMediaId`, `height`, …), 1–8 entries. */
-  variants: ({
-    /** Rendition file's own `media:local:{id}`. */
-    localMediaId: string;
-    /** Height in px (width estimated 16:9, see module docs). */
-    height: number;
-    /** Bits per second (1..=[`MAX_BANDWIDTH_BPS`]). */
-    bandwidth: number;
-    /** Display label (≤64 chars). */
-    label?: string;
-    mimeType?: (string | null);
-    /** Rendition size in bytes (1..=[`MAX_VARIANT_BYTES`]). */
-    sizeBytes?: (number | null);
-    /** Display name. */
-    name?: string;
-  })[];
 });
 
 export type ViewerRemintMessage = { readonly type: "viewer:remint" } & ({
@@ -1027,21 +995,10 @@ export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:re
   })[];
 };
 
-export type ServerLocalMediaReadyMessage = { readonly type: "local-media:ready" } & {
-  /** Message name, fixed to `local-media:ready`. */
-  type: "local-media:ready";
-  /** Room the media belongs to. */
-  roomId: string;
-  /** Parent local media id the ABR record was stored on. */
-  localMediaId: string;
-  /** Always `true`: the stored ABR record is ready. */
-  ready: boolean;
-};
-
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = CursorPointMessage | RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
+export type ClientMessage = CursorPointMessage | RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | LocalMediaReadyMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
-export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
+export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage;
 export type ServerMessageType = ServerMessage["type"];
 export type ServerMessageOf<T extends ServerMessageType> = Extract<ServerMessage, { type: T }>;
 

@@ -20,19 +20,12 @@
 //! flips to `ready` there.
 
 pub mod blocks;
-pub mod hls;
 pub mod range;
 pub mod relay;
 pub mod serve;
 pub mod viewer;
 
 pub use blocks::{BLOCK_BYTES, blocks_for_range};
-pub use hls::{
-    ABR_PUBLISH_MESSAGE_TYPE, ABR_READY_MESSAGE_TYPE, AbrPublish, AbrPublishError,
-    AbrPublishFields, HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS, MAX_VARIANTS, MIN_VARIANTS, SEGMENT_SECS,
-    abr_ready_event, apply_abr_to_meta, master_playlist_text, parse_abr_publish, plan_segments,
-    variant_playlist_text,
-};
 pub use range::{
     MAX_AGE_SECS, MAX_SINGLE_READ_BYTES, ParsedRange, RangeError, content_range_value,
     parse_range_header,

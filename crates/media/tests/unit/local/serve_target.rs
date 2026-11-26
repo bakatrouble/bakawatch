@@ -39,7 +39,6 @@ async fn provider_read_is_addressed_to_the_owner_only() {
         size_bytes: Some(8),
         content_type: Some("video/webm".to_owned()),
         ready: true,
-        abr: None,
     };
     store.media.meta_put(&meta).await.unwrap();
     let vt = issue_viewer_capability(&store, &room, VIEWER)

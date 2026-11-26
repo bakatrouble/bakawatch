@@ -191,9 +191,9 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
         "participant:update",
         "seek:preview",
         "viewer:media:preferences",
+        "cursor:point",
         "local-media:chunk",
         "local-media:ready",
-        "local-media:abr:publish",
         "viewer:remint",
         "local-media:webrtc:signal",
     ];
@@ -201,11 +201,7 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
     for msg_type in variants {
         match msg_type {
             // Intercepted by the transport before routing.
-            "room:delete"
-            | "local-media:chunk"
-            | "local-media:ready"
-            | "local-media:abr:publish"
-            | "viewer:remint" => {
+            "room:delete" | "local-media:chunk" | "local-media:ready" | "viewer:remint" => {
                 assert_eq!(HandlerId::for_message_type(msg_type), None, "{msg_type}");
             }
             _ => {

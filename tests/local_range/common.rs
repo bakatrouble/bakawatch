@@ -52,7 +52,6 @@ pub(crate) async fn seed_ready(store: &Store, providers: &ProviderTable, socket:
             size_bytes: Some(SIZE as u64),
             content_type: Some("video/mp4".to_owned()),
             ready: true,
-            abr: None,
         })
         .await
         .unwrap();

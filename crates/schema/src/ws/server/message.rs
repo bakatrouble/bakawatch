@@ -24,9 +24,7 @@ use crate::shared::{
 use crate::shared::{PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage};
 use crate::shared::{PreviewEntryView, PreviewResultMessage};
 use crate::ws::SignalBody;
-use crate::ws::{
-    LocalMediaReadMessage, LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage,
-};
+use crate::ws::{LocalMediaReadMessage, LocalMediaSignalReceiveMessage};
 
 /// Every server-to-client message, one variant per wire `type`.
 ///
@@ -72,9 +70,6 @@ pub enum ServerMessage {
     /// Ask the provider for `[start, end]` of a local file.
     #[serde(rename = "local-media:read")]
     LocalMediaRead(LocalMediaReadMessage),
-    /// ABR stored reply for a parent file.
-    #[serde(rename = "local-media:ready")]
-    LocalMediaReadyReply(LocalMediaReadyReplyMessage),
     /// Forwarded P2P signal from the peer.
     #[serde(rename = "local-media:webrtc:signal")]
     LocalMediaSignalReceive(LocalMediaSignalReceiveMessage),
@@ -204,22 +199,6 @@ impl ServerMessage {
         ))
     }
 
-    // Stored-ABR reply for a parent file.
-    //
-    /// @channel /api/ws
-    /// Confirm the stored ABR record.
-    /// Sent after `local-media:abr:publish` with the room and the parent media
-    /// id. The provider's own `local-media:ready` announcement is never
-    /// answered.
-    /// @tag local-media
-    /// @receive LocalMediaReadyReply: $LocalMediaReadyReplyMessage
-    /// @openapi message LocalMediaReadyReply
-    /// name: local-media:ready
-    #[must_use]
-    pub fn local_media_ready_reply(room_id: &str, local_media_id: &str) -> Self {
-        Self::LocalMediaReadyReply(LocalMediaReadyReplyMessage::new(room_id, local_media_id))
-    }
-
     /// Forwarded P2P signal from `from_user_id`.
     #[must_use]
     pub fn local_media_signal_receive(
@@ -252,7 +231,6 @@ impl ServerMessage {
             Self::RoomError(_) => RoomErrorMessage::TYPE,
             Self::PreviewResult(_) => PreviewResultMessage::TYPE,
             Self::LocalMediaRead(_) => LocalMediaReadMessage::TYPE,
-            Self::LocalMediaReadyReply(_) => LocalMediaReadyReplyMessage::TYPE,
             Self::LocalMediaSignalReceive(_) => LocalMediaSignalReceiveMessage::TYPE,
         }
     }
@@ -273,7 +251,6 @@ impl ServerMessage {
             Self::SessionCapabilities(msg) => Some(msg.room_id.as_str()),
             Self::PresenceBatch(msg) => Some(msg.room_id.as_str()),
             Self::LocalMediaRead(msg) => Some(msg.room_id.as_str()),
-            Self::LocalMediaReadyReply(msg) => Some(msg.room_id.as_str()),
             Self::LocalMediaSignalReceive(msg) => Some(msg.room_id.as_str()),
             Self::RoomJoinRejected(_)
             | Self::SessionClock(_)
