@@ -5,7 +5,20 @@
 # Extra arguments go to `playwright test` (for example `--grep landing`).
 # E2E_NETWORK=1 adds the @network specs (they need real internet).
 # Ports are overridable; the defaults differ from the dev defaults.
+# The run is isolated in a loopback-only network namespace (see E2E_NETNS below).
 set -euo pipefail
+
+# Run the suite in a private network namespace that holds only loopback. The
+# browser reacts to host network changes (interfaces added or removed by
+# containers, DHCP renewals) with net::ERR_NETWORK_CHANGED, which stops page
+# loads in flight and stalls whichever test is running. Loopback traffic does
+# not change with them. E2E_NETNS=0 turns this off (or where unshare cannot
+# create a user namespace).
+if [ "${E2E_NETNS:-1}" != "0" ] && [ -z "${E2E_IN_NETNS:-}" ] \
+    && command -v unshare >/dev/null 2>&1 && unshare -rn true 2>/dev/null; then
+    export E2E_IN_NETNS=1
+    exec unshare -rn sh -c 'ip link set lo up || exit 1; exec "$0" "$@"' "$0" "$@"
+fi
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 APP_PORT="${E2E_APP_PORT:-4310}"

@@ -251,7 +251,13 @@ env E2E_NETWORK=1 scripts/web-e2e.sh     # adds the @network specs (real interne
 ```
 
 No test uses the internet by default: media comes from the fixture host on
-`127.0.0.1`. Ports are overridable when the defaults are taken:
+`127.0.0.1`.
+
+The run starts in a private network namespace that holds only loopback
+(`unshare -rn`), so host network changes (containers starting and stopping,
+DHCP renewals) cannot reach the browser as `net::ERR_NETWORK_CHANGED`. Set
+`E2E_NETNS=0` to run in the host namespace; the script does that by itself
+when `unshare` cannot create a user namespace. Ports are overridable when the defaults are taken:
 `env E2E_APP_PORT=4320 E2E_VITE_PORT=5320 E2E_FIXTURE_PORT=4420 KEVY_TEST_PORT=6420 scripts/web-e2e.sh`.
 
 The suite needs `@playwright/test` (a dev dependency, pinned to the version
