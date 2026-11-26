@@ -157,7 +157,7 @@ secrets leave the browser.
 | `logRoomJoin(outcome, reasonCode?, roomId?)` | `room.join` | `join.outcome` (`RoomJoinOutcome = 'accepted' \| 'password_required' \| 'invalid_password' \| 'rejected'`), `join.reason-code?`, `room.id?` | info |
 | `logSnapshotReceived(participantCount?, playlistLength?, roomId?)` | `room.snapshot-received` | `participant.count?`, `playlist.length?`, `room.id?` | info |
 | `logPlayerTransition(transition, currentTimeSec, mediaErrorCode?, roomId?)` | `player.transition` | `player.transition` (`PlayerTransition = 'play' \| 'pause' \| 'loading-start' \| 'loading-end' \| 'error'`), `player.time-sec`, `media.error-code?`, `room.id?` | error for `'error'`, else info |
-| `logBufferEvent(itemId, roomId?)` | `player.buffer` | `playlist.item-id?` (raw — see note), `room.id?` | info |
+| `logBufferEvent(itemId, roomId?)` | `player.buffer` | `item.id-hash?`, `room.id?` | info |
 | `logDriftCorrection(action, driftSec, roomId?)` | `sync.drift-correction` | `sync.action`, `drift.ms-bucket`, `drift.ms` (50 ms-rounded), `room.id?` | debug |
 | `logRemoteSeekApplied(targetSec, driftSec, roomId?)` | `sync.remote-seek-applied` | `seek.target-sec`, `drift.ms-bucket`, `room.id?` | debug |
 | `logSyncSkipped(reason, roomId?)` | `sync.skipped` | `sync.skip-reason`, `room.id?` | debug |
@@ -170,8 +170,8 @@ secrets leave the browser.
 
 Notes:
 
-- `logBufferEvent` puts `itemId` in `playlist.item-id` **raw** (the hash is not
-  applied there), unlike `logPreferenceSend`. Documented as-is.
+- `logBufferEvent` puts `itemId` in `item.id-hash` as an FNV-1a hash (same as
+  `logPreferenceSend`). The raw item id is never sent (SYNC-290, finding 7).
 - `logSyncDecision(decision: SyncDecisionLike, roomId?)`
   (`{actions: {kind, targetSec?}[], driftSec: number | null}`): no actions →
   `logSyncSkipped(driftSec === null ? 'no-drift' : 'in-sync')`; otherwise one log
