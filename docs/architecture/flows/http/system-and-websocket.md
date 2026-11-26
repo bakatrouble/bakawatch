@@ -85,7 +85,7 @@ The room WebSocket upgrade. The message protocol is documented in `src/docs/asyn
 - **Auth**: none at upgrade time. The route runs the session layer, so a `bakawatch_session`
   cookie is read when present and resolved to an account on every `room:join`
   (`SessionAccounts`); without a session the socket may still join as an anonymous identity,
-  and `AUTH__ALLOW_ANONYMOUS` decides whether anonymous sockets may create rooms.
+  and `AUTH__ALLOW_ANONYMOUS` decides whether anonymous callers may create rooms (`POST /api/rooms`; a join never creates).
 - **Rate limits**: no HTTP layer. Per-message quotas apply inside the socket, keyed
   `(room, user)` (`crates/ratelimit/src/room.rs`): `playback:play`/`pause` 20 cells refilled
   every 250 ms; `playback:seek` 600 cells at 1 per 10 ms; `seek:preview` 480 cells at 1 per

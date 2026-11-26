@@ -69,6 +69,8 @@ Every mutating body nests `identity: AnonymousIdentity` (defaulted).
 | `ParticipantRoleRequest` | `PUT /api/rooms/{id}/participants/{userId}/role` | `{role, identity}` | Role `moderator` or `guest`; `owner` is rejected as `invalid_payload` |
 | `ParticipantKickRequest` | `POST /api/rooms/{id}/participants/{userId}/kick` | `{identity}` | Body may be empty `{}` for a logged-in caller |
 | `DeleteRequest` | `DELETE /api/rooms/{id}` | `{confirm, identity}` | `confirm` must equal the slug exactly |
+| `CreateRoomRequest` | `POST /api/rooms` | `{roomId?, identity?}` | `roomId` is a custom slug (logged-in only); absent or blank takes a random slug |
+| `CreateRoomResponse` | `POST /api/rooms` (201) | `{roomId}` | The claimed slug; the client joins it over the socket |
 | `CurrentItem` | inside `MyRoomRow` | `{name, thumbnailUrl}` | `name` falls back to the source URL; `thumbnailUrl` null when no server thumbnail |
 | `MyRoomRow` | `GET /api/me/rooms` | `{roomId, displayName?, createdAt, hasPassword, permanent, defaultJoinRole, currentItem, viewerCount}` | `createdAt` is `ownerUpdatedAt` in unix millis; `displayName` omitted when unset; `permanent` is the effective value (`is_permanent`); `currentItem` null when nothing queued; `viewerCount` is the live participant count |
 | `MyRoomsResponse` | `GET /api/me/rooms` | `{rooms}` | Newest first, at most `MY_ROOMS_MAX = 200` |

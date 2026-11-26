@@ -36,20 +36,24 @@ Functions:
 - `extractRoomId(input): string` — trims the input, runs `/room\/([^/?#]+)/`
   and returns the captured id, otherwise the whole trimmed string. A pasted
   `https://host/room/abc?x` therefore yields `abc`.
+- `anonymousPair()` — `null` for a logged-in session; otherwise the browser-kept
+  pair from `ensureAnonymousIdentity()` as `{userId, userSecret}`.
+- `createAndOpen(roomId | null)` — clears `error`; `api.rooms.createRoom(roomId,
+  anonymousPair())` (`POST /api/rooms`, generated SDK); on success pushes
+  `{name:'room', params:{id}}` with the returned id; a failure sets `error` to
+  the `ApiError` message.
+- `claimOrOpen(name)` — `createRoom(name, null)`; on success opens the returned
+  id; `slug-taken` opens `name` (the existing room); other failures set `error`.
 - `onRandomRoom(): Promise<void>` — clears `error`. If
   `!session.value.canCreateRooms`, sets "Room creation is disabled for guests
-  right now. Log in first." and stops. Otherwise pushes
-  `{name:'room', params:{id:'new'}, query:{create:'random'}}`. The room page
-  sends `room:join` with an empty room id and adopts the server-generated slug
-  from the first snapshot; a client-chosen random id would count as a custom slug
-  and be refused for anonymous callers (comment).
+  right now. Log in first." and stops. Otherwise `createAndOpen(null)`.
 - `onCustomSlug(): Promise<void>` — validates `customSlug.value.trim().toLowerCase()`
   against `slugSchema`; invalid input joins the issues into `error` and stops.
-  Otherwise pushes the room route with the slug as `id`. The server creates the
-  room on join; `slug_taken` / `slug_invalid` / `custom_slug_requires_login`
-  come back as `room:join:rejected` and are handled by the room page.
+  Otherwise `claimOrOpen(slug)`.
 - `onPasteLink(): Promise<void>` — `extractRoomId(pasteLink)`; empty sets "Paste
-  a room link or id first."; otherwise pushes the room route with that id.
+  a room link or id first."; a logged-in caller typing a plain name (not a link)
+  gets `claimOrOpen(name.toLowerCase())`; anything else pushes the room route with
+  that id (join only).
 - `onMounted` → `void fetchMe()` so `session.canCreateRooms` / `canChooseSlug`
   are current before the buttons are used.
 
@@ -58,12 +62,12 @@ User actions:
 | Element | Action |
 | --- | --- |
 | Start form submit / "Go" | `onPasteLink` → navigate to room |
-| Dice button (`aria-label="random room"`) | `onRandomRoom` → room route with `create=random` |
-| Custom-slug form submit / "Create" (shown only when logged in and `canChooseSlug`) | `onCustomSlug` → room route with the slug |
+| Dice button (`aria-label="random room"`) | `onRandomRoom` → `POST /api/rooms`, then the room route with the returned id |
+| Custom-slug form submit / "Create" (shown only when logged in and `canChooseSlug`) | `onCustomSlug` → `POST /api/rooms` with the slug, then the room route (an existing slug opens that room) |
 | "URL" / "Local file" tabs (`role="tab"`) | set `mediaTab`; "Local file" shows the hint "Local files are shared from inside a room after you join." |
 
-Network: `GET /api/me` on mount. All room creation is delegated to the room
-page's socket join; the landing page sends no WebSocket frames.
+Network: `GET /api/me` on mount; room creation is `POST /api/rooms`. The landing
+page sends no WebSocket frames: the room page joins the created room.
 
 Component tree:
 

@@ -25,31 +25,32 @@ another crate.
 | 13 | GET | `/api/auth/policy` | `routes/auth.rs::policy` | none | none | — | `AuthPolicy {passwordMinLength}` |
 | 14 | GET | `/api/me` | `routes/me.rs::me` | session optional (anonymous gets `user: null`) | none | — | `MeResponse`; 500 |
 | 15 | GET | `/api/me/rooms` | `routes/my_rooms.rs::list_my_rooms` | session required | none | — | `{"rooms": [MyRoomRow]}`; 401, 500 |
-| 16 | POST | `/api/account/password` | `routes/account_routes.rs::change_password` | session required | none | `PasswordRequest {currentPassword?, newPassword}` | `204`; 400, 401, 403, 500 |
-| 17 | POST | `/api/account/display-name` | `routes/account_display.rs::set_display_name` | session required | none | `DisplayNameBody {displayName?}` | `DisplayNameBody`; 400, 401, 500 |
-| 18 | DELETE | `/api/account` | `routes/account_delete.rs::delete_account` | session required | none | optional `DeleteAccountRequest {currentPassword?, typedUsername?}` | `DeleteAccountResponse`; 400 (incl. `owned_rooms` + `rooms`), 401, 403, 500 |
-| 19 | GET | `/api/admin/users` | `routes/admin.rs::list_users` | admin session | none | `ListQuery {limit, offset}` | `[AdminUserRow]`; 401, 403, 500 |
-| 20 | PATCH | `/api/admin/users/{uid}` | `routes/admin.rs::patch_user` | admin session | none | `PatchUser {siteRole?, disabled?}` | `AdminUserRow`; 400, 401, 403, 404, 500 |
-| 21 | GET | `/api/admin/rooms` | `routes/admin_rooms.rs::list_rooms` | admin session | none | `ListQuery` | `{"rooms": [AdminRoomRow], "total"}`; 401, 403, 500 |
-| 22 | GET | `/api/auth/oidc/login` | `routes/oidc_routes.rs::login` | none | none | — | `302` + `Location`; 404 disabled, 500, 502 |
-| 23 | GET | `/api/auth/oidc/callback` | `routes/oidc_routes.rs::callback` | none (validates `state` against the session) | none | `CallbackQuery {code?, state?, error?}` | `AuthUser` (login or link); 400, 401, 403, 404, 409, 500, 502 |
-| 24 | GET | `/api/auth/oidc/link` | `routes/oidc_link.rs::link` | session required | none | — | `302` + `Location`; 401, 404, 500, 502 |
-| 25 | DELETE | `/api/auth/oidc/link` | `routes/oidc_link.rs::unlink` | session required | none | `ProviderSelect {provider?}` (query or body) | `UnlinkResponse`; 400 `last_login_method`, 401, 404, 500 |
-| 26 | DELETE | `/api/rooms/{id}` | `routes/rooms/mod.rs::delete_room_handler` | owner (session or anonymous `userId`+`userSecret`) or site admin; `confirm` must equal the slug | none | `DeleteRequest {confirm, identity}` | `204`; 400 `confirm_mismatch`, 403, 404, 500 |
-| 27 | PATCH | `/api/rooms/{id}/settings` | `routes/rooms/settings.rs::patch_room_settings` | field-dependent: owner (password, default role, slug), owner+moderator (display name), owner+site admin (YouTube IFrame); anonymous owner pair accepted | none | `RoomSettingsPatch` (all optional) | `RoomSnapshotPayload`; 400, 403, 404, 409 `slug_taken`, 500 |
-| 28 | PUT | `/api/rooms/{id}/participants/{userId}/role` | `routes/rooms/role.rs::update_participant_role` | owner only | none | `ParticipantRoleRequest {role, identity}` | `RoomSnapshotPayload`; 400, 403, 404, 500 |
-| 29 | POST | `/api/rooms/{id}/participants/{userId}/kick` | `routes/rooms/kick.rs::kick_participant` | owner (anyone but self) or moderator (guests only) | none | `ParticipantKickRequest {identity?}` (may be empty) | `RoomSnapshotPayload`; 400, 403, 404, 500 |
-| 30 | POST | `/api/rooms/{id}/playlist/items` | `routes/playlist/add.rs::add_url_handler` | owner-or-moderator via `playlist::rest` gate (session or anonymous pair) | none | `AddUrlRequest {url, name?, identity}` | `PlaylistItem` (201); 400 `invalid_payload`/`ssrf_blocked`, 403, 404, 409, 500 |
-| 31 | POST | `/api/rooms/{id}/playlist/items/local` | `routes/playlist/add.rs::add_local_handler` | same gate | none | `AddLocalRequest` | `PlaylistItem` (201); 400, 403, 404, 409, 500 |
-| 32 | PATCH | `/api/rooms/{id}/playlist/items/{itemId}` | `routes/playlist/edit.rs::rename_handler` | same gate | none | `RenameRequest` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 33 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | `routes/playlist/edit.rs::remove_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 34 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | `routes/playlist/edit.rs::retry_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 35 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | `routes/playlist/edit.rs::move_handler` | same gate | none | `MoveRequest {toIndex, identity}` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 36 | POST | `/api/rooms/{id}/playlist/import` | `routes/playlist/import.rs::import_handler` | same gate | none | `ImportRequest {previewId, entryIds, identity}` | `ImportResponse {outcome}`; 400, 403, 404, 500 |
-| 37 | POST | `/api/otlp/v1/traces` | reverse proxy (`routes/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 over the cap |
-| 38 | POST | `/api/otlp/v1/logs` | reverse proxy (`routes/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 |
-| 39 | GET | `/api/ws` | `crates/ws/src/transport/mod.rs::ws_handler` (route built in `crates/ws/src/lib.rs::router`) | session optional (anonymous allowed); per-message WS buckets | in-process per-`(room,user)` GCRA buckets per message kind | WebSocket upgrade | `101`; `503` while draining |
-| 40 | GET | any non-`/api` path | `src/web.rs::spa_router` | none | none | — | embedded SPA (release) or Vite proxy (debug) |
+| 16 | POST | `/api/rooms` | `routes/room_create.rs::create_room_handler` | session optional, else anonymous `identity` pair; custom slug logged-in only | per-IP 120/min, burst 60 (`room_create_limit`) | `CreateRoomRequest {roomId?, identity?}` | `201 CreateRoomResponse {roomId}`; 400 `slug_invalid`, 401 `unauthenticated`, 403 `create_forbidden` / `custom_slug_requires_login`, 409 `slug_taken`, 429, 500 |
+| 17 | POST | `/api/account/password` | `routes/account_routes.rs::change_password` | session required | none | `PasswordRequest {currentPassword?, newPassword}` | `204`; 400, 401, 403, 500 |
+| 18 | POST | `/api/account/display-name` | `routes/account_display.rs::set_display_name` | session required | none | `DisplayNameBody {displayName?}` | `DisplayNameBody`; 400, 401, 500 |
+| 19 | DELETE | `/api/account` | `routes/account_delete.rs::delete_account` | session required | none | optional `DeleteAccountRequest {currentPassword?, typedUsername?}` | `DeleteAccountResponse`; 400 (incl. `owned_rooms` + `rooms`), 401, 403, 500 |
+| 20 | GET | `/api/admin/users` | `routes/admin.rs::list_users` | admin session | none | `ListQuery {limit, offset}` | `[AdminUserRow]`; 401, 403, 500 |
+| 21 | PATCH | `/api/admin/users/{uid}` | `routes/admin.rs::patch_user` | admin session | none | `PatchUser {siteRole?, disabled?}` | `AdminUserRow`; 400, 401, 403, 404, 500 |
+| 22 | GET | `/api/admin/rooms` | `routes/admin_rooms.rs::list_rooms` | admin session | none | `ListQuery` | `{"rooms": [AdminRoomRow], "total"}`; 401, 403, 500 |
+| 23 | GET | `/api/auth/oidc/login` | `routes/oidc_routes.rs::login` | none | none | — | `302` + `Location`; 404 disabled, 500, 502 |
+| 24 | GET | `/api/auth/oidc/callback` | `routes/oidc_routes.rs::callback` | none (validates `state` against the session) | none | `CallbackQuery {code?, state?, error?}` | `AuthUser` (login or link); 400, 401, 403, 404, 409, 500, 502 |
+| 25 | GET | `/api/auth/oidc/link` | `routes/oidc_link.rs::link` | session required | none | — | `302` + `Location`; 401, 404, 500, 502 |
+| 26 | DELETE | `/api/auth/oidc/link` | `routes/oidc_link.rs::unlink` | session required | none | `ProviderSelect {provider?}` (query or body) | `UnlinkResponse`; 400 `last_login_method`, 401, 404, 500 |
+| 27 | DELETE | `/api/rooms/{id}` | `routes/rooms/mod.rs::delete_room_handler` | owner (session or anonymous `userId`+`userSecret`) or site admin; `confirm` must equal the slug | none | `DeleteRequest {confirm, identity}` | `204`; 400 `confirm_mismatch`, 403, 404, 500 |
+| 28 | PATCH | `/api/rooms/{id}/settings` | `routes/rooms/settings.rs::patch_room_settings` | field-dependent: owner (password, default role, slug), owner+moderator (display name), owner+site admin (YouTube IFrame); anonymous owner pair accepted | none | `RoomSettingsPatch` (all optional) | `RoomSnapshotPayload`; 400, 403, 404, 409 `slug_taken`, 500 |
+| 29 | PUT | `/api/rooms/{id}/participants/{userId}/role` | `routes/rooms/role.rs::update_participant_role` | owner only | none | `ParticipantRoleRequest {role, identity}` | `RoomSnapshotPayload`; 400, 403, 404, 500 |
+| 30 | POST | `/api/rooms/{id}/participants/{userId}/kick` | `routes/rooms/kick.rs::kick_participant` | owner (anyone but self) or moderator (guests only) | none | `ParticipantKickRequest {identity?}` (may be empty) | `RoomSnapshotPayload`; 400, 403, 404, 500 |
+| 31 | POST | `/api/rooms/{id}/playlist/items` | `routes/playlist/add.rs::add_url_handler` | owner-or-moderator via `playlist::rest` gate (session or anonymous pair) | none | `AddUrlRequest {url, name?, identity}` | `PlaylistItem` (201); 400 `invalid_payload`/`ssrf_blocked`, 403, 404, 409, 500 |
+| 32 | POST | `/api/rooms/{id}/playlist/items/local` | `routes/playlist/add.rs::add_local_handler` | same gate | none | `AddLocalRequest` | `PlaylistItem` (201); 400, 403, 404, 409, 500 |
+| 33 | PATCH | `/api/rooms/{id}/playlist/items/{itemId}` | `routes/playlist/edit.rs::rename_handler` | same gate | none | `RenameRequest` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 34 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | `routes/playlist/edit.rs::remove_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 35 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | `routes/playlist/edit.rs::retry_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 36 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | `routes/playlist/edit.rs::move_handler` | same gate | none | `MoveRequest {toIndex, identity}` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 37 | POST | `/api/rooms/{id}/playlist/import` | `routes/playlist/import.rs::import_handler` | same gate | none | `ImportRequest {previewId, entryIds, identity}` | `ImportResponse {outcome}`; 400, 403, 404, 500 |
+| 38 | POST | `/api/otlp/v1/traces` | reverse proxy (`routes/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 over the cap |
+| 39 | POST | `/api/otlp/v1/logs` | reverse proxy (`routes/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 |
+| 40 | GET | `/api/ws` | `crates/ws/src/transport/mod.rs::ws_handler` (route built in `crates/ws/src/lib.rs::router`) | session optional (anonymous allowed); per-message WS buckets | in-process per-`(room,user)` GCRA buckets per message kind | WebSocket upgrade | `101`; `503` while draining |
+| 41 | GET | any non-`/api` path | `src/web.rs::spa_router` | none | none | — | embedded SPA (release) or Vite proxy (debug) |
 
 Notes:
 

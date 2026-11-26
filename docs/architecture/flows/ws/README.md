@@ -79,7 +79,7 @@ and `local-media:webrtc:signal` each carry one C2S and one S2C entry.
 
 | Wire `type` | Gate | Bucket | One-line summary | Doc |
 | --- | --- | --- | --- | --- |
-| `room:join` | none | none | Join or create a room; answers snapshot + capabilities, or a rejection. | [02](02-client-room.md) |
+| `room:join` | none | none | Join a live room (never creates; a missing room is `room_not_found`); answers snapshot + capabilities, or a rejection. | [02](02-client-room.md) |
 | `room:delete` | owner only | none | Delete the room; fans `room:deleted` and the sockets close. | [02](02-client-room.md) |
 | `playback:play` | mutate | `playback_toggle` | Unpause from the projected playhead. | [03](03-client-playback.md) |
 | `playback:pause` | mutate | `playback_toggle` | Pause from the projected playhead. | [03](03-client-playback.md) |
@@ -144,7 +144,7 @@ session kind (`crates/realtime/src/room/gate.rs`).
 | `not_a_playlist` | `playlist:preview` on a single Jellyfin item link |
 
 `room:join:rejected` instead carries a `reason` string:
-`password_required`, `invalid_password`, `create_forbidden`, `slug_taken`,
-`slug_invalid`, `custom_slug_requires_login`, `identity_mismatch`. The
-`rate_limited` is constructed when the `(room, user)` `room:join` bucket is
-spent (`crates/realtime/src/dispatch/store_join.rs`).
+`password_required`, `invalid_password`, `room_not_found`, `invalid_payload`,
+`identity_mismatch`. The `rate_limited` is constructed when the `(room, user)`
+`room:join` bucket is spent (`crates/realtime/src/dispatch/store_join.rs`).
+Rooms are created over REST (`POST /api/rooms`), not by a join.

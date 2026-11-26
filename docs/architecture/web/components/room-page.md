@@ -246,8 +246,9 @@ Notes:
 
 - `connected` is `socket.status === 'open'`; `snapshotSeen` is set by the first
   `room:snapshot`. Senders that need a joined viewer check both.
-- A rejected join that is not a password or creation error becomes a toast
-  ("Cannot join this room") and the page stays as it is.
+- A join refused as `room_not_found` shows the deleted state (toast "This room was
+  deleted.", leave to `/`). Any other rejected join that is not a password error
+  becomes a toast ("Cannot join this room") and the page stays as it is.
 - `room:kicked` shows "You were removed from this room" and pushes `/`;
   `room:deleted` clears the delete dialog, warns "This room was deleted." and
   pushes `/`.

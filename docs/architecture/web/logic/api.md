@@ -47,7 +47,9 @@ status, durationMs)` (0 for network failures); auth and password flows also call
 ## `api/index.ts`
 
 `api` groups functions by area; comments say which routes are real. Room
-**creation** has no HTTP route: it is a `room:join` with no `roomId`.
+**creation** is `POST /api/rooms` (`api.rooms.createRoom(roomId | null,
+anonymous pair | null)` → the claimed id, through the generated
+`createRoomHandler`); the page then joins over the socket.
 
 | Group | Functions |
 | --- | --- |

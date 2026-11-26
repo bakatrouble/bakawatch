@@ -4,7 +4,8 @@ Sources: `crates/schema/src/shared/room/join.rs`,
 `crates/ws/src/inbound/join.rs`, `crates/ws/src/inbound/mod.rs`,
 `crates/realtime/src/dispatch/{join,join_core,store_join}.rs`,
 `crates/realtime/src/hub/local_media.rs`,
-`crates/realtime/src/room/lifecycle/{admission,delete}/**`,
+`crates/realtime/src/room/lifecycle/{admission,delete}/**`
+(creation is REST: [`flows/http/rooms.md`](../http/rooms.md) `POST /api/rooms`),
 `crates/realtime/src/room/gate.rs`,
 `crates/store/src/repos/live/mod.rs`.
 
@@ -21,7 +22,7 @@ Flat `room:join` (all envelope meta fields are camelCase and optional):
 | --- | --- | --- |
 | `type` | `"room:join"` | discriminator |
 | `requestId` | string? | dedupe id |
-| `roomId` | string? | target slug; absent or blank asks for a new random-slug room |
+| `roomId` | string | target room; required. A join never creates: a room that is not live is refused with `room_not_found` |
 | `sourceUserId` | string? | accepted by the envelope; not used by the join flow |
 | `userId` | string? | anonymous identity handle (session users omit it) |
 | `userSecret` | string? | anonymous identity secret (stored hashed) |
@@ -35,8 +36,10 @@ attribute). A stale `initialMediaUrl` from an old client is dropped with them.
 ### Who may send it
 
 Any socket. `room:join` is not in `gate::op_class_for`, so the router never
-gates it, and it has no WS bucket and no `MessageKind`. Admission rules
-instead decide create/join and the room password.
+gates it. It spends one `room:join` bucket cell per `(room, user)` attempt
+(see the reject list below). A join only joins: rooms are created with
+`POST /api/rooms`, so a reconnect after a delete, or a join naming a missing
+slug, is refused and creates nothing.
 
 ### Validation
 
@@ -46,10 +49,12 @@ instead decide create/join and the room password.
    `JOIN_USERNAME_MAX_CHARS` (64 chars) → `room:error` / `invalid_payload`
    (`crates/ws/src/inbound/join.rs`).
 3. `parse_join_payload` — a payload that does not decode →
-   `room:join:rejected` with `slug_invalid` (not `invalid_payload`).
+   `room:join:rejected` with `invalid_payload`.
 4. `resolve_caller` — an account caller from the session wins; otherwise a
    non-blank `userId` plus a non-empty `userSecret`; anything else →
    `room:join:rejected` / `identity_mismatch`.
+5. A blank or absent `roomId` → `room:join:rejected` / `room_not_found`
+   (no room id in the reply), with nothing created.
 
 ### Handler chain
 
@@ -68,7 +73,7 @@ sequenceDiagram
     I->>I: join_display_fields_valid
     I->>B: handle_join(payload, account, WsConfig, now)
     B->>S: handle_join_live
-    S->>ST: get_state(room) or create_room + register_room
+    S->>ST: get_state(room) (missing: room_not_found, nothing written)
     S->>ST: identity_hash / set_identity_hash (anonymous)
     S->>ST: room_state_update -> apply_join -> cas_state
     S-->>I: [room:snapshot, session:capabilities, room:control]
@@ -85,16 +90,13 @@ sequenceDiagram
    to `store_join::handle_join_live`.
 3. `handle_join_live`:
    - `parse_join_payload`; `requested` = trimmed non-empty `roomId`.
-   - No requested slug → `create_and_join` → `claim_room` → `create_room`
-     (`room::lifecycle::admission::create`): `decide(caller, requested, false,
-     config)` picks `SlugMode::Random` or `SlugMode::Custom` or rejects; slug
-     claim goes through `room::lifecycle::slugs`; a fresh claim is registered
-     in SQL (`store.rooms.register_room`, with `RoomRegistration` built from the
-     creation-time state). A lost claim race returns the winner with
-     `created: false` and joins it.
-   - Requested slug → `join_existing_room`: `store.live.get_state(room)`. A
-     missing room falls through to `create_and_join` (a `room:join` with an
-     unknown id is a create request).
+   - Blank `requested` → `room:join:rejected` / `room_not_found`.
+   - Each named attempt spends one `room:join` cell for `(room, user)`
+     (`RoomLimits`); a denied attempt answers `rate_limited` before any
+     verify.
+   - `join_existing_room`: `store.live.get_state(room)`. A missing room is
+     `room:join:rejected` / `room_not_found` (with the room id). No claim, no
+     identity row, no SQL row is written.
    - `join_room`:
      - Anonymous caller: `store.live.identity_hash(room, user)` — an existing
        hash must verify (`verify_secret_async`) else `identity_mismatch`; no
@@ -112,7 +114,7 @@ sequenceDiagram
      - Returns `join_core::join_events`: `room:snapshot`
        (`build_snapshot_value`), `session:capabilities`, `room:control`
        (structure shape).
-   - Any store failure returns `[room:error internal]` (fail closed). Admission
+   - Any store failure returns `[room:error internal]` (fail closed). A
      refusal returns `[room:join:rejected {reason, roomId}]`.
 4. `split_join_events` decodes each event through its typed struct: the one
    with `type == "room:snapshot"` sets `room_id` and stays in `direct`; the one
@@ -140,7 +142,7 @@ sequenceDiagram
 
 | Path | Operation |
 | --- | --- |
-| `create_room` | `store.live.get_state` (custom slug probe), slug claim scripts, `store.rooms.register_room` |
+| `handle_join_live` | `store.live.get_state` only; a missing room writes nothing |
 | `join_room` | `store.live.identity_hash`, `store.live.set_identity_hash` |
 | `join_room` | `room_state_update` → `get_state` + `cas_state` (participants, `updatedAt`, revision) |
 | `attach_viewer_token` | `issue_viewer_capability` (viewer capability record) |
@@ -152,14 +154,13 @@ sequenceDiagram
 | `room:snapshot` | sender only | accepted join |
 | `session:capabilities` (with `viewerToken` when mintable) | sender only | accepted join |
 | `room:control` (structure) | room, sender included | accepted join |
-| `room:join:rejected` | sender only | admission/identity/password/slug refusal, unparsable payload |
+| `room:join:rejected` | sender only | `room_not_found`, identity/password refusal, rate limit, unparsable payload |
 | `room:error invalid_payload` | sender only | `username` longer than 64 chars |
 
-Reject reasons: `password_required`, `invalid_password`, `create_forbidden`,
-`slug_taken`, `slug_invalid`, `custom_slug_requires_login`,
-`identity_mismatch`, `rate_limited`. `rate_limited` is spent per `(room, user)`
-before the password verify (`RoomLimits`, `MessageKind::RoomJoin`, 10 burst,
-one per 6 s).
+Reject reasons: `password_required`, `invalid_password`, `room_not_found`,
+`invalid_payload`, `identity_mismatch`, `rate_limited`. `rate_limited` is spent
+per `(room, user)` before the password verify (`RoomLimits`,
+`MessageKind::RoomJoin`, 10 burst, one per 6 s).
 
 ### Web client reaction
 
@@ -170,17 +171,21 @@ one per 6 s).
 - `room:snapshot` → `bindings.join.onSnapshotSeen()` (clears the password
   prompt), `snapshotSeen = true`, `feed.onSnapshot` → `room` store
   `onSnapshot` (playlist rows, action log, participants, IFrame flag, display
-  name, SponsorBlock settings, control clock baseline), and the page adopts a
-  server-generated slug (`adoptRoomId` → `router.replace`).
+  name, SponsorBlock settings, control clock baseline). The page adopts a
+  slug only when the snapshot names a different one (a rename,
+  `adoptRoomId` → `router.replace`).
 - `session:capabilities` → role (`owner`/`moderator`/`guest`), `isOwner`,
   `viewerToken` + `userId` stored as the viewer capability used to build
   `/api/media/local/...` sources.
-- `room:join:rejected` → `useJoinPassword.onJoinRejected`: `password_required`
-  / `invalid_password` open the password prompt and `retryJoin` re-sends the
-  join with `joinPassword`; `create_forbidden`, `custom_slug_requires_login`,
-  `slug_taken`, `slug_invalid` render inline text; anything else falls through
-  to the join-error toast. The latch `joinRejected` stops the reconnect loop
-  until a snapshot/capabilities frame or a retry clears it.
+- `room:join:rejected` with `room_not_found` → `useRoomConnection`
+  `onJoinRejected` runs the deleted state (toast `This room was deleted.`,
+  leave to `/`); the player, embed and control pages show the same text
+  inline. No retry is sent.
+- `room:join:rejected` otherwise → `useJoinPassword.onJoinRejected`:
+  `password_required` / `invalid_password` open the password prompt and
+  `retryJoin` re-sends the join with `joinPassword`; anything else falls
+  through to the join-error toast. The latch `joinRejected` stops the
+  reconnect loop until a snapshot/capabilities frame or a retry clears it.
 - `room:snapshot` / `session:capabilities` also clear that latch in
   `RoomSocket.dispatch`.
 

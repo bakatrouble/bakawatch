@@ -217,8 +217,8 @@ room was resolved.
 
 `RoomJoinRejectedMessage` — `room:join:rejected`: `{ type, payload }` (no
 top-level `roomId`). Documented reasons: `password_required`,
-`invalid_password`, `create_forbidden`, `slug_taken`, `slug_invalid`,
-`custom_slug_requires_login`, `rate_limited`, `identity_mismatch`.
+`invalid_password`, `room_not_found`, `invalid_payload`, `rate_limited`,
+`identity_mismatch`.
 
 `AdmissionChangedPayload`: `{ roomId, security: RoomSecurityPublic,
 structuralRevision }`.
@@ -237,7 +237,7 @@ Constructors: `new(code, retry_after_ms)` and `with_reason(code, reason)`.
 
 Documented codes: `invalid_payload`, `unauthorized`, `rate_limited`,
 `room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`,
-`confirm_mismatch`, `create_forbidden`, `slug_taken`, `slug_invalid`,
+`confirm_mismatch`,
 `playlist_limit`, `ssrf_blocked`, `resolve_failed`, `cannot_change_owner`,
 `item_not_found`.
 

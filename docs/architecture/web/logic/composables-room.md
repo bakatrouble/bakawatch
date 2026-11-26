@@ -85,7 +85,8 @@ viewer's role and identity, and the S2C frames the page's features do not own
 
 | Function | Purpose |
 | --- | --- |
-| `handleSnapshot(message)` | Guard on bindings; calls `bindings.join.onSnapshotSeen()`; sets `snapshotSeen`; `createdId = bindings.feed.onSnapshot(message)`; when a creation was pending and an id came back → clear `creationPending` and `adoptRoomId`; otherwise when the returned id differs from the route id and `room` is non-null → `adoptRoomId`. |
+| `handleSnapshot(message)` | Guard on bindings; calls `bindings.join.onSnapshotSeen()`; sets `snapshotSeen`; `snapshotId = bindings.feed.onSnapshot(message)`; when the returned id differs from the route id and `room` is non-null (a slug rename) → `adoptRoomId`. |
+| `onJoinRejected(message)` | `room_not_found` → `handleRoomDeleted()` (deleted toast, leave to `/`, no retry); any other reason → `bindings.join.onJoinRejected(message)`. |
 | `adoptRoomId(id)` | Sets `room = {...room, id, slug: id}` (only when `room` exists) and `router.replace({name: 'room', params: {id}})`. |
 | `onSocketRenamed(message)` | `nextRoomId` from `unwrapPayload(message)`; ignores empty/non-string; `socket.rejoin(next)` then `adoptRoomId(next)`. The re-join is harmless when the owner's own PATCH already moved the URL. |
 | `onCapabilities(message)` | `toRoomRole(frame)` sets `role`; otherwise `canMutate === true` → `'moderator'`, `false` → `'guest'`. Mirrors `room.isOwner`. Then forwards the frame to `bindings.feed.onCapabilities` so the viewer token is kept. |
@@ -101,11 +102,10 @@ viewer's role and identity, and the S2C frames the page's features do not own
   `'room:join:rejected'` → `join.onJoinRejected`.
 - an async connect (`connectRoom`, also the retry): `me = await loadSession()`
   (`useSessionLoad`; a failed `GET /api/me` sets `sessionFailed` and the page
-  shows `SessionLoadError` with Retry instead of the skeleton); `id = (roomId === 'new' &&
-  route.query.create === 'random') ? '' : roomId`; `room = {id, slug: id,
-  isOwner: false, itemCount: 0, items: []}`; `creationPending` for the random
-  create case; `target = creationPending ? '' : roomId`; then `socket.connect`
-  with `sessionKind: 'room'` and either the anonymous pair (plus
+  shows `SessionLoadError` with Retry instead of the skeleton); `id = roomId`
+  (the room exists; creation happened over REST); `room = {id, slug: id,
+  isOwner: false, itemCount: 0, items: []}`; then `socket.connect` with
+  `roomId: id`, `sessionKind: 'room'` and either the anonymous pair (plus
   `selfUid = uid`) or `username` = trimmed `displayName`, else `username`, else
   `'Member'`.
 
@@ -276,7 +276,7 @@ Join-password gate (and the other join/create rejections). Submits through
 | --- | --- | --- |
 | `needsPassword` | `Ref<boolean>` | Shows the prompt. |
 | `passwordInvalid` | `Ref<boolean>` | Wrong password (vs. password required). |
-| `onJoinRejected(message)` | handler | Reads `frame.reason ?? frame.code ?? message.reason ?? message.code` after `unwrapPayload`. `password_required` / `invalid_password` → show prompt (and `passwordInvalid` for the latter), clear the error, `logRoomJoin(reason, undefined, roomId)`. `create_forbidden`, `custom_slug_requires_login`, `slug_taken`, `slug_invalid` → set an English message through `setError` and log `logRoomJoin('rejected', reason, roomId)`. Anything else → `onOtherError(message)` and `logRoomJoin('rejected', reason \|\| 'room-error', roomId)`. |
+| `onJoinRejected(message)` | handler | Reads `frame.reason ?? frame.code ?? message.reason ?? message.code` after `unwrapPayload`. `password_required` / `invalid_password` → show the prompt (and `passwordInvalid` for the latter), clear the error, `logRoomJoin(reason, undefined, roomId)`. Anything else → `onOtherError(message)` and `logRoomJoin('rejected', reason || 'room-error', roomId)`. `room_not_found` is handled by the connection before this handler (see above). Creation refusals are not join reasons. |
 | `onPasswordSubmit(password)` | function | Clears the error, `socket.retryJoin(password)`. Telemetry: none here. |
 | `onSnapshotSeen()` | function | Clears `needsPassword`, `passwordInvalid` and the error. |
 

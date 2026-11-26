@@ -51,12 +51,12 @@ is stale: the ticker emits structure/control, preview results are emitted by
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
-| `JoinPayload` | `struct { room_id: Option<String>, user_id: Option<String>, user_secret: Option<String>, join_password: Option<String>, username: Option<String>, session_kind: SessionKind }`, `Deserialize`, camelCase, `Default` | Validated payload. Unknown fields (including `controlToken`) are ignored. `room_id` absent/blank = create with a random slug. |
+| `JoinPayload` | `struct { room_id: Option<String>, user_id: Option<String>, user_secret: Option<String>, join_password: Option<String>, username: Option<String>, session_kind: SessionKind }`, `Deserialize`, camelCase, `Default` | Validated payload. Unknown fields (including `controlToken`) are ignored. `room_id` is required in practice: absent/blank is refused as `room_not_found` (a join never creates). |
 | `JOIN_USERNAME_MAX_CHARS` | `pub const usize = 64` | Display-name length bound. |
 | `join_display_fields_valid` | `fn join_display_fields_valid(username: Option<&str>) -> bool` | Length bound only; absent or non-string fields are serde's concern. |
 | `parse_join_payload` | `fn parse_join_payload(payload: &Value) -> Result<JoinPayload, String>` | `serde_json::from_value`; the error is the serde message. |
-| `JoinReject` | `enum { PasswordRequired, InvalidPassword, CreateForbidden, SlugTaken, SlugInvalid, CustomSlugRequiresLogin, RateLimited, IdentityMismatch }` | `reason()` → snake_case wire codes (`password_required`, `invalid_password`, `create_forbidden`, `slug_taken`, `slug_invalid`, `custom_slug_requires_login`, `rate_limited`, `identity_mismatch`). `From<RejectReason>` maps `Unknown` → `SlugInvalid`. |
-| `resolve_caller` | `fn resolve_caller(payload: &JoinPayload, account: Option<Caller>) -> Result<Caller, JoinReject>` | A pre-authenticated account caller wins (the WS layer supplies it); otherwise a non-blank `userId` plus non-empty `userSecret`; otherwise `IdentityMismatch` (never a silent anonymous join). |
+| `JoinReject` | `enum { PasswordRequired, InvalidPassword, RoomNotFound, InvalidPayload, RateLimited, IdentityMismatch }` | `reason()` → snake_case wire codes (`password_required`, `invalid_password`, `room_not_found`, `invalid_payload`, `rate_limited`, `identity_mismatch`). Creation refusals are not join reasons (they are `RejectReason` on `POST /api/rooms`). |
+| `resolve_caller` | `fn resolve_caller(payload: &JoinPayload, account: Option<Caller>) -> Result<Caller, JoinReject>` | A pre-authenticated account caller wins (the WS layer supplies it); otherwise `admission::anonymous_caller(userId, userSecret)`; otherwise `IdentityMismatch` (never a silent anonymous join). |
 | `check_password` | `pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(), JoinReject>` | No password set → `Ok`. Otherwise a non-empty candidate is required (`PasswordRequired`) and verified with the sync argon2 path (`InvalidPassword`). |
 | `rejected_event` | `fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> Value` | `room:join:rejected`. |
 | `capabilities_event` | `fn capabilities_event(room_id, user_id, role: Role) -> Value` | `session:capabilities` without a viewer token. |
@@ -80,29 +80,30 @@ The shells do identity and persistence, then call these.
 
 ## dispatch/store_join.rs — store-backed join
 
+Join only. Creation is `POST /api/rooms`
+([`admission::create_room`](../room/lifecycle/admission/create.rs)).
+
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
 | `internal_error` (private) | `fn -> Value` | `room:error` `internal`. |
-| `ClaimFailure` (private) | `enum { Rejected(JoinReject), Internal }` | Creation-path failure. |
 | `join_existing_room` (private) | `async fn -> Result<Option<Vec<Value>>, ()>` | `get_state`: present → `join_room`; absent → `Ok(None)`; error → `Err(())`. |
-| `register_created_room` (private) | `async fn(store, &RoomCreated) -> Result<(), ()>` | Only for `created: true`; `store.rooms.register_room(RoomRegistration{slug, owner_id, owner_kind, permanent, display_name, now_ms})`. Registry failure fails closed. |
-| `log_admission` (private) | `fn(&RoomCreated)` | `debug!` outcome (`created`/`joined`), redacted slug, admission version. |
-| `claim_room` (private) | `async fn -> Result<RoomCreated, ClaimFailure>` | `create_room`; rejection logs `debug!` and maps the reason to `JoinReject`; then `log_admission` and register. |
-| `create_and_join` (private) | `async fn -> Vec<Value>` | Claim then `join_room`; failures return the rejection or `internal` event. |
-| `handle_join_live` | `async fn handle_join_live(store, payload: &Value, account: Option<Caller>, config: &WsConfig, now_ms) -> Vec<Value>` | Parse (failure → `rejected_event(SlugInvalid, None)`), trim the requested slug, resolve the caller, then: no requested slug → create path; existing room → join it; missing room → create path; store error → `internal`. Returns exactly one failure event or snapshot + capabilities + control. |
+| `join_attempt_allowed` (private) | `fn(&RoomLimits, room, user) -> bool` | Spends one `room:join` cell for `(room, user)` before any verify. |
+| `handle_join_live` | `async fn handle_join_live(store, payload: &Value, account: Option<Caller>, limits: &RoomLimits, config: &WsConfig, now_ms) -> Vec<Value>` | Parse (failure → `rejected_event(InvalidPayload, None)`); trim `roomId`; resolve the caller (`IdentityMismatch`); blank `roomId` → `RoomNotFound` with no room id; a named attempt over the `room:join` bucket → `RateLimited`; a live room → `join_room`; a missing room → `RoomNotFound` with the room id, nothing written; store error → `internal`. Returns exactly one failure event or snapshot + capabilities + control. |
 | `join_room` (private) | `async fn -> Vec<Value>` | Anonymous identity: read the hash; `Some` → verify (`Ok(false)` → `IdentityMismatch`; task error → `internal`); `None` → `store_identity` (failure → `internal`). Then CAS `room_state_update` with `join_core::apply_join`; `Mutate(reason)` → the rejection event; any other error → `internal` (a room deleted or raced between the existence check and the update fails closed). Then `join_events`. |
 
 ```mermaid
 flowchart TD
-  A[parse payload] -->|bad| R1[join rejected slug_invalid]
+  A[parse payload] -->|bad| R1[join rejected invalid_payload]
   A --> B[resolve caller]
   B -->|no identity| R2[join rejected identity_mismatch]
-  B --> C{slug given?}
-  C -->|no| CREATE[create_and_join]
-  C -->|yes| D{room exists?}
-  D -->|yes| JOIN[join_room]
-  D -->|no| CREATE
+  B --> C{roomId given?}
+  C -->|no| R5[join rejected room_not_found]
+  C -->|yes| RL{room:join bucket}
+  RL -->|spent| R6[join rejected rate_limited]
+  RL -->|ok| D{room live?}
+  D -->|no| R5b[join rejected room_not_found, nothing written]
   D -->|store error| E[room error internal]
+  D -->|yes| JOIN[join_room]
   JOIN --> F{anonymous?}
   F -->|yes| G{identity hash stored?}
   G -->|yes| H{verify}
@@ -113,8 +114,6 @@ flowchart TD
   I -->|gate rejection| R4[join rejected password reason]
   I -->|other error| E
   I --> K[snapshot + capabilities + control]
-  CREATE --> L[decide + claim slug + register]
-  L --> JOIN
 ```
 
 Identity verification is awaited before the CAS. The password gate is checked

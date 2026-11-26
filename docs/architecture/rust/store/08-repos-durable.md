@@ -171,7 +171,7 @@ Custom-slug rooms are permanent; random-slug rooms are temporary.
 | `live_room_state(slug) -> Option<RoomState>` | Alias of `find_room` |
 
 Call sites observed: `register_room` in
-`crates/realtime/src/dispatch/store_join.rs::register_created_room`;
+`crates/realtime/src/room/lifecycle/admission/create.rs::create_room`;
 `rename_room` in `crates/realtime/src/room/settings/mod.rs`;
 `sweep_candidates` in `crates/realtime/src/room/lifecycle/sweep.rs`;
 `list_owned_rooms` in `crates/auth/src/account.rs` and

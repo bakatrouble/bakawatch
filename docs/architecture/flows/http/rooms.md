@@ -1,8 +1,43 @@
-# Room mutations
+# Room creation and mutations
 
-`DELETE /api/rooms/{id}`, `PATCH /api/rooms/{id}/settings`,
-`PUT /api/rooms/{id}/participants/{userId}/role`,
+`POST /api/rooms` (creation, below), `DELETE /api/rooms/{id}`,
+`PATCH /api/rooms/{id}/settings`, `PUT /api/rooms/{id}/participants/{userId}/role`,
 `POST /api/rooms/{id}/participants/{userId}/kick`.
+
+## POST /api/rooms
+
+Creation is a REST action. `room:join` only joins an existing room: a join naming a
+missing slug is refused with `room_not_found` and creates nothing, so a reconnect
+after a delete never recreates the room.
+
+- **Auth**: the session account when present; otherwise the anonymous pair in the body.
+  A session makes `identity` unused.
+- **Request**: `CreateRoomRequest {roomId?: string, identity?: {userId?, userSecret?}}`.
+  `roomId` asks for a custom slug (account callers only); absent or blank takes a random
+  slug. Anonymous callers take a random slug only while `ALLOW_ANONYMOUS=true`.
+- **Response**: `201` with `CreateRoomResponse {roomId}`, the claimed slug. The client joins
+  it over the socket next.
+- **Problems**: `400 slug_invalid` (custom slug fails `normalize_custom_slug`),
+  `401 unauthenticated` (no session and no anonymous pair), `403 create_forbidden`
+  (anonymous creation disabled), `403 custom_slug_requires_login` (anonymous custom slug),
+  `409 slug_taken` (already claimed, or a lost claim race), `429` (over the per-IP limit),
+  `500 internal_error`.
+- **Rate limit**: `room_create_limit`, 120/min per client IP, burst 60
+  (`crates/ratelimit/src/http.rs`). Not counted in `/api/health`.
+
+Handler chain (`crates/api/src/routes/room_create.rs:create_room_handler`):
+
+1. The session caller (`bakawatch_auth::caller::session_caller`), else
+   `anonymous_caller(identity.userId, identity.userSecret)`; neither is `401`.
+2. `bakawatch_realtime::room::lifecycle::admission::create_room` (realtime owns the rules):
+   - `decide(caller, roomId, config)` → `SlugMode::Random`, `SlugMode::Custom`, or a
+     `RejectReason` (`create_forbidden`, `custom_slug_requires_login`, `slug_invalid`).
+   - Custom: a live record already present → `slug_taken`; otherwise
+     `slugs::claim_custom_slug` claims atomically. Random: `slugs::claim_random_slug`.
+   - Anonymous owner: `identity::store_identity` stores the argon2id hash of the secret after
+     the claim, so the owner's first join verifies it (a refused slug never gets an identity row).
+   - `store.rooms.register_room` writes the SQL registry row (My Rooms and the sweeper see it).
+3. Success `201`; a store failure at any step is `500 internal_error`.
 
 All four are inside the session layer, share `RoomsState { store, hub: Option<RoomHub> }`,
 and identify the caller the same way: the session account when present, otherwise the

@@ -68,8 +68,8 @@ account dialog and replaces the URL with the previous page.
    `presence:batch`, `session:capabilities`, `session:clock`, `room:deleted`,
    `room:renamed`, `room:kicked`, `room:join:rejected`, then `onMounted`:
    - `fetchMe()`;
-   - `room.value = {id, slug: id, …}` (`id` is `''` when
-     `roomId === 'new'` and `?create=random`);
+   - `room.value = {id, slug: id, …}` (`id` is the route's room id; the room
+     already exists, created over REST before this page opened);
    - anonymous session: `ensureAnonymousIdentity()` (localStorage
      `bakawatch.anon.uid` / `.secret`) → `socket.connect({roomId, userId,
      userSecret, sessionKind:'room'})`;
@@ -78,7 +78,7 @@ account dialog and replaces the URL with the previous page.
 4. `web/src/realtime/ws.ts:RoomSocket.connect` → `open` →
    `BakawatchWebSocketAPIClient.connect()` opens `GET /api/ws`; on open the
    socket sends `room:join` (`sendJoin`): `{type, requestId, sessionKind,
-   roomId?, userId?, userSecret?, username?, joinPassword?}`. `roomId` is omitted when blank (random create).
+   roomId, userId?, userSecret?, username?, joinPassword?}`. `roomId` is always sent.
 
 **Wire.** `room:join` (client → server). No rate-limit bucket; never
 role-gated (`crates/realtime/src/dispatch/router/mod.rs:route` skips the gate
@@ -101,8 +101,10 @@ for `room:join`).
    - `state.backend().handle_join(payload, account, serve_config, now)` →
      `crates/realtime/src/dispatch/store_join.rs:handle_join_live`.
 3. `handle_join_live`: `parse_join_payload` → `resolve_caller` (account wins,
-   else anonymous `userId`+`userSecret`, else `identity_mismatch`) → if the
-   requested slug exists, `join_room`; else `create_and_join` (actions 3–4).
+   else anonymous `userId`+`userSecret`, else `identity_mismatch`) → a blank
+   `roomId` is `room_not_found`; a named room that is live goes to `join_room`;
+   a named room that is not live is `room_not_found`. Nothing is created here
+   (creation is `POST /api/rooms`, action 3).
 4. `join_room` verifies (or first stores) the anonymous identity hash through
    `store.live.identity_hash` / `identity::store_identity`, then runs
    `room_state_update` with `join_core::apply_join`
@@ -163,9 +165,9 @@ then `useRoomFeed.onSnapshot` → `web/src/stores/room.ts:onSnapshot`, which sto
 playlist (`state.playlist`), the action log (newest first), participants,
 `youtubeIframe`, `displayName`, SponsorBlock settings, and resets the control
 clock. `session:capabilities` sets `role`, `canMutate`, `canSettings`,
-`canDelete`; `isOwner` is `role === 'owner'`. If `creationPending`, the
-snapshot's `roomId` is adopted: `router.replace({name:'room', params:{id}})`,
-so `/room/new?create=random` becomes the generated slug.
+`canDelete`; `isOwner` is `role === 'owner'`. The page adopts the snapshot's
+`roomId` only when it differs from the URL (a slug rename), via
+`router.replace({name:'room', params:{id}})`.
 
 **Resulting UI, other members.** The `room:control` structure frame updates
 their store (playlist and position) through `onControl`; `presence:batch` from
@@ -175,6 +177,9 @@ the 250 ms ticker adds the new viewer within a tick.
 
 ## 3. Create a room with a random slug
 
+Creation is REST (`POST /api/rooms`). The join is a separate socket step that
+happens on the room page after the room exists.
+
 **Where it starts.** `web/src/pages/Landing.vue`: the dice button
 (`aria-label="random room"`) → `onRandomRoom`.
 
@@ -183,36 +188,33 @@ reflects `ALLOW_ANONYMOUS` for anonymous callers). When false the page shows
 `Room creation is disabled for guests right now. Log in first.` and sends
 nothing.
 
-**Frontend chain.** `router.push({name:'room', params:{id:'new'},
-query:{create:'random'}})` → room page mounts with `roomId === 'new'` →
-`useRoomConnection` sets `creationPending = true` and connects with `roomId:
-''`, so `sendJoin` omits `roomId`.
+**Frontend chain.** `createAndOpen(null)` → `api.rooms.createRoom(null,
+anonymousPair())` (`web/src/api/http/rooms.ts`, generated `createRoomHandler`).
+Anonymous callers send the browser-kept pair (`ensureAnonymousIdentity`);
+logged-in callers send none. On `201` the page navigates to
+`router.push({name:'room', params:{id: roomId}})`; the room page then joins
+that id like action 5.
 
-**Backend chain.** `handle_join_live`: `requested = None` → `create_and_join`
-→ `claim_room` → `create_room` (`crates/realtime/src/room/lifecycle/admission/create.rs`):
-`decide` returns `Admission::Create{SlugMode::Random}` for an anonymous caller
-when `allow_anonymous`, or for an account caller with no requested slug;
-`slugs::claim_random_slug` generates and retries a slug, writing
-`create_room_state` (owner = caller, `OwnerKind::Anonymous` or `User`,
-`permanent: false`); `register_created_room` writes the SQL registry row when
-the claim is fresh; then `join_room` on the new slug. The join path is the
-same as action 2, and the creator becomes `owner` because
-`caller.user_id() == owner_id`.
+**Backend chain.** `POST /api/rooms` (`crates/api/src/routes/room_create.rs`):
+the session caller, else `anonymous_caller(identity)`. `create_room`
+(`crates/realtime/src/room/lifecycle/admission/create.rs`): `decide` →
+`SlugMode::Random`; `slugs::claim_random_slug` generates and retries a slug,
+writing `create_room_state` (owner = caller, `OwnerKind::Anonymous` or `User`,
+`permanent: false`); the anonymous owner's identity is stored as a hash; the
+SQL registry row is written (`store.rooms.register_room`).
 
 **Store writes.** `room:{id}:state`, `room:index` (slug claim),
-`user:{uid}:rooms` for account owners (the claim script), SQL `rooms` row.
+`user:{uid}:rooms` for account owners (the claim script), `room:{id}:identity`
+for anonymous owners, SQL `rooms` row.
 
-**Wire.** `room:join` without `roomId`; answer `room:snapshot` (with the
-generated `roomId`) plus `session:capabilities`, then `room:control` fan-out.
+**Resulting UI.** The URL becomes `/room/<generated-slug>`; the room page joins
+and renders the empty stage with `No items yet.` Other members do not exist
+yet.
 
-**Resulting UI.** The URL is replaced with `/room/<generated-slug>` when the
-snapshot arrives; the room page renders the empty stage and the sidebar with
-`No items yet.` Other members do not exist yet.
-
-**Errors.** `create_forbidden` → `useJoinPassword` shows
-`Room creation is disabled for guests right now. Log in first.` and logs
-`room_join` rejected. Store failures answer `room:error` / `internal`
-(fail-closed).
+**Errors.** `create_forbidden` (403) → `Room creation is disabled for guests
+right now. Log in first.`; `401` → `Log in to create a room.`; other failures
+show the problem text inline on the landing page. The room is not created
+in those cases.
 
 ---
 
@@ -225,15 +227,16 @@ form (`aria-label="custom slug"`), shown only when
 **Preconditions.** Logged-in account. The form validates locally with
 valibot: 1–128 chars, `^[a-z0-9\-_]+$`.
 
-**Frontend chain.** `router.push({name:'room', params:{id: slug}})`; the room
-page joins that id with the normal `room:join`.
+**Frontend chain.** `claimOrOpen(slug)` → `createRoom(slug, null)`. On `201`
+the page navigates to `/room/<slug>`; the room page joins it (action 5). On
+`slug-taken` the page navigates to `/room/<slug>` as well: the existing room
+opens, as a typed name always did.
 
-**Backend chain.** `handle_join_live`: the slug is absent from the live store
-→ `create_and_join` → `create_room` → `decide` for `Caller::Account` with
-`Some(raw)` → `slugs::normalize_custom_slug`; invalid → `slug_invalid`;
-valid → `SlugMode::Custom(slug)`. `claim_custom_slug` claims atomically with
-`permanent: true`. If another creator won the race, the winner's record is
-loaded and joined (`created: false`).
+**Backend chain.** `create_room` → `decide` for `Caller::Account` with
+`Some(raw)` → `slugs::normalize_custom_slug`; invalid → `slug_invalid` (400).
+A live record already present → `slug_taken` (409). Otherwise
+`slugs::claim_custom_slug` claims atomically with `permanent: true`; a lost
+claim race is `slug_taken` (409).
 
 **Store writes.** Same keys as action 3; the record is `permanent: true`.
 
@@ -241,9 +244,14 @@ loaded and joined (`created: false`).
 under `Permanent Rooms` in `My rooms` (`permanent` comes from the record).
 
 **Errors.** `slug_invalid` → `That slug is not valid. Use 1–128 chars: a–z,
-0–9, - or _.`; `slug_taken` (claim race, winner record unreadable) → `That
-slug is already taken.`; anonymous custom slugs are rejected before this
-path (action 6).
+0–9, - or _.` (inline). `slug_taken` is not an error here: it opens the
+existing room. Anonymous custom slugs are refused with
+`custom_slug_requires_login` (action 7), which cannot happen from this form
+because only logged-in callers see it.
+
+**Typed name in the paste box.** A logged-in caller who types a plain name
+(not a link) into the top box gets the same create-or-open (`claimOrOpen`).
+Anonymous callers and links only open the room.
 
 ---
 
@@ -255,7 +263,8 @@ path (action 6).
 
 **Backend chain.** `handle_join_live` → `store.live.get_state(slug)` returns
 the record → `join_room` → identity check → `apply_join` (no password, role =
-owner by id or `default_join_role`) → `join_events`.
+owner by id or `default_join_role`) → `join_events`. A slug that is not live is
+refused with `room_not_found` (action 7); a join never creates a room.
 
 **Wire.** `room:snapshot`, `session:capabilities` on the joining socket;
 `room:control` fanned out to the room.
@@ -360,21 +369,26 @@ Player/Embed.
 
 | reason | when the server sends it | UI text |
 | --- | --- | --- |
-| `create_forbidden` | anonymous creation while `ALLOW_ANONYMOUS=false` | `Room creation is disabled for guests right now. Log in first.` |
-| `custom_slug_requires_login` | anonymous caller requested a slug that does not exist | `Custom slugs need a login. Use the random room button or log in.` |
-| `slug_taken` | custom claim lost and the winner record is unreadable | `That slug is already taken.` |
-| `slug_invalid` | custom slug failed `normalize_custom_slug`, or the join payload did not parse | `That slug is not valid. Use 1–128 chars: a–z, 0–9, - or _.` |
+| `room_not_found` | the named room is not live, or no room id was sent; nothing is created | the deleted state: toast `This room was deleted.` and a return to `/` on the room page; `This room was deleted.` inline on player, embed and control. No retry. |
+| `invalid_payload` | the join payload does not decode | generic `Cannot join this room` / `Room error.` toast |
+
+Room creation refusals (`create_forbidden`, `custom_slug_requires_login`,
+`slug_taken`, `slug_invalid`) are not join reasons any more. They answer
+`POST /api/rooms` as problems and render on the landing page (actions 3 and 4).
 | `identity_mismatch` | no account and no `userId`+`userSecret`, or the stored hash rejects the secret | generic `Cannot join this room` / `Room error.` toast (the frame carries no message text) |
 | `rate_limited` | more than 10 `room:join` attempts in 1 minute for this room and user (`RoomLimits`, `MessageKind::RoomJoin`); checked before the password verify | generic `Cannot join this room` / `Room error.` toast (`useRoomJoin.onJoinError`; the join path does not map `rate_limited` to the rate toast) |
 
 **Reconnect suppression.** `RoomSocket.dispatch` sets `joinRejected = true`
 on any `room:join:rejected` and `scheduleReconnect` refuses to run while it
 is set, so a rejected join does not loop. A successful `room:snapshot` or
-`session:capabilities` clears the latch.
+`session:capabilities` clears the latch. A `room_not_found` refusal therefore
+never reconnects, and a reopened URL of a deleted room is refused the same way.
 
 **Backend mapping.** `crates/realtime/src/dispatch/join.rs:JoinReject::reason`
-maps `RejectReason` (`crates/realtime/src/room/lifecycle/admission/mod.rs`)
-to the wire strings; `crates/realtime/src/dispatch/store_join.rs` builds `rejected_event`.
+gives the wire strings; `crates/realtime/src/dispatch/store_join.rs` builds
+`rejected_event`. Creation refusals use `RejectReason`
+(`crates/realtime/src/room/lifecycle/admission/mod.rs`) and map to problems in
+`crates/api/src/routes/room_create.rs`.
 
 **Embed-only reasons.** `web/src/pages/Embed.vue:onJoinRejected` also maps
 `media_unsupported` / `media_url_unsupported` to

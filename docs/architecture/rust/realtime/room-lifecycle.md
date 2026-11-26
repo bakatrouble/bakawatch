@@ -5,8 +5,8 @@ Files:
 | File | Lines |
 | --- | --- |
 | `crates/realtime/src/room/lifecycle/mod.rs` | 7 |
-| `crates/realtime/src/room/lifecycle/admission/mod.rs` | 123 |
-| `crates/realtime/src/room/lifecycle/admission/create.rs` | 154 |
+| `crates/realtime/src/room/lifecycle/admission/mod.rs` | 107 |
+| `crates/realtime/src/room/lifecycle/admission/create.rs` | 139 |
 | `crates/realtime/src/room/lifecycle/slugs.rs` | 112 |
 | `crates/realtime/src/room/lifecycle/delete/mod.rs` | 244 |
 | `crates/realtime/src/room/lifecycle/delete/request.rs` | 99 |
@@ -20,25 +20,30 @@ slugs helpers, Valkey keys), `bakawatch_schema::room`, `crate::config::WsConfig`
 
 ---
 
-## admission/mod.rs — pure create/join decision
+## admission/mod.rs — pure creation decision
+
+Creation is REST only (`POST /api/rooms`, see
+[`flows/http/rooms.md`](../../flows/http/rooms.md)); `room:join`
+never creates. The decision and the store-backed creation both live here; the
+API crate only maps the outcome to problems.
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
 | `SlugMode` | `enum { Random, Custom(String) }` | Random = server-generated petname slug; custom = already trimmed/lowercased/validated. |
-| `Admission` | `enum { Join, Create { slug_mode: SlugMode }, Reject(RejectReason) }` | Decision for a `room:join`. |
-| `RejectReason` | `enum { CreateForbidden, SlugInvalid, SlugTaken, CustomSlugRequiresLogin, Unknown }` | `reason()` → `create_forbidden`, `slug_invalid`, `slug_taken`, `custom_slug_requires_login`, `unknown`. Implements `Display` as the same string. |
-| `decide` | `fn decide(caller: &Caller, requested_slug: Option<&str>, room_exists: bool, config: &WsConfig) -> Admission` | Existing room → `Join` always. Missing room: anonymous with `allow_anonymous == false` → `CreateForbidden`; anonymous with a non-blank slug → `CustomSlugRequiresLogin`; anonymous with none → random create; account with none → random create; account with a slug → normalize (`SlugInvalid` on failure) then custom create. |
+| `RejectReason` | `enum { CreateForbidden, SlugInvalid, SlugTaken, CustomSlugRequiresLogin }` | `reason()` → `create_forbidden`, `slug_invalid`, `slug_taken`, `custom_slug_requires_login`. Implements `Display` as the same string. |
+| `decide` | `fn decide(caller: &Caller, requested_slug: Option<&str>, config: &WsConfig) -> Result<SlugMode, RejectReason>` | Anonymous with `allow_anonymous == false` → `CreateForbidden`; anonymous with a non-blank slug → `CustomSlugRequiresLogin`; anonymous with none → `Random`; account with none → `Random`; account with a slug → normalize (`SlugInvalid` on failure) then `Custom`. |
+| `anonymous_caller` | `fn anonymous_caller(user_id: Option<&str>, user_secret: Option<&str>) -> Option<Caller>` | Both members present and non-empty (blank id refused). Shared by the REST create and the WS join. |
 
 Decision table:
 
-| Room exists | Caller | Slug | Result |
-| --- | --- | --- | --- |
-| yes | any | any | `Join` |
-| no | anonymous | — | `Create{random}` if `allow_anonymous`, else `Reject(CreateForbidden)` |
-| no | anonymous | given | `Reject(CustomSlugRequiresLogin)` (or `CreateForbidden` first when anonymous creation is off) |
-| no | account | none | `Create{random}` |
-| no | account | valid | `Create{Custom(normalized)}` |
-| no | account | invalid | `Reject(SlugInvalid)` |
+| Caller | Slug | Result |
+| --- | --- | --- |
+| anonymous, `allow_anonymous` off | any | `Err(CreateForbidden)` |
+| anonymous | given (non-blank) | `Err(CustomSlugRequiresLogin)` |
+| anonymous | none | `Ok(Random)` |
+| account | none | `Ok(Random)` |
+| account | valid | `Ok(Custom(normalized))` |
+| account | invalid | `Err(SlugInvalid)` |
 
 Reads only `config.allow_anonymous`.
 
@@ -48,12 +53,12 @@ Reads only `config.allow_anonymous`.
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
-| `RoomCreated` | `struct { slug: String, state: RoomState, created: bool }` (`Clone, Debug, PartialEq`) | `created: false` means the slug was already claimed and the caller joins that record. |
-| `AdmissionError` | `enum { Rejected(RejectReason), Store(#[from] StoreError), RoomStore(#[from] RoomStoreError) }` | `reason()` → the reject reason's code, or `internal`. `From<SlugError>` maps `Invalid` → `SlugInvalid`, `Taken`/`RetriesExhausted` → `SlugTaken`, store/room errors through. |
-| `create_room` | `async fn create_room(store: &Store, caller: &Caller, requested_slug: Option<&str>, config: &WsConfig) -> Result<RoomCreated, AdmissionError>` | Runs `decide(..., room_exists=false)` (`Join` is unreachable there). Builds the state with `create_room_state(slug, owner_id, owner_kind, now_ms)`, sets `permanent` (custom = true, random = false) and serializes. **Custom**: an existing record joins (`created:false`); otherwise `claim_custom_slug`; a lost race re-loads the winner and joins; a winner row that is missing/unreadable → `Rejected(SlugTaken)`. **Random**: `claim_random_slug` with a per-candidate state builder, then loads the record; missing → `Rejected(SlugTaken)`. |
+| `AdmissionError` | `enum { Rejected(RejectReason), Store(#[from] StoreError), RoomStore(#[from] RoomStoreError), Registry(#[from] SqlStoreError), Identity(#[from] IdentityError) }` | `Rejected` maps to a problem (`crates/api/src/routes/room_create.rs`); the others are `500 internal_error`. `From<SlugError>` maps `Invalid` → `SlugInvalid`, `Taken`/`RetriesExhausted` → `SlugTaken`, store/room errors through. |
+| `create_room` | `async fn create_room(store: &Store, caller: &Caller, requested_slug: Option<&str>, config: &WsConfig) -> Result<String, AdmissionError>` | Returns the claimed slug. Order: `decide`; claim; load the winner (missing → `Rejected(SlugTaken)`); `store_identity` for an anonymous owner (after the claim, so a refused slug never gets a foreign identity row); `store.rooms.register_room` (SQL registry row). |
+| `claim` (private) | `async fn claim(store, caller, slug_mode) -> Result<String, AdmissionError>` | State built with `create_room_state(slug, owner_id, owner_kind, now_ms)`; `permanent` true for custom, false for random. **Custom**: an existing live record → `Rejected(SlugTaken)`; otherwise `claim_custom_slug` (a lost race is `SlugTaken`). **Random**: `claim_random_slug` with a per-candidate state builder. |
 
 Side effects: atomic slug claim (`SET NX` + `room:index` + owner set, inside
-the store), reads. Errors: `AdmissionError`.
+the store), identity hash write, SQL registry row. Errors: `AdmissionError`.
 
 ---
 

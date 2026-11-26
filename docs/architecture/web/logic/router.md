@@ -15,7 +15,7 @@ is its own chunk except `/account`, whose component is an inline
 | Path | Name | Component / target | `meta` | Notes |
 | --- | --- | --- | --- | --- |
 | `/` | `landing` | `pages/Landing.vue` | — | |
-| `/room/:id` | `room` | `pages/Room.vue` | — | `:id` may be `new` (creation) or a slug. |
+| `/room/:id` | `room` | `pages/Room.vue` | — | `:id` is the slug of an existing room (rooms are created over REST before this route opens). |
 | `/room/:id/embed` | `embed` | `pages/Embed.vue` | — | The page joins with `sessionKind: 'embed'`. |
 | `/room/:id/player` | `player` | `pages/Player.vue` | — | Identity handover in the URL hash; the page joins with `sessionKind: 'player'`. |
 | `/room/:id/control` | `control` | `pages/Control.vue` | — | Identity handover in the URL hash; the page joins with `sessionKind: 'control'`. |

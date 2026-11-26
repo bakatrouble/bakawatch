@@ -135,13 +135,13 @@ room" and navigates to `/`. Rejoining is not blocked by the server.
 
 `dispatch::join::rejected_event`, called from the join flow only:
 `store_join::handle_join_live` (unparsable payload, caller mismatch, password
-gate, admission refusal, identity mismatch) and `create_and_join`. Sent as a
+gate, identity mismatch, `room_not_found`, rate limit). Sent as a
 direct reply on the sender's socket; never fanned out.
 
 ### Reasons
 
-`password_required`, `invalid_password`, `create_forbidden`, `slug_taken`,
-`slug_invalid`, `custom_slug_requires_login`, `identity_mismatch`.
+`password_required`, `invalid_password`, `room_not_found`, `invalid_payload`,
+`identity_mismatch`, `rate_limited`.
 `JoinReject::RateLimited` serialises as `rate_limited` when the `(room, user)`
 `room:join` bucket is spent (`store_join::handle_join_live`).
 
@@ -149,8 +149,8 @@ direct reply on the sender's socket; never fanned out.
 
 `useJoinPassword.onJoinRejected` (room page) and the `Player.vue` /
 `Control.vue` / `Embed.vue` copies: password reasons open the password prompt,
-creation/slug reasons render inline text, anything else goes to the join-error
-toast. `RoomSocket.dispatch` sets `joinRejected` when the frame carries a
+`room_not_found` shows the deleted state (`This room was deleted.`, the room
+page leaves to `/`), anything else goes to the join-error toast. `RoomSocket.dispatch` sets `joinRejected` when the frame carries a
 non-empty `reason`, which stops the reconnect loop until a snapshot,
 capabilities frame, `retryJoin`, or `connect` clears it.
 

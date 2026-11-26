@@ -29,8 +29,9 @@ it (file links above).
 
 **Room entry and session (01):** app load and session; open a room and join;
 create a random room; create a custom-slug room; join an existing room; join a
-password-protected room; join rejections (create forbidden, custom slug,
-taken, invalid, identity, rate limited); reconnect and rename re-join; leave;
+password-protected room; join rejections (room not found, identity, password,
+rate limited); room creation refusals (create forbidden, custom slug, taken,
+invalid); reconnect and rename re-join; leave;
 kicked; room deleted; room not found mid-use; player/embed/control surfaces.
 
 **Playback (02):** play/pause from the room player; play/pause from the
@@ -159,9 +160,10 @@ These are facts from the code, not opinions:
    the playback-mutation shape carries `generation, position, updatedAt,
    serverWallNowMs`. The browser's envelope flattener hoists both into the
    same flat fields (`paused`, `positionMs`, `playbackRate`, …).
-9. **A client-picked slug is a creation request only when the room is
-    missing.** An anonymous caller asking for a missing slug gets
-    `custom_slug_requires_login` even if the slug looks like a dead room.
+9. **Creation is REST; a join never creates.** `POST /api/rooms` claims a
+    slug (a custom slug is logged-in only, so an anonymous caller gets
+    `403 custom_slug_requires_login`). A `room:join` naming a slug that is not
+    live is `room_not_found`, so a deleted room cannot be recreated by a join.
 10. **Identity is bound at join.** Logging in or out does not change an open
     socket's `user_id`/`role`; the next `room:join` picks the new identity.
     The one live role update is the targeted `session:capabilities` after a

@@ -35,7 +35,7 @@ One `RoomSocket` instance is created per room page (the room page calls
 | --- | --- |
 | `WireMessage` | `{ type: string; requestId?: string \| null; sourceUserId?: string \| null; [field: string]: unknown }` — the in-process frame shape after parsing and flattening. |
 | `SocketStatus` | `'connecting' \| 'open' \| 'reconnecting' \| 'closed'`. |
-| `RoomJoinInput` | Join fields: `roomId?`, `userId?`, `userSecret?`, `username?`, `joinPassword?`, `sessionKind?: 'room' \| 'player' \| 'control' \| 'embed'`. `joinPassword` is memory-only. |
+| `RoomJoinInput` | Join fields: `roomId` (required: the room to join), `userId?`, `userSecret?`, `username?`, `joinPassword?`, `sessionKind?: 'room' \| 'player' \| 'control' \| 'embed'`. `joinPassword` is memory-only. |
 | `MessageHandler` | `(message: WireMessage) => void`. |
 | `Unsubscribe` | `() => void`. |
 
@@ -113,7 +113,8 @@ Returns `false` only when no `joinInput` exists.
 Used after `room:renamed`. Replaces `joinInput.roomId` so later reconnects use the
 new slug, and, when the client is open, sends `room:join` immediately (the server
 answers with a fresh `room:snapshot`). No-op when no `joinInput` exists. It does
-**not** change the URL; the caller does that.
+**not** change the URL; the caller does that. A join is never a create: the
+renamed slug is live, so the join joins it.
 
 ### Fields
 
@@ -134,7 +135,7 @@ answers with a fresh `room:snapshot`). No-op when no `joinInput` exists. It does
 | `attempts` | Consecutive failed opens; reset to `0` on a successful open. Also selects `'connecting'` vs `'reconnecting'` in `open()`. |
 | `closed` | Set by `close()`; suppresses reconnect and the connect callbacks. |
 | `joinRejected` | Set when a `room:join:rejected` frame with a non-empty marker arrives; suppresses reconnect until a snapshot/capabilities frame or `retryJoin`/`connect` clears it. |
-| `roomGone` | Set by a `room:deleted` frame; cleared only by `connect()`. Suppresses every reconnect, so a deleted room is never re-joined (a join naming a missing room creates it). SYNC-289. |
+| `roomGone` | Set by a `room:deleted` frame; cleared only by `connect()`. Suppresses every reconnect, so a deleted room is never re-joined. A join naming a missing room is refused (`room_not_found`) and creates nothing. SYNC-289. |
 
 ### Private method reference
 
@@ -144,7 +145,7 @@ answers with a fresh `room:snapshot`). No-op when no `joinInput` exists. It does
 | `open()` | Clears the timer; publishes `'connecting'` when `attempts === 0` else `'reconnecting'`; constructs a new `BakawatchWebSocketAPIClient`; bridges every `KNOWN_SERVER_TYPES` entry plus every non-`'*'` subscribed type; drops binary frames (`onBinary(() => {})`); installs `onClose`; starts `client.connect()`. On success: if this client is still current and not closed → `attempts = 0`, publish `'open'`, `sendJoin(joinInput)`. On failure: if still current → forget the client, `scheduleReconnect()`. | New WebSocket, listeners, telemetry, `room:join` frame. |
 | `bridge(client, type)` | Registers one generated-client listener for `type` (once per client, tracked in `bridged`) that runs `dispatch(asKnownMessage(flattenMessage(message)))`. | Adds a listener. |
 | `scheduleReconnect()` | No-op when `closed`, `joinRejected` or `roomGone`. Computes `backoffDelayMs(attempts)`, logs `logReconnectAttempt(attempts + 1, delay)`, increments `attempts`, publishes `'reconnecting'`, arms a `setTimeout` that calls `open()` when still not closed/rejected/room-gone. | Timer, telemetry. |
-| `sendJoin(join)` | Builds the `room:join` envelope: always `type`, a fresh `requestId`, `sessionKind` (default `'room'`); `roomId` only when it trims to a non-empty string (absent asks the server for a random slug); `userId` + `userSecret` only when both are present; `username` when truthy; `joinPassword` when a non-empty string. Sends; swallows a throw (a close racing the join; the reconnect re-sends on open). | One WS frame. |
+| `sendJoin(join)` | Builds the `room:join` envelope: always `type`, a fresh `requestId`, `roomId` (trimmed, always sent), `sessionKind` (default `'room'`), and the anonymous pair, `username` and `joinPassword` when set. A join never creates a room. | `join: RoomJoinInput` | `void` | No-op while the socket is not open. |
 | `dispatch(message)` | Latch bookkeeping, then fan-out: `handlers[message.type]` then `handlers['*']`. Bookkeeping: (`0`) on `room:deleted` → `roomGone = true`; (`a`) on `room:snapshot` or `session:capabilities` → `joinRejected = false`; (`b`) on `room:join:rejected` or `room:error` with a non-empty string `code`/`reason` → `joinRejected = (type === 'room:join:rejected')`. So a `room:error` clears the latch rather than setting it. | Calls handlers synchronously. |
 | `clearReconnectTimer()` | Clears and nulls `reconnectTimer`. | — |
 

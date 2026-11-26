@@ -40,7 +40,7 @@ engine and socket transport touch.
 
 | Field | Type | Source setting | Meaning |
 | --- | --- | --- | --- |
-| `allow_anonymous` | `bool` | `AUTH__ALLOW_ANONYMOUS` | Anonymous callers may create random-slug rooms. |
+| `allow_anonymous` | `bool` | `AUTH__ALLOW_ANONYMOUS` | Anonymous callers may create random-slug rooms (`POST /api/rooms`). |
 | `youtube_iframe_default` | `bool` | `REALTIME__YOUTUBE_IFRAME_DEFAULT` | Global IFrame default. |
 | `room_playlist_limit` | `u32` | `REALTIME__ROOM_PLAYLIST_LIMIT` | Playlist cap used by reducers. |
 | `room_action_log_limit` | `u32` | `REALTIME__ROOM_ACTION_LOG_LIMIT` | Action-log cap used by reducers. |

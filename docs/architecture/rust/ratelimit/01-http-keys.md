@@ -24,6 +24,8 @@ Modules: `crates/ratelimit/src/lib.rs`, `http.rs`, `keys.rs`.
 | `PROXY_TOKEN_BURST` | `pub const u32 = 1200` | Per-token burst. | — |
 | `MEDIA_CHECK_PER_MINUTE` | `pub const u32 = 10` | Media check sustained rate. | — |
 | `MEDIA_CHECK_BURST` | `pub const u32 = 10` | Media check burst. | — |
+| `ROOM_CREATE_PER_MINUTE` | `pub const u32 = 120` | Room creation (`POST /api/rooms`) sustained rate, per client IP. | — |
+| `ROOM_CREATE_BURST` | `pub const u32 = 60` | Room-create burst. | — |
 | `OTLP_IP_PER_MINUTE` | `pub const u32 = 120` | OTLP browser proxy sustained rate. | — |
 | `OTLP_IP_BURST` | `pub const u32 = 120` | OTLP burst. | — |
 | `PLAYLIST_PREVIEW_PER_MINUTE` | `pub const u32 = 30` | Playlist preview sustained rate (a chosen default, not a specified number). | — |
