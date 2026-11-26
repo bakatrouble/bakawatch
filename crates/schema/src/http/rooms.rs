@@ -49,6 +49,30 @@ pub struct DeleteRequest {
     pub identity: AnonymousIdentity,
 }
 
+/// `POST /api/rooms` JSON body. `roomId` asks for a custom slug (logged-in
+/// callers only); absent or blank gets a random slug. Anonymous callers pass
+/// their browser-kept pair as `identity`; a session cookie makes it unused.
+/// @openapi
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateRoomRequest {
+    /// Custom slug to claim; absent or blank for a random slug.
+    #[serde(default)]
+    pub room_id: Option<String>,
+    /// Anonymous owner identity (ignored when a session is present).
+    #[serde(default)]
+    pub identity: AnonymousIdentity,
+}
+
+/// `POST /api/rooms` `201` body: the claimed room id. Join it over the socket.
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateRoomResponse {
+    /// Claimed room slug.
+    pub room_id: String,
+}
+
 // My-rooms endpoint DTOs (`GET /api/me/rooms`).
 /// Maximum rows returned by `GET /api/me/rooms`.
 pub const MY_ROOMS_MAX: usize = 200;

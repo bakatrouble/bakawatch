@@ -19,10 +19,12 @@ pub enum SessionKind {
     Embed,
 }
 
-/// Client-to-server room join / room creation request.
+/// Client-to-server room join request.
 ///
-/// A new `roomId` performs room creation. Anonymous sockets send
-/// `userId` + `userSecret`; logged-in session-cookie users omit both.
+/// Joins an existing room only: a missing `roomId` is refused with
+/// `room_not_found`. Rooms are created with `POST /api/rooms`. Anonymous
+/// sockets send `userId` + `userSecret`; logged-in session-cookie users omit
+/// both.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi

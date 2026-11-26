@@ -19,14 +19,33 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
+use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
+use bakawatch_realtime::room::lifecycle::admission::create_room;
+use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
 use bakawatch_ws::WsState;
 
-/// Ws state over a fresh live store (its own Valkey keyspace and SQL db).
-async fn live_state() -> WsState {
-    WsState::new(RoomHub::new(live_store().await))
+/// Ws state over a fresh live store (its own Valkey keyspace and SQL db),
+/// with the store handle the test creates rooms in.
+async fn live_state() -> (Store, WsState) {
+    let store = live_store().await;
+    (store.clone(), WsState::new(RoomHub::new(store)))
+}
+
+/// Create a random-slug room owned by the anonymous `owner` (secret
+/// `secret-<owner>`) through the REST creation path, in the server's store.
+/// Joins over the socket never create rooms, so every test does this first.
+async fn create_owned_room(store: &Store, owner: &str) -> String {
+    let caller = Caller::Anonymous {
+        user_id: owner.to_owned(),
+        user_secret: format!("secret-{owner}"),
+    };
+    create_room(store, &caller, None, &WsConfig::test_config())
+        .await
+        .expect("create room")
 }
 
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
@@ -117,11 +136,12 @@ async fn collect_until(
 
 #[tokio::test]
 async fn join_then_snapshot_over_real_socket() {
-    let addr = spawn(live_state().await).await;
+    let (store, state) = live_state().await;
+    let addr = spawn(state).await;
     let mut ws = connect(addr).await;
+    let room = create_owned_room(&store, "alice").await;
 
-    // No roomId: anonymous creation with a random slug.
-    ws.send(join_frame("alice", "secret-alice", None))
+    ws.send(join_frame("alice", "secret-alice", Some(&room)))
         .await
         .unwrap();
     let events = collect_until(
@@ -141,8 +161,7 @@ async fn join_then_snapshot_over_real_socket() {
         .iter()
         .find(|e| e["type"] == "room:snapshot")
         .expect("snapshot");
-    let room_id = snapshot["roomId"].as_str().expect("snapshot roomId");
-    assert!(!room_id.is_empty(), "random slug assigned");
+    assert_eq!(snapshot["roomId"], room.as_str());
     // The creator owns the room and may mutate.
     assert_eq!(snapshot["payload"]["ownerId"], "alice");
     let caps = events
@@ -161,38 +180,28 @@ async fn join_then_snapshot_over_real_socket() {
 
 #[tokio::test]
 async fn presence_batch_reaches_room_only() {
-    let state = live_state().await;
+    let (store, state) = live_state().await;
     let addr = spawn(state).await;
 
-    // Socket A creates a room; socket C creates a different one.
+    // Room A (alice) and room C (carol) exist; alice joins A, carol joins C.
+    let room_a = create_owned_room(&store, "alice").await;
+    let room_c = create_owned_room(&store, "carol").await;
+    assert_ne!(room_a, room_c, "random slugs differ");
     let mut alice = connect(addr).await;
     alice
-        .send(join_frame("alice", "secret-alice", None))
+        .send(join_frame("alice", "secret-alice", Some(&room_a)))
         .await
         .unwrap();
     let events = collect_until(&mut alice, &["room:snapshot"], Duration::from_secs(5)).await;
-    let room_a = events
-        .iter()
-        .find(|e| e["type"] == "room:snapshot")
-        .expect("A snapshot")["roomId"]
-        .as_str()
-        .expect("room A id")
-        .to_owned();
+    assert!(events.iter().any(|e| e["type"] == "room:snapshot"));
 
     let mut carol = connect(addr).await;
     carol
-        .send(join_frame("carol", "secret-carol", None))
+        .send(join_frame("carol", "secret-carol", Some(&room_c)))
         .await
         .unwrap();
     let events = collect_until(&mut carol, &["room:snapshot"], Duration::from_secs(5)).await;
-    let room_c = events
-        .iter()
-        .find(|e| e["type"] == "room:snapshot")
-        .expect("C snapshot")["roomId"]
-        .as_str()
-        .expect("room C id")
-        .to_owned();
-    assert_ne!(room_a, room_c, "random slugs differ");
+    assert!(events.iter().any(|e| e["type"] == "room:snapshot"));
 
     // Socket B joins A's room.
     let mut bob = connect(addr).await;
@@ -246,21 +255,16 @@ async fn presence_batch_reaches_room_only() {
 
 #[tokio::test]
 async fn room_deleted_sends_message_and_closes() {
-    let state = live_state().await;
+    let (store, state) = live_state().await;
     let addr = spawn(state.clone()).await;
+    let room = create_owned_room(&store, "dave").await;
 
     let mut ws = connect(addr).await;
-    ws.send(join_frame("dave", "secret-dave", None))
+    ws.send(join_frame("dave", "secret-dave", Some(&room)))
         .await
         .unwrap();
     let events = collect_until(&mut ws, &["room:snapshot"], Duration::from_secs(5)).await;
-    let room = events
-        .iter()
-        .find(|e| e["type"] == "room:snapshot")
-        .expect("snapshot")["roomId"]
-        .as_str()
-        .expect("room id")
-        .to_owned();
+    assert!(events.iter().any(|e| e["type"] == "room:snapshot"));
 
     // T25 owns the deletion; here the event is published directly and the
     // transport must deliver it, then close the member socket.
@@ -298,6 +302,7 @@ async fn live_valkey_join_then_snapshot() {
     use clap::Parser as _;
 
     let store = live_store().await;
+    let room = create_owned_room(&store, "live-ws").await;
     let url = bakawatch_store::test_helpers::valkey_test_url();
     let serve = bakawatch::cli::Cli::try_parse_from(["bakawatch", "--valkey-url", url.as_str()])
         .expect("test config args")
@@ -314,7 +319,7 @@ async fn live_valkey_join_then_snapshot() {
     let addr = spawn(state).await;
 
     let mut ws = connect(addr).await;
-    ws.send(join_frame("live-ws", "live-ws-secret", None))
+    ws.send(join_frame("live-ws", "secret-live-ws", Some(&room)))
         .await
         .unwrap();
     let events = collect_until(&mut ws, &["room:snapshot"], Duration::from_secs(10)).await;

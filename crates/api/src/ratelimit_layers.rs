@@ -13,7 +13,7 @@ use crate::routes::http_problem::{problem_response, problem_response_with_header
 use bakawatch_ratelimit::http::{
     KeyedRateLimitLayer, MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, OTLP_IP_BURST,
     OTLP_IP_PER_MINUTE, PROXY_IP_BURST, PROXY_IP_PER_MINUTE, PROXY_TOKEN_BURST,
-    PROXY_TOKEN_PER_MINUTE, keyed_limit_nonzero,
+    PROXY_TOKEN_PER_MINUTE, ROOM_CREATE_BURST, ROOM_CREATE_PER_MINUTE, keyed_limit_nonzero,
 };
 use bakawatch_ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor};
 use bakawatch_ratelimit::nonzero;
@@ -67,6 +67,14 @@ pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
 pub fn media_check_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor> {
     const PER_MINUTE: NonZeroU32 = nonzero(MEDIA_CHECK_PER_MINUTE);
     const BURST: NonZeroU32 = nonzero(MEDIA_CHECK_BURST);
+    keyed_limit_nonzero(PER_MINUTE, BURST, client_ip, governor_problem)
+}
+
+/// Room-create limit: 120/min per IP, burst 60 (`POST /api/rooms`).
+#[must_use]
+pub fn room_create_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor> {
+    const PER_MINUTE: NonZeroU32 = nonzero(ROOM_CREATE_PER_MINUTE);
+    const BURST: NonZeroU32 = nonzero(ROOM_CREATE_BURST);
     keyed_limit_nonzero(PER_MINUTE, BURST, client_ip, governor_problem)
 }
 

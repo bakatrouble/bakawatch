@@ -4,6 +4,7 @@
 //! `userId` + `userSecret` via [`crate::identity`], or an account
 //! [`Caller`] whose session source is wired later), and builds the
 //! `room:join:rejected`, `session:capabilities`, and `room:control` events.
+//! A join never creates a room: creation is `POST /api/rooms`.
 //! The store-backed flow itself lives in [`super::store_join`].
 //!
 //! `controlToken` is dropped: it is not a field here, so serde ignores it on
@@ -13,7 +14,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use crate::identity::argon::verify_join_password_async;
-use crate::room::lifecycle::admission::RejectReason;
+use crate::room::lifecycle::admission::anonymous_caller;
 use crate::room::security::RoomSecurityError;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
@@ -27,7 +28,8 @@ pub use bakawatch_schema::shared::SessionKind;
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct JoinPayload {
-    /// Target room. Absent/blank means "create with a random slug".
+    /// Target room. Required: a join never creates a room, so absent or blank
+    /// is refused with `room_not_found`.
     #[serde(default)]
     pub room_id: Option<String>,
     #[serde(default)]
@@ -62,10 +64,10 @@ pub fn parse_join_payload(payload: &Value) -> Result<JoinPayload, String> {
 pub enum JoinReject {
     PasswordRequired,
     InvalidPassword,
-    CreateForbidden,
-    SlugTaken,
-    SlugInvalid,
-    CustomSlugRequiresLogin,
+    /// The named room is not live (or no room was named).
+    RoomNotFound,
+    /// The payload does not decode into a join.
+    InvalidPayload,
     RateLimited,
     IdentityMismatch,
 }
@@ -77,31 +79,18 @@ impl JoinReject {
         match self {
             Self::PasswordRequired => "password_required",
             Self::InvalidPassword => "invalid_password",
-            Self::CreateForbidden => "create_forbidden",
-            Self::SlugTaken => "slug_taken",
-            Self::SlugInvalid => "slug_invalid",
-            Self::CustomSlugRequiresLogin => "custom_slug_requires_login",
+            Self::RoomNotFound => "room_not_found",
+            Self::InvalidPayload => "invalid_payload",
             Self::RateLimited => "rate_limited",
             Self::IdentityMismatch => "identity_mismatch",
         }
     }
 }
 
-impl From<RejectReason> for JoinReject {
-    fn from(reason: RejectReason) -> Self {
-        match reason {
-            RejectReason::CreateForbidden => Self::CreateForbidden,
-            RejectReason::SlugInvalid | RejectReason::Unknown => Self::SlugInvalid,
-            RejectReason::SlugTaken => Self::SlugTaken,
-            RejectReason::CustomSlugRequiresLogin => Self::CustomSlugRequiresLogin,
-        }
-    }
-}
-
 /// Resolve who is joining: an already-authenticated account [`Caller`] when
-/// the session source supplies one (A01 wires this later), otherwise the
-/// anonymous `userId` + `userSecret` pair. Anything else is
-/// `identity_mismatch` — never a silent anonymous join.
+/// the session source supplies one, otherwise the anonymous `userId` +
+/// `userSecret` pair. Anything else is `identity_mismatch` — never a silent
+/// anonymous join.
 pub fn resolve_caller(
     payload: &JoinPayload,
     account: Option<Caller>,
@@ -109,15 +98,8 @@ pub fn resolve_caller(
     if let Some(caller) = account {
         return Ok(caller);
     }
-    match (&payload.user_id, &payload.user_secret) {
-        (Some(id), Some(secret)) if !id.trim().is_empty() && !secret.is_empty() => {
-            Ok(Caller::Anonymous {
-                user_id: id.clone(),
-                user_secret: secret.clone(),
-            })
-        }
-        _ => Err(JoinReject::IdentityMismatch),
-    }
+    anonymous_caller(payload.user_id.as_deref(), payload.user_secret.as_deref())
+        .ok_or(JoinReject::IdentityMismatch)
 }
 
 /// The join-password decision, taken off-thread before the commit.
@@ -163,7 +145,7 @@ pub(crate) async fn check_password(
 //
 /// @channel /api/ws
 /// Receive a join rejection.
-/// Wrong password, unknown room, or a failed admission check.
+/// Wrong or missing password, a room that does not exist, or a refused join.
 /// @tag room
 /// @receive RoomJoinRejected: $RoomJoinRejectedMessage
 /// @openapi message RoomJoinRejected

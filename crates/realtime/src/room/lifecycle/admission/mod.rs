@@ -1,23 +1,20 @@
-//! Room create/join admission rules.
+//! Room creation admission rules.
 //!
 //! Pure decision logic ([`decide`]) plus the thin Store-backed entry point
-//! ([`create`] → [`create_room`]) that runs the decision and then claims the
-//! slug through the T04 slug module ([`crate::room::lifecycle::slugs`]). No slug logic is
-//! duplicated here.
+//! ([`create_room`]) that runs the decision, claims the slug through the slug
+//! module ([`crate::room::lifecycle::slugs`]), stores the owner identity, and
+//! registers the room in the SQL registry. Creation is a REST action
+//! (`POST /api/rooms`); `room:join` only joins an existing room.
 //!
-//! Matrix: an existing room is always [`Admission::Join`], for
-//! anonymous and account callers alike — joining never requires login. A
-//! missing room is a creation request (`room:join` with a new id creates):
-//! anonymous callers create only with a server-generated random slug
+//! Matrix: anonymous callers create only with a server-generated random slug
 //! and only while `ALLOW_ANONYMOUS=true`; any custom slug from an anonymous
-//! caller is rejected with `custom_slug_requires_login` (a `slug_invalid`
-//! style reject with its own wire reason). Logged-in callers may
-//! create with a random or a custom slug. `slug_taken` surfaces only from the
-//! atomic claim race, never from [`decide`].
+//! caller is rejected with `custom_slug_requires_login`. Logged-in callers
+//! may create with a random or a custom slug. `slug_taken` surfaces only from
+//! the existence check or the atomic claim race, never from [`decide`].
 
 pub mod create;
 
-pub use create::{AdmissionError, RoomCreated, create_room};
+pub use create::{AdmissionError, create_room};
 
 use crate::config::WsConfig;
 use crate::room::lifecycle::slugs;
@@ -32,37 +29,21 @@ pub enum SlugMode {
     Custom(String),
 }
 
-/// Pure admission outcome for a `room:join` targeting `requested_slug`.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Admission {
-    /// The room exists: join it (always allowed).
-    Join,
-    /// The room is missing and creation is allowed: create it this way.
-    Create {
-        /// Random or validated-custom slug mode.
-        slug_mode: SlugMode,
-    },
-    /// Creation refused; send [`RejectReason::reason`] as `room:join:rejected`.
-    Reject(RejectReason),
-}
-
-/// `room:join:rejected` reasons.
+/// Why a room creation was refused. [`RejectReason::reason`] is the wire code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RejectReason {
     /// Anonymous creation while `ALLOW_ANONYMOUS=false`.
     CreateForbidden,
     /// Custom slug with bad format or a reserved name.
     SlugInvalid,
-    /// Lost the atomic claim race (from [`create_room`], never [`decide`]).
+    /// The slug is already claimed (existence check or lost claim race).
     SlugTaken,
     /// Anonymous caller asked for a custom slug while creation is allowed.
     CustomSlugRequiresLogin,
-    /// Catch-all for join paths that cannot create and have no room to join.
-    Unknown,
 }
 
 impl RejectReason {
-    /// Wire code for `room:join:rejected`.
+    /// Wire code for the refusal.
     #[must_use]
     pub fn reason(&self) -> &'static str {
         match self {
@@ -70,7 +51,6 @@ impl RejectReason {
             Self::SlugInvalid => "slug_invalid",
             Self::SlugTaken => "slug_taken",
             Self::CustomSlugRequiresLogin => "custom_slug_requires_login",
-            Self::Unknown => "unknown",
         }
     }
 }
@@ -81,43 +61,47 @@ impl std::fmt::Display for RejectReason {
     }
 }
 
-/// Pure admission decision.
-///
-/// `requested_slug` is the target room id (`None` when the client did not
-/// pick one); blank input counts as absent. `room_exists` is whether the room
-/// is already claimed. Only `config.allow_anonymous` is read — env is never
-/// re-read here.
+/// The anonymous [`Caller`] for a browser-kept `userId` + `userSecret` pair.
+/// `None` unless both members are present and non-empty.
 #[must_use]
+pub fn anonymous_caller(user_id: Option<&str>, user_secret: Option<&str>) -> Option<Caller> {
+    match (user_id, user_secret) {
+        (Some(id), Some(secret)) if !id.trim().is_empty() && !secret.is_empty() => {
+            Some(Caller::Anonymous {
+                user_id: id.to_owned(),
+                user_secret: secret.to_owned(),
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Pure creation decision.
+///
+/// `requested_slug` is the requested room id (`None` when the client did not
+/// pick one); blank input counts as absent. Only `config.allow_anonymous` is
+/// read — env is never re-read here.
+///
+/// # Errors
+///
+/// The [`RejectReason`] that refuses the creation.
 pub fn decide(
     caller: &Caller,
     requested_slug: Option<&str>,
-    room_exists: bool,
     config: &WsConfig,
-) -> Admission {
-    if room_exists {
-        return Admission::Join;
-    }
+) -> Result<SlugMode, RejectReason> {
     let requested = requested_slug.map(str::trim).filter(|s| !s.is_empty());
     match caller {
-        Caller::Anonymous { .. } if !config.allow_anonymous => {
-            Admission::Reject(RejectReason::CreateForbidden)
-        }
+        Caller::Anonymous { .. } if !config.allow_anonymous => Err(RejectReason::CreateForbidden),
         Caller::Anonymous { .. } if requested.is_some() => {
-            Admission::Reject(RejectReason::CustomSlugRequiresLogin)
+            Err(RejectReason::CustomSlugRequiresLogin)
         }
-        Caller::Anonymous { .. } => Admission::Create {
-            slug_mode: SlugMode::Random,
-        },
+        Caller::Anonymous { .. } => Ok(SlugMode::Random),
         Caller::Account { .. } => match requested {
-            None => Admission::Create {
-                slug_mode: SlugMode::Random,
-            },
-            Some(raw) => match slugs::normalize_custom_slug(raw) {
-                Ok(slug) => Admission::Create {
-                    slug_mode: SlugMode::Custom(slug),
-                },
-                Err(_) => Admission::Reject(RejectReason::SlugInvalid),
-            },
+            None => Ok(SlugMode::Random),
+            Some(raw) => slugs::normalize_custom_slug(raw)
+                .map(SlugMode::Custom)
+                .map_err(|_| RejectReason::SlugInvalid),
         },
     }
 }

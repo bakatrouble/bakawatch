@@ -11,7 +11,7 @@ use crate::room::{RoomSecurityPublic, public_projection};
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct RoomJoinRejectedPayload {
-    /// Reject reason (`password_required`, `slug_taken`, …).
+    /// Reject reason (`password_required`, `room_not_found`, …).
     pub reason: String,
     /// Room id, null when no room was resolved.
     pub room_id: Option<String>,
@@ -19,9 +19,8 @@ pub struct RoomJoinRejectedPayload {
 
 /// Join rejection.
 ///
-/// Reasons: `password_required`, `invalid_password`, `create_forbidden`,
-/// `slug_taken`, `slug_invalid`, `custom_slug_requires_login`,
-/// `rate_limited`, `identity_mismatch`.
+/// Reasons: `password_required`, `invalid_password`, `room_not_found`,
+/// `invalid_payload`, `rate_limited`, `identity_mismatch`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi

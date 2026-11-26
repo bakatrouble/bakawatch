@@ -4,7 +4,9 @@ use bakawatch_ratelimit::room::{ROOM_JOIN_CELLS, RoomLimits};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::dispatch::store_join::*;
 use bakawatch_realtime::identity::argon::set_join_password;
+use bakawatch_realtime::room::lifecycle::admission::create_room;
 use bakawatch_realtime::room::store::room_state_update;
+use bakawatch_schema::room::caller::{Caller, SiteRole};
 
 fn join_payload(room: Option<&str>, user: &str, password: Option<&str>) -> Value {
     let mut payload = json!({
@@ -21,21 +23,17 @@ fn join_payload(room: Option<&str>, user: &str, password: Option<&str>) -> Value
     payload
 }
 
-/// Create a room as `owner` and set its join password. Returns the room id.
+/// Create a room as the anonymous `live-owner` (random slug) through the
+/// REST creation path, then set its join password. Returns the room id.
 async fn room_with_password(store: &bakawatch_store::Store, password: &str) -> String {
     let config = WsConfig::test_config();
-    let limits = RoomLimits::new();
-    let created = handle_join_live(
-        store,
-        &join_payload(None, "live-owner", None),
-        None,
-        &limits,
-        &config,
-        2000,
-    )
-    .await;
-    assert_eq!(created[0]["type"], "room:snapshot");
-    let room_id = created[0]["roomId"].as_str().expect("room id").to_owned();
+    let owner = Caller::Anonymous {
+        user_id: "live-owner".to_owned(),
+        user_secret: "live-owner-secret".to_owned(),
+    };
+    let room_id = create_room(store, &owner, None, &config)
+        .await
+        .expect("create room");
     room_state_update(store, &room_id, |state| {
         set_join_password(state, password, 3000)
     })
@@ -53,8 +51,11 @@ fn rejected_reason(events: &[Value]) -> Option<&str> {
     }
 }
 
+/// A join naming a missing slug is refused with `room_not_found` and creates
+/// nothing: no live key, no identity row, no SQL registry row. The same holds
+/// for a join with no room id at all.
 #[tokio::test]
-async fn live_join_creates_and_rejoins() {
+async fn live_join_on_missing_slug_is_refused_and_creates_nothing() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let config = WsConfig::test_config();
     let limits = RoomLimits::new();
@@ -65,28 +66,117 @@ async fn live_join_creates_and_rejoins() {
         "userSecret": "live-secret",
         "sessionKind": "room",
     });
-    // Anonymous callers cannot claim custom slugs: expect the reject.
-    let events = handle_join_live(&store, &payload, None, &limits, &config, 1000).await;
-    assert_eq!(events.len(), 1);
-    assert_eq!(events[0]["type"], "room:join:rejected");
-    assert_eq!(events[0]["payload"]["reason"], "custom_slug_requires_login");
 
-    // Random creation succeeds and persists the room + identity hash.
-    let create = json!({
+    let events = handle_join_live(&store, &payload, None, &limits, &config, 1000).await;
+    assert_eq!(rejected_reason(&events), Some("room_not_found"));
+    assert_eq!(events[0]["payload"]["roomId"], slug);
+
+    assert!(
+        store
+            .live
+            .get_state(slug)
+            .await
+            .expect("live read")
+            .is_none()
+    );
+    assert!(
+        store
+            .live
+            .identity_hash(slug, "live-anon")
+            .await
+            .expect("identity read")
+            .is_none()
+    );
+    assert!(
+        store
+            .rooms
+            .find_room(slug)
+            .await
+            .expect("sql read")
+            .is_none()
+    );
+
+    // A repeat join (the reconnect case) is refused the same way.
+    let again = handle_join_live(&store, &payload, None, &limits, &config, 1001).await;
+    assert_eq!(rejected_reason(&again), Some("room_not_found"));
+    assert!(
+        store
+            .live
+            .get_state(slug)
+            .await
+            .expect("live read")
+            .is_none()
+    );
+
+    // No room named: refused with no room id, nothing created.
+    let blank = json!({
+        "roomId": "   ",
         "userId": "live-anon",
         "userSecret": "live-secret",
         "sessionKind": "room",
     });
-    let events = handle_join_live(&store, &create, None, &limits, &config, 2000).await;
-    assert_eq!(events[0]["type"], "room:snapshot");
-    let room_id = events[0]["roomId"].as_str().expect("room id").to_owned();
+    let events = handle_join_live(&store, &blank, None, &limits, &config, 1002).await;
+    assert_eq!(rejected_reason(&events), Some("room_not_found"));
+    assert!(events[0]["payload"]["roomId"].is_null());
+}
 
-    let stored = store
-        .live
-        .identity_hash(&room_id, "live-anon")
+/// An account join on a missing slug is refused the same way, and the
+/// account's identity-free join never creates the room.
+#[tokio::test]
+async fn live_account_join_on_missing_slug_is_refused() {
+    let store = bakawatch_store::test_helpers::live_store().await;
+    let config = WsConfig::test_config();
+    let limits = RoomLimits::new();
+    let account = Caller::Account {
+        user_id: "live-account".to_owned(),
+        site_role: SiteRole::User,
+    };
+    let payload = json!({ "roomId": "t09-account-ghost", "sessionKind": "room" });
+    let events = handle_join_live(&store, &payload, Some(account), &limits, &config, 1000).await;
+    assert_eq!(rejected_reason(&events), Some("room_not_found"));
+    assert!(
+        store
+            .live
+            .get_state("t09-account-ghost")
+            .await
+            .expect("live read")
+            .is_none()
+    );
+}
+
+/// A room created over REST joins: the owner's stored identity verifies on
+/// the first join, and the room holds the owner as its owner.
+#[tokio::test]
+async fn live_join_of_created_room_succeeds() {
+    let store = bakawatch_store::test_helpers::live_store().await;
+    let config = WsConfig::test_config();
+    let limits = RoomLimits::new();
+    let owner = Caller::Anonymous {
+        user_id: "live-owner".to_owned(),
+        user_secret: "live-owner-secret".to_owned(),
+    };
+    let room_id = create_room(&store, &owner, None, &config)
         .await
-        .expect("identity hash");
-    assert!(stored.is_some_and(|h| h.starts_with("$argon2id$")));
+        .expect("create room");
+
+    let owner_join = json!({
+        "roomId": room_id,
+        "userId": "live-owner",
+        "userSecret": "live-owner-secret",
+        "sessionKind": "room",
+    });
+    let events = handle_join_live(&store, &owner_join, None, &limits, &config, 2000).await;
+    assert_eq!(events[0]["type"], "room:snapshot", "{events:?}");
+
+    // The stored identity refuses a different secret for the same user id.
+    let impostor = json!({
+        "roomId": room_id,
+        "userId": "live-owner",
+        "userSecret": "not-the-owner",
+        "sessionKind": "room",
+    });
+    let events = handle_join_live(&store, &impostor, None, &limits, &config, 2001).await;
+    assert_eq!(rejected_reason(&events), Some("identity_mismatch"));
 }
 
 #[tokio::test]

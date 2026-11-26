@@ -1,13 +1,14 @@
-//! Store-backed `room:join` flow.
+//! Store-backed `room:join` flow. Join only: a named room that the live store
+//! does not hold is refused with `room_not_found`, and nothing is created.
+//! Rooms come from `POST /api/rooms` ([`create_room`](crate::room::lifecycle::admission::create_room)).
 //!
-//! Same decision order as [`join_core`](super::join_core), against the
-//! Valkey [`Store`](bakawatch_store::Store): admission
-//! ([`create_room`](super::admission::create_room) claims the slug
-//! atomically), the anonymous-identity check, the room-password gate,
-//! participant insert, and S2C emission. The pure decisions are covered by
-//! the `join_core` tests; only the Valkey seams (identity branches, store-error
-//! mapping) are new here. All store failures fail closed with a `room:error`
-//! `internal` event — never a silent anonymous join.
+//! Same decision order as [`join_core`](super::join_core), against the Valkey
+//! [`Store`](bakawatch_store::Store): the anonymous-identity check, the
+//! room-password gate, participant insert, and S2C emission. The pure
+//! decisions are covered by the `join_core` tests; only the Valkey seams
+//! (identity branches, store-error mapping) live here. All store failures
+//! fail closed with a `room:error` `internal` event — never a silent
+//! anonymous join.
 
 use serde_json::Value;
 
@@ -19,12 +20,10 @@ use super::router::error_event;
 use crate::config::WsConfig;
 use crate::identity::argon::verify_secret_async;
 use crate::identity::store_identity;
-use crate::room::lifecycle::admission::{AdmissionError, RoomCreated, create_room};
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::ws::MessageKind;
-use bakawatch_store::RoomRegistration;
 use bakawatch_store::Store;
 
 /// `room:error` for Valkey failures during join (fail-closed).
@@ -32,16 +31,8 @@ fn internal_error() -> Value {
     error_event("internal", None)
 }
 
-/// Why the creation path did not produce a room to join.
-enum ClaimFailure {
-    /// Admission refused the request; the wire reason is reported.
-    Rejected(JoinReject),
-    /// A store or registry failure (fail-closed).
-    Internal,
-}
-
-/// Join `room_key` if the live store already holds it. `Ok(None)` means the
-/// room is absent and the caller must create it.
+/// Join `room_key` if the live store holds it. `Ok(None)` means the room is
+/// absent: the caller refuses the join.
 async fn join_existing_room(
     store: &Store,
     room_key: &str,
@@ -67,86 +58,6 @@ async fn join_existing_room(
     }
 }
 
-/// Register a fresh claim in the SQL registry from its creation-time state.
-/// A lost claim race (`created: false`) leaves the winner's row alone.
-async fn register_created_room(store: &Store, created: &RoomCreated) -> Result<(), ()> {
-    if !created.created {
-        return Ok(());
-    }
-    let reg = RoomRegistration {
-        slug: &created.slug,
-        owner_id: &created.state.owner_id,
-        owner_kind: created.state.owner_kind,
-        permanent: created.state.permanent,
-        display_name: created.state.display_name.as_deref(),
-        now_ms: created.state.owner_updated_at,
-    };
-    match store.rooms.register_room(reg).await {
-        Ok(_) => Ok(()),
-        Err(_) => Err(()),
-    }
-}
-
-/// Log one admission outcome: outcome, redacted slug, and admission version.
-fn log_admission(created: &RoomCreated) {
-    tracing::debug!(
-        outcome = if created.created { "created" } else { "joined" },
-        room = %bakawatch_telemetry::redact::redact("roomId", &created.slug),
-        admission_version = created.state.room_security.admission_version,
-        "room admission"
-    );
-}
-
-/// Claim the requested room (or join the claim-race winner) and register a
-/// fresh claim. Logs the admission outcome exactly once.
-async fn claim_room(
-    store: &Store,
-    caller: &Caller,
-    requested: Option<&str>,
-    config: &WsConfig,
-) -> Result<RoomCreated, ClaimFailure> {
-    let created = match create_room(store, caller, requested, config).await {
-        Ok(created) => created,
-        Err(AdmissionError::Rejected(reason)) => {
-            tracing::debug!(outcome = "rejected", reason = %reason.reason(), "room admission");
-            return Err(ClaimFailure::Rejected(reason.into()));
-        }
-        Err(_) => return Err(ClaimFailure::Internal),
-    };
-    log_admission(&created);
-    register_created_room(store, &created)
-        .await
-        .map_err(|()| ClaimFailure::Internal)?;
-    Ok(created)
-}
-
-/// Creation path: admit, register, then run the join against the new slug.
-async fn create_and_join(
-    store: &Store,
-    parsed: &JoinPayload,
-    caller: &Caller,
-    requested: Option<&str>,
-    config: &WsConfig,
-    now_ms: i64,
-) -> Vec<Value> {
-    let created = match claim_room(store, caller, requested, config).await {
-        Ok(created) => created,
-        Err(ClaimFailure::Rejected(reason)) => {
-            return vec![rejected_event(reason, requested)];
-        }
-        Err(ClaimFailure::Internal) => return vec![internal_error()],
-    };
-    join_room(
-        store,
-        &created.slug,
-        parsed,
-        caller,
-        config.youtube_iframe_default,
-        now_ms,
-    )
-    .await
-}
-
 /// Spend one `room:join` attempt from the caller's `(room, user)` bucket.
 /// Runs before any argon2 verify, so a denied attempt costs no hashing.
 fn join_attempt_allowed(limits: &RoomLimits, room: &str, user: &str) -> bool {
@@ -158,12 +69,10 @@ fn join_attempt_allowed(limits: &RoomLimits, room: &str, user: &str) -> bool {
 /// Run the full join flow against Valkey.
 ///
 /// Returns exactly one `room:join:rejected` (or `room:error`) on failure, or
-/// `room:snapshot` + `session:capabilities` + `room:control` on success.
-/// A fresh claim also registers the room in the SQL registry
-/// from its creation-time state, so My Rooms lists it and the sweeper sees
-/// it; registry failures fail closed. `None` (tests) skips the registration.
-/// Each attempt to join a named room spends one `room:join` bucket cell; a
-/// denied attempt answers `rate_limited` before any verify runs.
+/// `room:snapshot` + `session:capabilities` + `room:control` on success. A
+/// missing room (or no room id) is `room_not_found` and creates nothing. Each
+/// attempt to join a named room spends one `room:join` bucket cell; a denied
+/// attempt answers `rate_limited` before any verify runs.
 pub async fn handle_join_live(
     store: &Store,
     payload: &Value,
@@ -173,7 +82,7 @@ pub async fn handle_join_live(
     now_ms: i64,
 ) -> Vec<Value> {
     let Ok(parsed) = parse_join_payload(payload) else {
-        return vec![rejected_event(JoinReject::SlugInvalid, None)];
+        return vec![rejected_event(JoinReject::InvalidPayload, None)];
     };
     let requested = parsed
         .room_id
@@ -184,21 +93,15 @@ pub async fn handle_join_live(
         Ok(caller) => caller,
         Err(reason) => return vec![rejected_event(reason, requested)],
     };
-    if let Some(room) = requested
-        && !join_attempt_allowed(limits, room, caller.user_id())
-    {
-        return vec![rejected_event(JoinReject::RateLimited, Some(room))];
+    let Some(room_key) = requested else {
+        return vec![rejected_event(JoinReject::RoomNotFound, None)];
+    };
+    if !join_attempt_allowed(limits, room_key, caller.user_id()) {
+        return vec![rejected_event(JoinReject::RateLimited, Some(room_key))];
     }
-    let room_key = requested.unwrap_or_default();
-    if room_key.is_empty() {
-        return create_and_join(store, &parsed, &caller, requested, config, now_ms).await;
-    }
-    // Missing room falls through to the creation path. A claim race that
-    // loses to a concurrent creator returns the winner's record
-    // (`created: false`) and joins it.
     match join_existing_room(store, room_key, &parsed, &caller, config, now_ms).await {
         Ok(Some(events)) => events,
-        Ok(None) => create_and_join(store, &parsed, &caller, requested, config, now_ms).await,
+        Ok(None) => vec![rejected_event(JoinReject::RoomNotFound, Some(room_key))],
         Err(()) => vec![internal_error()],
     }
 }
@@ -257,8 +160,8 @@ async fn join_room(
         Err(RoomStateUpdateError::Mutate(reason)) => {
             return vec![rejected_event(reason, Some(room_id))];
         }
-        // Claimed between the existence check and now (deleted or raced):
-        // fail closed rather than joining a phantom room.
+        // Deleted between the existence check and now (or raced): fail closed
+        // rather than joining a phantom room.
         Err(_) => return vec![internal_error()],
     };
     join_core::join_events(&state, room_id, caller, role, youtube_iframe_default)

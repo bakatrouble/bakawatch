@@ -21,6 +21,7 @@ pub mod otlp;
 pub mod playlist;
 pub mod playlist_access;
 pub mod proxy;
+pub mod room_create;
 pub mod rooms;
 pub mod thumbnails;
 

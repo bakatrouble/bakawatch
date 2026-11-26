@@ -92,8 +92,11 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
     .expect("test router builds");
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
+    // Production serves with peer addresses (`src/main.rs`): the per-IP
+    // limits key on them.
+    let svc = app.into_make_service_with_connect_info::<SocketAddr>();
     tokio::spawn(async move {
-        axum::serve(listener, app).await.unwrap();
+        axum::serve(listener, svc).await.unwrap();
     });
     E2e {
         http_base: format!("http://{addr}"),
@@ -248,3 +251,47 @@ pub async fn cleanup_room(store: &Store, room: &str) {
 /// No-op: accounts live in the per-server SQL database and sessions expire
 /// on their own; the unique usernames make leftovers harmless.
 pub fn cleanup_user(_store: &Store, _uid: &str, _username_lower: &str) {}
+
+/// `POST /api/rooms` with `body`, sent with the session cookie when given.
+/// Returns the status and the parsed JSON answer (`Null` for an empty body).
+pub async fn post_create_room(
+    e2e: &E2e,
+    cookie: Option<&str>,
+    body: &serde_json::Value,
+) -> (u16, serde_json::Value) {
+    let mut request = e2e
+        .client
+        .post(format!("{}/api/rooms", e2e.http_base))
+        .header("content-type", "application/json")
+        .body(body.to_string());
+    if let Some(cookie) = cookie {
+        request = request.header("cookie", cookie);
+    }
+    let response = request.send().await.expect("create-room request");
+    let status = response.status().as_u16();
+    let text = response.text().await.expect("create-room body");
+    let json = serde_json::from_str(&text).unwrap_or(serde_json::Value::Null);
+    (status, json)
+}
+
+/// Create a room over REST as the logged-in account behind `cookie`, with
+/// the custom slug `slug` (or a random slug when `None`). Asserts `201` and
+/// returns the claimed room id.
+pub async fn create_room(e2e: &E2e, cookie: &str, slug: Option<&str>) -> String {
+    let body = match slug {
+        Some(slug) => serde_json::json!({ "roomId": slug }),
+        None => serde_json::json!({}),
+    };
+    let (status, json) = post_create_room(e2e, Some(cookie), &body).await;
+    assert_eq!(status, 201, "create room {slug:?}: {json}");
+    json["roomId"].as_str().expect("roomId").to_owned()
+}
+
+/// Create a random-slug room over REST as the anonymous pair `user`/`secret`.
+/// Asserts `201` and returns the claimed room id.
+pub async fn create_room_anon(e2e: &E2e, user: &str, secret: &str) -> String {
+    let body = serde_json::json!({ "identity": { "userId": user, "userSecret": secret } });
+    let (status, json) = post_create_room(e2e, None, &body).await;
+    assert_eq!(status, 201, "anonymous create: {json}");
+    json["roomId"].as_str().expect("roomId").to_owned()
+}

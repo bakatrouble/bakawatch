@@ -209,6 +209,30 @@ export type CheckSuccess = {
 };
 
 /**
+ * `POST /api/rooms` JSON body. `roomId` asks for a custom slug (logged-in callers only); absent or blank gets a random slug. Anonymous callers pass their browser-kept pair as `identity`; a session cookie makes it unused.
+ */
+export type CreateRoomRequest = {
+    /**
+     * Custom slug to claim; absent or blank for a random slug.
+     */
+    roomId?: string | null;
+    /**
+     * Anonymous owner identity (ignored when a session is present).
+     */
+    identity?: AnonymousIdentity;
+};
+
+/**
+ * `POST /api/rooms` `201` body: the claimed room id. Join it over the socket.
+ */
+export type CreateRoomResponse = {
+    /**
+     * Claimed room slug.
+     */
+    roomId: string;
+};
+
+/**
  * Shared credentials body for register and login. The two endpoints validate identically; one struct covers both.
  */
 export type Credentials = {
@@ -2351,6 +2375,54 @@ export type ImportHandlerResponses = {
 };
 
 export type ImportHandlerResponse = ImportHandlerResponses[keyof ImportHandlerResponses];
+
+export type CreateRoomHandlerData = {
+    /**
+     * Optional custom slug plus the anonymous owner pair when there is no session
+     */
+    body: CreateRoomRequest;
+    path?: never;
+    query?: never;
+    url: '/api/rooms';
+};
+
+export type CreateRoomHandlerErrors = {
+    /**
+     * Custom slug is malformed or reserved
+     */
+    400: ProblemBody;
+    /**
+     * No session and no anonymous identity
+     */
+    401: ProblemBody;
+    /**
+     * Creation disabled for guests, or a custom slug from an anonymous caller
+     */
+    403: ProblemBody;
+    /**
+     * The slug is already claimed
+     */
+    409: ProblemBody;
+    /**
+     * Over the 120/min per-IP limit
+     */
+    429: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type CreateRoomHandlerError = CreateRoomHandlerErrors[keyof CreateRoomHandlerErrors];
+
+export type CreateRoomHandlerResponses = {
+    /**
+     * Room created; join it over the socket
+     */
+    201: CreateRoomResponse;
+};
+
+export type CreateRoomHandlerResponse = CreateRoomHandlerResponses[keyof CreateRoomHandlerResponses];
 
 export type KickParticipantData = {
     /**

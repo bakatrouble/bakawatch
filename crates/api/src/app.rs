@@ -14,7 +14,7 @@ use crate::config::{ApiArgs, ApiConfig};
 use crate::routes::http_problem::problem_for_status;
 use crate::routes::{
     account_routes, admin, admin_rooms, auth, health, local, local_range, me, media_check,
-    my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
+    my_rooms, oidc_routes, origin_guard, playlist, proxy, room_create, rooms, thumbnails,
 };
 use crate::session::session_layer;
 use bakawatch_auth::config::AuthArgs;
@@ -29,7 +29,7 @@ async fn api_not_found() -> axum::response::Response {
     problem_for_status(StatusCode::NOT_FOUND)
 }
 
-/// The nine session-gated mounts, merged into one router. The session layer
+/// The session-gated mounts, merged into one router. The session layer
 /// wraps only this group.
 fn auth_group(
     api: &ApiArgs,
@@ -50,6 +50,7 @@ fn auth_group(
     );
     let oidc_state =
         oidc_routes::OidcState::new(store.clone(), oidc_routes::oidc_config(auth_args));
+    let room_create_state = room_create::RoomCreateState::new(store.clone(), ws_config.clone());
     let rooms_state = rooms::RoomsState::new(store.clone()).with_hub(hub.clone());
     let playlist_state =
         playlist::PlaylistState::new(store.clone(), ws_config.clone()).with_hub(hub.clone());
@@ -60,6 +61,7 @@ fn auth_group(
         .merge(my_rooms::router(my_rooms_state))
         .merge(account_routes::router(password_state))
         .merge(oidc_routes::router(oidc_state))
+        .merge(room_create::router(room_create_state, client_ip.clone()))
         .merge(rooms::router(rooms_state))
         .merge(playlist::router(playlist_state))
         .merge(admin::router(admin_state.clone()))

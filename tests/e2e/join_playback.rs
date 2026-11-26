@@ -49,6 +49,7 @@ async fn owner_pause_fans_out_guest_pause_rejected() {
     // Owner (logged in) creates the room; a guest joins it.
     let username = format!("e2esync{tag}");
     let (uid, cookie) = h::register(&e2e, &username).await;
+    h::create_room(&e2e, &cookie, Some(&slug)).await;
     let mut owner = h::ws_connect(&e2e, Some(&cookie)).await;
     owner.send(h::authed_join(Some(&slug))).await.unwrap();
     let snapshot = h::next_of_type(&mut owner, "room:snapshot", TIMEOUT)

@@ -25,36 +25,36 @@ async fn slug_rules_random_custom_and_second_claim() {
     let e2e = h::spawn(true).await;
     let tag = h::unique_tag();
 
-    // 1. Anonymous creation with a random slug works.
-    let mut anon = h::ws_connect(&e2e, None).await;
-    anon.send(h::anon_join(None, "anon-r", "secret-r"))
-        .await
-        .unwrap();
-    let created = h::next_of_type(&mut anon, "room:snapshot", TIMEOUT)
-        .await
-        .expect("anonymous random create must succeed");
-    let random_room = created["roomId"].as_str().expect("room id").to_owned();
+    // 1. Anonymous creation with a random slug works, and the owner joins it.
+    let random_room = h::create_room_anon(&e2e, "anon-r", "secret-r").await;
     assert!(
         bakawatch_store::slugs::is_valid_slug(&random_room),
         "random slug {random_room} must match the charset"
     );
-
-    // 2. An anonymous custom slug is rejected (login required to choose).
-    let mut anon2 = h::ws_connect(&e2e, None).await;
-    let wanted = format!("wanted-{tag}");
-    anon2
-        .send(h::anon_join(Some(&wanted), "anon-c", "secret-c"))
+    let mut anon = h::ws_connect(&e2e, None).await;
+    anon.send(h::anon_join(Some(&random_room), "anon-r", "secret-r"))
         .await
         .unwrap();
-    let rejected = h::next_of_type(&mut anon2, "room:join:rejected", TIMEOUT)
+    h::next_of_type(&mut anon, "room:snapshot", TIMEOUT)
         .await
-        .expect("anonymous custom slug must be rejected");
-    assert_eq!(rejected["payload"]["reason"], "custom_slug_requires_login");
+        .expect("anonymous owner joins the random room");
+
+    // 2. An anonymous custom slug is refused over REST (login required).
+    let wanted = format!("wanted-{tag}");
+    let (status, body) = h::post_create_room(
+        &e2e,
+        None,
+        &serde_json::json!({ "roomId": wanted, "identity": { "userId": "anon-c", "userSecret": "secret-c" } }),
+    )
+    .await;
+    assert_eq!(status, 403, "anonymous custom slug: {body}");
+    assert_eq!(body["type"], "bakawatch:problem:custom_slug_requires_login");
 
     // 3. A logged-in user claims the custom slug and owns the room.
     let slug = format!("claim-{tag}");
     let username_a = format!("e2eclaima{tag}");
     let (uid_a, cookie_a) = h::register(&e2e, &username_a).await;
+    assert_eq!(h::create_room(&e2e, &cookie_a, Some(&slug)).await, slug);
     let mut owner = h::ws_connect(&e2e, Some(&cookie_a)).await;
     owner.send(h::authed_join(Some(&slug))).await.unwrap();
     let snapshot = h::next_of_type(&mut owner, "room:snapshot", TIMEOUT)
@@ -80,10 +80,19 @@ async fn slug_rules_random_custom_and_second_claim() {
     .expect_err("second claim must lose");
     assert_eq!(err.reason(), "slug_taken");
 
-    // 5. A second WS claim joins the existing room as guest (no reject).
+    // 5. A second REST claim is refused as slug_taken; a join of the taken
+    // slug still joins the existing room as guest.
     let username_b = format!("e2eclaimb{tag}");
     let (uid_b, cookie_b) = h::register(&e2e, &username_b).await;
     assert_ne!(uid_a, uid_b);
+    let (status, body) = h::post_create_room(
+        &e2e,
+        Some(&cookie_b),
+        &serde_json::json!({ "roomId": slug }),
+    )
+    .await;
+    assert_eq!(status, 409, "second claim: {body}");
+    assert_eq!(body["type"], "bakawatch:problem:slug_taken");
     let mut second = h::ws_connect(&e2e, Some(&cookie_b)).await;
     second.send(h::authed_join(Some(&slug))).await.unwrap();
     let joined = h::next_of_type(&mut second, "room:snapshot", TIMEOUT)

@@ -19,20 +19,34 @@ async fn anonymous_create_forbidden_but_join_allowed() {
     let e2e = h::spawn(false).await;
     let tag = h::unique_tag();
 
-    // 1. Anonymous creation (no roomId): rejected, nothing is created.
+    // 1. Anonymous creation over REST is refused, and a join of a missing
+    // room is refused too: nothing is created.
+    let (status, body) = h::post_create_room(
+        &e2e,
+        None,
+        &serde_json::json!({ "identity": { "userId": "anon-a", "userSecret": "secret-a" } }),
+    )
+    .await;
+    assert_eq!(status, 403, "anonymous create: {body}");
+    assert_eq!(body["type"], "bakawatch:problem:create_forbidden");
     let mut anon = h::ws_connect(&e2e, None).await;
-    anon.send(h::anon_join(None, "anon-a", "secret-a"))
-        .await
-        .unwrap();
+    anon.send(h::anon_join(
+        Some(&format!("ghost-{tag}")),
+        "anon-a",
+        "secret-a",
+    ))
+    .await
+    .unwrap();
     let rejected = h::next_of_type(&mut anon, "room:join:rejected", TIMEOUT)
         .await
-        .expect("anonymous create must be rejected");
-    assert_eq!(rejected["payload"]["reason"], "create_forbidden");
+        .expect("join of a missing room must be rejected");
+    assert_eq!(rejected["payload"]["reason"], "room_not_found");
 
     // 2. A logged-in user creates the room with a custom slug.
     let slug = format!("gate-{tag}");
     let username = format!("e2egate{tag}");
     let (uid, cookie) = h::register(&e2e, &username).await;
+    h::create_room(&e2e, &cookie, Some(&slug)).await;
     let mut owner = h::ws_connect(&e2e, Some(&cookie)).await;
     owner.send(h::authed_join(Some(&slug))).await.unwrap();
     let snapshot = h::next_of_type(&mut owner, "room:snapshot", TIMEOUT)

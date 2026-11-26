@@ -26,6 +26,7 @@ pub use rooms::{
     AddLocalRequest, AddUrlRequest, ImportRequest, ImportResponse, MoveRequest, PlaylistAuthBody,
     PlaylistStateResponse, RenameRequest,
 };
+pub use rooms::{CreateRoomRequest, CreateRoomResponse};
 pub use rooms::{CurrentItem, MyRoomRow, MyRoomsResponse};
 pub use rooms::{DeleteRequest, ParticipantKickRequest, ParticipantRoleRequest};
 pub use system::ProblemBody;

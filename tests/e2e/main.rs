@@ -22,4 +22,5 @@ mod auth_policy;
 mod delete_room;
 mod harness;
 mod join_playback;
+mod room_create;
 mod slug_rules;

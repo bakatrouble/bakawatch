@@ -35,7 +35,7 @@ async fn rename_tells_sockets_on_the_old_slug_about_the_move() {
     let created = create_room(&store, &owner(), Some(&old), &config)
         .await
         .expect("create room");
-    assert_eq!(created.slug, old);
+    assert_eq!(created, old);
 
     let hub = RoomHub::new(store.clone());
     let mut rx = hub.subscribe();

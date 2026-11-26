@@ -249,7 +249,7 @@ operations:
     messages:
     - $ref: "#/channels/api_ws/messages/RoomJoinRejected"
     summary: Receive a join rejection.
-    description: Wrong password, unknown room, or a failed admission check.
+    description: Wrong or missing password, a room that does not exist, or a refused join.
     tags:
     - name: room
   control_event:
@@ -1678,9 +1678,9 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-
-        Client-to-server room join / room creation request.
+        Client-to-server room join request.
 
-        A new `roomId` performs room creation. Anonymous sockets send `userId` + `userSecret`; logged-in session-cookie users omit both.
+        Joins an existing room only: a missing `roomId` is refused with `room_not_found`. Rooms are created with `POST /api/rooms`. Anonymous sockets send `userId` + `userSecret`; logged-in session-cookie users omit both.
     RoomJoinRejectedMessage:
       type: object
       properties:
@@ -1697,13 +1697,13 @@ components:
       description: |-
         Join rejection.
 
-        Reasons: `password_required`, `invalid_password`, `create_forbidden`, `slug_taken`, `slug_invalid`, `custom_slug_requires_login`, `rate_limited`, `identity_mismatch`.
+        Reasons: `password_required`, `invalid_password`, `room_not_found`, `invalid_payload`, `rate_limited`, `identity_mismatch`.
     RoomJoinRejectedPayload:
       type: object
       properties:
         reason:
           type: string
-          description: Reject reason (`password_required`, `slug_taken`, …).
+          description: Reject reason (`password_required`, `room_not_found`, …).
         roomId:
           type:
           - string

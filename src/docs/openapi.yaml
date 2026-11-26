@@ -1425,6 +1425,68 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
+  /api/rooms:
+    post:
+      summary: Create a room.
+      description: |-
+        Logged-in callers may pick a custom slug or take a random one. Anonymous
+        callers (with `identity`) get a random slug while anonymous creation is on.
+      operationId: create_room_handler
+      tags:
+      - Rooms
+      security:
+      - sessionCookie: []
+      - {}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoomRequest"
+        required: true
+        description: Optional custom slug plus the anonymous owner pair when there is no session
+      responses:
+        "201":
+          description: Room created; join it over the socket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateRoomResponse"
+        "400":
+          description: Custom slug is malformed or reserved
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: No session and no anonymous identity
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Creation disabled for guests, or a custom slug from an anonymous caller
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: The slug is already claimed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over the 120/min per-IP limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
   "/api/rooms/{id}/participants/{userId}/kick":
     post:
       summary: Remove one participant from the room.
@@ -2095,6 +2157,27 @@ components:
       - streamCount
       - message
       description: "Success body: camelCase renames produce the established `check` field names."
+    CreateRoomRequest:
+      type: object
+      properties:
+        roomId:
+          type:
+          - string
+          - "null"
+          description: Custom slug to claim; absent or blank for a random slug.
+        identity:
+          $ref: "#/components/schemas/AnonymousIdentity"
+          description: Anonymous owner identity (ignored when a session is present).
+      description: "`POST /api/rooms` JSON body. `roomId` asks for a custom slug (logged-in callers only); absent or blank gets a random slug. Anonymous callers pass their browser-kept pair as `identity`; a session cookie makes it unused."
+    CreateRoomResponse:
+      type: object
+      properties:
+        roomId:
+          type: string
+          description: Claimed room slug.
+      required:
+      - roomId
+      description: "`POST /api/rooms` `201` body: the claimed room id. Join it over the socket."
     Credentials:
       type: object
       properties:

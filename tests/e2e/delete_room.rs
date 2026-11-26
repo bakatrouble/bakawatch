@@ -48,6 +48,7 @@ async fn owner_delete_kicks_sockets_and_frees_slug() {
     let slug = format!("gone-{tag}");
     let username = format!("e2edel{tag}");
     let (uid, cookie) = h::register(&e2e, &username).await;
+    h::create_room(&e2e, &cookie, Some(&slug)).await;
 
     let mut owner = h::ws_connect(&e2e, Some(&cookie)).await;
     owner.send(h::authed_join(Some(&slug))).await.unwrap();
@@ -97,7 +98,7 @@ async fn owner_delete_kicks_sockets_and_frees_slug() {
         .expect("second delete");
     assert_eq!(response.status(), 404);
 
-    // An anonymous join of the deleted custom slug is rejected: nothing is
+    // A join of the deleted slug is refused as room_not_found: nothing is
     // created behind the scenes.
     let mut late = h::ws_connect(&e2e, None).await;
     late.send(h::anon_join(Some(&slug), "late-1", "late-secret"))
@@ -106,9 +107,10 @@ async fn owner_delete_kicks_sockets_and_frees_slug() {
     let rejected = h::next_of_type(&mut late, "room:join:rejected", TIMEOUT)
         .await
         .expect("join of a deleted room must be rejected");
-    assert_eq!(rejected["payload"]["reason"], "custom_slug_requires_login");
+    assert_eq!(rejected["payload"]["reason"], "room_not_found");
 
-    // The slug is free: the owner claims it again over a fresh socket.
+    // The slug is free: the owner creates it again over REST and joins.
+    h::create_room(&e2e, &cookie, Some(&slug)).await;
     let mut reclaim = h::ws_connect(&e2e, Some(&cookie)).await;
     reclaim.send(h::authed_join(Some(&slug))).await.unwrap();
     let snapshot = h::next_of_type(&mut reclaim, "room:snapshot", TIMEOUT)

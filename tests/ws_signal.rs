@@ -19,7 +19,10 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{MaybeTlsStream, connect_async, tungstenite::Message};
 
+use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
+use bakawatch_realtime::room::lifecycle::admission::create_room;
+use bakawatch_schema::room::caller::Caller;
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
 use bakawatch_ws::WsState;
@@ -138,13 +141,26 @@ async fn live_state() -> (WsState, Store) {
     (WsState::new(RoomHub::new(store.clone())), store)
 }
 
+/// Create a random-slug room owned by the anonymous `owner` through the REST
+/// creation path (joins never create). Returns its slug.
+async fn create_owned_room(store: &Store, owner: &str) -> String {
+    let caller = Caller::Anonymous {
+        user_id: owner.to_owned(),
+        user_secret: format!("secret-{owner}"),
+    };
+    create_room(store, &caller, None, &WsConfig::test_config())
+        .await
+        .expect("create room")
+}
+
 #[tokio::test]
 async fn guest_offer_reaches_provider_only() {
-    let (state, _store) = live_state().await;
+    let (state, store) = live_state().await;
     let addr = spawn(state).await;
+    let room = create_owned_room(&store, "alice").await;
 
     let mut alice = connect(addr).await;
-    let (room, role) = join_room(&mut alice, "alice", "secret-alice", None).await;
+    let (_, role) = join_room(&mut alice, "alice", "secret-alice", Some(&room)).await;
     assert_eq!(role, "owner");
 
     let mut bob = connect(addr).await;
@@ -152,7 +168,7 @@ async fn guest_offer_reaches_provider_only() {
     assert_eq!(role, "guest", "bob joins as guest");
 
     let mut carol = connect(addr).await;
-    join_room(&mut carol, "carol", "secret-carol", None).await;
+    join_room(&mut carol, "carol", "secret-carol", Some(&room)).await;
 
     // Guest bob offers to owner alice: P2P starts from a guest.
     bob.send(signal_frame(
@@ -192,11 +208,12 @@ async fn guest_offer_reaches_provider_only() {
 
 #[tokio::test]
 async fn unknown_target_nacks_and_oversize_sdp_nacks() {
-    let (state, _store) = live_state().await;
+    let (state, store) = live_state().await;
     let addr = spawn(state).await;
+    let room = create_owned_room(&store, "alice").await;
 
     let mut alice = connect(addr).await;
-    let (room, _) = join_room(&mut alice, "alice", "secret-alice", None).await;
+    join_room(&mut alice, "alice", "secret-alice", Some(&room)).await;
     let mut bob = connect(addr).await;
     join_room(&mut bob, "bob", "secret-bob", Some(&room)).await;
 
@@ -228,8 +245,9 @@ async fn rate_limit_denies_after_the_burst_and_nothing_is_stored() {
     let (state, store) = live_state().await;
     let addr = spawn(state).await;
 
+    let room = create_owned_room(&store, "erin").await;
     let mut erin = connect(addr).await;
-    let (room, _) = join_room(&mut erin, "erin", "secret-erin", None).await;
+    join_room(&mut erin, "erin", "secret-erin", Some(&room)).await;
     let mut dave = connect(addr).await;
     join_room(&mut dave, "dave", "secret-dave", Some(&room)).await;
 

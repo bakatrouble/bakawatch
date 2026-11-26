@@ -94,13 +94,8 @@ fn reject_wire_codes_cover_section_2_3() {
     for (reject, code) in [
         (JoinReject::PasswordRequired, "password_required"),
         (JoinReject::InvalidPassword, "invalid_password"),
-        (JoinReject::CreateForbidden, "create_forbidden"),
-        (JoinReject::SlugTaken, "slug_taken"),
-        (JoinReject::SlugInvalid, "slug_invalid"),
-        (
-            JoinReject::CustomSlugRequiresLogin,
-            "custom_slug_requires_login",
-        ),
+        (JoinReject::RoomNotFound, "room_not_found"),
+        (JoinReject::InvalidPayload, "invalid_payload"),
         (JoinReject::RateLimited, "rate_limited"),
         (JoinReject::IdentityMismatch, "identity_mismatch"),
     ] {

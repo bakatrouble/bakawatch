@@ -426,7 +426,7 @@ export type RoomJoinRejectedMessage = { readonly type: "room:join:rejected" } & 
   type: "room:join:rejected";
   /** `room:join:rejected` payload: the reject reason plus the room id (null when no room was resolved). */
   payload: {
-    /** Reject reason (`password_required`, `slug_taken`, …). */
+    /** Reject reason (`password_required`, `room_not_found`, …). */
     reason: string;
     /** Room id, null when no room was resolved. */
     roomId?: (string | null);
