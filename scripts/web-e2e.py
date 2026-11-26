@@ -1,9 +1,14 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["sh>=2"]
+# ///
 """Run the web e2e suite: build the debug binary, then drive Playwright with a
 kevy instance this script owns through scripts/test-suite.py.
 
-    python3 -I scripts/web-e2e.py presence
-    python3 -I scripts/web-e2e.py --grep landing
+    mise run e2e
+    mise run e2e -- e2e/landing.spec.ts
+    mise run e2e -- --grep landing
 
 Extra arguments go to `playwright test` (for example a spec file, `--grep`).
 E2E_NETWORK=1 adds the @network specs (they need real internet). Ports are
@@ -22,14 +27,20 @@ import pathlib
 import shutil
 import signal
 import socket
-import subprocess
 import sys
 import tempfile
 
+import sh
+
 SCRIPT = pathlib.Path(__file__).resolve()
 ROOT = SCRIPT.parent.parent
+TEST_SUITE = ROOT / "scripts" / "test-suite.py"
 TMP_ROOT = pathlib.Path("/tmp/opencode")
 PORT_WAIT = 0.2
+
+# Every exit status and every signal death is reported through `exit_code`;
+# none of them is raised as an exception.
+ANY_EXIT = range(-64, 256)
 
 # The command being run, so a signal can be forwarded to it.
 _child = None
@@ -46,15 +57,45 @@ def on_signal(signum: int, _frame) -> None:
     global _signals
     _signals += 1
     child = _child
-    if child is None or child.poll() is not None:
+    if child is None or not child.is_alive():
         raise SystemExit(128 + signum)
     if _signals > 1:
         child.kill()
         return
     try:
-        child.send_signal(signum)
+        child.signal(signum)
     except ProcessLookupError:
         pass
+
+
+def restore_signals() -> None:
+    """Default dispositions in a child (Python ignores these at startup)."""
+    for sig in (signal.SIGHUP, signal.SIGXFSZ):
+        signal.signal(sig, signal.SIG_DFL)
+
+
+def inherited_streams() -> dict:
+    """The child writes to and reads from this process's terminal or pipes."""
+    return {"_in": sys.stdin, "_out": sys.stdout, "_err": sys.stderr}
+
+
+def exit_code(code: int) -> int:
+    """Shell-style exit code for a process exit code (negative means a signal)."""
+    return 128 - code if code < 0 else code
+
+
+def run_quiet(program: str, *args: str) -> int:
+    """Run a command with no output and return its exit code."""
+    with open(os.devnull, "r+b") as null:
+        running = sh.Command(program)(
+            *args,
+            _in=null,
+            _out=null,
+            _err=null,
+            _ok_code=ANY_EXIT,
+            _return_cmd=True,
+        )
+    return exit_code(running.exit_code)
 
 
 def enter_netns(argv: list[str]) -> None:
@@ -65,6 +106,9 @@ def enter_netns(argv: list[str]) -> None:
     loads in flight and stalls whichever test is running. Loopback traffic does
     not change with them. E2E_NETNS=0 turns this off (or where unshare cannot
     create a user namespace).
+
+    The re-exec goes through sys.executable: under `uv run --script` that is
+    the environment with the `sh` dependency, so the child can import it.
     """
     if os.environ.get("E2E_NETNS", "1") == "0":
         return
@@ -72,14 +116,7 @@ def enter_netns(argv: list[str]) -> None:
         return
     if shutil.which("unshare") is None:
         return
-    probe = subprocess.run(
-        ["unshare", "-rn", "true"],
-        check=False,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
-    if probe.returncode != 0:
+    if run_quiet("unshare", "-rn", "true") != 0:
         return
     env = dict(os.environ, E2E_IN_NETNS="1")
     os.execvpe(
@@ -109,13 +146,38 @@ def port_is_free(port: int) -> bool:
 
 def run_child(command: list[str], cwd: pathlib.Path, env: dict[str, str]) -> int:
     global _child
-    child = subprocess.Popen(command, cwd=cwd, env=env)
+    program, *args = command
+    sys.stdout.flush()
+    child = sh.Command(program)(
+        *args,
+        **inherited_streams(),
+        _bg=True,
+        _bg_exc=False,
+        _cwd=cwd,
+        _env=env,
+        _ok_code=ANY_EXIT,
+        _preexec_fn=restore_signals,
+    )
     _child = child
     try:
-        code = child.wait()
-        return 128 - code if code < 0 else code
+        child.wait()
+        return exit_code(child.exit_code)
     finally:
         _child = None
+
+
+def build(env: dict[str, str]) -> int:
+    """`cargo build` with its output on this process's terminal."""
+    sys.stdout.flush()
+    running = sh.cargo(
+        "build",
+        **inherited_streams(),
+        _cwd=ROOT,
+        _env=env,
+        _ok_code=ANY_EXIT,
+        _return_cmd=True,
+    )
+    return exit_code(running.exit_code)
 
 
 def main(argv: list[str]) -> int:
@@ -164,16 +226,14 @@ def main(argv: list[str]) -> int:
                 )
                 return 1
 
-        build = subprocess.run(
-            ["cargo", "build"], check=False, cwd=ROOT, env=env
-        ).returncode
-        if build != 0:
-            return build
+        build_rc = build(env)
+        if build_rc != 0:
+            return build_rc
 
         command = [
             sys.executable,
             "-I",
-            str(ROOT / "scripts" / "test-suite.py"),
+            str(TEST_SUITE),
             "--exec",
             "bunx",
             "playwright",
