@@ -104,3 +104,28 @@ fn webrtc_signal_consumes_a_batch_of_four() {
     }
     assert!(!limits.check(MessageKind::WebrtcSignal, &k).allowed);
 }
+
+#[test]
+fn room_join_allows_burst_per_room_and_user_then_denies() {
+    use bakawatch_ratelimit::room::ROOM_JOIN_CELLS;
+    let limits = RoomLimits::new();
+    let k = key("room-a", "guest-1");
+    for _ in 0..ROOM_JOIN_CELLS {
+        assert!(limits.check(MessageKind::RoomJoin, &k).allowed);
+    }
+    let denied = limits.check(MessageKind::RoomJoin, &k);
+    assert!(!denied.allowed);
+    assert!(denied.retry_after > Duration::ZERO);
+    // Another user in the same room, and the same user in another room,
+    // each have their own bucket.
+    assert!(
+        limits
+            .check(MessageKind::RoomJoin, &key("room-a", "guest-2"))
+            .allowed
+    );
+    assert!(
+        limits
+            .check(MessageKind::RoomJoin, &key("room-b", "guest-1"))
+            .allowed
+    );
+}

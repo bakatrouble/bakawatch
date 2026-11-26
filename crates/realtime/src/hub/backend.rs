@@ -8,6 +8,7 @@ use serde_json::Value;
 use crate::config::WsConfig;
 use crate::dispatch::store_join;
 use crate::room::store::{RoomStateUpdateError, room_state_update};
+use bakawatch_ratelimit::room::RoomLimits;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_store::Store;
@@ -45,10 +46,11 @@ impl RoomBackend {
         &self,
         payload: &Value,
         account: Option<Caller>,
+        limits: &RoomLimits,
         config: &WsConfig,
         now_ms: i64,
     ) -> Vec<Value> {
-        store_join::handle_join_live(&self.store, payload, account, config, now_ms).await
+        store_join::handle_join_live(&self.store, payload, account, limits, config, now_ms).await
     }
 
     /// Load one room's state, or `None` when unknown. Store errors map to

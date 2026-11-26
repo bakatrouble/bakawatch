@@ -142,6 +142,13 @@ impl Router {
         }
     }
 
+    /// The WS buckets this router checks. `room:join` attempts spend from the
+    /// same buckets, inside the join flow.
+    #[must_use]
+    pub fn limits(&self) -> &RoomLimits {
+        &self.limits
+    }
+
     /// Route one inbound message. Hot types are bucket-checked first (needs
     /// the sender's `(room, user)` key; without a key no check is possible
     /// and the message flows on). Every mutating type in the table is

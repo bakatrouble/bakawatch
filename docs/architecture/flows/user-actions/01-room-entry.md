@@ -366,7 +366,7 @@ Player/Embed.
 | `slug_taken` | custom claim lost and the winner record is unreadable | `That slug is already taken.` |
 | `slug_invalid` | custom slug failed `normalize_custom_slug`, or the join payload did not parse | `That slug is not valid. Use 1–128 chars: a–z, 0–9, - or _.` |
 | `identity_mismatch` | no account and no `userId`+`userSecret`, or the stored hash rejects the secret | generic `Cannot join this room` / `Room error.` toast (the frame carries no message text) |
-| `rate_limited` | reserved by `JoinReject`; the current join flow does not emit it (unclear which limiter would) | generic |
+| `rate_limited` | more than 10 `room:join` attempts in 1 minute for this room and user (`RoomLimits`, `MessageKind::RoomJoin`); checked before the password verify | generic `Cannot join this room` / `Room error.` toast (`useRoomJoin.onJoinError`; the join path does not map `rate_limited` to the rate toast) |
 
 **Reconnect suppression.** `RoomSocket.dispatch` sets `joinRejected = true`
 on any `room:join:rejected` and `scheduleReconnect` refuses to run while it

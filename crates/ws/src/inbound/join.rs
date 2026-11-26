@@ -171,7 +171,13 @@ pub(crate) async fn handle_join(
     let payload = serde_json::to_value(&msg).unwrap_or(Value::Null);
     let events = state
         .backend()
-        .handle_join(&payload, account.clone(), state.serve_config(), now_ms())
+        .handle_join(
+            &payload,
+            account.clone(),
+            state.router().limits(),
+            state.serve_config(),
+            now_ms(),
+        )
         .await;
     let mut reply = split_join_events(&events);
     attach_viewer_token(state, account.as_ref(), &msg, &mut reply).await;

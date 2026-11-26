@@ -142,8 +142,8 @@ direct reply on the sender's socket; never fanned out.
 
 `password_required`, `invalid_password`, `create_forbidden`, `slug_taken`,
 `slug_invalid`, `custom_slug_requires_login`, `identity_mismatch`.
-`JoinReject::RateLimited` would serialise as `rate_limited` but no path
-constructs it.
+`JoinReject::RateLimited` serialises as `rate_limited` when the `(room, user)`
+`room:join` bucket is spent (`store_join::handle_join_live`).
 
 ### Client reaction
 

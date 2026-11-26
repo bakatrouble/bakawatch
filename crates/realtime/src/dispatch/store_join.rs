@@ -21,7 +21,9 @@ use crate::identity::argon::verify_secret_async;
 use crate::identity::store_identity;
 use crate::room::lifecycle::admission::{AdmissionError, RoomCreated, create_room};
 use crate::room::store::{RoomStateUpdateError, room_state_update};
+use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
 use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::ws::MessageKind;
 use bakawatch_store::RoomRegistration;
 use bakawatch_store::Store;
 
@@ -145,6 +147,14 @@ async fn create_and_join(
     .await
 }
 
+/// Spend one `room:join` attempt from the caller's `(room, user)` bucket.
+/// Runs before any argon2 verify, so a denied attempt costs no hashing.
+fn join_attempt_allowed(limits: &RoomLimits, room: &str, user: &str) -> bool {
+    limits
+        .check(MessageKind::RoomJoin, &RoomUser::new(room, user))
+        .allowed
+}
+
 /// Run the full join flow against Valkey.
 ///
 /// Returns exactly one `room:join:rejected` (or `room:error`) on failure, or
@@ -152,10 +162,13 @@ async fn create_and_join(
 /// A fresh claim also registers the room in the SQL registry
 /// from its creation-time state, so My Rooms lists it and the sweeper sees
 /// it; registry failures fail closed. `None` (tests) skips the registration.
+/// Each attempt to join a named room spends one `room:join` bucket cell; a
+/// denied attempt answers `rate_limited` before any verify runs.
 pub async fn handle_join_live(
     store: &Store,
     payload: &Value,
     account: Option<Caller>,
+    limits: &RoomLimits,
     config: &WsConfig,
     now_ms: i64,
 ) -> Vec<Value> {
@@ -171,6 +184,11 @@ pub async fn handle_join_live(
         Ok(caller) => caller,
         Err(reason) => return vec![rejected_event(reason, requested)],
     };
+    if let Some(room) = requested
+        && !join_attempt_allowed(limits, room, caller.user_id())
+    {
+        return vec![rejected_event(JoinReject::RateLimited, Some(room))];
+    }
     let room_key = requested.unwrap_or_default();
     if room_key.is_empty() {
         return create_and_join(store, &parsed, &caller, requested, config, now_ms).await;

@@ -159,8 +159,9 @@ sequenceDiagram
 
 Reject reasons: `password_required`, `invalid_password`, `create_forbidden`,
 `slug_taken`, `slug_invalid`, `custom_slug_requires_login`,
-`identity_mismatch`. `JoinReject::RateLimited` maps to `rate_limited` but is
-never constructed.
+`identity_mismatch`, `rate_limited`. `rate_limited` is spent per `(room, user)`
+before the password verify (`RoomLimits`, `MessageKind::RoomJoin`, 10 burst,
+one per 6 s).
 
 ### Web client reaction
 
