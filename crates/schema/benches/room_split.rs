@@ -16,7 +16,7 @@ fn item(id: usize) -> PlaylistItem {
     PlaylistItem {
         id: format!("item-{id}"),
         name: format!("Item {id}"),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: "direct".to_owned(),
         source_url: "https://cdn.example/v.mp4".to_owned(),
         playable_url: "https://cdn.example/v.mp4".to_owned(),

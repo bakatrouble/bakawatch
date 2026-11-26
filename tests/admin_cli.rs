@@ -62,7 +62,18 @@ async fn seed(store: &Store, username: &str, password_hash: &str, role: &str) ->
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    store.admin.set_site_role(&uid, role).await.unwrap();
+    store
+        .admin
+        .set_site_role(
+            &uid,
+            if role == "admin" {
+                bakawatch_schema::room::SiteRole::Admin
+            } else {
+                bakawatch_schema::room::SiteRole::User
+            },
+        )
+        .await
+        .unwrap();
     uid
 }
 

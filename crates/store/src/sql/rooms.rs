@@ -9,7 +9,6 @@
 use sea_orm::entity::prelude::*;
 use sea_orm::{Condition, Set};
 
-use super::entities::enums::OwnerKindDb;
 use super::entities::room;
 use super::entities::timestamps::UnixMillis;
 use super::room_load::{DurableRow, load_room, load_rooms};
@@ -19,6 +18,7 @@ use super::{SqlStore, SqlStoreError, is_unique_violation};
 use crate::RenameOutcome;
 use crate::repos::room_record::{load_states, move_live_keys};
 use crate::slugs::normalize_custom_slug;
+use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::split::DurableRoom;
 
@@ -110,7 +110,7 @@ impl SqlStore {
             .load_durable(
                 Condition::all()
                     .add(room::Column::OwnerId.eq(uid.to_owned()))
-                    .add(room::Column::OwnerKind.eq(OwnerKindDb::User)),
+                    .add(room::Column::OwnerKind.eq(OwnerKind::User)),
             )
             .await?;
         self.merge_rows(rows).await

@@ -2367,6 +2367,13 @@ components:
       required:
       - outcome
       description: "Success body for `POST .../playlist/import`: the per-entry [`ImportOutcome`]."
+    ItemSourceKind:
+      type: string
+      enum:
+      - remote_url
+      - local_file
+      default: remote_url
+      description: "Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the snake_case names."
     LimitRejections:
       type: object
       properties:
@@ -2615,7 +2622,7 @@ components:
           format: int64
           description: "Segment end (ms): the seek target."
         category:
-          type: string
+          $ref: "#/components/schemas/SponsorCategory"
           description: Category of the segment.
         sinceMs:
           type: integer
@@ -2752,7 +2759,8 @@ components:
         name:
           type: string
         sourceKind:
-          type: string
+          $ref: "#/components/schemas/ItemSourceKind"
+          default: remote_url
         sourceUrl:
           type: string
         playbackMode:
@@ -3198,7 +3206,7 @@ components:
           format: int64
           description: "Segment end (ms): where the room was seeked to."
         category:
-          type: string
+          $ref: "#/components/schemas/SponsorCategory"
           description: Category of the segment.
         fromMs:
           type: integer
@@ -3215,6 +3223,13 @@ components:
       - fromMs
       - atMs
       description: The last automatic skip, kept so an owner or moderator can undo it.
+    SponsorActionType:
+      type: string
+      enum:
+      - skip
+      description: >-
+        SponsorBlock action type of a segment. The resolver keeps only `skip`, so this
+        set has one member; it is typed so the stored text is checked.
     SponsorBlockPatch:
       type: object
       properties:
@@ -3244,6 +3259,18 @@ components:
       - enabled
       - categories
       description: "SponsorBlock settings as the snapshot carries them: `enabled` and the effective mode of every known category."
+    SponsorCategory:
+      type: string
+      enum:
+      - sponsor
+      - selfpromo
+      - interaction
+      - intro
+      - outro
+      - preview
+      - filler
+      - music_offtopic
+      description: "SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name."
     SponsorMode:
       type: string
       enum:
@@ -3292,10 +3319,10 @@ components:
           minimum: 0
           description: Segment end on the item timeline (ms), after the start.
         category:
-          type: string
-          description: SponsorBlock category id, one of [`SPONSOR_CATEGORIES`].
+          $ref: "#/components/schemas/SponsorCategory"
+          description: SponsorBlock category.
         actionType:
-          type: string
+          $ref: "#/components/schemas/SponsorActionType"
           description: SponsorBlock action type; `skip` for every segment kept.
       required:
       - startMs

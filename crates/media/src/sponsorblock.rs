@@ -14,7 +14,9 @@
 
 use std::time::Duration;
 
-use bakawatch_schema::room::{SPONSOR_CATEGORIES, SponsorSegment};
+use bakawatch_schema::room::{
+    SPONSOR_CATEGORIES, SponsorActionType, SponsorCategory, SponsorSegment,
+};
 use serde::Deserialize;
 use url::Url;
 
@@ -105,12 +107,13 @@ fn is_video_id(id: &str) -> bool {
 #[serde(rename_all = "camelCase")]
 struct RawSegment {
     segment: [f64; 2],
-    category: String,
-    action_type: String,
+    category: SponsorCategory,
+    action_type: SponsorActionType,
 }
 
 /// Parse a `skipSegments` body into item segments. Entries that are malformed,
-/// not `skip`, or in an unknown category are dropped one by one. Spans are
+/// not `skip`, or in a category outside [`SponsorCategory`] fail to decode and
+/// are dropped one by one. Spans are
 /// truncated to whole ms, clamped to the item duration when known, sorted by start,
 /// and capped at [`MAX_SEGMENTS`]. A body that is not a JSON array reads as no
 /// segments.
@@ -122,8 +125,6 @@ pub fn parse_segments(body: &str, duration_ms: Option<u64>) -> Vec<SponsorSegmen
     let mut segments: Vec<SponsorSegment> = entries
         .into_iter()
         .filter_map(|entry| serde_json::from_value::<RawSegment>(entry).ok())
-        .filter(|raw| raw.action_type == "skip")
-        .filter(|raw| SPONSOR_CATEGORIES.contains(&raw.category.as_str()))
         .filter_map(|raw| span(&raw, duration_ms))
         .collect();
     segments.sort_by_key(|segment| segment.start_ms);
@@ -149,11 +150,11 @@ fn span(raw: &RawSegment, duration_ms: Option<u64>) -> Option<SponsorSegment> {
         }
         end_ms = end_ms.min(limit);
     }
-    (end_ms > start_ms).then(|| SponsorSegment {
+    (end_ms > start_ms).then_some(SponsorSegment {
         start_ms,
         end_ms,
-        category: raw.category.clone(),
-        action_type: raw.action_type.clone(),
+        category: raw.category,
+        action_type: raw.action_type,
     })
 }
 

@@ -185,7 +185,7 @@ async fn site_admin_pins_iframe_in_any_room() {
     let (admin_cookie, admin_uid) = register(&sessions, &store, "Admin").await;
     store
         .admin
-        .set_site_role(&admin_uid, "admin")
+        .set_site_role(&admin_uid, bakawatch_schema::room::SiteRole::Admin)
         .await
         .expect("promote");
 

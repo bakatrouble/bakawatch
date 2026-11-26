@@ -4,6 +4,7 @@
 
 use bakawatch_schema::account::AccountView;
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::SiteRole;
 
 use super::room_record::load_states;
 use crate::cli_admin::CreateResult;
@@ -98,9 +99,7 @@ impl AdminRepo {
     ) -> Result<CreateResult, SqlStoreError> {
         match self.sql.create_account(username, password_hash).await? {
             RegisterOutcome::Created { uid } => {
-                self.sql
-                    .set_site_role(&uid, crate::cli_admin::SITE_ROLE_ADMIN)
-                    .await?;
+                self.sql.set_site_role(&uid, SiteRole::Admin).await?;
                 Ok(CreateResult::Created { uid })
             }
             RegisterOutcome::NameTaken => Ok(CreateResult::NameTaken),
@@ -112,7 +111,7 @@ impl AdminRepo {
     /// # Errors
     ///
     /// A SQL failure.
-    pub async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), SqlStoreError> {
+    pub async fn set_site_role(&self, uid: &str, role: SiteRole) -> Result<(), SqlStoreError> {
         self.sql.set_site_role(uid, role).await
     }
 

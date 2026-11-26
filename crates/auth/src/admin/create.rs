@@ -5,8 +5,9 @@
 
 use crate::local::{effective_password_min, hash_password, validate_username};
 use bakawatch_schema::account::AccountView;
+use bakawatch_schema::room::SiteRole;
 use bakawatch_store::Store;
-use bakawatch_store::cli_admin::{CreateResult, SITE_ROLE_ADMIN};
+use bakawatch_store::cli_admin::CreateResult;
 
 /// Actor recorded in audit entries: the local shell user,
 /// recorded as `"cli"`.
@@ -101,7 +102,7 @@ pub async fn ensure_admin<P: PasswordReader>(
     if let Some(found) = lookup(store, username).await? {
         store
             .admin
-            .set_site_role(&found.uid, SITE_ROLE_ADMIN)
+            .set_site_role(&found.uid, SiteRole::Admin)
             .await
             .map_err(|err| AdminError::Store(format!("role update failed: {err:?}")))?;
         append_audit(store, AUDIT_ACTION_PROMOTE, username).await?;
@@ -133,7 +134,7 @@ pub async fn ensure_admin<P: PasswordReader>(
                 .ok_or_else(|| AdminError::Store("account vanished after claim".to_owned()))?;
             store
                 .admin
-                .set_site_role(&found.uid, SITE_ROLE_ADMIN)
+                .set_site_role(&found.uid, SiteRole::Admin)
                 .await
                 .map_err(|err| AdminError::Store(format!("role update failed: {err:?}")))?;
             append_audit(store, AUDIT_ACTION_PROMOTE, username).await?;

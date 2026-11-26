@@ -3,9 +3,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use bakawatch_media::model::ResolveFailure;
 use bakawatch_media::model::ResolvedMedia;
-use bakawatch_media::model::SourceKind;
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::resolve::reclaim::*;
+use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::shared::PlaybackMode;
@@ -37,7 +37,7 @@ async fn seeded_room(status: &str) -> (bakawatch_store::Store, u64) {
         chapters: Vec::new(),
         id: "i1".to_owned(),
         name: "seed".to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: String::new(),
         source_url: "https://cdn.example/x.mp4".to_owned(),
         playable_url: String::new(),

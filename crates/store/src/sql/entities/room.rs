@@ -11,7 +11,8 @@
 
 use sea_orm::entity::prelude::*;
 
-use super::enums::{OwnerKindDb, RoleDb};
+use bakawatch_schema::room::{OwnerKind, Role};
+
 use super::sponsor_block::SponsorBlockJson;
 use super::timestamps::UnixMillis;
 
@@ -22,12 +23,12 @@ pub struct Model {
     pub slug: String,
     pub owner_id: String,
     /// `user` or `anonymous`.
-    pub owner_kind: OwnerKindDb,
+    pub owner_kind: OwnerKind,
     /// Unix millis of the last ownership change.
     pub owner_updated_at: UnixMillis,
     pub creator_id: String,
     /// `user` or `anonymous`.
-    pub creator_kind: OwnerKindDb,
+    pub creator_kind: OwnerKind,
     pub youtube_iframe: Option<bool>,
     /// `SponsorBlockSettings` as native JSON; `NULL` means the defaults.
     #[sea_orm(column_type = "JsonBinary")]
@@ -44,7 +45,7 @@ pub struct Model {
     pub join_password_salt: Option<String>,
     pub admission_version: i64,
     /// `owner`, `moderator`, or `guest`.
-    pub default_join_role: RoleDb,
+    pub default_join_role: Role,
     pub structural_revision: i64,
     /// Durable CAS fence, bumped on every durable write.
     pub revision: i64,

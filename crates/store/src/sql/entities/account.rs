@@ -7,7 +7,8 @@
 
 use sea_orm::entity::prelude::*;
 
-use super::enums::SiteRoleDb;
+use bakawatch_schema::room::SiteRole;
+
 use super::timestamps::UnixSeconds;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
@@ -19,7 +20,8 @@ pub struct Model {
     pub username_lower: String,
     pub display_name: Option<String>,
     pub password_hash: String,
-    pub site_role: SiteRoleDb,
+    /// `user` or `admin`.
+    pub site_role: SiteRole,
     pub disabled: bool,
     pub created_at: UnixSeconds,
 }

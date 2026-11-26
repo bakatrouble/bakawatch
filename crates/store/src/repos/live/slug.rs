@@ -57,7 +57,7 @@ impl LiveRoomsRepo {
             let Some(resolved) = parts.resolved.get(&item.id) else {
                 continue;
             };
-            let json = encode_resolved(resolved, &item.source_kind)?;
+            let json = encode_resolved(resolved, item.source_kind)?;
             if !json.is_empty() {
                 self.cache
                     .set(&keys::room_resolved(slug, &item.id), &json)

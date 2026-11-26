@@ -11,8 +11,9 @@
 )]
 
 use bakawatch_egress::guard::AllowList;
-use bakawatch_media::resolve::{ResolvedMedia, SourceKind};
+use bakawatch_media::resolve::ResolvedMedia;
 use bakawatch_realtime::playlist::cmd::{PlaylistCtx, add_resolving, apply_resolved};
+use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::room::{OwnerKind, PlaylistChapter, RoomState, create_room_state};
 use bakawatch_schema::shared::PlaybackMode;
 

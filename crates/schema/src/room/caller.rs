@@ -6,14 +6,39 @@
 
 use crate::room::OwnerKind;
 
-/// Site role of a logged-in caller.
+#[cfg(feature = "sea-orm")]
+use sea_orm::{DeriveActiveEnum, EnumIter};
+
+/// Site role of a logged-in caller. Stored as `user` or `admin` in
+/// `accounts.site_role`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
+#[cfg_attr(
+    feature = "sea-orm",
+    sea_orm(
+        rs_type = "String",
+        db_type = "String(sea_orm::sea_query::StringLen::None)"
+    )
+)]
 pub enum SiteRole {
     /// Regular logged-in user.
     #[default]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "user"))]
     User,
     /// Site admin (no extra room rights; roles still decide mutations).
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "admin"))]
     Admin,
+}
+
+impl SiteRole {
+    /// The stored and wire text of the role.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::User => "user",
+            Self::Admin => "admin",
+        }
+    }
 }
 
 /// Who is asking: a browser-kept anonymous `userId + userSecret` pair

@@ -8,7 +8,7 @@ edition = "2024"
 petname.workspace = true
 sha2.workspace = true
 bakawatch-telemetry.workspace = true
-bakawatch-schema.workspace = true
+bakawatch-schema = { workspace = true, features = ["sea-orm"] }
 base64.workspace = true
 rand.workspace = true
 serde.workspace = true

@@ -168,7 +168,7 @@ pub fn add_local(
     state.playlist.push(bakawatch_schema::room::PlaylistItem {
         id: id.clone(),
         name: parsed.name.clone(),
-        source_kind: "local_file".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::LocalFile,
         playback_mode: "relay".to_owned(),
         ingest_status: "resolving".to_owned(),
         duration_seconds: parsed.duration_secs,
@@ -201,7 +201,7 @@ pub fn apply_local_ready(
         .playlist
         .iter_mut()
         .find(|item| {
-            item.source_kind == "local_file"
+            item.source_kind == bakawatch_schema::room::ItemSourceKind::LocalFile
                 && item.ingest_status == "resolving"
                 && item.local_media_id.as_deref() == Some(local_media_id)
         })

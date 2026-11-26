@@ -14,11 +14,10 @@ use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::resolve::ladder::{
     PLAYBACK_MAX_HEIGHT, ytdlp_format_args, ytdlp_selection_args,
 };
-use bakawatch_media::resolve::{
-    ExtractFailure, Extractor, ResolveFailure, ResolveInput, SourceKind,
-};
+use bakawatch_media::resolve::{ExtractFailure, Extractor, ResolveFailure, ResolveInput};
 use bakawatch_media::resolve::{resolve_media_source, shape_jellyfin_emby};
 use bakawatch_media::ytdlp::{FormatInfo, VideoInfo};
+use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::shared::PlaybackMode;
 use yt_dlp::model::caption::{Extension, Subtitle};
 use yt_dlp::model::chapter::Chapter;

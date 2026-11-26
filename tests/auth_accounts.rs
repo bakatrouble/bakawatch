@@ -11,7 +11,7 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakawatch_store::accounts::SITE_ROLE_USER;
+use bakawatch_schema::room::SiteRole;
 use bakawatch_store::accounts::{RegisterOutcome, new_uid};
 use bakawatch_store::test_helpers::live_store;
 
@@ -47,7 +47,7 @@ async fn register_claims_name_once_case_insensitive() {
         .unwrap();
     assert_eq!(found.uid, uid);
     assert_eq!(found.username, "Alice");
-    assert_eq!(found.site_role, SITE_ROLE_USER);
+    assert_eq!(found.site_role, SiteRole::User.as_str());
     assert!(!found.disabled);
 }
 

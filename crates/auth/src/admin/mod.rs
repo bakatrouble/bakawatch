@@ -10,7 +10,7 @@ use bakawatch_schema::account::AccountView;
 use bakawatch_store::Store;
 use bakawatch_store::sql::SqlStoreError;
 
-use crate::caller::login_methods;
+use crate::caller::{login_methods, site_role_from_str};
 use crate::session::session_user;
 
 /// Why the session may not act as an admin.
@@ -188,7 +188,7 @@ async fn apply_site_role(
     }
     store
         .admin
-        .set_site_role(&target.uid, role)
+        .set_site_role(&target.uid, site_role_from_str(role))
         .await
         .map_err(|_| UpdateError::Internal)?;
     append(store, actor, "admin.set_role", &target.uid).await?;

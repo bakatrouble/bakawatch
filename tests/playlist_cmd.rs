@@ -23,7 +23,7 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ProbeMethod, ProbeResponse, ProbeTransport};
 use bakawatch_media::resolve::{
-    ExtractFailure, Extractor, ResolveInput, ResolvedMedia, SourceKind, resolve_media_source,
+    ExtractFailure, Extractor, ResolveInput, ResolvedMedia, resolve_media_source,
 };
 use bakawatch_media::ytdlp::{FormatInfo, VideoInfo};
 use bakawatch_realtime::playlist::advance::{AdvanceOutcome, advance};
@@ -32,6 +32,7 @@ use bakawatch_realtime::playlist::cmd::{
     reorder, retry_reset,
 };
 use bakawatch_realtime::playlist::player_writeback::{item_duration, item_error, item_title};
+use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PendingSkip, RoomState, SponsorPlayback};
 use bakawatch_schema::shared::AdvanceReason;
@@ -384,7 +385,7 @@ fn advancing_drops_the_sponsorblock_state_of_the_old_item() {
         pending: Some(PendingSkip {
             start_ms: 10_000,
             end_ms: 20_000,
-            category: "sponsor".to_owned(),
+            category: bakawatch_schema::room::SponsorCategory::Sponsor,
             since_ms: c.now_ms,
         }),
         cancelled: Vec::new(),

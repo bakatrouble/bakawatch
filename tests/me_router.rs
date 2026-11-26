@@ -122,7 +122,10 @@ async fn admin_site_role_flows_into_user_block() {
     let cookie = authed_cookie(&sessions, &store, "Root").await;
     store
         .admin
-        .set_site_role(&session_uid(&sessions, &cookie).await, "admin")
+        .set_site_role(
+            &session_uid(&sessions, &cookie).await,
+            bakawatch_schema::room::SiteRole::Admin,
+        )
         .await
         .unwrap();
     let (status, body) = get(app(store, &sessions, true), Some(&cookie)).await;

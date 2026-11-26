@@ -49,7 +49,7 @@ fn snapshot_carries_item_author_when_stamped() {
         chapters: Vec::new(),
         id: "item-1".to_owned(),
         name: "Some Video".to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: "direct".to_owned(),
         source_url: "https://example.com/v.mp4".to_owned(),
         playable_url: "https://example.com/v.mp4".to_owned(),

@@ -21,7 +21,7 @@ fn item(id: &str) -> PlaylistItem {
     PlaylistItem {
         id: id.to_owned(),
         name: id.to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         source_url: "https://cdn.example/clip.mp4".to_owned(),
         ..Default::default()
     }

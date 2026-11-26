@@ -119,7 +119,11 @@ async fn logged_in(backend: &Store, username: &str) -> (String, String, String) 
 /// An admin account with a tracked session cookie.
 async fn admin(backend: &Store, username: &str) -> (String, String) {
     let (_, _, uid) = logged_in(backend, username).await;
-    backend.admin.set_site_role(&uid, "admin").await.unwrap();
+    backend
+        .admin
+        .set_site_role(&uid, bakawatch_schema::room::SiteRole::Admin)
+        .await
+        .unwrap();
     let (cookie, _) = cookie_for(backend, &uid).await;
     (cookie, uid)
 }

@@ -10,7 +10,7 @@
 use std::collections::HashMap;
 
 use bakawatch_schema::room::split::{EphemeralRoom, merge};
-use bakawatch_schema::room::{ResolvedItem, RoomState};
+use bakawatch_schema::room::{ItemSourceKind, ResolvedItem, RoomState};
 
 use crate::sql::SqlStoreError;
 use crate::sql::room_load::DurableRow;
@@ -223,7 +223,7 @@ pub(crate) async fn move_live_keys(
 /// pending state (the key is then deleted, not written).
 pub(crate) fn encode_resolved(
     item: &ResolvedItem,
-    source_kind: &str,
+    source_kind: ItemSourceKind,
 ) -> Result<String, StoreError> {
     if *item == ResolvedItem::pending(source_kind) {
         return Ok(String::new());

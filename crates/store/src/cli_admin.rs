@@ -3,11 +3,9 @@
 //! (`ensure_admin`) lives in the binary (`bakawatch_auth::admin::create`) and calls
 //! the admin repo.
 
-use crate::sql::entities::enums::SiteRoleDb;
 use crate::sql::{SqlStore, SqlStoreError};
+use bakawatch_schema::room::SiteRole;
 
-/// Site role written by the `admin create` command.
-pub const SITE_ROLE_ADMIN: &str = "admin";
 /// Maximum audit-log entries: the SQL append trims the table to this
 /// length so the audit log cannot grow without bound.
 pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
@@ -35,7 +33,11 @@ pub enum CreateResult {
 }
 
 impl SqlStore {
-    pub(crate) async fn set_site_role(&self, uid: &str, role: &str) -> Result<(), SqlStoreError> {
+    pub(crate) async fn set_site_role(
+        &self,
+        uid: &str,
+        role: SiteRole,
+    ) -> Result<(), SqlStoreError> {
         use sea_orm::entity::prelude::*;
         use sea_orm::{IntoActiveModel, Set};
 
@@ -48,7 +50,7 @@ impl SqlStore {
             return Ok(());
         };
         let mut active = row.into_active_model();
-        active.site_role = Set(SiteRoleDb::try_from(role)?);
+        active.site_role = Set(role);
         active.update(self.db()).await?;
         Ok(())
     }

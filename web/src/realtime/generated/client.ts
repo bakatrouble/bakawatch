@@ -448,7 +448,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
       playlist: ({
         id: string;
         name?: string;
-        sourceKind?: string;
+        /** Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the snake_case names. */
+        sourceKind?: ("remote_url" | "local_file");
         sourceUrl?: string;
         /** Resolver: `direct`, `relay`, or empty until resolved. */
         playbackMode?: string;
@@ -546,10 +547,10 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           startMs: number;
           /** Segment end on the item timeline (ms), after the start. */
           endMs: number;
-          /** SponsorBlock category id, one of [`SPONSOR_CATEGORIES`]. */
-          category: string;
-          /** SponsorBlock action type; `skip` for every segment kept. */
-          actionType: string;
+          /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+          category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
+          /** SponsorBlock action type of a segment. The resolver keeps only `skip`, so this set has one member; it is typed so the stored text is checked. */
+          actionType: "skip";
         })[];
       })[];
       /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
@@ -605,8 +606,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
               startMs: number;
               /** Segment end (ms): the seek target. */
               endMs: number;
-              /** Category of the segment. */
-              category: string;
+              /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+              category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
               /** Server clock (ms) when the room entered the segment. */
               sinceMs: number;
             } | null);
@@ -618,8 +619,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
               startMs: number;
               /** Segment end (ms): where the room was seeked to. */
               endMs: number;
-              /** Category of the segment. */
-              category: string;
+              /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+              category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
               /** Playhead (ms) the room was at before the seek. */
               fromMs: number;
               /** Server clock (ms) of the skip. */
@@ -689,8 +690,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
             startMs: number;
             /** Segment end (ms): the seek target. */
             endMs: number;
-            /** Category of the segment. */
-            category: string;
+            /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+            category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
             /** Server clock (ms) when the room entered the segment. */
             sinceMs: number;
           } | null);
@@ -702,8 +703,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
             startMs: number;
             /** Segment end (ms): where the room was seeked to. */
             endMs: number;
-            /** Category of the segment. */
-            category: string;
+            /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+            category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
             /** Playhead (ms) the room was at before the seek. */
             fromMs: number;
             /** Server clock (ms) of the skip. */
@@ -874,7 +875,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       playlist: ({
         id: string;
         name?: string;
-        sourceKind?: string;
+        /** Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the snake_case names. */
+        sourceKind?: ("remote_url" | "local_file");
         sourceUrl?: string;
         /** Resolver: `direct`, `relay`, or empty until resolved. */
         playbackMode?: string;
@@ -972,10 +974,10 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           startMs: number;
           /** Segment end on the item timeline (ms), after the start. */
           endMs: number;
-          /** SponsorBlock category id, one of [`SPONSOR_CATEGORIES`]. */
-          category: string;
-          /** SponsorBlock action type; `skip` for every segment kept. */
-          actionType: string;
+          /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+          category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
+          /** SponsorBlock action type of a segment. The resolver keeps only `skip`, so this set has one member; it is typed so the stored text is checked. */
+          actionType: "skip";
         })[];
       })[];
       /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
@@ -1031,8 +1033,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
               startMs: number;
               /** Segment end (ms): the seek target. */
               endMs: number;
-              /** Category of the segment. */
-              category: string;
+              /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+              category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
               /** Server clock (ms) when the room entered the segment. */
               sinceMs: number;
             } | null);
@@ -1044,8 +1046,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
               startMs: number;
               /** Segment end (ms): where the room was seeked to. */
               endMs: number;
-              /** Category of the segment. */
-              category: string;
+              /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+              category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
               /** Playhead (ms) the room was at before the seek. */
               fromMs: number;
               /** Server clock (ms) of the skip. */

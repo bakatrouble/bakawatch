@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::media::{AudioTrack, MediaStream, TextTrack};
-use super::playlist::{PlaylistChapter, PlaylistItem};
+use super::playlist::{ItemSourceKind, PlaylistChapter, PlaylistItem};
 use super::sponsor::SponsorSegment;
 
 /// The durable half of one playlist item (SQL).
@@ -17,7 +17,7 @@ use super::sponsor::SponsorSegment;
 pub struct DurableItem {
     pub id: String,
     pub name: String,
-    pub source_kind: String,
+    pub source_kind: ItemSourceKind,
     pub source_url: String,
     pub duration_seconds: Option<f64>,
     pub duration_ms: Option<f64>,
@@ -61,11 +61,11 @@ impl ResolvedItem {
     /// The state of an item with no resolved key yet. A local file is
     /// `relay` from the start; every other item has no plan until resolved.
     #[must_use]
-    pub fn pending(source_kind: &str) -> Self {
+    pub fn pending(source_kind: ItemSourceKind) -> Self {
         Self {
             ingest_status: "resolving".to_owned(),
             ingest_error: None,
-            playback_mode: if source_kind == "local_file" {
+            playback_mode: if source_kind == ItemSourceKind::LocalFile {
                 "relay".to_owned()
             } else {
                 String::new()
@@ -105,7 +105,7 @@ impl DurableItem {
         Self {
             id: item.id.clone(),
             name: item.name.clone(),
-            source_kind: item.source_kind.clone(),
+            source_kind: item.source_kind,
             source_url: item.source_url.clone(),
             duration_seconds: item.duration_seconds,
             duration_ms: item.duration_ms,

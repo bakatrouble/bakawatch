@@ -7,6 +7,12 @@ edition = "2024"
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+# Optional: the store enables `sea-orm` to derive the entity traits (ActiveEnum)
+# on the domain enums. Off by default, so the schema crate builds without it.
+sea-orm = { workspace = true, optional = true }
+
+[features]
+sea-orm = ["dep:sea-orm"]
 
 [dev-dependencies]
 criterion.workspace = true

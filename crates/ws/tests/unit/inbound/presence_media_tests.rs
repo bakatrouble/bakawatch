@@ -55,7 +55,7 @@ async fn seed_room(state: &WsState) {
     for id in ["item-1", "item-2"] {
         room.playlist.push(PlaylistItem {
             id: id.to_owned(),
-            source_kind: "remote_url".to_owned(),
+            source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
             ..Default::default()
         });
     }
@@ -245,7 +245,7 @@ async fn viewer_preferences_stored_per_item_and_bounded() {
     for index in 3..=51 {
         room.playlist.push(PlaylistItem {
             id: format!("item-{index}"),
-            source_kind: "remote_url".to_owned(),
+            source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
             ..Default::default()
         });
     }

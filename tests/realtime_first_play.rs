@@ -17,11 +17,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::future::Future;
 
 use bakawatch_egress::guard::{AllowList, DnsLookup, DnsLookupError};
-use bakawatch_media::model::{ResolveFailure, ResolvedMedia, SourceKind};
+use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
 use bakawatch_realtime::resolve::first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};
 use bakawatch_realtime::resolve::live::{SyncOutcome, apply_sync_op};
+use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::room::TextTrack;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState};
@@ -79,7 +80,7 @@ fn seeded_state(status: &str) -> RoomState {
         chapters: Vec::new(),
         id: "i0".to_owned(),
         name: "head".to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: "direct".to_owned(),
         source_url: "https://cdn.example/head.mp4".to_owned(),
         playable_url: "https://cdn.example/head.mp4".to_owned(),
@@ -91,7 +92,7 @@ fn seeded_state(status: &str) -> RoomState {
         chapters: Vec::new(),
         id: "i1".to_owned(),
         name: "seed".to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: String::new(),
         source_url: "https://cdn.example/x.mp4".to_owned(),
         playable_url: String::new(),
@@ -237,7 +238,7 @@ async fn advance_onto_error_item_does_not_resolve() {
 #[tokio::test]
 async fn advance_onto_local_resolving_item_without_url_does_not_resolve() {
     let mut state = seeded_state("resolving");
-    state.playlist[1].source_kind = "local_file".to_owned();
+    state.playlist[1].source_kind = bakawatch_schema::room::ItemSourceKind::LocalFile;
     state.playlist[1].source_url.clear();
     let outcome = run_advance(&mut state, "i0", "skip", true).expect("advance applies");
     assert!(matches!(outcome, SyncOutcome::Done));

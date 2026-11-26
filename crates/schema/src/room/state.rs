@@ -13,25 +13,49 @@ use super::playlist::PlaylistItem;
 use super::presence::PresenceFields;
 use super::sponsor::SponsorBlockSettings;
 
+#[cfg(feature = "sea-orm")]
+use sea_orm::{DeriveActiveEnum, EnumIter};
+
 /// Who owns a room: a logged-in user id, or an anonymous `userId` identity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
+#[cfg_attr(
+    feature = "sea-orm",
+    sea_orm(
+        rs_type = "String",
+        db_type = "String(sea_orm::sea_query::StringLen::None)"
+    )
+)]
 #[serde(rename_all = "lowercase")]
 pub enum OwnerKind {
     /// Logged-in owner (local account or OIDC-linked user id).
     #[default]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "user"))]
     User,
     /// Anonymous owner (browser-kept `userId + userSecret` pair).
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "anonymous"))]
     Anonymous,
 }
 
 /// Room role: owner/moderator may mutate, guest may not; security ops stay owner-only.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
+#[cfg_attr(
+    feature = "sea-orm",
+    sea_orm(
+        rs_type = "String",
+        db_type = "String(sea_orm::sea_query::StringLen::None)"
+    )
+)]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "owner"))]
     Owner,
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "moderator"))]
     Moderator,
     #[default]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "guest"))]
     Guest,
 }
 

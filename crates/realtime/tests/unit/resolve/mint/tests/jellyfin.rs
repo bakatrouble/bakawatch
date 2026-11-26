@@ -6,7 +6,7 @@ use super::*;
 use super::{FakeDns, ctx, relay_media, seeded_state, target};
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::model::ResolvedMedia;
-use bakawatch_media::model::SourceKind;
+use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::room::{AudioTrack, MediaStream, TextTrack, TrackKind};
 use bakawatch_schema::shared::PlaybackMode;
 

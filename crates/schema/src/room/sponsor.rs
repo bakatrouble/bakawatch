@@ -10,6 +10,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "sea-orm")]
+use sea_orm::{DeriveActiveEnum, EnumIter};
+
 /// Categories the room knows, in the order the settings UI lists them.
 pub const SPONSOR_CATEGORIES: [&str; 8] = [
     "sponsor",
@@ -37,13 +40,104 @@ pub enum SponsorMode {
     Off,
 }
 
+/// SponsorBlock category of a segment: the closed set the room knows. The
+/// resolver's fetch drops any other upstream category, so a segment can only
+/// hold one of these. The stored and wire text is the snake_case name.
+/// @openapi
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
+#[cfg_attr(
+    feature = "sea-orm",
+    sea_orm(
+        rs_type = "String",
+        db_type = "String(sea_orm::sea_query::StringLen::None)"
+    )
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SponsorCategory {
+    /// Paid promotion.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "sponsor"))]
+    Sponsor,
+    /// Self-promotion.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "selfpromo"))]
+    Selfpromo,
+    /// Like/subscribe reminder.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "interaction"))]
+    Interaction,
+    /// Intro animation.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "intro"))]
+    Intro,
+    /// Outro card.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "outro"))]
+    Outro,
+    /// Recap or preview.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "preview"))]
+    Preview,
+    /// Filler tangent.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "filler"))]
+    Filler,
+    /// Non-music section of a music video.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "music_offtopic"))]
+    MusicOfftopic,
+}
+
+impl SponsorCategory {
+    /// Every category, in the order of [`SPONSOR_CATEGORIES`].
+    pub const ALL: [Self; 8] = [
+        Self::Sponsor,
+        Self::Selfpromo,
+        Self::Interaction,
+        Self::Intro,
+        Self::Outro,
+        Self::Preview,
+        Self::Filler,
+        Self::MusicOfftopic,
+    ];
+
+    /// The category id as SponsorBlock names it (also the stored text).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Sponsor => "sponsor",
+            Self::Selfpromo => "selfpromo",
+            Self::Interaction => "interaction",
+            Self::Intro => "intro",
+            Self::Outro => "outro",
+            Self::Preview => "preview",
+            Self::Filler => "filler",
+            Self::MusicOfftopic => "music_offtopic",
+        }
+    }
+}
+
+/// SponsorBlock action type of a segment. The resolver keeps only `skip`,
+/// so this set has one member; it is typed so the stored text is checked.
+/// @openapi
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
+#[cfg_attr(
+    feature = "sea-orm",
+    sea_orm(
+        rs_type = "String",
+        db_type = "String(sea_orm::sea_query::StringLen::None)"
+    )
+)]
+#[serde(rename_all = "snake_case")]
+pub enum SponsorActionType {
+    /// The room seeks past the segment.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "skip"))]
+    Skip,
+}
+
 impl SponsorMode {
     /// Room default for a category when the room has no explicit choice:
     /// ads and interaction reminders are skipped, the rest is only shown.
     #[must_use]
-    pub fn default_for(category: &str) -> Self {
+    pub fn default_for(category: SponsorCategory) -> Self {
         match category {
-            "sponsor" | "selfpromo" | "interaction" => Self::Skip,
+            SponsorCategory::Sponsor
+            | SponsorCategory::Selfpromo
+            | SponsorCategory::Interaction => Self::Skip,
             _ => Self::Show,
         }
     }
@@ -59,10 +153,10 @@ pub struct SponsorSegment {
     pub start_ms: u64,
     /// Segment end on the item timeline (ms), after the start.
     pub end_ms: u64,
-    /// SponsorBlock category id, one of [`SPONSOR_CATEGORIES`].
-    pub category: String,
+    /// SponsorBlock category.
+    pub category: SponsorCategory,
     /// SponsorBlock action type; `skip` for every segment kept.
-    pub action_type: String,
+    pub action_type: SponsorActionType,
 }
 
 /// The room's SponsorBlock settings (durable). Absent categories use
@@ -90,25 +184,25 @@ impl Default for SponsorBlockSettings {
 impl SponsorBlockSettings {
     /// The effective choice for one category.
     #[must_use]
-    pub fn mode(&self, category: &str) -> SponsorMode {
+    pub fn mode(&self, category: SponsorCategory) -> SponsorMode {
         self.categories
-            .get(category)
+            .get(category.as_str())
             .copied()
             .unwrap_or_else(|| SponsorMode::default_for(category))
     }
 
     /// Whether the room skips segments of `category` right now.
     #[must_use]
-    pub fn skips(&self, category: &str) -> bool {
+    pub fn skips(&self, category: SponsorCategory) -> bool {
         self.enabled && self.mode(category) == SponsorMode::Skip
     }
 
     /// Every known category with its effective choice, for the snapshot.
     #[must_use]
     pub fn effective(&self) -> BTreeMap<String, SponsorMode> {
-        SPONSOR_CATEGORIES
-            .iter()
-            .map(|category| ((*category).to_owned(), self.mode(category)))
+        SponsorCategory::ALL
+            .into_iter()
+            .map(|category| (category.as_str().to_owned(), self.mode(category)))
             .collect()
     }
 }
@@ -137,7 +231,7 @@ pub struct PendingSkip {
     /// Segment end (ms): the seek target.
     pub end_ms: i64,
     /// Category of the segment.
-    pub category: String,
+    pub category: SponsorCategory,
     /// Server clock (ms) when the room entered the segment.
     pub since_ms: i64,
 }
@@ -152,7 +246,7 @@ pub struct SkipRecord {
     /// Segment end (ms): where the room was seeked to.
     pub end_ms: i64,
     /// Category of the segment.
-    pub category: String,
+    pub category: SponsorCategory,
     /// Playhead (ms) the room was at before the seek.
     pub from_ms: i64,
     /// Server clock (ms) of the skip.

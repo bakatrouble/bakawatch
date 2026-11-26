@@ -22,12 +22,13 @@ pub use caller::{Caller, SiteRole};
 pub use items::{DurableItem, ResolvedItem};
 pub use media::{AudioTrack, MediaStream, TextTrack, TrackKind};
 pub use playback::Playback;
-pub use playlist::{PlaylistChapter, PlaylistItem};
+pub use playlist::{ItemSourceKind, PlaylistChapter, PlaylistItem, SourceKind};
 pub use presence::{CursorPointer, PresenceFields, SeekPreview, ViewerMediaPreference};
 pub use split::{DurableRoom, EphemeralRoom, SplitRoom};
 pub use sponsor::{
-    PendingSkip, SKIP_GRACE_MS, SPONSOR_CATEGORIES, SkipRecord, SponsorBlockPatch,
-    SponsorBlockSettings, SponsorMode, SponsorPlayback, SponsorSegment,
+    PendingSkip, SKIP_GRACE_MS, SPONSOR_CATEGORIES, SkipRecord, SponsorActionType,
+    SponsorBlockPatch, SponsorBlockSettings, SponsorCategory, SponsorMode, SponsorPlayback,
+    SponsorSegment,
 };
 pub use state::{
     ActionLogEntry, Creator, OwnerKind, Participant, PlaybackWait, Role, RoomSecurity, RoomState,

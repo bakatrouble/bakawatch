@@ -470,6 +470,11 @@ export type ImportResponse = {
 };
 
 /**
+ * Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the snake_case names.
+ */
+export type ItemSourceKind = 'remote_url' | 'local_file';
+
+/**
  * Rejection count for one limit name: `{rejected: n}`.
  */
 export type LimitRejections = {
@@ -704,7 +709,7 @@ export type PendingSkip = {
     /**
      * Category of the segment.
      */
-    category: string;
+    category: SponsorCategory;
     /**
      * Server clock (ms) when the room entered the segment.
      */
@@ -816,7 +821,7 @@ export type PlaylistChapter = {
 export type PlaylistItem = {
     id: string;
     name?: string;
-    sourceKind?: string;
+    sourceKind?: ItemSourceKind;
     sourceUrl?: string;
     /**
      * Resolver: `direct`, `relay`, or empty until resolved.
@@ -1185,7 +1190,7 @@ export type SkipRecord = {
     /**
      * Category of the segment.
      */
-    category: string;
+    category: SponsorCategory;
     /**
      * Playhead (ms) the room was at before the seek.
      */
@@ -1195,6 +1200,11 @@ export type SkipRecord = {
      */
     atMs: number;
 };
+
+/**
+ * SponsorBlock action type of a segment. The resolver keeps only `skip`, so this set has one member; it is typed so the stored text is checked.
+ */
+export type SponsorActionType = 'skip';
 
 /**
  * `sponsorBlock` in the settings body. Absent parts stay unchanged; each category value must be `skip`, `show`, or `off`.
@@ -1227,6 +1237,11 @@ export type SponsorBlockView = {
         [key: string]: SponsorMode;
     };
 };
+
+/**
+ * SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name.
+ */
+export type SponsorCategory = 'sponsor' | 'selfpromo' | 'interaction' | 'intro' | 'outro' | 'preview' | 'filler' | 'music_offtopic';
 
 /**
  * Per-category choice: `skip` seeks past the segment, `show` only draws it, `off` neither draws nor skips it.
@@ -1268,13 +1283,13 @@ export type SponsorSegment = {
      */
     endMs: number;
     /**
-     * SponsorBlock category id, one of [`SPONSOR_CATEGORIES`].
+     * SponsorBlock category.
      */
-    category: string;
+    category: SponsorCategory;
     /**
      * SponsorBlock action type; `skip` for every segment kept.
      */
-    actionType: string;
+    actionType: SponsorActionType;
 };
 
 /**
@@ -1386,7 +1401,7 @@ export type YtDlpMetricsBody = {
 export type PlaylistItemWritable = {
     id: string;
     name?: string;
-    sourceKind?: string;
+    sourceKind?: ItemSourceKind;
     sourceUrl?: string;
     /**
      * Resolver: `direct`, `relay`, or empty until resolved.

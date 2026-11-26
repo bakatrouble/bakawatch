@@ -147,7 +147,7 @@ pub fn add_resolving(
             .filter(|n| !n.trim().is_empty())
             .unwrap_or(url)
             .to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         source_url: url.to_owned(),
         ingest_status: "resolving".to_owned(),
         ..PlaylistItem::default()
@@ -175,7 +175,7 @@ pub fn apply_resolved(
         bakawatch_schema::shared::PlaybackMode::Relay => "relay",
     };
     mode.clone_into(&mut item.playback_mode);
-    "remote_url".clone_into(&mut item.source_kind);
+    item.source_kind = bakawatch_schema::room::ItemSourceKind::RemoteUrl;
     item.playable_url.clone_from(&resolved.playable_url);
     "ready".clone_into(&mut item.ingest_status);
     item.ingest_error = None;

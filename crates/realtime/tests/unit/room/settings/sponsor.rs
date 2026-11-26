@@ -15,12 +15,12 @@ fn default_room_skips_sponsor_and_only_shows_intro() {
     let state = room();
     let settings = state.sponsor_block.clone().unwrap_or_default();
     assert!(settings.enabled);
-    assert!(settings.skips("sponsor"));
-    assert!(settings.skips("selfpromo"));
-    assert!(settings.skips("interaction"));
-    assert!(!settings.skips("intro"));
-    assert_eq!(settings.mode("intro"), SponsorMode::Show);
-    assert_eq!(settings.mode("outro"), SponsorMode::Show);
+    assert!(settings.skips(cat("sponsor")));
+    assert!(settings.skips(cat("selfpromo")));
+    assert!(settings.skips(cat("interaction")));
+    assert!(!settings.skips(cat("intro")));
+    assert_eq!(settings.mode(cat("intro")), SponsorMode::Show);
+    assert_eq!(settings.mode(cat("outro")), SponsorMode::Show);
 }
 
 #[test]
@@ -33,8 +33,8 @@ fn patch_sets_only_named_parts() {
     set_sponsor_block(&mut state, &patch, 200).expect("valid patch");
     let settings = state.sponsor_block.expect("stored");
     assert!(settings.enabled, "absent enabled keeps the default");
-    assert_eq!(settings.mode("sponsor"), SponsorMode::Show);
-    assert_eq!(settings.mode("selfpromo"), SponsorMode::Skip);
+    assert_eq!(settings.mode(cat("sponsor")), SponsorMode::Show);
+    assert_eq!(settings.mode(cat("selfpromo")), SponsorMode::Skip);
     assert_eq!(state.updated_at, 200);
 }
 
@@ -47,7 +47,7 @@ fn toggle_off_turns_every_skip_off() {
     };
     set_sponsor_block(&mut state, &patch, 200).expect("valid patch");
     let settings = state.sponsor_block.expect("stored");
-    assert!(!settings.skips("sponsor"));
+    assert!(!settings.skips(cat("sponsor")));
 }
 
 #[test]
@@ -63,4 +63,12 @@ fn unknown_category_refuses_without_change() {
     );
     assert!(state.sponsor_block.is_none());
     assert_eq!(state.updated_at, 100);
+}
+
+/// The typed category named by its SponsorBlock id.
+fn cat(id: &str) -> bakawatch_schema::room::SponsorCategory {
+    bakawatch_schema::room::SponsorCategory::ALL
+        .into_iter()
+        .find(|category| category.as_str() == id)
+        .expect("known category")
 }

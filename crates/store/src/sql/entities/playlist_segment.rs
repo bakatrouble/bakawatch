@@ -3,7 +3,7 @@
 
 use sea_orm::entity::prelude::*;
 
-use super::enums::{SponsorActionDb, SponsorCategoryDb};
+use bakawatch_schema::room::{SponsorActionType, SponsorCategory};
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "playlist_item_sponsor_segments")]
@@ -17,9 +17,9 @@ pub struct Model {
     pub start_ms: i64,
     pub end_ms: i64,
     /// One of the SponsorBlock categories the resolver keeps.
-    pub category: SponsorCategoryDb,
+    pub category: SponsorCategory,
     /// The action type; the resolver keeps only `skip`.
-    pub action_type: SponsorActionDb,
+    pub action_type: SponsorActionType,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

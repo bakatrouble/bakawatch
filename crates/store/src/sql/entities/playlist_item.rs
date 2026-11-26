@@ -7,7 +7,7 @@
 
 use sea_orm::entity::prelude::*;
 
-use super::enums::SourceKindDb;
+use bakawatch_schema::room::ItemSourceKind;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "playlist_items")]
@@ -20,7 +20,7 @@ pub struct Model {
     pub position: i64,
     pub name: String,
     /// `remote_url` or `local_file`.
-    pub source_kind: SourceKindDb,
+    pub source_kind: ItemSourceKind,
     pub source_url: String,
     pub duration_seconds: Option<f64>,
     pub duration_ms: Option<f64>,

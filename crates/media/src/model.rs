@@ -6,22 +6,12 @@
 //! the extractor, the CORS prober, and the yt-dlp model types. Wire names
 //! and serialization are unchanged.
 
-use bakawatch_schema::room::{AudioTrack, MediaStream, PlaylistChapter, SponsorSegment, TextTrack};
+use bakawatch_schema::room::{
+    AudioTrack, MediaStream, PlaylistChapter, SourceKind, SponsorSegment, TextTrack,
+};
 use bakawatch_schema::shared::PlaybackMode;
 use serde::Serialize;
 use std::fmt::Write as _;
-
-/// What kind of source produced this resolution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum SourceKind {
-    /// YouTube/Vimeo iframe path: no yt-dlp ran.
-    Native,
-    /// Direct file or shaped HLS URL resolved without yt-dlp metadata.
-    Direct,
-    /// yt-dlp extract (T16) produced the ladder.
-    Extracted,
-}
 
 /// One H.264 video-only HLS rung.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

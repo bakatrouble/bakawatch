@@ -112,7 +112,7 @@ fn item(id: &str) -> PlaylistItem {
         chapters: Vec::new(),
         id: id.to_owned(),
         name: id.to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: String::new(),
         source_url: format!("https://example.com/{id}.mp4"),
         playable_url: String::new(),

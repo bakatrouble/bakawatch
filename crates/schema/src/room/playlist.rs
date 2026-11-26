@@ -9,8 +9,48 @@
 
 use serde::{Deserialize, Serialize};
 
+#[cfg(feature = "sea-orm")]
+use sea_orm::{DeriveActiveEnum, EnumIter};
+
 use super::media::{AudioTrack, MediaStream, TextTrack};
 use super::sponsor::SponsorSegment;
+
+/// Where a playlist item's media comes from: a remote URL the resolver
+/// fetches, or a local file its provider serves. The stored text
+/// (`playlist_items.source_kind`) and the wire text are the snake_case names.
+/// @openapi
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
+#[cfg_attr(
+    feature = "sea-orm",
+    sea_orm(
+        rs_type = "String",
+        db_type = "String(sea_orm::sea_query::StringLen::None)"
+    )
+)]
+#[serde(rename_all = "snake_case")]
+pub enum ItemSourceKind {
+    /// A URL the resolver fetches (YouTube, direct links, Jellyfin).
+    #[default]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "remote_url"))]
+    RemoteUrl,
+    /// A file the media provider serves under `local_media_id`.
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "local_file"))]
+    LocalFile,
+}
+
+/// What kind of source produced a resolution. Not stored: a value of the
+/// resolver's result, carried to the caller that picks the playback path.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SourceKind {
+    /// YouTube/Vimeo iframe path: no yt-dlp ran.
+    Native,
+    /// Direct file or shaped HLS URL resolved without yt-dlp metadata.
+    Direct,
+    /// yt-dlp extract produced the ladder.
+    Extracted,
+}
 
 /// One chapter of a playlist item: a labelled span of the timeline.
 /// Sorted by start, inside the item's duration, never overlapping the next.
@@ -37,7 +77,7 @@ pub struct PlaylistItem {
     #[serde(default)]
     pub name: String,
     #[serde(default)]
-    pub source_kind: String,
+    pub source_kind: ItemSourceKind,
     #[serde(default)]
     pub source_url: String,
     /// Resolver: `direct`, `relay`, or empty until resolved.

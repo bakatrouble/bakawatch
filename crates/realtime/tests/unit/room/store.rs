@@ -154,7 +154,7 @@ async fn sixteen_concurrent_updates_on_one_room_all_apply() {
             room_state_update(&store, "busy-room", |room: &mut RoomState| {
                 room.playlist.push(bakawatch_schema::room::PlaylistItem {
                     id: format!("w{n}"),
-                    source_kind: "remote_url".to_owned(),
+                    source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
                     ..Default::default()
                 });
                 room.structural_revision = room.structural_revision.saturating_add(1);

@@ -5,10 +5,11 @@ use std::net::IpAddr;
 use std::str::FromStr as _;
 
 use bakawatch_egress::guard::{AllowList, DnsLookup, DnsLookupError};
-use bakawatch_media::model::{ResolvedMedia, SourceKind};
+use bakawatch_media::model::ResolvedMedia;
 use bakawatch_realtime::playlist::cmd::{
     PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
 };
+use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::room::TextTrack;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};

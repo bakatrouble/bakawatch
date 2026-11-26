@@ -21,8 +21,8 @@ use serde_json::{Value, json};
 use super::{apply_seek_logged, bump, projected_ms};
 use crate::room::actionlog::append_with_limit;
 use bakawatch_schema::room::{
-    ActionLogEntry, PendingSkip, RoomState, SKIP_GRACE_MS, SkipRecord, SponsorPlayback,
-    SponsorSegment,
+    ActionLogEntry, PendingSkip, RoomState, SKIP_GRACE_MS, SkipRecord, SponsorCategory,
+    SponsorPlayback, SponsorSegment,
 };
 
 /// Whether an evaluation could change the room: the current item has segments
@@ -111,14 +111,14 @@ fn active_skip(
     state: &RoomState,
     sponsor: &SponsorPlayback,
     playhead: i64,
-) -> Option<(i64, i64, String)> {
+) -> Option<(i64, i64, SponsorCategory)> {
     let settings = state.sponsor_block.clone().unwrap_or_default();
     let item = state.playlist.first()?;
     item.sponsor_segments.iter().find_map(|segment| {
         let (start, end) = bounds(segment);
         let inside = playhead >= start && playhead < end;
-        (inside && settings.skips(&segment.category) && !sponsor.cancelled.contains(&start))
-            .then(|| (start, end, segment.category.clone()))
+        (inside && settings.skips(segment.category) && !sponsor.cancelled.contains(&start))
+            .then_some((start, end, segment.category))
     })
 }
 

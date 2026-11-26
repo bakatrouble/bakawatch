@@ -2,14 +2,12 @@
 //! and the `rooms` row plus its child rows (roles, playlist items, chapters,
 //! sponsor segments). Pure; no I/O.
 //!
-//! The entity row types carry the typed columns (the enums of
-//! [`enums`](super::entities::enums), the timestamp wrappers, and the JSON
-//! settings value); the domain types are the schema crate's, so every
-//! conversion between the two lives here.
+//! The entity row types carry the domain enums of the schema crate (the
+//! columns are typed, so a value outside its set fails the row query), the
+//! timestamp wrappers, and the JSON settings value. The row and record types
+//! differ only in shape, so the conversions here are field moves.
 
 use std::collections::{BTreeMap, HashMap};
-
-use sea_orm::ActiveEnum;
 
 use bakawatch_schema::room::{
     Creator, DurableItem, DurableRoom, PlaylistChapter, RoomSecurity, SponsorBlockSettings,
@@ -17,9 +15,6 @@ use bakawatch_schema::room::{
 };
 
 use super::SqlStoreError;
-use super::entities::enums::{
-    OwnerKindDb, RoleDb, SourceKindDb, SponsorActionDb, SponsorCategoryDb,
-};
 use super::entities::sponsor_block::SponsorBlockJson;
 use super::entities::timestamps::UnixMillis;
 use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
@@ -39,10 +34,10 @@ pub(crate) fn room_model(record: &DurableRoom, revision: i64) -> room::Model {
     room::Model {
         slug: record.room_id.clone(),
         owner_id: record.owner_id.clone(),
-        owner_kind: OwnerKindDb::from(record.owner_kind),
+        owner_kind: record.owner_kind,
         owner_updated_at: UnixMillis(record.owner_updated_at),
         creator_id: record.creator.id.clone(),
-        creator_kind: OwnerKindDb::from(record.creator.kind),
+        creator_kind: record.creator.kind,
         youtube_iframe: record.youtube_iframe,
         sponsor_block: record.sponsor_block.clone().map(SponsorBlockJson::from),
         display_name: record.display_name.clone(),
@@ -56,7 +51,7 @@ pub(crate) fn room_model(record: &DurableRoom, revision: i64) -> room::Model {
         join_password_hash: record.room_security.join_password_hash.clone(),
         join_password_salt: record.room_security.join_password_salt.clone(),
         admission_version: sql_int(record.room_security.admission_version),
-        default_join_role: RoleDb::from(record.room_security.default_join_role),
+        default_join_role: record.room_security.default_join_role,
         structural_revision: sql_int(record.structural_revision),
         revision,
         created_at: UnixMillis(record.created_at),
@@ -72,25 +67,19 @@ pub(crate) fn role_models(record: &DurableRoom) -> Vec<room_role::Model> {
         .map(|(user_id, role)| room_role::Model {
             slug: record.room_id.clone(),
             user_id: user_id.clone(),
-            role: RoleDb::from(*role),
+            role: *role,
         })
         .collect()
 }
 
 /// The `playlist_items` row of one item at `position`.
-pub(crate) fn item_model(
-    slug: &str,
-    position: usize,
-    item: &DurableItem,
-) -> Result<playlist_item::Model, SqlStoreError> {
-    let source_kind = SourceKindDb::try_from(item.source_kind.as_str())
-        .map_err(|_| SqlStoreError::Corrupt(format!("source kind {:?}", item.source_kind)))?;
-    Ok(playlist_item::Model {
+pub(crate) fn item_model(slug: &str, position: usize, item: &DurableItem) -> playlist_item::Model {
+    playlist_item::Model {
         slug: slug.to_owned(),
         item_id: item.id.clone(),
         position: i64::try_from(position).unwrap_or(i64::MAX),
         name: item.name.clone(),
-        source_kind,
+        source_kind: item.source_kind,
         source_url: item.source_url.clone(),
         duration_seconds: item.duration_seconds,
         duration_ms: item.duration_ms,
@@ -101,7 +90,7 @@ pub(crate) fn item_model(
         local_mime_type: item.local_mime_type.clone(),
         local_size_bytes: item.local_size_bytes.map(sql_int),
         local_origin_user_id: item.local_origin_user_id.clone(),
-    })
+    }
 }
 
 /// The chapter rows of one item, in `ord` order.
@@ -129,28 +118,18 @@ pub(crate) fn segment_models(
     slug: &str,
     item_id: &str,
     segments: &[SponsorSegment],
-) -> Result<Vec<playlist_segment::Model>, SqlStoreError> {
+) -> Vec<playlist_segment::Model> {
     segments
         .iter()
         .enumerate()
-        .map(|(ord, segment)| {
-            let category =
-                SponsorCategoryDb::try_from(segment.category.as_str()).map_err(|_| {
-                    SqlStoreError::Corrupt(format!("sponsor category {:?}", segment.category))
-                })?;
-            let action_type =
-                SponsorActionDb::try_from(segment.action_type.as_str()).map_err(|_| {
-                    SqlStoreError::Corrupt(format!("sponsor action {:?}", segment.action_type))
-                })?;
-            Ok(playlist_segment::Model {
-                slug: slug.to_owned(),
-                item_id: item_id.to_owned(),
-                ord: i64::try_from(ord).unwrap_or(i64::MAX),
-                start_ms: sql_int(segment.start_ms),
-                end_ms: sql_int(segment.end_ms),
-                category,
-                action_type,
-            })
+        .map(|(ord, segment)| playlist_segment::Model {
+            slug: slug.to_owned(),
+            item_id: item_id.to_owned(),
+            ord: i64::try_from(ord).unwrap_or(i64::MAX),
+            start_ms: sql_int(segment.start_ms),
+            end_ms: sql_int(segment.end_ms),
+            category: segment.category,
+            action_type: segment.action_type,
         })
         .collect()
 }
@@ -173,7 +152,7 @@ pub(crate) fn record_from_rows(
     let sponsor_block = room.sponsor_block.clone().map(SponsorBlockSettings::from);
     let mut roles = BTreeMap::new();
     for row in &children.roles {
-        roles.insert(row.user_id.clone(), row.role.into());
+        roles.insert(row.user_id.clone(), row.role);
     }
     let chapters = group_by_item(
         &children.chapters,
@@ -190,8 +169,8 @@ pub(crate) fn record_from_rows(
         |row| SponsorSegment {
             start_ms: row.start_ms.max(0).unsigned_abs(),
             end_ms: row.end_ms.max(0).unsigned_abs(),
-            category: row.category.to_value(),
-            action_type: row.action_type.to_value(),
+            category: row.category,
+            action_type: row.action_type,
         },
     );
     let mut playlist = Vec::with_capacity(children.items.len());
@@ -199,7 +178,7 @@ pub(crate) fn record_from_rows(
         playlist.push(DurableItem {
             id: row.item_id.clone(),
             name: row.name.clone(),
-            source_kind: row.source_kind.to_value(),
+            source_kind: row.source_kind,
             source_url: row.source_url.clone(),
             duration_seconds: row.duration_seconds,
             duration_ms: row.duration_ms,
@@ -220,11 +199,11 @@ pub(crate) fn record_from_rows(
     Ok(DurableRoom {
         room_id: room.slug.clone(),
         owner_id: room.owner_id.clone(),
-        owner_kind: room.owner_kind.into(),
+        owner_kind: room.owner_kind,
         owner_updated_at: room.owner_updated_at.get(),
         creator: Creator {
             id: room.creator_id.clone(),
-            kind: room.creator_kind.into(),
+            kind: room.creator_kind,
         },
         youtube_iframe: room.youtube_iframe,
         sponsor_block,
@@ -237,7 +216,7 @@ pub(crate) fn record_from_rows(
             join_password_enabled: room.join_password_enabled,
             join_password_updated_at: room.join_password_updated_at.map(UnixMillis::get),
             admission_version: rust_int(room.admission_version, "admission version")?,
-            default_join_role: room.default_join_role.into(),
+            default_join_role: room.default_join_role,
             join_password_hash: room.join_password_hash.clone(),
             join_password_salt: room.join_password_salt.clone(),
         },

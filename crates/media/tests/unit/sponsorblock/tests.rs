@@ -42,8 +42,9 @@ fn seg(start: u64, end: u64, category: &str) -> SponsorSegment {
     SponsorSegment {
         start_ms: start,
         end_ms: end,
-        category: category.to_owned(),
-        action_type: "skip".to_owned(),
+        category: serde_json::from_value(serde_json::Value::from(category))
+            .expect("known category"),
+        action_type: serde_json::from_value(serde_json::Value::from("skip")).expect("skip"),
     }
 }
 

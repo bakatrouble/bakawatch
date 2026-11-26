@@ -5,8 +5,9 @@
 use tower_sessions::Session;
 
 use bakawatch_schema::account::AccountView;
+use bakawatch_schema::room::SiteRole;
 use bakawatch_store::Store;
-use bakawatch_store::accounts::{RegisterOutcome, SITE_ROLE_USER};
+use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_telemetry::redact::redact;
 
 use crate::local::{effective_password_min, hash_async, validate_username};
@@ -112,7 +113,7 @@ async fn create_and_login(
     Ok(SignedIn {
         uid,
         username: username.to_owned(),
-        site_role: SITE_ROLE_USER.to_owned(),
+        site_role: SiteRole::User.as_str().to_owned(),
     })
 }
 

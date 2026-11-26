@@ -198,7 +198,7 @@ pub fn merge<S: std::hash::BuildHasher>(
             let plan = resolved
                 .get(&item.id)
                 .cloned()
-                .unwrap_or_else(|| ResolvedItem::pending(&item.source_kind));
+                .unwrap_or_else(|| ResolvedItem::pending(item.source_kind));
             item.merge(&plan)
         })
         .collect();

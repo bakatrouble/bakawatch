@@ -60,7 +60,11 @@ async fn account_maps_to_caller_with_user_role() {
 async fn admin_role_carried_through() {
     let store = live_store().await;
     let row = stored(&store, "Root", "hash").await;
-    store.admin.set_site_role(&row.uid, "admin").await.unwrap();
+    store
+        .admin
+        .set_site_role(&row.uid, bakawatch_schema::room::SiteRole::Admin)
+        .await
+        .unwrap();
     let session = test_session(MemoryStore::default());
     login_session(&session, &row.uid).await.unwrap();
 

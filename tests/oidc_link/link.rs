@@ -24,7 +24,11 @@ async fn link_attaches_identity_without_changing_the_account() {
     let (uid, cookie) = register(app.clone(), "Alice").await;
     // An admin linking OIDC must stay an admin: the link changes nothing
     // but the identity rows.
-    store.admin.set_site_role(&uid, "admin").await.unwrap();
+    store
+        .admin
+        .set_site_role(&uid, bakawatch_schema::room::SiteRole::Admin)
+        .await
+        .unwrap();
 
     let (status, body) = link_flow(app.clone(), &sessions, &idp, &cookie).await;
     assert_eq!(status, StatusCode::OK, "link callback: {body}");

@@ -22,7 +22,7 @@ async fn seeded_store() -> bakawatch_store::Store {
         chapters: Vec::new(),
         id: ITEM.to_owned(),
         name: "seed".to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: String::new(),
         source_url: "https://cdn.example/x.mp4".to_owned(),
         playable_url: String::new(),

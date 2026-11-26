@@ -202,7 +202,7 @@ async fn admin_deletes_and_writes_audit() {
     let admin_uid = owner_of(&store, "Root").await;
     store
         .admin
-        .set_site_role(&admin_uid, "admin")
+        .set_site_role(&admin_uid, bakawatch_schema::room::SiteRole::Admin)
         .await
         .unwrap();
 

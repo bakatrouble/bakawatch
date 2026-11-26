@@ -10,7 +10,6 @@ use sea_orm::entity::prelude::*;
 use sea_orm::{IntoActiveModel, TransactionTrait};
 use sea_orm::{QueryOrder, Set};
 
-use super::entities::enums::SiteRoleDb;
 use super::entities::timestamps::UnixSeconds;
 use super::entities::{account, identity};
 use super::{SqlStore, SqlStoreError, is_unique_violation};
@@ -20,6 +19,7 @@ use crate::repos::accounts::{
 };
 use crate::repos::admin::IdentityLink;
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
+use bakawatch_schema::room::SiteRole;
 
 fn row_to_account(row: account::Model) -> StoredAccount {
     StoredAccount {
@@ -27,7 +27,7 @@ fn row_to_account(row: account::Model) -> StoredAccount {
         username: row.username,
         display_name: row.display_name.filter(|s| !s.is_empty()),
         password_hash: row.password_hash,
-        site_role: row.site_role.into(),
+        site_role: row.site_role,
         disabled: row.disabled,
         created_at: row.created_at.0,
     }
@@ -63,7 +63,7 @@ impl SqlStore {
             username_lower: Set(lower.clone()),
             display_name: Set(None),
             password_hash: Set(new.password_hash.to_owned()),
-            site_role: Set(SiteRoleDb::User),
+            site_role: Set(SiteRole::User),
             disabled: Set(false),
             created_at: Set(UnixSeconds(new.created_at.to_owned())),
         };
@@ -140,7 +140,7 @@ impl SqlStore {
             display_name: Set(None),
             // OIDC-only rows carry no password (same as Valkey).
             password_hash: Set(String::new()),
-            site_role: Set(SiteRoleDb::User),
+            site_role: Set(SiteRole::User),
             disabled: Set(false),
             created_at: Set(UnixSeconds(new.created_at.to_owned())),
         };

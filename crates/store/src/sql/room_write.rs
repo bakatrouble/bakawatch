@@ -15,7 +15,6 @@ use sea_orm::{Condition, Set};
 use bakawatch_schema::room::{DurableItem, DurableRoom, Role};
 
 use super::SqlStoreError;
-use super::entities::enums::RoleDb;
 use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
 use super::is_unique_violation;
 use super::room_load::DurableRow;
@@ -132,7 +131,7 @@ async fn insert_item<C: ConnectionTrait>(
 ) -> Result<(), SqlStoreError> {
     playlist_item::Entity::insert(playlist_item::ActiveModel::from(item_model(
         slug, position, item,
-    )?))
+    )))
     .exec(txn)
     .await?;
     insert_chapters(txn, slug, &item.id, item).await?;
@@ -163,7 +162,7 @@ async fn insert_segments<C: ConnectionTrait>(
     item_id: &str,
     item: &DurableItem,
 ) -> Result<(), SqlStoreError> {
-    let rows = segment_models(slug, item_id, &item.sponsor_segments)?;
+    let rows = segment_models(slug, item_id, &item.sponsor_segments);
     if rows.is_empty() {
         return Ok(());
     }
@@ -200,12 +199,12 @@ async fn diff_roles<C: ConnectionTrait>(
             None => added.push(room_role::Model {
                 slug: slug.to_owned(),
                 user_id: user.clone(),
-                role: RoleDb::from(*role),
+                role: *role,
             }),
             Some(prev) if prev != role => {
                 room_role::Entity::update_many()
                     .set(room_role::ActiveModel {
-                        role: Set(RoleDb::from(*role)),
+                        role: Set(*role),
                         ..Default::default()
                     })
                     .filter(room_role::Column::Slug.eq(slug.to_owned()))
@@ -267,8 +266,8 @@ async fn update_item<C: ConnectionTrait>(
     prev: &DurableItem,
     item: &DurableItem,
 ) -> Result<(), SqlStoreError> {
-    let old_model = item_model(slug, 0, prev)?;
-    let new_model = item_model(slug, 0, item)?;
+    let old_model = item_model(slug, 0, prev);
+    let new_model = item_model(slug, 0, item);
     if old_model != new_model {
         write_item_columns(txn, slug, &item.id, item_set(new_model, position)).await?;
     } else if old_position != position {

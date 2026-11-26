@@ -11,13 +11,10 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
 
 use bakawatch_schema::account::AccountView;
+use bakawatch_schema::room::SiteRole;
 
 use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey;
-
-/// Site role assigned to every account created here (the admin role is set
-/// by the CLI or an admin, never here).
-pub const SITE_ROLE_USER: &str = "user";
 
 /// One account row: the `user:{uid}` HASH fields plus its uid.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,7 +28,7 @@ pub struct StoredAccount {
     /// argon2id PHC string; empty for OIDC-only users (no password set).
     pub password_hash: String,
     /// Site role: `user` or `admin`.
-    pub site_role: String,
+    pub site_role: SiteRole,
     /// Disabled accounts cannot log in (set by A07).
     pub disabled: bool,
     /// Unix seconds at creation, stored as a string.
@@ -47,7 +44,7 @@ impl StoredAccount {
             uid: self.uid,
             username: self.username,
             display_name: self.display_name,
-            site_role: self.site_role,
+            site_role: self.site_role.as_str().to_owned(),
             disabled: self.disabled,
             has_password: !self.password_hash.is_empty(),
             created_at: self.created_at,

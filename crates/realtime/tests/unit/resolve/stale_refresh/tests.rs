@@ -9,8 +9,8 @@ use std::time::Duration;
 use tokio::time::timeout;
 
 use bakawatch_egress::guard::DnsLookupError;
-use bakawatch_media::model::SourceKind;
 use bakawatch_realtime::resolve::stale_refresh::*;
+use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::room::{TextTrack, TrackKind};
@@ -125,7 +125,7 @@ async fn seeded_rooms(store: &Store) {
         chapters: Vec::new(),
         id: "i1".to_owned(),
         name: "seed".to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: "relay".to_owned(),
         source_url: "https://example.com/watch?v=1".to_owned(),
         playable_url: "/api/media/proxy/old-token".to_owned(),

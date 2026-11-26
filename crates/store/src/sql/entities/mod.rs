@@ -9,7 +9,6 @@
 
 pub mod account;
 pub mod audit;
-pub mod enums;
 pub mod identity;
 pub mod playlist_chapter;
 pub mod playlist_item;

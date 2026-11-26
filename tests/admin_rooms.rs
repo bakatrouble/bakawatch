@@ -66,7 +66,11 @@ async fn admin_backend() -> (Store, tower_sessions::Session) {
         RegisterOutcome::Created { uid } => uid,
         RegisterOutcome::NameTaken => panic!("fresh name taken"),
     };
-    store.admin.set_site_role(&uid, "admin").await.unwrap();
+    store
+        .admin
+        .set_site_role(&uid, bakawatch_schema::room::SiteRole::Admin)
+        .await
+        .unwrap();
     let session = test_session(ValkeySessionStore::new(store.clone()));
     login_session(&session, &uid).await.unwrap();
     (store, session)

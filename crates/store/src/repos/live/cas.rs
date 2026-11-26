@@ -263,11 +263,11 @@ fn item_writes(
         let effective = loaded_items
             .get(&item.id)
             .cloned()
-            .unwrap_or_else(|| ResolvedItem::pending(&item.source_kind));
+            .unwrap_or_else(|| ResolvedItem::pending(item.source_kind));
         if *next_state == effective {
             continue;
         }
-        let json = encode_resolved(next_state, &item.source_kind)?;
+        let json = encode_resolved(next_state, item.source_kind)?;
         writes.push((keys::room_resolved(room_id, &item.id), json));
     }
     Ok(writes)

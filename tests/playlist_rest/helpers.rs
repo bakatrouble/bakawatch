@@ -85,7 +85,7 @@ pub(crate) fn item(id: &str, name: &str) -> PlaylistItem {
     PlaylistItem {
         id: id.to_owned(),
         name: name.to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: "direct".to_owned(),
         source_url: format!("https://example.com/{id}.mp4"),
         playable_url: format!("https://example.com/{id}.mp4"),

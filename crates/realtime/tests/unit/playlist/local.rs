@@ -44,7 +44,10 @@ fn add_creates_resolving_local_file_item() {
     let before = s.structural_revision;
     let id = add_local(&mut s, &parsed, "owner-1", &ctx(Some("owner-1"))).expect("add");
     let item = s.playlist.iter().find(|i| i.id == id).expect("item kept");
-    assert_eq!(item.source_kind, "local_file");
+    assert_eq!(
+        item.source_kind,
+        bakawatch_schema::room::ItemSourceKind::LocalFile
+    );
     assert_eq!(item.playback_mode, "relay");
     assert_eq!(item.ingest_status, "resolving");
     assert_eq!(item.local_media_id.as_deref(), Some(UUID));
@@ -73,7 +76,10 @@ fn ready_flips_resolving_item_to_ready() {
     assert_eq!(item.playable_url, format!("/api/media/local/{UUID}"));
     assert!(item.source_url.is_empty(), "source stays empty");
     assert_eq!(item.name, "clip.mp4");
-    assert_eq!(item.source_kind, "local_file");
+    assert_eq!(
+        item.source_kind,
+        bakawatch_schema::room::ItemSourceKind::LocalFile
+    );
     assert_eq!(item.playback_mode, "relay");
     // The provider's ready is a resolver write-back: it bumps the structural
     // revision once, so clients order the playlist frame after it.
@@ -102,7 +108,7 @@ fn ready_leaves_non_local_items_alone() {
         chapters: Vec::new(),
         id: "item-0".to_owned(),
         name: "remote".to_owned(),
-        source_kind: "url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: "direct".to_owned(),
         source_url: "https://cdn.example/v.mp4".to_owned(),
         playable_url: "https://cdn.example/v.mp4".to_owned(),

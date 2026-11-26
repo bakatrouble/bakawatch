@@ -1,8 +1,7 @@
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
-use bakawatch_media::model::{
-    PairedAudio, PairedHls, PairedVideo, SourceKind, build_paired_master,
-};
+use bakawatch_media::model::{PairedAudio, PairedHls, PairedVideo, build_paired_master};
 use bakawatch_realtime::resolve::mint::*;
+use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::room::{TextTrack, create_room_state};
 use bakawatch_store::tokens::PROXY_PATH_PREFIX;
@@ -71,7 +70,7 @@ fn seeded_state(source_url: &str, playable: &str, status: &str) -> RoomState {
         chapters: Vec::new(),
         id: "i1".to_owned(),
         name: "seed".to_owned(),
-        source_kind: "remote_url".to_owned(),
+        source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
         playback_mode: String::new(),
         source_url: source_url.to_owned(),
         playable_url: playable.to_owned(),
