@@ -11,6 +11,7 @@ use std::convert::Infallible;
 use std::time::Duration;
 
 use super::RoomHub;
+use super::rooms::TickerClaim;
 use crate::dispatch::{control_changed, presence_batch_event, should_emit_presence_batch};
 use crate::dispatch::{control_event, s2c::presence_entries};
 use crate::room::playback::sponsor::{evaluate_skip, sponsor_pending};
@@ -59,12 +60,14 @@ async fn tick_sponsor(state: &RoomHub, room: &str, cached: &RoomState) {
     }
 }
 
-/// Start the ticker for `room` unless one is already running.
+/// Start the ticker for `room` unless one is already running. The claim is
+/// released by [`TickerClaim`] on every exit of the task, panics included.
 pub fn ensure_started(room_id: &str, state: RoomHub) {
     if !state.registry().claim_ticker(room_id) {
         return;
     }
     let room = room_id.to_owned();
+    let mut claim = TickerClaim::new(state.registry().clone(), &room);
     tokio::spawn(async move {
         state.room_cache().ensure_subscriber(&room, &state);
         let mut ticker = tokio::time::interval(Duration::from_millis(250));
@@ -78,7 +81,16 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
                 break;
             }
             if state.registry().is_empty(&room).await {
-                break;
+                // Evict first, then give up the claim only if the room is
+                // still empty. A join that raced in keeps this ticker, and
+                // its cache feed is restarted.
+                state.room_cache().evict(&room).await;
+                if state.registry().release_ticker_if_empty(&room).await {
+                    claim.disarm();
+                    return;
+                }
+                state.room_cache().ensure_subscriber(&room, &state);
+                continue;
             }
             let Some(cached) = state.room_cache().get(&room).await else {
                 continue;
@@ -110,7 +122,7 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
                     .publish(FanoutEvent::room(&room, control_event(&cached)));
             }
         }
+        // Draining: the claim drops here and is released.
         state.room_cache().evict(&room).await;
-        state.registry().release_ticker(&room);
     });
 }

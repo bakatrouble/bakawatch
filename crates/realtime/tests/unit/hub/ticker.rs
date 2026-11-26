@@ -139,3 +139,24 @@ async fn quiet_room_releases_subscription() {
     assert_eq!(state.room_cache().sub_count(), 0, "subscription released");
     assert!(state.registry().claim_ticker(room), "ticker released");
 }
+
+/// The last socket leaves and a new one joins straight away: whichever side
+/// wins the race, the room ends with a running ticker.
+#[tokio::test]
+async fn join_after_last_leave_gets_a_running_ticker() {
+    let room = "ticker-race-1";
+    let (state, sock) = started_state(room).await;
+    let mut rx = state.subscribe();
+    ensure_started(room, state.clone());
+    assert!(next_of(&mut rx, "presence:batch", 500, 10).await.is_some());
+
+    state.registry().leave_all(sock).await;
+    let late = state.registry().alloc_socket();
+    state.registry().join(room, late, None).await;
+    ensure_started(room, state.clone());
+    assert!(
+        next_of(&mut rx, "presence:batch", 500, 20).await.is_some(),
+        "the late join gets a running ticker"
+    );
+    state.drain();
+}

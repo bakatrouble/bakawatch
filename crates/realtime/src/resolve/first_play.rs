@@ -29,9 +29,12 @@ use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
+use bakawatch_media::ytdlp::HeartbeatGuard;
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
-use bakawatch_store::leases::{encode_pending_member, fresh_lock_token, lock_heartbeat_ttl_secs};
+use bakawatch_store::leases::{
+    encode_pending_member, fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs,
+};
 use bakawatch_store::valkey::keys;
 
 /// What [`resolve_item_once`] did: the resolve ran and was saved, there was
@@ -65,8 +68,8 @@ pub struct FirstPlayTarget<'a> {
 }
 
 /// Resolve one `resolving` item at most once: re-load, pre-filter on item
-/// state, take the N02 lease (`SET NX`), run `resolve`, mint (S05), save,
-/// and release the lease. `resolve` maps `(url, name)` to the T19 outcome.
+/// state, take the N02 lease (`SET NX`), keep it renewed while `resolve`
+/// runs, mint (S05), save, and release the lease. `resolve` maps `(url, name)` to the T19 outcome.
 pub async fn resolve_item_once<D, F, Fut>(
     store: &Store,
     dns: &D,
@@ -107,12 +110,23 @@ where
         Ok(false) => return ResolveOnce::Skipped,
         Ok(true) => {}
     }
+    // Renew the lease for as long as the resolve runs: a slow yt-dlp call
+    // must not outlive the TTL, or the reclaim pass would see no lease and
+    // run the resolve a second time. Dropping the guard stops the renewals.
+    let heartbeat = HeartbeatGuard::start(
+        store.clone(),
+        lease_key.clone(),
+        token.clone(),
+        ttl,
+        heartbeat_interval(ttl),
+    );
     if store
         .leases
         .track_pending(&member, ttl.saturating_mul(2))
         .await
         .is_err()
     {
+        drop(heartbeat);
         let _ = store.leases.release_lease(&lease_key, &token).await;
         return ResolveOnce::Failed;
     }
@@ -137,6 +151,7 @@ where
         apply_prepared(fresh, item_id, &prepared, &ctx)
     })
     .await;
+    drop(heartbeat);
     let _ = store.leases.release_lease(&lease_key, &token).await;
     let _ = store.leases.untrack_pending(&member).await;
     match saved {

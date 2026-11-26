@@ -113,7 +113,9 @@ Types: `SocketId = u64`, private `Members = HashMap<SocketId, Option<String>>`,
 | `leave` | `async fn leave(&self, room, socket)` | One room; drops the entry when empty. |
 | `remove_room` | `async fn remove_room(&self, room)` | After deletion; later `leave_all` is a no-op. |
 | `claim_ticker` | `fn claim_ticker(&self, room) -> bool` | `true` when this caller must spawn the ticker. Poison-safe lock. |
-| `release_ticker` | `fn release_ticker(&self, room)` | Lets the next join spawn a fresh ticker. |
+| `release_ticker` | `fn release_ticker(&self, room)` | Lets the next join spawn a fresh ticker. Called by `TickerClaim` drop. |
+| `release_ticker_if_empty` | `async fn release_ticker_if_empty(&self, room) -> bool` | Releases the claim only when the room has no members, under the membership lock. `true` when released. |
+| `TickerClaim` | `struct TickerClaim` (`new`, `disarm`, `Drop`) | Holds the claim for the ticker task; releases it on every exit, including a panic, unless disarmed. |
 
 ---
 
@@ -162,7 +164,9 @@ draining or when the registry says the room is empty; read the cache (`None` →
 continue); baseline `last_revision` on the first cached state (suppresses the
 initial `room:control`); run wait and sponsor ticks when pending; emit
 `presence:batch` on cadence; emit `room:control` when the structural revision
-moved. On exit: `room_cache.evict(room)` and `registry.release_ticker(room)`.
+moved. On an empty room: `room_cache.evict(room)`, then `release_ticker_if_empty`;
+if a join raced in, the subscriber is restarted and the loop continues. On
+drain, the loop ends after `evict` and the `TickerClaim` drop releases the claim.
 
 ```mermaid
 flowchart TD
