@@ -114,7 +114,7 @@ Depends on: `crate::room::state::append_action_log`,
 | `OwnerKindResolver` | `trait { type Error; fn resolve_owner_kind(&self, user_id: &str) -> impl Future<Output = Result<OwnerKind, Self::Error>> + Send; }` | Trait seam so tests fake the accounts lookup. Production impl: `room::store::StoreOwnerKindResolver`. |
 | `transfer_ownership_on_prune` | `async fn transfer_ownership_on_prune<R: OwnerKindResolver>(state: &mut RoomState, resolver: &R, now_ms: i64, action_log_limit: usize) -> Result<Option<String>, R::Error>` | Picks the successor, resolves its kind, transfers. `Ok(None)` when nothing changed; resolver errors propagate. |
 
-Side effects: mutates state only; the caller persists (`put_state` / CAS) and
+Side effects: mutates state only; the caller persists (fenced CAS write) and
 fans out.
 
 ---
@@ -240,9 +240,9 @@ Depends on: `crate::dispatch::presence_batch_event`,
 | `KickRefusal` | `enum { Forbidden, Unauthorized, RoomNotFound, TargetNotInRoom, CannotKickSelf, Internal }` | Mapped by the API to HTTP statuses. |
 | `KickAttempt<'a, F>` | `struct { room_id: &'a str, target: &'a str, session_actor: F, anonymous: Option<(&'a str, &'a str)>, action_log_limit: u32 }` | One request as the API received it; `target` is trimmed inside. |
 | `may_kick` (private) | `fn may_kick(actor_is_owner: bool, actor_role: Option<Role>, target_role: Role) -> bool` | Owner: anyone; moderator: guests only. |
-| `apply_kick` | `async fn apply_kick<F>(store: &Store, hub: Option<&RoomHub>, attempt: KickAttempt<'_, F>) -> Result<RoomState, KickRefusal>` | Loads the room (`RoomNotFound`/`Internal`), resolves the actor, checks owner via `check_owner`, requires owner or moderator, trims and validates the target (non-empty, not self, participant), applies `may_kick`, then mutates a clone: `remove_participant` + `participant_action_entry("participant.kick", ...)`, `store.live.put_state` (unfenced), and finally publishes `room:kicked` (targeted to the kicked user, first), `room:snapshot` + `room:admission:changed` (`publish_room_changed`), and `presence:batch`. |
+| `apply_kick` | `async fn apply_kick<F>(store: &Store, hub: Option<&RoomHub>, attempt: KickAttempt<'_, F>) -> Result<RoomState, KickRefusal>` | Loads the room (`RoomNotFound`/`Internal`), resolves the actor, checks owner via `check_owner`, requires owner or moderator, trims and validates the target (non-empty, not self, participant), applies `may_kick`, then mutates a clone: `remove_participant` + `participant_action_entry("participant.kick", ...)`, the fenced CAS write, and finally publishes `room:kicked` (targeted to the kicked user, first), `room:snapshot` + `room:admission:changed` (`publish_room_changed`), and `presence:batch`. |
 
-Side effects: one unfenced `put_state` write; two room-wide publishes and one
+Side effects: one fenced CAS write; two room-wide publishes and one
 targeted publish when a hub is present; one action-log entry.
 Errors: `KickRefusal`.
 
@@ -264,7 +264,7 @@ Depends on: `crate::room::actionlog`,
 | --- | --- | --- |
 | `RoleRefusal` | `enum { InvalidPayload, Forbidden, Unauthorized, RoomNotFound, TargetNotInRoom, CannotChangeOwner, Internal }` | API status mapping. |
 | `RoleAttempt<'a, F>` | `struct { room_id, target, role: Role, session_actor: F, anonymous, action_log_limit: u32 }` | One request. |
-| `set_role` | `async fn set_role<F>(store: &Store, hub: Option<&RoomHub>, attempt: RoleAttempt<'_, F>) -> Result<RoomState, RoleRefusal>` | Loads the room, resolves the actor, requires owner (`check_owner`), rejects `Role::Owner` (`InvalidPayload`) and a blank target, applies `set_participant_role`, appends `participant.role`, `put_state`, then publishes `room:snapshot` + `room:admission:changed` and a targeted `session:capabilities` with the new role. |
+| `set_role` | `async fn set_role<F>(store: &Store, hub: Option<&RoomHub>, attempt: RoleAttempt<'_, F>) -> Result<RoomState, RoleRefusal>` | Loads the room, resolves the actor, requires owner (`check_owner`), rejects `Role::Owner` (`InvalidPayload`) and a blank target, applies `set_participant_role`, appends `participant.role`, fenced CAS write, then publishes `room:snapshot` + `room:admission:changed` and a targeted `session:capabilities` with the new role. |
 
-Side effects: one `put_state` write; snapshot/admission fan-out plus one
+Side effects: one fenced CAS write; snapshot/admission fan-out plus one
 targeted capabilities event. Errors: `RoleRefusal`.

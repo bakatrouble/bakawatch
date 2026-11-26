@@ -23,7 +23,8 @@
 use std::future::Future;
 
 use crate::config::WsConfig;
-use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolve_error, apply_resolved};
+use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
+use crate::resolve::prepared::{apply_prepared, prepare_outcome};
 use crate::resolve::reclaim::handle_abandoned_resolve;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_media::model::{
@@ -286,9 +287,11 @@ where
     }
 }
 
-/// Apply a resolver outcome to `item_id`, minting relay plans first (see
-/// module docs). Pure state mutation + revision bump; persisting stays with
-/// the caller.
+/// Mint then apply a resolver outcome to `item_id` of an in-memory `state`.
+/// Pure state mutation + revision bump; persisting stays with the caller.
+///
+/// # Errors
+/// [`PlaylistCmdError`] when the item is gone or the outcome is refused.
 pub async fn finalize_resolve<D>(
     state: &mut RoomState,
     store: &Store,
@@ -300,18 +303,8 @@ pub async fn finalize_resolve<D>(
 where
     D: DnsLookup,
 {
-    match outcome {
-        Ok(media) => match mint_resolved(store, dns, media, target).await {
-            Ok(minted) => apply_resolved(state, &target.item_id, &minted, ctx),
-            Err(message) => {
-                if let Some(item) = state.playlist.iter_mut().find(|i| i.id == target.item_id) {
-                    item.playable_url.clear();
-                }
-                apply_resolve_error(state, &target.item_id, &message, ctx)
-            }
-        },
-        Err(failure) => apply_resolve_error(state, &target.item_id, &failure.to_string(), ctx),
-    }
+    let prepared = prepare_outcome(store, dns, outcome, target).await;
+    apply_prepared(state, &target.item_id, &prepared, ctx)
 }
 
 /// Reclaim wrapper: the T19 `resolve` outcome is minted (room + item

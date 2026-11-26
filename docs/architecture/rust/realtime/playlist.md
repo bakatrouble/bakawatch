@@ -18,7 +18,7 @@ have their own pages ([playlist-preview.md](playlist-preview.md),
 
 All functions here are pure over `RoomState`: they bump
 `structural_revision`, append one action-log entry, and touch `updated_at`.
-The caller persists (CAS or `put_state`) and fans out `room:snapshot`; the WS
+The caller persists (fenced CAS write) and fans out `room:snapshot`; the WS
 path gates in `dispatch::router`, the REST path authorizes in
 `playlist::rest::auth`.
 

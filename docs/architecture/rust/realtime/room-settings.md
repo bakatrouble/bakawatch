@@ -8,8 +8,8 @@ Purpose: validate a settings patch against the caller's role, apply it
 all-or-nothing to a clone, persist, rename the slug when asked, and publish.
 The API maps `SettingsRefusal` to HTTP statuses.
 
-Owns: `SettingsPatch` / `ValidatedPatch` shapes. Persistence is
-`store.live.put_state` and (for a rename) `store.rooms.rename_room`.
+Owns: `SettingsPatch` / `ValidatedPatch` shapes. Persistence is the
+fenced `room_state_update` (CAS) and, for a rename, `store.rooms.rename_room`.
 
 Depends on: `crate::room::state::now_ms`, `bakawatch_schema::room`,
 `bakawatch_store::{Store, RenameOutcome}`,
@@ -44,13 +44,15 @@ Order of operations:
    `Unauthorized`.
 4. `check_owner` (owner flag) and `is_site_admin`.
 5. `authorize_and_validate(...)` (no writes yet).
-6. Clone, `apply_patch(&mut next, &patch).await`.
-7. Slug path: `Some(new) if new != room_id` → `rename(...)`; otherwise
-   `put_state` and, with a hub, `publish_room_changed`.
+6. `hash_join_change(&patch).await` (argon2 off-thread, before any write).
+7. `room_state_update` applies `apply_patch_with(state, &patch, &join)` to the
+   record re-read under the CAS (a concurrent edit to other fields is kept).
+   A refusal maps through `settings_update_error`.
+8. Slug path: `Some(new) if new != room_id` → `rename(...)`; otherwise, with a
+   hub, `publish_room_changed` on the stored record.
 
-`rename(store, hub, saved, next, room_id, new) -> Result<RoomState, SettingsRefusal>`
-(private):
-- persists the mutated record first (`put_state`),
+`rename(store, hub, saved, written, room_id, new) -> Result<RoomState, SettingsRefusal>`
+(private). `written` is the record the fenced write just stored:
 - `store.rooms.rename_room(room_id, new, now)`:
   - `Renamed(moved)` → publishes `room:renamed(old, new)` on the **old** room
     channel, then `publish_room_changed` on the new room, then
@@ -59,10 +61,12 @@ Order of operations:
   - `NotFound` → `restore_original`, `RoomNotFound`.
   - `Err` → `restore_original`, `Internal`.
 
-`restore_original(store, saved)` (private): `put_state(saved)`; a failed
-rollback logs `warn!` and leaves the mutated record.
+`restore_original(store, room_id, saved, written)` (private): a fenced write that
+restores `saved` only while the stored revision still equals `written.revision`.
+An edit that landed since is kept. A failed rollback logs `warn!` and leaves the
+mutated record.
 
-Side effects: one or two `put_state` writes, one SQL registry rename, up to
+Side effects: one or two fenced CAS writes, one SQL registry rename, up to
 three publishes, one cache eviction. Errors: `SettingsRefusal`.
 
 ---

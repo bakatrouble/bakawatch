@@ -3,7 +3,7 @@ use bakawatch_realtime::room::display_name::set_display_name;
 use bakawatch_realtime::room::security::{set_default_role, set_youtube_iframe};
 use bakawatch_realtime::room::settings::SettingsRefusal as SettingsError;
 use bakawatch_realtime::room::settings::validate::{
-    ValidatedPatch, apply_patch, authorize_and_validate,
+    ValidatedPatch, apply_patch_with, authorize_and_validate, hash_join_change,
 };
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_realtime::room::state::now_ms;
@@ -268,7 +268,8 @@ async fn apply_is_all_or_nothing() {
     .expect("shapes validate");
     let mut stored = saved.clone();
     let mut next = saved.clone();
-    if apply_patch(&mut next, &validated).await.is_ok() {
+    let join = hash_join_change(&validated).await.expect("hashes");
+    if apply_patch_with(&mut next, &validated, &join).is_ok() {
         stored = next;
     }
     assert_eq!(stored, saved, "refused patch persists nothing");
@@ -288,7 +289,8 @@ async fn apply_is_all_or_nothing() {
     .expect("valid patch validates");
     let version = saved.room_security.admission_version;
     let mut next = saved.clone();
-    apply_patch(&mut next, &validated).await.expect("applies");
+    let join = hash_join_change(&validated).await.expect("hashes");
+    apply_patch_with(&mut next, &validated, &join).expect("applies");
     assert!(next.room_security.join_password_enabled);
     assert_eq!(next.room_security.default_join_role, Role::Moderator);
     assert_eq!(next.youtube_iframe, Some(true));

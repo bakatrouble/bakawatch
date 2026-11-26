@@ -1,8 +1,11 @@
 //! Room-settings validation: who may change what, and whether every value is
 //! acceptable, both before anything is written; then the in-memory apply.
 
+use crate::identity::argon::hash_join_password;
 use crate::room::display_name::set_display_name;
-use crate::room::security::{clear_join_password, set_default_role, set_youtube_iframe};
+use crate::room::security::{
+    apply_join_password, clear_join_password, set_default_role, set_youtube_iframe,
+};
 use crate::room::settings::sponsor::set_sponsor_block;
 use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
@@ -109,22 +112,52 @@ pub fn authorize_and_validate(
     })
 }
 
-/// Apply the validated patch to an in-memory copy: password hashing runs
-/// off-thread. Pure validators run first
-/// (`set_default_role` and `set_display_name` reject without mutating), so
-/// a refusal leaves the copy — and the store — untouched.
-pub async fn apply_patch(
+/// A hashed join-password change, computed by [`hash_join_change`]:
+/// `Some(Some((phc, salt)))` sets the password, `Some(None)` clears it.
+pub type JoinChange = Option<Option<(String, Option<String>)>>;
+
+/// Hash the join password off-thread, before any room write. The argon2 work
+/// holds no room state, so the write that follows stays synchronous.
+///
+/// # Errors
+/// [`SettingsRefusal::InvalidPayload`] for an empty or unhashable password.
+pub async fn hash_join_change(patch: &ValidatedPatch) -> Result<JoinChange, SettingsRefusal> {
+    match &patch.join_password {
+        None => Ok(None),
+        Some(None) => Ok(Some(None)),
+        Some(Some(password)) => {
+            if password.is_empty() {
+                return Err(SettingsRefusal::InvalidPayload);
+            }
+            let owned = password.clone();
+            let hashed = crate::identity::argon::blocking(move || hash_join_password(&owned))
+                .await
+                .map_err(|_| SettingsRefusal::InvalidPayload)?
+                .map_err(|_| SettingsRefusal::InvalidPayload)?;
+            Ok(Some(Some(hashed)))
+        }
+    }
+}
+
+/// Apply the validated patch to a room record, with the join-password hash
+/// already computed by [`hash_join_change`]. Synchronous, so it can run
+/// inside a fenced room write. The pure validators run first
+/// (`set_default_role` and `set_display_name` reject without mutating), so a
+/// refusal leaves `state` unchanged for the caller to discard.
+///
+/// # Errors
+/// [`SettingsRefusal::InvalidPayload`] when a validator refuses a value.
+pub fn apply_patch_with(
     state: &mut RoomState,
     patch: &ValidatedPatch,
+    join: &JoinChange,
 ) -> Result<(), SettingsRefusal> {
     let now = now_ms();
-    match &patch.join_password {
+    match join {
         None => {}
         Some(None) => clear_join_password(state, now),
-        Some(Some(password)) => {
-            crate::identity::argon::set_join_password_async(state, password, now)
-                .await
-                .map_err(|_| SettingsRefusal::InvalidPayload)?;
+        Some(Some((hash, salt))) => {
+            apply_join_password(state, hash.clone(), salt.clone(), now);
         }
     }
     if let Some(Some(role)) = patch.default_role {

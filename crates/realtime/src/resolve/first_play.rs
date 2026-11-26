@@ -23,8 +23,10 @@ use std::future::Future;
 
 use crate::config::WsConfig;
 use crate::playlist::cmd::PlaylistCtx;
-use crate::resolve::mint::{MintTarget, finalize_resolve};
+use crate::resolve::mint::MintTarget;
+use crate::resolve::prepared::{apply_prepared, prepare_outcome};
 use crate::room::state::now_ms;
+use crate::room::store::room_state_update;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_schema::room::RoomState;
@@ -83,7 +85,7 @@ where
         room_id,
         item_id,
     } = *target;
-    let mut state = match store.live.get_state(room_id).await {
+    let state = match store.live.get_state(room_id).await {
         Ok(Some(state)) => state,
         Ok(None) => return ResolveOnce::Skipped,
         Err(_) => return ResolveOnce::Failed,
@@ -128,15 +130,17 @@ where
         allow,
         now_ms: u64::try_from(now).unwrap_or(0),
     };
-    let saved = finalize_resolve(&mut state, store, dns, outcome, &ctx, &target)
-        .await
-        .is_ok()
-        && store.live.put_state(&state).await.is_ok();
+    // The mint runs before the write; the write applies the outcome to the
+    // record re-read under the CAS, so a concurrent edit is not overwritten.
+    let prepared = prepare_outcome(store, dns, outcome, &target).await;
+    let saved = room_state_update(store, room_id, |fresh: &mut RoomState| {
+        apply_prepared(fresh, item_id, &prepared, &ctx)
+    })
+    .await;
     let _ = store.leases.release_lease(&lease_key, &token).await;
     let _ = store.leases.untrack_pending(&member).await;
-    if saved {
-        ResolveOnce::Applied(Box::new(state))
-    } else {
-        ResolveOnce::Failed
+    match saved {
+        Ok((saved, ())) => ResolveOnce::Applied(Box::new(saved)),
+        Err(_) => ResolveOnce::Failed,
     }
 }

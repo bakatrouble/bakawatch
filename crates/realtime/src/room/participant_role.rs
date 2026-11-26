@@ -4,6 +4,7 @@ use crate::room::actionlog::{append_with_limit, participant_action_entry};
 use crate::room::moderation::{ActorError, resolve_actor};
 use crate::room::security::{ParticipantRoleError, set_participant_role};
 use crate::room::state::now_ms;
+use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
@@ -95,27 +96,32 @@ where
         return Err(RoleRefusal::InvalidPayload);
     }
     let now = now_ms();
-    let mut next = saved.clone();
-    set_participant_role(&mut next, target, attempt.role, now).map_err(|error| match error {
-        ParticipantRoleError::UnknownParticipant => RoleRefusal::TargetNotInRoom,
-        ParticipantRoleError::CannotChangeOwner => RoleRefusal::CannotChangeOwner,
+    let (next, ()) = room_state_update(store, attempt.room_id, |state: &mut RoomState| {
+        set_participant_role(state, target, attempt.role, now)?;
+        append_with_limit(
+            state,
+            participant_action_entry(
+                "participant.role",
+                actor.user_id(),
+                target,
+                attempt.role,
+                now,
+            ),
+            attempt.action_log_limit,
+        );
+        Ok::<(), ParticipantRoleError>(())
+    })
+    .await
+    .map_err(|error| match error {
+        RoomStateUpdateError::Mutate(ParticipantRoleError::UnknownParticipant) => {
+            RoleRefusal::TargetNotInRoom
+        }
+        RoomStateUpdateError::Mutate(ParticipantRoleError::CannotChangeOwner) => {
+            RoleRefusal::CannotChangeOwner
+        }
+        RoomStateUpdateError::NotFound => RoleRefusal::RoomNotFound,
+        _ => RoleRefusal::Internal,
     })?;
-    append_with_limit(
-        &mut next,
-        participant_action_entry(
-            "participant.role",
-            actor.user_id(),
-            target,
-            attempt.role,
-            now,
-        ),
-        attempt.action_log_limit,
-    );
-    store
-        .live
-        .put_state(&next)
-        .await
-        .map_err(|_| RoleRefusal::Internal)?;
     if let Some(hub) = hub {
         publish_room_changed(hub, attempt.room_id, &next);
         hub.fanout().publish(FanoutEvent::room_target(

@@ -70,7 +70,7 @@ verified against the room's stored identity hash.
    - appends `PlaylistItem {id: "item-{structural_revision}", source_kind:
      "remote_url", ingest_status: "resolving", source_url}` and logs
      `playlist.add {itemId, url}`.
-4. `save_and_fanout` persists with `store.live.put_state` and publishes
+4. `update_and_fanout` persists with the fenced CAS write and publishes
    `room:snapshot`.
 5. `finish_resolve` runs the resolver synchronously for the add
    (`resolve::live::run_resolver`), mints proxy URLs (`resolve::mint`) and

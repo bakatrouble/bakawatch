@@ -75,7 +75,7 @@ in the pure op and after re-loading.
 | --- | --- | --- |
 | `ResolveOnce` | `enum { Applied(Box<RoomState>), Skipped, Failed }` | `Applied` carries the saved state for the snapshot; `Skipped`: missing room/item, no longer lazy, or the lease is held; `Failed`: a store step failed (`room:error internal`). |
 | `FirstPlayTarget<'a>` | `struct { serve: &'a WsConfig, allow: &'a AllowList, actor_id: Option<&'a str>, room_id: &'a str, item_id: &'a str }`, `Clone, Copy` | Bundles the call site under the argument-count lint. |
-| `resolve_item_once` | `async fn resolve_item_once<D, F, Fut>(store, dns: &D, target: &FirstPlayTarget<'_>, resolve: F) -> ResolveOnce` | Load room (`Skipped`/`Failed`), find the item and require `is_lazy_remote()` (`Skipped`), take the URL and name. TTL from `lock_heartbeat_ttl_secs(serve.ytdlp_timeout_ms)`, token from `fresh_lock_token`, member from `encode_pending_member(room, item)`. `try_acquire`: error → `Failed`, false → `Skipped`. `track_pending(member, ttl*2)` failure releases the lease and returns `Failed`. Runs the closure, builds `PlaylistCtx` and `MintTarget`, `finalize_resolve` then `put_state` (unfenced), releases the lease and untracks. Success → `Applied(state)`, else `Failed`. |
+| `resolve_item_once` | `async fn resolve_item_once<D, F, Fut>(store, dns: &D, target: &FirstPlayTarget<'_>, resolve: F) -> ResolveOnce` | Load room (`Skipped`/`Failed`), find the item and require `is_lazy_remote()` (`Skipped`), take the URL and name. TTL from `lock_heartbeat_ttl_secs(serve.ytdlp_timeout_ms)`, token from `fresh_lock_token`, member from `encode_pending_member(room, item)`. `try_acquire`: error → `Failed`, false → `Skipped`. `track_pending(member, ttl*2)` failure releases the lease and returns `Failed`. Runs the closure, builds `PlaylistCtx` and `MintTarget`, `prepare_outcome` (mint, before the write), then `room_state_update` applies `apply_prepared` to the record re-read under the CAS (SYNC-285), releases the lease and untracks. Success → `Applied(saved)`, else `Failed`. |
 
 ---
 
@@ -100,7 +100,9 @@ failure marks the item `error` with the message and clears `playableUrl`.
 | `mint_resolved` | `async fn mint_resolved<D>(store, dns, media: ResolvedMedia, target) -> Result<ResolvedMedia, String>` | Playable first (failure fails the whole item), then `apply_minted_playable`, then best-effort thumbnail, caption tracks, audio tracks. |
 | `apply_minted_playable` (private) | `fn apply_minted_playable(media: &mut ResolvedMedia, playable: &str)` | Points the playable URL and every stream whose `src` matched the upstream URL at the minted URL. |
 | `mint_thumbnail` (private) | `async fn -> Option<String>` | Best-effort; `None` on failure (`warn!`). |
-| `finalize_resolve` | `async fn finalize_resolve<D>(state: &mut RoomState, store, dns, outcome: Result<ResolvedMedia, ResolveFailure>, ctx, target) -> Result<(), PlaylistCmdError>` | `Ok` → `mint_resolved` then `apply_resolved`; a mint failure clears `playable_url` and calls `apply_resolve_error(message)`; `Err` → `apply_resolve_error(failure)`. Pure state change; persisting is the caller's. |
+| `prepare_outcome` (`resolve/prepared.rs`) | `async fn prepare_outcome<D>(store, dns, outcome: Result<ResolvedMedia, ResolveFailure>, target: &MintTarget) -> PreparedOutcome` | `Ok` → `mint_resolved` (`Resolved` or `MintFailed`); `Err` → `Failed(failure)`. Touches no room record, so it runs before a fenced write. |
+| `apply_prepared` (`resolve/prepared.rs`) | `fn apply_prepared(state: &mut RoomState, item_id, prepared: &PreparedOutcome, ctx) -> Result<(), PlaylistCmdError>` | `Resolved` → `apply_resolved`; `MintFailed` clears `playable_url` and calls `apply_resolve_error(message)`; `Failed` → `apply_resolve_error(failure)`. Pure; the caller runs it inside the CAS closure. |
+| `finalize_resolve` | `async fn finalize_resolve<D>(state: &mut RoomState, store, dns, outcome, ctx, target) -> Result<(), PlaylistCmdError>` | `prepare_outcome` then `apply_prepared` on an in-memory state. Persisting is the caller's. |
 | `handle_abandoned_resolve_with_mint` | `async fn handle_abandoned_resolve_with_mint<D, F, Fut>(store, dns, serve, target: MintTarget<'_>, resolve: F) -> ReclaimDecision` | Reclaim wrapper: resolves, mints, then `reclaim::handle_abandoned_resolve`; a mint failure becomes `ResolveFailure::MetadataFailed("proxy mint failed: ...")`, so the item is marked error and no raw URL lands. |
 
 ---
@@ -164,7 +166,7 @@ error with `RESOLVE_ABANDONED` (`resolve_abandoned`).
 | `reclaim_task_interval` | `fn reclaim_task_interval(serve: &WsConfig) -> Duration` | `reclaim_interval_ms(serve.ytdlp_timeout_ms)` — `max(5 s, lock_ttl × 500 ms)`. |
 | `PendingResolve` (private) | `struct { state, url, name }` | The selected item plus its room state. |
 | `load_pending_resolve` (private) | `async fn -> Result<Option<PendingResolve>, ()>` | Loads the room; absent → `Ok(None)`; load error → `Err(())` with `warn!`; item absent or not `resolving` → `Ok(None)`. |
-| `handle_abandoned_resolve` | `async fn handle_abandoned_resolve<F, Fut>(store, serve, room_id: String, item_id: String, resolve: F) -> ReclaimDecision` | Load; resolve; `apply_resolved` → `Requeued`, or `MarkedError` on a reducer refusal; resolve failure → `apply_resolve_error(RESOLVE_ABANDONED)` + `MarkedError`; `put_state` (unfenced); a save failure logs `warn!` and returns `MarkedError`. |
+| `handle_abandoned_resolve` | `async fn handle_abandoned_resolve<F, Fut>(store, serve, room_id: String, item_id: String, resolve: F) -> ReclaimDecision` | Load the pending item (no snapshot kept); resolve; then `room_state_update` on the record re-read under the CAS: `apply_resolved` → `Requeued`, or `MarkedError` on a reducer refusal; resolve failure → `apply_resolve_error(RESOLVE_ABANDONED)` + `MarkedError`. A failed write logs `warn!` and returns `MarkedError`. |
 | `handle_abandoned_resolve_live` | `async fn handle_abandoned_resolve_live(store, serve, room_id, item_id) -> ReclaimDecision` | Live wiring: builds `MintTarget`, calls `mint::handle_abandoned_resolve_with_mint` with `run_resolver`. |
 
 ---
@@ -201,11 +203,11 @@ always runs in a spawned task.
 | Item | Signature | Behaviour |
 | --- | --- | --- |
 | `impl StaleRefreshHook for StaleRefresh` | `async fn on_stale_upstream(&self, payload: &ProxyPayload)` | Requires both ids (`debug!` otherwise); cooldown check; clones `self` and `tokio::spawn`s `refresh(room, item)` so the 409 returns immediately. |
-| `refresh` (private) | `async fn refresh(&self, room_id: String, item_id: String)` | `load_room` → `source_target` (requires a non-blank source URL) → `resolve_source` → `reload_room` (a racing source change wins) → `mint_media` → `commit` (source URL unchanged, `apply_resolved`, `put_state`) → `info!` and publish `room:snapshot`. Any failure returns silently after its own log line. |
-| `load_room`, `reload_room` (private) | `async fn -> Option<RoomState>` | `get_state`; absent → `debug!`, error → `warn!`. |
+| `refresh` (private) | `async fn refresh(&self, room_id: String, item_id: String)` | `load_room` → `source_target` (requires a non-blank source URL) → `resolve_source` → `mint_media` → `commit` (fenced write on the record re-read at write time: source URL unchanged, `apply_resolved`) → `info!` and publish the stored `room:snapshot`. Any failure returns silently after its own log line. |
+| `load_room` (private) | `async fn -> Option<RoomState>` | `get_state`; absent → `debug!`, error → `warn!`. |
 | `resolve_source` (private) | `async fn -> Option<ResolvedMedia>` | Injected resolver; failure `warn!`. |
 | `mint_media` (private) | `async fn -> Option<ResolvedMedia>` | `mint_resolved`; failure `warn!`. |
-| `commit` (private) | `async fn -> bool` | Item must exist and keep the same `source_url`; `apply_resolved` with `PlaylistCtx {actor_id: None, ...}`; `store.live.put_state`. |
+| `commit` (private) | `async fn -> Option<RoomState>` | `room_state_update` with a `CommitRefusal` (`Gone`, `SourceChanged`, `Apply`): item must exist and keep the same `source_url`; `apply_resolved` with `PlaylistCtx {actor_id: None, ...}`. Returns the stored room. |
 | `SourceTarget` (private) | `struct { url, name }` | |
 | `source_target` (private) | `fn -> Option<SourceTarget>` | Item and non-blank source URL. |
 | `room_gone`, `load_failed`, `item_event`, `apply_failed`, `save_failed` (private) | logging | `debug!`/`warn!` with room and item ids (not redacted here). |
@@ -228,7 +230,7 @@ sequenceDiagram
   Worker->>Worker: run_resolver_uncached
   Worker->>Store: get_state again
   Worker->>Worker: mint_resolved
-  Worker->>Store: put_state
+  Worker->>Store: room_state_update (CAS)
   Worker->>Fanout: room:snapshot
 ```
 
@@ -243,7 +245,7 @@ stateDiagram-v2
   Queued --> Running: worker picks the job
   Running --> Leased: try_acquire SET NX ok
   Running --> Skipped: lease held or item no longer lazy
-  Leased --> Ready: finalize_resolve ok and put_state ok
+  Leased --> Ready: prepare_outcome and apply_prepared ok, CAS write applied
   Leased --> Error: resolve or mint failure
   Leased --> LeaseLost: crash before release
   LeaseLost --> Queued: reclaim pass hands it back

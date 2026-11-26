@@ -20,6 +20,7 @@ use crate::config::WsConfig;
 use crate::playlist::cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::resolve::live::{allowlist, run_resolver};
 use crate::room::state::now_ms;
+use crate::room::store::room_state_update;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_schema::room::RoomState;
@@ -41,7 +42,6 @@ pub fn reclaim_task_interval(serve: &WsConfig) -> Duration {
 
 /// The still-`resolving` item selected for a re-run, with its room state.
 struct PendingResolve {
-    state: RoomState,
     url: String,
     name: Option<String>,
 }
@@ -70,7 +70,6 @@ async fn load_pending_resolve(
     Ok(Some(PendingResolve {
         url: item.source_url.clone(),
         name: (!item.name.trim().is_empty()).then(|| item.name.clone()),
-        state,
     }))
 }
 
@@ -93,7 +92,8 @@ where
         Ok(None) => return ReclaimDecision::Dropped,
         Err(()) => return ReclaimDecision::MarkedError,
     };
-    let mut state = pending.state;
+    // No room snapshot is held across the resolve: the write re-reads the
+    // record under the CAS and applies the outcome to it.
     let outcome = resolve(pending.url, pending.name).await;
     let ctx = PlaylistCtx {
         actor_id: None,
@@ -101,18 +101,23 @@ where
         playlist_limit: serve.room_playlist_limit,
         action_log_limit: serve.room_action_log_limit,
     };
-    let decision = if let Ok(media) = outcome {
-        apply_resolved(&mut state, &item_id, &media, &ctx)
-            .map_or(ReclaimDecision::MarkedError, |()| ReclaimDecision::Requeued)
-    } else {
-        let _ = apply_resolve_error(&mut state, &item_id, RESOLVE_ABANDONED, &ctx);
-        ReclaimDecision::MarkedError
-    };
-    if let Err(err) = store.live.put_state(&state).await {
-        tracing::warn!(room = %room_id, item = %item_id, %err, "reclaim: room save failed");
-        return ReclaimDecision::MarkedError;
+    let saved = room_state_update(store, &room_id, |fresh: &mut RoomState| {
+        Ok::<ReclaimDecision, std::convert::Infallible>(if let Ok(media) = &outcome {
+            apply_resolved(fresh, &item_id, media, &ctx)
+                .map_or(ReclaimDecision::MarkedError, |()| ReclaimDecision::Requeued)
+        } else {
+            let _ = apply_resolve_error(fresh, &item_id, RESOLVE_ABANDONED, &ctx);
+            ReclaimDecision::MarkedError
+        })
+    })
+    .await;
+    match saved {
+        Ok((_, decision)) => decision,
+        Err(err) => {
+            tracing::warn!(room = %room_id, item = %item_id, %err, "reclaim: room save failed");
+            ReclaimDecision::MarkedError
+        }
     }
-    decision
 }
 
 /// Live handler for `main.rs`: the T19 resolver plus the S05 proxy mint,

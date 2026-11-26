@@ -32,7 +32,7 @@ patch_settings`:
 4. `authorize_and_validate` (see the matrix below) validates **every** field
    before any write, so a refusal changes nothing;
 5. apply the validated patch to a copy: password hashing runs off-thread;
-6. slug change → the rename path; otherwise `put_state` + fan-out
+6. slug change → the rename path; otherwise fenced CAS write + fan-out
    (`hub::changes::publish_room_changed`: `room:snapshot` then
    `room:admission:changed`);
 7. the handler answers `200` with the snapshot payload.
@@ -148,7 +148,7 @@ sequenceDiagram
     RS->>SC: setSlug(next)
     SC->>API: PATCH settings {slug}
     API->>RT: patch_settings
-    RT->>ST: put_state + rename_room
+    RT->>ST: CAS write + rename_room
     ST-->>RT: moved
     RT->>F: room:renamed (old channel)
     F-->>C: room:renamed

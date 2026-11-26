@@ -13,7 +13,7 @@ and then no socket is notified.
 
 None of the four has a rate-limit layer. All four read the room with
 `store.live.get_state` — the durable SQL half merged with the ephemeral `room:{id}:state`
-Valkey half — and write with `store.live.put_state`, which writes whichever half changed
+Valkey half — and write with the fenced CAS write, which writes whichever half changed
 (fenced by a CAS on each side), bumps the stored revision, and publishes the merged record
 on the Valkey channel `room:{id}:state` (the room-cache invalidation feed, not the socket
 fan-out).
@@ -149,10 +149,10 @@ Handler chain:
    - `authorize_and_validate` (table above);
    - `apply_patch` on a clone: `set_join_password_async` (argon2id off-thread),
      `set_default_role`, `set_youtube_iframe`, `set_display_name`, `set_sponsor_block`.
-3. Without a slug change: `store.live.put_state(&next)`, then
+3. Without a slug change: the fenced CAS write, then
    `hub.changes::publish_room_changed` — `room:snapshot` plus `room:admission:changed`, both
    room-scoped.
-4. With a slug change: `put_state`, then `store.rooms.rename_room(old, new, now)`:
+4. With a slug change: fenced CAS write, then `store.rooms.rename_room(old, new, now)`:
    - `Renamed(state)`: publish `room:renamed {oldRoomId, nextRoomId}` on the **old** slug's
      channel, then `publish_room_changed` on the **new** slug, then
      `hub.room_cache().evict(old)`;
@@ -185,11 +185,11 @@ sequenceDiagram
   P->>P: resolve actor and authorize each field
   P->>P: apply patch to a copy
   alt slug change
-    P->>DB: put_state then rename_room
+    P->>DB: CAS write then rename_room
     P->>H: room:renamed on old id
     P->>H: room:snapshot plus admission on new id
   else other fields
-    P->>DB: put_state
+    P->>DB: CAS write
     P->>H: room:snapshot plus admission
   end
   A-->>S: 200 RoomSnapshotPayload
@@ -217,7 +217,7 @@ Handler chain: `crates/api/src/routes/rooms/role.rs:update_participant_role` →
    `TargetNotInRoom`, target is the persisted owner → `CannotChangeOwner`;
 5. append one `participant.role` action-log entry (`{targetId, role}`), bounded by
    `ROOM_ACTION_LOG_LIMIT`;
-6. `store.live.put_state`;
+6. the fenced CAS write;
 7. fan out `room:snapshot` + `room:admission:changed` (room-scoped) and a **targeted**
    `session:capabilities` to the target user's sockets (`FanoutEvent::room_target`), so the
    target's client and the server-side gate see the new role.
@@ -248,7 +248,7 @@ Handler chain: `crates/api/src/routes/rooms/kick.rs:kick_participant` →
 5. `remove_participant` (also drops the target's playback pointer and stamps
    `empty_since_ms` when the room becomes empty) and appends `participant.kick`
    (`{targetId, role}` = the removed role);
-6. `store.live.put_state`;
+6. the fenced CAS write;
 7. fan out, in this order: **targeted** `room:kicked` to the target user
    (`room_target`), then `room:snapshot` + `room:admission:changed` to the room, then
    `presence:batch`. The targeted notice goes first so the transport drops the room from the
@@ -271,7 +271,7 @@ sequenceDiagram
   A->>K: apply_kick
   K->>DB: get_state
   K->>K: resolve actor and check owner or moderator
-  K->>DB: put_state without target
+  K->>DB: CAS write without target
   K->>H: room_target room:kicked
   K->>H: room:snapshot plus admission
   K->>H: presence:batch

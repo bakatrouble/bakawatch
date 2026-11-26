@@ -39,14 +39,14 @@ the pair is ignored. `hub` is `Some` in production.
 3. **Apply** (`mutation.rs:mutate`): `PlaylistCtx {actor_id, now_ms, playlist_limit,
    action_log_limit}` from `WsConfig`; the op mutates the state and may return a
    `FollowUp {item_id, url, name}`.
-4. **Persist and fan out** (`persist.rs:save_and_fanout`): `store.live.put_state` (which
+4. **Persist and fan out** (`persist.rs:update_and_fanout`): the fenced CAS write (which
    also publishes the merged record on the Valkey channel `room:{id}:state`) then one
    `room:snapshot` to the room (`FanoutEvent::room`).
 5. **Follow-up resolve** (`persist.rs:finish_resolve`) when the op asked for it: run the T19
    resolver synchronously (`resolve::live::run_resolver`), mint every upstream URL
    (`resolve::mint::finalize_resolve` — proxy tokens, captions, audio, thumbnail), apply the
    outcome with `playlist::cmd::apply_resolved` or `apply_resolve_error`, then
-   `save_and_fanout` again. An empty source URL (local file) skips the run.
+   `update_and_fanout` again. An empty source URL (local file) skips the run.
 
 Error mapping (`crates/api/src/routes/playlist/mod.rs:error_response`):
 `invalid_payload` → 400, `room_not_found`/`item_not_found`/`preview_not_found` → 404,
@@ -108,10 +108,10 @@ sequenceDiagram
   R->>DB: get_state
   R->>R: authorize owner or moderator
   R->>R: SSRF gate and limit check
-  R->>DB: put_state
+  R->>DB: CAS write
   R->>H: room:snapshot
   R->>M: run_resolver and mint
-  M->>DB: put_state resolved item
+  M->>DB: CAS write resolved item
   R->>H: room:snapshot
   A-->>P: 201 PlaylistItem
 ```
@@ -161,7 +161,7 @@ Rename an item.
   room_not_found`/`item_not_found`, `500 internal_error`.
 - Chain: `crates/api/src/routes/playlist/edit.rs:rename_handler` → `cmd::rename` (sets the
   name, bumps `structuralRevision`, updates `updatedAt`, logs `playlist.rename`) →
-  `save_and_fanout`. No resolve.
+  `update_and_fanout`. No resolve.
 - Web: `renamePlaylistItem` → `usePlaylist.renameItem` → inline rename in
   `PlaylistPanel.vue`.
 
@@ -242,7 +242,7 @@ Chain:
    - entry flagged unavailable in the preview → `failed` with that reason;
    - otherwise `add_resolving` (the SSRF gate still applies per entry; a rejection is
      `failed`), then stamp `importedFromPlaylistId` on the item and on its log entry.
-4. `save_and_fanout`, then `head_follow_up`: when the queue head is a lazy remote item it is
+4. `update_and_fanout`, then `head_follow_up`: when the queue head is a lazy remote item it is
    resolved synchronously (it plays next), then every remaining lazy remote item is
    enqueued on the process-wide paced resolve queue (`hub.resolve_queue()`), so a series
    import resolves in the background instead of waiting for playback.
@@ -272,11 +272,11 @@ sequenceDiagram
   R->>DB: get_state and preview_json
   R->>R: authorize owner or moderator and caller binding
   R->>R: import_entries per entry
-  R->>DB: put_state
+  R->>DB: CAS write
   R->>H: room:snapshot
   R->>R: resolve head synchronously
   R->>Q: enqueue other lazy items
   A-->>D: 200 ImportResponse
-  Q->>DB: resolve job put_state
+  Q->>DB: resolve job CAS write
   Q->>H: room:snapshot
 ```
