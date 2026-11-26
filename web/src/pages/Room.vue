@@ -3,6 +3,7 @@
     import { computed, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import type { AnonymousRoomPair } from '../api/http/rooms';
+    import SessionLoadError from '../components/common/SessionLoadError.vue';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
     import LocalFilePicker from '../components/playlist/LocalFilePicker.vue';
     import DeleteRoomDialog from '../components/room/DeleteRoomDialog.vue';
@@ -33,7 +34,7 @@
     import { useSession } from '../composables/useSession';
     import { useSponsorBlockToasts } from '../composables/useSponsorBlockToasts';
     import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences';
-    import { providePlaybackRights } from '../player/playback-rights';
+    import { providePlaybackRateSender, providePlaybackRights } from '../player/playback-rights';
     import { ensureAnonymousIdentity, RoomSocket } from '../realtime/ws';
 
     const route = useRoute();
@@ -44,7 +45,7 @@
     // binds the feature handlers below, before mount.
     const connection = useRoomConnection({ socket, route, router, session, fetchMe });
     const { room, roomId, connected, role, selfUid, snapshotSeen } = connection;
-    const { isOwner, canMutate, canSettings, canDelete } = connection;
+    const { isOwner, canMutate, canSettings, canDelete, sessionFailed, retrySession } = connection;
 
     const playlist = usePlaylist(socket, () => roomId.value, useRoomActionToast());
     const localShare = useLocalShare(
@@ -198,14 +199,16 @@
     );
 
     // Playback/seek-preview/advance senders live in useRoomPlayback.
+    const playbackSenders = useRoomPlayback({
+        socket,
+        getRoomId: () => roomId.value,
+        canSend: () => canMutate.value,
+        isConnected: () => connected.value,
+        isSnapshotSeen: () => snapshotSeen.value,
+    });
     const { sendPlayback, sendSeekPreview, sendCursorPoint, sendAdvanceEnded, sendSponsorCommand } =
-        useRoomPlayback({
-            socket,
-            getRoomId: () => roomId.value,
-            canSend: () => canMutate.value,
-            isConnected: () => connected.value,
-            isSnapshotSeen: () => snapshotSeen.value,
-        });
+        playbackSenders;
+    providePlaybackRateSender(playbackSenders.sendRate);
     // SponsorBlock toasts (SYNC-259): Skipping/Skipped with owner and moderator actions.
     useSponsorBlockToasts({
         sponsor,
@@ -384,6 +387,7 @@
                 />
             </room-footer>
         </template>
+        <session-load-error v-else-if="sessionFailed" @retry="retrySession" />
         <room-skeleton v-else />
     </div>
 </template>

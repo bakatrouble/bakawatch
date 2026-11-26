@@ -3,6 +3,7 @@
 // cursor:point senders, each gated on the caller's mutate/join state.
 
 import { playerLog } from '../player/playerLog';
+import { roomRateFrame } from '../player/room-speed';
 import type { RoomSocket } from '../realtime/ws';
 import { logSeekPreview } from '../telemetry/events';
 
@@ -30,6 +31,14 @@ export function useRoomPlayback(options: {
             ...(positionMs !== undefined ? { [field]: positionMs } : {}),
             ...(inProgress ? { inProgress: true } : {}),
         });
+    }
+
+    // playback:rate (the Speed row): owner or moderator, like the other playback senders.
+    function sendRate(rate: number): void {
+        if (!canSend()) {
+            return;
+        }
+        socket.send(roomRateFrame(getRoomId(), rate));
     }
 
     function sendSeekPreview(active: boolean, targetMs: number | null): void {
@@ -79,5 +88,12 @@ export function useRoomPlayback(options: {
         socket.send({ type, roomId: getRoomId() });
     }
 
-    return { sendPlayback, sendSeekPreview, sendCursorPoint, sendAdvanceEnded, sendSponsorCommand };
+    return {
+        sendPlayback,
+        sendRate,
+        sendSeekPreview,
+        sendCursorPoint,
+        sendAdvanceEnded,
+        sendSponsorCommand,
+    };
 }

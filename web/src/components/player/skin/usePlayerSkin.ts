@@ -10,6 +10,7 @@ import {
     selectVolume,
     type VideoPlayerStore,
 } from '@videojs/html';
+import type { RateSender } from '../../../player/playback-rights';
 
 export type PlayerHost = HTMLElement & { readonly store: VideoPlayerStore };
 
@@ -150,6 +151,22 @@ export function setPlaybackRateAction(store: VideoPlayerStore | null, rate: numb
     } catch {
         // Engine mid-rebuild.
     }
+}
+
+// The Speed row. A permitted viewer's pick is applied locally at once and sent
+// as playback:rate, so the room takes the rate and sync keeps it. Viewers
+// without playback rights never reach this (their row is hidden).
+export function selectSpeedAction(
+    store: VideoPlayerStore | null,
+    rate: number,
+    canControl: boolean,
+    sendRate: RateSender | null,
+): void {
+    if (!canControl) {
+        return;
+    }
+    setPlaybackRateAction(store, rate);
+    sendRate?.(rate);
 }
 
 export function toggleSubtitlesAction(store: VideoPlayerStore | null): void {

@@ -18,6 +18,7 @@ import { unwrapPayload } from './playlistMessages';
 import { useConnectionToast } from './useConnectionToast';
 import { useRoomToast } from './useRoomToast';
 import type { Session } from './useSession';
+import { useSessionLoad } from './useSessionLoad';
 
 // S2C frames the room feed owns, handed in by the page.
 export interface RoomFeedHandlers {
@@ -50,6 +51,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
     const { socket, route, router, session, fetchMe } = options;
     const connectionToast = useConnectionToast();
     const toasts = useRoomToast();
+    const { failed: sessionFailed, load: loadSession } = useSessionLoad(fetchMe);
 
     const room = ref<RoomDetail | null>(null);
     const connected = ref(false);
@@ -146,6 +148,39 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         await router.push('/');
     }
 
+    // Loads the session, sets the room shell, and connects as the viewer. A
+    // failed session load leaves the page on its retry state.
+    async function connectRoom(): Promise<void> {
+        const me = await loadSession();
+        if (me === null) {
+            return;
+        }
+        const id = roomId.value === 'new' && route.query.create === 'random' ? '' : roomId.value;
+        room.value = { id, slug: id, isOwner: false, itemCount: 0, items: [] };
+        creationPending.value = roomId.value === 'new' && route.query.create === 'random';
+        const target = creationPending.value ? '' : roomId.value;
+        if (me.userId === null) {
+            const identity = ensureAnonymousIdentity();
+            selfUid.value = identity.uid;
+            socket.connect({
+                roomId: target,
+                userId: identity.uid,
+                userSecret: identity.secret,
+                sessionKind: 'room',
+            });
+        } else {
+            selfUid.value = me.userId;
+            socket.connect({
+                roomId: target,
+                username:
+                    (me.displayName ?? '').trim() !== ''
+                        ? me.displayName
+                        : (me.username ?? 'Member'),
+                sessionKind: 'room',
+            });
+        }
+    }
+
     // Registers the socket handlers and the connect/teardown lifecycle. Call
     // once per page setup, after the feature handlers exist.
     function bind(next: RoomConnectionBindings): void {
@@ -167,34 +202,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
             socket.on('room:renamed', onSocketRenamed);
             socket.on('room:kicked', () => void handleRoomKicked());
             socket.on('room:join:rejected', bindings.join.onJoinRejected);
-            void (async () => {
-                const me = await fetchMe();
-                const id =
-                    roomId.value === 'new' && route.query.create === 'random' ? '' : roomId.value;
-                room.value = { id, slug: id, isOwner: false, itemCount: 0, items: [] };
-                creationPending.value = roomId.value === 'new' && route.query.create === 'random';
-                const target = creationPending.value ? '' : roomId.value;
-                if (me.userId === null) {
-                    const identity = ensureAnonymousIdentity();
-                    selfUid.value = identity.uid;
-                    socket.connect({
-                        roomId: target,
-                        userId: identity.uid,
-                        userSecret: identity.secret,
-                        sessionKind: 'room',
-                    });
-                } else {
-                    selfUid.value = me.userId;
-                    socket.connect({
-                        roomId: target,
-                        username:
-                            (me.displayName ?? '').trim() !== ''
-                                ? me.displayName
-                                : (me.username ?? 'Member'),
-                        sessionKind: 'room',
-                    });
-                }
-            })();
+            void connectRoom();
         });
 
         onBeforeUnmount(() => {
@@ -217,5 +225,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         canDelete,
         bind,
         handleRoomDeleted,
+        sessionFailed,
+        retrySession: connectRoom,
     };
 }

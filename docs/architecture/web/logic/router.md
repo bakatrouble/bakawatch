@@ -79,6 +79,7 @@ flowchart TD
     D --> E{"session.status === 'logged-in'?"}
     E -- no --> F["await fetchMe()"]
     E -- yes --> G{"to.meta.requiresAdmin?"}
+    F -- rejects --> R
     F --> G2{"now logged in?"}
     G2 -- no --> R["redirect /login?redirect=<fullPath>"]
     G2 -- yes --> G
