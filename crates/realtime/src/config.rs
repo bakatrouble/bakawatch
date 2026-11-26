@@ -23,9 +23,6 @@ pub struct RealtimeArgs {
     /// range 60..=86400, enforced by the root crate's validation.
     pub temp_room_sweep_interval_secs: u64,
 
-    /// Enrich YouTube captions via yt-dlp (default false).
-    pub youtube_caption_enrich: bool,
-
     /// Global default for YouTube IFrame playback: when true,
     /// rooms play YouTube items through the official IFrame Player API
     /// instead of the proxy/HLS path. A per-room `youtubeIframe` override
@@ -58,7 +55,6 @@ impl Default for RealtimeArgs {
     fn default() -> Self {
         Self {
             temp_room_sweep_interval_secs: 600,
-            youtube_caption_enrich: false,
             youtube_iframe_default: false,
             room_participants_limit: 100,
             room_playlist_limit: 50,

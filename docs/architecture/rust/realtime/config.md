@@ -20,7 +20,6 @@ Owns: no runtime state. Both types are plain config value objects.
 | Field | Type | Default | Meaning |
 | --- | --- | --- | --- |
 | `temp_room_sweep_interval_secs` | `u64` | 600 | Sweep interval for temporary (random-slug) rooms empty for 24 h. Range 60..=86400 checked by the root crate. |
-| `youtube_caption_enrich` | `bool` | false | Enrich YouTube captions via yt-dlp. |
 | `youtube_iframe_default` | `bool` | false | Global default for YouTube IFrame playback; a per-room `youtubeIframe` override wins. |
 | `room_participants_limit` | `u32` | 100 | Participants per room cap (1..=100, validated by the root crate). |
 | `room_playlist_limit` | `u32` | 50 | Playlist items per room cap (1..=200). |

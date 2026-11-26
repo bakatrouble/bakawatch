@@ -227,16 +227,9 @@ pipeline verifies the claim by content type.
 | `content_type_is_media` | `(content_type: &str) -> bool` | Essence only (split at `;`, trimmed, lowercase): `video/*`, `audio/*`, a manifest type, or an octet-stream type |
 | `verify_serves_media` | `async (cors: &CorsProbe<T>, url) -> Result<(), ResolveFailure>` | `cors.content_type(url)`; `None` is inconclusive → `Ok`. Non-media → `MetadataFailed("this URL is not a media file (upstream Content-Type: {ct})")` and a debug log `branch=direct-link` |
 
-## `enrich.rs`
+## Caption tracks
 
-Native-provider items resolve through the iframe fast path and carry no caption
-tracks. Enrichment runs one extra extract when `YOUTUBE_CAPTION_ENRICH` is on
-(API config, default false).
-
-| Function | Signature | Purpose | Side effects | Errors |
-| --- | --- | --- | --- | --- |
-| `enrich_captions` | `async <E: Extractor>(url, enabled: bool, extractor: &E) -> Option<Vec<TextTrack>>` | Returns `None` without an extract when disabled or not a native provider; on success `Some(build_text_tracks(...))`; on failure logs a warning and returns `None` | one yt-dlp extract | none surfaced (logged) |
-| `spawn_caption_enrichment` | `<E, F>(url: String, enabled, extractor: E, apply: F) -> JoinHandle<()>` where `E: Extractor + Send + Sync + 'static`, `F: FnOnce(Vec<TextTrack>) + Send + 'static` | `tokio::spawn`s `enrich_captions` and calls `apply` on `Some`; a failed enrichment leaves the stored item unchanged | **spawns a task**, runs yt-dlp | none surfaced |
+Native-provider items resolve through the iframe fast path, so their caption tracks come from the yt-dlp extract (`captions::build_text_tracks` in `mod.rs`), which runs for every native provider. There is no separate caption enrichment step.
 
 ## `check.rs`
 

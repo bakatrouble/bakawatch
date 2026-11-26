@@ -57,8 +57,6 @@ proxy_allow_private_hosts = []
 [realtime]
 # Temporary-room sweep interval in seconds, 60..=86400.
 temp_room_sweep_interval_secs = 600
-# Fetch YouTube captions through yt-dlp.
-youtube_caption_enrich = false
 # Play YouTube items through the official IFrame Player API by default.
 youtube_iframe_default = false
 # Participants per room, 1..=100.

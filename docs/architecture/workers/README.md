@@ -28,7 +28,6 @@ one-shot `spawn_blocking` calls for hashing.
 | 2 | Resolve job body | runs inside worker 1 (`hub/playlist.rs` `run_resolve_job`) | one job | dequeued job | job returns | [03](03-resolve-workers.md#resolve-job-body) |
 | 3 | Duration + thumbnail job | `crates/realtime/src/hub/playlist.rs` `spawn_background_jobs` | one task per resolve that needs either | return of the resolve job | probes finish | [03](03-resolve-workers.md#duration-and-thumbnail-background-jobs) |
 | 4 | Stale-upstream refresh | `crates/realtime/src/resolve/stale_refresh/refresh.rs` `on_stale_upstream` | one task per accepted stale response | proxy upstream 401/403/404/410 | refresh returns | [03](03-resolve-workers.md#stale-upstream-refresh) |
-| 5 | Caption enrichment | `crates/media/src/resolve/enrich.rs` `spawn_caption_enrichment` | one task | caller (none in production) | extract returns | [03](03-resolve-workers.md#caption-enrichment) |
 | 6 | yt-dlp reclaim pass | `src/main.rs` `spawn_resolve_reclaim` → `crates/media/src/ytdlp/reclaim.rs` | process | timer, first pass immediately | shutdown watch | [04](04-reclaim-and-sweep.md#resolve-lease-reclaim) |
 | 7 | Temporary-room sweep | `src/main.rs` `spawn_room_sweep` → `crates/realtime/src/room/lifecycle/sweep.rs` | process | timer, first pass immediately | shutdown watch | [04](04-reclaim-and-sweep.md#temporary-room-sweep) |
 | 8 | Room ticker | `crates/ws/src/inbound/join.rs` `announce_join` → `crates/realtime/src/hub/ticker.rs` `ensure_started` | per room | 250 ms interval | room empty or drain | [02](02-room-runtime.md#room-ticker) |
@@ -152,7 +151,6 @@ flowchart LR
 
 | Item | File | Note |
 |------|------|------|
-| `spawn_caption_enrichment` | `crates/media/src/resolve/enrich.rs` | exported, no caller in `src/` or `crates/` |
 | `spawn_reclaim_task` (no shutdown variant) | `crates/media/src/ytdlp/reclaim.rs` | the binary uses `spawn_reclaim_task_with_shutdown` |
 | `ResolveLease`, `HeartbeatGuard`, `with_extract_lock` | `crates/media/src/ytdlp/{lease,heartbeat,lock}.rs` | exported; the live resolve path takes the lease with `try_acquire` directly and starts no heartbeat (`crates/realtime/src/resolve/first_play.rs`) |
 

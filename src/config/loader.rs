@@ -195,11 +195,6 @@ pub fn env_mapping() -> EnvMapping {
             ValueKind::Boolean,
         )
         .var_as(
-            "REALTIME__YOUTUBE_CAPTION_ENRICH",
-            "realtime.youtube_caption_enrich",
-            ValueKind::Boolean,
-        )
-        .var_as(
             "REALTIME__YOUTUBE_IFRAME_DEFAULT",
             "realtime.youtube_iframe_default",
             ValueKind::Boolean,

@@ -293,19 +293,6 @@ Retry is implicit and per client request: the next stale response for the same
 item after the cooldown starts another refresh. A permanently broken source
 therefore costs at most one resolve per minute per item.
 
-## Caption enrichment
-
-File: `crates/media/src/resolve/enrich.rs` `spawn_caption_enrichment`.
-
-A `tokio::spawn` that runs one extra extract when enrichment is enabled and the
-URL is a native provider, then calls the caller's `apply` closure with the text
-tracks. Failures and disabled cases skip `apply`.
-
-**No production caller.** `REALTIME__YOUTUBE_CAPTION_ENRICH` exists in
-`RealtimeArgs`, but neither `src/` nor `crates/` calls
-`spawn_caption_enrichment`, so no such task is ever created in the current
-build.
-
 ## Nested work inside a resolve
 
 Not workers, but they bound every resolve and appear in the failure paths

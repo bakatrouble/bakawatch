@@ -164,7 +164,7 @@ impl ServeArgs {
     pub fn summary(&self) -> String {
         format!(
             "port={} valkey={} public_domain={:?} ytdlp_bin={:?} ytdlp_max_concurrent={} \
-             ytdlp_timeout_ms={} egress_listen={} youtube_caption_enrich={} youtube_iframe_default={} \
+             ytdlp_timeout_ms={} egress_listen={} youtube_iframe_default={} \
              room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} temp_room_sweep_interval_secs={} \
              proxy_allow_private_hosts={:?} jellyfin_servers={} proxy={{http:{},https:{},no_proxy:{}}} \
              oidc_enabled={} local_auth_enabled={} allow_anonymous={} otel={{endpoint_set:{},service:{:?}}} log_filter={:?}",
@@ -175,7 +175,6 @@ impl ServeArgs {
             self.media.ytdlp_max_concurrent,
             self.media.ytdlp_timeout_ms,
             self.media.egress_listen,
-            self.realtime.youtube_caption_enrich,
             self.realtime.youtube_iframe_default,
             self.realtime.room_participants_limit,
             self.realtime.room_playlist_limit,

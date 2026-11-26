@@ -61,7 +61,6 @@ crates/media/src/
 │   ├── stream_plan.rs         direct vs relay
 │   ├── cors_probe.rs          CORS probe + verdict cache
 │   ├── direct_link.rs         generic-extractor fallback check
-│   ├── enrich.rs              background caption enrichment (N03)
 │   ├── check.rs               "is this URL playable" report
 │   ├── ladder.rs              selectable ladder + yt-dlp args
 │   ├── paired_hls.rs          split-AV HLS pairing
@@ -137,7 +136,6 @@ graph TD
   captions["resolve/captions"]
   order["resolve/track_order"]
   chapters["resolve/chapters"]
-  enrich["resolve/enrich"]
   check["resolve/check"]
   jf["resolve/jellyfin"]
   ph["proxy/handler"]
@@ -177,8 +175,6 @@ graph TD
   ress --> jf
   check --> ress
   check --> jf
-  enrich --> captions
-  enrich --> ladder
   paired --> audio
   audio --> order
   captions --> order
@@ -207,7 +203,7 @@ graph TD
 | File | Contents |
 | --- | --- |
 | [01-crate-root-model-config.md](01-crate-root-model-config.md) | `lib.rs` module inventory, `model.rs` wire types and helpers, `config.rs` (`MediaArgs`, Jellyfin settings) |
-| [02-resolve-pipeline.md](02-resolve-pipeline.md) | `resolve/mod.rs`, classification, stream plan, CORS probe, direct-link check, caption enrichment, playability check; resolve flowchart |
+| [02-resolve-pipeline.md](02-resolve-pipeline.md) | `resolve/mod.rs`, classification, stream plan, CORS probe, direct-link check, playability check; resolve flowchart |
 | [03-resolve-ladder-and-tracks.md](03-resolve-ladder-and-tracks.md) | Ladder selection, split-AV pairing, audio/caption track builders, ordering, chapters |
 | [04-resolve-jellyfin.md](04-resolve-jellyfin.md) | Jellyfin link shapes, item fetch, master URL, tracks, collections, language mapping |
 | [05-proxy-core.md](05-proxy-core.md) | Egress HTTP clients (`upstream.rs`), proxy handler, route, hooks, headers, upstream transport |
@@ -234,15 +230,13 @@ Related existing docs (read-only): [crate-dependencies](../../../crate-dependenc
 4. Local files: the provider browser holds the bytes; viewers read 256 KiB
    blocks through `local::serve`, which parks provider reads in
    `local::relay` and caches blocks in Valkey.
-5. Background work: caption enrichment, reclaim pass, heartbeat loops, HLS
+5. Background work: reclaim pass, heartbeat loops, HLS
    rewrite cache expiry (lazy), thumbnail generation single-flight.
 
 ## Workers seen
 
 Background tasks spawned by this crate (file → function):
 
-- `crates/media/src/resolve/enrich.rs` → `spawn_caption_enrichment`
-  (`tokio::spawn` of one enrichment extract per call).
 - `crates/media/src/ytdlp/heartbeat.rs` → `HeartbeatGuard::start`
   (interval task renewing a lock/lease key until dropped).
 - `crates/media/src/ytdlp/reclaim.rs` → `spawn_reclaim_task`

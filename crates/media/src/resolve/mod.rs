@@ -5,8 +5,8 @@
 //! extract (T16) → generic direct-link content check ([`direct_link`]) →
 //! ladder → paired HLS master → probe.
 //!
-//! Relay token minting is T20; native fast-path enrichment is N03
-//! ([`enrich`], `YOUTUBE_CAPTION_ENRICH`).
+//! Relay token minting is T20. YouTube caption tracks come from the yt-dlp
+//! extract (`captions::build_text_tracks`), which native providers always take.
 
 pub mod audio_lang;
 pub mod audio_tracks;
@@ -16,7 +16,6 @@ pub mod check;
 mod classify;
 pub mod cors_probe;
 pub mod direct_link;
-pub mod enrich;
 pub mod jellyfin;
 pub mod ladder;
 pub mod paired_hls;

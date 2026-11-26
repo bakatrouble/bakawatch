@@ -93,7 +93,6 @@ flag and outrank the environment. Defaults live in each crate's `Default`.
 | `--http-proxy` / `--https-proxy` / `--no-proxy` | `media.http_proxy` / `media.https_proxy` / `media.no_proxy` | upstream for the egress proxy. |
 | `--proxy-allow-private-hosts` | `media.proxy_allow_private_hosts` | comma-delimited list. |
 | `--temp-room-sweep-interval-secs` | `realtime.temp_room_sweep_interval_secs` | default 600, `60..=86400`. |
-| `--youtube-caption-enrich` | `realtime.youtube_caption_enrich` | boolean, `--flag` or `--flag=false`. |
 | `--youtube-iframe-default` | `realtime.youtube_iframe_default` | boolean. |
 | `--room-participants-limit` | `realtime.room_participants_limit` | default 100, `1..=100`. |
 | `--room-playlist-limit` | `realtime.room_playlist_limit` | default 50, `1..=200`. |

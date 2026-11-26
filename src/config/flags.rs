@@ -95,11 +95,6 @@ pub struct ServeFlags {
     #[arg(long)]
     pub temp_room_sweep_interval_secs: Option<u64>,
 
-    /// Enrich YouTube captions via yt-dlp
-    /// (`REALTIME__YOUTUBE_CAPTION_ENRICH`, default false).
-    #[arg(long, num_args = 0..=1, default_missing_value = "true")]
-    pub youtube_caption_enrich: Option<bool>,
-
     /// Play YouTube items through the official IFrame Player API by default
     /// (`REALTIME__YOUTUBE_IFRAME_DEFAULT`, default false).
     #[arg(long, num_args = 0..=1, default_missing_value = "true")]
@@ -272,11 +267,6 @@ impl ServeFlags {
             "--temp-room-sweep-interval-secs",
             "realtime.temp_room_sweep_interval_secs",
             self.temp_room_sweep_interval_secs.map(as_int),
-        )
-        .set_opt(
-            "--youtube-caption-enrich",
-            "realtime.youtube_caption_enrich",
-            self.youtube_caption_enrich,
         )
         .set_opt(
             "--youtube-iframe-default",

@@ -125,7 +125,6 @@ Defaults are shown as they apply when the key is absent from every layer.
 | TOML | Environment | Flag | Default | Notes |
 | --- | --- | --- | --- | --- |
 | `temp_room_sweep_interval_secs` | `REALTIME__TEMP_ROOM_SWEEP_INTERVAL_SECS` | `--temp-room-sweep-interval-secs` | `600` | 60..=86400 s. |
-| `youtube_caption_enrich` | `REALTIME__YOUTUBE_CAPTION_ENRICH` | `--youtube-caption-enrich` | `false` | Fetch YouTube captions through yt-dlp. |
 | `youtube_iframe_default` | `REALTIME__YOUTUBE_IFRAME_DEFAULT` | `--youtube-iframe-default` | `false` | Play YouTube items through the official IFrame Player API by default. |
 | `room_participants_limit` | `REALTIME__ROOM_PARTICIPANTS_LIMIT` | `--room-participants-limit` | `100` | 1..=100. |
 | `room_playlist_limit` | `REALTIME__ROOM_PLAYLIST_LIMIT` | `--room-playlist-limit` | `50` | 1..=200 items. |
