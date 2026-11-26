@@ -2,9 +2,10 @@
 //!
 //! * `rooms` gains the durable scalars as columns (creator, owner timestamp,
 //!   join-password record, admission and role settings, structural revision).
-//!   The SponsorBlock settings become one native JSON column (`jsonb` on
-//!   Postgres; a text-affinity JSON column on SQLite), holding the same
-//!   object the record carried.
+//!   The owner and join-password timestamps are `timestamp with time zone`
+//!   columns. The SponsorBlock settings become one native JSON column
+//!   (`jsonb` on Postgres; a text-affinity JSON column on SQLite), holding the
+//!   same object the record carried.
 //! * Roles, playlist items, chapters, and sponsor segments move to their own
 //!   tables, keyed by the room slug (and item id), with foreign keys that
 //!   cascade on delete and on slug rename.
@@ -32,6 +33,7 @@ use sea_orm_migration::prelude::*;
 use sea_query::{Expr, ForeignKeyAction, Query};
 use serde::Deserialize;
 use serde_json::Value as Json;
+use time::OffsetDateTime;
 
 pub(super) struct Migration;
 
@@ -177,9 +179,9 @@ async fn add_room_columns(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
             .default("user")
             .to_owned(),
         ColumnDef::new(Rooms::OwnerUpdatedAt)
-            .big_integer()
+            .timestamp_with_time_zone()
             .not_null()
-            .default(0)
+            .default("1970-01-01T00:00:00Z")
             .to_owned(),
         ColumnDef::new(Rooms::YoutubeIframe).boolean().to_owned(),
         ColumnDef::new(Rooms::SponsorBlock).json_binary().to_owned(),
@@ -189,7 +191,7 @@ async fn add_room_columns(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
             .default(false)
             .to_owned(),
         ColumnDef::new(Rooms::JoinPasswordUpdatedAt)
-            .big_integer()
+            .timestamp_with_time_zone()
             .to_owned(),
         ColumnDef::new(Rooms::JoinPasswordHash).string().to_owned(),
         ColumnDef::new(Rooms::JoinPasswordSalt).string().to_owned(),
@@ -608,7 +610,7 @@ async fn convert_row(manager: &SchemaManager<'_>, row: &QueryResult) -> Result<(
             (Rooms::OwnerKind, kind_text(record.owner_kind).into()),
             (
                 Rooms::OwnerUpdatedAt,
-                SqlValue::from(record.owner_updated_at).into(),
+                at_millis(record.owner_updated_at)?.into(),
             ),
             (
                 Rooms::CreatorId,
@@ -631,7 +633,7 @@ async fn convert_row(manager: &SchemaManager<'_>, row: &QueryResult) -> Result<(
             ),
             (
                 Rooms::JoinPasswordUpdatedAt,
-                SqlValue::from(record.room_security.join_password_updated_at).into(),
+                optional_at_millis(record.room_security.join_password_updated_at)?.into(),
             ),
             (
                 Rooms::JoinPasswordHash,
@@ -779,6 +781,20 @@ async fn insert_item(
         db.execute(&insert).await?;
     }
     Ok(())
+}
+
+/// A frozen unix-millis value as the date-time the column holds (UTC).
+fn at_millis(ms: i64) -> Result<SqlValue, DbErr> {
+    OffsetDateTime::from_unix_timestamp_nanos(i128::from(ms) * 1_000_000)
+        .map(|at| SqlValue::TimeDateTimeWithTimeZone(Some(at)))
+        .map_err(|err| DbErr::Migration(format!("timestamp {ms} ms: {err}")))
+}
+
+fn optional_at_millis(ms: Option<i64>) -> Result<SqlValue, DbErr> {
+    match ms {
+        Some(ms) => at_millis(ms),
+        None => Ok(SqlValue::TimeDateTimeWithTimeZone(None)),
+    }
 }
 
 fn kind_text(kind: OldKind) -> &'static str {

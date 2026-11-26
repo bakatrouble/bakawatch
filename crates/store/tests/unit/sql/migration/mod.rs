@@ -12,12 +12,14 @@ use fixtures::seed;
 use merged_read::check_merged_read;
 use rooms::{check_children, check_room_columns};
 use schema::check_schema_and_identities;
+use timestamps::{check_empty_index, check_timestamp_columns};
 
 mod fixtures;
 mod merged_read;
 mod queries;
 mod rooms;
 mod schema;
+mod timestamps;
 
 /// The pre-migration schema (two migrations) with its rows seeded, then the
 /// migrations run to the head on the same database.
@@ -40,6 +42,8 @@ async fn check_migrated(url: &str, backend: DbBackend) {
     check_room_columns(&db, backend).await;
     check_children(&db, backend).await;
     check_schema_and_identities(&db, backend).await;
+    check_timestamp_columns(&db, backend).await;
+    check_empty_index(&db, backend).await;
     check_merged_read(url).await;
 }
 

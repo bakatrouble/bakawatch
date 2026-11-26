@@ -8,6 +8,12 @@ use bakawatch_schema::room::{SponsorBlockSettings, SponsorMode};
 use bakawatch_store::sql::entities::room;
 use bakawatch_store::sql::entities::sponsor_block::SponsorBlockJson;
 use sea_orm::{DatabaseConnection, DbBackend, EntityTrait};
+use time::OffsetDateTime;
+
+/// The instant of unix millis `ms` (the value the migration reads and writes).
+pub(super) fn millis(ms: i128) -> OffsetDateTime {
+    OffsetDateTime::from_unix_timestamp_nanos(ms * 1_000_000).expect("in range")
+}
 
 #[allow(
     clippy::cognitive_complexity,
@@ -18,10 +24,14 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
     let text = |name: &str| room.try_get::<String>("", name).expect(name);
     let opt_text = |name: &str| room.try_get::<Option<String>>("", name).expect(name);
     let int = |name: &str| room.try_get::<i64>("", name).expect(name);
-    let opt_int = |name: &str| room.try_get::<Option<i64>>("", name).expect(name);
+    let at = |name: &str| room.try_get::<OffsetDateTime>("", name).expect(name);
+    let opt_at = |name: &str| {
+        room.try_get::<Option<OffsetDateTime>>("", name)
+            .expect(name)
+    };
     assert_eq!(text("owner_id"), "u-owner");
     assert_eq!(text("owner_kind"), "user");
-    assert_eq!(int("owner_updated_at"), 1_700_000_000_000);
+    assert_eq!(at("owner_updated_at"), millis(1_700_000_000_000));
     assert_eq!(text("creator_id"), "u-owner");
     assert_eq!(text("creator_kind"), "user");
     assert_eq!(
@@ -52,12 +62,15 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
     );
     assert_eq!(opt_text("display_name").as_deref(), Some("Lounge"));
     assert!(room.try_get::<bool>("", "permanent").expect("permanent"));
-    assert_eq!(opt_int("empty_since_ms"), None);
+    assert_eq!(opt_at("empty_since_ms"), None);
     assert!(
         room.try_get::<bool>("", "join_password_enabled")
             .expect("pw enabled")
     );
-    assert_eq!(opt_int("join_password_updated_at"), Some(1_700_000_100_000));
+    assert_eq!(
+        opt_at("join_password_updated_at"),
+        Some(millis(1_700_000_100_000))
+    );
     assert_eq!(
         opt_text("join_password_hash").as_deref(),
         Some("$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA")
@@ -67,8 +80,8 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
     assert_eq!(text("default_join_role"), "moderator");
     assert_eq!(int("structural_revision"), 7);
     assert_eq!(int("revision"), 9, "the durable fence is kept, not reset");
-    assert_eq!(int("created_at"), 1_700_000_000_000);
-    assert_eq!(int("updated_at"), 1_700_000_200_000);
+    assert_eq!(at("created_at"), millis(1_700_000_000_000));
+    assert_eq!(at("updated_at"), millis(1_700_000_200_000));
 
     let bare = query_one(db, backend, "SELECT * FROM rooms WHERE slug = 'bare'").await;
     assert_eq!(
@@ -76,9 +89,9 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
         "anonymous"
     );
     assert_eq!(
-        bare.try_get::<Option<i64>>("", "empty_since_ms")
+        bare.try_get::<Option<OffsetDateTime>>("", "empty_since_ms")
             .expect("empty"),
-        Some(1_700_000_400_000)
+        Some(millis(1_700_000_400_000))
     );
     assert_eq!(
         bare.try_get::<Option<bool>>("", "youtube_iframe")

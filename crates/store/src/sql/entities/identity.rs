@@ -8,8 +8,6 @@
 
 use sea_orm::entity::prelude::*;
 
-use super::timestamps::UnixSeconds;
-
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "identities")]
 pub struct Model {
@@ -18,7 +16,8 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub subject: String,
     pub uid: String,
-    pub created_at: UnixSeconds,
+    /// Link time (`timestamp with time zone`).
+    pub created_at: TimeDateTimeWithTimeZone,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

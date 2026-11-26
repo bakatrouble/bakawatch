@@ -8,8 +8,7 @@
 use sea_orm::entity::prelude::*;
 
 use bakawatch_schema::room::SiteRole;
-
-use super::timestamps::UnixSeconds;
+use sea_orm::prelude::TimeDateTimeWithTimeZone;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "accounts")]
@@ -23,7 +22,8 @@ pub struct Model {
     /// `user` or `admin`.
     pub site_role: SiteRole,
     pub disabled: bool,
-    pub created_at: UnixSeconds,
+    /// Account creation (`timestamp with time zone`).
+    pub created_at: TimeDateTimeWithTimeZone,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

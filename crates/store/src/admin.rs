@@ -37,7 +37,7 @@ impl SqlStore {
                 password_hash: row.password_hash,
                 site_role: row.site_role,
                 disabled: row.disabled,
-                created_at: row.created_at.0,
+                created_at: crate::sql::instants::to_secs(row.created_at).to_string(),
             })
             .collect())
     }

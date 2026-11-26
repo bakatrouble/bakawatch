@@ -10,7 +10,7 @@ use sea_orm::entity::prelude::*;
 use sea_orm::{Condition, Set};
 
 use super::entities::room;
-use super::entities::timestamps::UnixMillis;
+use super::instants;
 use super::room_load::{DurableRow, load_room, load_rooms};
 use super::room_write::{delete_room, insert_room, update_room};
 use super::txn::begin_write;
@@ -170,7 +170,7 @@ impl SqlStore {
             .set(room::ActiveModel {
                 slug: Set(new_slug.clone()),
                 permanent: Set(true),
-                updated_at: Set(UnixMillis(now_ms)),
+                updated_at: Set(instants::from_millis(now_ms)?),
                 revision: Set(old.revision.saturating_add(1)),
                 ..Default::default()
             })
@@ -216,14 +216,26 @@ impl SqlStore {
         &self,
         empty_older_than_ms: i64,
     ) -> Result<Vec<RoomState>, SqlStoreError> {
-        let rows = self
-            .load_durable(
-                Condition::all()
-                    .add(room::Column::EmptySinceMs.is_not_null())
-                    .add(room::Column::EmptySinceMs.lte(empty_older_than_ms)),
-            )
-            .await?;
-        self.merge_rows(rows).await
+        // SQL prefilter, widened by one second: SQLite stores the date-time as
+        // RFC 3339 text, which orders values only down to the second when they
+        // carry fractions. A bound one second past the cutoff lies in a later
+        // second than any due value, so the text order cannot drop one. The
+        // exact millisecond test below decides.
+        let mut condition = Condition::all().add(room::Column::EmptySinceMs.is_not_null());
+        if let Ok(bound) = instants::from_millis(empty_older_than_ms.saturating_add(1_000)) {
+            condition = condition.add(room::Column::EmptySinceMs.lte(bound));
+        }
+        let due: Vec<DurableRow> = self
+            .load_durable(condition)
+            .await?
+            .into_iter()
+            .filter(|row| {
+                row.record
+                    .empty_since_ms
+                    .is_some_and(|since| since <= empty_older_than_ms)
+            })
+            .collect();
+        self.merge_rows(due).await
     }
 
     pub(crate) async fn live_room_state(

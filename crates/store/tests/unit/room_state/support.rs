@@ -25,6 +25,17 @@ pub(super) fn room_with(slug: &str, items: &[&str]) -> RoomState {
     state
 }
 
+/// The `updated_at` of the durable row in unix millis (the entity's instant).
+async fn updated_millis(sql: &SqlStore, slug: &str) -> i64 {
+    use sea_orm::EntityTrait;
+    let row = bakawatch_store::sql::entities::room::Entity::find_by_id(slug.to_owned())
+        .one(sql.db())
+        .await
+        .expect("updated read")
+        .expect("row");
+    i64::try_from(row.updated_at.unix_timestamp_nanos() / 1_000_000).expect("millis")
+}
+
 /// The durable row's fence and structural counters, read straight from SQL.
 pub(super) async fn durable_counters(sql: &SqlStore, slug: &str) -> (i64, i64, i64) {
     let row = sql
@@ -41,7 +52,7 @@ pub(super) async fn durable_counters(sql: &SqlStore, slug: &str) -> (i64, i64, i
     (
         row.try_get("", "revision").expect("revision"),
         row.try_get("", "structural_revision").expect("structural"),
-        row.try_get("", "updated_at").expect("updated"),
+        updated_millis(sql, slug).await,
     )
 }
 

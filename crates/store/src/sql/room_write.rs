@@ -58,7 +58,7 @@ pub(crate) async fn insert_room<C: ConnectionTrait>(
     txn: &C,
     record: &DurableRoom,
 ) -> Result<bool, SqlStoreError> {
-    let row = room_model(record, 0);
+    let row = room_model(record, 0)?;
     match room::Entity::insert(room::ActiveModel::from(row))
         .exec(txn)
         .await
@@ -81,8 +81,8 @@ pub(crate) async fn update_room<C: ConnectionTrait>(
     loaded: &DurableRow,
     next: &DurableRoom,
 ) -> Result<bool, SqlStoreError> {
-    let old = room_model(&loaded.record, loaded.revision);
-    let new = room_model(next, loaded.revision.saturating_add(1));
+    let old = room_model(&loaded.record, loaded.revision)?;
+    let new = room_model(next, loaded.revision.saturating_add(1))?;
     let mut am = settings_changes(&old, &new);
     security_changes(&old, &new, &mut am);
     let result = room::Entity::update_many()

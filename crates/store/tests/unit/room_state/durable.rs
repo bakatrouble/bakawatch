@@ -24,9 +24,9 @@ pub(super) async fn empty_since_is_durable(valkey: &LiveValkey, url: Option<&str
         .expect("row");
     assert_eq!(
         column
-            .try_get::<Option<i64>>("", "empty_since_ms")
+            .try_get::<Option<time::OffsetDateTime>>("", "empty_since_ms")
             .expect("col"),
-        Some(42)
+        Some(time::OffsetDateTime::from_unix_timestamp_nanos(42_000_000).expect("in range"))
     );
     let candidates = store.rooms.sweep_candidates(100).await.expect("sweep");
     assert!(candidates.iter().any(|room| room.room_id == slug));
@@ -130,4 +130,71 @@ pub(super) async fn durable_update_then_removal(valkey: &LiveValkey, url: Option
         CasOutcome::Applied(saved) => assert_eq!(saved.playlist.len(), 1),
         other => panic!("removal refused: {other:?}"),
     }
+}
+
+/// Millisecond values round-trip through the date-time columns: the record
+/// reads back with the same millis, and the entity reads the same instant.
+pub(super) async fn millis_round_trip(valkey: &LiveValkey, url: Option<&str>) {
+    use bakawatch_store::sql::entities::room;
+    use sea_orm::EntityTrait;
+    let (store, sql) = fixture(valkey, url).await;
+    let slug = "millis-round-trip";
+    let mut state = room_with(slug, &[]);
+    state.created_at = 1_700_000_000_123;
+    state.empty_since_ms = Some(1_700_000_000_007);
+    store.live.put_state(&state).await.expect("seed");
+    let back = store
+        .rooms
+        .find_room(slug)
+        .await
+        .expect("read")
+        .expect("room");
+    assert_eq!(back.created_at, 1_700_000_000_123, "created_at in millis");
+    assert_eq!(
+        back.empty_since_ms,
+        Some(1_700_000_000_007),
+        "empty mark in millis"
+    );
+    let row = room::Entity::find_by_id(slug.to_owned())
+        .one(sql.db())
+        .await
+        .expect("entity read")
+        .expect("row");
+    assert_eq!(
+        row.created_at.unix_timestamp_nanos(),
+        1_700_000_000_123_000_000,
+        "the column holds the same instant"
+    );
+    assert_eq!(
+        row.empty_since_ms
+            .map(time::OffsetDateTime::unix_timestamp_nanos),
+        Some(1_700_000_000_007_000_000)
+    );
+}
+
+/// The sweep's cutoff is inclusive and exact to the millisecond, including
+/// values whose fraction makes the stored text order differ from the instant
+/// order (a whole second against a fractional one).
+pub(super) async fn sweep_is_exact_at_subsecond_boundaries(valkey: &LiveValkey, url: Option<&str>) {
+    let (store, _sql) = fixture(valkey, url).await;
+    for (slug, since) in [
+        ("sweep-whole", 10_000),
+        ("sweep-edge", 10_200),
+        ("sweep-later", 10_500),
+    ] {
+        let mut state = room_with(slug, &[]);
+        state.empty_since_ms = Some(since);
+        store.live.put_state(&state).await.expect("seed");
+    }
+    let mut due: Vec<String> = store
+        .rooms
+        .sweep_candidates(10_200)
+        .await
+        .expect("sweep")
+        .into_iter()
+        .map(|room| room.room_id)
+        .filter(|id| id.starts_with("sweep-"))
+        .collect();
+    due.sort();
+    assert_eq!(due, ["sweep-edge", "sweep-whole"]);
 }

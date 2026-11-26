@@ -10,8 +10,8 @@ use sea_orm::entity::prelude::*;
 use sea_orm::{IntoActiveModel, TransactionTrait};
 use sea_orm::{QueryOrder, Set};
 
-use super::entities::timestamps::UnixSeconds;
 use super::entities::{account, identity};
+use super::instants;
 use super::{SqlStore, SqlStoreError, is_unique_violation};
 use crate::repos::accounts::{
     ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, find_account_by_name,
@@ -29,7 +29,7 @@ fn row_to_account(row: account::Model) -> StoredAccount {
         password_hash: row.password_hash,
         site_role: row.site_role,
         disabled: row.disabled,
-        created_at: row.created_at.0,
+        created_at: instants::to_secs(row.created_at).to_string(),
     }
 }
 
@@ -65,7 +65,7 @@ impl SqlStore {
             password_hash: Set(new.password_hash.to_owned()),
             site_role: Set(SiteRole::User),
             disabled: Set(false),
-            created_at: Set(UnixSeconds(new.created_at.to_owned())),
+            created_at: Set(instants::from_secs_text(new.created_at)?),
         };
         match account::Entity::insert(row).exec(&self.db).await {
             Ok(_) => Ok(ClaimOutcome::Created),
@@ -142,13 +142,13 @@ impl SqlStore {
             password_hash: Set(String::new()),
             site_role: Set(SiteRole::User),
             disabled: Set(false),
-            created_at: Set(UnixSeconds(new.created_at.to_owned())),
+            created_at: Set(instants::from_secs_text(new.created_at)?),
         };
         let identity_row = identity::ActiveModel {
             provider: Set(provider.to_owned()),
             subject: Set(subject.to_owned()),
             uid: Set(new.uid.to_owned()),
-            created_at: Set(UnixSeconds(new.created_at.to_owned())),
+            created_at: Set(instants::from_secs_text(new.created_at)?),
         };
         let outcome = self
             .db
@@ -196,7 +196,7 @@ impl SqlStore {
             .into_iter()
             .map(|row| IdentityLink {
                 provider: row.provider,
-                linked_at: row.created_at.0,
+                linked_at: instants::to_secs(row.created_at).to_string(),
             })
             .collect())
     }

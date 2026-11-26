@@ -14,7 +14,6 @@ use sea_orm::entity::prelude::*;
 use bakawatch_schema::room::{OwnerKind, Role};
 
 use super::sponsor_block::SponsorBlockJson;
-use super::timestamps::UnixMillis;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "rooms")]
@@ -25,7 +24,7 @@ pub struct Model {
     /// `user` or `anonymous`.
     pub owner_kind: OwnerKind,
     /// Unix millis of the last ownership change.
-    pub owner_updated_at: UnixMillis,
+    pub owner_updated_at: TimeDateTimeWithTimeZone,
     pub creator_id: String,
     /// `user` or `anonymous`.
     pub creator_kind: OwnerKind,
@@ -36,10 +35,10 @@ pub struct Model {
     pub display_name: Option<String>,
     pub permanent: bool,
     /// Unix millis when the room last became empty; `NULL` while occupied.
-    pub empty_since_ms: Option<UnixMillis>,
+    pub empty_since_ms: Option<TimeDateTimeWithTimeZone>,
     pub join_password_enabled: bool,
     /// Unix millis of the last join-password change.
-    pub join_password_updated_at: Option<UnixMillis>,
+    pub join_password_updated_at: Option<TimeDateTimeWithTimeZone>,
     /// PHC-format argon2id hash of the join password.
     pub join_password_hash: Option<String>,
     pub join_password_salt: Option<String>,
@@ -50,9 +49,9 @@ pub struct Model {
     /// Durable CAS fence, bumped on every durable write.
     pub revision: i64,
     /// Unix millis of room creation.
-    pub created_at: UnixMillis,
+    pub created_at: TimeDateTimeWithTimeZone,
     /// Unix millis of the last durable write.
-    pub updated_at: UnixMillis,
+    pub updated_at: TimeDateTimeWithTimeZone,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

@@ -12,6 +12,7 @@ bakawatch-schema = { workspace = true, features = ["sea-orm"] }
 base64.workspace = true
 rand.workspace = true
 serde.workspace = true
+time.workspace = true
 redis.workspace = true
 sea-orm.workspace = true
 sea-orm-migration.workspace = true
