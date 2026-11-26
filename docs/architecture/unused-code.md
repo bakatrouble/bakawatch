@@ -422,8 +422,6 @@ Additional component-level dead declarations:
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `SkinSettingsMenu` prop `compact` | prop | `web/src/components/player/skin/SkinSettingsMenu.vue:21` | a | declared with a default and explicitly discarded by `void props.compact` at line 198; no template reads it | remove prop and the void statement |
-| `SkinSettingsMenu` prop `tiny` | prop | `web/src/components/player/skin/SkinSettingsMenu.vue:23` | a | same; `void props.tiny` at line 199 | remove prop and the void statement |
 | `airplaySupported` | computed state | `web/src/components/player/skin/SkinTopControls.vue:25` | a | set on mount at lines 87-91 and never read; no AirPlay button is rendered | remove the probe |
 | `airplay-enter` / `airplay-exit` icons | constant entries | `web/src/components/player/skin/SkinIcon.ts:32` | a | registered in the icon map but no component renders either key | remove entries (and the AirPlay import) |
 | `initialMediaUrl` join field | type field | `web/src/realtime/ws.ts:35` | a | sendJoin forwards it at line 316, but no `connect({...})` call sets it; the server also never reads it (findings #29) | remove from RoomJoinInput/sendJoin, or use it on the embed/player routes |
@@ -469,7 +467,6 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 | P2P local media | `local-media:webrtc:signal` forwarding, its rate bucket and schema (`SignalType::Ice`/`Hangup`) | No `RTCPeerConnection` in web; local shares always go through the WS relay. |
 | yt-dlp single-flight lock and negative cache | `with_extract_lock`, `HeartbeatGuard`, `fetch_with_neg_cache`, `media:ytdlp:neg:*`, `ResolveLease::begin`/`finish` | Production resolves use only the per-item lease in `first_play`. The same URL can be extracted concurrently by several rooms or items, and a failing URL is re-extracted on every retry. The lease heartbeat is SYNC-287. |
 | AirPlay button | `airplaySupported` probe, `airplay-enter`/`airplay-exit` icons (`SkinTopControls.vue`, `SkinIcon.ts`) | No button is rendered. |
-| Narrow settings menu | `SkinControlBar.vue:128` passes `tiny`; `SkinSettingsMenu` declares `compact`/`tiny` | The menu discards both (`void props.tiny`), so it has no narrow layout. |
 | Join with an initial media URL | `initialMediaUrl` in `RoomJoinInput`, forwarded by `sendJoin` | No caller sets it and the server ignores it. |
 
 ### Checked and not unwired
