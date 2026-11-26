@@ -1,7 +1,11 @@
-// Shared login form: local login + OIDC button. Used by the /login page // and inside AuthModal. On
-// success the parent decides what happens next // (page navigates, modal closes); the session
-refresh // lives here. // // Nuxt UI: this form uses Nuxt UI components (UInput, // UButton, UAlert)
-imported // explicitly from @nuxt/ui.
+<!--
+  Shared login form: local login + OIDC button. Used inside AuthModal. On
+  success the parent decides what happens next (page navigates, modal closes);
+  the session refresh lives here.
+
+  Nuxt UI: this form uses Nuxt UI components (UInput, UButton, UAlert)
+  imported explicitly from @nuxt/ui.
+-->
 <script setup lang="ts">
     import UAlert from '@nuxt/ui/components/Alert.vue';
     import UButton from '@nuxt/ui/components/Button.vue';

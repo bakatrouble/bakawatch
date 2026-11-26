@@ -355,10 +355,6 @@ hlsjs-video::cue {
     @apply rounded-2xl border border-border bg-card p-6 shadow-lg;
 }
 
-@utility page-hero {
-    @apply flex flex-col items-center pt-16 text-center sm:pt-24;
-}
-
 @utility form-note {
     @apply mt-4 text-center text-sm text-muted-foreground;
 }

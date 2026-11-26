@@ -4,6 +4,7 @@ import {
     authDialog,
     loginViaUi,
     openAccountDialog,
+    openRegisterModal,
     registerViaApi,
     registerViaUi,
     uniqueTag,
@@ -22,7 +23,7 @@ test('registering leaves the new account logged in', async ({ page }) => {
 
 test('a password below the server minimum is rejected in the form', async ({ page }) => {
     // The form takes its minimum from GET /api/auth/policy (12 here).
-    await page.goto('/register');
+    await openRegisterModal(page);
     const dialog = authDialog(page);
     await dialog.getByRole('textbox', { name: /^Username/ }).fill(uniqueTag('shortpw'));
     await dialog.getByRole('textbox', { name: /^Password \(min/ }).fill('too-short');
@@ -33,14 +34,15 @@ test('a password below the server minimum is rejected in the form', async ({ pag
 
 test('a duplicate username shows an error', async ({ page }) => {
     const username = uniqueTag('twin');
-    await page.goto('/register');
-    const first = authDialog(page);
-    await first.getByRole('textbox', { name: /^Username/ }).fill(username);
-    await first.getByRole('textbox', { name: /^Password \(min/ }).fill(PASSWORD);
-    await first.getByRole('button', { name: 'Register', exact: true }).click();
-    await expect(first).toBeHidden({ timeout: TIMEOUTS.ui });
+    await registerViaUi(page, username, PASSWORD);
 
-    await page.goto('/register');
+    // The first registration leaves its account logged in; log out to register again.
+    await page.goto('/');
+    const account = await openAccountDialog(page);
+    await account.getByRole('button', { name: 'Log out' }).click();
+    await expect(page.getByRole('dialog', { name: 'Account' })).toBeHidden();
+
+    await openRegisterModal(page);
     const second = authDialog(page);
     await second.getByRole('textbox', { name: /^Username/ }).fill(username);
     await second.getByRole('textbox', { name: /^Password \(min/ }).fill(PASSWORD);
@@ -51,7 +53,9 @@ test('a duplicate username shows an error', async ({ page }) => {
     });
 });
 
-test('a wrong password is refused and a correct one honours the redirect', async ({ page }) => {
+test('a wrong password is refused and a correct one returns to the guarded page', async ({
+    page,
+}) => {
     const user = await registerViaApi(page.context());
     // registerViaApi leaves this context logged in, so log out first.
     await page.goto('/');
@@ -59,15 +63,21 @@ test('a wrong password is refused and a correct one honours the redirect', async
     await account.getByRole('button', { name: 'Log out' }).click();
     await expect(page.getByRole('dialog', { name: 'Account' })).toBeHidden();
 
-    await page.goto('/login');
+    await page
+        .getByRole('navigation', { name: 'account' })
+        .getByRole('button', { name: 'Log in', exact: true })
+        .click();
     const dialog = authDialog(page);
     await dialog.getByRole('textbox', { name: 'Username' }).fill(user.username);
     await dialog.getByRole('textbox', { name: 'Password' }).fill('definitely-wrong');
     await dialog.getByRole('button', { name: 'Log in', exact: true }).click();
     await expect(dialog.getByRole('alert')).toContainText('Wrong username or password.');
 
-    await loginViaUi(page, user.username, user.password, { redirect: '/privacy' });
-    await expect(page).toHaveURL(/\/privacy$/);
+    // A guarded visit remembers /account; the login then opens the account dialog.
+    await loginViaUi(page, user.username, user.password, { guardedPath: '/account' });
+    await expect(page.getByRole('dialog', { name: 'Account' })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
 });
 
 test('the session survives a reload and logout returns to the logged-out state', async ({
@@ -99,19 +109,22 @@ test('the session survives a reload and logout returns to the logged-out state',
     });
 });
 
-test('guarded routes send logged-out visitors to the login page', async ({ page }) => {
-    await page.goto('/account');
-    await expect(page).toHaveURL(/\/login\?redirect=(%2F|\/)account/);
-
-    await page.goto('/admin');
-    await expect(page).toHaveURL(/\/login\?redirect=(%2F|\/)admin/);
+test('guarded routes send logged-out visitors home with the login modal open', async ({ page }) => {
+    for (const path of ['/account', '/admin']) {
+        await page.goto(path);
+        await expect(page).toHaveURL(/\/$/);
+        await expect(page.getByRole('dialog', { name: 'Log in' })).toBeVisible({
+            timeout: TIMEOUTS.ui,
+        });
+    }
 });
 
 test('a non-admin is refused the admin page', async ({ page }) => {
     await registerViaApi(page.context());
     await page.goto('/admin');
 
-    // The router guard bounces non-admins to the login route.
-    await expect(page).toHaveURL(/\/login\?redirect=(%2F|\/)admin/);
+    // The router guard sends a logged-in non-admin home, without the login modal.
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole('dialog', { name: 'Log in' })).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'Admin' })).toHaveCount(0);
 });

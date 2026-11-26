@@ -46,18 +46,6 @@
             <footer v-if="!isBare" class="border-t border-border">
                 <div class="app-footer-inner">
                     <p>&copy; 2026 bakawatch</p>
-                    <nav class="row-3" aria-label="legal">
-                        <router-link to="/imprint" class="hover:text-foreground"
-                            >Imprint</router-link
-                        >
-                        <router-link to="/privacy" class="hover:text-foreground"
-                            >Privacy</router-link
-                        >
-                        <router-link to="/terms" class="hover:text-foreground">Terms</router-link>
-                        <router-link to="/docs/scalar/rest" class="hover:text-foreground"
-                            >API docs</router-link
-                        >
-                    </nav>
                 </div>
             </footer>
             <auth-modal />

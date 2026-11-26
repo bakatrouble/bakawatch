@@ -37,18 +37,7 @@ test('the room header auth modal switches modes and returns to the room', async 
     await expect(page).toHaveURL(new RegExp(`/room/${roomId}$`));
 });
 
-test('the static pages render and /docs redirects to the scalar REST browser', async ({ page }) => {
-    for (const [path, heading] of [
-        ['/privacy', /Privacy/i],
-        ['/terms', /Terms/i],
-        ['/imprint', /Imprint/i],
-    ] as const) {
-        await page.goto(path);
-        await expect(page.getByRole('heading', { name: heading }).first()).toBeVisible({
-            timeout: TIMEOUTS.ui,
-        });
-    }
-
+test('/docs redirects to the scalar REST browser', async ({ page }) => {
     await page.goto('/docs');
     await expect(page).toHaveURL(/\/docs\/scalar\/rest$/);
 });

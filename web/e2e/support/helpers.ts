@@ -218,14 +218,26 @@ export async function setFixtureStatus(path: string, status: 200 | 404): Promise
     }
 }
 
-/** The auth modal, which the /login and /register routes open on mount. */
+/**
+ * The auth modal, titled "Log in" or "Register". The header buttons and the
+ * auth guard open it. The account dialog is a separate dialog.
+ */
 export function authDialog(page: Page) {
-    return page.getByRole('dialog');
+    return page.getByRole('dialog', { name: /^(Log in|Register)$/ });
 }
 
-/** Register through the auth modal that /register opens. */
+/** Open the register form from the header on the landing page. */
+export async function openRegisterModal(page: Page): Promise<void> {
+    await page.goto('/');
+    await page
+        .getByRole('navigation', { name: 'account' })
+        .getByRole('button', { name: 'Register', exact: true })
+        .click();
+}
+
+/** Register through the auth modal opened from the header. */
 export async function registerViaUi(page: Page, username: string, password: string): Promise<void> {
-    await page.goto('/register');
+    await openRegisterModal(page);
     const dialog = authDialog(page);
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
     await dialog.getByRole('textbox', { name: /^Username/ }).fill(username);
@@ -234,15 +246,26 @@ export async function registerViaUi(page: Page, username: string, password: stri
     await expect(dialog).toBeHidden({ timeout: TIMEOUTS.ui });
 }
 
-/** Log in through the auth modal that /login opens. */
+/**
+ * Log in through the auth modal. Without `guardedPath` the header button
+ * opens it. With one, a logged-out visit to that guarded route opens it, and
+ * a successful login returns the visitor to that route.
+ */
 export async function loginViaUi(
     page: Page,
     username: string,
     password: string,
-    options: { redirect?: string } = {},
+    options: { guardedPath?: string } = {},
 ): Promise<void> {
-    const query = options.redirect ? `?redirect=${encodeURIComponent(options.redirect)}` : '';
-    await page.goto(`/login${query}`);
+    if (options.guardedPath) {
+        await page.goto(options.guardedPath);
+    } else {
+        await page.goto('/');
+        await page
+            .getByRole('navigation', { name: 'account' })
+            .getByRole('button', { name: 'Log in', exact: true })
+            .click();
+    }
     const dialog = authDialog(page);
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
     await dialog.getByRole('textbox', { name: 'Username' }).fill(username);

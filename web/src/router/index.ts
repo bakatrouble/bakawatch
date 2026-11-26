@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import { useSession } from '../composables/useSession';
 import { useAccountDialogStore } from '../stores/account-dialog';
+import { useAuthModalStore } from '../stores/auth-modal';
 import { logRouteNavigation } from '../telemetry/events';
 import { authorizeRoute } from './auth-guard';
 
@@ -14,8 +15,6 @@ export const routes: RouteRecordRaw[] = [
         name: 'control',
         component: () => import('../pages/Control.vue'),
     },
-    { path: '/login', name: 'login', component: () => import('../pages/Login.vue') },
-    { path: '/register', name: 'register', component: () => import('../pages/Register.vue') },
     {
         path: '/account',
         name: 'account',
@@ -29,12 +28,7 @@ export const routes: RouteRecordRaw[] = [
         beforeEnter: (to, from) => {
             useAccountDialogStore().show();
             const back = from.fullPath;
-            if (
-                from.name === undefined ||
-                back === to.path ||
-                back.startsWith('/login') ||
-                back.startsWith('/register')
-            ) {
+            if (from.name === undefined || back === to.path) {
                 return { path: '/' };
             }
             return { path: back };
@@ -46,7 +40,6 @@ export const routes: RouteRecordRaw[] = [
         component: () => import('../pages/Admin.vue'),
         meta: { requiresAuth: true, requiresAdmin: true },
     },
-    { path: '/privacy', name: 'privacy', component: () => import('../pages/Privacy.vue') },
     { path: '/docs', redirect: '/docs/scalar/rest' },
     { path: '/docs/scalar', redirect: '/docs/scalar/rest' },
     {
@@ -76,8 +69,6 @@ export const routes: RouteRecordRaw[] = [
     { path: '/docs2', redirect: '/docs/redoc/rest' },
     { path: '/docs2/rest', redirect: '/docs/redoc/rest' },
     { path: '/docs2/ws', redirect: '/docs/redoc/ws' },
-    { path: '/terms', name: 'terms', component: () => import('../pages/Terms.vue') },
-    { path: '/imprint', name: 'imprint', component: () => import('../pages/Imprint.vue') },
 ];
 
 export const router = createRouter({
@@ -87,7 +78,9 @@ export const router = createRouter({
 
 router.beforeEach((to) => {
     navigationStartedAt = Date.now();
-    return authorizeRoute(to, useSession());
+    return authorizeRoute(to, useSession(), (target) => {
+        useAuthModalStore().openLogin(target);
+    });
 });
 
 // Route name plus duration and the raw room slug; the path is never logged

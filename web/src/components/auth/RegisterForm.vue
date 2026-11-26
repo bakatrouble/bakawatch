@@ -1,6 +1,8 @@
-// Shared registration form: local registration + OIDC button. Used by the // /register page and
-inside AuthModal. On success the parent decides what // happens next (page navigates, modal closes);
-the session refresh lives here.
+<!--
+  Shared registration form: local registration + OIDC button. Used inside
+  AuthModal. On success the parent decides what happens next (modal closes);
+  the session refresh lives here.
+-->
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import UInput from '@nuxt/ui/components/Input.vue';

@@ -21,49 +21,68 @@ const admin = session({ status: 'logged-in', userId: 'a1', role: 'admin' });
 describe('authorizeRoute', () => {
     it('lets public routes through without loading the session', async () => {
         const fetchMe = vi.fn(async () => loggedIn);
-        const result = await authorizeRoute(route('/room/x'), {
-            session: ref(session({})),
-            fetchMe,
-        });
+        const openLogin = vi.fn();
+        const result = await authorizeRoute(
+            route('/room/x'),
+            { session: ref(session({})), fetchMe },
+            openLogin,
+        );
         expect(result).toBe(true);
         expect(fetchMe).not.toHaveBeenCalled();
+        expect(openLogin).not.toHaveBeenCalled();
     });
 
-    it('redirects to login, not rejects, when the session load fails', async () => {
-        const result = await authorizeRoute(route('/account', { requiresAuth: true }), {
-            session: ref(session({})),
-            fetchMe: async () => {
-                throw new Error('HTTP 500');
+    it('goes home and opens login for the page asked for, when the session load fails', async () => {
+        const openLogin = vi.fn();
+        const result = await authorizeRoute(
+            route('/account', { requiresAuth: true }),
+            {
+                session: ref(session({})),
+                fetchMe: async () => {
+                    throw new Error('HTTP 500');
+                },
             },
-        });
-        expect(result).toEqual({ path: '/login', query: { redirect: '/account' } });
+            openLogin,
+        );
+        expect(result).toEqual({ path: '/' });
+        expect(openLogin).toHaveBeenCalledWith('/account');
     });
 
     it('lets a logged-in session through', async () => {
         const current = ref(session({}));
-        const result = await authorizeRoute(route('/account', { requiresAuth: true }), {
-            session: current,
-            // The real fetchMe stores the answer in the session ref.
-            fetchMe: async () => {
-                current.value = loggedIn;
-                return loggedIn;
+        const openLogin = vi.fn();
+        const result = await authorizeRoute(
+            route('/account', { requiresAuth: true }),
+            {
+                session: current,
+                // The real fetchMe stores the answer in the session ref.
+                fetchMe: async () => {
+                    current.value = loggedIn;
+                    return loggedIn;
+                },
             },
-        });
+            openLogin,
+        );
         expect(result).toBe(true);
+        expect(openLogin).not.toHaveBeenCalled();
     });
 
-    it('redirects a non-admin away from admin routes', async () => {
+    it('sends a logged-in non-admin home without opening login', async () => {
+        const openLogin = vi.fn();
         const result = await authorizeRoute(
             route('/admin', { requiresAuth: true, requiresAdmin: true }),
             { session: ref(loggedIn), fetchMe: async () => loggedIn },
+            openLogin,
         );
-        expect(result).toEqual({ path: '/login', query: { redirect: '/admin' } });
+        expect(result).toEqual({ path: '/' });
+        expect(openLogin).not.toHaveBeenCalled();
     });
 
     it('lets an admin into admin routes', async () => {
         const result = await authorizeRoute(
             route('/admin', { requiresAuth: true, requiresAdmin: true }),
             { session: ref(admin), fetchMe: async () => admin },
+            vi.fn(),
         );
         expect(result).toBe(true);
     });

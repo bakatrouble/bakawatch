@@ -1,6 +1,7 @@
-// Guard for routes that need a session. A failed GET /api/me sends the visitor
-// to the login page, the same as a logged-out session, so navigation never
-// rejects.
+// Guard for routes that need a session. A visitor without a session is sent to
+// '/' and the login modal opens there, remembering the page asked for so a
+// successful login goes to it. A failed GET /api/me counts as logged out, so
+// navigation never rejects.
 import type { Ref } from 'vue';
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router';
 import type { Session } from '../composables/useSession';
@@ -13,23 +14,24 @@ export interface SessionSource {
 export async function authorizeRoute(
     to: RouteLocationNormalizedLoaded,
     source: SessionSource,
+    openLogin: (target: string) => void,
 ): Promise<true | RouteLocationRaw> {
     if (!to.meta.requiresAuth) {
         return true;
     }
-    const login: RouteLocationRaw = { path: '/login', query: { redirect: to.fullPath } };
     if (source.session.value.status !== 'logged-in') {
         try {
             await source.fetchMe();
         } catch {
-            return login;
+            // Treated as logged out below.
         }
     }
     if (source.session.value.status !== 'logged-in') {
-        return login;
+        openLogin(to.fullPath);
+        return { path: '/' };
     }
     if (to.meta.requiresAdmin && source.session.value.role !== 'admin') {
-        return login;
+        return { path: '/' };
     }
     return true;
 }

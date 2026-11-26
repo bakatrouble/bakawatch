@@ -1,6 +1,6 @@
 // A failed GET /api/me must not leave a page blank or on its loading text:
 // room, player, embed and control show a retry state, and a login-only route
-// redirects to login instead of rejecting the navigation.
+// opens the login modal over home instead of rejecting the navigation.
 import { expect, type Page, test } from '@playwright/test';
 import { TIMEOUTS } from './support/config';
 import { createRandomRoom } from './support/helpers';
@@ -40,9 +40,14 @@ test('a failed session load shows a retry on the room, player, embed and control
     await expect(page.getByRole('alert')).toHaveCount(0, { timeout: TIMEOUTS.ui });
 });
 
-test('a failed session load on a login-only route redirects to login', async ({ page }) => {
+test('a failed session load on a login-only route opens the login modal over home', async ({
+    page,
+}) => {
     await failSessionWhile(page, () => true);
 
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/login\?redirect=\/admin$/, { timeout: TIMEOUTS.ui });
+    await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
+    await expect(page.getByRole('dialog', { name: 'Log in' })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
 });

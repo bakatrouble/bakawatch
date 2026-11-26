@@ -1,16 +1,23 @@
-// Global auth dialog: one modal hosting the login and register forms with // a link to switch //
-mode. Mounted once in App.vue; opened from the header or // the /login + /register routes. Success
-// closes the dialog and stays put. // // Nuxt UI: the dialog shell is UModal; both forms use Nuxt
-UI components (isolated to this file, LoginForm.vue, RegisterForm.vue, and UApp in // App.vue).
+<!--
+  Global auth dialog: one modal hosting the login and register forms, with a
+  link to switch mode. Mounted once in App.vue and opened from the header or
+  by the auth guard. A successful login goes to the page the guard remembered,
+  if any; otherwise the dialog closes and the visitor stays where they are.
+
+  Nuxt UI: the dialog shell is UModal; both forms use Nuxt UI components
+  (isolated to this file, LoginForm.vue, RegisterForm.vue, and UApp in App.vue).
+-->
 <script setup lang="ts">
     import UModal from '@nuxt/ui/components/Modal.vue';
     import { storeToRefs } from 'pinia';
     import { computed } from 'vue';
+    import { useRouter } from 'vue-router';
     import { useAuthModalStore } from '../../stores/auth-modal';
     import LoginForm from './LoginForm.vue';
     import RegisterForm from './RegisterForm.vue';
 
     const store = useAuthModalStore();
+    const router = useRouter();
     const { open, mode } = storeToRefs(store);
 
     const title = computed(() => (mode.value === 'login' ? 'Log in' : 'Register'));
@@ -27,7 +34,11 @@ UI components (isolated to this file, LoginForm.vue, RegisterForm.vue, and UApp 
     }
 
     function onSuccess(): void {
+        const next = store.takeAfterLogin();
         store.close();
+        if (next !== null) {
+            void router.push(next);
+        }
     }
 </script>
 

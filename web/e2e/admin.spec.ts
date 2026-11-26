@@ -37,7 +37,7 @@ test('an admin sees users and rooms, disables a user, changes a role and deletes
     await page.getByRole('checkbox', { name: `disabled for ${victim.username}` }).click();
     const blocked = await browser.newContext();
     const blockedPage = await blocked.newPage();
-    await blockedPage.goto('/login');
+    await blockedPage.goto('/admin');
     const dialog = authDialog(blockedPage);
     await dialog.getByRole('textbox', { name: 'Username' }).fill(victim.username);
     await dialog.getByRole('textbox', { name: 'Password' }).fill(PASSWORD);
@@ -70,6 +70,6 @@ test('an admin sees users and rooms, disables a user, changes a role and deletes
 test('a non-admin account cannot reach the admin tables', async ({ page }) => {
     await registerViaApi(page.context(), uniqueTag('plain'));
     await page.goto('/admin');
-    await expect(page).toHaveURL(/\/login\?redirect=(%2F|\/)admin/);
+    await expect(page).toHaveURL(/\/$/);
     await expect(page.getByRole('heading', { name: 'Users' })).toHaveCount(0);
 });
