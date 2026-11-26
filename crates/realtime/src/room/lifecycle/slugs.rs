@@ -4,11 +4,10 @@
 //! `1..=128` chars, excluding the reserved route names. Random slugs are
 //! `petname 3.2.0` adverb–adjective–noun names (`-` separator); the bundled
 //! word lists are lowercase `[a-z]` only, so output always satisfies the
-//! custom charset. The claim is one atomic Lua step: `SET NX` on
-//! `room:{id}:state` plus `SADD room:index`, plus `SADD user:{uid}:rooms`
-//! when the stored state is user-owned (parsed from the state JSON inside
-//! the script), so concurrent claims for one slug have exactly one winner
-//! and the owner index never drifts from the winner's record.
+//! custom charset. The claim is the durable row insert (the unique slug in
+//! SQL), so concurrent claims for one slug have exactly one winner; the
+//! winner then writes the live half (`room:{id}:state`) and adds the slug to
+//! `room:index` (`LiveRoomsRepo::claim_record`).
 //! [`release_slug`] frees a slug for reuse (called by room deletion, T25).
 
 use thiserror::Error;
