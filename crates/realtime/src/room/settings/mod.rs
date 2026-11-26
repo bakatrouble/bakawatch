@@ -19,7 +19,8 @@ use crate::room::lifecycle::delete::{check_owner, is_site_admin};
 pub mod sponsor;
 pub mod validate;
 
-use validate::{apply_patch, authorize_and_validate};
+use crate::room::store::{RoomStateUpdateError, room_state_update};
+use validate::{apply_patch_with, authorize_and_validate, hash_join_change};
 
 /// Settings to change. Absent fields stay unchanged; the tri-state fields
 /// use `Some(None)` for an explicit null (clear).
@@ -132,42 +133,49 @@ where
         .map_err(|_| SettingsRefusal::Internal)?;
     let admin = is_site_admin(&actor);
     let patch = authorize_and_validate(&saved, &actor, owner, admin, attempt.patch)?;
-    let mut next = saved.clone();
-    apply_patch(&mut next, &patch).await?;
+    // The password hash is computed before the write; the fenced write below
+    // applies the patch to the record it re-reads, so a concurrent edit to
+    // another field is kept.
+    let join = hash_join_change(&patch).await?;
+    let (written, ()) = room_state_update(store, attempt.room_id, |state: &mut RoomState| {
+        apply_patch_with(state, &patch, &join)
+    })
+    .await
+    .map_err(|error| settings_update_error(&error))?;
     match patch.slug {
         Some(ref new) if *new != attempt.room_id => {
-            rename(store, hub, &saved, next, attempt.room_id, new).await
+            rename(store, hub, &saved, &written, attempt.room_id, new).await
         }
         _ => {
-            store
-                .live
-                .put_state(&next)
-                .await
-                .map_err(|_| SettingsRefusal::Internal)?;
             if let Some(hub) = hub {
-                publish_room_changed(hub, attempt.room_id, &next);
+                publish_room_changed(hub, attempt.room_id, &written);
             }
-            Ok(next)
+            Ok(written)
         }
     }
 }
 
-/// The slug-change path: persist the mutated record, then move the durable
-/// row and the live key families together, rolling the record back when the
-/// move refuses.
+/// Map a failed settings write: a refused patch keeps its refusal, a vanished
+/// room is not found, anything else is internal.
+fn settings_update_error(error: &RoomStateUpdateError<SettingsRefusal>) -> SettingsRefusal {
+    match error {
+        RoomStateUpdateError::Mutate(refusal) => *refusal,
+        RoomStateUpdateError::NotFound => SettingsRefusal::RoomNotFound,
+        _ => SettingsRefusal::Internal,
+    }
+}
+
+/// The slug-change path: the patch is already stored (`written`); move the
+/// durable row and the live key families together, rolling the record back
+/// when the move refuses.
 async fn rename(
     store: &Store,
     hub: Option<&RoomHub>,
     saved: &RoomState,
-    next: RoomState,
+    written: &RoomState,
     room_id: &str,
     new: &str,
 ) -> Result<RoomState, SettingsRefusal> {
-    store
-        .live
-        .put_state(&next)
-        .await
-        .map_err(|_| SettingsRefusal::Internal)?;
     let now = now_ms();
     match store.rooms.rename_room(room_id, new, now).await {
         Ok(RenameOutcome::Renamed(moved)) => {
@@ -184,22 +192,37 @@ async fn rename(
             Ok(*moved)
         }
         Ok(RenameOutcome::Taken) => {
-            restore_original(store, saved).await;
+            restore_original(store, room_id, saved, written).await;
             Err(SettingsRefusal::SlugTaken)
         }
         Ok(RenameOutcome::NotFound) => {
-            restore_original(store, saved).await;
+            restore_original(store, room_id, saved, written).await;
             Err(SettingsRefusal::RoomNotFound)
         }
         Err(_) => {
-            restore_original(store, saved).await;
+            restore_original(store, room_id, saved, written).await;
             Err(SettingsRefusal::Internal)
         }
     }
 }
 
-async fn restore_original(store: &Store, saved: &RoomState) {
-    if let Err(error) = store.live.put_state(saved).await {
-        tracing::warn!(error = ?error, "room settings rollback failed; mutated record stays");
+/// Undo the settings write after a refused rename. The record is restored
+/// only while it still holds what this request wrote: an edit that landed
+/// since is kept, never overwritten by the snapshot.
+async fn restore_original(store: &Store, room_id: &str, saved: &RoomState, written: &RoomState) {
+    let written_revision = written.revision;
+    match room_state_update(store, room_id, |state: &mut RoomState| {
+        if state.revision != written_revision {
+            return Err(());
+        }
+        state.clone_from(saved);
+        Ok(())
+    })
+    .await
+    {
+        Ok(_) | Err(RoomStateUpdateError::Mutate(())) => {}
+        Err(error) => {
+            tracing::warn!(error = ?error, "room settings rollback failed; mutated record stays");
+        }
     }
 }

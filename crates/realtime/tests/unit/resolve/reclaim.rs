@@ -245,3 +245,86 @@ fn spawn_decision_follows_store_liveness() {
         "fake/disabled backend skips it"
     );
 }
+
+/// SYNC-285: a WS write that lands while the resolve is in flight must
+/// survive the reclaim save. The save applies the resolve to the record
+/// re-read under the CAS, so it cannot write back the pre-resolve snapshot.
+#[tokio::test]
+async fn concurrent_write_during_resolve_survives_the_save() {
+    let (store, _before) = seeded_room("resolving").await;
+    let serve = serve_config();
+    let racer = store.clone();
+    let decision = handle_abandoned_resolve(
+        &store,
+        &serve,
+        "r1".to_owned(),
+        "i1".to_owned(),
+        |_url: String, _name: Option<String>| async move {
+            bakawatch_realtime::room::store::room_state_update(&racer, "r1", |state| {
+                state.empty_since_ms = Some(42);
+                Ok::<(), std::convert::Infallible>(())
+            })
+            .await
+            .expect("concurrent write");
+            Ok::<ResolvedMedia, ResolveFailure>(ready_media())
+        },
+    )
+    .await;
+    assert_eq!(decision, ReclaimDecision::Requeued);
+    let room = store
+        .live
+        .get_state("r1")
+        .await
+        .expect("read")
+        .expect("room saved");
+    assert_eq!(room.empty_since_ms, Some(42), "concurrent write was lost");
+    assert_eq!(saved_item(&store).await.ingest_status, "ready");
+}
+
+/// SYNC-285: the first-play resolve (`resolve_item_once`) has the same
+/// window. A WS write that lands while the resolver runs must survive the
+/// save that follows it.
+#[tokio::test]
+async fn first_play_concurrent_write_during_resolve_survives() {
+    let (store, _before) = seeded_room("resolving").await;
+    let serve = serve_config();
+    let allow = bakawatch_realtime::resolve::live::allowlist(&serve);
+    let target = bakawatch_realtime::resolve::first_play::FirstPlayTarget {
+        serve: &serve,
+        allow: &allow,
+        actor_id: Some("u1"),
+        room_id: "r1",
+        item_id: "i1",
+    };
+    let racer = store.clone();
+    let outcome = bakawatch_realtime::resolve::first_play::resolve_item_once(
+        &store,
+        &bakawatch_egress::dns::SystemDns,
+        &target,
+        |_url: String, _name: Option<String>| async move {
+            bakawatch_realtime::room::store::room_state_update(&racer, "r1", |state| {
+                state.empty_since_ms = Some(42);
+                Ok::<(), std::convert::Infallible>(())
+            })
+            .await
+            .expect("concurrent write");
+            Ok::<ResolvedMedia, ResolveFailure>(ready_media())
+        },
+    )
+    .await;
+    assert!(
+        matches!(
+            outcome,
+            bakawatch_realtime::resolve::first_play::ResolveOnce::Applied(_)
+        ),
+        "resolve must apply"
+    );
+    let room = store
+        .live
+        .get_state("r1")
+        .await
+        .expect("read")
+        .expect("room saved");
+    assert_eq!(room.empty_since_ms, Some(42), "concurrent write was lost");
+    assert_eq!(saved_item(&store).await.ingest_status, "ready");
+}

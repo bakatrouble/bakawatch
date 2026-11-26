@@ -8,6 +8,7 @@
 //! gets the snapshot and the presence batch. A kicked user may rejoin at
 //! once; nothing is blocked.
 
+use std::convert::Infallible;
 use std::future::Future;
 
 use crate::dispatch::presence_batch_event;
@@ -18,6 +19,7 @@ use crate::room::actionlog::{append_with_limit, participant_action_entry};
 use crate::room::lifecycle::delete::check_owner;
 use crate::room::moderation::{ActorError, resolve_actor};
 use crate::room::state::{now_ms, remove_participant};
+use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
@@ -113,24 +115,26 @@ where
     }
 
     let now = now_ms();
-    let mut next = saved.clone();
-    remove_participant(&mut next, target, now);
-    append_with_limit(
-        &mut next,
-        participant_action_entry(
-            "participant.kick",
-            actor.user_id(),
-            target,
-            target_role,
-            now,
-        ),
-        attempt.action_log_limit,
-    );
-    store
-        .live
-        .put_state(&next)
-        .await
-        .map_err(|_| KickRefusal::Internal)?;
+    let (next, ()) = room_state_update(store, attempt.room_id, |state: &mut RoomState| {
+        remove_participant(state, target, now);
+        append_with_limit(
+            state,
+            participant_action_entry(
+                "participant.kick",
+                actor.user_id(),
+                target,
+                target_role,
+                now,
+            ),
+            attempt.action_log_limit,
+        );
+        Ok::<(), Infallible>(())
+    })
+    .await
+    .map_err(|error| match error {
+        RoomStateUpdateError::NotFound => KickRefusal::RoomNotFound,
+        _ => KickRefusal::Internal,
+    })?;
 
     if let Some(hub) = hub {
         // The kicked notice goes first: once the transport has dropped the

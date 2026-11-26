@@ -124,7 +124,7 @@ for `room:join`).
    - `hub::ticker::ensure_started(room, hub)`;
    - fan-out `room:control` to the room (the joining socket included).
 
-**Store writes.** `room:{id}:state` (`live.put_state` through the CAS loop);
+**Store writes.** `room:{id}:state` (the fenced CAS write through the CAS loop);
 for a first anonymous join also `room:{id}:identity` (hash only).
 
 **Message flow.**

@@ -49,7 +49,7 @@ flowchart LR
   F --> L{"lease SET NX"}
   L -- held --> S["skip"]
   L -- free --> R["resolver plus mint"]
-  R --> P["put_state"]
+  R --> P["fenced CAS write"]
   P --> Sn["room:snapshot"]
   R --> D["duration probe"]
   D --> T["thumbnail job"]
@@ -103,7 +103,7 @@ Thumbnail:
      cached extract returns the same expired URLs);
   3. re-load the room and skip when the item's `source_url` changed meanwhile;
   4. mint every URL (`mint_resolved`) and apply `apply_resolved`; save with
-     `store.live.put_state`;
+     the fenced CAS write;
   5. publish `room:snapshot`.
 - Any failure leaves the item untouched; the next stale answer after the cooldown retries.
 

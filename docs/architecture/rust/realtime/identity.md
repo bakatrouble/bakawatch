@@ -56,7 +56,7 @@ call on the join and HTTP auth paths goes through `tokio::task::spawn_blocking`.
 | `verify_phc` | `fn verify_phc(given: &str, stored: &str) -> bool` (private) | `Argon2::verify_password(...).is_ok()`. |
 | `set_join_password` | `fn set_join_password(state: &mut RoomState, password: &str, now_ms: i64) -> Result<(), RoomSecurityError>` | Sync path. Rejects empty password, hashes, then `room::security::apply_join_password` (enables the gate, stamps the time, bumps `admissionVersion`). |
 | `verify_join_password` | `fn verify_join_password(state: &RoomState, given: &str) -> bool` | Sync join-password check; `false` when no password is set. Used by `dispatch::join::check_password`. |
-| `set_join_password_async` | `async fn set_join_password_async(state: &mut RoomState, password: &str, now_ms: i64) -> Result<(), RoomSecurityError>` | Same semantics off-thread; used by `room::settings::validate::apply_patch`. |
+| `set_join_password_async` | `async fn set_join_password_async(state: &mut RoomState, password: &str, now_ms: i64) -> Result<(), RoomSecurityError>` | Same semantics off-thread; no caller since the settings write moved to `room::settings::validate::hash_join_change`, which hashes with `hash_join_password` on the blocking pool. |
 | `verify_join_password_async` | `async fn verify_join_password_async(state: &RoomState, given: &str) -> Result<bool, RoomSecurityError>` | Off-thread join-password check; `Err` fails closed. Not called inside this crate or by `bakawatch-ws`/`bakawatch-api` (grep: no call sites); the join path uses the sync variant below. |
 
 Side effects: writes `room:{id}:identity`; mutates room state (join-password
@@ -65,7 +65,7 @@ publish `room:snapshot` / `room:admission:changed`.
 
 Usage note: `set_join_password` (sync) and `verify_join_password_async` have no
 call sites in the workspace; `set_join_password_async` is used by
-`room::settings::validate::apply_patch`, and `verify_join_password` (sync) is
+`room::settings::validate::hash_join_change`, and `verify_join_password` (sync) is
 used by `dispatch::join::check_password`, which runs inside the room CAS
 closure (see [dispatch.md](dispatch.md)).
 

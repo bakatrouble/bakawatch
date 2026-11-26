@@ -11,7 +11,9 @@ use bakawatch_store::Store;
 
 use super::PlaylistRestError;
 use super::auth::load_and_authorize;
-use super::persist::{finish_resolve, load_import_preview, save_and_fanout};
+use super::persist::{
+    finish_resolve, load_import_preview, mutate_error, update_and_fanout, update_error,
+};
 
 /// The per-request side of a REST mutation: where to persist and fan out, the
 /// engine config, and how to read the session's account.
@@ -82,7 +84,7 @@ pub async fn mutate<F, T>(
     room_id: &str,
     identity: RestIdentity<'_>,
     now: i64,
-    op: impl FnOnce(
+    mut op: impl FnMut(
         &mut RoomState,
         &PlaylistCtx<'_>,
         &str,
@@ -91,7 +93,9 @@ pub async fn mutate<F, T>(
 where
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
-    let (mut state, access) = load_and_authorize(
+    // Authorization reads the room once; the write below re-reads it under
+    // the CAS, so `op` always runs on the latest record.
+    let (_, access) = load_and_authorize(
         store,
         mutation.session_actor,
         room_id,
@@ -100,33 +104,38 @@ where
     )
     .await?;
     let actor = access.caller.user_id().to_owned();
-    let ctx = PlaylistCtx {
-        actor_id: Some(&actor),
-        now_ms: now,
-        playlist_limit: mutation.serve.room_playlist_limit,
-        action_log_limit: mutation.serve.room_action_log_limit,
-    };
-    let (value, follow) = op(&mut state, &ctx, &actor).map_err(|e| PlaylistRestError::from(&e))?;
-    save_and_fanout(
+    let (state, (value, follow)) = update_and_fanout(
         store,
         mutation.hub,
+        room_id,
         mutation.serve.youtube_iframe_default,
-        &state,
+        |state: &mut RoomState| {
+            let ctx = PlaylistCtx {
+                actor_id: Some(&actor),
+                now_ms: now,
+                playlist_limit: mutation.serve.room_playlist_limit,
+                action_log_limit: mutation.serve.room_action_log_limit,
+            };
+            op(state, &ctx, &actor)
+        },
     )
-    .await?;
-    if let Some(follow) = follow {
-        finish_resolve(
+    .await
+    .map_err(mutate_error)?;
+    let state = match follow {
+        Some(follow) => finish_resolve(
             store,
             mutation.hub,
             mutation.serve,
-            &mut state,
+            room_id,
             &actor,
             &follow.item_id,
             &follow.url,
             follow.name.as_deref(),
         )
-        .await?;
-    }
+        .await?
+        .unwrap_or(state),
+        None => state,
+    };
     Ok(Mutated {
         state,
         actor,
@@ -157,7 +166,7 @@ pub async fn import_preview<F>(
 where
     F: Future<Output = Result<Option<Caller>, ()>>,
 {
-    let (mut state, access) = load_and_authorize(
+    let (_, access) = load_and_authorize(
         store,
         mutation.session_actor,
         room_id,
@@ -174,33 +183,38 @@ where
         action_log_limit: mutation.serve.room_action_log_limit,
     };
     let allow = live::allowlist(mutation.serve);
-    let outcome = crate::playlist::import::import_entries(
-        &mut state,
-        &record,
-        entry_ids,
-        &ctx,
-        &bakawatch_egress::dns::SystemDns,
-        &allow,
-    );
-    save_and_fanout(
+    let (mut state, outcome) = update_and_fanout(
         store,
         mutation.hub,
+        room_id,
         mutation.serve.youtube_iframe_default,
-        &state,
+        |state: &mut RoomState| {
+            Ok::<_, std::convert::Infallible>(crate::playlist::import::import_entries(
+                state,
+                &record,
+                entry_ids,
+                &ctx,
+                &bakawatch_egress::dns::SystemDns,
+                &allow,
+            ))
+        },
     )
-    .await?;
-    if let Some(follow) = head_follow_up(&state) {
-        finish_resolve(
+    .await
+    .map_err(|error| update_error(&error))?;
+    if let Some(follow) = head_follow_up(&state)
+        && let Some(resolved) = finish_resolve(
             store,
             mutation.hub,
             mutation.serve,
-            &mut state,
+            room_id,
             &actor,
             &follow.item_id,
             &follow.url,
             follow.name.as_deref(),
         )
-        .await?;
+        .await?
+    {
+        state = resolved;
     }
     if let Some(hub) = mutation.hub {
         // The head (if any) just resolved above and is no longer lazy, so

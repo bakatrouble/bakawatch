@@ -2,11 +2,11 @@
 
 Files: `crates/realtime/src/playlist/rest/mod.rs` (61 lines),
 `crates/realtime/src/playlist/rest/auth.rs` (139 lines),
-`crates/realtime/src/playlist/rest/mutation.rs` (228 lines),
-`crates/realtime/src/playlist/rest/persist.rs` (114 lines).
+`crates/realtime/src/playlist/rest/mutation.rs`,
+`crates/realtime/src/playlist/rest/persist.rs`.
 
-Purpose: authorize a caller against the room, apply a pure reducer, persist,
-fan out `room:snapshot`, and run the resolve follow-up. The socket commands keep
+Purpose: authorize a caller against the room, apply a pure reducer through the
+fenced CAS write, fan out `room:snapshot`, and run the resolve follow-up. The socket commands keep
 their own path (`crate::resolve::live`).
 
 Depends on: `crate::playlist::cmd`, `crate::resolve::live`,
@@ -57,12 +57,12 @@ minted by `room:join`.
 | Item | Signature | Behaviour |
 | --- | --- | --- |
 | `head_follow_up` | `fn head_follow_up(state: &RoomState) -> Option<FollowUp>` | The head when `is_lazy_remote()`; `None` for an empty queue, a ready/failed head, or a local file waiting for its provider. |
-| `mutate` | `async fn mutate<F, T>(store, mutation: RestMutation<'_, F>, room_id, identity: RestIdentity<'_>, now: i64, op: impl FnOnce(&mut RoomState, &PlaylistCtx<'_>, &str) -> Result<(T, Option<FollowUp>), PlaylistCmdError>) -> Result<Mutated<T>, PlaylistRestError>` | `load_and_authorize`, build `PlaylistCtx` (limits from `serve`, actor set), run `op` (errors through `From<&PlaylistCmdError>`), `save_and_fanout`, then `finish_resolve` when the op asked for it. |
-| `import_preview` | `async fn import_preview<F>(store, mutation, room_id, identity, now, preview_id, entry_ids) -> Result<Mutated<ImportOutcome>, PlaylistRestError>` | `load_and_authorize`; `load_import_preview` (room + caller binding); `import::import_entries`; `save_and_fanout`; resolve the head when it is lazy (`finish_resolve`); then, with a hub, enqueue every remaining `is_lazy_remote()` item on the process-wide resolve queue (`hub.resolve_queue().enqueue(ResolveJob {...})`). The queue's lease makes a later advance onto such an item race-safe. Without a hub (tests) they stay lazy. |
+| `mutate` | `async fn mutate<F, T>(store, mutation: RestMutation<'_, F>, room_id, identity: RestIdentity<'_>, now: i64, op: impl FnMut(&mut RoomState, &PlaylistCtx<'_>, &str) -> Result<(T, Option<FollowUp>), PlaylistCmdError>) -> Result<Mutated<T>, PlaylistRestError>` | `load_and_authorize` (authorization reads the room once), then `update_and_fanout`: `op` runs inside `room_state_update` on the record re-read under the CAS (retried on conflict), errors through `From<&PlaylistCmdError>`, and the stored snapshot is fanned out. Then `finish_resolve` when the op asked for it. |
+| `import_preview` | `async fn import_preview<F>(store, mutation, room_id, identity, now, preview_id, entry_ids) -> Result<Mutated<ImportOutcome>, PlaylistRestError>` | `load_and_authorize`; `load_import_preview` (room + caller binding); `import::import_entries` inside `update_and_fanout`; resolve the head when it is lazy (`finish_resolve`); then, with a hub, enqueue every remaining `is_lazy_remote()` item on the process-wide resolve queue (`hub.resolve_queue().enqueue(ResolveJob {...})`). The queue's lease makes a later advance onto such an item race-safe. Without a hub (tests) they stay lazy. |
 
-Note: `mutate` persists with an unfenced `put_state`, not the CAS loop. A
-concurrent writer between the load and the save can be overwritten; the WS
-paths use `room_state_update` instead. Unclear whether this is intentional.
+Note: every write here goes through `room_state_update` (SYNC-285). The load
+that authorizes the caller is a snapshot; the write itself never stores a
+pre-read record, so a concurrent WS or REST write is kept, not overwritten.
 
 ---
 
@@ -70,6 +70,9 @@ paths use `room_state_update` instead. Unclear whether this is intentional.
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `save_and_fanout` | `async fn save_and_fanout(store, hub: Option<&RoomHub>, youtube_iframe_default: bool, state: &RoomState) -> Result<(), PlaylistRestError>` | `store.live.put_state` (`Internal` on failure), then publishes `room:snapshot` to the room when a hub exists. |
-| `finish_resolve` | `async fn finish_resolve(store, hub, serve, state: &mut RoomState, actor_id, item_id, url, name: Option<&str>) -> Result<(), PlaylistRestError>` | Returns `Ok` immediately for a blank URL (local files stay `resolving`). Otherwise: build the allow list, `live::run_resolver` (boxed), build `PlaylistCtx` and `MintTarget`, then `finalize_resolve` on success or `apply_resolve_error(failure)` on failure (`Internal` on a reducer refusal), and finally `save_and_fanout`. Relay plans get proxy URLs before the item is stored. |
+| `update_and_fanout` | `async fn update_and_fanout<T, E>(store, hub: Option<&RoomHub>, room_id, youtube_iframe_default: bool, mutate: impl FnMut(&mut RoomState) -> Result<T, E>) -> Result<(RoomState, T), RoomStateUpdateError<E>>` | `room_state_update` (fenced CAS), then `fan_out_snapshot` of the stored record when a hub exists. |
+| `fan_out_snapshot` | `fn fan_out_snapshot(hub: Option<&RoomHub>, youtube_iframe_default: bool, state: &RoomState)` | Publishes `room:snapshot` to the room when a hub exists. |
+| `update_error` | `fn update_error<E>(RoomStateUpdateError<E>) -> PlaylistRestError` | `NotFound` → `RoomNotFound`; every other failure → `Internal`. |
+| `mutate_error` | `fn mutate_error(RoomStateUpdateError<PlaylistCmdError>) -> PlaylistRestError` | A refused op maps through `From<&PlaylistCmdError>`; a failed write through `update_error`. |
+| `finish_resolve` | `async fn finish_resolve(store, hub, serve, room_id, actor_id, item_id, url, name: Option<&str>) -> Result<Option<RoomState>, PlaylistRestError>` | `Ok(None)` immediately for a blank URL (local files stay `resolving`). Otherwise: `live::run_resolver` (boxed; no room state is held), `prepare_outcome` (mint, before the write), then `update_and_fanout` applies `apply_prepared` to the record re-read under the CAS. Returns the stored room. `Internal` on a reducer refusal. |
 | `load_import_preview` | `async fn load_import_preview(store, preview_id, room_id, caller_id) -> Result<PreviewRecord, PlaylistRestError>` | `store.live.preview_json(preview_id)`; absent → `PreviewNotFound`; parse failure → `Internal`; `import::authorize_import` failure → `Unauthorized("preview belongs to another room or caller")`. |

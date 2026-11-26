@@ -67,7 +67,7 @@ bakawatch_realtime (lib.rs)
 │   └── rest/                  REST pipeline
 │       ├── auth               PlaylistAccess authorization
 │       ├── mutation           mutate / import_preview drivers
-│       └── persist            save_and_fanout, finish_resolve, preview load
+│       └── persist            update_and_fanout, finish_resolve, preview load
 ├── resolve                    background resolve jobs
 │   ├── duration               ffprobe duration write-back
 │   ├── first_play             resolve-once with the resolve lease
@@ -284,7 +284,7 @@ External crates: `tokio`, `tracing`, `serde`, `serde_json`, `thiserror`,
 `playlist/local.rs`). Persistence goes through `room::store::room_state_update`
 (load → mutate a clone → compare-and-set on `revision`, up to
 `ROOM_STATE_CAS_MAX_ATTEMPTS` = 8 attempts) or, on the HTTP paths,
-`store.live.put_state` directly. Both publish the merged record on the room's
+the fenced CAS write directly. Both publish the merged record on the room's
 state channel inside the store.
 
 **Revision semantics.** `RoomState::revision` is the CAS fence and the pub/sub
