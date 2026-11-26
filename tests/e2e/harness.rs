@@ -1,10 +1,9 @@
 //! Shared harness: boot the production-like router on `127.0.0.1:0` and
 //! drive it over HTTP (`reqwest`) plus real WebSocket (`tokio-tungstenite`).
 //!
-//! The composition follows `bakawatch_api::app::build_api_router` (the same
-//! builder `run_serve` uses): a fresh live store per server (own Valkey
-//! keyspace plus in-memory SQL). Media check stays unmounted (no yt-dlp
-//! handle in tests).
+//! The composition is `bakawatch::app::build_app` (the builder `run_serve`
+//! uses): a fresh live store per server (own Valkey keyspace plus in-memory
+//! SQL). Media check stays unmounted (no yt-dlp handle in tests).
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -18,14 +17,10 @@ use tokio_tungstenite::tungstenite::{ClientRequestBuilder, Message};
 use tokio_tungstenite::{MaybeTlsStream, connect_async};
 
 use bakawatch::cli::Cli;
-use bakawatch_api::app::{build_api_router, surface};
-use bakawatch_api::session::{SESSION_COOKIE_NAME, session_layer};
-use bakawatch_auth::session::accounts::SessionAccounts;
+use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
-use bakawatch_ws::WsState;
-use std::sync::Arc;
 
 /// Real socket stream type for the scenario files.
 pub type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
@@ -77,8 +72,8 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
         .serve
         .settings()
         .expect("test serve settings");
-    // Same composition as production (`run_serve`): the hub owns the store,
-    // the WS route is mounted here, and the API surface wraps both.
+    // Same composition as production (`run_serve`): `build_app` is the one
+    // assembly the binary serves.
     let ws_config = bakawatch_api::ws_config::ws_config(
         &serve.auth,
         &serve.realtime,
@@ -86,26 +81,15 @@ pub async fn spawn(allow_anonymous: bool) -> E2e {
         &serve.store,
     );
     let hub = RoomHub::new(store.clone()).with_serve_config(ws_config.clone());
-    let api_config = bakawatch_api::config::ApiConfig {
-        api: serve.api.clone(),
-        auth: serve.auth.clone(),
-        media: serve.media.clone(),
-    };
-    let api = build_api_router(
-        &api_config,
+    let app = bakawatch::app::build_app(
+        &serve,
         &ws_config,
         &store,
         None,
         &hub,
         &RateLimitMetrics::new(),
-        bakawatch::openapi::router(),
     )
     .expect("test router builds");
-    let ws_state =
-        WsState::new(hub).with_account_resolver(Arc::new(SessionAccounts::new(store.clone())));
-    let ws = bakawatch_ws::router(ws_state)
-        .layer(session_layer(&store, serve.api.public_domain.as_deref()));
-    let app = surface(&serve.api, api.merge(ws));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     tokio::spawn(async move {

@@ -5,16 +5,19 @@ with.
 
 ## Where the router is built
 
-`src/main.rs:build_app` assembles the served router:
+`src/app.rs:build_app` (the library, so the binary and the root tests share it) assembles
+the served router:
 
 1. `bakawatch_api::config::ApiConfig` is filled from `ServeArgs` (`api`, `auth`, `media`).
 2. `build_api_router` (`crates/api/src/app.rs`) builds the `/api` nest and its 404 fallback.
 3. `bakawatch_ws::router(ws_state)` adds `GET /api/ws`.
-4. `surface(&config.api, api.merge(ws))` wraps both in the origin guard and then the problem
-   normalizer (`crates/api/src/app.rs:surface`).
+4. `surface(&config.api, api.merge(ws))` wraps both in the origin guard
+   (`crates/api/src/app.rs:surface`). It applies no problem normalizer.
 5. `routes::otlp::router(...)` is merged after the guard (only when the OTLP endpoint is set).
-6. `bakawatch::web::spa_router()` is merged last.
-7. `http_span_middleware` is layered over the whole result.
+6. `bakawatch::web::spa_router()` is merged.
+7. `with_problem_layer` wraps everything merged so far (API, WS, OTLP and SPA), so every error
+   answer is a problem body (SYNC-295).
+8. `http_span_middleware` is layered over the whole result.
 
 `serve_inner` also spawns the two startup background tasks before building the app
 (`spawn_resolve_reclaim`, `spawn_room_sweep`; see [background-jobs.md](background-jobs.md)).
@@ -126,7 +129,7 @@ check inline.
 - `error`: the same code as a plain string;
 - `rooms`: only on the owned-rooms `400` of `DELETE /api/account`.
 
-`problem_normalizer` (`with_problem_layer`) runs on every response of the wrapped surface.
+`problem_normalizer` (`with_problem_layer`) runs on every response of the assembled router.
 It leaves success and redirect responses alone, skips `HEAD`, and skips `/api/health` and
 `/api/ready`; anything else that is `4xx`/`5xx` without a problem content type has its body
 dropped and is rebuilt with `status_code(status)` as the code (`413` → `payload_too_large`,

@@ -3,13 +3,11 @@ use std::process::ExitCode;
 
 use clap::Parser;
 
-use bakawatch_api::app::{build_api_router, surface};
-use bakawatch_api::session::session_layer;
-use bakawatch_auth::session::accounts::SessionAccounts;
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
 
+use bakawatch::app::build_app;
 use bakawatch::cli::admin::create::run_create;
 use bakawatch::cli::{AdminCommand, Cli};
 use bakawatch::config::ServeArgs;
@@ -102,7 +100,11 @@ async fn serve_inner(config: ServeArgs) -> Result<(), ExitCode> {
     spawn_resolve_reclaim(&store, &hub, &ws_config);
     spawn_room_sweep(&store, &hub, &config);
 
-    let app = build_app(&config, &ws_config, &store, ytdlp, &hub, &rate_metrics)?;
+    let app =
+        build_app(&config, &ws_config, &store, ytdlp, &hub, &rate_metrics).map_err(|err| {
+            tracing::error!("{err}");
+            ExitCode::FAILURE
+        })?;
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
     serve_app(app, addr, hub).await
 }
@@ -225,60 +227,6 @@ fn spawn_room_sweep(store: &Store, hub: &RoomHub, config: &ServeArgs) {
             async move { registry.live_rooms().await }
         },
     );
-}
-
-fn build_app(
-    config: &ServeArgs,
-    ws_config: &WsConfig,
-    store: &Store,
-    ytdlp: Option<bakawatch_media::ytdlp::YtDlp>,
-    hub: &RoomHub,
-    rate_metrics: &bakawatch_ratelimit::metrics::RateLimitMetrics,
-) -> Result<axum::Router, ExitCode> {
-    let api_config = bakawatch_api::config::ApiConfig {
-        api: config.api.clone(),
-        auth: config.auth.clone(),
-        media: config.media.clone(),
-    };
-    let api = build_api_router(
-        &api_config,
-        ws_config,
-        store,
-        ytdlp,
-        hub,
-        rate_metrics,
-        bakawatch::openapi::router(),
-    )
-    .map_err(|err| {
-        tracing::error!("{err}");
-        ExitCode::FAILURE
-    })?;
-    // The WS route: the session cookie lets a logged-in socket join as its
-    // account. It shares the API's origin guard and problem normalizer.
-    let ws_state = bakawatch_ws::WsState::new(hub.clone())
-        .with_account_resolver(std::sync::Arc::new(SessionAccounts::new(store.clone())));
-    let ws = bakawatch_ws::router(ws_state)
-        .layer(session_layer(store, config.api.public_domain.as_deref()));
-    let mut app = surface(&config.api, api.merge(ws));
-    // OTLP browser proxy: same-origin POST `/api/otlp/v1/*` to the
-    // collector. Mounted only when the endpoint is set; otherwise 404.
-    // Merged after the origin guard, so it stays unguarded like before.
-    match bakawatch_api::routes::otlp::router(config.telemetry.otlp_endpoint()) {
-        Some(otlp) => app = app.merge(otlp),
-        None => {
-            tracing::info!("otlp proxy disabled: TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT unset");
-        }
-    }
-    // Web frontend (SPA): merged LAST so every API route above keeps
-    // priority. Release serves the embedded `web/dist` bundle; debug
-    // reverse-proxies the Vite dev server (`WEB_DEV_URL`, default
-    // `http://127.0.0.1:5173`). Unknown `/api/*` paths stay 404.
-    app = app.merge(bakawatch::web::spa_router());
-    // One `http.server` span per request (method, route template, status).
-    // Layered last so it covers every route above.
-    Ok(app.layer(axum::middleware::from_fn(
-        bakawatch_telemetry::http_span::http_span_middleware,
-    )))
 }
 
 async fn serve_app(app: axum::Router, addr: SocketAddr, hub: RoomHub) -> Result<(), ExitCode> {
