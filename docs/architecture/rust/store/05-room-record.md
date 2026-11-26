@@ -218,7 +218,7 @@ store failure to `RoomCheckError::Store` (fail closed).
 | --- | --- |
 | `claim_slug(slug, state_json) -> Result<bool, StoreError>` | Delegates to `claim_record` |
 | `claim_record(slug, state_json)` | Parses `RoomState`, forces `state.room_id = slug`, splits, then: (1) `durable_insert` — the unique slug is the exclusive claim, `false` → `Ok(false)`; (2) `SET room:{slug}:state` with the ephemeral JSON — on error removes the durable row and returns the error; (3) `SADD room:index` — on error removes the durable row and the state key, then returns the error. Success returns `true` |
-| `rename_record(old_slug, new_slug)` | Runs `RENAME_LIVE_KEYS_SCRIPT` (11 keys, see [04-valkey-scripts.md](04-valkey-scripts.md)), then `SMEMBERS viewer:{new}:members` and copies each `viewer:{old}:{user}` value to `viewer:{new}:{user}` before deleting the old key. The copy uses plain `SET`, so relocated capabilities are written without a TTL. The SQL row is moved separately by `RoomsRepo::rename_room`, which is the production rename path; `rename_record` has no caller in this workspace |
+| `move_live_keys(cache, old_slug, new_slug)` (private, `sql/rooms.rs`) | Called by `RoomsRepo::rename_room` after the SQL row moves. Runs `RENAME_LIVE_KEYS_SCRIPT` (11 keys, see [04-valkey-scripts.md](04-valkey-scripts.md)). The `viewer:{old}:members` set moves with it; the per-viewer `viewer:{old}:{user}` keys are not listed and stay under the old slug until they expire |
 | `release_slug(slug)` | `durable_remove`, then `Store::release_room_slug` (SREM index + DEL state; script also drops the owner index) |
 | `slug_indexed(slug)` | `SISMEMBER room:index slug` |
 

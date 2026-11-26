@@ -145,7 +145,6 @@ Module-level state (one estimate per page): `offsetMs`, `hasSample`, `lastRttMs`
 | `estimateOffsetMs(serverNowMs, clientNowMs?, rttMs?)` | `serverNowMs + rttMs/2 - clientNowMs` | none |
 | `observeServerNowMs(serverNowMs, clientNowMs?, rttMs?)` | First sample initialises; a sample within `OUTLIER_MS = 10 000` blends (`OFFSET_BLEND = 0.2`); a wilder sample is rejected | updates the offset, calls `playerLog('clock', verdict, …)` |
 | `serverNowEstimateMs(clientNowMs?)` | `clientNowMs + offsetMs` | none |
-| `resetServerClock()` | Zeroes offset, sample flag and RTT | none |
 
 Constants are module-private: `OUTLIER_MS = 10_000`, `OFFSET_BLEND = 0.2`, `RTT_BLEND = 0.3`.
 

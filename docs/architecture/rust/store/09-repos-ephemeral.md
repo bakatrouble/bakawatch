@@ -104,7 +104,6 @@ entry missing if the second command fails, and the sweep walks the index only.
 | --- | --- | --- |
 | `viewer_get(room_id, user_id)` | `GET` | `Option<ViewerCapability>`; unparsable → `None` |
 | `viewer_put(room_id, user_id, cap, ttl_secs)` | `VIEWER_PUT_SCRIPT` | `()`; serialization failure → `ViewerError::Unavailable` |
-| `viewer_touch(room_id, user_id, ttl_secs)` | `EXPIRE` | `()`; the `bool` result is discarded |
 | `viewer_delete(room_id, user_id)` | `VIEWER_DELETE_SCRIPT` | `()` |
 | `viewer_delete_room(room_id)` | `VIEWER_SWEEP_SCRIPT` | `()`; the swept count is discarded |
 | `viewer_bind(room_id, user_id, token_hash, client_ip, ttl_secs)` | `VIEWER_BIND_SCRIPT` | `true` only when the script returned code `1` |

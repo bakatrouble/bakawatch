@@ -73,8 +73,6 @@ Files: `web/src/player/server-clock.ts`, handlers in
   `decideSyncAction(local, room, serverNowEstimateMs(), getLastRttMs())` and
   applies play/pause/seek actions when the local player drifted past
   `driftThresholdSec(rtt)`. A stall (`buffering`) suppresses the drift seek.
-- `resetServerClock()` exists but has no caller in the app; the estimate lives
-  for the page's lifetime.
 
 ## Presence reporter
 

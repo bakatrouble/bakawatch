@@ -91,7 +91,6 @@ their `503` bodies stay status reports. No rate limit and no session.
 | `router<E,T,D>` | `pub fn router(deps: CheckDeps<E,T,D>) -> Router` | Route over the given deps with a fresh (unshared) rejection counter. | Installs the 10/min per-IP layer. |
 | `router_with_metrics<E,T,D>` | `pub fn router_with_metrics(deps: CheckDeps<E,T,D>, metrics: RateLimitMetrics) -> Router` | Same, counting 429s into `metrics`. Counter middleware is outer to the governor. | Installs layers. |
 | `ProductionDeps` | `pub type = CheckDeps<YtDlp, ReqwestTransport, SystemDns>` | Production dependency bundle. | — |
-| `production_router` | `pub fn production_router(media: &MediaArgs, ytdlp: YtDlp) -> Result<Router, String>` | `router` over production deps with a fresh counter. | Builds the egress client and allowlist; `Err` on bad config. |
 | `production_router_with_metrics` | `pub fn production_router_with_metrics(media: &MediaArgs, ytdlp: YtDlp, metrics: RateLimitMetrics) -> Result<Router, String>` | Same, counting into `metrics`. | Builds `AllowList` (Err: `invalid PROXY_ALLOW_PRIVATE_HOSTS`), Jellyfin servers (Err: `invalid media.jellyfin`), `CorsProbe`/`ReqwestTransport` (Err: `media egress client failed`). |
 
 The route is mounted only when a yt-dlp handle exists (`app.rs`).

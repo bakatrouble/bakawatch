@@ -14,31 +14,13 @@ domain module that owns them (`store/leases.rs`, `store/throttle.rs`,
 that build key names themselves must use `NS`. Scripts that only touch `KEYS`
 need no prefix inside the script, because `eval` prefixes `KEYS` entries.
 
-> Observed detail: `CLAIM_SLUG_SCRIPT` and `RELEASE_SLUG_SCRIPT` build the
-> owner index key from a raw string literal (`'user:' .. id .. ':rooms'`), not
-> `NS`. Under a test key prefix that one write/read lands unprefixed. Both
-> scripts are unused in production (SQL owns accounts and room ownership), so
-> this only affects tests that call them.
+> Observed detail: `RELEASE_SLUG_SCRIPT` builds the owner index key from a
+> raw string literal (`'user:' .. st.ownerId .. ':rooms'`), not `NS`. Under a
+> test key prefix that one remove lands unprefixed. The script is unused in
+> production (SQL owns accounts and room ownership), so this only affects tests
+> that call it.
 
 ## Script inventory (`scripts.rs`)
-
-### `CLAIM_SLUG_SCRIPT`
-
-Keys: `KEYS[1]` = `room:{slug}:state`, `KEYS[2]` = `room:index`.
-Args: `ARGV[1]` = state JSON, `ARGV[2]` = slug.
-
-```lua
-if redis.call('SET', KEYS[1], ARGV[1], 'NX') == false then return 0 end
-redis.call('SADD', KEYS[2], ARGV[2])
-local ok, st = pcall(cjson.decode, ARGV[1])
-if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
-  redis.call('SADD', 'user:' .. st.ownerId .. ':rooms', ARGV[2])
-end
-return 1
-```
-
-Returns `1` when the caller created the state key (claim won), `0` when the
-slug was taken. The whole script is atomic.
 
 ### `RELEASE_SLUG_SCRIPT`
 
@@ -112,11 +94,10 @@ Keys: `KEYS[1]` = `media:local:room:{room}:owner:{user}`,
 `KEYS[2]` = `media:local:room:{room}:ids`.
 Args: `ARGV[1]` = media id. `SADD` on both. Returns `1`.
 
-### `BLOCK_TRACK_SCRIPT`, `SADD_SCRIPT`, `EXISTS_SCRIPT`, `SET_CONTAINS_SCRIPT`
+### `BLOCK_TRACK_SCRIPT`, `SADD_SCRIPT`, `SET_CONTAINS_SCRIPT`
 
 * `BLOCK_TRACK_SCRIPT` is `SADD_SCRIPT`.
 * `SADD_SCRIPT` (`pub(crate)`): `return redis.call('SADD', KEYS[1], ARGV[1])`.
-* `EXISTS_SCRIPT` (`pub(crate)`): `return redis.call('EXISTS', KEYS[1])`.
 * `SET_CONTAINS_SCRIPT` (`pub(crate)`):
   `return redis.call('SISMEMBER', KEYS[1], ARGV[1])`.
 
@@ -209,7 +190,6 @@ unless noted.
 | Method | Calls | Keys / args | Returns |
 | --- | --- | --- | --- |
 | `room_identity_hash(room_id, user_id)` | `hget` | `room:{id}:identity` field `user_id` | `Option<String>` secret hash |
-| `claim_room_slug(slug, state_json) -> bool` | `CLAIM_SLUG_SCRIPT` | `[room_state, room_index]`, `[json, slug]` | `true` when won |
 | `release_room_slug(slug)` | `RELEASE_SLUG_SCRIPT` | `[room_state, room_index]`, `[slug]` | `()` |
 | `remove_room_from_index(room_id, owner: Option<&str>)` | `INDEX_SREM_SCRIPT` | index + optional owner set, `[room_id]` | `()`; `None` skips the owner set (anonymous owners are never indexed) |
 | `remove_room_from_pending(room_id)` | `PENDING_PRUNE_ZREM_SCRIPT` | `room:pending-prunes`, `[room_id]` | `()` |
@@ -249,7 +229,6 @@ unless noted.
 | Method | Calls | Returns |
 | --- | --- | --- |
 | `sadd_member(key, member)` | `SADD_SCRIPT` | `()` |
-| `key_exists(key)` | `EXISTS_SCRIPT` | `bool` |
 | `set_contains(key, member)` | `SET_CONTAINS_SCRIPT` | `bool` |
 
 ## Scripts that live outside `scripts.rs`
@@ -266,4 +245,3 @@ The following scripts are documented with their methods in
 | `ROOM_STATE_CAS_SCRIPT` | `room_state.rs` | Revision CAS on `room:{id}:state` |
 | inline throttle scripts | `store/throttle.rs` | `check_both`, `record_both` |
 | inline session-index scripts | `store/password.rs` | SMEMBERS / SREM on `user:{uid}:sessions` |
-| inline batch scripts | `valkey/conn/strings.rs`, `valkey/conn/hash.rs` | `mget_many`, `hgetall_many` |

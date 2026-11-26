@@ -70,4 +70,4 @@ no limit).
 
 | File | Function | Task |
 | --- | --- | --- |
-| — | — | None. The crate starts no tasks; buckets are in-process and swept by the realtime hub's ticker (`RoomLimits::retain_recent` is called from there). |
+| — | — | None. The crate starts no tasks; buckets are in-process and not swept (no sweep runs in this crate or in the hub ticker). |

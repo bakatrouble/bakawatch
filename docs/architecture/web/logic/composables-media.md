@@ -119,7 +119,6 @@ Types: `LocalShareResult = {ok, localMediaId, error}`;
 | --- | --- | --- |
 | `sharing` | `Ref<boolean>` | A pick/share is in progress. |
 | `shareError` | `Ref<string>` | Last failure text. |
-| `lastSharedId` | `Ref<string \| null>` | Id of the last successful share. |
 | `pickAndShare()` | `Promise<LocalShareResult>` | Rejects re-entry (`ok: false, error: null`). Opens the picker; a cancel returns `ok: false`. Runs `shareFile`; records `shareError` when it failed. `sharing` is reset in `finally`. |
 | `shareFile(picked)` | `Promise<LocalShareResult>` | Validate (empty file → `'File is empty.'`; MIME gate → `'Only video or audio files can be shared.'`), mint `crypto.randomUUID()`, `registerSharedFile`, persist the handle when there is one, probe the duration, `POST /api/rooms/{id}/playlist/items/local`, then WS `local-media:ready {localMediaId, ready: true, name, sizeBytes, contentType}` (its boolean result is ignored). A failed queue call forgets the file and returns the `ApiError` message or `'Could not queue the file.'`. |
 | `restoreCandidates` | `Ref<RestoreCandidate[]>` | Persisted handles for this room that are not registered in memory. |
@@ -149,8 +148,7 @@ dialog; the first file is the parent. Each file is shared like a single file,
 then `local-media:abr:publish` ties the renditions to the parent. No transcoding:
 the user picks the variant files.
 
-Export `ABR_MAX_FILES = 8`, `AbrShareResult = {ok, parentLocalMediaId, error}`,
-and `LocalAbrController = ReturnType<typeof useLocalAbr>`.
+Export `ABR_MAX_FILES = 8` and `AbrShareResult = {ok, parentLocalMediaId, error}`.
 
 | Member | Behaviour |
 | --- | --- |
@@ -190,9 +188,7 @@ for the whole playlist plus the viewer's own stored preferences, sends
 media element so captions never remount the player.
 
 Options (`ViewerMediaPreferencesOptions`): `socket`, `getRoomId`, `getItemId`,
-`getSelfUid`, `getPlayer`, `canSend` (preference writes are room mutations). The
-module also exports `ViewerMediaPreferences =
-ReturnType<typeof useViewerMediaPreferences>`.
+`getSelfUid`, `getPlayer`, `canSend` (preference writes are room mutations).
 
 ### Caption states
 

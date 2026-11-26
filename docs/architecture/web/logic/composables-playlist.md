@@ -68,7 +68,6 @@ call sites import from one module.
 | `addLocalFile(local)` | `{localMediaId, name, mimeType, sizeBytes, durationSeconds?}` | `Promise<boolean>` | `POST /api/rooms/{id}/playlist/items/local`; failure goes to `notifyFailure`. |
 | `advanceItem(itemId, reason)` | `string`, `'skip' \| 'ended'` | `boolean` | Rejects an empty id or an unknown reason. WS `playlist:advance {itemId, reason}`. This is the only way the playing item switches (row clicks must not select; the server rejects `playlist:select` with `selection_locked`). |
 | `moveItem(itemId, to)` | `string`, `number` | `Promise<boolean>` | Rejects empty id / non-integer / negative index. `POST /api/rooms/{id}/playlist/items/{itemId}/move {toIndex}`; failure → `notifyFailure`. |
-| `renameItem(itemId, name)` | `string`, `string` | `Promise<boolean>` | Rejects empty id or blank name. `PATCH …/playlist/items/{itemId} {name}`; failure → `notifyFailure`. |
 | `removeItem(itemId)` | `string` | `Promise<boolean>` | `DELETE …/playlist/items/{itemId}`; failure → `notifyFailure`. |
 | `retryItem(itemId)` | `string` | `Promise<boolean>` | `POST …/playlist/items/{itemId}/retry`; failure → `notifyFailure`. |
 | `dispose()` | — | `void` | Unsubscribes the two socket handlers (also called by `onUnmounted`). |

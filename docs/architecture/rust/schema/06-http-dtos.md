@@ -24,12 +24,12 @@ Both optional, so an absent `identity` object and `{}` behave the same.
 
 | Type | Endpoint | Wire shape | Notes / validation |
 | --- | --- | --- | --- |
-| `Credentials` (= `RegisterRequest` = `LoginRequest`) | `POST /api/auth/register`, `POST /api/auth/login` | `{username, password}` | Username 3–32 chars, `[a-zA-Z0-9_.-]`, matched case-insensitively; password at least the configured minimum (floor 8). Validation is in `crates/auth/src/local/mod.rs::validate_username` and the password policy, not in serde |
+| `Credentials` (= `LoginRequest`) | `POST /api/auth/register`, `POST /api/auth/login` | `{username, password}` | Username 3–32 chars, `[a-zA-Z0-9_.-]`, matched case-insensitively; password at least the configured minimum (floor 8). Validation is in `crates/auth/src/local/mod.rs::validate_username` and the password policy, not in serde |
 | `AuthUser` | register `201`, login `200` | `{uid, username, siteRole}` | `siteRole` is `user` here; admin is set elsewhere |
 | `LogoutResponse` | `POST /api/auth/logout` | `{ok}` | Always `true` on success |
 | `DeleteAccountRequest` | `DELETE /api/account` | `{currentPassword?, typedUsername?}` | Password for local accounts; typed username for OIDC-only accounts |
 | `DeleteAccountResponse` | `DELETE /api/account` | `{ok}` | |
-| `DisplayNameBody` (= `DisplayNameRequest` = `DisplayNameResponse`) | `POST /api/account/display-name` | `{displayName}` | Trimmed, max 64 chars, no control characters; `null` or blank clears back to the username |
+| `DisplayNameBody` | `POST /api/account/display-name` | `{displayName}` | Trimmed, max 64 chars, no control characters; `null` or blank clears back to the username |
 | `MeUser` | `GET /api/me` (user block) | `{id, username, displayName, siteRole}` | `displayName` null when unset |
 | `AuthPolicy` | `GET /api/auth/policy` | `{passwordMinLength}` | Configured `AUTH__PASSWORD_MIN_LENGTH`, raised to at least 8 |
 | `MeResponse` | `GET /api/me` | `{user, loginMethods, canCreateRooms, canChooseSlug}` | `user` null for anonymous (and disabled) callers; `loginMethods` is `["local"]`, `["oidc"]`, both, or `[]` for an OIDC-only user whose link predates the identities set; `canCreateRooms` is `ALLOW_ANONYMOUS` for anonymous callers; `canChooseSlug` false for anonymous |

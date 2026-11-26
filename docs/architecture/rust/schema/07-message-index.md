@@ -74,12 +74,12 @@ Shared: `AnonymousIdentity` (`http/mod.rs`).
 
 | Type | Kind | Endpoint(s) | Doc |
 | --- | --- | --- | --- |
-| `Credentials` (`RegisterRequest`, `LoginRequest`) | request | `POST /api/auth/register`, `POST /api/auth/login` | [06](06-http-dtos.md) |
+| `Credentials` (`LoginRequest`) | request | `POST /api/auth/register`, `POST /api/auth/login` | [06](06-http-dtos.md) |
 | `AuthUser` | response | register `201`, login `200` | [06](06-http-dtos.md) |
 | `LogoutResponse` | response | `POST /api/auth/logout` | [06](06-http-dtos.md) |
 | `DeleteAccountRequest` | request | `DELETE /api/account` | [06](06-http-dtos.md) |
 | `DeleteAccountResponse` | response | `DELETE /api/account` | [06](06-http-dtos.md) |
-| `DisplayNameBody` (`DisplayNameRequest`, `DisplayNameResponse`) | request + response | `POST /api/account/display-name` | [06](06-http-dtos.md) |
+| `DisplayNameBody` | request + response | `POST /api/account/display-name` | [06](06-http-dtos.md) |
 | `MeUser` | response block | `GET /api/me` | [06](06-http-dtos.md) |
 | `AuthPolicy` | response | `GET /api/auth/policy` | [06](06-http-dtos.md) |
 | `MeResponse` | response | `GET /api/me` | [06](06-http-dtos.md) |

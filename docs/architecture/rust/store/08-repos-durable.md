@@ -242,9 +242,7 @@ The key is `user:{uid}:sessions`; stale members cost a no-op `DEL` and still
 leave. The return value is the member count (clamped non-negative on the
 `Store` side).
 
-`AdminRepo::list_accounts` reads SQL only. `Store::hgetall_many`
-(`valkey/conn/hash.rs`) documents the old per-`user:{uid}` HASH listing and has
-no caller in this workspace.
+`AdminRepo::list_accounts` reads SQL only.
 
 `revoke_sessions` (private on `valkey::Store`, `store/admin.rs`) returns
 `count.max(0) as u64` from the script's integer reply.

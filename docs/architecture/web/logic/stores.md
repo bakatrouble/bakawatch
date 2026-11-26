@@ -352,7 +352,6 @@ session before offering room creation.
 | `load()` | action | Returns early while loading; otherwise `await refetch()`. HTTP call: `GET /api/me/rooms`. |
 | `open` | ref | Dialog visibility. |
 | `show()` | action | `open = true` and fire-and-forget `load()`. |
-| `reset()` | action | Writes `[]` into the `['me','rooms']` cache entry. |
 
 ## Dialog stores
 

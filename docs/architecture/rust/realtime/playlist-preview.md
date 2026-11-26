@@ -14,7 +14,7 @@ is `playlist:preview:result`.
 Depends on: `bakawatch_egress::guard` (SSRF), `bakawatch_media::resolve::jellyfin`
 (`classify`, `is_collection`, `collection_entries`, `normalize_pasted`),
 `bakawatch_media::ytdlp::YtDlp`, `bakawatch_media::proxy::mint::mint_or_reuse`,
-`bakawatch_store::Store` (`preview_put_indexed`, `preview_get`) and
+`bakawatch_store::Store` (`preview_put_indexed`) and
 `bakawatch_store::tokens`, `bakawatch_schema::shared`,
 `crate::dispatch::router` (`error_event`, `error_event_with_reason`),
 `crate::playlist::cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE}`.
@@ -27,8 +27,6 @@ Depends on: `bakawatch_egress::guard` (SSRF), `bakawatch_media::resolve::jellyfi
 
 | Item | Value |
 | --- | --- |
-| `PREVIEW_MESSAGE_TYPE` | `"playlist:preview"` |
-| `PREVIEW_RESULT_TYPE` | `"playlist:preview:result"` |
 | `PREVIEW_TIMEOUT_CODE` | `"preview_timeout"` |
 | `NOT_A_PLAYLIST_CODE` | `"not_a_playlist"` |
 
@@ -58,8 +56,8 @@ Depends on: `bakawatch_egress::guard` (SSRF), `bakawatch_media::resolve::jellyfi
 | `fetch_error_event` | `fn fetch_error_event(&YtDlpError) -> Value` | `Timeout` → timeout code, else `resolve_failed` with the message. |
 | `preview_result_event` | `fn preview_result_event(&PreviewRecord) -> Value` | `playlist:preview:result` with preview id, `truncated`, `totalCount`, entry views. |
 | `save_preview` | `async fn save_preview(store: &Store, record: &PreviewRecord) -> Result<(), String>` | Serializes, then `store.live.preview_put_indexed(preview_id, room_id, json, PLAYLIST_PREVIEW_TTL_SECS)` — one Lua step that also indexes under `playlist:room:{room}:previews`, so room deletion never SCANs. Errors are message strings. |
-| `load_preview` | `async fn load_preview(store: &Store, preview_id: &str) -> Result<Option<PreviewRecord>, String>` | `preview_get(keys::playlist_preview(id))`, `None` when expired/unknown; parse failure is `Err(String)`. |
-| `caller_may_use` | `fn caller_may_use(record: &PreviewRecord, room_id: &str, caller_id: &str) -> bool` | Room and caller binding. |
+| `load_import_preview` (in `playlist/rest/persist.rs`, not this file) | `pub async fn load_import_preview(store: &Store, preview_id: &str, room_id: &str, caller_id: &str) -> Result<PreviewRecord, PlaylistRestError>` | REST import read: `store.live.preview_json` (raw record). `PreviewNotFound` when absent; `Internal` on a store or parse failure; then `authorize_import`. |
+| `authorize_import` (in `playlist/import.rs`, not this file) | `pub fn authorize_import(record: &PreviewRecord, room_id: &str, caller_id: &str) -> Result<(), Value>` | Room and caller binding. `Err` is the `unauthorized` event. |
 
 ---
 

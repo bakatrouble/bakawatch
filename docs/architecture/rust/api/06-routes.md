@@ -59,9 +59,9 @@ Notes:
   (`PROXY_IP_PER_MINUTE = 2400`, `PROXY_TOKEN_PER_MINUTE = 1200`). Comments in
   `crates/ratelimit/src/metrics.rs` say 240/min and 120/min; the constants are
   what the layer installs.
-- `playlist_preview_limit()` (30/min per user) is not installed on any REST
-  route. The equivalent per-`(room,user)` limit runs on the WS
-  `playlist:preview` message (`crates/ratelimit/src/room.rs`).
+- The per-user playlist preview limit is not on any REST route. The
+  per-`(room,user)` limit runs on the WS `playlist:preview` message
+  (`crates/ratelimit/src/room.rs`).
 - Unknown `/api/*` paths answer the nest fallback: a `404` problem body.
 - Routes 3 and 4 are the `docs` router the binary passes into
   `build_api_router` (`src/openapi.rs::router`).

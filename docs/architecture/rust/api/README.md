@@ -70,8 +70,6 @@ listing. The WS socket itself is not in this crate.
   `app.rs::auth_group`, not the whole `/api` nest.
 - `/api/media/local` always answers `410`; local files are served by the
   provider browser, proxied via `/api/media/local/{id}`.
-- `playlist_preview_limit()` (30/min per user) is defined but not installed on
-  any route; `grep` finds only its definition.
 
 ## Workers seen
 

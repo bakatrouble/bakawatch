@@ -74,7 +74,6 @@ Re-exported types: `AdminApiUser`, `AdminRoomRow`, `AuthApiUser`,
 | `ApiError` (class, extends `Error`) | `constructor(code: string, message: string)`; `code` is a stable string the UI branches on. `name` is not overridden. |
 | `MediaCheckResult` | `{playable, url, title, playbackMode, reason?, message?}`. |
 | `PlaylistPreviewEntry` | `{entryId, index, title, durationSeconds?, isLive, duplicate, unavailable?, thumbnailUrl?}` (legacy shape; the socket preview parser in `playlistMessages.ts` is the one used for imports). |
-| `PlaylistPreview` | `{previewId, entries, truncated, totalCount}`. |
 | `RoomSummary` | `{id, slug, isOwner, itemCount}`. |
 | `PlaylistItem` | `{id, name, durationSeconds?, isLive}`. |
 | `RoomDetail` | `RoomSummary & {items: PlaylistItem[]}`. Used by `useRoomConnection.room`. |
@@ -96,15 +95,9 @@ the session/my-rooms stores seed it with `setQueryData`.
 
 | Query | Key | Query function |
 | --- | --- | --- |
-| `useMeQuery` | `me` | `getMe()` |
 | `useAuthPolicyQuery` | `authPolicy` | `getPasswordPolicy()` |
-| `useMyRoomsQuery` | `myRooms` | `listMyRooms()` |
 | `useAdminUsersQuery` | `adminUsers` | `listUsers()` |
 | `useAdminRoomsQuery` | `adminRooms` | `listAllRooms()` |
-
-The comment on `useMeQuery` notes it is consumed indirectly: the session store
-fetches through the wrapper and seeds the cache entry, so guards and pages keep
-calling `useSession()`.
 
 ## `api/mutations.ts`
 

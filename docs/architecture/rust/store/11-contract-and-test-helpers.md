@@ -56,9 +56,7 @@ because test setup fails loudly by design.
 | `connect_store(url)` | `Store::connect` with the default op bound |
 | `connect_store_with_timeout(url, op_timeout)` | Explicit bound |
 | `connect_test_store()` | Live server plus a unique key prefix |
-| `connect_test_store_with_timeout(op_timeout)` | Same without a prefix (tight-SLO tests) |
 | `default_test_op_timeout_ms()` | `DEFAULT_OP_TIMEOUT_MS` |
-| `unique_test_key(prefix)` | `"{prefix}-{pid % 1000}-{nanos:x}-{counter:04x}"` |
 | `unique_prefix()` (private) | `"t:{pid}:{nanos:x}:{n}:"` for one test's keyspace |
 | `live_valkey() -> LiveValkey` | Connects to `VALKEY_TEST_URL`, applies a unique prefix, and opens a raw `ConnectionManager` on the same prefix |
 | `live_sql(valkey: &Store) -> SqlStore` | In-memory SQLite on a shared-cache name unique per process/counter, with the live Valkey handle attached |
@@ -79,7 +77,6 @@ commands (`p(key)` applies the prefix):
 | `hset(key, field, value)` | `HSET` |
 | `hget(key, field) -> Option<String>` | `HGET` |
 | `sadd(key, member)` | `SADD` |
-| `srem(key, member)` | `SREM` |
 | `set_members(key) -> Vec<String>` | `SMEMBERS`, sorted |
 | `list(key) -> Vec<String>` | `LRANGE key 0 -1` |
 | `ttl(key) -> Option<i64>` | `TTL`; negative → `None` |
@@ -93,7 +90,6 @@ Each `Kv` command panics on failure (`expect("raw Valkey command")`).
 | --- | --- |
 | `sqlite_test_url(db_file: &Path)` | `sqlite://{path}?mode=rwc` |
 | `connect_sqlite_test(db_file)` | `SqlStore::connect_sql_only`; migrations run on connect |
-| `connect_sql(url, valkey)` | Production shape: SQL plus live Valkey |
 | `connect_sql_only(url)` | No Valkey handle |
 | `postgres_test_base_url() -> Option<String>` | `BAKAWATCH_TEST_POSTGRES_URL`, `None` when unset (the test prints SKIP and passes) |
 | `connect_postgres_scratch(base_url, db)` | Creates a scratch database through the `postgres` maintenance database, then connects SQL-only |

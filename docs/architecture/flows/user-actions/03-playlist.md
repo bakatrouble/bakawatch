@@ -572,11 +572,11 @@ The player write-backs `playlist:item:error`, `playlist:item:duration`, and
 The resolver and duration probes still fill duration and title when the
 player does not.
 
-Two client helpers also have no caller:
+Two items also have no caller:
 
-- `usePlaylist.renameItem` and its `PATCH /api/rooms/{id}/playlist/items/
-  {itemId}` call: no UI offers a rename control (the server reducer and route
-  exist and are used by nothing in this app).
+- The rename route `PATCH /api/rooms/{id}/playlist/items/{itemId}`: no UI offers
+  a rename control, and no web helper calls it. The server reducer and route
+  exist and are used by nothing in this app.
 - `usePlaylist.addLocalFile`: the local-share flow calls
   `addPlaylistLocal` directly from `useLocalShare` instead.
 

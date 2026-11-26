@@ -172,9 +172,6 @@ Wraps one Pinia Colada query and the dialog flag.
 - `load()` returns early while already loading, otherwise awaits `refetch()`.
 - `open = ref(false)`; `show()` sets `open = true` and calls `load()` (fire and
   forget).
-- `reset()` seeds the cache entry with `[]` via `useQueryCache().setQueryData`
-  (used after account changes so a previous account's rooms do not linger; no
-  in-scope component calls it).
 
 Network: `listMyRooms()` is `GET /api/me/rooms` (plain fetch wrapper; see
 [../logic/api.md](../logic/api.md)).

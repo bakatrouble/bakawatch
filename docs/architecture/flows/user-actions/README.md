@@ -147,8 +147,8 @@ These are facts from the code, not opinions:
    web app.
 4. **`playlist:select` cannot succeed.** The server always refuses it with
    `selection_locked`; row clicks are not wired.
-5. **`playlist` rename has no control.** `POST/PATCH` route and
-   `usePlaylist.renameItem` exist, but no element calls them.
+5. **`playlist` rename has no control.** The `PATCH` route exists,
+   but no element calls it.
 6. **The embed `?media=` seed was removed from the join (SYNC-302).** The
    value only feeds the unsupported-media view.
 7. **Embed-only join reasons are unreachable.** `Embed.vue` handles

@@ -99,7 +99,6 @@ Dependencies: `tower_governor::GovernorError`,
 | `proxy_token_limit` | `pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor>` | Per-token proxy limit (1200/min, burst 1200). | — |
 | `media_check_limit` | `pub fn media_check_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP media check, 10/min (burst 10). | — |
 | `otlp_ip_limit` | `pub fn otlp_ip_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP OTLP browser proxy, 120/min (burst 120). | — |
-| `playlist_preview_limit` | `pub fn playlist_preview_limit(session_cookie_name: &str) -> KeyedRateLimitLayer<SessionUserExtractor>` | Per-user playlist preview, 30/min (burst 30), keyed on a session cookie value. | Not installed on any route in this tree (only defined here). |
 
 Doc-comment numbers in this file (`2400/min (10x the 240/min baseline)`,
 `1200/min (10x)`) and the ones in `crates/ratelimit/src/metrics.rs`

@@ -48,7 +48,6 @@ in `crates/realtime/src/dispatch/s2c.rs`.
 | Constructor | Builds |
 | --- | --- |
 | `room_snapshot(state, youtube_iframe_default, permanent)` | `room:snapshot` via `snapshot_payload` |
-| `room_snapshot_with(room_id, payload)` | `room:snapshot` from a built projection |
 | `room_control_structure(state)` | `room:control` with the join/ticker shape |
 | `room_control_playback(state, server_wall_now_ms)` | `room:control` with the playback shape |
 | `room_deleted(room_id)` | `room:deleted` |

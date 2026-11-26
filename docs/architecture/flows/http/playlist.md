@@ -162,8 +162,8 @@ Rename an item.
 - Chain: `crates/api/src/routes/playlist/edit.rs:rename_handler` → `cmd::rename` (sets the
   name, bumps `structuralRevision`, updates `updatedAt`, logs `playlist.rename`) →
   `update_and_fanout`. No resolve.
-- Web: `renamePlaylistItem` → `usePlaylist.renameItem` → inline rename in
-  `PlaylistPanel.vue`.
+- Web: no caller. The client helper `renamePlaylistItem`
+  (`web/src/api/http/playlist.ts`) is exported and unused; no UI rename control exists.
 
 ---
 

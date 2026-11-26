@@ -189,7 +189,6 @@ The same resolver serves the login throttle and the local-media gate. The proxy 
 | viewer limit (`keyed_limit_nonzero`) | `uid` query value | 1200/min | 1200 | `GET`/`HEAD /api/media/local/{id}`, both HLS routes | not counted |
 | `media_check_limit` | client IP | 10/min | 10 | `POST /api/media/check` | `media_check` |
 | `otlp_ip_limit` | client IP | 120/min | 120 | both OTLP POST paths | not counted |
-| `playlist_preview_limit` | session user | 30/min | 30 | no route | `playlist_preview` (always zero) |
 
 A key that cannot be extracted is denied: a missing peer address becomes
 `500 rate_limit_key_unavailable`, and the viewer extractor's missing/blank `uid` becomes

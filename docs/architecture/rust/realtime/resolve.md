@@ -122,11 +122,10 @@ a no-op.
 | `DurationJob` | `struct { room_id, item_id, source_url, fetch_url }` | One pending probe; `source_url` is the staleness check, `fetch_url` what ffprobe reads. |
 | `known_duration_secs` | `fn known_duration_secs(&PlaylistItem) -> Option<f64>` | `item_duration_ms / 1000`. |
 | `duration_job_for` | `fn duration_job_for(&RoomState, room_id, item_id) -> Option<DurationJob>` | The decision above. |
-| `apply_duration_result` | `fn apply_duration_result(state, item_id, secs: f64, now: i64) -> bool` | Non-finite/≤0 → `false`; item must be `ready` with unknown duration; writes the extra, bumps revision, `updated_at`. |
-| `DurationSkip` (private) | `enum { Skipped }` | Mutation refusal. |
+| `DurationSkip` | `pub enum { Skipped }` | Mutation refusal. |
 | `run_duration_job` | `async fn run_duration_job(store, serve, job) -> Option<RoomState>` | `probe_secs`, then `room_state_update` with `stamp_duration`; `Some(saved)` or `None` with a `debug!`. |
 | `probe_secs` (private) | `async fn -> Option<f64>` | `probe_duration(fetch_url, allow, SystemDns)`; failure logs `debug!` with redacted room and leaves the item. |
-| `stamp_duration` (private) | `fn -> Result<(), DurationSkip>` | Refuses when the item is gone, its `source_url` changed, or a duration landed; otherwise `item_duration`. |
+| `stamp_duration` | `pub fn stamp_duration(state, item_id, expected_source, secs, ctx) -> Result<(), DurationSkip>`; the duration tests call it directly | Refuses when the item is gone, its `source_url` changed, or a duration landed; otherwise `item_duration`. |
 
 ---
 

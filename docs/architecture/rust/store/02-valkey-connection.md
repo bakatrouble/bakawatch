@@ -113,22 +113,12 @@ Every method applies `pk` and `run`, so each shares the per-operation timeout.
 | Method | Signature | Command | Notes |
 | --- | --- | --- | --- |
 | `get` | `async fn get(&self, key: &str) -> Result<Option<String>, StoreError>` | `GET` | `None` when absent |
-| `account_exists` | `async fn account_exists(&self, uid: &str) -> Result<bool, StoreError>` | `EXISTS user:{uid}` | Doc comment describes room-ownership resolution (an identity with an account row is a `user`); no caller in this workspace now that accounts are SQL rows |
 | `set` | `async fn set(&self, key: &str, value: &str) -> Result<(), StoreError>` | `SET` | No TTL |
 | `set_with_ttl` | `async fn set_with_ttl(&self, key, value, ttl_secs) -> Result<(), StoreError>` | `SET EX` | |
 | `set_nx_with_ttl` | `async fn set_nx_with_ttl(&self, key, value, ttl_secs) -> Result<bool, StoreError>` | `SET key value EX ttl NX` | `true` when this caller created the key; used for the yt-dlp extract lock |
 | `touch` | `async fn touch(&self, key, ttl_secs) -> Result<bool, StoreError>` | `EXPIRE` | `true` when the key exists; used for sliding TTLs and lock heartbeats |
 | `ttl` | `async fn ttl(&self, key: &str) -> Result<Option<i64>, StoreError>` | `TTL` | Negative reply (absent or no expiry) maps to `None` |
 | `del` | `async fn del(&self, key: &str) -> Result<(), StoreError>` | `DEL` | Absent key is not an error |
-| `mget_many` | `async fn mget_many(&self, keys: &[String]) -> Result<Vec<Option<String>>, StoreError>` | Lua loop of `GET` | One round trip, input order, absent keys `None`; empty input returns empty without a round trip. Documented for batched `room:{id}:state` reads |
-
-`mget_many` script:
-
-```lua
-local out = {}
-for i, k in ipairs(KEYS) do out[i] = redis.call("GET", k) end
-return out
-```
 
 ## HASH and SET commands (`conn/hash.rs`)
 
@@ -137,15 +127,6 @@ return out
 | `hset` | `async fn hset(&self, key, field, value) -> Result<(), StoreError>` | `HSET` | No TTL; used for `room:{id}:identity` |
 | `hget` | `async fn hget(&self, key, field) -> Result<Option<String>, StoreError>` | `HGET` | |
 | `smembers` | `async fn smembers(&self, key) -> Result<Vec<String>, StoreError>` | `SMEMBERS` | Empty when absent; used for `user:{uid}:identities` and pending-resolve members |
-| `hgetall_many` | `async fn hgetall_many(&self, keys: &[String]) -> Result<Vec<Vec<String>>, StoreError>` | Lua loop of `HGETALL` | Flat field/value list per key, input order, missing rows empty; empty input short-circuits |
-
-`hgetall_many` script:
-
-```lua
-local out = {}
-for i, k in ipairs(KEYS) do out[i] = redis.call("HGETALL", k) end
-return out
-```
 
 ## Per-operation timeout (`timeout.rs`)
 
@@ -177,13 +158,12 @@ Commands this crate issues, and where:
 | `PING` | `Store::ping`, `is_healthy` |
 | `PUBLISH` | `Store::publish` |
 | `EVALSHA` / `EVAL` | `Store::eval`, `eval_on` |
-| `GET` | `Store::get`, `mget_many` (Lua), session/room/throttle helpers |
+| `GET` | `Store::get`, session/room/throttle helpers |
 | `SET`, `SET EX`, `SET EX NX` | `set`, `set_with_ttl`, `set_nx_with_ttl` |
-| `EXISTS` | `account_exists` |
 | `EXPIRE` | `touch` |
 | `TTL` | `ttl` |
 | `DEL` | `del` |
-| `HSET`, `HGET`, `HGETALL` | `hset`, `hget`, `hgetall_many` |
+| `HSET`, `HGET` | `hset`, `hget` |
 | `SMEMBERS`, `SADD`, `SREM`, `SISMEMBER` | `smembers`, and scripts in `scripts.rs`, `store/ops.rs` |
 | `SETEX` | session scripts |
 | `INCR` | `INCR_WITH_TTL_SCRIPT`, throttle scripts |

@@ -113,7 +113,6 @@ Splits menu entries into manual and "Auto-generated" groups.
 | `SplittableMenuEntry` | `{ id, label, kind?: string \| null }` |
 | `currentAutoDubbedAudioLabels` (internal ref) | `ReadonlySet<string>` of labels whose every snapshot entry is auto-dubbed |
 | `setAutoDubbedAudioLabels(labels)` | Replaces the set |
-| `autoDubbedAudioLabels()` | Snapshot getter |
 | `useAutoDubbedAudioLabels()` | The ref itself, for reactive readers |
 | `autoDubbedLabelSet(audios)` | Labels where the auto-dubbed count equals the total count |
 | `isAutoEntry(entry, menuKind, autoLabels)` | Captions: `kind === 'captions'`; audio: label in the set |

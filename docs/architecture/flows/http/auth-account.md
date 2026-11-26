@@ -182,8 +182,7 @@ sequenceDiagram
   `store.identities.load_identities(uid)` (SQL).
 - Store: SQL account row and identity links (read only).
 - Web: `web/src/api/http/account.ts:getMe` (adapts to the app's `MeResponse`) →
-  `web/src/api/queries.ts:useMeQuery` and the session store
-  `web/src/stores/session.ts:fetchMe`, which seeds `['me']`. Consumers: `App.vue`, the
+  the session store `web/src/stores/session.ts:fetchMe`, which seeds `['me']`. Consumers: `App.vue`, the
   router guards, header, `AccountDialog`.
 
 ---
