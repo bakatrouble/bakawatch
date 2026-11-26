@@ -21,7 +21,7 @@ use crate::config::WsConfig;
 use crate::identity::argon::verify_secret_async;
 use crate::identity::store_identity;
 use crate::room::store::{RoomStateUpdateError, room_state_update};
-use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
+use bakawatch_ratelimit::room::{Clock, RoomLimits, RoomUser};
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::ws::MessageKind;
 use bakawatch_store::Store;
@@ -60,7 +60,7 @@ async fn join_existing_room(
 
 /// Spend one `room:join` attempt from the caller's `(room, user)` bucket.
 /// Runs before any argon2 verify, so a denied attempt costs no hashing.
-fn join_attempt_allowed(limits: &RoomLimits, room: &str, user: &str) -> bool {
+fn join_attempt_allowed<C: Clock>(limits: &RoomLimits<C>, room: &str, user: &str) -> bool {
     limits
         .check(MessageKind::RoomJoin, &RoomUser::new(room, user))
         .allowed
@@ -73,11 +73,11 @@ fn join_attempt_allowed(limits: &RoomLimits, room: &str, user: &str) -> bool {
 /// missing room (or no room id) is `room_not_found` and creates nothing. Each
 /// attempt to join a named room spends one `room:join` bucket cell; a denied
 /// attempt answers `rate_limited` before any verify runs.
-pub async fn handle_join_live(
+pub async fn handle_join_live<C: Clock>(
     store: &Store,
     payload: &Value,
     account: Option<Caller>,
-    limits: &RoomLimits,
+    limits: &RoomLimits<C>,
     config: &WsConfig,
     now_ms: i64,
 ) -> Vec<Value> {

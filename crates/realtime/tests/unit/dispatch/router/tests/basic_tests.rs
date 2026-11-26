@@ -87,7 +87,7 @@ fn join_routes_to_join_handler() {
 fn seek_preview_routes_then_bucket_denies_after_burst() {
     // `seek:preview` is routed while the bucket allows; once exhausted the
     // router answers `rate_limited` instead.
-    let router = Router::new();
+    let router = frozen_router();
     assert_eq!(
         HandlerId::for_message_type("seek:preview"),
         Some(HandlerId::SeekPreview)

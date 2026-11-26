@@ -10,11 +10,12 @@ use bakawatch_schema::ws::MessageKind;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
-use governor::{
-    Quota, RateLimiter,
-    clock::{Clock as _, QuantaClock},
-    state::keyed::DashMapStateStore,
-};
+use governor::{Quota, RateLimiter, middleware::NoOpMiddleware, state::keyed::DashMapStateStore};
+
+/// The clock trait [`RoomLimits`] is generic over, and the production clock
+/// ([`QuantaClock`]). Re-exported so callers that inject a clock need no
+/// `governor` dependency of their own.
+pub use governor::clock::{Clock, FakeRelativeClock, QuantaClock};
 
 /// Key for the per-`(room, user)` WS buckets.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -103,7 +104,11 @@ const WEBRTC_SIGNAL_BATCH_NZ: NonZeroU32 = nonzero(WEBRTC_SIGNAL_BATCH);
 
 use crate::nonzero;
 
-type RoomLimiter = RateLimiter<RoomUser, DashMapStateStore<RoomUser>, QuantaClock>;
+/// One keyed bucket set, timed by clock `C`. Production uses [`QuantaClock`]
+/// (the `RoomLimits` default); tests inject a fake clock through
+/// [`RoomLimits::with_clock`] so a burst cannot refill mid-run.
+type RoomLimiter<C> =
+    RateLimiter<RoomUser, DashMapStateStore<RoomUser>, C, NoOpMiddleware<<C as Clock>::Instant>>;
 
 fn quota(cells: NonZeroU32, period: Duration) -> Quota {
     let Some(quota) = Quota::with_period(period) else {
@@ -141,51 +146,50 @@ impl Check {
     }
 }
 
-/// The eight per-`(room, user)` WS buckets. The dispatch `Router` owns one
-/// instance, so the type has no `Clone`.
+/// The eight per-`(room, user)` WS buckets, timed by clock `C`. The dispatch
+/// `Router` owns one instance, so the type has no `Clone`.
 #[derive(Debug)]
-pub struct RoomLimits {
-    seek_preview: RoomLimiter,
-    playback_seek: RoomLimiter,
-    playback_toggle: RoomLimiter,
-    participant_update: RoomLimiter,
-    cursor_point: RoomLimiter,
-    webrtc_signal: RoomLimiter,
-    playlist_preview: RoomLimiter,
-    room_join: RoomLimiter,
+pub struct RoomLimits<C: Clock = QuantaClock> {
+    seek_preview: RoomLimiter<C>,
+    playback_seek: RoomLimiter<C>,
+    playback_toggle: RoomLimiter<C>,
+    participant_update: RoomLimiter<C>,
+    cursor_point: RoomLimiter<C>,
+    webrtc_signal: RoomLimiter<C>,
+    playlist_preview: RoomLimiter<C>,
+    room_join: RoomLimiter<C>,
 }
 
-impl RoomLimits {
-    /// Build all eight buckets with the quotas above.
+impl RoomLimits<QuantaClock> {
+    /// Build all eight buckets with the quotas above, timed by the wall clock.
     #[must_use]
     pub fn new() -> Self {
+        Self::with_clock(&QuantaClock::default())
+    }
+}
+
+impl<C: Clock + Clone> RoomLimits<C> {
+    /// Build all eight buckets with the quotas above, timed by `clock`. Every
+    /// bucket reads the same clock; a fake clock makes refill deterministic.
+    #[must_use]
+    pub fn with_clock(clock: &C) -> Self {
+        let bucket = |cells: NonZeroU32, period: Duration| {
+            RoomLimiter::dashmap_with_clock(quota(cells, period), clock.clone())
+        };
         Self {
-            seek_preview: RoomLimiter::dashmap(quota(SEEK_PREVIEW_CELLS_NZ, SEEK_PREVIEW_PERIOD)),
-            playback_seek: RoomLimiter::dashmap(quota(
-                PLAYBACK_SEEK_CELLS_NZ,
-                PLAYBACK_SEEK_PERIOD,
-            )),
-            playback_toggle: RoomLimiter::dashmap(quota(
-                PLAYBACK_TOGGLE_CELLS_NZ,
-                PLAYBACK_TOGGLE_PERIOD,
-            )),
-            participant_update: RoomLimiter::dashmap(quota(
-                PARTICIPANT_UPDATE_CELLS_NZ,
-                PARTICIPANT_UPDATE_PERIOD,
-            )),
-            cursor_point: RoomLimiter::dashmap(quota(CURSOR_POINT_CELLS_NZ, CURSOR_POINT_PERIOD)),
-            webrtc_signal: RoomLimiter::dashmap(quota(
-                WEBRTC_SIGNAL_CELLS_NZ,
-                WEBRTC_SIGNAL_PERIOD,
-            )),
-            playlist_preview: RoomLimiter::dashmap(quota(
-                PLAYLIST_PREVIEW_CELLS_NZ,
-                PLAYLIST_PREVIEW_PERIOD,
-            )),
-            room_join: RoomLimiter::dashmap(quota(ROOM_JOIN_CELLS_NZ, ROOM_JOIN_PERIOD)),
+            seek_preview: bucket(SEEK_PREVIEW_CELLS_NZ, SEEK_PREVIEW_PERIOD),
+            playback_seek: bucket(PLAYBACK_SEEK_CELLS_NZ, PLAYBACK_SEEK_PERIOD),
+            playback_toggle: bucket(PLAYBACK_TOGGLE_CELLS_NZ, PLAYBACK_TOGGLE_PERIOD),
+            participant_update: bucket(PARTICIPANT_UPDATE_CELLS_NZ, PARTICIPANT_UPDATE_PERIOD),
+            cursor_point: bucket(CURSOR_POINT_CELLS_NZ, CURSOR_POINT_PERIOD),
+            webrtc_signal: bucket(WEBRTC_SIGNAL_CELLS_NZ, WEBRTC_SIGNAL_PERIOD),
+            playlist_preview: bucket(PLAYLIST_PREVIEW_CELLS_NZ, PLAYLIST_PREVIEW_PERIOD),
+            room_join: bucket(ROOM_JOIN_CELLS_NZ, ROOM_JOIN_PERIOD),
         }
     }
+}
 
+impl<C: Clock> RoomLimits<C> {
     /// GCRA check for one message. `webrtc:signal` consumes
     /// [`WEBRTC_SIGNAL_BATCH`] cells per message; the rest consume one.
     /// A batch that can never fit (config bug) denies (fail-closed).
@@ -212,7 +216,7 @@ impl RoomLimits {
     }
 }
 
-impl Default for RoomLimits {
+impl Default for RoomLimits<QuantaClock> {
     fn default() -> Self {
         Self::new()
     }

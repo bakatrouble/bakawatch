@@ -13,7 +13,7 @@ fn cursor_point_routes_for_guests_then_bucket_denies() {
     // `cursor:point` is not role-gated: a guest in a room session routes to
     // the handler while the bucket allows, and the bucket then answers
     // `rate_limited`.
-    let router = Router::new();
+    let router = frozen_router();
     assert_eq!(
         HandlerId::for_message_type("cursor:point"),
         Some(HandlerId::CursorPoint)

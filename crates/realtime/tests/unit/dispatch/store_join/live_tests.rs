@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use bakawatch_ratelimit::room::{ROOM_JOIN_CELLS, RoomLimits};
+use bakawatch_ratelimit::room::{FakeRelativeClock, ROOM_JOIN_CELLS, RoomLimits};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::dispatch::store_join::*;
 use bakawatch_realtime::identity::argon::set_join_password;
@@ -235,7 +235,10 @@ async fn live_join_password_accepts_and_rejects() {
 async fn live_join_rate_limit_rejects_after_wrong_passwords() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let config = WsConfig::test_config();
-    let limits = RoomLimits::new();
+    // A fake clock: the join bucket refills one cell per 6 s of wall-clock
+    // time, so a real clock would let a slow run refill it mid-test. Only
+    // an explicit `advance` moves this one.
+    let limits = RoomLimits::with_clock(&FakeRelativeClock::default());
     let room_id = room_with_password(&store, "live-pw-2").await;
 
     // Burst of wrong-password attempts from one (room, user) bucket.

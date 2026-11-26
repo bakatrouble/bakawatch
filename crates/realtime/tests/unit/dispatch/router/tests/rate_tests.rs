@@ -40,7 +40,7 @@ fn guest_playback_rejected_by_gate_before_any_handler() {
 fn playback_seek_bucket_rate_limits_before_handler() {
     use bakawatch_ratelimit::room::PLAYBACK_SEEK_CELLS;
 
-    let router = Router::new();
+    let router = frozen_router();
     let msg_type = "playback:seek";
     let key = RoomUser::new("room-a", "user-1");
     for _ in 0..PLAYBACK_SEEK_CELLS {
@@ -72,7 +72,7 @@ fn playback_seek_bucket_rate_limits_before_handler() {
 fn playlist_preview_routes_and_buckets_before_handler() {
     use bakawatch_ratelimit::room::PLAYLIST_PREVIEW_CELLS;
 
-    let router = Router::new();
+    let router = frozen_router();
     let msg_type = "playlist:preview";
     assert_eq!(
         HandlerId::for_message_type(msg_type),
@@ -132,7 +132,7 @@ fn playlist_import_has_no_socket_handler() {
 fn signal_routes_for_guests_and_buckets_after_its_burst() {
     use bakawatch_ratelimit::room::{WEBRTC_SIGNAL_BATCH, WEBRTC_SIGNAL_CELLS};
 
-    let router = Router::new();
+    let router = frozen_router();
     let msg_type = "local-media:webrtc:signal";
     assert_eq!(
         HandlerId::for_message_type(msg_type),

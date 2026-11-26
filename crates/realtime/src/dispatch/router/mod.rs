@@ -20,7 +20,7 @@ mod checks;
 use serde_json::Value;
 
 use crate::room::gate::{self, UNAUTHORIZED_CODE};
-use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
+use bakawatch_ratelimit::room::{Clock, QuantaClock, RoomLimits, RoomUser};
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::PlaybackOp;
 use bakawatch_schema::shared::SessionKind;
@@ -128,23 +128,31 @@ pub enum RouteOutcome {
 
 /// Typed message → handler dispatch plus the WS bucket check.
 #[derive(Debug)]
-pub struct Router {
-    limits: RoomLimits,
+pub struct Router<C: Clock = QuantaClock> {
+    limits: RoomLimits<C>,
 }
 
-impl Router {
-    /// Router with empty WS buckets (per-`(room, user)` spend starts at zero).
+impl Router<QuantaClock> {
+    /// Router with empty WS buckets (per-`(room, user)` spend starts at zero),
+    /// timed by the wall clock.
     #[must_use]
     pub fn new() -> Self {
-        Self {
-            limits: RoomLimits::new(),
-        }
+        Self::with_limits(RoomLimits::new())
+    }
+}
+
+impl<C: Clock> Router<C> {
+    /// Router over the given WS buckets. Tests pass buckets timed by a fake
+    /// clock so a burst cannot refill while it runs.
+    #[must_use]
+    pub fn with_limits(limits: RoomLimits<C>) -> Self {
+        Self { limits }
     }
 
     /// The WS buckets this router checks. `room:join` attempts spend from the
     /// same buckets, inside the join flow.
     #[must_use]
-    pub fn limits(&self) -> &RoomLimits {
+    pub fn limits(&self) -> &RoomLimits<C> {
         &self.limits
     }
 
@@ -195,7 +203,7 @@ impl Router {
     }
 }
 
-impl Default for Router {
+impl Default for Router<QuantaClock> {
     fn default() -> Self {
         Self::new()
     }

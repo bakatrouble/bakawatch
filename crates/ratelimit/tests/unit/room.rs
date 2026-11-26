@@ -8,9 +8,16 @@ fn key(room: &str, user: &str) -> RoomUser {
     RoomUser::new(room, user)
 }
 
+/// Buckets on a fake clock that only moves when a test advances it, so a
+/// burst never refills while the test runs (the wall clock would, on a slow
+/// machine).
+fn frozen_limits() -> RoomLimits<FakeRelativeClock> {
+    RoomLimits::with_clock(&FakeRelativeClock::default())
+}
+
 #[test]
 fn cursor_point_allows_burst_then_denies() {
-    let limits = RoomLimits::new();
+    let limits = frozen_limits();
     let k = key("room-a", "guest-1");
     for _ in 0..CURSOR_POINT_CELLS {
         assert!(limits.check(MessageKind::CursorPoint, &k).allowed);
@@ -22,7 +29,7 @@ fn cursor_point_allows_burst_then_denies() {
 
 #[test]
 fn seek_preview_allows_burst_then_denies() {
-    let limits = RoomLimits::new();
+    let limits = frozen_limits();
     let k = key("room-a", "user-1");
     for _ in 0..SEEK_PREVIEW_CELLS {
         assert!(limits.check(MessageKind::SeekPreview, &k).allowed);
@@ -34,7 +41,7 @@ fn seek_preview_allows_burst_then_denies() {
 
 #[test]
 fn buckets_are_per_room_and_user() {
-    let limits = RoomLimits::new();
+    let limits = frozen_limits();
     let a = key("room-a", "user-1");
     for _ in 0..SEEK_PREVIEW_CELLS {
         assert!(limits.check(MessageKind::SeekPreview, &a).allowed);
@@ -56,7 +63,7 @@ fn buckets_are_per_room_and_user() {
 
 #[test]
 fn each_kind_enforces_its_own_burst() {
-    let limits = RoomLimits::new();
+    let limits = frozen_limits();
     let k = key("room-a", "user-1");
     for _ in 0..PLAYBACK_SEEK_CELLS {
         assert!(limits.check(MessageKind::PlaybackSeek, &k).allowed);
@@ -70,7 +77,7 @@ fn each_kind_enforces_its_own_burst() {
 
 #[test]
 fn playback_toggle_allows_burst_then_denies() {
-    let limits = RoomLimits::new();
+    let limits = frozen_limits();
     let k = key("room-a", "user-1");
     for _ in 0..PLAYBACK_TOGGLE_CELLS {
         assert!(limits.check(MessageKind::PlaybackToggle, &k).allowed);
@@ -84,7 +91,7 @@ fn playback_toggle_allows_burst_then_denies() {
 fn playlist_preview_allows_thirty_per_minute() {
     use bakawatch_ratelimit::room::PLAYLIST_PREVIEW_CELLS;
     use bakawatch_schema::ws::MessageKind;
-    let limits = RoomLimits::new();
+    let limits = frozen_limits();
     let k = key("room-a", "user-1");
     for _ in 0..PLAYLIST_PREVIEW_CELLS {
         assert!(limits.check(MessageKind::PlaylistPreview, &k).allowed);
@@ -96,7 +103,7 @@ fn playlist_preview_allows_thirty_per_minute() {
 
 #[test]
 fn webrtc_signal_consumes_a_batch_of_four() {
-    let limits = RoomLimits::new();
+    let limits = frozen_limits();
     let k = key("room-a", "user-1");
     // 60 cells / 4 per message = 15 messages fit.
     for _ in 0..(WEBRTC_SIGNAL_CELLS / WEBRTC_SIGNAL_BATCH) {
@@ -108,7 +115,7 @@ fn webrtc_signal_consumes_a_batch_of_four() {
 #[test]
 fn room_join_allows_burst_per_room_and_user_then_denies() {
     use bakawatch_ratelimit::room::ROOM_JOIN_CELLS;
-    let limits = RoomLimits::new();
+    let limits = frozen_limits();
     let k = key("room-a", "guest-1");
     for _ in 0..ROOM_JOIN_CELLS {
         assert!(limits.check(MessageKind::RoomJoin, &k).allowed);
