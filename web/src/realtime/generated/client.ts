@@ -449,10 +449,88 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
         id: string;
         name?: string;
         sourceKind?: string;
-        playbackMode?: string;
         sourceUrl?: string;
+        /** Resolver: `direct`, `relay`, or empty until resolved. */
+        playbackMode?: string;
+        /** Resolver: the default playable URL (minted when relayed). */
         playableUrl?: string;
+        /** Resolver: `resolving`, `ready`, or `error`. */
         ingestStatus?: string;
+        /** Resolver or player error message, when the item failed. */
+        ingestError?: (string | null);
+        /** Known length in seconds (durable). */
+        durationSeconds?: (number | null);
+        /** Known length in milliseconds (durable; read as an alias of `durationSeconds`). */
+        durationMs?: (number | null);
+        /** Thumbnail URL (durable): a minted upstream image or a generated thumbnail. */
+        thumbnailUrl?: (string | null);
+        /** Channel or uploader name (durable). */
+        author?: (string | null);
+        /** Playlist id this item was imported from (durable). */
+        importedFromPlaylistId?: (string | null);
+        /** Provider's local media id for `local_file` items (durable). */
+        localMediaId?: (string | null);
+        /** Provider-declared MIME type of a local file (durable). */
+        localMimeType?: (string | null);
+        /** Provider-declared size of a local file in bytes (durable). */
+        localSizeBytes?: (number | null);
+        /** User id of the member who added a local file (durable). */
+        localOriginUserId?: (string | null);
+        /** Resolver: whether the item is a live broadcast. */
+        isLive?: (boolean | null);
+        /** Resolver: selectable streams. Omitted when empty. */
+        mediaStreams?: ({
+          /** Stream id (`auto` for adaptive, yt-dlp `format_id` otherwise). */
+          id: string;
+          /** Source URL (unminted when relay is planned; the mint step replaces it). */
+          src: string;
+          /** Frame height in px; `None` for adaptive manifests. */
+          height?: (number | null);
+          /** Display label (`Auto`, `720p`, …). */
+          label: string;
+          /** Combined `vcodec,acodec` string, when known. */
+          codecs?: (string | null);
+          /** True for HLS/DASH manifests (ABR lives in the player menu). */
+          adaptive: boolean;
+        })[];
+        /** Resolver: caption tracks. Omitted when empty. */
+        textTracks?: ({
+          /** Track id (`{language}-{position}`, 1-based). */
+          id: string;
+          /** Source URL: raw upstream URL until the mint step proxies it. */
+          src: string;
+          /** Display label (track name or language, ≤64 chars). */
+          label: string;
+          /** BCP-47 language tag, when known. */
+          language?: (string | null);
+          /** Track kind: manual upload vs machine-generated caption. */
+          kind: ("captions" | "subtitles");
+          /** Container format (`vtt`, `srt`, …). Wire name `type`. */
+          type: string;
+          /** True for the original-language track (else the first track). */
+          isDefault: boolean;
+          /** True while `src` is unminted. Skipped on the wire (server-internal mint flag, never sent to clients). */
+          needsMint?: boolean;
+        })[];
+        /** Resolver: audio renditions. Omitted when empty. */
+        audioTracks?: ({
+          /** yt-dlp `format_id` of the chosen rendition for this language. */
+          id: string;
+          /** Display label (note prefix or language, ≤64 chars). */
+          label: string;
+          /** BCP-47 language tag, when reported. */
+          language?: (string | null);
+          /** True for the default (original-language, else first) track. */
+          isDefault: boolean;
+          /** True when the note marks an auto-dubbed rendition. */
+          autoDubbed: boolean;
+          /** Playable source of this track on its own (Jellyfin: the transcoded master with `AudioStreamIndex`). Unminted until the mint step replaces it; absent for yt-dlp renditions, which play through the paired master. */
+          src?: (string | null);
+        })[];
+        /** Resolver: subtitle labels the resolver cannot serve as text. */
+        unavailableTextTracks?: string[];
+        /** Resolver: id of the default stream, when any stream exists. */
+        defaultStreamId?: (string | null);
         /** Chapters from the resolver (two or more, or none). Omitted when empty. */
         chapters?: ({
           /** Chapter start on the item timeline (ms). */
@@ -473,7 +551,6 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           /** SponsorBlock action type; `skip` for every segment kept. */
           actionType: string;
         })[];
-        [key: string]: unknown;
       })[];
       /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
       position: {
@@ -794,10 +871,88 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
         id: string;
         name?: string;
         sourceKind?: string;
-        playbackMode?: string;
         sourceUrl?: string;
+        /** Resolver: `direct`, `relay`, or empty until resolved. */
+        playbackMode?: string;
+        /** Resolver: the default playable URL (minted when relayed). */
         playableUrl?: string;
+        /** Resolver: `resolving`, `ready`, or `error`. */
         ingestStatus?: string;
+        /** Resolver or player error message, when the item failed. */
+        ingestError?: (string | null);
+        /** Known length in seconds (durable). */
+        durationSeconds?: (number | null);
+        /** Known length in milliseconds (durable; read as an alias of `durationSeconds`). */
+        durationMs?: (number | null);
+        /** Thumbnail URL (durable): a minted upstream image or a generated thumbnail. */
+        thumbnailUrl?: (string | null);
+        /** Channel or uploader name (durable). */
+        author?: (string | null);
+        /** Playlist id this item was imported from (durable). */
+        importedFromPlaylistId?: (string | null);
+        /** Provider's local media id for `local_file` items (durable). */
+        localMediaId?: (string | null);
+        /** Provider-declared MIME type of a local file (durable). */
+        localMimeType?: (string | null);
+        /** Provider-declared size of a local file in bytes (durable). */
+        localSizeBytes?: (number | null);
+        /** User id of the member who added a local file (durable). */
+        localOriginUserId?: (string | null);
+        /** Resolver: whether the item is a live broadcast. */
+        isLive?: (boolean | null);
+        /** Resolver: selectable streams. Omitted when empty. */
+        mediaStreams?: ({
+          /** Stream id (`auto` for adaptive, yt-dlp `format_id` otherwise). */
+          id: string;
+          /** Source URL (unminted when relay is planned; the mint step replaces it). */
+          src: string;
+          /** Frame height in px; `None` for adaptive manifests. */
+          height?: (number | null);
+          /** Display label (`Auto`, `720p`, …). */
+          label: string;
+          /** Combined `vcodec,acodec` string, when known. */
+          codecs?: (string | null);
+          /** True for HLS/DASH manifests (ABR lives in the player menu). */
+          adaptive: boolean;
+        })[];
+        /** Resolver: caption tracks. Omitted when empty. */
+        textTracks?: ({
+          /** Track id (`{language}-{position}`, 1-based). */
+          id: string;
+          /** Source URL: raw upstream URL until the mint step proxies it. */
+          src: string;
+          /** Display label (track name or language, ≤64 chars). */
+          label: string;
+          /** BCP-47 language tag, when known. */
+          language?: (string | null);
+          /** Track kind: manual upload vs machine-generated caption. */
+          kind: ("captions" | "subtitles");
+          /** Container format (`vtt`, `srt`, …). Wire name `type`. */
+          type: string;
+          /** True for the original-language track (else the first track). */
+          isDefault: boolean;
+          /** True while `src` is unminted. Skipped on the wire (server-internal mint flag, never sent to clients). */
+          needsMint?: boolean;
+        })[];
+        /** Resolver: audio renditions. Omitted when empty. */
+        audioTracks?: ({
+          /** yt-dlp `format_id` of the chosen rendition for this language. */
+          id: string;
+          /** Display label (note prefix or language, ≤64 chars). */
+          label: string;
+          /** BCP-47 language tag, when reported. */
+          language?: (string | null);
+          /** True for the default (original-language, else first) track. */
+          isDefault: boolean;
+          /** True when the note marks an auto-dubbed rendition. */
+          autoDubbed: boolean;
+          /** Playable source of this track on its own (Jellyfin: the transcoded master with `AudioStreamIndex`). Unminted until the mint step replaces it; absent for yt-dlp renditions, which play through the paired master. */
+          src?: (string | null);
+        })[];
+        /** Resolver: subtitle labels the resolver cannot serve as text. */
+        unavailableTextTracks?: string[];
+        /** Resolver: id of the default stream, when any stream exists. */
+        defaultStreamId?: (string | null);
         /** Chapters from the resolver (two or more, or none). Omitted when empty. */
         chapters?: ({
           /** Chapter start on the item timeline (ms). */
@@ -818,7 +973,6 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           /** SponsorBlock action type; `skip` for every segment kept. */
           actionType: string;
         })[];
-        [key: string]: unknown;
       })[];
       /** Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition. */
       position: {

@@ -82,6 +82,20 @@ export type AddedItemView = {
 };
 
 /**
+ * One linked OIDC identity of an account.
+ */
+export type AdminIdentityLink = {
+    /**
+     * Identity provider id (the `provider` of the link).
+     */
+    provider: string;
+    /**
+     * Unix seconds when the identity was linked, as stored.
+     */
+    linkedAt: string;
+};
+
+/**
  * One row of `GET /api/admin/rooms`: the room record projected to the list shape.
  */
 export type AdminRoomRow = {
@@ -94,6 +108,10 @@ export type AdminRoomRow = {
     ownerKind: 'user' | 'anonymous';
     participantCount: number;
     createdAt: number;
+    /**
+     * Unix millis of the room's last durable write.
+     */
+    updatedAt: number;
 };
 
 /**
@@ -135,6 +153,10 @@ export type AdminUserRow = {
      */
     loginMethods: Array<string>;
     /**
+     * Linked OIDC identities, one per link, with the time each was linked.
+     */
+    identities: Array<AdminIdentityLink>;
+    /**
      * Unix seconds at creation, as stored.
      */
     createdAt: string;
@@ -152,6 +174,36 @@ export type AnonymousIdentity = {
      * Anonymous caller secret (ignored when a session is present).
      */
     userSecret?: string | null;
+};
+
+/**
+ * One playlist audio track. `serde` is camelCase for later wire use.
+ */
+export type AudioTrack = {
+    /**
+     * yt-dlp `format_id` of the chosen rendition for this language.
+     */
+    id: string;
+    /**
+     * Display label (note prefix or language, ≤64 chars).
+     */
+    label: string;
+    /**
+     * BCP-47 language tag, when reported.
+     */
+    language?: string | null;
+    /**
+     * True for the default (original-language, else first) track.
+     */
+    isDefault: boolean;
+    /**
+     * True when the note marks an auto-dubbed rendition.
+     */
+    autoDubbed: boolean;
+    /**
+     * Playable source of this track on its own (Jellyfin: the transcoded master with `AudioStreamIndex`). Unminted until the mint step replaces it; absent for yt-dlp renditions, which play through the paired master.
+     */
+    src?: string | null;
 };
 
 /**
@@ -482,6 +534,36 @@ export type MeUser = {
 };
 
 /**
+ * One selectable stream. `serde` is camelCase for later wire use.
+ */
+export type MediaStream = {
+    /**
+     * Stream id (`auto` for adaptive, yt-dlp `format_id` otherwise).
+     */
+    id: string;
+    /**
+     * Source URL (unminted when relay is planned; the mint step replaces it).
+     */
+    src: string;
+    /**
+     * Frame height in px; `None` for adaptive manifests.
+     */
+    height?: number | null;
+    /**
+     * Display label (`Auto`, `720p`, …).
+     */
+    label: string;
+    /**
+     * Combined `vcodec,acodec` string, when known.
+     */
+    codecs?: string | null;
+    /**
+     * True for HLS/DASH manifests (ABR lives in the player menu).
+     */
+    adaptive: boolean;
+};
+
+/**
  * `POST /api/rooms/{id}/playlist/items/{itemId}/move` JSON body: move an item within the playlist. The item's own id is the move source; only the destination index travels in the body.
  */
 export type MoveRequest = {
@@ -729,16 +811,89 @@ export type PlaylistChapter = {
 };
 
 /**
- * One playlist entry. Anything beyond the core fields rides along in `extra`.
+ * One playlist entry, merged from its durable and resolver halves. Absent optional fields are omitted from the wire, as before the split.
  */
 export type PlaylistItem = {
     id: string;
     name?: string;
     sourceKind?: string;
-    playbackMode?: string;
     sourceUrl?: string;
+    /**
+     * Resolver: `direct`, `relay`, or empty until resolved.
+     */
+    playbackMode?: string;
+    /**
+     * Resolver: the default playable URL (minted when relayed).
+     */
     playableUrl?: string;
+    /**
+     * Resolver: `resolving`, `ready`, or `error`.
+     */
     ingestStatus?: string;
+    /**
+     * Resolver or player error message, when the item failed.
+     */
+    ingestError?: string | null;
+    /**
+     * Known length in seconds (durable).
+     */
+    durationSeconds?: number | null;
+    /**
+     * Known length in milliseconds (durable; read as an alias of `durationSeconds`).
+     */
+    durationMs?: number | null;
+    /**
+     * Thumbnail URL (durable): a minted upstream image or a generated thumbnail.
+     */
+    thumbnailUrl?: string | null;
+    /**
+     * Channel or uploader name (durable).
+     */
+    author?: string | null;
+    /**
+     * Playlist id this item was imported from (durable).
+     */
+    importedFromPlaylistId?: string | null;
+    /**
+     * Provider's local media id for `local_file` items (durable).
+     */
+    localMediaId?: string | null;
+    /**
+     * Provider-declared MIME type of a local file (durable).
+     */
+    localMimeType?: string | null;
+    /**
+     * Provider-declared size of a local file in bytes (durable).
+     */
+    localSizeBytes?: number | null;
+    /**
+     * User id of the member who added a local file (durable).
+     */
+    localOriginUserId?: string | null;
+    /**
+     * Resolver: whether the item is a live broadcast.
+     */
+    isLive?: boolean | null;
+    /**
+     * Resolver: selectable streams. Omitted when empty.
+     */
+    mediaStreams?: Array<MediaStream>;
+    /**
+     * Resolver: caption tracks. Omitted when empty.
+     */
+    textTracks?: Array<TextTrack>;
+    /**
+     * Resolver: audio renditions. Omitted when empty.
+     */
+    audioTracks?: Array<AudioTrack>;
+    /**
+     * Resolver: subtitle labels the resolver cannot serve as text.
+     */
+    unavailableTextTracks?: Array<string>;
+    /**
+     * Resolver: id of the default stream, when any stream exists.
+     */
+    defaultStreamId?: string | null;
     /**
      * Chapters from the resolver (two or more, or none). Omitted when empty.
      */
@@ -747,7 +902,6 @@ export type PlaylistItem = {
      * SponsorBlock segments fetched at resolve (YouTube items only). Omitted when empty.
      */
     sponsorSegments?: Array<SponsorSegment>;
-    [key: string]: unknown;
 };
 
 /**
@@ -1134,6 +1288,45 @@ export type StallNotice = {
 };
 
 /**
+ * One playlist text track. `serde` is camelCase for later wire use.
+ */
+export type TextTrack = {
+    /**
+     * Track id (`{language}-{position}`, 1-based).
+     */
+    id: string;
+    /**
+     * Source URL: raw upstream URL until the mint step proxies it.
+     */
+    src: string;
+    /**
+     * Display label (track name or language, ≤64 chars).
+     */
+    label: string;
+    /**
+     * BCP-47 language tag, when known.
+     */
+    language?: string | null;
+    /**
+     * Manual subtitle vs automatic caption.
+     */
+    kind: TrackKind;
+    /**
+     * Container format (`vtt`, `srt`, …). Wire name `type`.
+     */
+    type: string;
+    /**
+     * True for the original-language track (else the first track).
+     */
+    isDefault: boolean;
+};
+
+/**
+ * Track kind: manual upload vs machine-generated caption.
+ */
+export type TrackKind = 'captions' | 'subtitles';
+
+/**
  * Success body for `DELETE /api/auth/oidc/link`.
  */
 export type UnlinkResponse = {
@@ -1181,6 +1374,232 @@ export type YtDlpMetricsBody = {
      * `PostProcessFailed` events seen since process start.
      */
     postprocessFailed: number;
+};
+
+/**
+ * One playlist entry, merged from its durable and resolver halves. Absent optional fields are omitted from the wire, as before the split.
+ */
+export type PlaylistItemWritable = {
+    id: string;
+    name?: string;
+    sourceKind?: string;
+    sourceUrl?: string;
+    /**
+     * Resolver: `direct`, `relay`, or empty until resolved.
+     */
+    playbackMode?: string;
+    /**
+     * Resolver: the default playable URL (minted when relayed).
+     */
+    playableUrl?: string;
+    /**
+     * Resolver: `resolving`, `ready`, or `error`.
+     */
+    ingestStatus?: string;
+    /**
+     * Resolver or player error message, when the item failed.
+     */
+    ingestError?: string | null;
+    /**
+     * Known length in seconds (durable).
+     */
+    durationSeconds?: number | null;
+    /**
+     * Known length in milliseconds (durable; read as an alias of `durationSeconds`).
+     */
+    durationMs?: number | null;
+    /**
+     * Thumbnail URL (durable): a minted upstream image or a generated thumbnail.
+     */
+    thumbnailUrl?: string | null;
+    /**
+     * Channel or uploader name (durable).
+     */
+    author?: string | null;
+    /**
+     * Playlist id this item was imported from (durable).
+     */
+    importedFromPlaylistId?: string | null;
+    /**
+     * Provider's local media id for `local_file` items (durable).
+     */
+    localMediaId?: string | null;
+    /**
+     * Provider-declared MIME type of a local file (durable).
+     */
+    localMimeType?: string | null;
+    /**
+     * Provider-declared size of a local file in bytes (durable).
+     */
+    localSizeBytes?: number | null;
+    /**
+     * User id of the member who added a local file (durable).
+     */
+    localOriginUserId?: string | null;
+    /**
+     * Resolver: whether the item is a live broadcast.
+     */
+    isLive?: boolean | null;
+    /**
+     * Resolver: selectable streams. Omitted when empty.
+     */
+    mediaStreams?: Array<MediaStream>;
+    /**
+     * Resolver: caption tracks. Omitted when empty.
+     */
+    textTracks?: Array<TextTrackWritable>;
+    /**
+     * Resolver: audio renditions. Omitted when empty.
+     */
+    audioTracks?: Array<AudioTrack>;
+    /**
+     * Resolver: subtitle labels the resolver cannot serve as text.
+     */
+    unavailableTextTracks?: Array<string>;
+    /**
+     * Resolver: id of the default stream, when any stream exists.
+     */
+    defaultStreamId?: string | null;
+    /**
+     * Chapters from the resolver (two or more, or none). Omitted when empty.
+     */
+    chapters?: Array<PlaylistChapter>;
+    /**
+     * SponsorBlock segments fetched at resolve (YouTube items only). Omitted when empty.
+     */
+    sponsorSegments?: Array<SponsorSegment>;
+};
+
+/**
+ * Success body for playlist mutations: the room id plus the shared [`RoomStateView`] (playlist, position, structural revision).
+ */
+export type PlaylistStateResponseWritable = {
+    /**
+     * Room slug.
+     */
+    roomId: string;
+    /**
+     * Shared playlist + position + structural revision slice.
+     */
+    state: RoomStateViewWritable;
+};
+
+/**
+ * `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
+ *
+ * Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
+ */
+export type RoomSnapshotPayloadWritable = {
+    /**
+     * Room the snapshot belongs to.
+     */
+    roomId: string;
+    /**
+     * Persisted owner id.
+     */
+    ownerId: string;
+    /**
+     * Display name, null when unset (falls back to the slug).
+     */
+    displayName?: string | null;
+    /**
+     * Shared playlist + position + structural revision slice.
+     */
+    state: RoomStateViewWritable;
+    /**
+     * Participants keyed by user id.
+     */
+    participants: {
+        [key: string]: Participant;
+    };
+    /**
+     * Action log, newest first.
+     */
+    actionLog: Array<ActionLogSnapshotEntry>;
+    /**
+     * Public security view (never hash/salt).
+     */
+    roomSecurity: RoomSecurityPublic;
+    /**
+     * Effective YouTube IFrame value (room override over server default).
+     */
+    youtubeIframe: boolean;
+    /**
+     * Per-room override, null when unset.
+     */
+    youtubeIframeOverride?: boolean | null;
+    /**
+     * SponsorBlock settings with every known category filled in (defaults included): `enabled` plus the mode of each category.
+     */
+    sponsorBlock: SponsorBlockView;
+    /**
+     * Custom-slug rooms are permanent; random-slug rooms are swept.
+     */
+    permanent: boolean;
+    /**
+     * Server clock (ms) of the room's last update.
+     */
+    updatedAt: number;
+    /**
+     * Room generation.
+     */
+    generation: number;
+};
+
+/**
+ * Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire.
+ */
+export type RoomStateViewWritable = {
+    /**
+     * Playlist items in order.
+     */
+    playlist: Array<PlaylistItemWritable>;
+    /**
+     * Playback anchor plus the current index.
+     */
+    position: PlaybackPosition;
+    /**
+     * Structure revision that moved.
+     */
+    structuralRevision: number;
+};
+
+/**
+ * One playlist text track. `serde` is camelCase for later wire use.
+ */
+export type TextTrackWritable = {
+    /**
+     * Track id (`{language}-{position}`, 1-based).
+     */
+    id: string;
+    /**
+     * Source URL: raw upstream URL until the mint step proxies it.
+     */
+    src: string;
+    /**
+     * Display label (track name or language, ≤64 chars).
+     */
+    label: string;
+    /**
+     * BCP-47 language tag, when known.
+     */
+    language?: string | null;
+    /**
+     * Manual subtitle vs automatic caption.
+     */
+    kind: TrackKind;
+    /**
+     * Container format (`vtt`, `srt`, …). Wire name `type`.
+     */
+    type: string;
+    /**
+     * True for the original-language track (else the first track).
+     */
+    isDefault: boolean;
+    /**
+     * True while `src` is unminted. Skipped on the wire (server-internal mint flag, never sent to clients).
+     */
+    needsMint?: boolean;
 };
 
 export type DeleteAccountData = {

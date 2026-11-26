@@ -46,6 +46,12 @@
         { label: 'admin', value: 'admin' },
     ];
 
+    // `linkedAt` is unix seconds as stored; show the local date.
+    function linkedAtLabel(linkedAt: string): string {
+        const seconds = Number(linkedAt);
+        return Number.isFinite(seconds) ? new Date(seconds * 1000).toLocaleDateString() : linkedAt;
+    }
+
     function onRoleSelect(user: AdminUser, value: unknown): void {
         if (value === 'user' || value === 'admin') {
             void onUpdate(user, { siteRole: value });
@@ -62,6 +68,7 @@
                 <tr class="text-muted-foreground">
                     <th class="py-1 font-medium" scope="col">Username</th>
                     <th class="py-1 font-medium" scope="col">Methods</th>
+                    <th class="py-1 font-medium" scope="col">Linked</th>
                     <th class="py-1 font-medium" scope="col">Role</th>
                     <th class="py-1 font-medium" scope="col">Disabled</th>
                 </tr>
@@ -70,6 +77,11 @@
                 <tr v-for="user in users" :key="user.uid" class="border-t border-border">
                     <td class="py-1">{{ user.username }}</td>
                     <td class="py-1 text-muted-foreground">{{ user.loginMethods.join(', ') }}</td>
+                    <td class="py-1 text-muted-foreground">
+                        <template v-for="link in user.identities" :key="link.provider">
+                            <div>{{ link.provider }}: {{ linkedAtLabel(link.linkedAt) }}</div>
+                        </template>
+                    </td>
                     <td class="py-1">
                         <u-select
                             :model-value="user.role"

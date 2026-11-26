@@ -18,6 +18,7 @@ export interface AdminApiUser {
     siteRole: string;
     disabled: boolean;
     loginMethods: string[];
+    identities: { provider: string; linkedAt: string }[];
     createdAt: string;
 }
 
@@ -127,6 +128,7 @@ function toAdminUser(data: AdminApiUser): AdminUser {
         role: data.siteRole === 'admin' ? 'admin' : 'user',
         disabled: data.disabled,
         loginMethods: [...data.loginMethods],
+        identities: data.identities.map((link) => ({ ...link })),
     };
 }
 

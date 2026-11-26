@@ -55,12 +55,19 @@ export interface RoomDetail extends RoomSummary {
     items: PlaylistItem[];
 }
 
+// One linked OIDC identity of an account, with its link time (unix seconds).
+export interface AdminIdentityLink {
+    provider: string;
+    linkedAt: string;
+}
+
 export interface AdminUser {
     uid: string;
     username: string;
     role: SiteRole;
     disabled: boolean;
     loginMethods: string[];
+    identities: AdminIdentityLink[];
 }
 
 // GET /api/me
