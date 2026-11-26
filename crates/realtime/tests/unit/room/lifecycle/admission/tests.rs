@@ -2,7 +2,6 @@
 
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::room::lifecycle::admission::*;
-use bakawatch_realtime::room::lifecycle::slugs;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_store::test_helpers::live_store;
@@ -167,8 +166,10 @@ async fn live_valkey_create_room_custom_slug_race() {
     assert_eq!(random_state.owner_id, "anon-1");
     assert_eq!(random_state.owner_kind, OwnerKind::Anonymous);
 
-    slugs::release_slug(&store, &slug).await.expect("cleanup");
-    slugs::release_slug(&store, &random)
+    store.live.release_claim(&slug).await.expect("cleanup");
+    store
+        .live
+        .release_claim(&random)
         .await
         .expect("cleanup random");
 }

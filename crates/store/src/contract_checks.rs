@@ -5,8 +5,11 @@
 use super::{RoomRegistration, contract::fail};
 use crate::repos::accounts::RegisterOutcome;
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
-use crate::sql::SqlStore;
-use bakawatch_schema::room::OwnerKind;
+use crate::repos::room_record::durable_insert;
+use crate::slugs::normalize_custom_slug;
+use crate::sql::{SqlStore, SqlStoreError};
+use bakawatch_schema::room::split::{merge, split};
+use bakawatch_schema::room::{OwnerKind, RoomState, create_room_state};
 
 fn reg<'a>(slug: &'a str, owner: &'a str, now_ms: i64) -> RoomRegistration<'a> {
     RoomRegistration {
@@ -19,18 +22,37 @@ fn reg<'a>(slug: &'a str, owner: &'a str, now_ms: i64) -> RoomRegistration<'a> {
     }
 }
 
+/// Claim the registry row for a room the way room creation does: the
+/// durable row is the claim (`LiveRoomsRepo::claim_record` runs the same
+/// insert before it writes the live half). `None` when the slug is taken
+/// or invalid, so a later claim reads back nothing.
+pub(crate) async fn claim_room(
+    repo: &SqlStore,
+    reg: RoomRegistration<'_>,
+) -> Result<Option<RoomState>, SqlStoreError> {
+    let Ok(slug) = normalize_custom_slug(reg.slug) else {
+        return Ok(None);
+    };
+    let mut fresh = create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
+    fresh.permanent = reg.permanent;
+    fresh.display_name = reg.display_name.map(str::to_owned);
+    let (durable, ephemeral) = split(&fresh);
+    if !durable_insert(repo.db(), &durable, ephemeral.empty_since_ms).await? {
+        return Ok(None);
+    }
+    Ok(Some(merge(durable, ephemeral)))
+}
+
 /// Rooms: register, duplicate, find, owner lists.
 pub(super) async fn check_rooms(repo: &SqlStore, uid: &str, other: &str) -> Result<(), String> {
-    let room = repo
-        .register_room(reg("contract-room", uid, 1_700_000_000_000))
+    let room = claim_room(repo, reg("contract-room", uid, 1_700_000_000_000))
         .await
         .map_err(|e| fail("room_register", format!("{e:?}")))?
         .ok_or_else(|| fail("room_register", "first claim must win"))?;
     if room.owner_id != uid || room.display_name.as_deref() != Some("Lounge") || !room.permanent {
         return Err(fail("room_register", "record mismatch"));
     }
-    if repo
-        .register_room(reg("Contract-Room", other, 1_700_000_000_001))
+    if claim_room(repo, reg("Contract-Room", other, 1_700_000_000_001))
         .await
         .map_err(|e| fail("room_duplicate", format!("{e:?}")))?
         .is_some()
@@ -53,7 +75,7 @@ pub(super) async fn check_rooms(repo: &SqlStore, uid: &str, other: &str) -> Resu
     {
         return Err(fail("room_missing", "unknown room must miss"));
     }
-    repo.register_room(reg("contract-other", other, 1_700_000_000_002))
+    claim_room(repo, reg("contract-other", other, 1_700_000_000_002))
         .await
         .map_err(|e| fail("room_register_other", format!("{e:?}")))?;
     let mut owned: Vec<String> = repo
@@ -132,14 +154,17 @@ pub(super) async fn check_audit(repo: &SqlStore) -> Result<(), String> {
 
 /// Sweep lookup: only rooms empty before the cutoff qualify.
 pub(super) async fn check_sweep(repo: &SqlStore, uid: &str) -> Result<(), String> {
-    repo.register_room(RoomRegistration {
-        slug: "contract-temp-old",
-        owner_id: uid,
-        owner_kind: OwnerKind::User,
-        permanent: false,
-        display_name: None,
-        now_ms: 1_000,
-    })
+    claim_room(
+        repo,
+        RoomRegistration {
+            slug: "contract-temp-old",
+            owner_id: uid,
+            owner_kind: OwnerKind::User,
+            permanent: false,
+            display_name: None,
+            now_ms: 1_000,
+        },
+    )
     .await
     .map_err(|e| fail("room_register_temp", format!("{e:?}")))?;
     let mut candidates: Vec<String> = repo

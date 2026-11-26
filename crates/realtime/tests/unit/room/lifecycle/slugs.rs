@@ -85,7 +85,7 @@ async fn live_valkey_slug_claim_race() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let tag = unique_tag();
     let slug = format!("race-{tag}");
-    release_slug(&store, &slug).await.expect("pre-clean");
+    store.live.release_claim(&slug).await.expect("pre-clean");
 
     let valid = serde_json::to_string(&bakawatch_schema::room::create_room_state(
         &slug,
@@ -130,11 +130,15 @@ async fn live_valkey_slug_claim_race() {
     .await
     .expect("random claim");
     assert!(is_valid_slug(&random));
-    release_slug(&store, &random).await.expect("release random");
+    store
+        .live
+        .release_claim(&random)
+        .await
+        .expect("release random");
     assert!(store.live.get_state(&random).await.expect("get").is_none());
     assert!(!is_indexed(&store, &random).await);
 
-    release_slug(&store, &slug).await.expect("cleanup");
+    store.live.release_claim(&slug).await.expect("cleanup");
     assert!(store.live.get_state(&slug).await.expect("get").is_none());
     assert!(!is_indexed(&store, &slug).await);
 }
@@ -148,7 +152,7 @@ async fn live_valkey_slug_reclaim_after_release() {
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let slug = format!("reclaim-{}", unique_tag());
-    release_slug(&store, &slug).await.expect("pre-clean");
+    store.live.release_claim(&slug).await.expect("pre-clean");
     let mut winner = create_room_state(&slug, "u1", OwnerKind::User, 1_000);
     winner.display_name = Some("winner".to_owned());
     let winner_json = serde_json::to_string(&winner).expect("winner json");
@@ -172,9 +176,9 @@ async fn live_valkey_slug_reclaim_after_release() {
         Some("winner"),
         "loser must not overwrite the winner's state"
     );
-    release_slug(&store, &slug).await.expect("release");
+    store.live.release_claim(&slug).await.expect("release");
     claim_custom_slug(&store, &slug, &loser_json)
         .await
         .expect("re-claim");
-    release_slug(&store, &slug).await.expect("cleanup");
+    store.live.release_claim(&slug).await.expect("cleanup");
 }

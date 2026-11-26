@@ -37,18 +37,6 @@ async fn put_room(store: &Store, state: &RoomState) {
         .await
         .expect("claim writes");
     assert!(claimed, "fresh slug claims");
-    let _ = store
-        .rooms
-        .register_room(bakawatch_store::RoomRegistration {
-            slug: &state.room_id,
-            owner_id: &state.owner_id,
-            owner_kind: state.owner_kind,
-            permanent: state.permanent,
-            display_name: state.display_name.as_deref(),
-            now_ms: state.owner_updated_at,
-        })
-        .await
-        .expect("register room");
 }
 
 /// A room index entry whose durable row is gone (a deleted-but-indexed

@@ -1,8 +1,8 @@
 //! Durable room registry on SQL for [`SqlStore`].
 //!
-//! Registration normalizes the slug exactly like the room-creation path
-//! (lowercase, charset, reserved list): the first claim wins, any later
-//! claim — including a case variation — reads back `None`. The row carries
+//! The row is written by the claim path, which normalizes the slug (lowercase,
+//! charset, reserved list) and inserts the row: the first claim wins, any
+//! later claim, including a case variation, is refused. The row carries
 //! the durable half of the record (`DurableRoom`) plus the extracted
 //! columns the owner listing and the sweep filter need; reads merge the
 //! live half from Valkey when the handle is present.
@@ -13,13 +13,10 @@ use sea_orm::{Condition, TransactionTrait};
 
 use super::entities::room;
 use super::{SqlStore, SqlStoreError, is_unique_violation};
-use crate::repos::room_record::{
-    durable_insert, durable_list_owned, durable_load, durable_remove, merged,
-};
+use crate::RenameOutcome;
+use crate::repos::room_record::{durable_list_owned, durable_load, durable_remove, merged};
 use crate::slugs::normalize_custom_slug;
-use crate::{RenameOutcome, RoomRegistration};
 use bakawatch_schema::room::RoomState;
-use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::split::DurableRoom;
 
 impl SqlStore {
@@ -36,27 +33,6 @@ impl SqlStore {
 }
 
 impl SqlStore {
-    pub(crate) async fn register_room(
-        &self,
-        reg: RoomRegistration<'_>,
-    ) -> Result<Option<RoomState>, SqlStoreError> {
-        let Ok(slug) = normalize_custom_slug(reg.slug) else {
-            return Ok(None);
-        };
-        let mut fresh = create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
-        fresh.permanent = reg.permanent;
-        fresh.display_name = reg.display_name.map(str::to_owned);
-        let (durable, ephemeral) = bakawatch_schema::room::split::split(&fresh);
-        if !durable_insert(&self.db, &durable, ephemeral.empty_since_ms).await? {
-            // The slug is taken: the first claim wins and later claims read
-            // back `None` (the caller already holds the winner's record).
-            return Ok(None);
-        }
-        Ok(Some(bakawatch_schema::room::split::merge(
-            durable, ephemeral,
-        )))
-    }
-
     pub(crate) async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, SqlStoreError> {
         let Ok(slug) = normalize_custom_slug(slug) else {
             return Ok(None);

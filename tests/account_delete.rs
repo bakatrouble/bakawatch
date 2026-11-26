@@ -26,7 +26,6 @@ use bakawatch_auth::local;
 use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_schema::room::OwnerKind;
-use bakawatch_store::RoomRegistration;
 use bakawatch_store::Store;
 use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
@@ -144,19 +143,22 @@ async fn owned_room_blocks_deletion_and_removes_nothing() {
     let backend = live_store().await;
     let sessions = ValkeySessionStore::new(backend.clone());
     let (cookie, uid) = local_user(&backend, "Owner", "correct-horse-1").await;
-    backend
-        .rooms
-        .register_room(RoomRegistration {
-            slug: "owned-room",
-            owner_id: &uid,
-            owner_kind: OwnerKind::User,
-            permanent: true,
-            display_name: None,
-            now_ms: 1_700_000_000_000,
-        })
+    let mut room = bakawatch_schema::room::create_room_state(
+        "owned-room",
+        &uid,
+        OwnerKind::User,
+        1_700_000_000_000,
+    );
+    room.permanent = true;
+    let claimed = backend
+        .live
+        .claim_slug(
+            "owned-room",
+            &serde_json::to_string(&room).expect("room serializes"),
+        )
         .await
-        .unwrap()
-        .expect("room registers");
+        .expect("claim writes");
+    assert!(claimed, "the room claims its slug");
     let (status, body) = delete(
         test_app(backend.clone()),
         Some(json!({ "currentPassword": "correct-horse-1" })),

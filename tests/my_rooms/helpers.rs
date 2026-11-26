@@ -10,7 +10,6 @@ use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_store::accounts::RegisterOutcome;
 
 use bakawatch_schema::room::RoomState;
-use bakawatch_store::RoomRegistration;
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
 
@@ -25,7 +24,7 @@ pub(crate) async fn stores() -> Store {
 pub(crate) async fn put_room(store: &Store, state: &RoomState) {
     store
         .live
-        .release_slug(&state.room_id)
+        .release_claim(&state.room_id)
         .await
         .expect("release previous record");
     let json = serde_json::to_string(state).expect("state serializes");
@@ -35,18 +34,6 @@ pub(crate) async fn put_room(store: &Store, state: &RoomState) {
         .await
         .expect("claim slug");
     assert!(claimed, "slug is free for the fixture room");
-    let _ = store
-        .rooms
-        .register_room(RoomRegistration {
-            slug: &state.room_id,
-            owner_id: &state.owner_id,
-            owner_kind: state.owner_kind,
-            permanent: state.permanent,
-            display_name: state.display_name.as_deref(),
-            now_ms: state.owner_updated_at,
-        })
-        .await
-        .expect("register room");
 }
 
 pub(crate) async fn account_in(store: &Store, username: &str) -> (Session, String) {

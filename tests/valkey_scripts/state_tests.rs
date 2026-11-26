@@ -5,7 +5,7 @@ use super::*;
 #[tokio::test]
 async fn valkey_slug_claim_race() {
     use bakawatch_realtime::room::lifecycle::slugs::{
-        SlugError, claim_custom_slug, claim_random_slug, release_slug,
+        SlugError, claim_custom_slug, claim_random_slug,
     };
     use bakawatch_schema::room::create_room_state;
     use bakawatch_store::slugs::is_valid_slug;
@@ -13,7 +13,7 @@ async fn valkey_slug_claim_race() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let live = store;
     let slug = format!("race-{}-{}", std::process::id(), stamp());
-    release_slug(&live, &slug).await.expect("pre-clean");
+    live.live.release_claim(&slug).await.expect("pre-clean");
 
     let valid = serde_json::to_string(&create_room_state(
         &slug,
@@ -51,13 +51,16 @@ async fn valkey_slug_claim_race() {
     .await
     .expect("random claim");
     assert!(is_valid_slug(&random));
-    release_slug(&live, &random).await.expect("release random");
+    live.live
+        .release_claim(&random)
+        .await
+        .expect("release random");
     // Release frees the slug: a re-claim wins with the new value.
-    release_slug(&live, &slug).await.expect("cleanup");
+    live.live.release_claim(&slug).await.expect("cleanup");
     claim_custom_slug(&live, &slug, &valid)
         .await
         .expect("re-claim");
-    release_slug(&live, &slug).await.expect("cleanup");
+    live.live.release_claim(&slug).await.expect("cleanup");
 }
 
 /// Valkey runs the CAS script: stale revisions lose with the current record,

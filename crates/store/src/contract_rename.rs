@@ -4,30 +4,37 @@
 
 use super::RoomRegistration;
 use super::contract::fail;
+use crate::contract_checks::claim_room;
 use crate::sql::SqlStore;
 use bakawatch_schema::room::OwnerKind;
 
 /// Rename section of [`super::contract::run_storage_contract`]: `uid`
 /// owns the fixtures, `other` holds the taken slug.
 pub async fn check_room_rename(repo: &SqlStore, uid: &str, other: &str) -> Result<(), String> {
-    repo.register_room(RoomRegistration {
-        slug: "rename-src",
-        owner_id: uid,
-        owner_kind: OwnerKind::User,
-        permanent: false,
-        display_name: Some("Src"),
-        now_ms: 1_700_000_000_010,
-    })
+    claim_room(
+        repo,
+        RoomRegistration {
+            slug: "rename-src",
+            owner_id: uid,
+            owner_kind: OwnerKind::User,
+            permanent: false,
+            display_name: Some("Src"),
+            now_ms: 1_700_000_000_010,
+        },
+    )
     .await
     .map_err(|e| fail("rename_register", format!("{e:?}")))?;
-    repo.register_room(RoomRegistration {
-        slug: "rename-taken",
-        owner_id: other,
-        owner_kind: OwnerKind::User,
-        permanent: true,
-        display_name: None,
-        now_ms: 1_700_000_000_011,
-    })
+    claim_room(
+        repo,
+        RoomRegistration {
+            slug: "rename-taken",
+            owner_id: other,
+            owner_kind: OwnerKind::User,
+            permanent: true,
+            display_name: None,
+            now_ms: 1_700_000_000_011,
+        },
+    )
     .await
     .map_err(|e| fail("rename_register", format!("{e:?}")))?;
     // A taken slug (case-insensitive) refuses and changes nothing.

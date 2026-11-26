@@ -76,18 +76,6 @@ impl LiveRoomsRepo {
             .map_err(|err| map_sql(&err))
     }
 
-    /// Free a slug: drop it from `room:index` and delete its state record.
-    ///
-    /// # Errors
-    ///
-    /// A Valkey failure.
-    pub async fn release_slug(&self, slug: &str) -> Result<(), StoreError> {
-        durable_remove(self.sql.db(), slug)
-            .await
-            .map_err(|err| map_sql(&err))?;
-        self.cache.release_room_slug(slug).await
-    }
-
     /// Whether `slug` is currently in the room index.
     ///
     /// # Errors

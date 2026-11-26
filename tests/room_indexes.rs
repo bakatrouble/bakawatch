@@ -16,18 +16,18 @@ use bakawatch_realtime::room::lifecycle::delete::{DeleteOutcome, delete_room};
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_store::Store;
 use bakawatch_store::accounts::{RegisterOutcome, new_uid};
 use bakawatch_store::identities::NewOidcAccount;
 use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakawatch_store::valkey::keys;
-use bakawatch_store::{RoomRegistration, Store};
 
 /// Write a room's state and its Valkey index entries the way the claim path
 /// does: state JSON, `room:index`, and the owner member for user-owned rooms.
 async fn put_room(store: &Store, state: &RoomState) {
     store
         .live
-        .release_slug(&state.room_id)
+        .release_claim(&state.room_id)
         .await
         .expect("release previous record");
     let json = serde_json::to_string(state).expect("state serializes");
@@ -49,22 +49,6 @@ async fn owner_listed(store: &Store, uid: &str, room_id: &str) -> bool {
         .expect("list owned rooms")
         .iter()
         .any(|room| room.room_id == room_id)
-}
-
-/// Register a room in the SQL registry (My Rooms and owner listings read it).
-async fn register(store: &Store, state: &RoomState) {
-    let _ = store
-        .rooms
-        .register_room(RoomRegistration {
-            slug: &state.room_id,
-            owner_id: &state.owner_id,
-            owner_kind: state.owner_kind,
-            permanent: state.permanent,
-            display_name: state.display_name.as_deref(),
-            now_ms: state.owner_updated_at,
-        })
-        .await
-        .expect("register room");
 }
 
 /// The full store on a fresh keyspace, plus the raw handle on the same
@@ -115,7 +99,6 @@ async fn owned_rooms_come_from_the_registry() {
     ];
     for state in &rooms {
         put_room(&store, state).await;
-        register(&store, state).await;
     }
     let mut mine: Vec<String> = store
         .rooms
@@ -180,7 +163,6 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
     ];
     for state in &rooms {
         put_room(&store, state).await;
-        register(&store, state).await;
     }
     assert!(owner_listed(&store, "u1", "r1").await);
     assert!(

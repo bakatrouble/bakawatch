@@ -17,9 +17,9 @@ use bakawatch_media::local::{
 use bakawatch_realtime::room::lifecycle::delete::{DeleteOutcome, delete_room};
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::{OwnerKind, RoomState, create_room_state};
+use bakawatch_store::Store;
 use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakawatch_store::valkey::keys;
-use bakawatch_store::{RoomRegistration, Store};
 
 /// A store on a fresh keyspace, plus the raw handle on the same keyspace for
 /// the viewer index set no repo reads.
@@ -34,7 +34,7 @@ async fn fixture() -> (Store, Kv) {
 async fn put_room(store: &Store, state: &RoomState) {
     store
         .live
-        .release_slug(&state.room_id)
+        .release_claim(&state.room_id)
         .await
         .expect("release previous record");
     let json = serde_json::to_string(state).expect("state serializes");
@@ -44,18 +44,6 @@ async fn put_room(store: &Store, state: &RoomState) {
         .await
         .expect("claim slug");
     assert!(claimed, "slug is free for the fixture room");
-    store
-        .rooms
-        .register_room(RoomRegistration {
-            slug: &state.room_id,
-            owner_id: &state.owner_id,
-            owner_kind: state.owner_kind,
-            permanent: state.permanent,
-            display_name: state.display_name.as_deref(),
-            now_ms: state.owner_updated_at,
-        })
-        .await
-        .expect("register room");
 }
 
 fn owner() -> Caller {

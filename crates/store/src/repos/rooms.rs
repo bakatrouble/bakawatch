@@ -1,5 +1,5 @@
-//! Durable room registry rows: register a room, find or list it, rename
-//! it, remove it, and list sweeper candidates.
+//! Durable room registry rows: find or list a room, rename it, remove it, and
+//! list sweeper candidates. Rows are written by the claim path (`LiveRoomsRepo::claim_record`).
 //!
 //! The SQL registry ([`SqlStore`](crate::sql::SqlStore)) is the only
 //! implementation. A row holds the durable half of the record plus the
@@ -11,9 +11,9 @@ use bakawatch_schema::room::{OwnerKind, RoomState};
 
 use crate::sql::{SqlStore, SqlStoreError};
 
-/// Inputs for one room registration: the room's slug,
-/// owner, permanence, and display name. `now_ms` stamps the fresh record
-/// (owner/creation time and the initial empty age).
+/// Inputs for one room row: the room slug, owner, permanence, and display
+/// name. `now_ms` stamps the fresh record (owner/creation time and the
+/// initial empty age). Used by the SQL contract checks.
 #[derive(Debug, Clone, Copy)]
 pub struct RoomRegistration<'a> {
     /// Room slug (`room:{id}`); claimed atomically, first claim wins.
@@ -53,18 +53,6 @@ pub struct RoomsRepo {
 }
 
 impl RoomsRepo {
-    /// Register a room in the durable registry.
-    ///
-    /// # Errors
-    ///
-    /// A SQL failure.
-    pub async fn register_room(
-        &self,
-        reg: RoomRegistration<'_>,
-    ) -> Result<Option<RoomState>, SqlStoreError> {
-        self.sql.register_room(reg).await
-    }
-
     /// The durable room with this slug, merged with its live half.
     ///
     /// # Errors

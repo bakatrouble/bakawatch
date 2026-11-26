@@ -7,8 +7,9 @@
 //! custom charset. The claim is the durable row insert (the unique slug in
 //! SQL), so concurrent claims for one slug have exactly one winner; the
 //! winner then writes the live half (`room:{id}:state`) and adds the slug to
-//! `room:index` (`LiveRoomsRepo::claim_record`).
-//! [`release_slug`] frees a slug for reuse (called by room deletion, T25).
+//! `room:index` (`LiveRoomsRepo::claim_record`). A slug is freed by
+//! `LiveRoomsRepo::release_claim` (creation rollback) or by room deletion
+//! (`delete::remove_room_data` plus the SQL row removal).
 
 use thiserror::Error;
 
@@ -101,11 +102,4 @@ pub async fn claim_random_slug(
         }
     }
     Err(SlugError::RetriesExhausted)
-}
-
-/// Free a slug: remove the id from `room:index` and delete `room:{id}:state`
-/// in one atomic step. Called by room deletion (T25).
-pub async fn release_slug(store: &Store, slug: &str) -> Result<(), SlugError> {
-    store.live.release_slug(slug).await?;
-    Ok(())
 }

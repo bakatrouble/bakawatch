@@ -5,8 +5,8 @@ use bakawatch_realtime::room::lifecycle::admission::*;
 use bakawatch_realtime::room::lifecycle::slugs;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::{OwnerKind, create_room_state};
+use bakawatch_store::Store;
 use bakawatch_store::test_helpers::{live_store, plant_identity_wrong_type};
-use bakawatch_store::{RoomRegistration, Store};
 
 fn test_config() -> bakawatch_realtime::config::WsConfig {
     let mut config = bakawatch_realtime::config::WsConfig::test_config();
@@ -124,50 +124,51 @@ async fn identity_failure_after_claim_releases_the_claim() {
     store.live.release_claim(&slug).await.expect("cleanup");
 }
 
-/// A registry row for the slug while no live record exists: the claim is
-/// refused as `slug_taken`, leaves the other row alone, and nothing of the
-/// refused create remains. Once the row is removed the same request succeeds.
+/// Another caller holds the slug: the create is refused as `slug_taken`,
+/// the winner's record and index entry stay, and nothing of the refused
+/// create (its identity hash) is written. Once the winner releases the
+/// slug the same request succeeds.
 #[tokio::test]
-async fn create_refused_by_a_registry_row_leaves_nothing_and_retry_succeeds() {
+async fn create_refused_by_an_existing_claim_leaves_the_winner_and_retry_succeeds() {
     let store = live_store().await;
     let config = test_config();
     let slug = unique_slug("atomic-conflict");
-    store
-        .rooms
-        .register_room(RoomRegistration {
-            slug: &slug,
-            owner_id: "someone-else",
-            owner_kind: OwnerKind::User,
-            permanent: true,
-            display_name: None,
-            now_ms: 1,
-        })
+    let winner = create_room_state(&slug, "someone-else", OwnerKind::User, 1);
+    let winner_json = serde_json::to_string(&winner).expect("winner json");
+    slugs::claim_custom_slug(&store, &slug, &winner_json)
         .await
-        .expect("pre-insert")
-        .expect("registry row");
+        .expect("winner claims the slug");
 
     let error = create_room(&store, &account(), Some(&slug), &config)
         .await
-        .expect_err("slug is taken by the registry row");
+        .expect_err("slug is taken by the winner's claim");
     assert_eq!(error.to_string(), "room request rejected: slug_taken");
     assert!(
-        !store.live.room_exists(&slug).await.expect("live read"),
-        "a refused create writes no live key"
+        store.live.slug_indexed(&slug).await.expect("index read"),
+        "the winner's index entry stays"
     );
-    assert!(!store.live.slug_indexed(&slug).await.expect("index read"));
+    assert!(
+        store
+            .live
+            .identity_hash(&slug, "user-1")
+            .await
+            .expect("identity read")
+            .is_none(),
+        "a refused create writes no identity hash"
+    );
     let kept = store
-        .rooms
-        .find_room(&slug)
+        .live
+        .get_state(&slug)
         .await
-        .expect("sql read")
-        .expect("the other row stays");
+        .expect("live read")
+        .expect("the winner's record stays");
     assert_eq!(kept.owner_id, "someone-else");
 
     store
-        .rooms
-        .remove_room(&slug)
+        .live
+        .release_claim(&slug)
         .await
-        .expect("remove the conflicting row");
+        .expect("the winner releases the slug");
     let claimed = create_room(&store, &account(), Some(&slug), &config)
         .await
         .expect("retry with the slug free");
