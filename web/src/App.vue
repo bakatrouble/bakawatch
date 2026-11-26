@@ -46,6 +46,9 @@
             <footer v-if="!isBare" class="border-t border-border">
                 <div class="app-footer-inner">
                     <p>&copy; 2026 bakawatch</p>
+                    <router-link to="/docs/scalar/rest" class="hover:text-foreground"
+                        >API docs</router-link
+                    >
                 </div>
             </footer>
             <auth-modal />
