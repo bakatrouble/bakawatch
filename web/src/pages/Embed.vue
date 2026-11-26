@@ -8,6 +8,8 @@
     import JoinPasswordPrompt from '../components/room/JoinPasswordPrompt.vue';
     import { useSession } from '../composables/useSession';
     import { useSessionLoad } from '../composables/useSessionLoad';
+    import { providePlaybackRateSender, providePlaybackRights } from '../player/playback-rights';
+    import { roomRateFrame } from '../player/room-speed';
     import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock';
     import {
         decideSyncAction,
@@ -191,6 +193,17 @@
             ...(inProgress ? { inProgress: true } : {}),
         });
     }
+
+    // playback:rate (the Speed row): owner or moderator only, like sendPlayback.
+    function sendRate(rate: number): void {
+        if (!canMutate.value) {
+            return;
+        }
+        socket.send(roomRateFrame(roomId.value, rate));
+    }
+
+    providePlaybackRights(canMutate);
+    providePlaybackRateSender(sendRate);
 
     function onPlayerReady(): void {
         applyControlToPlayer();

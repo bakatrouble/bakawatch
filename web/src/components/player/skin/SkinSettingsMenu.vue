@@ -9,12 +9,12 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
         type VideoPlayerStore,
     } from '@videojs/html';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-    import { usePlaybackRights } from '../../../player/playback-rights';
+    import { usePlaybackRateSender, usePlaybackRights } from '../../../player/playback-rights';
     import SkinIcon from './SkinIcon';
     import SkinRadioList from './SkinRadioList.vue';
     import SkinTooltip from './SkinTooltip.vue';
     import SkinTrackMenu from './SkinTrackMenu.vue';
-    import { findPlayerStore, setPlaybackRateAction } from './usePlayerSkin';
+    import { findPlayerStore, selectSpeedAction } from './usePlayerSkin';
     import { usePopupSize } from './usePopupSize';
     import { useSettingsState } from './useSettingsState';
 
@@ -29,6 +29,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     const open = ref(false);
     // Speed is a synced setting: viewers without playback rights do not see its row.
     const canControl = usePlaybackRights();
+    const sendRate = usePlaybackRateSender();
     const submenu = ref<'' | 'quality' | 'audio' | 'speed' | 'captions'>('');
     const menuRef = ref<HTMLDivElement | null>(null);
     const {
@@ -102,7 +103,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     }
 
     function selectSpeed(rate: number): void {
-        setPlaybackRateAction(store, rate);
+        selectSpeedAction(store, rate, canControl.value, sendRate);
     }
 
     function onRootKeyDown(event: KeyboardEvent): void {

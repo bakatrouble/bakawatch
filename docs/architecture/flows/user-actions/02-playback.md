@@ -267,17 +267,22 @@ Every client then applies the new room rate
 (`decideSyncAction` → `set-rate` / the `playback-rate` prop watcher in
 `VideoJsPlayer`).
 
-**B. In-room player Speed row (local only).** `SkinSettingsMenu.vue` →
-`selectSpeed` → `setPlaybackRateAction` changes the local element's rate.
-There is **no** upward emit: `RoomPlayer`/`VideoJsPlayer` have no rate event,
-and neither `Room.vue` nor `Player.vue`/`Embed.vue` sends
-`playback:rate`. The next `room:control` or `session:clock` tick runs
-`decideSyncAction`, whose rate correction applies while the room is playing:
-the pick holds briefly and is then reverted to the room rate (while paused,
-the local rate can stay until playback resumes). The room rate itself is never
-changed. `RoomRole` guest hides the Speed row (`v-if="canControl"`).
+**B. In-room player Speed row (synced for permitted viewers).**
+`SkinSettingsMenu.vue` → `selectSpeed` → `selectSpeedAction`
+(`usePlayerSkin.ts`). A viewer with playback rights (`canControl`, provided by
+`Room.vue`, `Player.vue` and `Embed.vue`) applies the pick to the local element
+at once and calls the page's rate sender (`usePlaybackRateSender`, provided by
+the same pages): `Room.vue` through `useRoomPlayback.sendRate`, `Player.vue` and
+`Embed.vue` through their own `sendRate`. Each sends `roomRateFrame`
+(`player/room-speed.ts`, clamped to 0.25–3) as
+`{type:'playback:rate', roomId, playbackRate}`, the same wire as A. The room
+takes the rate, so every viewer follows it and sync keeps it. Viewers without
+playback rights have no Speed row (`v-if="canControl"`), and their Settings
+trigger is not visible. A pick with no rate sender (no page provides one) stays
+local. SYNC-292.
 
-**Rate is not part of the log for a local pick** — nothing is sent.
+**The server logs a permitted pick as in A** (`playback:rate {playbackRate}`),
+once it accepts the command.
 
 ```mermaid
 sequenceDiagram

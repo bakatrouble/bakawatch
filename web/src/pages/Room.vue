@@ -34,7 +34,7 @@
     import { useSession } from '../composables/useSession';
     import { useSponsorBlockToasts } from '../composables/useSponsorBlockToasts';
     import { useViewerMediaPreferences } from '../composables/useViewerMediaPreferences';
-    import { providePlaybackRights } from '../player/playback-rights';
+    import { providePlaybackRateSender, providePlaybackRights } from '../player/playback-rights';
     import { ensureAnonymousIdentity, RoomSocket } from '../realtime/ws';
 
     const route = useRoute();
@@ -195,14 +195,16 @@
     );
 
     // Playback/seek-preview/advance senders live in useRoomPlayback.
+    const playbackSenders = useRoomPlayback({
+        socket,
+        getRoomId: () => roomId.value,
+        canSend: () => canMutate.value,
+        isConnected: () => connected.value,
+        isSnapshotSeen: () => snapshotSeen.value,
+    });
     const { sendPlayback, sendSeekPreview, sendCursorPoint, sendAdvanceEnded, sendSponsorCommand } =
-        useRoomPlayback({
-            socket,
-            getRoomId: () => roomId.value,
-            canSend: () => canMutate.value,
-            isConnected: () => connected.value,
-            isSnapshotSeen: () => snapshotSeen.value,
-        });
+        playbackSenders;
+    providePlaybackRateSender(playbackSenders.sendRate);
     // SponsorBlock toasts (SYNC-259): Skipping/Skipped with owner and moderator actions.
     useSponsorBlockToasts({
         sponsor,

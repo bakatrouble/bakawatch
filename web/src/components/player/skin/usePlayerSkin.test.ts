@@ -9,7 +9,26 @@ vi.mock('@videojs/html', () => ({
     selectVolume: () => null,
 }));
 
-import { dismissPlayerError } from './usePlayerSkin';
+import { dismissPlayerError, selectSpeedAction } from './usePlayerSkin';
+
+describe('selectSpeedAction', () => {
+    it("sends a permitted viewer's pick as the room rate", () => {
+        const sendRate = vi.fn();
+        selectSpeedAction(null, 1.5, true, sendRate);
+        expect(sendRate).toHaveBeenCalledTimes(1);
+        expect(sendRate).toHaveBeenCalledWith(1.5);
+    });
+
+    it('sends nothing for a viewer without playback rights', () => {
+        const sendRate = vi.fn();
+        selectSpeedAction(null, 1.5, false, sendRate);
+        expect(sendRate).not.toHaveBeenCalled();
+    });
+
+    it('does not throw for a permitted pick when no rate sender is provided', () => {
+        expect(() => selectSpeedAction(null, 2, true, null)).not.toThrow();
+    });
+});
 
 // Stands in for the media element inside a <video-player> host: `closest`
 // resolves to the host whose `store` carries the engine state.
