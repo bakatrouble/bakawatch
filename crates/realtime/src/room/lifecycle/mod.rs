@@ -3,5 +3,6 @@
 
 pub mod admission;
 pub mod delete;
+pub mod prune;
 pub mod slugs;
 pub mod sweep;

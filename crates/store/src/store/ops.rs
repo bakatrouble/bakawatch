@@ -14,7 +14,9 @@ pub use crate::valkey::scripts::{
     SESSION_SAVE_SCRIPT, SESSION_WRITE_SCRIPT, SWEEP_MEDIA_SCRIPT, SWEEP_PREVIEWS_SCRIPT,
     VIEWER_BIND_SCRIPT, VIEWER_DELETE_SCRIPT, VIEWER_PUT_SCRIPT, VIEWER_SWEEP_SCRIPT,
 };
-use crate::valkey::scripts::{SADD_SCRIPT, SET_CONTAINS_SCRIPT};
+use crate::valkey::scripts::{
+    PENDING_PRUNE_ADD_SCRIPT, PENDING_PRUNE_DUE_SCRIPT, SADD_SCRIPT, SET_CONTAINS_SCRIPT,
+};
 
 impl Store {
     /// The stored secret hash for `user_id` in `room_id`'s identity map,
@@ -59,6 +61,40 @@ impl Store {
         self.eval::<i64>(INDEX_SREM_SCRIPT, &key_refs, &[room_id])
             .await
             .map(|_| ())
+    }
+
+    /// Queue `room_id` in `room:pending-prunes` with `deadline_ms` as its
+    /// score (the prune deadline). Re-queuing moves the deadline.
+    pub async fn mark_room_pending_prune(
+        &self,
+        room_id: &str,
+        deadline_ms: i64,
+    ) -> Result<(), crate::valkey::StoreError> {
+        let deadline = deadline_ms.to_string();
+        self.eval::<i64>(
+            PENDING_PRUNE_ADD_SCRIPT,
+            &[keys::room_pending_prunes()],
+            &[room_id, deadline.as_str()],
+        )
+        .await
+        .map(|_| ())
+    }
+
+    /// Room ids in `room:pending-prunes` whose deadline is at or before
+    /// `now_ms`, oldest deadline first, at most `limit`.
+    pub async fn pending_prunes_due(
+        &self,
+        now_ms: i64,
+        limit: usize,
+    ) -> Result<Vec<String>, crate::valkey::StoreError> {
+        let now = now_ms.to_string();
+        let limit = limit.to_string();
+        self.eval(
+            PENDING_PRUNE_DUE_SCRIPT,
+            &[keys::room_pending_prunes()],
+            &[now.as_str(), limit.as_str()],
+        )
+        .await
     }
 
     /// Remove the id from `room:pending-prunes`.

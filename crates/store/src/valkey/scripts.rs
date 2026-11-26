@@ -30,6 +30,15 @@ return 1";
 /// Remove the id from `room:pending-prunes`.
 pub const PENDING_PRUNE_ZREM_SCRIPT: &str = r"return redis.call('ZREM', KEYS[1], ARGV[1])";
 
+/// Queue a room for owner succession: `ZADD` the id with the prune deadline
+/// as its score. A second owner departure moves the deadline.
+pub const PENDING_PRUNE_ADD_SCRIPT: &str = r"return redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])";
+
+/// Room ids whose prune deadline is at or before ARGV[1], oldest first, at
+/// most ARGV[2] of them.
+pub const PENDING_PRUNE_DUE_SCRIPT: &str =
+    r"return redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])";
+
 /// Preview-sweep script: read the `playlist:room:{room}:previews` index,
 /// `DEL` each preview key and the index, and return the swept ids.
 pub const SWEEP_PREVIEWS_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])

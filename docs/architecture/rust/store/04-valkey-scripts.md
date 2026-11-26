@@ -58,6 +58,17 @@ Args: `ARGV[1]` = room id. Returns `1`.
 
 `return redis.call('ZREM', KEYS[1], ARGV[1])` on `room:pending-prunes`.
 
+### `PENDING_PRUNE_ADD_SCRIPT`
+
+`return redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])`. Keys: `room:pending-prunes`.
+Args: `ARGV[1]` = room id, `ARGV[2]` = prune deadline (unix ms). A second owner
+departure moves the deadline.
+
+### `PENDING_PRUNE_DUE_SCRIPT`
+
+`ZRANGEBYSCORE KEYS[1] -inf ARGV[1] LIMIT 0 ARGV[2]`: room ids whose deadline is
+at or before `ARGV[1]` (unix ms), oldest first, at most `ARGV[2]`.
+
 ### `SWEEP_PREVIEWS_SCRIPT`
 
 Keys: `KEYS[1]` = `playlist:room:{room}:previews`.
@@ -202,6 +213,8 @@ unless noted.
 | `release_room_slug(slug)` | `RELEASE_SLUG_SCRIPT` | `[room_state, room_index]`, `[slug]` | `()` |
 | `remove_room_from_index(room_id, owner: Option<&str>)` | `INDEX_SREM_SCRIPT` | index + optional owner set, `[room_id]` | `()`; `None` skips the owner set (anonymous owners are never indexed) |
 | `remove_room_from_pending(room_id)` | `PENDING_PRUNE_ZREM_SCRIPT` | `room:pending-prunes`, `[room_id]` | `()` |
+| `mark_room_pending_prune(room_id, deadline_ms)` | `PENDING_PRUNE_ADD_SCRIPT` | `room:pending-prunes`, `[room_id, deadline]` | `()` |
+| `pending_prunes_due(now_ms, limit)` | `PENDING_PRUNE_DUE_SCRIPT` | `room:pending-prunes`, `[now, limit]` | `Vec<String>` room ids |
 
 ### Playlist preview and local media
 
