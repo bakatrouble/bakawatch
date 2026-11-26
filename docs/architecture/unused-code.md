@@ -447,6 +447,44 @@ Client message types come from `crates/schema/src/ws/client` (`serde(rename)` va
 
 Correction to findings.md: `viewer:remint` **is** sent by `web/src/composables/useLocalSourceRetry.ts:57`, so it should not be in the "never sent" list.
 
+## Unwired functionality
+
+The tables above treat every row as removable. Some rows are not leftovers: they are features that were built and tested but never connected to production, so the behaviour they describe does not happen. Each row below was traced from the entry point to the unused piece.
+
+### Defects (behaviour the code claims, missing in production)
+
+| Feature | Built pieces | What is missing | Effect | Task |
+| --- | --- | --- | --- | --- |
+| Client IP behind a reverse proxy | `ClientIpExtractor::with_trusted_proxies` and `forwarded_client_ip` (`crates/ratelimit/src/keys.rs:33,69`) | No config option; every layer uses `ClientIpExtractor::new()` (`crates/api/src/ratelimit_layers.rs:56,77,91`). The login throttle (`crates/api/src/routes/auth.rs:92`) and the local-media gate (`crates/media/src/local/serve.rs:255`) read the socket peer directly. | `docker-compose.yml` publishes the port on `127.0.0.1` only, so a reverse proxy fronts the app and every request has the proxy's address. Per-IP HTTP limits become one global bucket; 10 failed logins from anyone in the window (`LOGIN_MAX_FAILS_PER_IP`) lock local login for everyone; viewer capabilities are all bound to the proxy address, so the IP binding checks nothing (relevant to SYNC-261). | SYNC-296 |
+| Join rate limit | `JoinReject::RateLimited` (`crates/realtime/src/dispatch/join.rs:69`) and the web `rate_limited` toast | No `MessageKind` bucket for `room:join`; nothing constructs the variant. | A socket can try join passwords without limit, and each try is an Argon2 verify on an async worker (SYNC-286). | SYNC-297 |
+| YouTube caption enrichment | `REALTIME__YOUTUBE_CAPTION_ENRICH` flag (parsed and logged in `src/config`), `spawn_caption_enrichment` / `enrich_captions` | Nothing reads `realtime.youtube_caption_enrich` except the startup log line. | Setting the flag has no effect; native-provider items never get caption tracks from enrichment. | SYNC-298 |
+
+### Decisions (built, never connected; wire or remove)
+
+| Feature | Built pieces | What is missing |
+| --- | --- | --- |
+| Ownership succession | `transfer_ownership`, `prune_successor`, `transfer_ownership_on_prune` (`crates/realtime/src/room/ownership.rs`), `record_ownership_transfer`, the `ownership.transferred` action-log label in web, the `room:pending-prunes` grace ZSET | Nothing calls them in production and nothing writes `room:pending-prunes`. A room never changes owner; ownership transfer has no UI either. |
+| Player write-backs | Server handlers for `playlist:item:error`, `playlist:item:duration`, `playlist:item:title` (`crates/realtime/src/playlist/player_writeback.rs`) | The web client never sends them. An item that fails in every browser is never marked failed by a player; durations come only from the server's ffprobe, so items it cannot probe stay without a duration, and `ended` from a guest is then refused. |
+| Video loop | `playback:loop:video` handler, `LoopMode` (`off`/`once`/`always`), action-log labels | No control in the web player sends it. |
+| P2P local media | `local-media:webrtc:signal` forwarding, its rate bucket and schema (`SignalType::Ice`/`Hangup`) | No `RTCPeerConnection` in web; local shares always go through the WS relay. |
+| yt-dlp single-flight lock and negative cache | `with_extract_lock`, `HeartbeatGuard`, `fetch_with_neg_cache`, `media:ytdlp:neg:*`, `ResolveLease::begin`/`finish` | Production resolves use only the per-item lease in `first_play`. The same URL can be extracted concurrently by several rooms or items, and a failing URL is re-extracted on every retry. The lease heartbeat is SYNC-287. |
+| AirPlay button | `airplaySupported` probe, `airplay-enter`/`airplay-exit` icons (`SkinTopControls.vue`, `SkinIcon.ts`) | No button is rendered. |
+| Narrow settings menu | `SkinControlBar.vue:128` passes `tiny`; `SkinSettingsMenu` declares `compact`/`tiny` | The menu discards both (`void props.tiny`), so it has no narrow layout. |
+| Join with an initial media URL | `initialMediaUrl` in `RoomJoinInput`, forwarded by `sendJoin` | No caller sets it and the server ignores it. |
+
+### Checked and not unwired
+
+These looked like features but are duplicates of a live path, so removing them loses nothing:
+
+- `apply_duration_result` duplicates `stamp_duration`, which `run_duration_job` uses.
+- `load_preview` / `caller_may_use` duplicate `load_import_preview` / `authorize_import`, which REST import uses; the preview room and caller check is enforced.
+- `LiveRoomsRepo::rename_record` duplicates `move_live_keys`, which `rename_room` runs.
+- `release_slug` / `release_room_slug` duplicate `remove_room_data`, which removes the `room:index` member.
+- `usePlaylist.renameItem` lost its UI on purpose (`dc4aabc`, "no rename"); the REST rename route stays.
+- `useMyRoomsStore.reset`: logout already invalidates the session queries.
+- `autoDubbedAudioLabels`: the menu reads the same set through `useAutoDubbedAudioLabels`.
+- `subtitle-style.ts`: the module is used by the subtitle dialog and overlay; only some of its exports are test-only.
+
 ## Summary
 
 | Area | Class a (unused anywhere) | Class b (tests only) | Class c (unused-code-only / internal-only) |
