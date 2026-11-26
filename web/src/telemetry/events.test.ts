@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     hashId,
+    logBufferEvent,
     logPlayerTransition,
     logPreferenceSend,
     logRoomJoin,
@@ -21,6 +22,24 @@ function lastAttributes(): Record<string, unknown> {
 
 beforeEach(() => {
     emit.mockClear();
+});
+
+describe('buffer telemetry', () => {
+    it('buffer events hash the playlist item id and never send it raw', () => {
+        logBufferEvent('item-9', 'breathlessly-affable-adjutant');
+        const attrs = lastAttributes();
+        expect(attrs['item.id-hash']).toBe(hashId('item-9'));
+        expect(attrs).not.toHaveProperty('playlist.item-id');
+        expect(JSON.stringify(attrs)).not.toContain('item-9');
+        expect(attrs['room.id']).toBe('breathlessly-affable-adjutant');
+    });
+
+    it('buffer events omit the item hash when there is no item', () => {
+        logBufferEvent(null);
+        const attrs = lastAttributes();
+        expect(attrs).not.toHaveProperty('item.id-hash');
+        expect(attrs).not.toHaveProperty('playlist.item-id');
+    });
 });
 
 describe('room slug telemetry', () => {

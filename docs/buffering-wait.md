@@ -59,7 +59,7 @@ from the structural revision.
 ## Telemetry
 
 - `player.buffer` (info): one event per playback stall start (`waiting` or
-  `stalled`), with `playlist.item-id` and `room.id`. Counting it per item gives
+  `stalled`), with `item.id-hash` (FNV-1a of the item id) and `room.id`. Counting it per item gives
   buffer events per item.
 - The server logs `room buffering wait started` with the item id at info level.
 

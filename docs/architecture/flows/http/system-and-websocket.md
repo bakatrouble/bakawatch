@@ -152,8 +152,8 @@ Same-origin browser proxy to the OTLP collector.
 
 - **Mounted only** when `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` is a valid http(s) base URL
   (`crates/api/src/routes/otlp.rs:router`); otherwise the paths do not exist and answer the
-  `/api` 404 fallback. Merged after `surface`, so neither the origin guard nor the problem
-  normalizer applies.
+  `/api` 404 fallback. Merged after `surface`, so the origin guard does not apply; the problem
+  normalizer does (`src/app.rs:build_app`).
 - **Auth**: anonymous. The proxy attaches the collector headers from
   `OTEL_EXPORTER_OTLP_*HEADERS` per signal (`bakawatch_telemetry::otlp_headers`), replacing
   any client value for the same header.

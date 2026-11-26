@@ -100,14 +100,13 @@ unmatched `/api/*` path answers a `404` problem body.
 
 ```mermaid
 flowchart TB
-  subgraph binary["src/main.rs build_app"]
-    HS["http_span middleware"] --> SP["surface: problem normalizer"]
-    SP --> OG["origin guard"]
+  subgraph binary["src/app.rs build_app"]
+    HS["http_span middleware"] --> PN["problem normalizer"]
+    PN --> OG["origin guard (surface)"]
     OG --> A["/api nest"]
     OG --> WS["GET /api/ws"]
-    OTLP["/api/otlp/v1/traces + logs"] --> SPA["SPA catch-all"]
-    SP --> OTLP
-    SP --> SPA
+    PN --> OTLP["/api/otlp/v1/traces + logs"]
+    PN --> SPA["SPA catch-all"]
   end
   subgraph api["crates/api app.rs build_api_router"]
     A --> H["health: /health /ready"]
@@ -126,8 +125,9 @@ flowchart TB
 Order of execution for one request (outermost first):
 
 1. `bakawatch_telemetry::http_span::http_span_middleware` — one `http.server` span
-   (`src/main.rs`, applied last, so it covers every route).
-2. `problem_normalizer` with `PROBLEM_EXEMPT_PATHS` (`crates/api/src/routes/http_problem.rs`):
+   (`src/main.rs`, outermost, so it covers every route).
+2. `problem_normalizer` with `PROBLEM_EXEMPT_PATHS` (`crates/api/src/routes/http_problem.rs`),
+   applied in `src/app.rs:build_app` over the API, WS, OTLP and SPA routes:
    rewrites non-problem error bodies into problem bodies; skips `HEAD` and `/api/health`,
    `/api/ready`.
 3. `origin_guard::guard_middleware` (`crates/api/src/routes/origin_guard.rs`): rejects
@@ -137,8 +137,8 @@ Order of execution for one request (outermost first):
    handler.
 5. Handler, then the response travels back out through the same layers.
 
-The OTLP proxy and the SPA are merged after `surface` in `src/main.rs`, so the origin guard
-and the problem normalizer do not apply to them; the OTLP routes carry their own body cap
+The OTLP proxy and the SPA are merged after `surface`, so the origin guard does not apply to
+them. The problem normalizer does apply to them; the OTLP routes carry their own body cap
 and rate limit, and the SPA has neither.
 
 ## Auth model in one paragraph

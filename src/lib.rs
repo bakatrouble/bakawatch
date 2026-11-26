@@ -12,12 +12,15 @@
 //!   the layered loader (TOML file < `.env` file < environment < flags) and
 //!   the merged [`config::ServeArgs`] with its cross-field rules and startup
 //!   summary.
-//! * [`web`]: the SPA router the binary merges last (`main.rs`).
+//! * [`app`]: the assembled served router (`build_app`), shared by the binary
+//!   and the root integration tests.
+//! * [`web`]: the SPA router merged by [`app::build_app`].
 //! * [`error`]: the crate-wide error type.
 //!
 //! The `admin_cli` integration tests use `bakawatch_auth::admin::create`
 //! directly, so the library target is kept for `web`, `openapi` and `error`.
 
+pub mod app;
 pub mod cli;
 pub mod config;
 pub mod error;

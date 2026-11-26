@@ -4,14 +4,14 @@
 //! the WS route, the background tasks, the OTLP proxy, the SPA, and the
 //! outer layers. This module owns everything under `/api`: it builds the
 //! nested API router with its own 404 fallback. [`surface`] then wraps the
-//! API and the WS route together in the origin guard and the problem
-//! normalizer. The session layer wraps only the auth group.
+//! API and the WS route together in the origin guard. The session layer wraps
+//! only the auth group.
 
 use axum::Router;
 use axum::http::StatusCode;
 
 use crate::config::{ApiArgs, ApiConfig};
-use crate::routes::http_problem::{problem_for_status, with_problem_layer};
+use crate::routes::http_problem::problem_for_status;
 use crate::routes::{
     account_routes, admin, admin_rooms, auth, health, local, local_hls, local_range, me,
     media_check, my_rooms, oidc_routes, origin_guard, playlist, proxy, rooms, thumbnails,
@@ -129,14 +129,13 @@ pub fn build_api_router(
 }
 
 /// The API surface: `router` (the `/api` nest and the WS route) wrapped in
-/// the origin guard, then in the RFC 9457 normalizer. The normalizer is
-/// outermost here, so the origin guard's answers are covered too. The SPA
-/// and OTLP stay outside this layer: the binary merges them afterwards.
+/// the origin guard. The RFC 9457 normalizer is not applied here: the binary
+/// applies it once to the whole served router (`bakawatch::app::build_app`),
+/// so the merged OTLP and SPA routes get the problem body too.
 pub fn surface(api: &ApiArgs, router: Router) -> Router {
     let origin_guard = origin_guard::OriginGuard::from_public_domain(api.public_domain.as_deref());
-    let guarded = router.layer(axum::middleware::from_fn_with_state(
+    router.layer(axum::middleware::from_fn_with_state(
         origin_guard,
         origin_guard::guard_middleware,
-    ));
-    with_problem_layer(guarded)
+    ))
 }

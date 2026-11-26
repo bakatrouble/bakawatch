@@ -133,7 +133,7 @@ export function logBufferEvent(itemId: string | null, roomId?: string): void {
     emitTelemetryEvent(
         'player.buffer',
         {
-            ...(itemId !== null && itemId !== '' ? { 'playlist.item-id': itemId } : {}),
+            ...(itemId !== null && itemId !== '' ? { 'item.id-hash': hashId(itemId) } : {}),
             ...roomAttr(roomId),
         },
         'info',

@@ -34,7 +34,7 @@ Dependencies: `axum` (Router, middleware, response), `problemdetails`,
 | `is_problem` | `fn is_problem(headers: &HeaderMap) -> bool` (private) | Whether the response already carries a problem `Content-Type`. | None. |
 | `normalize_error_response` | `pub fn normalize_error_response(response: Response) -> Response` | Rewrites a 4xx/5xx that is not already a problem into one: keeps status and headers (drops `content-type`, `content-length`, `content-encoding`, `transfer-encoding`), drops the body, uses `status_code`. Success and redirect responses pass through. | None. |
 | `PROBLEM_EXEMPT_PATHS` | `pub const &[&str] = &["/api/health", "/api/ready"]` | Paths whose 503 body is a status report, not an error envelope. | — |
-| `with_problem_layer` | `pub fn with_problem_layer(router: Router) -> Router` | Wraps a router in `problem_normalizer` with the exemption list as state. | None. |
+| `with_problem_layer` | `pub fn with_problem_layer(router: Router) -> Router` | Wraps a router in `problem_normalizer` with the exemption list as state. Applied once by `src/app.rs:build_app` over the whole assembled router (API, WS, OTLP, SPA), not by `surface`. | None. |
 | `problem_normalizer` | `pub async fn problem_normalizer(State(exempt): State<&'static [&'static str]>, request: Request, next: Next) -> Response` | Middleware: runs the inner stack, then normalizes errors. Skips `HEAD` (bodiless answers) and exempt paths. | Runs `normalize_error_response` on non-skipped responses. |
 
 ## `routes/origin_guard.rs` — CSRF origin guard
