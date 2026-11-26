@@ -14,11 +14,12 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     import SkinRadioList from './SkinRadioList.vue';
     import SkinTooltip from './SkinTooltip.vue';
     import SkinTrackMenu from './SkinTrackMenu.vue';
+    import { settingsMenuLayoutClasses } from './settingsMenuLayout';
     import { findPlayerStore, selectSpeedAction } from './usePlayerSkin';
     import { usePopupSize } from './usePopupSize';
     import { useSettingsState } from './useSettingsState';
 
-    const props = withDefaults(defineProps<{ compact?: boolean; tiny?: boolean }>(), {
+    withDefaults(defineProps<{ compact?: boolean; tiny?: boolean }>(), {
         compact: false,
         tiny: false,
     });
@@ -195,9 +196,6 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
         unsubscribe = null;
         document.removeEventListener('pointerdown', onDocumentPointerDown);
     });
-
-    void props.compact;
-    void props.tiny;
 </script>
 
 <template>
@@ -228,7 +226,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                 aria-label="Settings"
                 tabindex="-1"
                 @keydown="onRootKeyDown"
-                class="skin-settings-menu-popover"
+                :class="['skin-settings-menu-popover', ...settingsMenuLayoutClasses(compact)]"
             >
                 <div ref="contentRef" class="relative max-h-54 overflow-y-auto p-1">
                     <transition
@@ -389,5 +387,15 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 
     .skin-settings-menu-divider {
         @apply my-1 block border-b border-skin-edge shadow-skin-divider;
+    }
+
+    /* Compact (player under 360 px): narrower popover and tighter, smaller rows. */
+    .skin-settings-menu-compact.skin-settings-menu-popover {
+        @apply min-w-36;
+    }
+
+    .skin-settings-menu-compact :deep(.skin-menu-item),
+    .skin-settings-menu-compact .skin-settings-menu-back {
+        @apply gap-1 px-1.5 py-1 text-xs;
     }
 </style>
