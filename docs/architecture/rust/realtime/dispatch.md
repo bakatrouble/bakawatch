@@ -51,7 +51,7 @@ is stale: the ticker emits structure/control, preview results are emitted by
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
-| `JoinPayload` | `struct { room_id: Option<String>, user_id: Option<String>, user_secret: Option<String>, join_password: Option<String>, username: Option<String>, session_kind: SessionKind, initial_media_url: Option<String> }`, `Deserialize`, camelCase, `Default` | Validated payload. Unknown fields (including `controlToken`) are ignored. `room_id` absent/blank = create with a random slug. |
+| `JoinPayload` | `struct { room_id: Option<String>, user_id: Option<String>, user_secret: Option<String>, join_password: Option<String>, username: Option<String>, session_kind: SessionKind }`, `Deserialize`, camelCase, `Default` | Validated payload. Unknown fields (including `controlToken`) are ignored. `room_id` absent/blank = create with a random slug. |
 | `JOIN_USERNAME_MAX_CHARS` | `pub const usize = 64` | Display-name length bound. |
 | `join_display_fields_valid` | `fn join_display_fields_valid(username: Option<&str>) -> bool` | Length bound only; absent or non-string fields are serde's concern. |
 | `parse_join_payload` | `fn parse_join_payload(payload: &Value) -> Result<JoinPayload, String>` | `serde_json::from_value`; the error is the serde message. |

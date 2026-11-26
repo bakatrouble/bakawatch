@@ -10,7 +10,7 @@ page. Each opens its own `RoomSocket` with a `sessionKind` (`player`, `embed`,
 | Route | Page | Socket kind | Role in the room |
 | --- | --- | --- | --- |
 | `/room/:id/player` | `Player.vue` | `player` | plays the current item, can send playback commands if owner/moderator |
-| `/room/:id/embed` | `Embed.vue` | `embed` | same, plus an optional `?media=` seed for room creation, and the unsupported-media view |
+| `/room/:id/embed` | `Embed.vue` | `embed` | same, plus the `?media=` link for the unsupported-media view |
 | `/room/:id/control` | `Control.vue` | `control` | phone remote: play/pause, ±10 s, rate; no player element |
 
 ## Shared page behaviour
@@ -97,9 +97,8 @@ Network: WS `room:join`, `playback:play|pause|seek` (mutating roles only),
 
 ## `Embed.vue`
 
-Purpose: the embeddable player. Like `Player` plus: a `?media=` query used as
-`initialMediaUrl` when joining (the server creates the room from it), a
-`mediaUnsupported` view, and no hash identity.
+Purpose: the embeddable player. Like `Player` plus: a `?media=` query used by the
+`mediaUnsupported` view only, and no hash identity.
 
 Props/emits/exposes: none. Children: `MediaUnsupportedView`,
 `JoinPasswordPrompt`, `RoomPlayer`.
@@ -129,16 +128,15 @@ Functions:
 - `onPlayerReady` — applies the room state.
 - `watch(currentSrc)` — applies after `nextTick`.
 
-Lifecycle: registers the same handlers; `onMounted` awaits `fetchMe()`, builds
-`seed = seedMediaUrl ? {initialMediaUrl} : {}`, then connects: anonymous →
-`{roomId, userId, userSecret, sessionKind:'embed', ...seed}` and records
-`selfUid`; logged in → `{roomId, sessionKind:'embed', ...seed}` and records the
+Lifecycle: registers the same handlers; `onMounted` awaits `fetchMe()`, then connects: anonymous →
+`{roomId, userId, userSecret, sessionKind:'embed'}` and records
+`selfUid`; logged in → `{roomId, sessionKind:'embed'}` and records the
 session uid. `onBeforeUnmount` closes the socket.
 
 Template: `MediaUnsupportedView :room-id :media-url="seedMediaUrl"` when
 `mediaUnsupported`; otherwise the same layout as `Player`.
 
-Network: WS `room:join` (with `initialMediaUrl` when seeded), playback sends,
+Network: WS `room:join`, playback sends,
 `GET /api/me`.
 
 Note: `Embed` registers the same six inbound frames as the other two pages

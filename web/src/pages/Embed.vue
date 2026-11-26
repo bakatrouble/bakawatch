@@ -200,7 +200,6 @@
         socket.on('room:join:rejected', onJoinRejected);
         void (async () => {
             const me = await fetchMe();
-            const seed = seedMediaUrl.value ? { initialMediaUrl: seedMediaUrl.value } : {};
             if (me.userId === null) {
                 const identity = ensureAnonymousIdentity();
                 selfUid.value = identity.uid;
@@ -209,11 +208,10 @@
                     userId: identity.uid,
                     userSecret: identity.secret,
                     sessionKind: 'embed',
-                    ...seed,
                 });
             } else {
                 selfUid.value = me.userId;
-                socket.connect({ roomId: roomId.value, sessionKind: 'embed', ...seed });
+                socket.connect({ roomId: roomId.value, sessionKind: 'embed' });
             }
         })();
     });

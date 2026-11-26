@@ -1803,11 +1803,6 @@ components:
           $ref: "#/components/schemas/SessionKind"
           description: Surface joining.
           default: room
-        initialMediaUrl:
-          type:
-          - string
-          - "null"
-          description: Seed media URL for new rooms (stripped after join).
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-

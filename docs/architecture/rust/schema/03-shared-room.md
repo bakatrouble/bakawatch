@@ -54,7 +54,6 @@ userSecret`; session-cookie users omit both.
 | `join_password` | `joinPassword` | yes | When the room has one |
 | `username` | `username` | yes | Display name for anonymous users |
 | `session_kind` | `sessionKind` | no (default) | `room` |
-| `initial_media_url` | `initialMediaUrl` | yes | Seed media URL for new rooms; stripped after join |
 
 ### `RoomDeleteMessage` — `room:delete`
 

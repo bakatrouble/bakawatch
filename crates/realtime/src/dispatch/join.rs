@@ -38,8 +38,6 @@ pub struct JoinPayload {
     pub username: Option<String>,
     #[serde(default)]
     pub session_kind: SessionKind,
-    #[serde(default)]
-    pub initial_media_url: Option<String>,
 }
 
 /// Max `room:join` display-name length in characters.

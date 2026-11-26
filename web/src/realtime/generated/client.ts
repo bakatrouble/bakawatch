@@ -54,8 +54,6 @@ export type RoomJoinMessage = { readonly type: "room:join" } & ({
   username?: (string | null);
   /** Session kind from `room:join`. Defaults to `room`. */
   sessionKind?: ("room" | "player" | "control" | "embed");
-  /** Seed media URL for new rooms (stripped after join). */
-  initialMediaUrl?: (string | null);
 });
 
 export type LocalMediaChunkMessage = { readonly type: "local-media:chunk" } & {

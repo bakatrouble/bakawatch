@@ -28,7 +28,7 @@ The full verified inventory is in [unused-code.md](unused-code.md): 45 items unu
 - Store methods with no production caller: `LiveRoomsRepo::rename_record`, `Store::claim_room_slug`, `release_room_slug` (used only through test helpers), `hgetall_many`, `mget_many`, `account_exists`, `tokens::proxy_url`. See [rust/store/README.md](rust/store/README.md).
 - Valkey keys that no code writes: `rate:{key}`, `app:alive`, `room:pending-prunes`, `room:{id}:presence`. The legacy `user:*` and `audit:admin` key builders have been unused since SQL took over.
 - WS messages the web client never sends: `room:delete`, `playlist:select` (the server always refuses it), `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`, `local-media:webrtc:signal`. (`viewer:remint` is sent by `useLocalSourceRetry.ts:57`; the first pass missed it.) The web client also has no handler for two server-to-client types. See [flows/ws/10-web-client.md](flows/ws/10-web-client.md).
-- `initialMediaUrl` (`?media=`) is parsed but no join path reads it. `JoinReject::RateLimited` is defined but never constructed.
+- `JoinReject::RateLimited` is defined but never constructed.
 - `usePlaylist.renameItem` and `addLocalFile` have no caller.
 - `AllowListError::Empty` is never constructed. `is_native_provider` is duplicated in `check.rs` and `classify.rs`. `mint_synthetic_playlist` ignores `MintMeta::playlist_body`.
 - Several player component props and one emit are declared but unused. See [web/player/README.md](web/player/README.md).

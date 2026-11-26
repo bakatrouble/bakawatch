@@ -149,9 +149,8 @@ These are facts from the code, not opinions:
    `selection_locked`; row clicks are not wired.
 5. **`playlist` rename has no control.** `POST/PATCH` route and
    `usePlaylist.renameItem` exist, but no element calls them.
-6. **`initialMediaUrl` is parsed and dropped.** The embed page's `?media=`
-   seed reaches `RoomJoinMessage`/`JoinPayload`, but no join-flow code reads
-   it, so it creates no playlist item.
+6. **The embed `?media=` seed was removed from the join (SYNC-302).** The
+   value only feeds the unsupported-media view.
 7. **Embed-only join reasons are unreachable.** `Embed.vue` handles
    `media_unsupported` / `media_url_unsupported`; the backend emits neither.
 8. **Two presence-batch sources.** A `participant:update` fans out a batch
