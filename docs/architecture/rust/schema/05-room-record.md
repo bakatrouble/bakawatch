@@ -58,30 +58,51 @@ stable across ownership transfers.
 `{ startMs: u64, endMs: u64, title: String (default "") }`. Sorted by start,
 inside the item duration, never overlapping the next.
 
-### `PlaylistItem`
+### `PlaylistItem` (`room/playlist.rs`)
 
-| Field | JSON | Notes |
-| --- | --- | --- |
-| `id` | `id` | |
-| `name` | `name` | default |
-| `source_kind` | `sourceKind` | default |
-| `playback_mode` | `playbackMode` | default |
-| `source_url` | `sourceUrl` | default |
-| `playable_url` | `playableUrl` | default |
-| `ingest_status` | `ingestStatus` | default |
-| `chapters` | `chapters` | omitted when empty |
-| `sponsor_segments` | `sponsorSegments` | omitted when empty |
-| `extra` | flattened | every other field rides at top level |
+The merged view of one queue entry. Its fields are typed; the durable ones
+are stored in SQL and the resolver ones in one Valkey key per item (see
+`split`). JSON is camelCase; absent optional fields are omitted.
+
+| Field | JSON | Half | Notes |
+| --- | --- | --- | --- |
+| `id` | `id` | durable | |
+| `name` | `name` | durable | default `""` |
+| `source_kind` | `sourceKind` | durable | `remote_url` or `local_file` |
+| `source_url` | `sourceUrl` | durable | empty for local files |
+| `duration_seconds` | `durationSeconds?` | durable | |
+| `duration_ms` | `durationMs?` | durable | read as an alias of `durationSeconds` |
+| `thumbnail_url` | `thumbnailUrl?` | durable | a minted image or a generated thumbnail |
+| `author` | `author?` | durable | |
+| `imported_from_playlist_id` | `importedFromPlaylistId?` | durable | |
+| `local_media_id` | `localMediaId?` | durable | |
+| `local_mime_type` | `localMimeType?` | durable | |
+| `local_size_bytes` | `localSizeBytes?` | durable | |
+| `local_origin_user_id` | `localOriginUserId?` | durable | |
+| `chapters` | `chapters` | durable | omitted when empty |
+| `sponsor_segments` | `sponsorSegments` | durable | omitted when empty |
+| `playback_mode` | `playbackMode` | resolved | `direct`, `relay`, or empty |
+| `playable_url` | `playableUrl` | resolved | |
+| `ingest_status` | `ingestStatus` | resolved | `resolving`, `ready`, `error` |
+| `ingest_error` | `ingestError?` | resolved | |
+| `is_live` | `isLive?` | resolved | |
+| `media_streams` | `mediaStreams` | resolved | omitted when empty |
+| `text_tracks` | `textTracks` | resolved | omitted when empty |
+| `audio_tracks` | `audioTracks` | resolved | omitted when empty |
+| `unavailable_text_tracks` | `unavailableTextTracks` | resolved | omitted when empty |
+| `default_stream_id` | `defaultStreamId?` | resolved | |
+
+The `extra` map is gone. The bare `error` key has no writer and is not kept.
+The media types (`MediaStream`, `TextTrack`, `AudioTrack`, `TrackKind`) are
+in `room/media.rs`; the media crate imports them from there.
 
 Methods:
 
 | Method | Rule |
 | --- | --- |
-| `local_media_id()` | `extra["localMediaId"]` as a string |
-| `is_lazy_remote()` | `ingestStatus == "resolving"` and `sourceUrl` is non-blank (a local file waits for its provider; a ready or failed item has nothing left to run) |
-| `is_live()` | `extra["isLive"] == true` |
-| `duration_ms()` | `durationSeconds` (preferred, ×1000) or `durationMs`; non-finite or `<= 0` is unknown; result floored to `i64` |
-| `ingest_error()` | `extra["ingestError"]` as a string |
+| `is_lazy_remote()` | `ingest_status == "resolving"` and `source_url` is non-blank (a local file waits for its provider; a ready or failed item has nothing left to run) |
+| `is_live_broadcast()` | `is_live == Some(true)` |
+| `known_duration_ms()` | `durationSeconds` (preferred, ×1000) or `durationMs`; non-finite or `<= 0` is unknown; result floored to `i64` |
 
 ### `PlaybackWait`
 
@@ -130,8 +151,7 @@ no salt.
 
 ### `RoomState`
 
-The persisted working record (`room:{id}:state` in the old design; today split
-between SQL and Valkey).
+The working record. Storage splits it: see the split section below.
 
 | Field | JSON | Notes |
 | --- | --- | --- |
@@ -144,13 +164,14 @@ between SQL and Valkey).
 | `sponsor_block` | `sponsorBlock` | Optional; `None` means defaults |
 | `display_name` | `displayName` | Optional; `None` falls back to the slug; never logged or shipped to telemetry |
 | `permanent` | `permanent` | default `false`; custom-slug rooms read as permanent via `is_permanent` regardless |
-| `empty_since_ms` | `emptySinceMs` | Optional; set when the room becomes empty or at creation, cleared on join |
-| `playlist` | `playlist` | |
+| `empty_since_ms` | `emptySinceMs` | Optional; set when the room becomes empty or at creation, cleared on join. Durable (a SQL column the sweep filters on) |
+| `playlist` | `playlist` | Merged `PlaylistItem`s (durable fields plus resolver output) |
 | `playback` | `playback` | |
 | `participants` | `participants` | `HashMap<userId, Participant>` |
 | `action_log` | `actionLog` | Append order (oldest first) |
 | `room_security` | `roomSecurity` | |
-| `updated_at` | `updatedAt` | |
+| `created_at` | `createdAt` | Unix millis of creation (durable, never changes) |
+| `updated_at` | `updatedAt` | Last write, durable or ephemeral |
 | `generation` | `generation` | |
 | `structural_revision` | `structuralRevision` | |
 | `revision` | `revision` | CAS fence; default `0`; bumped on every store write |
@@ -159,42 +180,54 @@ between SQL and Valkey).
 the server default.
 
 `create_room_state(room_id, owner_id, owner_kind, now_ms)`:
-`owner_updated_at = now_ms`, creator = owner, all optional settings `None`,
+`owner_updated_at = now_ms`, `created_at = now_ms`, creator = owner, all optional settings `None`,
 `permanent: false`, `empty_since_ms: Some(now_ms)`, empty playlist,
 `playback.server_now_ms = now_ms`, no participants, empty action log, default
 security, `updated_at = now_ms`, `generation: 1`, `structural_revision: 1`,
 `revision: 0`.
 
-## Durable/ephemeral split (`room/split.rs`)
+## Durable, resolved, and ephemeral split (`room/split.rs`, `room/items.rs`)
 
-`DurableRoom` (SQL `state_json`) fields: `roomId`, `ownerId`, `ownerKind`,
-`ownerUpdatedAt`, `creator`, `youtubeIframe?`, `sponsorBlock?`, `displayName?`,
-`permanent`, `playlist`, `roles: BTreeMap<String, Role>`, `roomSecurity`,
-`structuralRevision`, `updatedAt`.
+`DurableRoom` (SQL, see the store's [05-room-record.md](../store/05-room-record.md)):
+`roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`, `creator`, `youtubeIframe?`,
+`sponsorBlock?`, `displayName?`, `permanent`, `emptySinceMs?`, `playlist:
+Vec<DurableItem>`, `roles: BTreeMap<String, Role>`, `roomSecurity`,
+`structuralRevision`, `createdAt`, `updatedAt`.
+
+`DurableItem`: the durable fields of a `PlaylistItem` (the list above, minus the
+resolver fields).
+
+`ResolvedItem` (one Valkey key per item, JSON): `ingestStatus`, `ingestError?`,
+`playbackMode`, `playableUrl`, `mediaStreams`, `textTracks`, `audioTracks`,
+`unavailableTextTracks`, `defaultStreamId?`, `isLive?`.
+`ResolvedItem::pending(source_kind)` is the state of an item with no key:
+`resolving`, `relay` for a local file and empty otherwise.
 
 `EphemeralRoom` (Valkey `room:{id}:state`) fields: `playback`, `generation`,
-`actionLog`, `emptySinceMs?`, `participants: HashMap<String,
-EphemeralParticipant>`, `updatedAt`, `revision` (default 0).
+`actionLog`, `participants: HashMap<String, EphemeralParticipant>`,
+`updatedAt`, `revision` (default 0).
 
 `EphemeralParticipant`: `username?`, `connectedAt`, `presence`.
 
 `EphemeralRoom::empty(now_ms)`: default playback, `generation: 1`, empty log,
-`emptySinceMs: Some(now_ms)`, no participants, `updatedAt: now_ms`,
-`revision: 0`.
+no participants, `updatedAt: now_ms`, `revision: 0`.
 
-`split(&RoomState) -> (DurableRoom, EphemeralRoom)` projects roles out of
-participants and keeps presence in the ephemeral half.
+`split(&RoomState) -> SplitRoom { durable, ephemeral, resolved: HashMap<item id,
+ResolvedItem> }`. Roles are projected out of participants; presence stays in
+the ephemeral half.
 
-`merge(DurableRoom, EphemeralRoom) -> RoomState`:
+`merge(DurableRoom, EphemeralRoom, &HashMap<String, ResolvedItem>) -> RoomState`:
 
 * every stored role becomes a participant; presence comes from the live row
   when present;
 * live participants with no stored role become `Role::Guest`;
+* each durable item merges with its resolved entry, or with
+  `ResolvedItem::pending` when there is none;
 * `updatedAt = max(durable.updatedAt, ephemeral.updatedAt)`;
 * `generation` and `revision` come from the ephemeral half,
-  `structuralRevision` from the durable half.
+  `structuralRevision`, `emptySinceMs`, and `createdAt` from the durable half.
 
-Schema-side producers/consumers: `bakawatch-store` (see
+Schema-side producers and consumers: `bakawatch-store` (see
 `docs/architecture/rust/store/05-room-record.md`).
 
 ## Playback block (`room/playback.rs`)

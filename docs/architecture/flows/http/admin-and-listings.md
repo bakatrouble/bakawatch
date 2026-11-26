@@ -26,7 +26,9 @@ All three are inside the session layer and carry no rate-limit layer.
 - **Query**: `ListQuery {limit = 50, offset = 0}`; `limit` is clamped to
   `ADMIN_LIST_MAX_LIMIT` = 200 (`crates/schema/src/http/admin.rs`).
 - **Response**: `200` with a JSON array of `AdminUserRow {id, username, siteRole, disabled,
-  loginMethods, createdAt}`. Problems: `401 unauthenticated`, `403 forbidden`, `500
+  loginMethods, identities, createdAt}`. `identities` lists each linked OIDC identity
+  as `{provider, linkedAt}`, `linkedAt` being the link time from `identities.created_at`
+  (unix seconds, as stored), oldest first. Problems: `401 unauthenticated`, `403 forbidden`, `500
   internal_error`.
 - Handler chain: `crates/api/src/routes/admin.rs:list_users` → `require_admin` →
   `bakawatch_auth::admin::list_users`:
@@ -117,13 +119,12 @@ sequenceDiagram
   1. `store.admin.list_room_states()` — every durable room row merged with its live half;
   2. sort by `room_id`, `total` = count, slice by offset/limit;
   3. each row: id, owner id/kind, `participantCount` = live `participants.len()`,
-     `createdAt` = `owner_updated_at` (unix millis).
-- Note: the openapi description says rows without a live state are "skipped with a
-  warning"; as implemented, `list_room_states` reads every durable row and merges it with
-  the live half, using `EphemeralRoom::empty(updated_at)` when the `room:{id}:state` key is
-  gone (`crates/store/src/repos/room_record.rs:merged`). A store error fails the page with
-  `500`. The store method's own doc comment ("unreadable rows are skipped") does not match
-  that code either; unclear which behaviour was intended.
+     `createdAt` = the room's `created_at` column (unix millis, the creation time), and
+     `updatedAt` = the room's `updated_at` (unix millis, the last durable write).
+- Rows that do not decode (a bad enum text, a negative count) are skipped with a
+  warning, as in the sweep; a missing live state reads as the empty live half
+  (`load_states`, `crates/store/src/repos/room_record.rs`). A store error fails the page
+  with `500`.
 - Store: SQL room rows + Valkey live halves (read only). No fan-out.
 - Web: `web/src/api/http/admin.ts:listAllRooms` pages with `limit = 200` until `total`,
   `useAdminRoomsQuery` (key `['admin','rooms']`) → `AdminRooms.vue` → `Admin.vue`.
@@ -144,8 +145,8 @@ sequenceDiagram
   2. `bakawatch_realtime::listing::owned_rooms::owned_room_cards(store, uid, 200)`;
   3. map `RoomCard` → `MyRoomRow`.
 - `owned_room_cards` (`crates/realtime/src/listing/owned_rooms.rs`):
-  1. `store.rooms.list_owned_rooms(uid)` — durable rows for that owner, each merged with its
-     live half;
+  1. `store.rooms.list_owned_rooms(uid)` — durable rows for that owner, batched and merged
+     with their live halves and resolved items in one pass;
   2. keep rows with `owner_kind == User` and `owner_id == uid`;
   3. re-read the live state with `store.rooms.live_room_state` (falls back to the durable
      record when the read fails);
@@ -154,7 +155,7 @@ sequenceDiagram
      `bakawatch_store::slugs::is_permanent` (a custom slug is permanent), `defaultJoinRole`
      as its wire string (`guest` on any serialization failure), `currentItem` = playlist
      head with the name falling back to `source_url` and `thumbnailUrl` from the item's
-     `thumbnailUrl` extra, `viewerCount` = `participants.len()`;
+     `thumbnail_url` field, `viewerCount` = `participants.len()`;
   5. sort by `created_at` descending, then room id, and truncate to `MY_ROOMS_MAX` (200).
 - Store: SQL room rows plus Valkey live halves (read only). No fan-out.
 - Web: `web/src/api/http/rooms.ts:listMyRooms` uses a plain `fetch('/api/me/rooms')`

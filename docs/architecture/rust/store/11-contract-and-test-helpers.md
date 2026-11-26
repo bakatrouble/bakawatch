@@ -93,6 +93,8 @@ Each `Kv` command panics on failure (`expect("raw Valkey command")`).
 | `connect_sql_only(url)` | No Valkey handle |
 | `postgres_test_base_url() -> Option<String>` | `BAKAWATCH_TEST_POSTGRES_URL`, `None` when unset (the test prints SKIP and passes) |
 | `connect_postgres_scratch(base_url, db)` | Creates a scratch database through the `postgres` maintenance database, then connects SQL-only |
+| `postgres_scratch_url(base_url, db) -> Result<String, DbErr>` | Creates the scratch database and returns its URL, for tests that run migrations in steps |
+| `migrate_steps(url, steps)` (`sql/mod.rs`, test-helpers feature) | Opens `url` and applies `steps` migrations (all when `None`); the migration test seeds at `Some(2)` and finishes with `None`. Postgres URLs are passed through unchanged |
 | `drop_postgres_scratch(base_url, db)` | Best-effort `DROP DATABASE IF EXISTS "{db}" WITH (FORCE)`; a failure only prints |
 | `with_postgres_db_name(base, db)` (private) | Parses the URL and replaces its path |
 | `create_postgres_database(base_url, db)` (private) | `CREATE DATABASE "{db}"` on the maintenance connection |

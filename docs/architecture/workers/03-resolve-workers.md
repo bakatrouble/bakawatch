@@ -181,7 +181,7 @@ flowchart TD
 `crates/realtime/src/resolve/duration.rs`:
 
 - `duration_job_for` is pure and returns `None` unless the item is `ready`,
-  has no known duration (`durationSeconds`/`durationMs` extra), is not live,
+  has no known duration (`duration_seconds`/`duration_ms`), is not live,
   and its `playable_url` is a direct `http(s)` URL
   (`thumbnail::is_fetchable_playable`). Relay proxy URLs never qualify, so
   ffprobe is never pointed at this server's own proxy route.
@@ -201,7 +201,7 @@ flowchart TD
 
 `crates/realtime/src/resolve/thumbnail.rs`:
 
-- `thumbnail_job_for` requires `ready`, no `thumbnailUrl` extra, and a direct
+- `thumbnail_job_for` requires `ready`, no `thumbnail_url`, and a direct
   upstream `playable_url`. The cache key is `sha256(source_url)`.
 - `run_thumbnail_job` uses the process-wide `ThumbnailCache::shared()` (disk
   directory from `THUMBNAIL_CACHE_DIR` or a temp dir). `try_acquire(key)` is a
@@ -215,7 +215,7 @@ flowchart TD
   staged file is validated for the JPEG SOI marker and renamed into the cache.
 - The URL is SSRF-gated before ffmpeg runs; the same DNS-rebind window as the
   duration probe is documented in `crates/media/src/duration.rs`.
-- The stamp writes `thumbnailUrl` into the item's `extra` and CAS-saves; the
+- The stamp writes `thumbnail_url` (a durable field) and CAS-saves; the
   caller publishes the snapshot.
 
 ### Side effects

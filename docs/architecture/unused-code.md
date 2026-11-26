@@ -104,13 +104,15 @@ Key builders live in `crates/store/src/valkey/keys.rs`; the table was rebuilt fr
 
 ## SQL columns never read
 
-| Column | Table | File:line | Evidence | Suggested action |
-| --- | --- | --- | --- | --- |
-| `created_at` | `rooms` | `crates/store/src/sql/entities/room.rs:24` | set by durable_insert; no `Column::CreatedAt` read and row mapping/listing uses `owner_updated_at` from state_json | drop the column, or start reading it for listings/audit |
-| `display_name` | `rooms` | `crates/store/src/sql/entities/room.rs:19` | written by insert/CAS; listings read the display name from state_json, no query filters or selects this column | drop the column, or start reading it for listings/audit |
-| `permanent` | `rooms` | `crates/store/src/sql/entities/room.rs:18` | only written by insert/CAS; sweep/listing logic reads `permanent` from state_json | drop the column, or start reading it for listings/audit |
-| `updated_at` | `rooms` | `crates/store/src/sql/entities/room.rs:25` | written on insert/CAS; CAS fences on `revision`, no read of this column | drop the column, or start reading it for listings/audit |
-| `created_at` | `identities` | `crates/store/src/sql/entities/identity.rs:19` | written on insert and never selected or mapped | drop the column, or start reading it for listings/audit |
+Every column of the SQL schema now has a reader or a writer that matters. The
+room columns are read by the row conversion (`sql/room_rows.rs::record_from_rows`)
+or by a query predicate (`owner_id` and `owner_kind` by `list_owned_rooms`,
+`empty_since_ms` by `sweep_candidates`, `revision` by the commit fence in
+`update_room`). `created_at` and `updated_at` of `rooms` are read by the admin
+room list (`createdAt`, `updatedAt`). `identities.created_at` is read by
+`load_identity_links` for the admin user list. The table this section held (the
+columns the previous schema never read) is retired with the `state_json`
+dissolution in `m20261126_000001_room_columns`.
 
 ## Cargo features
 

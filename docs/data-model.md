@@ -20,7 +20,6 @@ classDiagram
         +Option~bool~ youtubeIframe
         +Option~String~ displayName
         +Vec~PlaylistItem~ playlist
-        +usize currentIndex
         +Playback playback
         +Map~String,Participant~ participants
         +Vec~ActionLogEntry~ actionLog
@@ -40,11 +39,13 @@ classDiagram
         +String id
         +String name
         +String sourceKind
-        +String playbackMode
         +String sourceUrl
+        +Option~f64~ durationSeconds
+        +Option~String~ localMediaId
+        +String playbackMode
         +String playableUrl
         +String ingestStatus
-        +Map extra
+        +Vec~MediaStream~ mediaStreams
     }
 
     class Playback {
@@ -157,7 +158,10 @@ erDiagram
         string name "room:index"
     }
     ROOM_STATE {
-        string name "room:{roomId}:state (RoomState)"
+        string name "room:{roomId}:state (EphemeralRoom)"
+    }
+    ROOM_RESOLVED {
+        string name "room:{roomId}:resolved:{itemId} (ResolvedItem)"
     }
     ROOM_IDENTITY {
         string name "room:{roomId}:identity"

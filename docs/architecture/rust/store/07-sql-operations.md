@@ -88,28 +88,6 @@ row (the composite key is `(provider, subject)`); when several subjects of the
 same provider point at the uid, all of them go. `rows_affected > 0` →
 `Removed`, else `NoLink`.
 
-## Rooms (`sql/rooms.rs`)
-
-### `merge_live(record: DurableRoom) -> RoomState`
-
-Loads `ephemeral_load(valkey, record.room_id)` when a Valkey handle exists
-(`None` in SQL-only tests) and calls `merged`.
-
-### Reads
-
-| Method | Behaviour |
-| --- | --- |
-| `find_room(slug)` | Normalize; invalid → `Ok(None)`; `durable_load`; merge the live half |
-| `list_owned_rooms(uid)` | `durable_list_owned`, merging each live half |
-| `live_room_state(slug)` | Alias of `find_room` |
-
-`find_room` does **not** use `room:index`; the SQL row is the existence check.
-
-### `remove_room(room_id) -> ()`
-
-Normalize; invalid → `Ok(())`; `durable_remove`. The Valkey key families are
-removed by the delete path in `crates/realtime`, not here.
-
 ## Transactions: take the write lock up front
 
 Rule: a SQL transaction that reads before it writes starts with
@@ -121,9 +99,12 @@ to a write lock fails at once with `SQLITE_BUSY` ("database is locked") when
 another connection has written meanwhile, and the busy timeout does not apply
 to that case. Postgres ignores the SQLite mode and runs a plain `BEGIN`.
 
-Audit (`crates/store`, every `begin`/`transaction` call):
+`sql/txn.rs::begin_write` is the one place that opens these transactions. Audit
+(`crates/store`, every transaction):
 
-- `rename_room`: reads, then writes. Immediate.
+- Room registry (`sql/rooms.rs`): `insert_durable`, `commit_durable`,
+  `delete_durable`, and `rename_room` all go through `begin_write`. Each reads
+  before it writes (the fence, the existence check), so each is immediate.
 - `claim_oidc` (accounts): inserts only. The first insert takes the write lock,
   so deferred is safe.
 - `delete_account` (accounts): deletes only, the existence read runs before
@@ -131,40 +112,67 @@ Audit (`crates/store`, every `begin`/`transaction` call):
 
 Any new transaction that reads before it writes follows the rule.
 
+## Rooms (`sql/rooms.rs`, `sql/room_load.rs`, `sql/room_write.rs`)
+
+The registry methods are thin: the batched loader, the row conversions, and
+the transactional writer do the work (see [06-sql-schema.md](06-sql-schema.md)
+and [05-room-record.md](05-room-record.md)).
+
+### Loads
+
+| Method | Behaviour |
+| --- | --- |
+| `load_durable(condition)` | `load_rooms`: the `rooms` rows matching the condition, in slug order, each with its children from four batched queries (roles, items by position, chapters, segments; slugs in chunks of 400) |
+| `load_durable_room(slug)` | `load_room`: the single-room form |
+| `merge_rows(rows)` | `load_states` with this handle's Valkey (one MGET for states, one for item keys) |
+
+`find_room` does **not** use `room:index`; the SQL row is the existence check.
+
+### Writes
+
+| Method | Behaviour |
+| --- | --- |
+| `insert_durable(record)` | One `begin_write` transaction; `insert_room` (row at revision 0, roles, items, chapters, segments). A unique violation rolls back and returns `false` |
+| `commit_durable(loaded, next)` | One `begin_write` transaction; `update_room`: the first statement is `UPDATE rooms SET <changed columns>, revision = loaded + 1 WHERE slug AND revision = loaded`; zero rows rolls back and returns `false` |
+| `remove_room(room_id)` | Normalize; invalid → `Ok(())`; `delete_durable` |
+| `delete_durable(slug)` | Exact-slug `DELETE FROM rooms` in one transaction; the foreign keys remove the children |
+
+Item diffs inside `update_room`: removed items are deleted, new items inserted,
+changed items written with every column, moved items get their `position`
+alone, and an item's chapter or segment rows are replaced only when that
+list changed.
+
 ### `rename_room(old_slug, new_slug, now_ms) -> RenameOutcome`
 
-Runs in one `BEGIN IMMEDIATE` transaction (see the rule above).
-
 1. Normalize both slugs: invalid old → `NotFound`, invalid new → `Taken`.
-2. `BEGIN IMMEDIATE`; load the old row. Absent → rollback, `NotFound`.
-3. Same slug (after normalization) → parse the record, rollback, merge the live
-   half, return `Renamed`. The row is not modified, so a rename to the same
-   slug does not force `permanent`.
+2. Same slug after normalization → read the row and return `Renamed` without a
+   write (the row is not modified, so `permanent` is not forced).
+3. `BEGIN` (`begin_write`); load the old row. Absent → rollback, `NotFound`.
 4. New slug exists → rollback, `Taken`.
-5. Parse the durable record; set `room_id = new_slug`, `permanent = true`,
-   `updated_at = now_ms`.
-6. `UPDATE rooms SET slug, state_json, permanent = true, updated_at WHERE slug
-   = old_slug`.
-7. Unique violation → rollback, `Taken`; other error → rollback, `Err`;
+5. `UPDATE rooms SET slug = new, permanent = true, updated_at = now,
+   revision = old + 1 WHERE slug = old`. The child tables reference `rooms.slug`
+   with `ON UPDATE CASCADE`, so roles, items, chapters, and segments follow in
+   the same statement. (The alternative, rewriting every child table, was not
+   needed: both backends support the cascade.)
+6. Unique violation → rollback, `Taken`; other error → rollback, `Err`;
    `rows_affected != 1` → rollback, `NotFound`.
-8. Commit. If a Valkey handle exists, `move_live_keys(old, new)` runs the
-   `RENAME_LIVE_KEYS_SCRIPT` with the 11 keys listed in
-   [04-valkey-scripts.md](04-valkey-scripts.md). Individual
+7. Commit. With a Valkey handle, `move_live_keys(old, new, item_ids)` runs
+   `RENAME_LIVE_KEYS_SCRIPT` with the 11 family keys and one resolved-key pair per
+   item (see [04-valkey-scripts.md](04-valkey-scripts.md)). Individual
    `viewer:{room}:{user}` capability keys are **not** copied on this path.
-9. Merge the live half and return `Renamed(Box<RoomState>)`.
+8. Load the new row, merge, and return `Renamed(Box<RoomState>)`.
 
 `RenameOutcome` (`repos/rooms.rs`): `Renamed(Box<RoomState>)`, `Taken`,
 `NotFound`. Only `Renamed` changes anything.
 
 ### `sweep_candidates(empty_older_than_ms) -> Vec<RoomState>`
 
-`WHERE empty_since_ms IS NOT NULL AND empty_since_ms <= cutoff`. Each row is
-parsed (`DurableRoom`) and merged with its live half; an unparsable row logs
-`warn!(room_id, "sql rooms: corrupt state, skipping")` and is skipped. No
-ordering is applied.
-
-The caller (`crates/realtime/src/room/lifecycle/sweep.rs`) rechecks each
-candidate against live Valkey state before deleting.
+`load_durable` with `empty_since_ms IS NOT NULL AND empty_since_ms <= cutoff`
+(served by `idx_rooms_empty_since`), then `merge_rows`. The batch costs the
+same SQL queries as a single room. The caller
+(`crates/realtime/src/room/lifecycle/sweep.rs`) rechecks each candidate against
+the live Valkey state before deleting, because the column is written only on
+durable changes and a room can have gained a participant since.
 
 ## Admin (`admin.rs`, `cli_admin.rs`)
 

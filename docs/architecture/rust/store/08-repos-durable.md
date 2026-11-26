@@ -171,7 +171,7 @@ Custom-slug rooms are permanent; random-slug rooms are temporary.
 
 Rows are written only by the claim path (`LiveRoomsRepo::claim_record`,
 below). The SQL contract checks write rows through `claim_room`, which runs
-the same `durable_insert` step.
+the same durable insert transaction (`insert_durable`).
 
 Call sites observed: `rename_room` in `crates/realtime/src/room/settings/mod.rs`;
 `sweep_candidates` in `crates/realtime/src/room/lifecycle/sweep.rs`;
@@ -227,7 +227,7 @@ pub struct AdminRepo {
 | `live_session_ids(uid)` | Valkey | SMEMBERS `user:{uid}:sessions` |
 | `forget_session(uid, sid)` | Valkey | SREM |
 | `revoke_sessions_fast(uid) -> u64` | Valkey | `REVOKE_SESSIONS_SCRIPT`: delete every indexed `session:{sid}`, delete the index, return the member count |
-| `list_room_states() -> Vec<RoomState>` | SQL + Valkey | `durable_list_all` (slug order), each merged with its live half via the private `merge_live` |
+| `list_room_states() -> Vec<RoomState>` | SQL + Valkey | `load_durable` over every room (slug order), merged by `load_states` in one batch (one MGET for states, one for item keys) |
 
 `REVOKE_SESSIONS_SCRIPT` (`crates/store/src/admin.rs`):
 

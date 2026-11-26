@@ -26,7 +26,7 @@ handler serialises the struct directly).
 | `roomId` | string | `state.roomId` (repeated beside the top-level `roomId`) |
 | `ownerId` | string | persisted owner |
 | `displayName` | string \| null | room display name |
-| `state.playlist` | `PlaylistItem[]` | full queue; `extra` is flattened onto each item |
+| `state.playlist` | `PlaylistItem[]` | full queue; each item is the durable fields merged with its resolver output |
 | `state.position.playback` | `Playback` | anchor block (see below) |
 | `state.structuralRevision` | u64 | mutation counter |
 | `participants` | map userId → `Participant` | `{role, username?, connectedAt, …PresenceFields}` |
@@ -42,12 +42,14 @@ handler serialises the struct directly).
 `Playback`: `paused`, `playbackRate`, `timelineAnchorMs`, `serverNowMs`, and optional `seekPreview`, `pointers`, `wait`, `waived`,
 `stallNotice`, `sponsor` (each omitted when empty).
 
-`PlaylistItem`: `id`, `name`, `sourceKind`, `playbackMode`, `sourceUrl`,
-`playableUrl`, `ingestStatus`, optional `chapters` and `sponsorSegments`, plus
-the flattened `extra` map (`durationSeconds`, `isLive`, `thumbnailUrl`,
-`author`, `localMediaId`, `localMimeType`, `ingestError`, `error`,
+`PlaylistItem`: `id`, `name`, `sourceKind`, `sourceUrl`, optional
+`durationSeconds`, `durationMs`, `thumbnailUrl`, `author`,
+`importedFromPlaylistId`, `localMediaId`, `localMimeType`, `localSizeBytes`,
+`localOriginUserId`, `chapters`, `sponsorSegments` (durable), and the resolver
+fields `playbackMode`, `playableUrl`, `ingestStatus`, `ingestError`, `isLive`,
 `mediaStreams`, `textTracks`, `audioTracks`, `unavailableTextTracks`,
-`defaultStreamId`, …).
+`defaultStreamId` (from the item's Valkey key; absent means pending). The wire
+names are unchanged, and the flattened `extra` map is gone.
 
 ### Emitters
 
@@ -126,11 +128,12 @@ The ticker suppresses the first `room:control` after it starts: the baseline is
 the first cached state, and only a later revision change emits (see
 `crates/realtime/src/hub/ticker.rs`). Because the ticker watches
 `structuralRevision`, every state change that bumps the revision (playlist
-edits, playback commands, local-media readiness, REST edits)
+edits, playback commands, REST edits)
 produces the structure shape within one 250 ms tick if the acting handler did
 not already publish it. Presence and viewer preferences do not bump
-`structuralRevision` (they bump only the CAS `revision` and `updatedAt`), so
-they emit no `room:control` at all; their state reaches clients through
+`structuralRevision` (they bump only the CAS `revision` and `updatedAt`), and
+neither do the resolver write-backs (resolve, resolve error, player item error,
+local-media readiness), so they emit no `room:control` at all; their state reaches clients through
 `presence:batch` and the next `room:snapshot`.
 
 ```mermaid

@@ -267,9 +267,10 @@ mid-pass; a pass in flight finishes first.
 - A room whose live state vanishes between the candidate read and the recheck
   is cleaned from the registry instead of being deleted, which costs no
   deletion count.
-- A candidate row whose durable `state_json` does not parse is skipped with a
-  warning inside `SqlStore::sweep_candidates` and never enters the candidate
-  list, so it is re-read and re-warned on every pass and never deleted.
+- A candidate row whose durable rows do not decode (a bad enum text, a negative
+  count) is skipped with a warning inside `SqlStore::sweep_candidates` and never
+  enters the candidate list, so it is re-read and re-warned on every pass and
+  never deleted. The single-room read reports the same row as an error.
 
 ## Owner prune (succession)
 

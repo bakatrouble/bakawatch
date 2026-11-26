@@ -16,8 +16,13 @@ Files:
 have their own pages ([playlist-preview.md](playlist-preview.md),
 [playlist-rest.md](playlist-rest.md)).
 
-All functions here are pure over `RoomState`: they bump
+All functions here are pure over `RoomState`. Playlist commands bump
 `structural_revision`, append one action-log entry, and touch `updated_at`.
+Resolver write-backs (`apply_resolved`, `apply_resolve_error`, the player's
+`item_error`, the local `ready` flip) append the log entry and touch
+`updated_at` through `touch_resolver`, without bumping `structural_revision`:
+they change only the item's resolver output, which the store writes to the
+item's Valkey key with no SQL write.
 The caller persists (fenced CAS write) and fans out `room:snapshot`; the WS
 path gates in `dispatch::router`, the REST path authorizes in
 `playlist::rest::auth`.
@@ -49,10 +54,11 @@ path gates in `dispatch::router`, the REST path authorizes in
 | Item | Signature | Behaviour |
 | --- | --- | --- |
 | `touch` | `pub(crate) fn touch(state, ctx, action: &str, detail: Value)` | `structural_revision += 1`, `updated_at = ctx.now_ms`, append one entry. Shared with `advance` and `local` (via direct calls). |
+| `touch_resolver` | `pub(crate) fn touch_resolver(state, ctx, action: &str, detail: Value)` | `updated_at = ctx.now_ms`, append one entry; no `structural_revision` bump (resolver write-backs are not playlist structure changes) |
 | `find` | `pub(crate) fn find<'a>(state: &'a mut RoomState, item_id: &str) -> Result<&'a mut PlaylistItem, PlaylistCmdError>` | Item by id, else `NotFound`. Shared with `player_writeback`. |
 | `add_resolving` | `fn add_resolving(state, url_raw: &str, name: Option<&str>, ctx, dns: &dyn DnsLookup, allow: &AllowList) -> Result<String, PlaylistCmdError>` | Trims the URL (`BadPayload` when empty); enforces the cap (`Limit`); SSRF-gates with `assert_public_http_url_resolved_with_allowlist` (`Ssrf(reason)`); pushes a `remote_url` item with `ingestStatus: "resolving"`, empty `playableUrl`, name defaulting to the URL when blank, id `item-{structural_revision}` (the revision before this op's bump); logs `playlist.add` `{itemId, url}`. Returns the id. |
-| `apply_resolved` | `fn apply_resolved(state, item_id, resolved: &ResolvedMedia, ctx) -> Result<(), PlaylistCmdError>` | `NotFound` when the item is gone. Copies title, `playbackMode` (`direct`/`relay`), `source_kind = remote_url`, `playable_url`, sets `ready`, clears `ingestError`, writes extras `mediaStreams`, `textTracks`, `audioTracks`, `unavailableTextTracks`, `defaultStreamId`, `isLive`, sets chapters and sponsor segments, writes/removes `thumbnailUrl`, writes `durationSeconds` when known, writes/removes `author`. Logs `playlist.resolve` `{itemId, status: "ready"}`. |
-| `apply_resolve_error` | `fn apply_resolve_error(state, item_id, message: &str, ctx) -> Result<(), PlaylistCmdError>` | Sets `ingestStatus: "error"`, extra `ingestError`, logs `playlist.resolve` `{status:"error", error}`. |
+| `apply_resolved` | `fn apply_resolved(state, item_id, resolved: &ResolvedMedia, ctx) -> Result<(), PlaylistCmdError>` | Logs with `touch_resolver`. `NotFound` when the item is gone. Copies title, `playbackMode` (`direct`/`relay`), `source_kind = remote_url`, `playable_url`, sets `ready`, clears `ingestError`, writes extras `mediaStreams`, `textTracks`, `audioTracks`, `unavailableTextTracks`, `defaultStreamId`, `isLive`, sets chapters and sponsor segments, writes/removes `thumbnailUrl`, writes `durationSeconds` when known, writes/removes `author`. Logs `playlist.resolve` `{itemId, status: "ready"}`. |
+| `apply_resolve_error` | `fn apply_resolve_error(state, item_id, message: &str, ctx) -> Result<(), PlaylistCmdError>` | Sets `ingestStatus: "error"`, `ingestError`, logs `playlist.resolve` `{status:"error", error}` with `touch_resolver`. |
 | `reset_timeline` | `pub(super) fn reset_timeline(state, now_ms)` | Anchor 0, monotonic `server_now_ms`, clears `playback.sponsor`, clears `playback.pointers`. Does not touch `paused`. |
 | `reorder` | `fn reorder(state, from: usize, to: usize, ctx) -> Result<(), PlaylistCmdError>` | `OutOfRange` for indices ≥ len. Removes and reinserts; when the head id changed, resets the timeline (the new head is current). Logs `playlist.reorder` `{from, to}`. |
 | `remove` | `fn remove(state, item_id, ctx) -> Result<(), PlaylistCmdError>` | `NotFound`. Removing the head resets the timeline; any other removal leaves playback alone. Logs `playlist.remove` `{itemId}`. |
@@ -150,15 +156,15 @@ Three socket write-backs for the current item; each logs one action entry.
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `item_error` | `fn item_error(state, item_id, message: &str, ctx) -> Result<(), PlaylistCmdError>` | Extra `error`. Logs `playlist.item_error` `{itemId, error}`. |
-| `item_duration` | `fn item_duration(state, item_id, secs: f64, ctx) -> Result<(), PlaylistCmdError>` | Rejects non-finite/negative (`BadPayload`); extra `durationSeconds`; logs `playlist.item_duration`. This is also the write path for the background duration probe (`resolve::duration`). |
+| `item_error` | `fn item_error(state, item_id, message: &str, ctx) -> Result<(), PlaylistCmdError>` | Sets `ingestStatus: "error"` and `ingestError`. Logs `playlist.item_error` `{itemId, error}` with `touch_resolver`. |
+| `item_duration` | `fn item_duration(state, item_id, secs: f64, ctx) -> Result<(), PlaylistCmdError>` | Rejects non-finite/negative (`BadPayload`); sets the durable `durationSeconds`; logs `playlist.item_duration` (a durable write, with the structural bump). This is also the write path for the background duration probe (`resolve::duration`). |
 | `item_title` | `fn item_title(state, item_id, title: &str, ctx) -> Result<(), PlaylistCmdError>` | Sets `name`; logs `playlist.item_title`. |
 
 ---
 
 ## Playlist item ingest state machine
 
-Applies to `remote_url` and `local_file` items (`ingest_status`, `extra`).
+Applies to `remote_url` and `local_file` items (`ingest_status` and the other resolver fields, stored per item in Valkey).
 
 ```mermaid
 stateDiagram-v2
@@ -175,8 +181,8 @@ Notes:
   they are called for the item state they expect (first play, reclaim, stale
   refresh for `apply_resolved`; first play, reclaim, REST retry for
   `apply_resolve_error`).
-- The player `playlist:item:error` write-back sets `extra.error` and does not
-  change `ingest_status`.
+- The player `playlist:item:error` write-back sets `ingest_status` to `error`
+  and `ingest_error` to the reported message, like the resolver's own failure.
 - Local items never run the resolver; their `ready` transition comes from the
   provider's `local-media:ready`.
 - Imported items are `resolving` with a source URL; the first play

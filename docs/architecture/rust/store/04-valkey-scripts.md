@@ -162,7 +162,9 @@ none.
 
 Args: `ARGV[1]` = old slug, `ARGV[2]` = new slug.
 
-Keys, in order:
+Keys, in order (`KEYS[1..11]` are the family keys; `KEYS[12..]` are `(old, new)`
+pairs, one per playlist item, `room:{old}:resolved:{item}` and
+`room:{new}:resolved:{item}`):
 
 | KEYS | Old | New |
 | --- | --- | --- |
@@ -173,12 +175,11 @@ Keys, in order:
 | 8, 9 | `media:local:room:{old}:ids` | `media:local:room:{new}:ids` |
 | 10, 11 | `viewer:{old}:members` | `viewer:{new}:members` |
 
-`move_key` renames a scalar key when it exists. `move_set` copies members with
-`SADD` and deletes the source. The pending-prune member is moved with its ZSet
-score preserved. No payload is parsed: the durable row already moved in SQL.
-The script ends with an unused `local viewers = redis.call('SMEMBERS',
-KEYS[10])` read of the already-emptied old set; its only statement is
-`return 1`.
+`move_key` renames a scalar key when it exists (`RENAME` overwrites the
+destination). `move_set` copies members with `SADD` and deletes the source.
+The pending-prune member is moved with its ZSet score preserved. The pairs
+loop runs `move_key` for each item. No payload is parsed: the durable rows
+already moved in SQL (the foreign keys cascade the slug change).
 
 ## Named operations (`store/ops.rs`)
 
@@ -242,6 +243,6 @@ The following scripts are documented with their methods in
 | `RENEW_SCRIPT`, `RELEASE_SCRIPT`, `TRACK_SCRIPT`, `UNTRACK_SCRIPT` | `leases.rs` | Owner-checked lock renew/release, pending-resolve set |
 | `TRACK_SESSION_SCRIPT` | `password.rs` | Session index add + TTL refresh |
 | `REVOKE_SESSIONS_SCRIPT` | `admin.rs` | Delete every indexed session record, then the index |
-| `ROOM_STATE_CAS_SCRIPT` | `room_state.rs` | Revision CAS on `room:{id}:state` |
+| `ROOM_STATE_CAS_SCRIPT` | `room_state.rs` | The room-state commit: fenced write of `room:{id}:state` plus the item keys written or deleted in the same step (see [05-room-record.md](05-room-record.md)) |
 | inline throttle scripts | `store/throttle.rs` | `check_both`, `record_both` |
 | inline session-index scripts | `store/password.rs` | SMEMBERS / SREM on `user:{uid}:sessions` |

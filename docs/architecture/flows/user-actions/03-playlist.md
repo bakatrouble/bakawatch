@@ -508,10 +508,13 @@ end; two snapshots arrive (add + advance). The Logs tab shows
   how rows gain duration and thumbnails.
 - **Local files:** never resolved by yt-dlp; `local-media:ready` flips them.
 
-**Item extras written by the resolver** (`apply_resolved`): `mediaStreams`,
-`textTracks`, `audioTracks`, `unavailableTextTracks`, `defaultStreamId`,
-`isLive`, chapters, sponsor segments, `thumbnailUrl`, `durationSeconds`,
-`author`. The playlist row and the player's track menus read these.
+**Item fields written by the resolver** (`apply_resolved`). The resolver output
+(`ingestStatus`, `playbackMode`, `playableUrl`, `mediaStreams`, `textTracks`,
+`audioTracks`, `unavailableTextTracks`, `defaultStreamId`, `isLive`) is stored
+in the item's Valkey key, `room:{id}:resolved:{item}`, with no SQL write. The
+durable fields it also sets (chapters, sponsor segments, `thumbnailUrl`,
+`durationSeconds`, `author`) are SQL rows. The playlist row and the player's
+track menus read the merged item.
 
 ---
 

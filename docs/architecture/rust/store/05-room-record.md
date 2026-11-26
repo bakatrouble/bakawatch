@@ -1,132 +1,222 @@
-# The room record: durable half, ephemeral half, CAS
+# The room record: durable, resolved, ephemeral, and the CAS
 
 Files: `crates/store/src/room_state.rs`,
 `crates/store/src/repos/room_record.rs`, `crates/store/src/repos/live/mod.rs`,
-`crates/store/src/repos/live/slug.rs`,
-`crates/store/src/repos/live/preview.rs`,
-`crates/store/src/repos/live/sweep.rs`, `crates/store/src/publish.rs`.
+`crates/store/src/repos/live/cas.rs`, `crates/store/src/repos/live/slug.rs`,
+`crates/store/src/repos/live/sweep.rs`, `crates/store/src/publish.rs`,
+`crates/store/src/sql/room_load.rs`, `crates/store/src/sql/room_rows.rs`,
+`crates/store/src/sql/room_write.rs`, `crates/store/src/sql/rooms.rs`,
+`crates/store/src/sql/txn.rs`.
 
-The engine works on one shape, `RoomState` (`crates/schema/src/room/state.rs`).
-Storage keeps it as two independently written halves:
+The engine works on one shape, `RoomState` (`crates/schema/src/room/state.rs`),
+whose playlist is `Vec<PlaylistItem>` (`crates/schema/src/room/playlist.rs`).
+Storage keeps it in three independently written halves:
 
-* **durable** — SQL row (`rooms.state_json` = `DurableRoom` plus extracted
-  columns) written by `durable_*`;
-* **ephemeral** — Valkey string `room:{id}:state` (`EphemeralRoom`) written by
-  `ephemeral_*`.
+* **durable**: SQL. The `rooms` row holds the room scalars; `room_roles`,
+  `playlist_items`, `playlist_item_chapters`, and
+  `playlist_item_sponsor_segments` hold the rest. Written by one transaction
+  per durable change.
+* **resolved**: one Valkey string per playlist item,
+  `room:{id}:resolved:{item}`, holding the resolver output (`ResolvedItem`).
+  Absent means pending. Written by the same script as the ephemeral half.
+* **ephemeral**: one Valkey string, `room:{id}:state` (`EphemeralRoom`),
+  holding playback, presence, the action log, and the ephemeral revision.
 
-A write that changes only ephemeral fields (presence, playback, action log)
-never touches SQL. A write that changes only durable fields (playlist,
-settings, roles) never rewrites the live record's payload beyond a CAS.
+Reads merge the three. A write that changes only ephemeral fields (presence,
+playback, action log) commits no SQL. A resolver write (resolve, resolve
+error, player write-backs, stale refresh) changes only resolved items and
+commits no SQL either.
 
 ## Field ownership
 
-From `crates/schema/src/room/split.rs`:
+From `crates/schema/src/room/split.rs` and `items.rs`:
 
-**`DurableRoom` (SQL):** `roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`,
-`creator`, `youtubeIframe`, `sponsorBlock`, `displayName`, `permanent`,
-`playlist`, `roles` (map `uid → Role`), `roomSecurity`,
-`structuralRevision`, `updatedAt`.
+**`DurableRoom` (SQL)**: `roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`,
+`creator`, `youtubeIframe`, `sponsorBlock` (one JSON text column), `displayName`,
+`permanent`, `emptySinceMs`, `playlist` (`Vec<DurableItem>`), `roles` (map
+`uid → Role`), `roomSecurity` (join-password record, admission version,
+default join role), `structuralRevision`, `createdAt`, `updatedAt`.
 
-**`EphemeralRoom` (Valkey):** `playback`, `generation`, `actionLog`,
-`emptySinceMs`, `participants` (`username`, `connectedAt`, `presence` per
-user), `updatedAt`, `revision`.
+**`DurableItem` (SQL, one `playlist_items` row plus chapter and segment rows)**:
+`id`, `name`, `sourceKind`, `sourceUrl`, `durationSeconds`, `durationMs`,
+`thumbnailUrl`, `author`, `importedFromPlaylistId`, `localMediaId`,
+`localMimeType`, `localSizeBytes`, `localOriginUserId`, `chapters`,
+`sponsorSegments`.
 
-`merge` rules:
+**`ResolvedItem` (Valkey `room:{id}:resolved:{item}`, JSON)**: `ingestStatus`,
+`ingestError`, `playbackMode`, `playableUrl`, `mediaStreams`, `textTracks`,
+`audioTracks`, `unavailableTextTracks`, `defaultStreamId`, `isLive`.
+`ResolvedItem::pending(source_kind)` is the state of an item with no key:
+`ingestStatus: "resolving"`, `playbackMode: "relay"` for a `local_file` item
+and `""` otherwise, everything else empty.
+
+**`EphemeralRoom` (Valkey `room:{id}:state`)**: `playback`, `generation`,
+`actionLog`, `participants` (`username`, `connectedAt`, `presence` per user),
+`updatedAt`, `revision`.
+
+`merge(durable, ephemeral, resolved)` rules:
 
 * Every `durable.roles` entry becomes a participant with that role; username,
-  `connectedAt` and presence come from the ephemeral half when a row exists,
+  `connectedAt` and presence come from the ephemeral half when present,
   otherwise `None` / `0` / defaults.
 * Ephemeral participants with no stored role are inserted as `Role::Guest`.
+* Each durable item merges with `resolved[item.id]`, or with
+  `ResolvedItem::pending` when the map has no entry.
 * `updatedAt` is `max(durable.updatedAt, ephemeral.updatedAt)`.
-* `generation` and `revision` come from the ephemeral half; `structuralRevision`
-  from the durable half.
+* `generation` and `revision` come from the ephemeral half; `structuralRevision`,
+  `emptySinceMs`, and `createdAt` from the durable half.
 
-Two values exist in both places by design:
-
-* `empty_since_ms` — the ephemeral half is authoritative for `merge`, while the
-  SQL column is an extracted copy written at insert/registration time so
-  `sweep_candidates` can filter without reading Valkey. A room that gains a
-  user after the registry write is rechecked against the live value by the
-  sweeper.
-* the revision counters — `rooms.revision` (SQL) and the ephemeral `revision`
-  are independent fences, bumped by their own CAS.
+`split(state)` is the inverse: it projects the durable scalars and items, the
+ephemeral half, and one `ResolvedItem` per item id.
 
 ```mermaid
 graph TD
   RS["RoomState"] -->|split| DUR["DurableRoom"]
   RS -->|split| EPH["EphemeralRoom"]
-  DUR --> SQL[("SQL rooms row: state_json + columns")]
+  RS -->|split| RES["ResolvedItem per item"]
+  DUR --> SQL[("rooms + room_roles + playlist_items + chapter and segment rows")]
   EPH --> VK[("Valkey room:id:state")]
-  SQL -->|durable_load| MERGE["merge()"]
-  VK -->|ephemeral_load| MERGE
-  MERGE --> OUT["RoomState with revision = ephemeral revision"]
+  RES --> VKR[("Valkey room:id:resolved:item")]
+  SQL -->|load_rooms batched| MERGE["merge()"]
+  VK -->|MGET| MERGE
+  VKR -->|MGET| MERGE
+  MERGE --> OUT["RoomState, revision = ephemeral revision"]
 ```
 
-## `room_state.rs`
+## Durable half in SQL
+
+### Batched loading (`sql/room_load.rs`)
+
+`load_rooms(db, condition)` returns the matching `rooms` rows in slug order
+with their children. It runs one query per table (`room_roles`,
+`playlist_items`, chapters, segments), with the slugs of the page in
+`IN (...)` chunks of 400. A page of rooms costs the same number of queries as
+one room. `load_room(db, slug)` is the single-room form.
+
+Rows become records in `sql/room_rows.rs`: `room_model(record, revision)`,
+`role_models`, `item_model(slug, position, item)`, `chapter_models`,
+`segment_models` go in; `record_from_rows(room, children)` comes out. A row that
+does not decode (a bad enum text, a negative count) is
+`SqlStoreError::Corrupt`, never a silent default.
+
+### Write transactions (`sql/room_write.rs`, `sql/txn.rs`)
+
+Every durable write is one transaction, opened by `begin_write`. On SQLite
+that is `BEGIN IMMEDIATE` (through SeaORM's `begin_with_options` with
+`SqliteTransactionMode::Immediate`), so the write lock is taken at `BEGIN` and
+a concurrent writer waits instead of failing a lock upgrade. Postgres keeps a
+plain `BEGIN`; row locks serialize the same writers.
+
+`update_room(txn, loaded, next)`:
+
+1. `UPDATE rooms SET <changed columns>, revision = loaded + 1 WHERE slug = ?
+   AND revision = loaded`. Zero rows means another writer moved the fence:
+   the transaction rolls back and nothing is written. Only columns whose value
+   differs from the loaded row are set (`set_changed!`).
+2. Roles: removed users are deleted, new users inserted, changed roles updated.
+3. Items, against the loaded list:
+   * removed items are deleted (their chapter and segment rows cascade);
+   * new items are inserted with their chapter and segment rows;
+   * a changed item is written in full (`item_set`: every column is `Set`);
+   * a moved item (same content, new index) gets its `position` alone;
+   * an item's chapter list or segment list is replaced only when that list
+     changed.
+
+`insert_room` inserts the row with `revision = 0` and its children; a unique
+violation on the slug returns `false` (the claim was lost), and the transaction
+is rolled back. `delete_room` is one `DELETE` on `rooms`; the foreign keys
+remove the children (see [06-sql-schema.md](06-sql-schema.md)).
+
+### What counts as a durable change
+
+`cas_state` compares the loaded durable record with the next one **ignoring
+`updatedAt`** (`same_durable`). Only a change to a durable field or to the item
+list is a durable write. Ephemeral activity, and resolver output (which lives
+in the resolved keys), never is.
+
+## Resolved items in Valkey
+
+| Event | Effect on `room:{id}:resolved:{item}` |
+| --- | --- |
+| Item added (add, add local, import) | No key. The item reads as pending: a remote item resolves on first play, a local file waits for its provider. |
+| Resolve, resolve error, player `item:error`, local `ready`, stale refresh | The commit writes the key with the new `ResolvedItem`. A value equal to the pending state deletes the key instead. |
+| Retry (`playlist.retry`) | The status goes back to `resolving` with the error cleared; the commit writes that key (or deletes it when the rest of the plan is empty). The durable half bumps `structuralRevision` as for any playlist command. |
+| Item removed | The commit deletes the removed item's key in the same script as the fence bump. |
+| Room renamed | `move_live_keys` renames every item key from the old slug to the new one. |
+| Room deleted | `remove_room_data` deletes every item key (it reads the item ids from the loaded state). |
+| Migration | Nothing is written. Every migrated item reads as pending. |
+
+A key holds no revision of its own: it is fenced by the room's ephemeral
+revision in the same script that writes it (see the commit below). A late
+resolve for a removed item therefore finds the revision moved and writes
+nothing; no key can outlive its item.
+
+## `room_state.rs`: the commit script
 
 ### `ROOM_STATE_CAS_SCRIPT` (`pub(crate)`)
 
-Keys: `KEYS[1]` = `room:{id}:state`. Args: `ARGV[1]` = expected revision,
-`ARGV[2]` = new JSON (already carrying `expected + 1`).
+`KEYS[1]` is `room:{id}:state`; `KEYS[k]` for `k >= 2` is one resolved-item
+key. `ARGV[1]` is the expected revision (empty means "write without the fence",
+used only when the state key does not exist yet). `ARGV[2]` is the new
+ephemeral JSON (already carrying `expected + 1`). `ARGV[k + 1]` is the value for
+`KEYS[k]`: JSON to store, or empty to delete the key.
 
 ```lua
 local cur = redis.call('GET', KEYS[1])
-if not cur then return {0, ''} end
-local ok, curj = pcall(cjson.decode, cur)
-if not ok or type(curj) ~= 'table' then return {0, cur} end
-local rev = tonumber(curj['revision']) or 0
-if rev ~= tonumber(ARGV[1]) then return {0, cur} end
+if ARGV[1] ~= '' then
+  if not cur then return {0, ''} end
+  local ok, curj = pcall(cjson.decode, cur)
+  if not ok or type(curj) ~= 'table' then return {0, cur} end
+  local rev = tonumber(curj['revision']) or 0
+  if rev ~= tonumber(ARGV[1]) then return {0, cur} end
+end
 redis.call('SET', KEYS[1], ARGV[2])
+for k = 2, #KEYS do
+  local value = ARGV[k + 1]
+  if value == '' then
+    redis.call('DEL', KEYS[k])
+  else
+    redis.call('SET', KEYS[k], value)
+  end
+end
 return {1, ARGV[2]}
 ```
 
-Returns `{1, new}` on match, `{0, current}` on mismatch, `{0, ""}` when the key
-is absent. A malformed stored record returns `{0, cur}` (raw text), so the
-caller treats it as a mismatch.
+Returns `{1, new}` on match, `{0, current}` on mismatch, `{0, ""}` when the
+state key is absent under a fence (the room is gone, so no item key is
+written).
 
-### `RoomStoreError`
+### `RoomStoreError`, `CasOutcome`
 
 ```rust
 pub enum RoomStoreError {
     Store(#[from] crate::valkey::StoreError),
     Json(#[from] serde_json::Error),
 }
-```
 
-`From<SqlStoreError>`: `Valkey` → `Store`, `Json` → `Json`, everything else →
-`Store(StoreError::client_detail("room record", ...))`.
-
-### `CasOutcome`
-
-```rust
 pub enum CasOutcome {
-    Applied(RoomState),          // expected revision matched; stored record
-    Conflict(Option<RoomState>), // another writer won; current record when it parses
+    Applied(RoomState),          // the commit landed; the stored record
+    Conflict(Option<RoomState>), // another writer won; the current record
     Missing,                     // the durable row is absent
 }
 ```
+
+`From<SqlStoreError>`: `Valkey` maps to `Store`, `Json` to `Json`, everything
+else to `Store(StoreError::client_detail("room record", ...))`.
 
 ## `repos/room_record.rs` (crate-private)
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `DurableRow` | struct { `record: DurableRoom`, `revision: i64` } | One row plus its column revision |
-| `durable_load` | `async fn(db, slug) -> Result<Option<DurableRow>, SqlStoreError>` | `room::Entity::find_by_id`; parses `state_json` |
-| `durable_insert` | `async fn(db, record: &DurableRoom, empty_since_ms: Option<i64>) -> Result<bool, SqlStoreError>` | `INSERT` with `revision = 0`, `created_at = record.owner_updated_at`, `updated_at = record.updated_at`, `empty_since_ms` from the ephemeral half; a unique violation returns `false` (slug taken) |
-| `durable_cas` | `async fn(db, record, expected_revision: i64) -> Result<bool, SqlStoreError>` | `UPDATE ... WHERE slug = record.room_id AND revision = expected`; sets `state_json`, `owner_id`, `owner_kind`, `permanent`, `display_name`, `updated_at`, `revision = expected + 1`; `true` when exactly one row moved |
-| `durable_list_owned` | `async fn(db, uid) -> Result<Vec<DurableRoom>, SqlStoreError>` | `WHERE owner_id = uid AND owner_kind = 'user'`; unparsable rows are skipped |
-| `durable_list_all` | `async fn(db) -> Result<Vec<DurableRoom>, SqlStoreError>` | Every row, `ORDER BY slug ASC` |
-| `durable_remove` | `async fn(db, slug) -> Result<(), SqlStoreError>` | `delete_by_id`; absent rows ignored |
-| `ephemeral_load` | `async fn(cache, room_id) -> Result<Option<EphemeralRoom>, StoreError>` | `GET room:{id}:state`; missing, unreadable or pre-split JSON reads as `None` |
-| `ephemeral_put` | `async fn(cache, room_id, next) -> Result<(), StoreError>` | Plain `SET`, no fence; fresh-claim path |
-| `ephemeral_cas` | `async fn(cache, room_id, expected: u64, next) -> Result<bool, StoreError>` | Runs `ROOM_STATE_CAS_SCRIPT`; `true` when applied |
-| `merged` | `fn(durable: DurableRoom, ephemeral: Option<EphemeralRoom>) -> RoomState` | `merge(durable, ephemeral.unwrap_or_else(|| EphemeralRoom::empty(durable.updated_at)))` |
-| `owner_kind_str` | `fn(OwnerKind) -> &'static str` | `"user"` / `"anonymous"` |
+| `load_states` | `async fn(cache: Option<&Store>, rows: Vec<DurableRow>) -> Result<Vec<RoomState>, SqlStoreError>` | One MGET of the state keys and one MGET (chunks of 1000) of every item key of every row; merges each row in order. A missing state key reads as `EphemeralRoom::empty`; `cache: None` (SQL-only tests) reads every room as having no live half and every item as pending |
+| `load_resolved` | `async fn(cache, room_id, item_ids) -> Result<HashMap<String, ResolvedItem>, StoreError>` | One MGET of one room's item keys; absent and corrupt values are left out (corrupt is logged and reads as pending) |
+| `ephemeral_load` | `async fn(cache, room_id) -> Result<Option<EphemeralRoom>, StoreError>` | `GET room:{id}:state`; missing or unparsable reads as `None` |
+| `ephemeral_put` | `async fn(cache, room_id, next) -> Result<(), StoreError>` | Plain `SET`, no fence; the fresh-claim path |
+| `ephemeral_commit` | `async fn(cache, room_id, expected: Option<u64>, next, items: &[(key, json)]) -> Result<bool, StoreError>` | Runs `ROOM_STATE_CAS_SCRIPT`; `true` when applied. `expected: None` writes unfenced |
+| `encode_resolved` | `fn(item, source_kind) -> Result<String, StoreError>` | JSON of a `ResolvedItem`, or `""` when it equals the pending state (the key is then deleted) |
+| `move_live_keys` | `async fn(cache, old_slug, new_slug, item_ids) -> Result<(), StoreError>` | `RENAME_LIVE_KEYS_SCRIPT` with the 11 family keys and one `(old, new)` pair per item |
 
-`ephemeral_load` returns `None` on unparsable JSON rather than an error: a
-corrupt live record degrades to "no live half".
-
-## `LiveRoomsRepo` (`repos/live/mod.rs`)
+## `LiveRoomsRepo` (`repos/live/mod.rs`, `repos/live/cas.rs`)
 
 ```rust
 pub struct LiveRoomsRepo {
@@ -137,76 +227,59 @@ pub struct LiveRoomsRepo {
 
 ### `get_state(room_id) -> Result<Option<RoomState>, RoomStoreError>`
 
-1. `durable_load`; `None` → `Ok(None)` (the room does not exist).
-2. `ephemeral_load`.
-3. `Ok(Some(merged(record, ephemeral)))`.
+`load_room` (SQL), then `load_states` with the one row: the state key and the
+item keys are read, and the merged record comes back. `None` when the room has
+no durable row.
 
-Callers: `crates/realtime/src/hub/backend.rs`, `dispatch/store_join.rs`,
-`room/lifecycle/*`, `room/store.rs`, `resolve/*`, `crates/ws/src/inbound/join.rs`,
-`crates/realtime/src/playlist/rest/auth.rs`.
+### `cas_state(room_id, expected, next) -> Result<CasOutcome, RoomStoreError>`
 
-### `put_state(state: &RoomState) -> Result<(), RoomStoreError>`
+The fence is the ephemeral revision: every successful commit moves it.
 
-1. `split(state)` → `(durable, ephemeral)`.
-2. Durable half:
-   * row exists and `record == durable` → no durable write;
-   * row exists and differs → `durable_cas(expected = current.revision)`;
-     losing returns `StoreError::client_detail("room record", "durable write
-     lost to a concurrent writer")`;
-   * no row → `durable_insert`; losing returns `"room row appeared
-     concurrently"`.
-3. `ephemeral_load`; `stored_revision = stored.revision` or `0`.
-4. `ephemeral_changed` compares the stored live record against the new one
-   **ignoring** the revision field.
-5. `changed = durable_changed || ephemeral_changed`. If nothing changed, the
-   current `stored_revision` is republished without a write.
-6. If changed: `next_revision = stored_revision.saturating_add(1)`;
-   `ephemeral.revision = next_revision`; then either a plain `SET` (no live
-   half yet) or `ephemeral_cas(expected = stored_revision)`. A lost CAS returns
-   `StoreError::client_detail("room live record", "ephemeral write lost to a
-   concurrent writer")`.
-7. `saved = merge(durable, ephemeral)` with `saved.revision = published_revision`,
-   then `publish(saved)`.
+1. `load_room`; absent: `Missing`.
+2. `ephemeral_load`; `current = stored.revision` or `0`. If `current != expected`:
+   `Conflict(current_state)`.
+3. `load_resolved` for the loaded item ids.
+4. `split(next)`; `item_writes` lists the item keys to write (a changed
+   `ResolvedItem`, or the pending state as a delete) and the keys of removed
+   items (always deleted).
+5. `durable_changed = !same_durable(loaded, next)`.
+6. Nothing durable, no item key, and the ephemeral half unchanged (compared with
+   the stored revision aligned): return `Applied(next)` with no write.
+7. If the durable half changed: `commit_durable` (one transaction, fenced on
+   `rooms.revision`). A lost fence returns `Conflict(current_state)`.
+8. `ephemeral_commit(fence = stored.map(|_| expected), ephemeral with revision
+   expected + 1, items)`. A lost fence returns `Conflict(current_state)`.
+   The durable write before this step is not rolled back: the retry loop reloads
+   and reapplies its mutation on top, which then finds the durable half
+   unchanged.
+9. `merge(durable, ephemeral, resolved)`, publish, `Applied(saved)`.
 
-The durable write is not rolled back when the ephemeral write loses; the SQL
-row keeps the durable change and the caller sees an error.
+`room_state_update` (in `crates/realtime/src/room/store.rs`) retries lost
+fences up to 8 times and skips the write when the mutation changed nothing.
 
-### `cas_state(room_id, expected: u64, next: RoomState) -> Result<CasOutcome, RoomStoreError>`
+### `put_state(state) -> Result<(), RoomStoreError>`
 
-1. `durable_load`; absent → `CasOutcome::Missing`.
-2. `ephemeral_load`; `current_revision = 0` or the stored revision.
-3. If `current_revision != expected` → `Conflict(stored.record merged)` (or
-   `Conflict(None)` when no live half exists).
-4. `split(next)`; `ephemeral.revision = expected + 1`.
-5. If the durable half differs, `durable_cas(expected = row.revision)`; on loss,
-   re-read the row and return `Conflict(Some(merged(latest record, stored)))`.
-6. Ephemeral write: plain `SET` when there is no live half, otherwise
-   `ephemeral_cas(expected)`.
-7. On ephemeral loss, re-read both halves and return
-   `Conflict(Some(merged(...)))`.
-8. Success: `merge`, `saved.revision = expected + 1`, `publish`, return
-   `Applied(saved)`.
+A room with a durable row: `cas_state` at the stored revision (a conflict is an
+error). A room without one: `insert_durable`, then `ephemeral_put` (revision
+1), then the non-pending item keys, then publish. Used by tests and by the
+write-back helpers that bypass the mutation loop.
 
-Note the two fences differ: the SQL CAS uses the row's column revision, the
-Valkey CAS uses the `expected` value the caller read from the live half.
+### `publish(&self, state)`
 
-### `publish(&self, state: &RoomState)`
+Best effort: `PUBLISH room:{id}:state` with `state_publish_payload`. Failure
+logs a warning with the room id redacted.
 
-Best effort. Builds `crate::publish::state_publish_payload(state)` and
-`PUBLISH`es it on `room:{id}:state`. Failure only logs a warning with the room
-id redacted.
+### `subscribe_room_state(room_id)`
 
-### `subscribe_room_state(room_id) -> Result<redis::aio::PubSub, StoreError>`
-
-Opens `state_pubsub` and `SUBSCRIBE`s `prefixed(room_state(room_id))`. The
-receive loop lives in `crates/realtime/src/hub/room_cache.rs`.
+Opens `state_pubsub` and `SUBSCRIBE`s the prefixed `room:{id}:state` channel.
+The receive loop lives in `crates/realtime/src/hub/room_cache.rs`.
 
 ### Identity hashes
 
 | Method | Command | Key |
 | --- | --- | --- |
 | `set_identity_hash(room_id, user_id, hash)` | `HSET` | `room:{id}:identity` field `user_id` |
-| `identity_hash(room_id, user_id)` | `HGET` via `room_identity_hash` | same |
+| `identity_hash(room_id, user_id)` | `HGET` | same |
 | `room_exists(room_id) -> Result<bool, RoomCheckError>` | `GET` | `room:{id}:state` present |
 
 `room_exists` answers from the Valkey live key, not the SQL row, and maps a
@@ -216,96 +289,76 @@ store failure to `RoomCheckError::Store` (fail closed).
 
 | Method | Behaviour |
 | --- | --- |
-| `claim_slug(slug, state_json) -> Result<bool, StoreError>` | Delegates to `claim_record` |
-| `claim_record(slug, state_json)` | Parses `RoomState`, forces `state.room_id = slug`, splits, then: (1) `durable_insert` — the unique slug is the exclusive claim, `false` → `Ok(false)`; (2) `SET room:{slug}:state` with the ephemeral JSON — on error calls `undo_claim` (`release_claim`) and returns the error; (3) `SADD room:index` — on error calls `undo_claim` and returns the error. Success returns `true` |
-| `undo_claim(slug)` (private) | `release_claim`; a failure is logged and the original error is returned |
-| `release_claim(slug) -> Result<(), StoreError>` | Used when a claim fails after the row is written, and by `finish_claim` in realtime. Order: `DEL room:{slug}:identity`, then `Store::release_room_slug` (SREM index + DEL state), then `durable_remove` last. The SQL row is the claim, so a release that fails partway keeps the slug claimed and a new owner never inherits a stale identity hash |
-| `move_live_keys(cache, old_slug, new_slug)` (private, `sql/rooms.rs`) | Called by `RoomsRepo::rename_room` after the SQL row moves. Runs `RENAME_LIVE_KEYS_SCRIPT` (11 keys, see [04-valkey-scripts.md](04-valkey-scripts.md)). The `viewer:{old}:members` set moves with it; the per-viewer `viewer:{old}:{user}` keys are not listed and stay under the old slug until they expire |
+| `claim_slug(slug, state_json)` | Delegates to `claim_record` |
+| `claim_record(slug, state_json)` | Parses `RoomState`, forces `room_id = slug`, splits. (1) `insert_durable`: the unique slug is the exclusive claim; `false` returns `Ok(false)`. (2) `ephemeral_put` plus the non-pending item keys. (3) `SADD room:index`. A failure after (1) calls `undo_claim` |
+| `release_claim(slug)` | `DEL room:{slug}:identity`, then `release_room_slug` (index member and state key), then `delete_durable` last. The SQL row is the claim: a release that fails partway keeps the slug claimed, and a new owner never inherits a stale identity hash |
 | `slug_indexed(slug)` | `SISMEMBER room:index slug` |
-
-SQL errors on this Valkey-facing path become
-`StoreError::client_detail("room record", err.to_string())` via `map_sql`.
-
-## `repos/live/preview.rs`
-
-| Method | Command | Key |
-| --- | --- | --- |
-| `preview_json(preview_id)` | `GET` | `playlist:preview:{id}`; raw JSON, decoding is the caller's job |
-| `preview_put_indexed(preview_id, room_id, value, ttl_secs)` | `SAVE_PREVIEW_SCRIPT` | preview key + room preview index |
-| `preview_get(key)` | `GET` | caller-supplied raw key |
 
 ## `repos/live/sweep.rs`
 
 | Method | Behaviour |
 | --- | --- |
-| `delete_keys(room_keys: &[String])` | `DEL` each key in order; absent keys ignored |
-| `take_room_previews(room_id) -> Result<Vec<String>, SqlStoreError>` | `Store::sweep_room_previews` |
-| `take_room_media(room_id) -> Result<Vec<String>, SqlStoreError>` | `Store::sweep_room_media` |
-| `remove_from_index(room_id, owner: Option<&str>)` | `Store::remove_room_from_index` |
-| `remove_from_pending(room_id)` | `Store::remove_room_from_pending` |
+| `delete_keys(keys)` | `DEL` each key in order; absent keys ignored |
+| `take_room_previews(room_id)` / `take_room_media(room_id)` | Atomic index sweeps (`SWEEP_PREVIEWS_SCRIPT`, `SWEEP_MEDIA_SCRIPT`) |
+| `remove_from_index(room_id, owner)` / `remove_from_pending(room_id)` | Index and pending-prune members |
 
-These are called from `crates/realtime/src/room/lifecycle/delete/mod.rs::remove_room_data`,
-which also deletes `room:{id}:state`, `room:{id}:identity` and
-`room:{id}:presence` through `delete_keys`.
+`crates/realtime/src/room/lifecycle/delete/mod.rs::remove_room_data` uses
+these. It deletes `room:{id}:state`, `room:{id}:identity`,
+`room:{id}:presence`, every `room:{id}:resolved:{item}` of the loaded
+playlist, and the media and preview keys named by the sweep indexes.
 
 ## Pub/sub payload (`publish.rs`)
 
-```rust
-pub const STATE_PUBLISH_MAX_BYTES: usize = 64 * 1024;
-pub fn state_publish_payload(state: &RoomState) -> String
-```
+`state_publish_payload` serialises the whole `RoomState` with
+`{"revision": N, "state": {...}}`. Above `STATE_PUBLISH_MAX_BYTES` (64 KiB) or
+on a serialisation failure it sends `"state": null`, and subscribers fetch the
+record with one `GET`.
 
-* Serialises the whole `RoomState`.
-* Fits and non-empty → `{"revision":N,"state":{...}}`.
-* Too large or empty → `{"revision":N,"state":null}`; subscribers then fetch
-  the record with one `GET`.
-* `serde_json::to_string` failure falls back to the empty string, which takes
-  the `state: null` branch.
-
-## Sequence: `put_state`
+## Sequence: `cas_state` for a resolver write
 
 ```mermaid
 sequenceDiagram
-  participant C as Caller
+  participant C as Caller (resolve)
   participant L as LiveRoomsRepo
   participant S as SQL
   participant V as Valkey
-  C->>L: put_state(state)
-  L->>L: split(state)
-  L->>S: durable_load
-  alt record unchanged
-    S-->>L: same record
-  else record differs
-    L->>S: durable_cas(expected revision)
-    S-->>L: rows_affected
-  else no row
-    L->>S: durable_insert
-    S-->>L: inserted or unique violation
+  C->>L: cas_state(room, expected, next)
+  L->>S: load rooms row and children
+  L->>V: GET room:id:state (fence)
+  V-->>L: stored revision
+  alt fence moved
+    L-->>C: Conflict(current)
+  else fence matches
+    L->>V: MGET room:id:resolved:* (loaded items)
+    L->>L: same_durable? no, so no SQL write
+    L->>V: EVAL commit (fence, state JSON, item key SET)
+    alt fence lost in script
+      V-->>L: {0, current}
+      L-->>C: Conflict(current)
+    else applied
+      V-->>L: {1, new}
+      L->>V: PUBLISH room:id:state
+      L-->>C: Applied(saved)
+    end
   end
-  L->>V: GET room:id:state
-  V-->>L: stored EphemeralRoom
-  L->>L: compare ignoring revision
-  alt changed
-    L->>V: SET or CAS(expected stored revision)
-    V-->>L: applied or lost
-  end
-  L->>V: PUBLISH room:id:state payload
-  L-->>C: Ok or error
 ```
 
 ## State machine: `CasOutcome`
 
 ```mermaid
 stateDiagram-v2
-  [*] --> LoadDurable
-  LoadDurable --> Missing: no row
-  LoadDurable --> CheckRevision: row found
-  CheckRevision --> Conflict: stored revision differs
-  CheckRevision --> WriteDurable: revision matches
-  WriteDurable --> Conflict: durable CAS lost
-  WriteDurable --> WriteEphemeral: durable unchanged or moved
-  WriteEphemeral --> Conflict: ephemeral CAS lost
-  WriteEphemeral --> Applied: both halves written
+  [*] --> LoadRow
+  LoadRow --> Missing: no rooms row
+  LoadRow --> CheckFence: row found
+  CheckFence --> Conflict: ephemeral revision differs
+  CheckFence --> NothingToWrite: no durable, item, or ephemeral change
+  CheckFence --> CommitDurable: durable fields or item list changed
+  CheckFence --> CommitScript: resolved items or ephemeral only
+  CommitDurable --> Conflict: rooms.revision moved
+  CommitDurable --> CommitScript: durable row committed
+  CommitScript --> Conflict: script fence lost
+  CommitScript --> Applied: state, items written
+  NothingToWrite --> Applied
   Applied --> [*]
   Conflict --> [*]
   Missing --> [*]

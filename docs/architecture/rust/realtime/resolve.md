@@ -140,7 +140,7 @@ Failure is a no-op.
 | --- | --- | --- |
 | `THUMBNAIL_URL_EXTRA` | `pub const &str = "thumbnailUrl"` | Extra key; surfaces flattened in the snapshot. |
 | `ThumbnailJob` | `struct { room_id, item_id, source_url, key, fetch_url, duration_secs: Option<f64> }` | `key = sha256(source_url)`; duration is the frame offset. |
-| `item_thumbnail_url` | `fn item_thumbnail_url(&PlaylistItem) -> Option<&str>` | The `thumbnailUrl` extra. |
+| `item_thumbnail_url` | `fn item_thumbnail_url(&PlaylistItem) -> Option<&str>` | The item's `thumbnail_url` field (durable). |
 | `is_fetchable_playable` | `pub(crate) fn is_fetchable_playable(&str) -> bool` | Parses as a URL with scheme `http`/`https`. Shared with the duration probe. |
 | `thumbnail_job_for` | `fn thumbnail_job_for(&RoomState, room_id, item_id) -> Option<ThumbnailJob>` | The decision above. |
 | `apply_thumbnail_result` | `fn apply_thumbnail_result(state, item_id, key, generated: bool, now) -> bool` | `false` when not generated, item gone, not `ready`, or already stamped; otherwise writes `thumbnail_url(key)`, bumps revision. |

@@ -15,7 +15,8 @@ original Valkey-backed design that SQL now replaces.
 
 | Key pattern | Type | TTL | Builder | Writer | Reader |
 | --- | --- | --- | --- | --- | --- |
-| `room:{id}:state` | String, JSON `EphemeralRoom` | none | `room_state` | `LiveRoomsRepo::claim_record` (SET), `ephemeral_put`, `ephemeral_cas` (CAS script) | `ephemeral_load` (`get_state`, `cas_state`, `put_state`, `RoomsRepo` merges, `AdminRepo::list_room_states`), `LiveRoomsRepo::room_exists`, `subscribe_room_state` |
+| `room:{id}:state` | String, JSON `EphemeralRoom` | none | `room_state` | `LiveRoomsRepo::claim_record` (SET), `ephemeral_put`, `ephemeral_commit` (`ROOM_STATE_CAS_SCRIPT`, the room-state commit) | `load_states` (MGET in `get_state`, `cas_state`, the admin and sweep listings), `LiveRoomsRepo::room_exists`, `subscribe_room_state` |
+| `room:{id}:resolved:{item}` | String, JSON `ResolvedItem` (the resolver output of one playlist item) | none | `room_resolved` | `ROOM_STATE_CAS_SCRIPT` (SET, or DEL when the item returns to pending or is removed), `claim_record` (SET for non-pending items) | `load_states` and `load_resolved` (MGET); moved by `RENAME_LIVE_KEYS_SCRIPT`; deleted by `remove_room_data` |
 | `room:{id}:identity` | Hash, `userId → secret hash` | none | `room_identity` | `LiveRoomsRepo::set_identity_hash` (HSET) | `LiveRoomsRepo::identity_hash`, `Store::room_identity_hash` |
 | `room:{id}:presence` | Hash | none | `room_presence` | none in this crate | none; only added to the delete garbage list in `crates/realtime/src/room/lifecycle/delete/mod.rs::remove_room_data` |
 | `room:index` | Set of room ids | none | `room_index` | `LiveRoomsRepo::claim_record` (SADD) | `LiveRoomsRepo::slug_indexed` (SISMEMBER); removed by `remove_room_from_index`, `release_room_slug` |
@@ -54,7 +55,8 @@ original Valkey-backed design that SQL now replaces.
 ### Room family
 
 `room:{id}:state` holds only the **ephemeral half** of the room record
-(`EphemeralRoom`), not the whole room. See
+(`EphemeralRoom`). Each playlist item's resolver output lives in its own key,
+`room:{id}:resolved:{item}`. The durable half is SQL. See
 [05-room-record.md](05-room-record.md).
 
 `room:index` is the room-id set used for slug collision checks and listing.

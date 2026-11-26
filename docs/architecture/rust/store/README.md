@@ -65,9 +65,11 @@ graph TD
 * Every key string is written exactly as built (unprefixed). A test-only
   prefix applies to keys, channels and script keys (see
   [02-valkey-connection.md](02-valkey-connection.md)).
-* "CAS" means compare-and-set on a counter named `revision`. Two independent
-  counters exist: the SQL column `rooms.revision` (durable fence) and the
-  `revision` field inside the Valkey `room:{id}:state` JSON (ephemeral fence).
+* "CAS" means compare-and-set on a counter named `revision`. Two counters
+  exist: the SQL column `rooms.revision` (fences the durable transaction) and
+  the `revision` field inside the Valkey `room:{id}:state` JSON. The commit
+  moves the Valkey one and writes the resolved item keys in the same script
+  (see [05-room-record.md](05-room-record.md)).
 * All Valkey commands run inside `with_timeout`, except the blocking pub/sub
   receive loop, which is outside this crate.
 * `crates/store/src/repos/mod.rs` still calls the repos "traits"; the code
