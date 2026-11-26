@@ -23,7 +23,7 @@ One `RoomSocket` instance is created per room page (the room page calls
 
 - the generated `BakawatchWebSocketAPIClient` (`private client`),
 - the reconnect loop (timer, attempt counter, two latches: `closed`,
-  `joinRejected`),
+  `joinRejected`, `roomGone`),
 - the `room:join` payload (`joinInput`), re-sent on every successful re-open,
 - a handler registry (`handlers`: type → `Set<MessageHandler>`), where `'*'`
   is a wildcard subscription,
@@ -134,6 +134,7 @@ answers with a fresh `room:snapshot`). No-op when no `joinInput` exists. It does
 | `attempts` | Consecutive failed opens; reset to `0` on a successful open. Also selects `'connecting'` vs `'reconnecting'` in `open()`. |
 | `closed` | Set by `close()`; suppresses reconnect and the connect callbacks. |
 | `joinRejected` | Set when a `room:join:rejected` frame with a non-empty marker arrives; suppresses reconnect until a snapshot/capabilities frame or `retryJoin`/`connect` clears it. |
+| `roomGone` | Set by a `room:deleted` frame; cleared only by `connect()`. Suppresses every reconnect, so a deleted room is never re-joined (a join naming a missing room creates it). SYNC-289. |
 
 ### Private method reference
 
@@ -142,9 +143,9 @@ answers with a fresh `room:snapshot`). No-op when no `joinInput` exists. It does
 | `setStatus(status)` | Assigns `status`, calls `onStatusChange`, and logs `logSocketStatus` **unless** the status is `'reconnecting'` (the reconnect path logs attempts itself). | Telemetry (`socket.status`). |
 | `open()` | Clears the timer; publishes `'connecting'` when `attempts === 0` else `'reconnecting'`; constructs a new `BakawatchWebSocketAPIClient`; bridges every `KNOWN_SERVER_TYPES` entry plus every non-`'*'` subscribed type; drops binary frames (`onBinary(() => {})`); installs `onClose`; starts `client.connect()`. On success: if this client is still current and not closed → `attempts = 0`, publish `'open'`, `sendJoin(joinInput)`. On failure: if still current → forget the client, `scheduleReconnect()`. | New WebSocket, listeners, telemetry, `room:join` frame. |
 | `bridge(client, type)` | Registers one generated-client listener for `type` (once per client, tracked in `bridged`) that runs `dispatch(asKnownMessage(flattenMessage(message)))`. | Adds a listener. |
-| `scheduleReconnect()` | No-op when `closed` or `joinRejected`. Computes `backoffDelayMs(attempts)`, logs `logReconnectAttempt(attempts + 1, delay)`, increments `attempts`, publishes `'reconnecting'`, arms a `setTimeout` that calls `open()` when still not closed/rejected. | Timer, telemetry. |
+| `scheduleReconnect()` | No-op when `closed`, `joinRejected` or `roomGone`. Computes `backoffDelayMs(attempts)`, logs `logReconnectAttempt(attempts + 1, delay)`, increments `attempts`, publishes `'reconnecting'`, arms a `setTimeout` that calls `open()` when still not closed/rejected/room-gone. | Timer, telemetry. |
 | `sendJoin(join)` | Builds the `room:join` envelope: always `type`, a fresh `requestId`, `sessionKind` (default `'room'`); `roomId` only when it trims to a non-empty string (absent asks the server for a random slug); `userId` + `userSecret` only when both are present; `username` when truthy; `joinPassword` when a non-empty string; `initialMediaUrl` when a non-empty string. Sends; swallows a throw (a close racing the join; the reconnect re-sends on open). | One WS frame. |
-| `dispatch(message)` | Latch bookkeeping, then fan-out: `handlers[message.type]` then `handlers['*']`. Bookkeeping: (`a`) on `room:snapshot` or `session:capabilities` → `joinRejected = false`; (`b`) on `room:join:rejected` or `room:error` with a non-empty string `code`/`reason` → `joinRejected = (type === 'room:join:rejected')`. So a `room:error` clears the latch rather than setting it. | Calls handlers synchronously. |
+| `dispatch(message)` | Latch bookkeeping, then fan-out: `handlers[message.type]` then `handlers['*']`. Bookkeeping: (`0`) on `room:deleted` → `roomGone = true`; (`a`) on `room:snapshot` or `session:capabilities` → `joinRejected = false`; (`b`) on `room:join:rejected` or `room:error` with a non-empty string `code`/`reason` → `joinRejected = (type === 'room:join:rejected')`. So a `room:error` clears the latch rather than setting it. | Calls handlers synchronously. |
 | `clearReconnectTimer()` | Clears and nulls `reconnectTimer`. | — |
 
 ## Connection state machine
@@ -170,7 +171,7 @@ Notes that the diagram cannot show:
 
 - `open()` publishes `connecting` only while `attempts === 0`; every retry
   publishes `reconnecting`, including the first re-open after a drop.
-- `scheduleReconnect` returns early when `closed` or `joinRejected`. A rejected
+- `scheduleReconnect` returns early when `closed`, `joinRejected` or `roomGone`. A rejected
   join therefore leaves the status at its last value (usually `open`) and the
   socket stays connected — the page shows the password prompt instead.
 - A successful `room:snapshot` or `session:capabilities` clears `joinRejected`,
@@ -187,7 +188,7 @@ flowchart TD
     A["socket closes / connect rejects"] --> B{"client still current and not closed?"}
     B -- no --> Z["ignore"]
     B -- yes --> C["client = null"]
-    C --> D{"closed or joinRejected?"}
+    C --> D{"closed, joinRejected or roomGone?"}
     D -- yes --> Z
     D -- no --> E["delay = min(10000, 500 * 2^attempts) * (0.8 + rand*0.4)"]
     E --> F["logReconnectAttempt(attempts+1, delay)"]
@@ -206,7 +207,7 @@ flowchart TD
 `RoomSocket` never inspects the WebSocket close code or reason. The generated
 client's `onClose` listeners receive the `CloseEvent`, but `RoomSocket`'s
 listener ignores it: any close of the current socket schedules a reconnect
-(unless `closed`/`joinRejected`). `BakawatchWebSocketAPIClient.close(code?,
+(unless `closed`/`joinRejected`/`roomGone`). `BakawatchWebSocketAPIClient.close(code?,
 reason?)` accepts a code/reason, but `RoomSocket.close()` calls it with no
 arguments. There is therefore no code-based handling (no "do not reconnect on
 1008/4001" logic) in the frontend.

@@ -114,10 +114,14 @@ export class RoomSocket {
     private attempts = 0;
     private closed = false;
     private joinRejected = false;
+    // Set by a room:deleted frame. The room is gone, so no reconnect may send
+    // room:join again: a join naming a missing room creates it.
+    private roomGone = false;
 
     connect(join: RoomJoinInput): void {
         this.closed = false;
         this.joinRejected = false;
+        this.roomGone = false;
         this.joinInput = { ...join };
         this.open();
     }
@@ -272,7 +276,7 @@ export class RoomSocket {
     }
 
     private scheduleReconnect(): void {
-        if (this.closed || this.joinRejected) {
+        if (this.closed || this.joinRejected || this.roomGone) {
             return;
         }
         const delay = backoffDelayMs(this.attempts);
@@ -280,7 +284,7 @@ export class RoomSocket {
         this.attempts += 1;
         this.setStatus('reconnecting');
         this.reconnectTimer = window.setTimeout(() => {
-            if (!this.closed && !this.joinRejected) {
+            if (!this.closed && !this.joinRejected && !this.roomGone) {
                 this.open();
             }
         }, delay);
@@ -325,6 +329,11 @@ export class RoomSocket {
     }
 
     private dispatch(message: ServerMessage | WireMessage): void {
+        if (message.type === 'room:deleted') {
+            // The server closes member sockets after this frame; the close
+            // must not start a reconnect that recreates the room.
+            this.roomGone = true;
+        }
         if (message.type === 'room:snapshot' || message.type === 'session:capabilities') {
             // A successful join clears the rejection latch so later
             // disconnects reconnect (keeping a retried join password).

@@ -137,6 +137,16 @@
         error.value = typeof detail === 'string' && detail !== '' ? detail : 'Room error.';
     }
 
+    // The room is gone or the viewer was removed: say so on the page (the
+    // socket does not reconnect after room:deleted).
+    function onRoomDeleted(): void {
+        error.value = 'This room was deleted.';
+    }
+
+    function onRoomKicked(): void {
+        error.value = 'You were removed from this room.';
+    }
+
     function onJoinRejected(message: WireMessage): void {
         const marker = message.reason ?? message.code;
         const reason = typeof marker === 'string' ? marker : '';
@@ -198,6 +208,8 @@
         socket.on('session:clock', onClock);
         socket.on('room:error', onRoomError);
         socket.on('room:join:rejected', onJoinRejected);
+        socket.on('room:deleted', onRoomDeleted);
+        socket.on('room:kicked', onRoomKicked);
         void (async () => {
             const me = await fetchMe();
             const seed = seedMediaUrl.value ? { initialMediaUrl: seedMediaUrl.value } : {};

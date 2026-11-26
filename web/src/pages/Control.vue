@@ -23,6 +23,7 @@
     const playback = ref<RoomPlayback | null>(null);
     const role = ref<RoomRole | null>(null);
     const currentName = ref('Nothing queued');
+    const notice = ref('');
     const nowMs = ref(Date.now());
     let joinLogged = false;
 
@@ -87,6 +88,16 @@
             return;
         }
         playback.value = parsed;
+    }
+
+    // The room is gone or the viewer was removed: say so on the page (the
+    // socket does not reconnect after room:deleted).
+    function onRoomDeleted(): void {
+        notice.value = 'This room was deleted.';
+    }
+
+    function onRoomKicked(): void {
+        notice.value = 'You were removed from this room.';
     }
 
     function onCapabilities(message: WireMessage): void {
@@ -165,6 +176,8 @@
         socket.on('session:clock', onClock);
         socket.on('room:error', onRoomError);
         socket.on('room:join:rejected', onJoinRejected);
+        socket.on('room:deleted', onRoomDeleted);
+        socket.on('room:kicked', onRoomKicked);
         resumeTick();
         // Hash identity first (stripped from the address bar on read); without a
         // hash fall back to the room page's session/anonymous identity.
@@ -212,6 +225,7 @@
             </div>
             <p v-if="!canMutate" class="control-page-viewonly">View-only</p>
         </header>
+        <p v-if="notice !== ''" role="alert" class="text-sm text-red-400">{{ notice }}</p>
         <control-panel
             :paused="paused"
             :position-sec="positionSec"
