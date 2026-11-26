@@ -137,10 +137,13 @@ Store: one CAS update per command (plus the resolve job's own update). Bumps
 - Hops: `handle_playlist` → `run_playlist_command` → `begin_playlist_live` → `apply_sync_op` → `playlist/player_writeback.rs::item_error`.
 - Gate: mutate. Bucket: none.
 - Reducer (`player_writeback::item_error`): `find(itemId)` → `item_not_found`
-  when absent; writes `item.extra.error`, bumps and logs
-  `playlist.item_error` with `{itemId, error}`.
-- Result: `room:snapshot` to the room (the row renders the error).
-- Web: no sender in `web/src`; the type is handled server-side only.
+  when absent; sets `ingestStatus = "error"` and `extra.ingestError`, bumps and
+  logs `playlist.item_error` with `{itemId, error}`. Retry resets both.
+- Result: `room:snapshot` to the room (the row shows the failure and offers retry).
+- Web: `useRoomPlayback.sendItemError`, from `RoomPlayer` on the HTML path
+  (`onMediaError`, which runs after the source's own CORS retry gave up) and
+  from `YoutubeIframePlayer` on an IFrame error. Owner or moderator only; not
+  sent while the snapshot already shows the item `error`.
 
 ## `playlist:item:duration`
 
@@ -159,7 +162,9 @@ Store: one CAS update per command (plus the resolve job's own update). Bumps
 - Reducer writes `item.extra.durationSeconds`, bumps, logs
   `playlist.item_duration` with `{itemId, durationSeconds}`.
 - Duration here feeds the seek clamp, the `ended` rule, and the progress bar.
-- Web: no sender in `web/src`.
+- Web: `useRoomPlayback.sendItemDuration`, from the element's `canplay` and the
+  IFrame's ready. Owner or moderator, current item only, no live items, no
+  known duration, once per item (`web/src/player/item-reports.ts`).
 
 ## `playlist:item:title`
 
@@ -173,9 +178,9 @@ Store: one CAS update per command (plus the resolve job's own update). Bumps
 - Reducer `item_title` sets `item.name`, bumps, logs `playlist.item_title` with
   `{itemId, title}`. An unknown id → `item_not_found`; an empty title is
   accepted (the reducer does not trim).
-- Web: no sender in `web/src`.
-
-## `playlist:preview`
+- Web: `useRoomPlayback.sendItemTitle`, from the YouTube IFrame's
+  `getVideoData().title` only (the HTML path has no title). Owner or moderator,
+  current item only, once per item, skipped when equal to the item's name.
 
 ### Wire shape
 

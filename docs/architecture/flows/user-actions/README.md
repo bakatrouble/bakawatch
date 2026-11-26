@@ -142,30 +142,27 @@ These are facts from the code, not opinions:
    room rate. Only `/room/:id/control` sends `playback:rate`.
 2. **`playback:loop:video` has no UI.** The server implements it; nothing in
    `web/src` sends it.
-3. **Playlist item write-backs have no UI.** `playlist:item:error`,
-   `:duration`, and `:title` are implemented server-side and never sent by the
-   web app.
-4. **`playlist:select` cannot succeed.** The server always refuses it with
+3. **`playlist:select` cannot succeed.** The server always refuses it with
    `selection_locked`; row clicks are not wired.
-5. **`playlist` rename has no control.** `POST/PATCH` route and
+4. **`playlist` rename has no control.** `POST/PATCH` route and
    `usePlaylist.renameItem` exist, but no element calls them.
-6. **`initialMediaUrl` is parsed and dropped.** The embed page's `?media=`
+5. **`initialMediaUrl` is parsed and dropped.** The embed page's `?media=`
    seed reaches `RoomJoinMessage`/`JoinPayload`, but no join-flow code reads
    it, so it creates no playlist item.
-7. **Embed-only join reasons are unreachable.** `Embed.vue` handles
+6. **Embed-only join reasons are unreachable.** `Embed.vue` handles
    `media_unsupported` / `media_url_unsupported`; the backend emits neither.
-8. **Two presence-batch sources.** A `participant:update` fans out a batch
+7. **Two presence-batch sources.** A `participant:update` fans out a batch
    immediately, and the per-room ticker emits one every 250 ms.
-9. **Two room:control shapes.** The join/ticker shape carries `roomId, state`;
+8. **Two room:control shapes.** The join/ticker shape carries `roomId, state`;
    the playback-mutation shape carries `generation, position, updatedAt,
    serverWallNowMs`. The browser's envelope flattener hoists both into the
    same flat fields (`paused`, `positionMs`, `playbackRate`, …).
-10. **A client-picked slug is a creation request only when the room is
+9. **A client-picked slug is a creation request only when the room is
     missing.** An anonymous caller asking for a missing slug gets
     `custom_slug_requires_login` even if the slug looks like a dead room.
-11. **Identity is bound at join.** Logging in or out does not change an open
+10. **Identity is bound at join.** Logging in or out does not change an open
     socket's `user_id`/`role`; the next `room:join` picks the new identity.
     The one live role update is the targeted `session:capabilities` after a
     role change.
-12. **Room deletion is REST in this app.** The WS `room:delete` handler exists
+11. **Room deletion is REST in this app.** The WS `room:delete` handler exists
     and is owner-only, but no UI sends it.

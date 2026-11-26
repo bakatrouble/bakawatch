@@ -1,7 +1,15 @@
 // Room playback senders (extracted from Room.vue to keep the page under
-// the file cap): the playback:* control sender plus the seek:preview and
-// cursor:point senders, each gated on the caller's mutate/join state.
+// the file cap): the playback:* control sender, the seek:preview and
+// cursor:point senders, and the player's item write-backs (SYNC-300), each
+// gated on the caller's mutate/join state.
 
+import {
+    createOncePerItem,
+    durationToReport,
+    errorToReport,
+    type ReportableItem,
+    titleToReport,
+} from '../player/item-reports';
 import { playerLog } from '../player/playerLog';
 import { roomRateFrame } from '../player/room-speed';
 import type { RoomSocket } from '../realtime/ws';
@@ -16,8 +24,11 @@ export function useRoomPlayback(options: {
     canSend: () => boolean;
     isConnected: () => boolean;
     isSnapshotSeen: () => boolean;
+    // The room's current item (the queue head) from the snapshot.
+    getCurrentItem: () => ReportableItem | null;
 }) {
-    const { socket, getRoomId, canSend, isConnected, isSnapshotSeen } = options;
+    const { socket, getRoomId, canSend, isConnected, isSnapshotSeen, getCurrentItem } = options;
+    const onceFor = createOncePerItem();
 
     function sendPlayback(type: PlaybackSendType, positionMs?: number, inProgress = false): void {
         if (!canSend()) {
@@ -88,6 +99,46 @@ export function useRoomPlayback(options: {
         socket.send({ type, roomId: getRoomId() });
     }
 
+    // playlist:item:error / :duration / :title (SYNC-300): the server takes
+    // these from owners and moderators only, so the sender holds to the same
+    // gate, and only the room's current item is written. Duration and title
+    // go once per item; an error is not resent while the snapshot shows the
+    // item failed (see errorToReport).
+    function sendItemError(itemId: string, message: string): void {
+        if (!canSend()) {
+            return;
+        }
+        const error = errorToReport(getCurrentItem(), itemId, message);
+        if (error !== null) {
+            socket.send({ type: 'playlist:item:error', roomId: getRoomId(), itemId, error });
+        }
+    }
+
+    function sendItemDuration(itemId: string, secs: number): void {
+        if (!canSend()) {
+            return;
+        }
+        const durationSeconds = durationToReport(getCurrentItem(), itemId, secs);
+        if (durationSeconds !== null && onceFor.take('duration', itemId)) {
+            socket.send({
+                type: 'playlist:item:duration',
+                roomId: getRoomId(),
+                itemId,
+                durationSeconds,
+            });
+        }
+    }
+
+    function sendItemTitle(itemId: string, title: string): void {
+        if (!canSend()) {
+            return;
+        }
+        const text = titleToReport(getCurrentItem(), itemId, title);
+        if (text !== null && onceFor.take('title', itemId)) {
+            socket.send({ type: 'playlist:item:title', roomId: getRoomId(), itemId, title: text });
+        }
+    }
+
     return {
         sendPlayback,
         sendRate,
@@ -95,5 +146,8 @@ export function useRoomPlayback(options: {
         sendCursorPoint,
         sendAdvanceEnded,
         sendSponsorCommand,
+        sendItemError,
+        sendItemDuration,
+        sendItemTitle,
     };
 }

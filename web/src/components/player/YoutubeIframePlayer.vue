@@ -20,6 +20,7 @@ bar moved into the skin.
         readClock,
         readDuration,
         readPlayerState,
+        readVideoTitle,
         type YTPlayer,
     } from '../../player/youtube-api';
     import { logPlayerTransition, type PlayerTransition } from '../../telemetry/events';
@@ -52,6 +53,10 @@ bar moved into the skin.
         (e: 'local-ended', itemId: string): void;
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
+        // Item write-backs (SYNC-300): the duration and title the IFrame API knows, and the failure.
+        (e: 'item-error', message: string): void;
+        (e: 'item-duration', secs: number): void;
+        (e: 'item-title', title: string): void;
     }>();
 
     const mountRef = ref<HTMLDivElement | null>(null);
@@ -323,6 +328,11 @@ bar moved into the skin.
                             pollPlayer();
                             volume.apply();
                             emit('ready');
+                            // Item write-backs (SYNC-300): the duration and title the API knows.
+                            const secs = readDuration(player);
+                            const title = readVideoTitle(player);
+                            if (secs !== null) emit('item-duration', secs);
+                            if (title !== null) emit('item-title', title);
                         },
                         onStateChange: (event) => onStateChange(event.data),
                         onPlaybackRateChange: () => syncMedia(),
@@ -334,6 +344,7 @@ bar moved into the skin.
                                     ? `youtube error ${event.data}`
                                     : 'youtube error';
                             logTransition('error', currentSec.value, 0);
+                            emit('item-error', mediaError);
                             emit('presence-change');
                             syncMedia();
                         },

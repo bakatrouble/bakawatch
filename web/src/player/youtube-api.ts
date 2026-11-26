@@ -15,6 +15,7 @@ export interface YTPlayer {
     seekTo(seconds: number, allowSeekAhead: boolean): void;
     getCurrentTime(): number;
     getDuration(): number;
+    getVideoData(): { title?: string };
     setPlaybackRate(rate: number): void;
     getPlaybackRate(): number;
     getAvailablePlaybackRates(): number[];
@@ -104,6 +105,16 @@ export function readDuration(player: YTPlayer | null): number | null {
     try {
         const raw = player?.getDuration();
         return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null;
+    } catch {
+        return null;
+    }
+}
+
+// The video's title as the IFrame API reports it, or null while unknown.
+export function readVideoTitle(player: YTPlayer | null): string | null {
+    try {
+        const raw = player?.getVideoData().title;
+        return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null;
     } catch {
         return null;
     }

@@ -567,12 +567,10 @@ These message types are implemented but nothing in `web/src` sends them
 
 - `playlist:select` — always refused with `room:error` /
   `selection_locked`; row clicks are not wired.
-- `playlist:item:error` — player write-back of a playback error.
-- `playlist:item:duration` — player write-back of a duration.
-- `playlist:item:title` — player write-back of a title.
-
-The resolver/duration/thumbnail jobs currently fill duration and title
-server-side, so the write-backs are not needed by the shipped UI.
+The player write-backs `playlist:item:error`, `playlist:item:duration`, and
+`playlist:item:title` are sent by the owner's or a moderator's player (SYNC-300).
+The resolver and duration probes still fill duration and title when the
+player does not.
 
 Two client helpers also have no caller:
 

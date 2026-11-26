@@ -54,6 +54,9 @@
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
         (e: 'cursor-point', active: boolean, x?: number, y?: number): void;
         (e: 'stream-change', id: string | null): void;
+        (e: 'item-error', itemId: string, message: string): void;
+        (e: 'item-duration', itemId: string, secs: number): void;
+        (e: 'item-title', itemId: string, title: string): void;
     }>();
 
     const player = ref<RoomPlayerApi | null>(null);
@@ -117,6 +120,9 @@
                     @presence-change="emit('presence-change')"
                     @seek-preview="onSeekPreview"
                     @cursor-point="onCursorPoint"
+                    @item-error="(itemId, message) => emit('item-error', itemId, message)"
+                    @item-duration="(itemId, secs) => emit('item-duration', itemId, secs)"
+                    @item-title="(itemId, title) => emit('item-title', itemId, title)"
                 />
                 <room-stage-empty v-else :name="name" :item="item ?? null" />
             </template>

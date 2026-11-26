@@ -21,6 +21,7 @@ function fakePlayer(overrides: Partial<YTPlayer> = {}): YTPlayer {
         seekTo: vi.fn(),
         getCurrentTime: () => 12.5,
         getDuration: () => 120,
+        getVideoData: () => ({}),
         setPlaybackRate: vi.fn(),
         getPlaybackRate: () => 1,
         getAvailablePlaybackRates: () => [1],
