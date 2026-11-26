@@ -112,6 +112,13 @@ removed by the delete path in `crates/realtime`, not here.
 
 ### `rename_room(old_slug, new_slug, now_ms) -> RenameOutcome`
 
+The transaction below reads before it writes. Another pool connection writing
+the same SQLite file makes the upgrade fail at once with `SQLITE_BUSY`
+("database is locked"), which the busy timeout does not wait out. A busy
+refusal rolls the transaction back and runs it again: up to 8 retries, with a
+backoff of 5 ms times the attempt number. Any other error, or a busy refusal
+after the last retry, is reported as `Err`.
+
 1. Normalize both slugs: invalid old → `NotFound`, invalid new → `Taken`.
 2. `BEGIN`; load the old row. Absent → rollback, `NotFound`.
 3. Same slug (after normalization) → parse the record, rollback, merge the live
