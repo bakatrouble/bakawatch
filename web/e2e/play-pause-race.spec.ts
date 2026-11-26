@@ -2,7 +2,7 @@
 // The room must settle on one state, write one action-log entry per real
 // transition, and no client may re-send a command in reaction to a remote
 // apply (the echo guard).
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page, test, type WebSocketRoute } from '@playwright/test';
 import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -52,19 +52,75 @@ async function logRows(page: Page, prefix: string): Promise<number> {
     return log.getByText(new RegExp(`^${prefix}`)).count();
 }
 
+/**
+ * Hold the room frames a page receives until `release()`. Two presses "at the
+ * same time" only test a race if both read the state from before either press
+ * was applied. Without the hold, the second page's click can run after the
+ * first press has already reached it, so that click reads the new state and
+ * toggles the other way. Call before the page opens the room socket.
+ */
+async function holdRoomFrames(page: Page) {
+    let held = false;
+    const pending: Array<() => void> = [];
+    // The playback frames this page sends. A routed socket does not emit the
+    // page's framesent events, so the route records them instead.
+    const sent: string[] = [];
+    await page.routeWebSocket(/\/api\/ws/, (ws: WebSocketRoute) => {
+        const server = ws.connectToServer();
+        ws.onMessage((message) => {
+            if (typeof message === 'string' && message.includes('"type":"playback:')) {
+                sent.push(message);
+            }
+            server.send(message);
+        });
+        server.onMessage((message) => {
+            if (held) {
+                pending.push(() => ws.send(message));
+            } else {
+                ws.send(message);
+            }
+        });
+    });
+    return {
+        sent,
+        hold() {
+            held = true;
+        },
+        release() {
+            held = false;
+            for (const send of pending.splice(0)) {
+                send();
+            }
+        },
+    };
+}
+
+/**
+ * One play/pause press through the player's `k` shortcut, which acts on
+ * keydown. The click layer waits out a double-click window (350 ms) before it
+ * toggles, and a second click inside that window is read as a double click
+ * (fullscreen), so clicks cannot be spaced reliably under load.
+ */
+function pressPlayPause(page: Page) {
+    return page.keyboard.press('k');
+}
+
 test('two moderators pressing play/pause together settle with one entry per transition', async ({
     page,
     browser,
 }) => {
-    const roomId = await createRandomRoom(page);
+    // Listen before the room opens its socket: the listener only sees sockets
+    // created after it is attached.
     const ownerSent = trackSentPlayback(page);
+    const roomId = await createRandomRoom(page);
     await addMedia(page, MEDIA.long);
     await expectReady(page, 0);
 
     // A second member, promoted to moderator so both can toggle playback.
     const other = await browser.newContext();
     const otherPage = await other.newPage();
-    const otherSent = trackSentPlayback(otherPage);
+    const otherFrames = await holdRoomFrames(otherPage);
+    const otherSent = otherFrames.sent;
     await joinRoom(otherPage, roomId);
     const otherName = await ownName(otherPage);
     await actionsFor(page, otherName).click();
@@ -80,15 +136,22 @@ test('two moderators pressing play/pause together settle with one entry per tran
     // Start playback from the owner; both elements follow.
     await expectMedia(page);
     await expectMedia(otherPage);
-    await togglePlayback(page);
+    await pressPlayPause(page);
     await expect
         .poll(async () => (await mediaState(otherPage))?.paused ?? true, {
             timeout: TIMEOUTS.playback,
         })
         .toBe(false);
 
-    // Race 1: both press pause together.
-    await Promise.all([togglePlayback(page), togglePlayback(otherPage)]);
+    // Race 1: both press pause together. The other page's room frames are held
+    // until both presses are sent, so both presses read the playing state.
+    otherFrames.hold();
+    const sentBeforePause = ownerSent.length + otherSent.length;
+    await Promise.all([pressPlayPause(page), pressPlayPause(otherPage)]);
+    await expect
+        .poll(() => ownerSent.length + otherSent.length - sentBeforePause)
+        .toBeGreaterThanOrEqual(2);
+    otherFrames.release();
     await expect
         .poll(async () => (await mediaState(page))?.paused ?? false, {
             timeout: TIMEOUTS.playback,
@@ -119,8 +182,14 @@ test('two moderators pressing play/pause together settle with one entry per tran
     expect(ownerSent.length).toBeLessThanOrEqual(2);
     expect(otherSent.length).toBeLessThanOrEqual(1);
 
-    // Race 2: both press play together.
-    await Promise.all([togglePlayback(page), togglePlayback(otherPage)]);
+    // Race 2: both press play together, again with the other page's frames held.
+    otherFrames.hold();
+    const sentBeforePlay = ownerSent.length + otherSent.length;
+    await Promise.all([pressPlayPause(page), pressPlayPause(otherPage)]);
+    await expect
+        .poll(() => ownerSent.length + otherSent.length - sentBeforePlay)
+        .toBeGreaterThanOrEqual(2);
+    otherFrames.release();
     await expect
         .poll(async () => (await mediaState(page))?.paused ?? true, {
             timeout: TIMEOUTS.playback,
