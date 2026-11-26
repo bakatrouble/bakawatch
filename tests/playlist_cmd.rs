@@ -29,7 +29,7 @@ use bakawatch_media::ytdlp::{FormatInfo, VideoInfo};
 use bakawatch_realtime::playlist::advance::{AdvanceOutcome, advance};
 use bakawatch_realtime::playlist::cmd::{
     PlaylistCmdError, PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved, remove,
-    rename, reorder, retry_reset,
+    reorder, retry_reset,
 };
 use bakawatch_realtime::playlist::player_writeback::{item_duration, item_error, item_title};
 use bakawatch_schema::room::create_room_state;
@@ -325,7 +325,6 @@ fn every_mutation_appends_action_log() {
     let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
     let id = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
     advance(&mut s, &a, AdvanceReason::Skip, &c, true).expect("advance");
-    rename(&mut s, &id, "Renamed", &c).expect("rename");
     item_title(&mut s, &id, "Player Title", &c).expect("title");
     item_duration(&mut s, &id, 42.0, &c).expect("duration");
     item_error(&mut s, &id, "stalled", &c).expect("error");
@@ -339,7 +338,6 @@ fn every_mutation_appends_action_log() {
             "playlist.add",
             "playlist.resolve",
             "playlist.advance",
-            "playlist.rename",
             "playlist.item_title",
             "playlist.item_duration",
             "playlist.item_error",

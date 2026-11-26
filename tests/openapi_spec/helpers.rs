@@ -215,7 +215,6 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "AnonymousIdentity",
     "AddUrlRequest",
     "AddLocalRequest",
-    "RenameRequest",
     "MoveRequest",
     "ImportRequest",
     "PlaylistAuthBody",

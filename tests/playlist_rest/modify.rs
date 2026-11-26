@@ -1,4 +1,4 @@
-//! Changing and importing items: move, rename, remove, and retry cover
+//! Changing and importing items: move, remove, and retry cover
 //! not-found and bad-payload cases; import adds entries and enforces the
 //! preview binding.
 
@@ -18,7 +18,7 @@ fn plain_hub(store: &Store) -> RoomHub {
 }
 
 #[tokio::test]
-async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
+async fn move_remove_and_retry_cover_not_found_and_bad_payload() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
     let (owner, cookie) = register(&sessions, &store, "Owner").await;
@@ -49,24 +49,16 @@ async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
 
     // Unknown item is 404 on every item route.
     for (method, uri) in [
-        ("PATCH", "/api/rooms/room-1/playlist/items/missing"),
         ("DELETE", "/api/rooms/room-1/playlist/items/missing"),
         ("POST", "/api/rooms/room-1/playlist/items/missing/move"),
         ("POST", "/api/rooms/room-1/playlist/items/missing/retry"),
     ] {
-        let (status, body) = call(
-            build(),
-            method,
-            uri,
-            Some(&cookie),
-            json!({"name": "x", "toIndex": 0}),
-        )
-        .await;
+        let (status, body) = call(build(), method, uri, Some(&cookie), json!({"toIndex": 0})).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{method} {uri}: {body}");
         assert_eq!(body["error"], "item_not_found", "{method} {uri}");
     }
 
-    // Out-of-range destination and blank rename are 400.
+    // Out-of-range destination is 400.
     let (status, body) = call(
         build(),
         "POST",
@@ -76,17 +68,6 @@ async fn move_rename_remove_and_retry_cover_not_found_and_bad_payload() {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    let (status, body) = call(
-        build(),
-        "PATCH",
-        "/api/rooms/room-1/playlist/items/item-1",
-        Some(&cookie),
-        json!({"name": "  "}),
-    )
-    .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST, "{body}");
-    assert_eq!(body["error"], "invalid_payload");
-
     // Retry on a ready item is a no-op success (no source URL to re-run).
     let (status, _) = call(
         build(),

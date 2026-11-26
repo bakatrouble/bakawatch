@@ -180,18 +180,6 @@ pub struct AddLocalRequest {
     pub identity: AnonymousIdentity,
 }
 
-/// `PATCH /api/rooms/{id}/playlist/items/{itemId}` JSON body: rename an item.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-pub struct RenameRequest {
-    /// New display name (blank names rejected).
-    pub name: String,
-    /// Anonymous caller identity (ignored when a session is present).
-    #[serde(default)]
-    pub identity: AnonymousIdentity,
-}
-
 /// `POST /api/rooms/{id}/playlist/items/{itemId}/move` JSON body: move an
 /// item within the playlist. The item's own id is the move source; only the
 /// destination index travels in the body.

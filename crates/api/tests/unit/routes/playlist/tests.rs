@@ -6,7 +6,7 @@ use bakawatch_api::routes::playlist::*;
 use bakawatch_realtime::playlist::cmd::PlaylistCmdError;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::auth::AuthDeny;
-use bakawatch_schema::http::{AddUrlRequest, ImportRequest, MoveRequest, RenameRequest};
+use bakawatch_schema::http::{AddUrlRequest, ImportRequest, MoveRequest};
 
 #[test]
 fn reducer_errors_map_to_ws_nack_codes() {
@@ -54,11 +54,6 @@ fn reducer_errors_map_to_ws_nack_codes() {
         "out-of-range move is a bad payload"
     );
     assert_eq!(
-        code(&PlaylistCmdError::BadPayload),
-        (400, "invalid_payload"),
-        "blank rename is a bad payload"
-    );
-    assert_eq!(
         code(&PlaylistCmdError::Unauthorized),
         (403, "unauthorized"),
         "role denials stay 403"
@@ -74,7 +69,6 @@ fn malformed_bodies_decode_to_invalid_payload() {
     assert!(is_invalid::<AddUrlRequest>(&decode_body(Some(Json(
         serde_json::json!({"url": 42})
     )))));
-    assert!(is_invalid::<RenameRequest>(&decode_body(None)));
     assert!(
         is_invalid::<MoveRequest>(&decode_body(Some(Json(serde_json::json!({"toIndex": -1}))))),
         "negative index is not a u64"

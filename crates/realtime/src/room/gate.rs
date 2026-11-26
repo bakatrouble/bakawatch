@@ -49,7 +49,7 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         // `playlist:select` stays Mutate-gated (defense in depth: the op
         // itself also rejects with `selection_locked`); `playlist:advance`
         // is reason-gated in the transport instead (see [`authorize_advance`]).
-        // The user-driven mutations (add url, add local, reorder, rename,
+        // The user-driven mutations (add url, add local, reorder,
         // remove, retry, import) moved to REST and gate through
         // `authorize_playlist_mutation`, which calls [`can_mutate`] here.
         // P2P signaling (`local-media:webrtc:signal`) is

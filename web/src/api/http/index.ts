@@ -35,7 +35,6 @@ export {
     importPlaylist,
     movePlaylistItem,
     removePlaylistItem,
-    renamePlaylistItem,
     retryPlaylistItem,
 } from './playlist';
 export type { ProblemError } from './problem';

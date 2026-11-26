@@ -68,7 +68,7 @@ impl PlaylistCmdError {
 /// [`Router`](crate::dispatch::router::Router). `playlist:select` stays
 /// registered so senders get `selection_locked`, not `invalid_payload`;
 /// `playlist:advance` is the only playing-item switch.
-/// The user-driven mutations (add url, add local, reorder, rename, remove,
+/// The user-driven mutations (add url, add local, reorder, remove,
 /// retry, import) moved to REST; only the player write-backs and the
 /// select/advance queue ops stay on the socket.
 pub const PLAYLIST_MESSAGE_TYPES: [&str; 5] = [
@@ -277,26 +277,6 @@ pub fn reorder(
         ctx,
         "playlist.reorder",
         json!({"from": from, "to": to}),
-    );
-    Ok(())
-}
-
-/// Rename an item by id.
-pub fn rename(
-    state: &mut RoomState,
-    item_id: &str,
-    name: &str,
-    ctx: &PlaylistCtx<'_>,
-) -> Result<(), PlaylistCmdError> {
-    if name.trim().is_empty() {
-        return Err(PlaylistCmdError::BadPayload);
-    }
-    name.clone_into(&mut find(state, item_id)?.name);
-    touch(
-        state,
-        ctx,
-        "playlist.rename",
-        json!({"itemId": item_id, "name": name}),
     );
     Ok(())
 }

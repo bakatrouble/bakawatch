@@ -15,7 +15,6 @@ import {
     importHandler as importHandlerSdk,
     moveHandler as moveHandlerSdk,
     removeHandler as removeHandlerSdk,
-    renameHandler as renameHandlerSdk,
     retryHandler as retryHandlerSdk,
 } from '../generated';
 import type {
@@ -151,24 +150,6 @@ export async function addPlaylistLocal(
             body: { ...local, ...identityFields() },
         }),
         'Queue failed',
-    );
-}
-
-export async function renamePlaylistItem(
-    roomId: string,
-    itemId: string,
-    name: string,
-): Promise<PlaylistStateResponse> {
-    const startedAt = Date.now();
-    return unwrap(
-        'PATCH',
-        '/api/rooms/{id}/playlist/items/{itemId}',
-        startedAt,
-        await renameHandlerSdk({
-            path: { id: roomId, itemId },
-            body: { name, ...identityFields() },
-        }),
-        'Rename failed',
     );
 }
 

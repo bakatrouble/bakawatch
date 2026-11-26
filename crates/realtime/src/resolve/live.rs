@@ -1,6 +1,6 @@
 //! Live playlist wiring: Live store + T19 resolver for the socket-kept
 //! `playlist:*` commands (T12) — select, advance, and the player
-//! write-backs. (Adds, reorder, rename, remove, retry, and import run the
+//! write-backs. (Adds, reorder, remove, retry, and import run the
 //! same pure reducers from the REST playlist handlers.)
 //!
 //! Pure ops live in [`crate::playlist::cmd`] and [`crate::playlist::advance`];

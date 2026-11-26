@@ -308,7 +308,8 @@ fn removed_video_loop_has_no_handler() {
 
 #[test]
 fn removed_playlist_mutations_have_no_handler() {
-    // add url, add local, reorder, rename, remove, and retry live at REST:
+    // add url, add local, reorder, remove, and retry live at REST (rename was
+    // removed); the names below are checked against the socket router:
     // none has a handler on the socket, so every role gets
     // `invalid_payload` instead of a dispatch.
     let router = Router::new();

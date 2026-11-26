@@ -1125,65 +1125,6 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
   "/api/rooms/{id}/playlist/items/{itemId}":
-    patch:
-      summary: Rename a playlist item by id (blank names rejected).
-      operationId: rename_handler
-      tags:
-      - Rooms
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: Room slug
-        schema:
-          type: string
-      - name: itemId
-        in: path
-        required: true
-        description: Playlist item id
-        schema:
-          type: string
-      security:
-      - sessionCookie: []
-      - {}
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RenameRequest"
-        required: true
-        description: New display name plus the anonymous identity pair when there is no session
-      responses:
-        "200":
-          description: The updated playlist state
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/PlaylistStateResponse"
-        "400":
-          description: invalid_payload
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "403":
-          description: unauthorized
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "404":
-          description: Unknown room or item
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Store failure
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
     delete:
       summary: Remove a playlist item by id. Removing the head hands playback to the next
       description: item.
@@ -2888,18 +2829,6 @@ components:
       - draining
       - valkey
       description: "`GET /api/ready` response body."
-    RenameRequest:
-      type: object
-      properties:
-        name:
-          type: string
-          description: New display name (blank names rejected).
-        identity:
-          $ref: "#/components/schemas/AnonymousIdentity"
-          description: Anonymous caller identity (ignored when a session is present).
-      required:
-      - name
-      description: "`PATCH /api/rooms/{id}/playlist/items/{itemId}` JSON body: rename an item."
     Role:
       type: string
       enum:

@@ -17,38 +17,6 @@ fn plain_hub(store: &Store) -> RoomHub {
 }
 
 #[tokio::test]
-async fn signed_in_owner_rename_ok_and_fans_out() {
-    let sessions = MemoryStore::default();
-    let store = live_store().await;
-    let (owner, cookie) = register(&sessions, &store, "Owner").await;
-
-    put_room(
-        &store,
-        &room_with_items("room-1", &owner, vec![item("item-0", "old")]),
-    )
-    .await;
-    let hub = plain_hub(&store);
-    let mut rx = hub.subscribe();
-
-    let (status, body) = call(
-        app(store.clone(), &sessions, hub),
-        "PATCH",
-        "/api/rooms/room-1/playlist/items/item-0",
-        Some(&cookie),
-        json!({"name": "new"}),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{body}");
-    assert_eq!(body["state"]["playlist"][0]["name"], "new");
-    assert_eq!(
-        body["state"]["structuralRevision"], 2,
-        "one bump from the created 1"
-    );
-    let snapshot = snapshot_of(&mut rx);
-    assert_eq!(snapshot["payload"]["state"]["playlist"][0]["name"], "new");
-}
-
-#[tokio::test]
 async fn anonymous_moderator_remove_ok_guest_forbidden() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
@@ -113,10 +81,10 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
     store_identity(&store, "room-1", "stranger", "s-stranger").await;
     let (status, body) = call(
         app(store.clone(), &sessions, plain_hub(&store)),
-        "PATCH",
+        "DELETE",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
-        json!({"name": "x", "identity": {"userId": "stranger", "userSecret": "s-stranger"}}),
+        json!({"identity": {"userId": "stranger", "userSecret": "s-stranger"}}),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
@@ -125,10 +93,10 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
     // Wrong secret fails closed.
     let (status, body) = call(
         app(store.clone(), &sessions, plain_hub(&store)),
-        "PATCH",
+        "DELETE",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
-        json!({"name": "x", "identity": {"userId": "mod-1", "userSecret": "wrong"}}),
+        json!({"identity": {"userId": "mod-1", "userSecret": "wrong"}}),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
@@ -136,10 +104,10 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
     // No identity at all fails closed.
     let (status, body) = call(
         app(store.clone(), &sessions, plain_hub(&store)),
-        "PATCH",
+        "DELETE",
         "/api/rooms/room-1/playlist/items/item-0",
         None,
-        json!({"name": "x"}),
+        json!({}),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");
@@ -147,10 +115,10 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
     // Unknown room is 404 even for a would-be owner.
     let (status, body) = call(
         app(store.clone(), &sessions, plain_hub(&store)),
-        "PATCH",
+        "DELETE",
         "/api/rooms/nope/playlist/items/item-0",
         None,
-        json!({"name": "x", "identity": {"userId": "mod-1", "userSecret": "s-mod"}}),
+        json!({"identity": {"userId": "mod-1", "userSecret": "s-mod"}}),
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
@@ -185,10 +153,10 @@ async fn signed_in_moderator_participant_allowed_stranger_denied() {
     // The stranger has no participant row: default guest denies.
     let (status, body) = call(
         build(),
-        "PATCH",
+        "DELETE",
         "/api/rooms/room-1/playlist/items/item-0",
         Some(&stranger_cookie),
-        json!({"name": "x"}),
+        json!({}),
     )
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN, "{body}");

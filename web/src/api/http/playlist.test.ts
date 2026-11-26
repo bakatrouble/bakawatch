@@ -10,7 +10,6 @@ vi.mock('../generated', () => ({
     importHandler: vi.fn(),
     moveHandler: vi.fn(),
     removeHandler: vi.fn(),
-    renameHandler: vi.fn(),
     retryHandler: vi.fn(),
 }));
 

@@ -9,7 +9,6 @@ const { httpMock } = vi.hoisted(() => ({
         importPlaylist: vi.fn(),
         movePlaylistItem: vi.fn(),
         removePlaylistItem: vi.fn(),
-        renamePlaylistItem: vi.fn(),
         retryPlaylistItem: vi.fn(),
     },
 }));
@@ -20,7 +19,6 @@ vi.mock('../api/http/playlist', () => ({
     importPlaylist: httpMock.importPlaylist,
     movePlaylistItem: httpMock.movePlaylistItem,
     removePlaylistItem: httpMock.removePlaylistItem,
-    renamePlaylistItem: httpMock.renamePlaylistItem,
     retryPlaylistItem: httpMock.retryPlaylistItem,
 }));
 

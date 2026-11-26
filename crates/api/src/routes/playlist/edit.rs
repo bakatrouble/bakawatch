@@ -1,4 +1,4 @@
-//! Playlist item edits over REST: rename, remove, retry, and move
+//! Playlist item edits over REST: remove, retry, and move
 //! (`PATCH/DELETE/POST /api/rooms/{id}/playlist/items/...`).
 //!
 //! Split from the parent [`playlist`](super) module to keep files under the
@@ -15,59 +15,10 @@ use tower_sessions::Session;
 
 use super::{PlaylistState, decode_body, error_response, playlist_response};
 use crate::routes::playlist_access::session_actor;
-use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, remove, rename, reorder, retry_reset};
+use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, remove, reorder, retry_reset};
 use bakawatch_realtime::playlist::rest::mutation::{FollowUp, RestIdentity, RestMutation, mutate};
 use bakawatch_realtime::room::state::now_ms;
-use bakawatch_schema::http::{MoveRequest, PlaylistAuthBody, RenameRequest};
-
-/// Rename a playlist item by id (blank names rejected).
-/// @route PATCH /api/rooms/{id}/playlist/items/{itemId}
-/// @tag Rooms
-/// @scope http
-/// @security sessionCookie
-/// @security none
-/// @path-param id: String "Room slug"
-/// @path-param itemId: String "Playlist item id"
-/// @body $RenameRequest "New display name plus the anonymous identity pair when there is no session"
-/// @return 200: $PlaylistStateResponse "The updated playlist state"
-/// @return 400: $ProblemBody application/problem+json "invalid_payload"
-/// @return 403: $ProblemBody application/problem+json "unauthorized"
-/// @return 404: $ProblemBody application/problem+json "Unknown room or item"
-/// @return 500: $ProblemBody application/problem+json "Store failure"
-pub async fn rename_handler(
-    State(state): State<PlaylistState>,
-    session: Session,
-    Path((room_id, item_id)): Path<(String, String)>,
-    body: Option<Json<Value>>,
-) -> Response {
-    let req: RenameRequest = match decode_body(body) {
-        Ok(req) => req,
-        Err(error) => return error_response(error),
-    };
-    let engine = state.ws_config.clone();
-    let mutation = RestMutation {
-        hub: state.hub.as_ref(),
-        serve: &engine,
-        session_actor: session_actor(&state.store, &session),
-    };
-    let identity = RestIdentity {
-        user_id: req.identity.user_id.as_deref(),
-        user_secret: req.identity.user_secret.as_deref(),
-    };
-    let result = mutate(
-        &state.store,
-        mutation,
-        &room_id,
-        identity,
-        now_ms(),
-        |room, ctx, _| rename(room, &item_id, &req.name, ctx).map(|()| ((), None)),
-    )
-    .await;
-    match result {
-        Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
-        Err(error) => error_response(error),
-    }
-}
+use bakawatch_schema::http::{MoveRequest, PlaylistAuthBody};
 
 /// Remove a playlist item by id. Removing the head hands playback to the next
 /// item.

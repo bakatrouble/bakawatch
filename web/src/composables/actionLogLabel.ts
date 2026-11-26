@@ -66,8 +66,6 @@ export function describeAction(entry: ActionLogEntry): string {
                 : 'Item selected';
         case 'playlist.reorder':
             return 'Playlist reordered';
-        case 'playlist.rename':
-            return `Item renamed to ${str(detail.name) ?? 'an empty name'}`;
         case 'playlist.retry':
             return 'Item retried';
         case 'playlist.resolve':

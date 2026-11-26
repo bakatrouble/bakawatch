@@ -24,7 +24,7 @@ pub use media::{CheckFailure, CheckSuccess, MediaCheckBody};
 pub use rooms::RoomSettingsPatch;
 pub use rooms::{
     AddLocalRequest, AddUrlRequest, ImportRequest, ImportResponse, MoveRequest, PlaylistAuthBody,
-    PlaylistStateResponse, RenameRequest,
+    PlaylistStateResponse,
 };
 pub use rooms::{CreateRoomRequest, CreateRoomResponse};
 pub use rooms::{CurrentItem, MyRoomRow, MyRoomsResponse};

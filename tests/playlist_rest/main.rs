@@ -4,7 +4,7 @@
 //! outsider denied), error codes, and fan-out on success, driven through the
 //! public router with a real session layer over `MemoryStore`. Shared
 //! plumbing lives in [`helpers`]; scenarios are [`auth`] (who may mutate),
-//! [`add`] (local and URL adds), and [`modify`] (move, rename, remove,
+//! [`add`] (local and URL adds), and [`modify`] (move, remove,
 //! retry, and import).
 
 #![allow(

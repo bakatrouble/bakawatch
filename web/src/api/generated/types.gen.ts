@@ -874,20 +874,6 @@ export type ReadyResponse = {
 };
 
 /**
- * `PATCH /api/rooms/{id}/playlist/items/{itemId}` JSON body: rename an item.
- */
-export type RenameRequest = {
-    /**
-     * New display name (blank names rejected).
-     */
-    name: string;
-    /**
-     * Anonymous caller identity (ignored when a session is present).
-     */
-    identity?: AnonymousIdentity;
-};
-
-/**
  * Room role: owner/moderator may mutate, guest may not; security ops stay owner-only.
  */
 export type Role = 'owner' | 'moderator' | 'guest';
@@ -2183,55 +2169,6 @@ export type RemoveHandlerResponses = {
 };
 
 export type RemoveHandlerResponse = RemoveHandlerResponses[keyof RemoveHandlerResponses];
-
-export type RenameHandlerData = {
-    /**
-     * New display name plus the anonymous identity pair when there is no session
-     */
-    body: RenameRequest;
-    path: {
-        /**
-         * Room slug
-         */
-        id: string;
-        /**
-         * Playlist item id
-         */
-        itemId: string;
-    };
-    query?: never;
-    url: '/api/rooms/{id}/playlist/items/{itemId}';
-};
-
-export type RenameHandlerErrors = {
-    /**
-     * invalid_payload
-     */
-    400: ProblemBody;
-    /**
-     * unauthorized
-     */
-    403: ProblemBody;
-    /**
-     * Unknown room or item
-     */
-    404: ProblemBody;
-    /**
-     * Store failure
-     */
-    500: ProblemBody;
-};
-
-export type RenameHandlerError = RenameHandlerErrors[keyof RenameHandlerErrors];
-
-export type RenameHandlerResponses = {
-    /**
-     * The updated playlist state
-     */
-    200: PlaylistStateResponse;
-};
-
-export type RenameHandlerResponse = RenameHandlerResponses[keyof RenameHandlerResponses];
 
 export type RetryHandlerData = {
     /**

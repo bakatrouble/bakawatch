@@ -1,8 +1,8 @@
 //! Playlist mutations over REST (`POST/PATCH/DELETE
 //! /api/rooms/{id}/playlist/...`).
 //!
-//! The seven user-driven mutations — add url, add
-//! local, reorder (by item), rename, remove, retry, import — live here.
+//! The user-driven mutations — add url, add local, reorder (by item),
+//! remove, retry, move, import — live here.
 //! Each handler loads the room, authorizes through
 //! [`authorize_playlist_mutation`](super::playlist_access::authorize_playlist_mutation)
 //! (session account or anonymous pair, owner-or-moderator via the shared
@@ -20,7 +20,7 @@ use axum::{
     Json, Router,
     http::StatusCode,
     response::Response,
-    routing::{patch, post},
+    routing::{delete, post},
 };
 use serde_json::Value;
 
@@ -138,7 +138,7 @@ pub fn router(state: PlaylistState) -> Router {
         )
         .route(
             "/rooms/{id}/playlist/items/{itemId}",
-            patch(edit::rename_handler).delete(edit::remove_handler),
+            delete(edit::remove_handler),
         )
         .route(
             "/rooms/{id}/playlist/items/{itemId}/retry",

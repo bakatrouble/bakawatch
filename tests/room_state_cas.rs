@@ -208,14 +208,14 @@ async fn revision_increments_on_every_successful_write() {
 }
 
 #[tokio::test]
-async fn concurrent_play_and_playlist_rename_both_survive() {
-    use bakawatch_realtime::playlist::cmd::rename;
+async fn concurrent_play_and_playlist_title_both_survive() {
+    use bakawatch_realtime::playlist::player_writeback::item_title;
     use bakawatch_schema::shared::playlist::command::decode_playlist_command;
 
     type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;
     let fake = std::sync::Arc::new(Fake::default());
     let mut seeded = create_room_state("r1", "u1", OwnerKind::User, 1000);
-    // The rename needs an item to retitle.
+    // The title write-back needs an item to retitle.
     seeded.playlist.push(PlaylistItem {
         id: "item-0".to_owned(),
         name: "old".to_owned(),
@@ -227,16 +227,16 @@ async fn concurrent_play_and_playlist_rename_both_survive() {
     // op is unchanged.
     decode_playlist_command("playlist:add:url", &json!({"type": "playlist:add:url"}))
         .expect_err("retired socket command must not decode");
-    // Winner: playlist:rename commits first (revision 0 -> 1).
+    // Winner: playlist:item:title commits first (revision 0 -> 1).
     let (after_add, ()) = room_state_update_with(
         || fake.load("r1"),
         |rev, next| fake.cas(rev, next),
         |state: &mut RoomState| {
-            rename(state, "item-0", "new", &ctx).map_err(|e| e.code().to_owned())
+            item_title(state, "item-0", "new", &ctx).map_err(|e| e.code().to_owned())
         },
     )
     .await
-    .expect("rename commits");
+    .expect("title commits");
     assert_eq!(after_add.playlist[0].name, "new");
     assert_eq!(after_add.revision, 1);
     // Loser: playback:play read revision 0 before the add, so its first CAS
@@ -262,7 +262,7 @@ async fn concurrent_play_and_playlist_rename_both_survive() {
     .await
     .expect("play retries onto the winner");
     assert!(!after_play.playback.paused, "play applied");
-    assert_eq!(after_play.playlist.len(), 1, "rename survived");
+    assert_eq!(after_play.playlist.len(), 1, "title survived");
     assert_eq!(after_play.playlist[0].name, "new");
     assert_eq!(after_play.revision, 2);
 }
