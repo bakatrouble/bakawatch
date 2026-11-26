@@ -54,6 +54,7 @@ async fn provider_read_is_addressed_to_the_owner_only() {
         pending: PendingChunks::default(),
         providers,
         provider_timeout: Duration::from_millis(50),
+        client_ip: bakawatch_ratelimit::keys::ClientIpExtractor::new(),
     };
 
     // Nobody answers, so the read times out; the published event is the point.
