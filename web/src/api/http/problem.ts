@@ -10,6 +10,8 @@ export const PROBLEM_TYPE_PREFIX = 'bakawatch:problem:';
 export const PROBLEM_TYPE = {
     accountDisabled: 'bakawatch:problem:account_disabled',
     confirmMismatch: 'bakawatch:problem:confirm_mismatch',
+    createForbidden: 'bakawatch:problem:create_forbidden',
+    customSlugRequiresLogin: 'bakawatch:problem:custom_slug_requires_login',
     currentPasswordRequired: 'bakawatch:problem:current_password_required',
     forbidden: 'bakawatch:problem:forbidden',
     invalidCurrentPassword: 'bakawatch:problem:invalid_current_password',

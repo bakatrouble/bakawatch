@@ -146,6 +146,11 @@
         const marker = message.reason ?? message.code;
         const reason = typeof marker === 'string' && marker !== '' ? marker : 'rejected';
         logRoomJoin('rejected', reason, roomId.value);
+        // Not live: the same deleted state as room:deleted. No retry.
+        if (reason === 'room_not_found') {
+            onRoomDeleted();
+            return;
+        }
         onRoomError(message);
     }
 

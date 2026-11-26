@@ -1,24 +1,39 @@
 // A deleted room stays deleted. The viewer's player, embed and control pages
-// say so, and no reconnect sends room:join again: a join that names a missing
-// room creates it under the viewer's account.
+// say so, and no reconnect sends room:join again. A join that names a missing
+// room is refused (room_not_found) and never creates it, so reopening the URL
+// of a deleted room lands on the deleted state too.
 import { expect, type Page, test } from '@playwright/test';
 import { MEDIA, TIMEOUTS } from './support/config';
 import { addMedia, createRandomRoom, expectReady, openDeleteRoomDialog } from './support/helpers';
 
-/** Record the room:join frames a page sends; every frame still reaches the server. */
-async function watchJoins(page: Page): Promise<unknown[]> {
-    const joins: unknown[] = [];
+/** What one page sent and was answered: its room:join frames and rejections. */
+interface SocketWatch {
+    joins: unknown[];
+    rejections: string[];
+}
+
+/** Record the room:join frames a page sends and the join rejections it gets; every frame still reaches the server. */
+async function watchSocket(page: Page): Promise<SocketWatch> {
+    const watch: SocketWatch = { joins: [], rejections: [] };
     await page.routeWebSocket(/\/api\/ws/, (ws) => {
         const server = ws.connectToServer();
         ws.onMessage((message) => {
             if (typeof message === 'string' && isJoinFrame(message)) {
-                joins.push(message);
+                watch.joins.push(message);
             }
             server.send(message);
         });
-        server.onMessage((message) => ws.send(message));
+        server.onMessage((message) => {
+            if (typeof message === 'string') {
+                const reason = joinRejectionReason(message);
+                if (reason !== null) {
+                    watch.rejections.push(reason);
+                }
+            }
+            ws.send(message);
+        });
     });
-    return joins;
+    return watch;
 }
 
 function isJoinFrame(raw: string): boolean {
@@ -26,6 +41,24 @@ function isJoinFrame(raw: string): boolean {
         return (JSON.parse(raw) as { type?: unknown }).type === 'room:join';
     } catch {
         return false;
+    }
+}
+
+/** The reason of a room:join:rejected frame, or null for any other frame. */
+function joinRejectionReason(raw: string): string | null {
+    try {
+        const frame = JSON.parse(raw) as {
+            type?: unknown;
+            reason?: unknown;
+            payload?: { reason?: unknown };
+        };
+        if (frame.type !== 'room:join:rejected') {
+            return null;
+        }
+        const reason = frame.reason ?? frame.payload?.reason;
+        return typeof reason === 'string' ? reason : null;
+    } catch {
+        return null;
     }
 }
 
@@ -38,13 +71,13 @@ test('a deleted room is not recreated by a reconnect, and each viewer surface sa
     await expectReady(page, 0);
 
     const viewer = await browser.newContext();
-    const watched: Array<{ surface: string; viewerPage: Page; joins: unknown[] }> = [];
+    const watched: Array<{ surface: string; viewerPage: Page; watch: SocketWatch }> = [];
     for (const surface of ['player', 'embed', 'control']) {
         const viewerPage = await viewer.newPage();
-        const joins = await watchJoins(viewerPage);
+        const watch = await watchSocket(viewerPage);
         await viewerPage.goto(`/room/${roomId}/${surface}`);
-        await expect.poll(() => joins.length, { timeout: TIMEOUTS.ui }).toBe(1);
-        watched.push({ surface, viewerPage, joins });
+        await expect.poll(() => watch.joins.length, { timeout: TIMEOUTS.ui }).toBe(1);
+        watched.push({ surface, viewerPage, watch });
     }
 
     const dialog = await openDeleteRoomDialog(page);
@@ -62,8 +95,50 @@ test('a deleted room is not recreated by a reconnect, and each viewer surface sa
     // The reconnect backoff starts at about 500 ms: wait past it, then check
     // that no page sent room:join again.
     await page.waitForTimeout(2_000);
-    for (const { surface, joins } of watched) {
-        expect(joins.length, `${surface} page sent no join after the deletion`).toBe(1);
+    for (const { surface, watch } of watched) {
+        expect(watch.joins.length, `${surface} page sent no join after the deletion`).toBe(1);
+    }
+
+    await viewer.close();
+});
+
+test('a deleted room stays deleted when its URL is reopened', async ({ page, browser }) => {
+    const roomId = await createRandomRoom(page);
+
+    const dialog = await openDeleteRoomDialog(page);
+    await dialog.getByRole('textbox', { name: 'confirm slug' }).fill(roomId);
+    await dialog.getByRole('button', { name: 'Delete room' }).click();
+    await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
+
+    const viewer = await browser.newContext();
+
+    // The room page: the join is refused, the deleted state is shown, and the
+    // viewer lands on the landing page. The room is not recreated.
+    const roomPage = await viewer.newPage();
+    const roomWatch = await watchSocket(roomPage);
+    await roomPage.goto(`/room/${roomId}`);
+    await expect(roomPage.getByText('This room was deleted.', { exact: true })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    await expect(roomPage).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
+    await expect(roomPage.getByRole('region', { name: 'player', exact: true })).toHaveCount(0);
+    expect(roomWatch.rejections, 'the room page was refused as room_not_found').toEqual([
+        'room_not_found',
+    ]);
+
+    // The player, embed and control pages opened on the same URL say so too.
+    for (const surface of ['player', 'embed', 'control']) {
+        const viewerPage = await viewer.newPage();
+        const watch = await watchSocket(viewerPage);
+        await viewerPage.goto(`/room/${roomId}/${surface}`);
+        await expect(
+            viewerPage.getByText('This room was deleted.', { exact: true }),
+            `${surface} page shows the deletion`,
+        ).toBeVisible({ timeout: TIMEOUTS.ui });
+        await expect
+            .poll(() => watch.rejections, { timeout: TIMEOUTS.ui })
+            .toEqual(['room_not_found']);
+        expect(watch.joins.length, `${surface} page joined once`).toBe(1);
     }
 
     await viewer.close();

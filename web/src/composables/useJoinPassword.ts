@@ -26,29 +26,6 @@ export function useJoinPassword(
             logRoomJoin(reason, undefined, getRoomId?.());
             return;
         }
-        // Creation rejects: anonymous creation is disabled
-        // (create_forbidden), custom slugs need a login, and the custom slug
-        // rules report taken/invalid.
-        if (reason === 'create_forbidden') {
-            setError('Room creation is disabled for guests right now. Log in first.');
-            logRoomJoin('rejected', reason, getRoomId?.());
-            return;
-        }
-        if (reason === 'custom_slug_requires_login') {
-            setError('Custom slugs need a login. Use the random room button or log in.');
-            logRoomJoin('rejected', reason, getRoomId?.());
-            return;
-        }
-        if (reason === 'slug_taken') {
-            setError('That slug is already taken.');
-            logRoomJoin('rejected', reason, getRoomId?.());
-            return;
-        }
-        if (reason === 'slug_invalid') {
-            setError('That slug is not valid. Use 1–128 chars: a–z, 0–9, - or _.');
-            logRoomJoin('rejected', reason, getRoomId?.());
-            return;
-        }
         onOtherError(message);
         logRoomJoin('rejected', reason === '' ? 'room-error' : reason, getRoomId?.());
     }

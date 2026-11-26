@@ -4,7 +4,7 @@ import { createRandomRoom, openRoomSettings, roomIdFromUrl } from './support/hel
 test('random room button lands on a room owned by the anonymous creator', async ({ page }) => {
     const roomId = await createRandomRoom(page);
 
-    expect(roomId).not.toBe('new');
+    expect(roomId).toMatch(/^[a-z0-9_-]+$/);
     // Owner controls: the playlist add form, the Room settings icon, and Delete room
     // in the settings dialog's Danger zone.
     await expect(page.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible();

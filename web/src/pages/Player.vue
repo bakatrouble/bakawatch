@@ -153,6 +153,12 @@
             logRoomJoin(reason, undefined, roomId.value);
             return;
         }
+        // Not live: the same deleted state as room:deleted. No retry.
+        if (reason === 'room_not_found') {
+            onRoomDeleted();
+            logRoomJoin('rejected', reason, roomId.value);
+            return;
+        }
         logRoomJoin('rejected', reason === '' ? 'room-error' : reason, roomId.value);
         onRoomError(message);
     }

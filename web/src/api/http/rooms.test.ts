@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../types';
-import { updateParticipantRole } from './rooms';
+import { createRoom, updateParticipantRole } from './rooms';
 
 const { sdkMock } = vi.hoisted(() => ({ sdkMock: vi.fn() }));
 
 vi.mock('../generated', () => ({
+    createRoomHandler: sdkMock,
     deleteRoomHandler: vi.fn(),
     patchRoomSettings: vi.fn(),
     updateParticipantRole: sdkMock,
@@ -78,5 +79,37 @@ describe('updateParticipantRole', () => {
         await expect(codeOf(updateParticipantRole('room-1', 'nobody', 'guest'))).resolves.toBe(
             'not-found',
         );
+    });
+});
+
+describe('createRoom', () => {
+    it('posts no roomId for a random slug and resolves the claimed id', async () => {
+        ok({ roomId: 'brave-otter' });
+        await expect(createRoom(null, null)).resolves.toBe('brave-otter');
+        expect(sdkMock).toHaveBeenCalledWith({ body: {} });
+    });
+
+    it('posts the custom slug and the anonymous pair', async () => {
+        ok({ roomId: 'my-room' });
+        const pair = { userId: 'anon-1', userSecret: 's3cret' };
+        await expect(createRoom('my-room', pair)).resolves.toBe('my-room');
+        expect(sdkMock).toHaveBeenCalledWith({
+            body: { roomId: 'my-room', identity: { userId: 'anon-1', userSecret: 's3cret' } },
+        });
+    });
+
+    it('maps each refusal to a stable ApiError code', async () => {
+        const cases: Array<[number, string, string]> = [
+            [409, 'bakawatch:problem:slug_taken', 'slug-taken'],
+            [400, 'bakawatch:problem:slug_invalid', 'slug-invalid'],
+            [403, 'bakawatch:problem:create_forbidden', 'not-allowed'],
+            [403, 'bakawatch:problem:custom_slug_requires_login', 'custom-slug-requires-login'],
+            [401, 'bakawatch:problem:unauthenticated', 'not-logged-in'],
+            [500, 'bakawatch:problem:internal_error', 'create-failed'],
+        ];
+        for (const [status, type, code] of cases) {
+            fail(status, type);
+            expect(await codeOf(createRoom('x', null)), type).toBe(code);
+        }
     });
 });

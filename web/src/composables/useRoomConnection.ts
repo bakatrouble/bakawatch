@@ -55,7 +55,6 @@ export function useRoomConnection(options: RoomConnectionOptions) {
 
     const room = ref<RoomDetail | null>(null);
     const connected = ref(false);
-    const creationPending = ref(false);
     const role = ref<RoomRole | null>(null);
     const selfUid = ref<string | null>(null);
     const snapshotSeen = ref(false);
@@ -83,13 +82,10 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         }
         bindings.join.onSnapshotSeen();
         snapshotSeen.value = true;
-        const createdId = bindings.feed.onSnapshot(message);
-        if (creationPending.value && createdId !== null) {
-            creationPending.value = false;
-            adoptRoomId(createdId);
-        } else if (createdId !== null && createdId !== roomId.value && room.value !== null) {
+        const snapshotId = bindings.feed.onSnapshot(message);
+        if (snapshotId !== null && snapshotId !== roomId.value && room.value !== null) {
             // The room moved (slug upgrade): adopt the new slug.
-            adoptRoomId(createdId);
+            adoptRoomId(snapshotId);
         }
     }
 
@@ -141,6 +137,17 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         await router.push('/');
     }
 
+    // A join naming a room that is not live: the room was deleted or never
+    // claimed. Show the deleted state and leave; the socket never retries.
+    function onJoinRejected(message: WireMessage): void {
+        const reason = unwrapPayload(message).reason ?? message.reason;
+        if (reason === 'room_not_found') {
+            void handleRoomDeleted();
+            return;
+        }
+        bindings?.join.onJoinRejected(message);
+    }
+
     // A moderator or the owner removed this viewer: say so on the landing
     // page and leave the room. The socket closes with the page.
     async function handleRoomKicked(): Promise<void> {
@@ -148,22 +155,21 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         await router.push('/');
     }
 
-    // Loads the session, sets the room shell, and connects as the viewer. A
-    // failed session load leaves the page on its retry state.
+    // Loads the session, sets the room shell, and joins the room as the
+    // viewer. The room already exists (created over REST). A failed session
+    // load leaves the page on its retry state.
     async function connectRoom(): Promise<void> {
         const me = await loadSession();
         if (me === null) {
             return;
         }
-        const id = roomId.value === 'new' && route.query.create === 'random' ? '' : roomId.value;
+        const id = roomId.value;
         room.value = { id, slug: id, isOwner: false, itemCount: 0, items: [] };
-        creationPending.value = roomId.value === 'new' && route.query.create === 'random';
-        const target = creationPending.value ? '' : roomId.value;
         if (me.userId === null) {
             const identity = ensureAnonymousIdentity();
             selfUid.value = identity.uid;
             socket.connect({
-                roomId: target,
+                roomId: id,
                 userId: identity.uid,
                 userSecret: identity.secret,
                 sessionKind: 'room',
@@ -171,7 +177,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         } else {
             selfUid.value = me.userId;
             socket.connect({
-                roomId: target,
+                roomId: id,
                 username:
                     (me.displayName ?? '').trim() !== ''
                         ? me.displayName
@@ -201,7 +207,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
             socket.on('room:deleted', () => void handleRoomDeleted());
             socket.on('room:renamed', onSocketRenamed);
             socket.on('room:kicked', () => void handleRoomKicked());
-            socket.on('room:join:rejected', bindings.join.onJoinRejected);
+            socket.on('room:join:rejected', onJoinRejected);
             void connectRoom();
         });
 

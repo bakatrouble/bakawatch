@@ -23,12 +23,13 @@ export interface WireMessage {
 export type SocketStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
 export interface RoomJoinInput {
-    // Absent or blank: the server generates a random slug.
-    roomId?: string | null;
+    // The room to join. A join never creates: a room that is not live is
+    // refused with room_not_found (rooms come from POST /api/rooms).
+    roomId: string;
     userId?: string | null;
     userSecret?: string | null;
     username?: string | null;
-    // Join password: create-seed or explicit retry only; in memory only.
+    // Join password: explicit retry only; in memory only.
     joinPassword?: string | null;
     sessionKind?: 'room' | 'player' | 'control' | 'embed';
 }
@@ -112,7 +113,7 @@ export class RoomSocket {
     private closed = false;
     private joinRejected = false;
     // Set by a room:deleted frame. The room is gone, so no reconnect may send
-    // room:join again: a join naming a missing room creates it.
+    // room:join again (the rejoin would be refused as room_not_found anyway).
     private roomGone = false;
 
     connect(join: RoomJoinInput): void {
@@ -292,17 +293,12 @@ export class RoomSocket {
         if (!client?.isOpen) {
             return;
         }
-        const target = typeof join.roomId === 'string' ? join.roomId.trim() : '';
         const envelope: Record<string, unknown> = {
             type: 'room:join',
             requestId: newRequestId(),
+            roomId: join.roomId.trim(),
             sessionKind: join.sessionKind ?? 'room',
         };
-        // A missing roomId asks the server for a random slug; a blank one
-        // is the same after the server trims, so omit both.
-        if (target !== '') {
-            envelope.roomId = target;
-        }
         // Anonymous callers prove ownership with the stored pair.
         if (join.userId && join.userSecret) {
             envelope.userId = join.userId;
@@ -325,7 +321,7 @@ export class RoomSocket {
     private dispatch(message: ServerMessage | WireMessage): void {
         if (message.type === 'room:deleted') {
             // The server closes member sockets after this frame; the close
-            // must not start a reconnect that recreates the room.
+            // must not start a reconnect (the room is gone).
             this.roomGone = true;
         }
         if (message.type === 'room:snapshot' || message.type === 'session:capabilities') {

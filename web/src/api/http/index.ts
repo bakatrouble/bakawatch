@@ -41,5 +41,5 @@ export {
 export type { ProblemError } from './problem';
 export { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 export type { MyRoomRow } from './rooms';
-export { deleteRoom, listMyRooms } from './rooms';
+export { createRoom, deleteRoom, listMyRooms } from './rooms';
 export { API_BASE, networkError } from './shared';

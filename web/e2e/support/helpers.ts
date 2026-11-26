@@ -72,12 +72,12 @@ export async function preferMobileLayout(
 export async function enterRandomRoom(page: Page): Promise<string> {
     await page.goto('/');
     await page.getByLabel('random room').click();
-    // The page opens as /room/new and moves to the real slug once the snapshot lands.
+    // The landing page creates the room over REST, then opens /room/<slug>.
     await expect
-        .poll(() => /\/room\/([^/?#]+)/.exec(page.url())?.[1] ?? 'new', {
+        .poll(() => /\/room\/([^/?#]+)/.exec(page.url())?.[1] ?? '', {
             timeout: TIMEOUTS.ui,
         })
-        .not.toBe('new');
+        .not.toBe('');
     await expect(page.locator('.room-layout')).toBeVisible({ timeout: TIMEOUTS.ui });
     return roomIdFromUrl(page);
 }

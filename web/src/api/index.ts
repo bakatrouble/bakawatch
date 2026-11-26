@@ -4,6 +4,7 @@
 import {
     changePassword,
     checkMedia,
+    createRoom,
     deleteAccount,
     deleteRoom,
     getMe,
@@ -33,9 +34,9 @@ export const api = {
     me: { getMe },
     // POST /api/media/check is real (through ./http/media).
     playlist: { checkMedia },
-    // DELETE /api/rooms/{id} is real (T25). Creation has no HTTP route:
-    // room:join with no roomId creates with a server-generated slug.
-    rooms: { deleteRoom, listMyRooms },
+    // POST /api/rooms creates (custom or random slug); the room is then joined
+    // over the socket. DELETE /api/rooms/{id} is real (T25).
+    rooms: { createRoom, deleteRoom, listMyRooms },
 };
 
 export type {

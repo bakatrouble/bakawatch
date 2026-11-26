@@ -7,8 +7,11 @@
     import * as v from 'valibot';
     import { onMounted, ref } from 'vue';
     import { useRouter } from 'vue-router';
+    import { ApiError, api } from '../api';
+    import type { AnonymousRoomPair } from '../api/http/rooms';
     import MediaTester from '../components/playlist/MediaTester.vue';
     import { useSession } from '../composables/useSession';
+    import { ensureAnonymousIdentity } from '../realtime/ws';
 
     const router = useRouter();
     const { session, fetchMe } = useSession();
@@ -46,40 +49,82 @@
         return match?.[1] ?? trimmed;
     }
 
-    // Random room: the slug comes from the server. Navigate to the create
-    // flow with no roomId; the room page sends room:join without one and
-    // follows the snapshot to the generated slug. Anonymous callers need
-    // AUTH__ALLOW_ANONYMOUS=true, otherwise the server rejects the join with
-    // create_forbidden. A client-picked random id would count as a custom
-    // slug and be rejected for anonymous callers.
+    // Logged-in callers send no pair; anonymous callers send the browser-kept
+    // pair the room socket joins with (the server ignores it under a session).
+    function anonymousPair(): AnonymousRoomPair | null {
+        if (session.value.status === 'logged-in') {
+            return null;
+        }
+        const identity = ensureAnonymousIdentity();
+        return { userId: identity.uid, userSecret: identity.secret };
+    }
+
+    function messageOf(caught: unknown): string {
+        return caught instanceof Error ? caught.message : 'Room creation failed.';
+    }
+
+    // Creates the room over REST, then opens it: the room page joins the id.
+    async function createAndOpen(roomId: string | null): Promise<void> {
+        error.value = '';
+        try {
+            const id = await api.rooms.createRoom(roomId, anonymousPair());
+            await router.push({ name: 'room', params: { id } });
+        } catch (caught) {
+            error.value = messageOf(caught);
+        }
+    }
+
+    // A named room for a logged-in caller: claim the name, or open the room
+    // that already holds it (slug_taken), the way a typed name always opened.
+    async function claimOrOpen(name: string): Promise<void> {
+        error.value = '';
+        try {
+            const id = await api.rooms.createRoom(name, null);
+            await router.push({ name: 'room', params: { id } });
+        } catch (caught) {
+            if (caught instanceof ApiError && caught.code === 'slug-taken') {
+                await router.push({ name: 'room', params: { id: name } });
+                return;
+            }
+            error.value = messageOf(caught);
+        }
+    }
+
+    // Random room: the server picks the slug.
     async function onRandomRoom(): Promise<void> {
         error.value = '';
         if (!session.value.canCreateRooms) {
             error.value = 'Room creation is disabled for guests right now. Log in first.';
             return;
         }
-        await router.push({ name: 'room', params: { id: 'new' }, query: { create: 'random' } });
+        await createAndOpen(null);
     }
 
-    // Custom slug (logged-in only): the room page joins this id and the
-    // server creates it when missing. slug_taken and slug_invalid surface
-    // there as room:join:rejected.
+    // Custom slug (logged-in only): claimed over REST, or the existing room.
     async function onCustomSlug(): Promise<void> {
         const parsed = v.safeParse(slugSchema, customSlug.value.trim().toLowerCase());
         if (!parsed.success) {
             error.value = parsed.issues.map((i) => i.message).join(' ');
             return;
         }
-        error.value = '';
-        await router.push({ name: 'room', params: { id: parsed.output } });
+        await claimOrOpen(parsed.output);
     }
 
+    // A pasted link opens its room. A typed name is a create-or-open for a
+    // logged-in caller: a new name is claimed, a taken one opens the room.
+    // Anonymous callers only open.
     async function onPasteLink(): Promise<void> {
-        const id = extractRoomId(pasteLink.value);
+        const input = pasteLink.value.trim();
+        const id = extractRoomId(input);
         if (id === '') {
             error.value = 'Paste a room link or id first.';
             return;
         }
+        if (session.value.canChooseSlug && id === input) {
+            await claimOrOpen(id.toLowerCase());
+            return;
+        }
+        error.value = '';
         await router.push({ name: 'room', params: { id } });
     }
 

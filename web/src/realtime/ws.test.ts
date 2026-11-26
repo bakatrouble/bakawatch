@@ -121,6 +121,21 @@ describe('RoomSocket reconnect', () => {
         expect(mock.created).toHaveLength(1);
     });
 
+    it('does not reconnect after a join is refused as room_not_found', async () => {
+        socket = new RoomSocket();
+        socket.connect({ roomId: 'room-a', sessionKind: 'room' });
+        await flush();
+        const first = mock.created[0];
+        first?.emit('room:join:rejected', {
+            type: 'room:join:rejected',
+            payload: { reason: 'room_not_found', roomId: 'room-a' },
+        });
+        first?.drop();
+        await vi.advanceTimersByTimeAsync(60_000);
+
+        expect(mock.created).toHaveLength(1);
+    });
+
     it('a connect() after room:deleted starts a fresh session', async () => {
         socket = new RoomSocket();
         socket.connect({ roomId: 'room-a', sessionKind: 'room' });

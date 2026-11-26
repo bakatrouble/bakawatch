@@ -56,11 +56,14 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
         timeout: TIMEOUTS.ui,
     });
 
-    // The slug no longer resolves to the old room.
+    // The slug no longer resolves: reopening it shows the deleted state. The
+    // join is refused as room_not_found and the room is not recreated.
     await page.goto(`/room/${roomId}`);
-    await expect(page.getByLabel('playlist')).toContainText('No items yet.', {
+    await expect(page.getByText('This room was deleted.', { exact: true })).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
+    await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
+    await expect(page.getByRole('region', { name: 'player', exact: true })).toHaveCount(0);
 
     await viewer.close();
 });

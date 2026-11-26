@@ -5,6 +5,7 @@
 import { readAnonymousIdentity } from '../../realtime/ws';
 import { logApiFailure } from '../../telemetry/events';
 import type {
+    CreateRoomRequest,
     DeleteRequest,
     ParticipantKickRequest,
     ParticipantRoleRequest,
@@ -12,6 +13,7 @@ import type {
     RoomSnapshotPayload,
 } from '../generated';
 import {
+    createRoomHandler as createRoomHandlerSdk,
     deleteRoomHandler as deleteRoomHandlerSdk,
     kickParticipant as kickParticipantSdk,
     patchRoomSettings as patchRoomSettingsSdk,
@@ -132,6 +134,63 @@ function isMyRoomCurrentItem(item: unknown): item is MyRoomCurrentItem {
     }
     const thumbnailUrl = record.thumbnailUrl;
     return thumbnailUrl === undefined || thumbnailUrl === null || typeof thumbnailUrl === 'string';
+}
+
+// POST /api/rooms: create a room and answer with its id. `roomId` asks for a
+// custom slug (logged-in callers only); null takes a random slug. Logged-in
+// callers authenticate with the session cookie; anonymous callers pass their
+// browser-kept pair as `identity`. Failures throw ApiError with a stable code.
+export async function createRoom(
+    roomId: string | null,
+    anonymous: AnonymousRoomPair | null,
+): Promise<string> {
+    const startedAt = Date.now();
+    const body: CreateRoomRequest = {};
+    if (roomId !== null) {
+        body.roomId = roomId;
+    }
+    if (anonymous) {
+        body.identity = { userId: anonymous.userId, userSecret: anonymous.userSecret };
+    }
+    const result = await createRoomHandlerSdk({ body });
+    if (result.error === undefined && result.data !== undefined) {
+        return result.data.roomId;
+    }
+    if (result.response === undefined) {
+        logApiFailure('POST', '/api/rooms', 0, Date.now() - startedAt);
+        throw networkError();
+    }
+    const status = result.response.status;
+    logApiFailure('POST', '/api/rooms', status, Date.now() - startedAt);
+    const problem = problemFrom(result.response, result.error);
+    if (problem.type === PROBLEM_TYPE.slugTaken) {
+        throw new ApiError('slug-taken', 'That slug is already taken.');
+    }
+    if (problem.type === PROBLEM_TYPE.slugInvalid) {
+        throw new ApiError(
+            'slug-invalid',
+            'That slug is not valid. Use 1–128 chars: a–z, 0–9, - or _.',
+        );
+    }
+    if (problem.type === PROBLEM_TYPE.createForbidden) {
+        throw new ApiError(
+            'not-allowed',
+            'Room creation is disabled for guests right now. Log in first.',
+        );
+    }
+    if (problem.type === PROBLEM_TYPE.customSlugRequiresLogin) {
+        throw new ApiError(
+            'custom-slug-requires-login',
+            'Custom slugs need a login. Use the random room button or log in.',
+        );
+    }
+    if (status === 401) {
+        throw new ApiError('not-logged-in', 'Log in to create a room.');
+    }
+    throw new ApiError(
+        'create-failed',
+        problemText(problem, `Room creation failed (HTTP ${status}).`),
+    );
 }
 
 // DELETE /api/rooms/{id}: body `{confirm: "<slug>"}` matches the room slug
