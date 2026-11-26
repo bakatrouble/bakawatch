@@ -132,3 +132,53 @@ async fn check_rename_upgrade(repo: &SqlStore, uid: &str) -> Result<(), String> 
     }
     Ok(())
 }
+
+/// Concurrent section: many tasks claim a room and rename it at once on one
+/// store. Every claim and every rename must complete; a busy refusal from
+/// SQLite is a failure here.
+pub async fn check_concurrent_renames(
+    repo: &SqlStore,
+    tag: &str,
+    rooms: usize,
+) -> Result<(), String> {
+    let mut tasks = Vec::with_capacity(rooms);
+    for i in 0..rooms {
+        let repo = repo.clone();
+        let tag = tag.to_owned();
+        tasks.push(tokio::spawn(async move {
+            let src = format!("{tag}-src-{i}");
+            let dst = format!("{tag}-dst-{i}");
+            let claimed = claim_room(
+                &repo,
+                RoomRegistration {
+                    slug: &src,
+                    owner_id: "conc-owner",
+                    owner_kind: OwnerKind::User,
+                    permanent: false,
+                    display_name: None,
+                    now_ms: 1_700_000_000_100,
+                },
+            )
+            .await
+            .map_err(|e| fail("concurrent_claim", format!("{e:?}")))?;
+            if claimed.is_none() {
+                return Err(fail("concurrent_claim", format!("{src} was not claimed")));
+            }
+            match repo
+                .rename_room(&src, &dst, 1_700_000_000_101)
+                .await
+                .map_err(|e| fail("concurrent_rename", format!("{e:?}")))?
+            {
+                crate::RenameOutcome::Renamed(_) => Ok(()),
+                other => Err(fail(
+                    "concurrent_rename",
+                    format!("{src}: expected Renamed, got {other:?}"),
+                )),
+            }
+        }));
+    }
+    for task in tasks {
+        task.await.map_err(|e| fail("concurrent_task", e))??;
+    }
+    Ok(())
+}

@@ -13,7 +13,7 @@
 //! Without `BAKAWATCH_TEST_POSTGRES_URL` the Postgres test prints SKIP and
 //! passes; nothing about Postgres is asserted in that case.
 
-use bakawatch_store::contract::run_storage_contract;
+use bakawatch_store::contract::{run_concurrent_renames, run_storage_contract};
 
 #[tokio::test]
 async fn storage_contract_holds_for_sql_backend() {
@@ -137,4 +137,22 @@ async fn storage_contract_holds_for_postgres_backend() {
     let outcome = run_storage_contract(&store).await;
     bakawatch_store::test_helpers::drop_postgres_scratch(&base_url, &scratch).await;
     outcome.expect("storage contract");
+}
+
+/// Concurrent renames and claims on one SQLite file: every operation
+/// completes. A read-then-write transaction that starts deferred fails at its
+/// write upgrade with `SQLITE_BUSY` under this load; the rename starts
+/// `BEGIN IMMEDIATE` instead.
+#[tokio::test]
+async fn concurrent_renames_and_claims_complete_on_sqlite() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let store =
+        bakawatch_store::test_helpers::connect_sqlite_test(&dir.path().join("concurrent.db"))
+            .await
+            .expect("sqlite connect plus migrations");
+    for round in 0..3 {
+        run_concurrent_renames(&store, &format!("conc{round}"))
+            .await
+            .unwrap_or_else(|e| panic!("round {round}: {e}"));
+    }
 }

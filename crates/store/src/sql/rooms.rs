@@ -7,24 +7,17 @@
 //! columns the owner listing and the sweep filter need; reads merge the
 //! live half from Valkey when the handle is present.
 
-use std::time::Duration;
-
 use sea_orm::entity::prelude::*;
 use sea_orm::sea_query::Expr;
-use sea_orm::{Condition, TransactionTrait};
+use sea_orm::{Condition, SqliteTransactionMode, TransactionOptions, TransactionTrait};
 
 use super::entities::room;
-use super::{SqlStore, SqlStoreError, is_busy, is_unique_violation};
+use super::{SqlStore, SqlStoreError, is_unique_violation};
 use crate::RenameOutcome;
 use crate::repos::room_record::{durable_list_owned, durable_load, durable_remove, merged};
 use crate::slugs::normalize_custom_slug;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::split::DurableRoom;
-
-/// Busy refusals a rename retries before it reports one (each after a backoff
-/// that grows by [`RENAME_BUSY_BACKOFF`]).
-const RENAME_BUSY_RETRIES: u32 = 8;
-const RENAME_BUSY_BACKOFF: Duration = Duration::from_millis(5);
 
 impl SqlStore {
     /// Merge a durable row with its live half (empty when absent).
@@ -68,30 +61,12 @@ impl SqlStore {
         durable_remove(&self.db, &slug).await
     }
 
-    /// Move a room to a new slug. The transaction reads before it writes: with
-    /// other pool connections writing the same file, SQLite refuses the
-    /// upgrade at once with `SQLITE_BUSY` (the busy timeout does not wait for
-    /// that case). SQLite's answer is to roll back and run the transaction
-    /// again, so a busy refusal is retried before it is reported.
+    /// Move a room to a new slug. The transaction reads before it writes, so it
+    /// starts as `BEGIN IMMEDIATE` (SQLite): the write lock is taken up front
+    /// and a competing writer waits in the busy handler. A deferred start would
+    /// fail at the upgrade with `SQLITE_BUSY` at once. Postgres ignores the mode
+    /// and runs a plain `BEGIN`.
     pub(crate) async fn rename_room(
-        &self,
-        old_slug: &str,
-        new_slug: &str,
-        now_ms: i64,
-    ) -> Result<RenameOutcome, SqlStoreError> {
-        let mut retries = 0;
-        loop {
-            match self.rename_room_once(old_slug, new_slug, now_ms).await {
-                Err(SqlStoreError::Db(err)) if is_busy(&err) && retries < RENAME_BUSY_RETRIES => {
-                    retries += 1;
-                    tokio::time::sleep(RENAME_BUSY_BACKOFF * retries).await;
-                }
-                outcome => return outcome,
-            }
-        }
-    }
-
-    async fn rename_room_once(
         &self,
         old_slug: &str,
         new_slug: &str,
@@ -108,7 +83,13 @@ impl SqlStore {
         let Ok(new_slug) = normalize_custom_slug(new_slug) else {
             return Ok(RenameOutcome::Taken);
         };
-        let txn = self.db.begin().await?;
+        let txn = self
+            .db
+            .begin_with_options(TransactionOptions {
+                sqlite_transaction_mode: Some(SqliteTransactionMode::Immediate),
+                ..TransactionOptions::default()
+            })
+            .await?;
         let old = room::Entity::find_by_id(&old_slug).one(&txn).await?;
         let Some(old) = old else {
             txn.rollback().await?;

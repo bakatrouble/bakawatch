@@ -146,12 +146,6 @@ pub(crate) fn is_unique_violation(err: &sea_orm::DbErr) -> bool {
     msg.contains("UNIQUE constraint failed") || msg.contains("duplicate key")
 }
 
-/// SQLite's busy refusal (`SQLITE_BUSY`, or its snapshot form): another
-/// connection holds the database.
-pub(crate) fn is_busy(err: &sea_orm::DbErr) -> bool {
-    err.to_string().contains("database is locked")
-}
-
 /// Open the SQL database picked by the URL scheme (`sqlite:` or
 /// `postgres://`) and run [`migration::Migrator`] to the
 /// head. The same entity and repository code serves both backends; the

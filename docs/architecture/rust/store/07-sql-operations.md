@@ -110,17 +110,33 @@ Loads `ephemeral_load(valkey, record.room_id)` when a Valkey handle exists
 Normalize; invalid → `Ok(())`; `durable_remove`. The Valkey key families are
 removed by the delete path in `crates/realtime`, not here.
 
+## Transactions: take the write lock up front
+
+Rule: a SQL transaction that reads before it writes starts with
+`begin_with_options(TransactionOptions { sqlite_transaction_mode: Some(Immediate), .. })`.
+On SQLite that emits `BEGIN IMMEDIATE`, which takes the write lock when the
+transaction starts, so a competing writer waits in the busy handler
+(`busy_timeout`). A deferred `BEGIN` takes only a read lock first; its upgrade
+to a write lock fails at once with `SQLITE_BUSY` ("database is locked") when
+another connection has written meanwhile, and the busy timeout does not apply
+to that case. Postgres ignores the SQLite mode and runs a plain `BEGIN`.
+
+Audit (`crates/store`, every `begin`/`transaction` call):
+
+- `rename_room`: reads, then writes. Immediate.
+- `claim_oidc` (accounts): inserts only. The first insert takes the write lock,
+  so deferred is safe.
+- `delete_account` (accounts): deletes only, the existence read runs before
+  the transaction. Deferred is safe.
+
+Any new transaction that reads before it writes follows the rule.
+
 ### `rename_room(old_slug, new_slug, now_ms) -> RenameOutcome`
 
-The transaction below reads before it writes. Another pool connection writing
-the same SQLite file makes the upgrade fail at once with `SQLITE_BUSY`
-("database is locked"), which the busy timeout does not wait out. A busy
-refusal rolls the transaction back and runs it again: up to 8 retries, with a
-backoff of 5 ms times the attempt number. Any other error, or a busy refusal
-after the last retry, is reported as `Err`.
+Runs in one `BEGIN IMMEDIATE` transaction (see the rule above).
 
 1. Normalize both slugs: invalid old → `NotFound`, invalid new → `Taken`.
-2. `BEGIN`; load the old row. Absent → rollback, `NotFound`.
+2. `BEGIN IMMEDIATE`; load the old row. Absent → rollback, `NotFound`.
 3. Same slug (after normalization) → parse the record, rollback, merge the live
    half, return `Renamed`. The row is not modified, so a rename to the same
    slug does not force `permanent`.

@@ -71,6 +71,13 @@ async fn check_password(repo: &SqlStore, uid: &str) -> Result<(), String> {
 /// link/unlink with owner lists, room register/find/owner-lists/remove,
 /// sweep lookup, and audit append+page. Repository-agnostic: only the
 /// repo methods are used, never backend types.
+/// Concurrent claims and renames on one store (see
+/// [`contract_rename::check_concurrent_renames`]). Also part of
+/// [`run_storage_contract`]; exposed so a test can run it alone.
+pub async fn run_concurrent_renames(repo: &SqlStore, tag: &str) -> Result<(), String> {
+    super::contract_rename::check_concurrent_renames(repo, tag, 16).await
+}
+
 pub async fn run_storage_contract(repo: &SqlStore) -> Result<(), String> {
     let uid = check_accounts(repo).await?;
     check_disable(repo, &uid).await?;
@@ -83,5 +90,6 @@ pub async fn run_storage_contract(repo: &SqlStore) -> Result<(), String> {
     super::contract_rename::check_room_rename(repo, &uid, &other).await?;
     check_remove(repo, &uid).await?;
     check_audit(repo).await?;
+    run_concurrent_renames(repo, "conc").await?;
     Ok(())
 }
