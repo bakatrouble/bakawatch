@@ -22,9 +22,9 @@ pub fn item_error(
     message: &str,
     ctx: &PlaylistCtx<'_>,
 ) -> Result<(), PlaylistCmdError> {
-    find(state, item_id)?
-        .extra
-        .insert("error".to_owned(), json!(message));
+    let item = find(state, item_id)?;
+    "error".clone_into(&mut item.ingest_status);
+    item.extra.insert("ingestError".to_owned(), json!(message));
     touch(
         state,
         ctx,

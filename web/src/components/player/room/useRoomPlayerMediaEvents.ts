@@ -19,6 +19,8 @@ export interface RoomPlayerMediaEventsOptions {
     autoplayBlocked: Ref<boolean>;
     // The current item's id when a next item exists, else null.
     advanceOnEnded: () => string | null;
+    // The current item's id, for the item write-backs (SYNC-300).
+    itemId: () => string | null;
 }
 
 export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) {
@@ -134,6 +136,22 @@ export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) 
         // loaded source (a switched audio rendition) gets its position and play
         // state once it can play, not while it is still loading.
         emit('ready');
+        reportDuration();
+    }
+
+    // Item write-backs (SYNC-300): the element's duration once it is known and
+    // finite (live streams report Infinity and are skipped).
+    function reportDuration(): void {
+        const itemId = options.itemId();
+        const duration = sync.mediaElement()?.duration;
+        if (
+            itemId !== null &&
+            typeof duration === 'number' &&
+            Number.isFinite(duration) &&
+            duration > 0
+        ) {
+            emit('item-duration', itemId, duration);
+        }
     }
 
     function onLoadstart(): void {
@@ -155,10 +173,15 @@ export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) 
         dismissPlayerError(media);
     }
 
+    // Reached only after the source's own retry gave up (see useVideoSource).
     function onMediaError(): void {
         sync.setBuffering(false);
         sync.setMediaError(sync.describeError());
         sync.logTransition('error', sync.readTimeSec(), sync.mediaElement()?.error?.code ?? 0);
+        const itemId = options.itemId();
+        if (itemId !== null) {
+            emit('item-error', itemId, sync.describeError());
+        }
         emit('presence-change');
     }
 

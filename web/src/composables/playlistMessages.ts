@@ -46,6 +46,8 @@ export interface PlaylistSnapshotItem {
     name: string;
     ingestStatus: string;
     ingestError: string | null;
+    // Known length in seconds; absent or null until the server or a player knows it.
+    durationSeconds?: number | null;
     isLive: boolean;
     sourceUrl: string;
     playableUrl: string;
@@ -159,6 +161,7 @@ export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
         name,
         ingestStatus: asString(record.ingestStatus) ?? '',
         ingestError: asString(record.ingestError),
+        durationSeconds: asFiniteNumber(record.durationSeconds),
         isLive: record.isLive === true,
         sourceUrl: asString(record.sourceUrl) ?? '',
         playableUrl: asString(record.playableUrl) ?? '',

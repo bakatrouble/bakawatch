@@ -193,6 +193,19 @@ export function mediaState(page: Page) {
     });
 }
 
+/**
+ * Record every websocket frame the page sends (`>`) and receives (`<`) from
+ * now on. Call it before the page opens the room socket.
+ */
+export function recordSocketFrames(page: Page): string[] {
+    const frames: string[] = [];
+    page.on('websocket', (socket) => {
+        socket.on('framesent', (event) => frames.push(`>${String(event.payload)}`));
+        socket.on('framereceived', (event) => frames.push(`<${String(event.payload)}`));
+    });
+    return frames;
+}
+
 /** Flip one fixture path between 200 and 404. */
 export async function setFixtureStatus(path: string, status: 200 | 404): Promise<void> {
     const response = await fetch(`${FIXTURE_URL}/__control/status`, {

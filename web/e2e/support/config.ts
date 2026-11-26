@@ -29,6 +29,8 @@ export const MEDIA = {
     shortGeneric: `${FIXTURE_URL}/no-cors/generic`,
     /** Extensionless alias the retry test starts as a 404 (its own path). */
     retryGeneric: `${FIXTURE_URL}/no-cors/generic-retry`,
+    /** Resolves as a direct file, but the bytes do not decode: the player fails on it. */
+    broken: `${FIXTURE_URL}/no-cors/broken.webm`,
     /** `.ts` is rejected by the resolver before any fetch. */
     unsupported: `${FIXTURE_URL}/cors/unsupported.ts`,
     /** Not media at all, for the "Will it play?" tester. */

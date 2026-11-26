@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import {
+    createOncePerItem,
+    durationToReport,
+    errorToReport,
+    hasKnownDuration,
+    type ReportableItem,
+    titleToReport,
+} from './item-reports';
+
+function item(overrides: Partial<ReportableItem> = {}): ReportableItem {
+    return { id: 'item-1', name: 'Clip', ingestStatus: 'ready', ...overrides };
+}
+
+describe('errorToReport', () => {
+    it('reports the player error for the current ready item', () => {
+        expect(errorToReport(item(), 'item-1', ' source not supported ')).toBe(
+            'source not supported',
+        );
+    });
+
+    it('falls back to a fixed text for a blank message', () => {
+        expect(errorToReport(item(), 'item-1', '   ')).toBe('playback error');
+    });
+
+    it('does not report an item that is not the current one', () => {
+        expect(errorToReport(item(), 'item-2', 'boom')).toBeNull();
+        expect(errorToReport(null, 'item-1', 'boom')).toBeNull();
+        expect(errorToReport(item(), '', 'boom')).toBeNull();
+    });
+
+    it('does not report again while the room already shows the item failed', () => {
+        expect(errorToReport(item({ ingestStatus: 'error' }), 'item-1', 'boom')).toBeNull();
+    });
+
+    it('reports a later failure once a retry reset the item to resolving or ready', () => {
+        expect(errorToReport(item({ ingestStatus: 'resolving' }), 'item-1', 'boom')).toBe('boom');
+        expect(errorToReport(item({ ingestStatus: 'ready' }), 'item-1', 'boom')).toBe('boom');
+    });
+});
+
+describe('durationToReport', () => {
+    it('reports a positive duration for a current item with none', () => {
+        expect(durationToReport(item(), 'item-1', 3.2)).toBe(3.2);
+        expect(durationToReport(item({ durationSeconds: null }), 'item-1', 3.2)).toBe(3.2);
+        expect(durationToReport(item({ durationSeconds: 0 }), 'item-1', 3.2)).toBe(3.2);
+    });
+
+    it('never overwrites a known duration', () => {
+        expect(durationToReport(item({ durationSeconds: 90 }), 'item-1', 3.2)).toBeNull();
+    });
+
+    it('skips live broadcasts, which have no fixed length', () => {
+        expect(durationToReport(item({ isLive: true }), 'item-1', 3.2)).toBeNull();
+    });
+
+    it('rejects non-positive and non-finite player values', () => {
+        expect(durationToReport(item(), 'item-1', 0)).toBeNull();
+        expect(durationToReport(item(), 'item-1', -1)).toBeNull();
+        expect(durationToReport(item(), 'item-1', Number.NaN)).toBeNull();
+        expect(durationToReport(item(), 'item-1', Number.POSITIVE_INFINITY)).toBeNull();
+    });
+
+    it('only reports for the current item', () => {
+        expect(durationToReport(item(), 'item-2', 3.2)).toBeNull();
+        expect(durationToReport(null, 'item-1', 3.2)).toBeNull();
+    });
+});
+
+describe('titleToReport', () => {
+    it('reports a new title for the current item, trimmed', () => {
+        expect(titleToReport(item(), 'item-1', '  Real Title ')).toBe('Real Title');
+    });
+
+    it('skips a blank title and a title the item already has', () => {
+        expect(titleToReport(item(), 'item-1', '   ')).toBeNull();
+        expect(titleToReport(item(), 'item-1', 'Clip')).toBeNull();
+    });
+
+    it('only reports for the current item', () => {
+        expect(titleToReport(item(), 'item-2', 'Real Title')).toBeNull();
+    });
+});
+
+describe('hasKnownDuration', () => {
+    it('is true only for a finite positive duration', () => {
+        expect(hasKnownDuration(item({ durationSeconds: 5 }))).toBe(true);
+        expect(hasKnownDuration(item({ durationSeconds: 0 }))).toBe(false);
+        expect(hasKnownDuration(item({ durationSeconds: null }))).toBe(false);
+        expect(hasKnownDuration(item())).toBe(false);
+    });
+});
+
+describe('createOncePerItem', () => {
+    it('lets each kind through once for an item', () => {
+        const gate = createOncePerItem();
+        expect(gate.take('duration', 'item-1')).toBe(true);
+        expect(gate.take('duration', 'item-1')).toBe(false);
+        expect(gate.take('title', 'item-1')).toBe(true);
+        expect(gate.take('title', 'item-1')).toBe(false);
+    });
+
+    it('starts over when the current item changes', () => {
+        const gate = createOncePerItem();
+        expect(gate.take('duration', 'item-1')).toBe(true);
+        expect(gate.take('duration', 'item-2')).toBe(true);
+        expect(gate.take('duration', 'item-1')).toBe(true);
+    });
+});

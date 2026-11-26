@@ -121,9 +121,9 @@ flowchart LR
 | `sponsorblock:undo` | same | `canSend()` |
 | `playlist:select` | none (removed on purpose) | — |
 | `playlist:advance` | `usePlaylist.advanceItem` (skip), `useRoomPlayback.sendAdvanceEnded` (ended) | skip: caller gated by panel; ended: connected + snapshot |
-| `playlist:item:error` | none | — |
-| `playlist:item:duration` | none | — |
-| `playlist:item:title` | none | — |
+| `playlist:item:error` | `useRoomPlayback.sendItemError` (owner or moderator; player failure after its retry) | `canMutate` |
+| `playlist:item:duration` | `useRoomPlayback.sendItemDuration` (current item without a known duration, once per item) | `canMutate` |
+| `playlist:item:title` | `useRoomPlayback.sendItemTitle` (YouTube IFrame title, once per item) | `canMutate` |
 | `playlist:preview` | `usePlaylist.requestPreview` | connected (send returns false otherwise) |
 | `participant:update` | `usePresenceReporter` | joined + `canSend()` |
 | `seek:preview` | `useRoomPlayback.sendSeekPreview` ← Room page `@seek-preview` | `canSend()` + connected + snapshot |

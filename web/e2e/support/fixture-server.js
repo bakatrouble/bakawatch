@@ -182,6 +182,12 @@ const server = createServer(async (req, res) => {
         serveClip(req, res, pathname, true);
         return;
     }
+    // Bytes the browser cannot decode: the URL resolves as a direct file, then
+    // the player fails on it (SYNC-300).
+    if (pathname === '/no-cors/broken.webm') {
+        res.writeHead(200, { 'content-type': 'video/webm' }).end('not a media stream');
+        return;
+    }
     if (pathname.startsWith('/no-cors/') && clipNameFor(pathname) !== null) {
         serveClip(req, res, pathname, false);
         return;

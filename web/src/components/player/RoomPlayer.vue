@@ -116,6 +116,7 @@
         volume,
         autoplayBlocked,
         advanceOnEnded: () => props.advanceOnEnded ?? null,
+        itemId: () => props.itemId ?? null,
     });
 
     // The active child: the IFrame player when chosen, else the Video.js one.
@@ -169,6 +170,9 @@
             @local-ended="$emit('local-ended', $event)"
             @presence-change="$emit('presence-change')"
             @seek-preview="(active, target) => $emit('seek-preview', active, target)"
+            @item-error="(message) => $emit('item-error', props.itemId ?? '', message)"
+            @item-duration="(secs) => $emit('item-duration', props.itemId ?? '', secs)"
+            @item-title="(title) => $emit('item-title', props.itemId ?? '', title)"
         />
         <video-js-player
             v-else

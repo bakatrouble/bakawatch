@@ -437,9 +437,6 @@ Client message types come from `crates/schema/src/ws/client` (`serde(rename)` va
 | `room:delete` | sender | client schema has it; no web socket.send and no REST equivalent in web/src |
 | `playback:loop:video` | sender | no web socket.send; loop mode is not sent by the client |
 | `playlist:select` | sender | intentionally unsupported (server replies selection_locked); the client also never sends it |
-| `playlist:item:error` | sender | no web sender (player write-backs are not wired) |
-| `playlist:item:duration` | sender | no web sender |
-| `playlist:item:title` | sender | no web sender |
 | `local-media:webrtc:signal` | sender | no web sender and no handler; P2P signalling is unimplemented on the client |
 | `local-media:ready (server frame)` | handler | no socket.on('local-media:ready'); only the client->server ready is sent |
 | `local-media:webrtc:signal (server frame)` | handler | no socket.on; see above |
@@ -464,7 +461,6 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 | Feature | Built pieces | What is missing |
 | --- | --- | --- |
 | Ownership succession | `transfer_ownership`, `prune_successor`, `transfer_ownership_on_prune` (`crates/realtime/src/room/ownership.rs`), `record_ownership_transfer`, the `ownership.transferred` action-log label in web, the `room:pending-prunes` grace ZSET | Nothing calls them in production and nothing writes `room:pending-prunes`. A room never changes owner; ownership transfer has no UI either. |
-| Player write-backs | Server handlers for `playlist:item:error`, `playlist:item:duration`, `playlist:item:title` (`crates/realtime/src/playlist/player_writeback.rs`) | The web client never sends them. An item that fails in every browser is never marked failed by a player; durations come only from the server's ffprobe, so items it cannot probe stay without a duration, and `ended` from a guest is then refused. |
 | Video loop | `playback:loop:video` handler, `LoopMode` (`off`/`once`/`always`), action-log labels | No control in the web player sends it. |
 | P2P local media | `local-media:webrtc:signal` forwarding, its rate bucket and schema (`SignalType::Ice`/`Hangup`) | No `RTCPeerConnection` in web; local shares always go through the WS relay. |
 | yt-dlp single-flight lock and negative cache | `with_extract_lock`, `HeartbeatGuard`, `fetch_with_neg_cache`, `media:ytdlp:neg:*`, `ResolveLease::begin`/`finish` | Production resolves use only the per-item lease in `first_play`. The same URL can be extracted concurrently by several rooms or items, and a failing URL is re-extracted on every retry. The lease heartbeat is SYNC-287. |

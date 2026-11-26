@@ -193,20 +193,20 @@
         () => playerSrc.value,
     );
 
-    // Playback/seek-preview/advance senders live in useRoomPlayback.
-    const { sendPlayback, sendSeekPreview, sendCursorPoint, sendAdvanceEnded, sendSponsorCommand } =
-        useRoomPlayback({
-            socket,
-            getRoomId: () => roomId.value,
-            canSend: () => canMutate.value,
-            isConnected: () => connected.value,
-            isSnapshotSeen: () => snapshotSeen.value,
-        });
+    // Playback, seek-preview, advance and item write-back senders live in useRoomPlayback.
+    const senders = useRoomPlayback({
+        socket,
+        getRoomId: () => roomId.value,
+        canSend: () => canMutate.value,
+        isConnected: () => connected.value,
+        isSnapshotSeen: () => snapshotSeen.value,
+        getCurrentItem: () => currentItem.value,
+    });
     // SponsorBlock toasts (SYNC-259): Skipping/Skipped with owner and moderator actions.
     useSponsorBlockToasts({
         sponsor,
         canControl: () => canMutate.value,
-        send: sendSponsorCommand,
+        send: senders.sendSponsorCommand,
     });
 
     // The buffering wait is a toast, not a player overlay: one in-progress
@@ -216,7 +216,7 @@
         presence: () => presenceUsers.value,
         selfUserId: () => selfUid.value,
         canRelease: () => role.value === 'owner',
-        onRelease: () => sendPlayback('playback:play'),
+        onRelease: () => senders.sendPlayback('playback:play'),
     });
 
     // The connection's S2C handlers: the feed's frames plus the join gate and
@@ -291,16 +291,21 @@
                         @submit="onPasswordSubmit"
                         @ready="onPlayerReady"
                         @stream-change="chooseStream"
-                        @local-play="sendPlayback('playback:play')"
-                        @local-pause="sendPlayback('playback:pause')"
-                        @local-seek="sendPlayback('playback:seek', Math.round($event * 1000))"
-                        @local-seek-progress="
-                            sendPlayback('playback:seek', Math.round($event * 1000), true)
+                        @local-play="senders.sendPlayback('playback:play')"
+                        @local-pause="senders.sendPlayback('playback:pause')"
+                        @local-seek="
+                            senders.sendPlayback('playback:seek', Math.round($event * 1000))
                         "
-                        @local-ended="sendAdvanceEnded"
+                        @local-seek-progress="
+                            senders.sendPlayback('playback:seek', Math.round($event * 1000), true)
+                        "
+                        @local-ended="senders.sendAdvanceEnded"
                         @presence-change="reporter.reportNow()"
-                        @seek-preview="sendSeekPreview"
-                        @cursor-point="sendCursorPoint"
+                        @seek-preview="senders.sendSeekPreview"
+                        @cursor-point="senders.sendCursorPoint"
+                        @item-error="senders.sendItemError"
+                        @item-duration="senders.sendItemDuration"
+                        @item-title="senders.sendItemTitle"
                     />
                     <aside
                         ref="panelRef"

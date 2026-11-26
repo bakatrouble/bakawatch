@@ -25,4 +25,9 @@ export interface RoomPlayerEmits {
     // This viewer's shared pointer (SYNC-270): normalized x/y in the picture rect.
     (e: 'cursor-point', active: boolean, x?: number, y?: number): void;
     (e: 'stream-change', id: string | null): void;
+    // Item write-backs (SYNC-300): the item the player plays, then its failure,
+    // duration or title.
+    (e: 'item-error', itemId: string, message: string): void;
+    (e: 'item-duration', itemId: string, secs: number): void;
+    (e: 'item-title', itemId: string, title: string): void;
 }
