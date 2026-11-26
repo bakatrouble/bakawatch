@@ -11,7 +11,9 @@ use sea_query::{Expr, Query};
 use serde::Deserialize;
 use serde_json::Value as Json;
 
-use super::{PlaylistItemChapters, PlaylistItemSponsorSegments, PlaylistItems, RoomRoles, Rooms};
+use super::idens::{
+    PlaylistItemChapters, PlaylistItemSponsorSegments, PlaylistItems, RoomRoles, Rooms,
+};
 
 /// Frozen: the record JSON of `rooms.state_json` before this migration.
 #[derive(Deserialize)]
