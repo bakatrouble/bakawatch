@@ -1,5 +1,5 @@
 // Shared ports, URLs and timeouts for the web e2e suite. Every value is
-// overridable from the environment so scripts/web-e2e.sh can move the whole
+// overridable from the environment so scripts/web-e2e.py can move the whole
 // run onto free ports.
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

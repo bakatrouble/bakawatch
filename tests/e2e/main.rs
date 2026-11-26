@@ -4,7 +4,7 @@
 //! Each scenario boots the same route composition `main.rs` mounts for a
 //! Valkey-backed server (WS + local auth + room deletion behind the real
 //! session layer) on `127.0.0.1:0`. They need `VALKEY_TEST_URL`, which
-//! `scripts/test-suite.sh` sets.
+//! `scripts/test-suite.py` sets.
 
 #![allow(
     clippy::unwrap_used,

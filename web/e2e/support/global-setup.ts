@@ -12,7 +12,7 @@ export default function globalSetup(): void {
     const valkeyUrl = process.env.VALKEY_TEST_URL;
     const databaseUrl = process.env.E2E_DATABASE_URL;
     if (!valkeyUrl || !databaseUrl) {
-        throw new Error('E2E needs VALKEY_TEST_URL and E2E_DATABASE_URL (run scripts/web-e2e.sh)');
+        throw new Error('E2E needs VALKEY_TEST_URL and E2E_DATABASE_URL (run scripts/web-e2e.py)');
     }
     const result = spawnSync(
         BINARY,
