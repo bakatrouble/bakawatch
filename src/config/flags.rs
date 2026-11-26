@@ -180,6 +180,20 @@ pub struct ServeFlags {
     /// (`API__EMBED_FRAME_ANCESTORS`).
     #[arg(long)]
     pub embed_frame_ancestors: Option<String>,
+
+    /// Trusted proxies as CIDRs, comma-separated (`API__TRUSTED_PROXIES`).
+    #[arg(long, value_delimiter = ',')]
+    pub trusted_proxies: Vec<String>,
+}
+
+/// A list flag as one array layer. An empty list sets nothing, so the lower
+/// layers keep their value.
+fn list_override(cli: CliOverrides, flag: &str, key: &str, values: &[String]) -> CliOverrides {
+    if values.is_empty() {
+        return cli;
+    }
+    let items = values.iter().map(|v| Value::String(v.clone())).collect();
+    cli.set(flag.to_owned(), key, Value::Array(items))
 }
 
 /// Converts a `u64` flag to the TOML integer the loader stores. TOML
@@ -245,19 +259,12 @@ impl ServeFlags {
                 self.https_proxy.clone(),
             )
             .set_opt("--no-proxy", "media.no_proxy", self.no_proxy.clone());
-        if self.proxy_allow_private_hosts.is_empty() {
-            return cli;
-        }
         // Comma-split and repeated occurrences both arrive as one list here.
-        let hosts = self
-            .proxy_allow_private_hosts
-            .iter()
-            .map(|host| Value::String(host.clone()))
-            .collect();
-        cli.set(
+        list_override(
+            cli,
             "--proxy-allow-private-hosts",
             "media.proxy_allow_private_hosts",
-            Value::Array(hosts),
+            &self.proxy_allow_private_hosts,
         )
     }
 
@@ -360,15 +367,22 @@ impl ServeFlags {
 
     /// `[api]` flags.
     fn api_overrides(&self, cli: CliOverrides) -> CliOverrides {
-        cli.set_opt(
-            "--public-domain",
-            "api.public_domain",
-            self.public_domain.clone(),
-        )
-        .set_opt(
-            "--embed-frame-ancestors",
-            "api.embed_frame_ancestors",
-            self.embed_frame_ancestors.clone(),
+        let cli = cli
+            .set_opt(
+                "--public-domain",
+                "api.public_domain",
+                self.public_domain.clone(),
+            )
+            .set_opt(
+                "--embed-frame-ancestors",
+                "api.embed_frame_ancestors",
+                self.embed_frame_ancestors.clone(),
+            );
+        list_override(
+            cli,
+            "--trusted-proxies",
+            "api.trusted_proxies",
+            &self.trusted_proxies,
         )
     }
 

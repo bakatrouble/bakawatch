@@ -12,9 +12,10 @@ use axum::response::Response;
 use axum::routing::get;
 
 use crate::routes::http_problem::problem_response;
-use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer};
+use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer, client_address};
 use bakawatch_media::local::serve::{RangeKind, RangeRefusal, RangeService, ServedRange};
 use bakawatch_media::local::{MAX_AGE_SECS, content_range_value};
+use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::http::LocalQuery;
 
@@ -36,13 +37,14 @@ pub(crate) const LOCAL_VIEWER_BURST_NZ: std::num::NonZeroU32 =
 
 /// Production range state from shared WS state. `None` without a store.
 #[must_use]
-pub fn live_range_service(hub: &RoomHub) -> Option<RangeService> {
+pub fn live_range_service(hub: &RoomHub, client_ip: ClientIpExtractor) -> Option<RangeService> {
     Some(RangeService {
         store: hub.store().clone(),
         events: hub.fanout().sender(),
         pending: hub.pending_chunks().clone(),
         providers: hub.providers().clone(),
         provider_timeout: PROVIDER_TIMEOUT,
+        client_ip,
     })
 }
 
@@ -190,7 +192,7 @@ async fn local_range_handler(
     Query(query): Query<LocalQuery>,
     method: Method,
     headers: HeaderMap,
-    MaybePeer(peer): MaybePeer,
+    peer: MaybePeer,
 ) -> Response {
     let range = headers
         .get("range")
@@ -201,7 +203,7 @@ async fn local_range_handler(
         &media_id,
         query.vt.as_deref(),
         query.uid.as_deref(),
-        peer,
+        client_address(&state.client_ip, peer.0, &headers),
         range.as_deref(),
         method == Method::HEAD,
     )
@@ -221,7 +223,9 @@ pub fn router(state: RangeService) -> axum::Router {
             LocalViewerExtractor,
             crate::ratelimit_layers::governor_problem,
         ))
-        .layer(crate::ratelimit_layers::proxy_ip_limit())
+        .layer(crate::ratelimit_layers::proxy_ip_limit(
+            state.client_ip.clone(),
+        ))
         .with_state(state)
 }
 

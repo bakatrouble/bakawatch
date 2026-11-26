@@ -72,7 +72,7 @@ session cookie instead of the anonymous pair.
 
 **Backend chain.** `crates/api/src/routes/auth.rs:login` →
 `crates/auth/src/local/flow.rs:login`: throttle check first (per client IP and
-username; `ClientIp` from `ConnectInfo`, `"unknown"` when absent); look up and
+username; client IP resolved through the trusted-proxy policy, `"unknown"` when absent); look up and
 verify (uniform failure); disabled account → `403`; `login_session`.
 `429` carries `Retry-After`.
 

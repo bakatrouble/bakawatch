@@ -49,7 +49,7 @@ Purpose: the API-owned settings and the bundle handed to `build_api_router`.
 
 | Item | Kind | Fields / purpose |
 | --- | --- | --- |
-| `ApiArgs` | `#[derive(Debug, Clone, Default, Deserialize)] #[serde(default)] pub struct` | `public_domain: Option<String>` (public origin for CORS/CSP/Secure cookie; unset = localhost dev), `embed_frame_ancestors: Option<String>` (extra embed origins, space-separated). |
+| `ApiArgs` | `#[derive(Debug, Clone, Default, Deserialize)] #[serde(default)] pub struct` | `public_domain: Option<String>` (public origin for CORS/CSP/Secure cookie; unset = localhost dev), `embed_frame_ancestors: Option<String>` (extra embed origins, space-separated), `trusted_proxies: Vec<String>` (CIDRs whose `X-Forwarded-For` is trusted; empty = none). `ApiArgs::client_ip() -> Result<ClientIpExtractor, String>` builds the resolver. |
 | `ApiConfig` | `#[derive(Debug, Clone)] pub struct` | `api: ApiArgs`, `auth: AuthArgs`, `media: MediaArgs` — the three owning arg groups `build_api_router` reads. |
 
 No functions. No side effects.
@@ -95,10 +95,10 @@ Dependencies: `tower_governor::GovernorError`,
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
 | `governor_problem` | `pub fn governor_problem(error: GovernorError) -> Response` | Maps a governor denial: `TooManyRequests` → 429 problem with the limiter's headers and detail `Too Many Requests! Wait for {wait_time}s`; `UnableToExtractKey` → 500 `rate_limit_key_unavailable`; `Other` → the given status with `status_code(code)` and the given message/headers. | Builds a response only. |
-| `proxy_ip_limit` | `pub fn proxy_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP proxy limit, `PROXY_IP_PER_MINUTE`/`PROXY_IP_BURST` (2400/2400). | Compile-time `nonzero` consts. |
+| `proxy_ip_limit` | `pub fn proxy_ip_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP proxy limit, `PROXY_IP_PER_MINUTE`/`PROXY_IP_BURST` (2400/2400). | Compile-time `nonzero` consts. |
 | `proxy_token_limit` | `pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor>` | Per-token proxy limit (1200/min, burst 1200). | — |
-| `media_check_limit` | `pub fn media_check_limit() -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP media check, 10/min (burst 10). | — |
-| `otlp_ip_limit` | `pub fn otlp_ip_limit() -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP OTLP browser proxy, 120/min (burst 120). | — |
+| `media_check_limit` | `pub fn media_check_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP media check, 10/min (burst 10). | — |
+| `otlp_ip_limit` | `pub fn otlp_ip_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP OTLP browser proxy, 120/min (burst 120). | — |
 | `playlist_preview_limit` | `pub fn playlist_preview_limit(session_cookie_name: &str) -> KeyedRateLimitLayer<SessionUserExtractor>` | Per-user playlist preview, 30/min (burst 30), keyed on a session cookie value. | Not installed on any route in this tree (only defined here). |
 
 Doc-comment numbers in this file (`2400/min (10x the 240/min baseline)`,

@@ -263,7 +263,11 @@ fn build_app(
     // OTLP browser proxy: same-origin POST `/api/otlp/v1/*` to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
     // Merged after the origin guard, so it stays unguarded like before.
-    match bakawatch_api::routes::otlp::router(config.telemetry.otlp_endpoint()) {
+    let client_ip = config.api.client_ip().map_err(|err| {
+        tracing::error!("{err}");
+        ExitCode::FAILURE
+    })?;
+    match bakawatch_api::routes::otlp::router(config.telemetry.otlp_endpoint(), client_ip) {
         Some(otlp) => app = app.merge(otlp),
         None => {
             tracing::info!("otlp proxy disabled: TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT unset");

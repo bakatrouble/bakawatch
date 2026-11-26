@@ -158,6 +158,7 @@ Defaults are shown as they apply when the key is absent from every layer.
 | --- | --- | --- | --- | --- |
 | `public_domain` | `API__PUBLIC_DOMAIN` | `--public-domain` | unset | The public origin. Used for CORS, CSP `frame-ancestors`, and `Secure` cookies. Unset means local development. |
 | `embed_frame_ancestors` | `API__EMBED_FRAME_ANCESTORS` | `--embed-frame-ancestors` | unset | Extra origins allowed to embed rooms, space-separated. |
+| `trusted_proxies` | `API__TRUSTED_PROXIES` | `--trusted-proxies` | empty | Reverse proxies (CIDRs, comma-separated) whose `X-Forwarded-For` sets the client address for rate limits, the login throttle and the local-media viewer binding. Empty trusts no proxy. |
 
 ### Environment-only settings
 

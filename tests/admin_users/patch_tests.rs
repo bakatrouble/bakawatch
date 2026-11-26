@@ -73,6 +73,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
         )),
         session,
         ClientIp(None),
+        axum::http::HeaderMap::new(),
         axum::Json(LoginRequest {
             username: "Dave".to_owned(),
             password: "anything".to_owned(),

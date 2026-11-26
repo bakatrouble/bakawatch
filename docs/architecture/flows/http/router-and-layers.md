@@ -173,9 +173,11 @@ Quota constants live in `crates/ratelimit/src/http.rs`; the named layers and the
 mapping live in `crates/api/src/ratelimit_layers.rs`. Layers are `tower-governor` keyed
 buckets; keys come from `crates/ratelimit/src/keys.rs` (`ClientIpExtractor`,
 `ProxyTokenExtractor`, `SessionUserExtractor`, and the HLS/range viewer extractor in
-`crates/api/src/routes/local_gate.rs`). The IP key is the socket peer address; the named
-constructors use `ClientIpExtractor::new()`, which trusts no proxy and ignores
-`X-Forwarded-For`. The proxy token key is the last non-empty path segment.
+`crates/api/src/routes/local_gate.rs`). The IP key is `ClientIpExtractor::resolve`: the socket peer address,
+or the leftmost `X-Forwarded-For` entry when the peer is inside `[api] trusted_proxies`
+(default empty: no proxy trusted, the header ignored). The extractor is built once from
+config in `build_api_router` (and in `main` for the OTLP route) and handed to the constructors.
+The same resolver serves the login throttle and the local-media gate. The proxy token key is the last non-empty path segment.
 
 | Layer | Key | Sustained | Burst | Applied to | 429 counted as |
 |-------|-----|-----------|-------|------------|----------------|

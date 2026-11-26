@@ -195,6 +195,11 @@ pub fn env_mapping() -> EnvMapping {
             ValueKind::Boolean,
         )
         .var_as(
+            "API__TRUSTED_PROXIES",
+            "api.trusted_proxies",
+            ValueKind::StringList,
+        )
+        .var_as(
             "REALTIME__YOUTUBE_IFRAME_DEFAULT",
             "realtime.youtube_iframe_default",
             ValueKind::Boolean,

@@ -311,6 +311,25 @@ source, or an unknown body shape also just leaves the item without segments.
 Only `skip` actions in the eight known categories are kept, clamped to the
 item duration, sorted, and capped at 100 per item.
 
+## Client IP behind a reverse proxy (SYNC-296)
+
+Rate limits, the login throttle and the local-media viewer binding all key on
+one client address, resolved by `ClientIpExtractor::resolve`
+(`crates/ratelimit/src/keys.rs`). The socket peer is the client unless the peer
+is inside `[api] trusted_proxies`. Then the leftmost `X-Forwarded-For` entry is
+the client, and a missing or unparseable entry fails closed.
+
+```toml
+[api]
+trusted_proxies = ["172.18.0.0/16"]
+```
+
+`API__TRUSTED_PROXIES` takes the same list, comma-separated; `--trusted-proxies`
+takes it as a flag. Entries are CIDRs or bare addresses. A malformed entry stops
+startup. The proxy must overwrite `X-Forwarded-For` with the address it sees,
+not append to a header the client sent; otherwise a client can choose its own
+leftmost entry.
+
 ## `.env` files
 
 `--env-file <path>` or `BAKAWATCH_ENV_FILE` reads one `.env` file, above the

@@ -98,3 +98,7 @@ otel_service_name = "bakawatch"
 # public_domain = "https://watch.example"
 # Extra origins allowed to embed rooms, space-separated.
 # embed_frame_ancestors = "https://portal.example"
+# Reverse proxies whose X-Forwarded-For is trusted, as CIDRs. Empty (the
+# default) trusts no proxy and keys every limit on the socket peer. Set it
+# when a proxy in front overwrites X-Forwarded-For.
+# trusted_proxies = ["172.18.0.0/16"]

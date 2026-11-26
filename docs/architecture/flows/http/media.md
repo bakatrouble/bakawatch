@@ -141,8 +141,8 @@ the owner's browser serves blocks over the room socket.
 Handler chain:
 
 1. `crates/api/src/routes/local_range.rs:local_range_handler` reads `Path(id)`,
-   `Query<LocalQuery>`, the method, the `Range` header, and the peer IP (`MaybePeer`), then
-   `serve_local_range`.
+   `Query<LocalQuery>`, the method, the `Range` header, and the peer IP (`MaybePeer`), resolves the client
+   address with `client_address` (trusted-proxy aware), then `serve_local_range`.
 2. `crates/media/src/local/serve.rs:serve` → `gate`:
    - both `vt` and `uid` present, else `InvalidCapability`;
    - peer IP present, else `ConnectInfoMissing` (fail closed);

@@ -9,12 +9,12 @@
 
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderValue, StatusCode, header};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::Response;
 use axum::routing::get;
 
 use crate::routes::http_problem::problem_response;
-use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer};
+use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer, client_address};
 use crate::routes::local_range;
 use bakawatch_media::local::hls::{HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS};
 use bakawatch_media::local::serve::{HlsRefusal, RangeService, master_playlist, variant_playlist};
@@ -75,14 +75,15 @@ async fn master_handler(
     State(state): State<RangeService>,
     Path(media_id): Path<String>,
     Query(query): Query<HlsQuery>,
-    MaybePeer(peer): MaybePeer,
+    headers: HeaderMap,
+    peer: MaybePeer,
 ) -> Response {
     match master_playlist(
         &state,
         &media_id,
         query.vt.as_deref(),
         query.uid.as_deref(),
-        peer,
+        client_address(&state.client_ip, peer.0, &headers),
     )
     .await
     {
@@ -111,7 +112,8 @@ async fn variant_handler(
     State(state): State<RangeService>,
     Path((media_id, variant_id)): Path<(String, String)>,
     Query(query): Query<HlsQuery>,
-    MaybePeer(peer): MaybePeer,
+    headers: HeaderMap,
+    peer: MaybePeer,
 ) -> Response {
     match variant_playlist(
         &state,
@@ -119,7 +121,7 @@ async fn variant_handler(
         &variant_id,
         query.vt.as_deref(),
         query.uid.as_deref(),
-        peer,
+        client_address(&state.client_ip, peer.0, &headers),
     )
     .await
     {
@@ -142,6 +144,8 @@ pub fn router(state: RangeService) -> axum::Router {
             LocalViewerExtractor,
             crate::ratelimit_layers::governor_problem,
         ))
-        .layer(crate::ratelimit_layers::proxy_ip_limit())
+        .layer(crate::ratelimit_layers::proxy_ip_limit(
+            state.client_ip.clone(),
+        ))
         .with_state(state)
 }

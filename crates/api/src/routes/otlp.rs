@@ -23,6 +23,7 @@ use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::{Router, middleware};
+use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_telemetry::otlp_headers::{Signal, otlp_headers};
 
 use crate::routes::http_problem::problem_for_status;
@@ -74,6 +75,7 @@ pub fn build_router(
     logs_target: String,
     traces_headers: HeaderMap,
     logs_headers: HeaderMap,
+    client_ip: ClientIpExtractor,
 ) -> Router {
     // axum-reverse-proxy builds a rustls client eagerly; the crate graph
     // enables both ring and aws-lc providers, so no process default exists
@@ -90,14 +92,14 @@ pub fn build_router(
     traces
         .merge(logs)
         .layer(middleware::from_fn(cap_body))
-        .layer(crate::ratelimit_layers::otlp_ip_limit())
+        .layer(crate::ratelimit_layers::otlp_ip_limit(client_ip))
 }
 
 /// OTLP browser proxy, or `None` when telemetry is OFF (endpoint unset,
 /// blank, or not a valid HTTP base URL — never panics on config input).
 /// Headers come from the process environment (`OTEL_EXPORTER_OTLP_*HEADERS`).
 #[must_use]
-pub fn router(endpoint: Option<String>) -> Option<Router> {
+pub fn router(endpoint: Option<String>, client_ip: ClientIpExtractor) -> Option<Router> {
     let mut endpoint = endpoint?;
     endpoint = endpoint.trim_end_matches('/').to_owned();
     let traces_target = format!("{endpoint}/v1/traces");
@@ -111,5 +113,6 @@ pub fn router(endpoint: Option<String>) -> Option<Router> {
         logs_target,
         otlp_headers(Signal::Traces),
         otlp_headers(Signal::Logs),
+        client_ip,
     ))
 }

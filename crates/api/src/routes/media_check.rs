@@ -33,6 +33,7 @@ use bakawatch_media::resolve::Extractor;
 use bakawatch_media::resolve::check::{CheckDeps, CheckReport, InvalidUrl, check};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};
 use bakawatch_media::ytdlp::YtDlp;
+use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_ratelimit::metrics::{
     MEDIA_CHECK, RateLimitMetrics, RejectionCounter, count_rejections,
 };
@@ -132,14 +133,18 @@ where
     T: ProbeTransport + Send + Sync + 'static,
     D: DnsLookup + Clone + Send + Sync + 'static,
 {
-    router_with_metrics(deps, RateLimitMetrics::new())
+    router_with_metrics(deps, RateLimitMetrics::new(), ClientIpExtractor::new())
 }
 
 /// Build the rate-limited check route over the given dependencies, counting
-/// 429s into `metrics` (the same handle `/api/health` snapshots). The
-/// counter middleware is outer to the governor layer, so denials pass
-/// through it.
-pub fn router_with_metrics<E, T, D>(deps: CheckDeps<E, T, D>, metrics: RateLimitMetrics) -> Router
+/// 429s into `metrics` (the same handle `/api/health` snapshots) and keying
+/// the per-IP limit on `client_ip`. The counter middleware is outer to the
+/// governor layer, so denials pass through it.
+pub fn router_with_metrics<E, T, D>(
+    deps: CheckDeps<E, T, D>,
+    metrics: RateLimitMetrics,
+    client_ip: ClientIpExtractor,
+) -> Router
 where
     E: Extractor + Clone + Send + Sync + 'static,
     T: ProbeTransport + Send + Sync + 'static,
@@ -147,7 +152,7 @@ where
 {
     Router::new()
         .route("/media/check", post(check_handler::<E, T, D>))
-        .layer(media_check_limit())
+        .layer(media_check_limit(client_ip))
         .layer(axum::middleware::from_fn_with_state(
             RejectionCounter::new(metrics, MEDIA_CHECK),
             count_rejections,
@@ -162,7 +167,12 @@ pub type ProductionDeps = CheckDeps<YtDlp, ReqwestTransport, SystemDns>;
 
 /// Production route: [`router`] over [`ProductionDeps`].
 pub fn production_router(media: &MediaArgs, ytdlp: YtDlp) -> Result<Router, String> {
-    production_router_with_metrics(media, ytdlp, RateLimitMetrics::new())
+    production_router_with_metrics(
+        media,
+        ytdlp,
+        RateLimitMetrics::new(),
+        ClientIpExtractor::new(),
+    )
 }
 
 /// Production route counting 429s into `metrics` (the handle `/api/health`
@@ -171,6 +181,7 @@ pub fn production_router_with_metrics(
     media: &MediaArgs,
     ytdlp: YtDlp,
     metrics: RateLimitMetrics,
+    client_ip: ClientIpExtractor,
 ) -> Result<Router, String> {
     let allow = AllowList::from_entries(&media.proxy_allow_private_hosts_normalized())
         .map_err(|e| format!("invalid PROXY_ALLOW_PRIVATE_HOSTS: {e}"))?;
@@ -189,5 +200,6 @@ pub fn production_router_with_metrics(
             jellyfin,
         },
         metrics,
+        client_ip,
     ))
 }
