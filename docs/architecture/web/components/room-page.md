@@ -25,7 +25,7 @@ earlier controllers.
 4. `usePlaylist(socket, () => roomId.value, useRoomActionToast())` — playlist
    controller; REST failures become room-error toasts.
 5. `useLocalShare(socket, () => roomId.value)` — local-file provider (answers
-   `local-media:read`, publishes ABR sets).
+   `local-media:read`).
 6. `getAnonymousPair()` — see below.
 7. `useRoomSecurity(socket, {getRoomId, getAnonymousPair, onRoomRenamed})` —
    settings controller.

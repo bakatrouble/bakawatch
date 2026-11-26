@@ -16,7 +16,7 @@ were only consulted to confirm behaviour.
 | --- | --- |
 | [01-room-entry.md](01-room-entry.md) | app load and session, open a room and join, create random, create custom slug, join existing, join with password, other join rejections, reconnect and slug re-join, leave, kicked, room deleted, room-not-found mid-use, player/embed/control surfaces |
 | [02-playback.md](02-playback.md) | play/pause (room and control surface), seek (slider, keys, gestures), live seek preview, rate change (synced and local-only), buffering wait and "Play anyway", SponsorBlock skip/cancel/undo/manual skip, end of media, autoplay recovery, local volume/mute/fullscreen/PiP/captions, playback errors |
-| [03-playlist.md](03-playlist.md) | add URL, preview a playlist link, import entries, share a local file (+ viewer read path), share an ABR set, drag reorder, remove, retry, skip, re-add and advance, resolver follow-ups, server-supported actions with no UI, error surface |
+| [03-playlist.md](03-playlist.md) | add URL, preview a playlist link, import entries, share a local file (+ viewer read path), drag reorder, remove, retry, skip, re-add and advance, resolver follow-ups, server-supported actions with no UI, error surface |
 | [04-presence-and-cursor.md](04-presence-and-cursor.md) | automatic presence heartbeat and viewers strip, shared pointer, stream/quality choice, captions on/off and track choice, audio track choice, how presence and preferences render, moderation menu entry points |
 | [05-settings-and-moderation.md](05-settings-and-moderation.md) | room display name, slug rename, join password set/clear, default join role, YouTube player, SponsorBlock settings, participant role change, kick, delete entry point |
 | [06-account-and-auth.md](06-account-and-auth.md) | register, local login, OIDC login, logout, OIDC link/unlink, add/change password, account display name, account deletion, which identity a join uses |
@@ -42,7 +42,7 @@ of media; autoplay blocked; volume/mute/fullscreen/PiP/cast/captions
 toggles; subtitle style; error dismissal.
 
 **Playlist and media (03):** add a single URL; preview a playlist link;
-import selected entries; share a local file; share an ABR set; drag to
+import selected entries; share a local file; drag to
 reorder; remove; retry; skip; re-add and advance; resolver follow-ups;
 unwired server actions.
 

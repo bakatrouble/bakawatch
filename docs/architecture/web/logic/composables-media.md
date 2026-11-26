@@ -3,11 +3,10 @@
 Source files in `web/src/composables/`:
 
 - `localMediaFiles.ts` — no-socket helpers: in-memory provider registry, MIME
-  gate, metadata probe, ABR math, FSA picker + `<input>` fallback, IndexedDB
+  gate, metadata probe, FSA picker + `<input>` fallback, IndexedDB
   handle persistence, permission helpers.
 - `useLocalShare.ts` — single-file provider: holds the `File`, queues it over
   REST, answers `local-media:read`, reload restore.
-- `useLocalAbr.ts` — multi-file ABR publish.
 - `useLocalSourceRetry.ts` — 403 recovery for local range URLs.
 - `useViewerMediaPreferences.ts` — per-viewer stream/caption/audio choices.
 - `usePlayerVolume.ts` — device volume/mute persistence.
@@ -79,13 +78,6 @@ Internals: `PickerWindow` / `pickerOf(window_)` cast; `pickViaInput` returns
 `audio/mpeg`, `m4a` → `audio/mp4`, `oga`/`ogg` → `audio/ogg`, `opus` →
 `audio/opus`, `wav` → `audio/wav`, `flac` → `audio/flac`, `aac` → `audio/aac`.
 
-### ABR math
-
-| Symbol | Purpose |
-| --- | --- |
-| `estimateBandwidth(sizeBytes, durationSeconds)` | `floor(sizeBytes * 8 / durationSeconds)`, clamped to `[1, 200_000_000]`; `1` for non-finite/non-positive input. Matches the server's 6 s segment slicing by size/duration. |
-| `labelForHeight(height)` | `` `${Math.round(height)}p` ``. |
-
 ### IndexedDB handle persistence
 
 | Symbol | Purpose |
@@ -126,8 +118,7 @@ Types: `LocalShareResult = {ok, localMediaId, error}`;
 | `regranting` | `Ref<boolean>` | A re-grant pass is running. |
 | `refreshRestore()` | `Promise<void>` | Reads persisted records (silently returns when the read throws). Candidates = records with a handle and no in-memory file. Notice: `N local file(s) need access re-granted after reload before this browser can serve them again.`; else `N saved file handle(s) are missing; those files must be shared again.`; else empty. |
 | `regrantAccess()` | `Promise<void>` | User-gesture step. Rejects re-entry. Re-reads records (failure → "Could not read the saved file handles."). For each candidate: `queryHandlePermission`, then `requestHandlePermission` when not granted; a `null` result counts as usable; a denied/rejected state keeps the candidate listed. Granted handles are re-read with `handle.getFile()` and re-registered. Updates `restoreCandidates` (remaining), `restoreNotice` (`remaining`, else `failed`, else empty). `regranting` reset in `finally`. |
-| `abrSharing`, `abrError`, `pickAndShareAbr` | from `useLocalAbr` | See below. |
-| `dispose()` | `void` | Unsubscribes `local-media:read` and disposes the ABR controller (also on unmount). |
+| `dispose()` | `void` | Unsubscribes `local-media:read` (also on unmount). |
 
 ### Lifecycle and internals
 
@@ -140,26 +131,6 @@ Types: `LocalShareResult = {ok, localMediaId, error}`;
 | `encodeChunkFrame(requestId, bytes)` (internal) | Binary G03 frame: `u32` big-endian id length, the UTF-8 id, then the raw bytes. Errors have no binary form. |
 | `bytesToBase64(bytes)` (internal) | Chunked (`0x8000`) `String.fromCharCode` + `btoa`. |
 | `answerRead(message)` (internal) | `unwrapPayload`; requires string `requestId` and `localMediaId`. Missing file → JSON `local-media:chunk {requestId, error: 'provider_unavailable'}`. Range validation (`start`/`end` finite numbers, `start >= 0`, `end >= start`, `start < file.size`) else `'invalid_range'`. Reads `file.slice(start, min(floor(end), size-1) + 1)`; a read throw → `'read_failed'`. Sends binary first (`socket.sendBinary`), and only when that returns `false` sends the JSON base64 form `{requestId, localMediaId, data}`. |
-
-## `useLocalAbr.ts`
-
-Multi-file ABR publish: the owner picks up to 8 files of different heights in one
-dialog; the first file is the parent. Each file is shared like a single file,
-then `local-media:abr:publish` ties the renditions to the parent. No transcoding:
-the user picks the variant files.
-
-Export `ABR_MAX_FILES = 8` and `AbrShareResult = {ok, parentLocalMediaId, error}`.
-
-| Member | Behaviour |
-| --- | --- |
-| `abrSharing` / `abrError` | Progress flag and last error. |
-| `pickAndShareAbr()` | Rejects re-entry. Picks up to 8 files (`null` on cancel). Validates each file: empty → `"\"<name>\" is empty."`; bad MIME → `"\"<name>\" is not video or audio."`. Probes all files; parent duration (first file) must be known (`'Could not read the parent file duration.'`). Every file must report a positive height (`"… has no detectable video height."`) and all heights must be distinct (`'ABR files must have different heights (one file per rendition).'`). Shares each variant in order; a failure forgets the already-shared ids and returns `'Could not add the file to the playlist.'`. Then sends `local-media:abr:publish {parentLocalMediaId, durationSec, variants}`, each variant `{localMediaId, height, bandwidth: estimateBandwidth(size, parentDuration), label: labelForHeight(height), mimeType, sizeBytes, name}`. `abrSharing` reset in `finally`. |
-| `dispose()` | Empty (no subscriptions); present for symmetry and called by `useLocalShare.dispose`. |
-
-Internals: `send(type, fields)`; `shareVariantFile(file, handle, mimeType,
-durationSeconds)` — mint id, register the file, persist the handle best-effort,
-`POST /api/rooms/{id}/playlist/items/local`, WS `local-media:ready`, return the
-id or `null` on a queue failure (forgetting the file).
 
 ## `useLocalSourceRetry.ts`
 

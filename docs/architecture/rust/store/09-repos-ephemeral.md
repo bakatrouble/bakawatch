@@ -117,10 +117,6 @@ entry missing if the second command fails, and the sweep walks the index only.
 
 ### Media types (`src/media.rs`)
 
-`AbrInfo` (`serde(rename_all = "camelCase")`): `status` (always `"ready"` in
-practice), `durationSec: f64`, `variants: Vec<AbrVariant>`. Stored on the parent
-meta.
-
 `LocalMediaMeta` (`camelCase`):
 
 | Field | JSON | Notes |
@@ -132,7 +128,6 @@ meta.
 | `size_bytes` | `sizeBytes` | optional, skipped when `None` |
 | `content_type` | `contentType` | optional, skipped when `None` |
 | `ready` | `ready` | `#[serde(default)]`, false until `local-media:ready` |
-| `abr` | `abr` | optional `AbrInfo` |
 
 `ViewerCapability` — **no** `rename_all`, so the stored JSON is snake_case:
 

@@ -79,19 +79,17 @@ on the route, if any.
 | 29 | HEAD | `/api/media/proxy/{token}` | Same, headers only | token capability | IP 2400/min + token 1200/min | `media/proxy/handler.rs:proxy_handler` | yes |
 | 30 | GET | `/api/media/local/{id}` | Local-file byte range | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_range.rs:local_range_handler` | yes |
 | 31 | HEAD | `/api/media/local/{id}` | Same, headers only | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_range.rs:local_range_handler` | yes |
-| 32 | GET | `/api/media/local/{id}/hls` | HLS master playlist | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_hls.rs:master_handler` | yes |
-| 33 | GET | `/api/media/local/{id}/hls/{variantId}` | HLS variant playlist | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_hls.rs:variant_handler` | yes |
-| 34 | POST | `/api/media/check` | Playability probe | anonymous | IP 10/min | `routes/media_check.rs:check_handler` | yes |
-| 35 | POST | `/api/media/local` | Always `410` (no uploads) | anonymous | — | `routes/local.rs:local_upload_disabled` | yes |
-| 36 | GET | `/api/health` | Liveness + metrics | anonymous | — | `routes/health.rs:health` | yes |
-| 37 | GET | `/api/ready` | Readiness (drain + Valkey) | anonymous | — | `routes/health.rs:ready` | yes |
-| 38 | GET | `/api/thumbnails/{key}` | Serve a cached thumbnail JPEG | anonymous (cache key) | — | `routes/thumbnails.rs:serve_thumbnail` | **no** |
-| 39 | GET | `/api/openapi.yaml` | The HTTP document | anonymous | — | `src/openapi.rs:openapi_yaml` | **no** (serves itself) |
-| 40 | GET | `/api/asyncapi.yaml` | The WebSocket document | anonymous | — | `src/openapi.rs:asyncapi_yaml` | **no** (serves itself) |
-| 41 | GET | `/api/ws` | WebSocket upgrade | anonymous, session optional | — (per-message buckets are in-process) | `crates/ws/src/lib.rs:router` → `transport::ws_handler` | **no** (in asyncapi.yaml) |
-| 42 | POST | `/api/otlp/v1/traces` | Browser OTLP traces proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
-| 43 | POST | `/api/otlp/v1/logs` | Browser OTLP logs proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
-| 44 | any | every other path | SPA bundle (release) or Vite dev proxy (debug) | anonymous | — | `src/web.rs:spa_router` | n/a |
+| 32 | POST | `/api/media/check` | Playability probe | anonymous | IP 10/min | `routes/media_check.rs:check_handler` | yes |
+| 33 | POST | `/api/media/local` | Always `410` (no uploads) | anonymous | — | `routes/local.rs:local_upload_disabled` | yes |
+| 34 | GET | `/api/health` | Liveness + metrics | anonymous | — | `routes/health.rs:health` | yes |
+| 35 | GET | `/api/ready` | Readiness (drain + Valkey) | anonymous | — | `routes/health.rs:ready` | yes |
+| 36 | GET | `/api/thumbnails/{key}` | Serve a cached thumbnail JPEG | anonymous (cache key) | — | `routes/thumbnails.rs:serve_thumbnail` | **no** |
+| 37 | GET | `/api/openapi.yaml` | The HTTP document | anonymous | — | `src/openapi.rs:openapi_yaml` | **no** (serves itself) |
+| 38 | GET | `/api/asyncapi.yaml` | The WebSocket document | anonymous | — | `src/openapi.rs:asyncapi_yaml` | **no** (serves itself) |
+| 39 | GET | `/api/ws` | WebSocket upgrade | anonymous, session optional | — (per-message buckets are in-process) | `crates/ws/src/lib.rs:router` → `transport::ws_handler` | **no** (in asyncapi.yaml) |
+| 40 | POST | `/api/otlp/v1/traces` | Browser OTLP traces proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
+| 41 | POST | `/api/otlp/v1/logs` | Browser OTLP logs proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
+| 42 | any | every other path | SPA bundle (release) or Vite dev proxy (debug) | anonymous | — | `src/web.rs:spa_router` | n/a |
 
 Not an endpoint: `api_not_found` (`crates/api/src/app.rs`) is the `/api` fallback; every
 unmatched `/api/*` path answers a `404` problem body.
@@ -116,7 +114,6 @@ flowchart TB
     A --> L["local: POST /media/local"]
     A --> C["media check: POST /media/check"]
     A --> R["local range: /media/local/{id}"]
-    A --> HL["local hls: /media/local/{id}/hls..."]
     A --> S["session layer: auth group"]
     S --> G["register login logout policy me me/rooms account oidc rooms playlist admin"]
   end

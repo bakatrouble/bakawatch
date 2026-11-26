@@ -36,12 +36,11 @@ the served router:
 | `local::router` | `POST /media/local` | none | no |
 | `media_check::production_router_with_metrics` | `POST /media/check` | `ProductionDeps` + rate layer | no |
 | `local_range::router` | `GET`/`HEAD /media/local/{id}` | `RangeService` + rate layers | no |
-| `local_hls::router` | `GET /media/local/{id}/hls`, `.../{variantId}` | `RangeService` + rate layers | no |
 | the auth group | 27 routes (see below) | per-router state | **yes** |
 
 The media-check router is merged only when a `bakawatch_media::ytdlp::YtDlp` handle was
 built in `src/main.rs:build_ytdlp`; without yt-dlp the route is absent and `/api/media/check`
-falls through to the `/api` 404 fallback. The local range and HLS routers are merged when
+falls through to the `/api` 404 fallback. The local range router is merged when
 `local_range::live_range_service(hub)` returns `Some`; the function returns `Some`
 unconditionally.
 
@@ -149,7 +148,7 @@ Codes emitted by handlers (the `error` member and the `type` suffix):
 | rooms | `room_not_found`, `forbidden`, `unauthorized`, `confirm_mismatch`, `invalid_payload`, `slug_taken`, `slug_invalid`, `target_not_in_room`, `cannot_change_owner`, `cannot_kick_self` |
 | playlist | `invalid_payload`, `room_not_found`, `item_not_found`, `preview_not_found`, `playlist_limit`, `playlist_preview_required`, `ssrf_blocked`, `unauthorized` |
 | media proxy | `Proxy token expired`, `store_unavailable`, `Forbidden upstream`, `Forbidden redirect`, `Failed to fetch upstream media`, `upstream_expired`, `proxy_body_invalid` |
-| local range / HLS | `invalid_capability`, `connect_info_missing`, `not_found`, `not_ready`, `owner_offline`, `range_not_satisfiable`, `provider_timeout`, `provider_error`, `store_unavailable`, `variant_not_found` |
+| local range | `invalid_capability`, `connect_info_missing`, `not_found`, `not_ready`, `owner_offline`, `range_not_satisfiable`, `provider_timeout`, `provider_error`, `store_unavailable` |
 | governor | `too_many_requests`, `rate_limit_key_unavailable`, status-derived codes for key errors (`bad_request`) |
 | fallback / normalization | status-derived codes (`not_found`, `method_not_allowed`, `bad_request`, `unprocessable_entity`, …) |
 
@@ -175,7 +174,7 @@ the web branches on.
 Quota constants live in `crates/ratelimit/src/http.rs`; the named layers and the problem
 mapping live in `crates/api/src/ratelimit_layers.rs`. Layers are `tower-governor` keyed
 buckets; keys come from `crates/ratelimit/src/keys.rs` (`ClientIpExtractor`,
-`ProxyTokenExtractor`, `SessionUserExtractor`, and the HLS/range viewer extractor in
+`ProxyTokenExtractor`, `SessionUserExtractor`, and the range viewer extractor in
 `crates/api/src/routes/local_gate.rs`). The IP key is `ClientIpExtractor::resolve`: the socket peer address,
 or the leftmost `X-Forwarded-For` entry when the peer is inside `[api] trusted_proxies`
 (default empty: no proxy trusted, the header ignored). The extractor is built once from
@@ -184,9 +183,9 @@ The same resolver serves the login throttle and the local-media gate. The proxy 
 
 | Layer | Key | Sustained | Burst | Applied to | 429 counted as |
 |-------|-----|-----------|-------|------------|----------------|
-| `proxy_ip_limit` | client IP | 2400/min | 2400 | `GET`/`HEAD /api/media/proxy/{token}`, `GET`/`HEAD /api/media/local/{id}`, both HLS routes | `proxy_ip` |
+| `proxy_ip_limit` | client IP | 2400/min | 2400 | `GET`/`HEAD /api/media/proxy/{token}`, `GET`/`HEAD /api/media/local/{id}` | `proxy_ip` |
 | `proxy_token_limit` | `{token}` path value | 1200/min | 1200 | `GET`/`HEAD /api/media/proxy/{token}` | `proxy_token` |
-| viewer limit (`keyed_limit_nonzero`) | `uid` query value | 1200/min | 1200 | `GET`/`HEAD /api/media/local/{id}`, both HLS routes | not counted |
+| viewer limit (`keyed_limit_nonzero`) | `uid` query value | 1200/min | 1200 | `GET`/`HEAD /api/media/local/{id}` | not counted |
 | `media_check_limit` | client IP | 10/min | 10 | `POST /api/media/check` | `media_check` |
 | `otlp_ip_limit` | client IP | 120/min | 120 | both OTLP POST paths | not counted |
 
@@ -208,14 +207,13 @@ outside each governor.
 ## Response conventions
 
 - JSON bodies are `application/json`; problems are `application/problem+json`; the OpenAPI
-  documents are `application/yaml`; thumbnails are `image/jpeg`; HLS playlists are
-  `application/vnd.apple.mpegurl`; byte ranges and proxied media pass the upstream content
+  documents are `application/yaml`; thumbnails are `image/jpeg`; byte ranges and proxied media pass the upstream content
   type (or `application/octet-stream`).
 - `HEAD` handlers (`/api/media/proxy/{token}`, `/api/media/local/{id}`) return the same
   status and headers with an empty body; handler-level failures are bare statuses.
 - `204` is used by `POST /api/account/password` and `DELETE /api/rooms/{id}`; `201` by
   register and the two playlist-add routes.
-- The local range and HLS handlers set `content-length` themselves; the proxy forwards the
+- The local range handler sets `content-length` itself; the proxy forwards the
   upstream value when present.
 
 ```mermaid

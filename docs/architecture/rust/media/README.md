@@ -37,14 +37,13 @@ crates/media/src/
 ├── ffprobe.rs                 every ffprobe read
 ├── sponsorblock.rs            SponsorBlock skipSegments fetch
 ├── upstream.rs                media egress reqwest clients
-├── local/                     local-file relay (L01/L03)
+├── local/                     local-file relay (L01)
 │   ├── mod.rs
 │   ├── blocks.rs              256 KiB block math
 │   ├── range.rs               Range header parsing
 │   ├── viewer.rs              viewer capability tokens
 │   ├── relay.rs               provider channel, pending chunks
-│   ├── serve.rs               gate + block assembly
-│   └── hls.rs                 ABR publish + HLS playlists
+│   └── serve.rs               gate + block assembly
 ├── proxy/                     media proxy (T20/T21)
 │   ├── mod.rs
 │   ├── handler.rs             GET/HEAD /api/media/proxy/{token}
@@ -148,7 +147,6 @@ graph TD
   ptrans["proxy/transport"]
   serve["local/serve"]
   lrelay["local/relay"]
-  lhls["local/hls"]
   lrange["local/range"]
   viewer["local/viewer"]
   thumb["thumbnail"]
@@ -190,7 +188,6 @@ graph TD
   serve --> lrelay
   serve --> lrange
   serve --> viewer
-  serve --> lhls
   thumb --> ffp
   dur --> ffp
   sb --> upstream
@@ -209,7 +206,7 @@ graph TD
 | [05-proxy-core.md](05-proxy-core.md) | Egress HTTP clients (`upstream.rs`), proxy handler, route, hooks, headers, upstream transport |
 | [06-proxy-hls-and-mint.md](06-proxy-hls-and-mint.md) | Token mint, paired-master rewriting, HLS rewrite, rewrite cache; HLS rewrite flowchart |
 | [07-ytdlp.md](07-ytdlp.md) | yt-dlp wrapper, config, gate, lock, negative cache, lease, reclaim, metrics |
-| [08-local-relay.md](08-local-relay.md) | Local-file range route, viewer capability, provider channel, block cache, ABR/HLS |
+| [08-local-relay.md](08-local-relay.md) | Local-file range route, viewer capability, provider channel, block cache |
 | [09-thumbnails-duration-ffprobe.md](09-thumbnails-duration-ffprobe.md) | Thumbnail cache and generation, ffprobe reads, duration policy, SponsorBlock |
 
 Related existing docs (read-only): [crate-dependencies](../../../crate-dependencies.md),

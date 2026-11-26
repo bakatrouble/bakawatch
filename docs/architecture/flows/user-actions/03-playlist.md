@@ -1,7 +1,7 @@
 # User actions: playlist and media
 
 Scope: adding a URL, previewing and importing a playlist link, sharing a local
-file (single and ABR set), reordering by drag, removing, retrying, re-adding
+file, reordering by drag, removing, retrying, re-adding
 and advancing, skipping, and the resolver follow-ups that fill item metadata.
 
 Where the UI lives: `web/src/components/playlist/PlaylistPanel.vue` and
@@ -318,8 +318,7 @@ media index sets (owner/ids) used for deletion sweeps.
    `viewer:remint` once per source path; the answer `session:capabilities`
    carries a fresh `viewerToken` and the URL rebuilds for the retry.
    `410 owner_offline` is returned while no provider socket is registered for
-   the media; only a fresh `local-media:ready` (sharing again, or an ABR
-   re-publish) registers a new socket. The re-grant flow re-reads the File
+   the media; only a fresh `local-media:ready` (sharing again) registers a new socket. The re-grant flow re-reads the File
    into the provider registry so reads can be answered, but it does not send
    `local-media:ready` itself.
 
@@ -358,50 +357,6 @@ sequenceDiagram
     RT-->>RG: bytes
     RG-->>V: 206 audio/video
 ```
-
----
-
-## 5. Share an ABR rendition set
-
-**Where it starts.** `PlaylistPanel.vue` → the ellipsis button
-(`aria-label="More share options"`) → `Share ABR set (up to 8 files)` →
-`onShareAbr` → `useLocalAbr.pickAndShareAbr`.
-
-**Frontend chain.**
-
-1. `pickLocalMediaFiles(8)`; every file must be non-empty, video/audio, have a
-   detectable height, and have a distinct height from the others; the parent
-   duration must be readable.
-2. Each file is shared like action 4 (`shareVariantFile`: memory registry,
-   handle persist, `POST .../items/local`, `local-media:ready`), collected in
-   order (the first file is the parent).
-3. `local-media:abr:publish {parentLocalMediaId, durationSec, variants:
-   [{localMediaId, height, bandwidth, label, mimeType, sizeBytes, name}]}` is
-   sent on the socket. Bandwidth is estimated from size and duration; labels
-   come from the height (e.g. `720p`).
-4. Any failure before the publish forgets the already shared files and shows
-   `abrError`.
-
-**Backend chain.** `crates/ws/src/inbound/local_media.rs:handle_abr_publish`
-(gate `Mutate`) → `crates/realtime/src/hub/abr.rs:publish`: parse/validate
-1–8 renditions, check room match and provider/owner ownership (`unauthorized`
-otherwise), store the ABR record on the parent meta
-(`apply_abr_to_meta`), bump the room's structural revision (item points at
-the HLS master), fan out a snapshot and answer the sender with
-`local-media:ready` for the parent.
-
-**Store writes.** `media:local:{parent}` (ABR record), `room:{id}:state`.
-
-**Resulting UI.** The server restamps the parent item's `playableUrl` to
-`/api/media/local/{id}/hls` (`restamp_abr_playable`) and bumps the structural
-revision, so the room then loads that URL. The client selects the HLS engine
-through `stores/room-local-source.ts:isHlsSource`, which accepts `.m3u8` and the
-local ABR master path `/api/media/local/{id}/hls` (with or without a query).
-The `room.ts`, `Player.vue` and `Embed.vue` pages all use it. The content-type
-probe still runs only for `/api/media/proxy/` paths; the HLS flag alone picks
-the engine for the ABR master. The quality list, when the manifest is parsed, comes from the HLS
-manifest rather than the item's `mediaStreams` extras (the ABR publish does
-not rewrite them).
 
 ---
 
@@ -588,6 +543,6 @@ Two items also have no caller:
 | --- | --- | --- |
 | Under the add input | `addError` (`role="alert"`) | SSRF text, `The playlist is full.`, `You are not allowed to change the playlist.` |
 | Import dialog | `previewError` / `importError` (`role="alert"`) | `rate_limited`, `preview_not_found`, `invalid_payload`, SSRF |
-| Inline share lines | `shareError` / `abrError` | `File is empty.`, `Only video or audio files can be shared.`, `Could not queue the file.` |
+| Inline share lines | `shareError` | `File is empty.`, `Only video or audio files can be shared.`, `Could not queue the file.` |
 | Toast | `useRoomActionToast` → `notifyFailure` | row actions (remove/retry/move/rename), `description` from `ApiError.message` |
 | Toast (socket) | `useRoomErrorToast` | every `room:error`, e.g. `room_not_found` navigates away |

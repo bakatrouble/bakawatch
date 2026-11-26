@@ -35,7 +35,6 @@ pub enum ServerMessage { ... }
 | `RoomError` | `room:error` | `RoomErrorMessage` | no |
 | `PreviewResult` | `playlist:preview:result` | `PreviewResultMessage` | no |
 | `LocalMediaRead` | `local-media:read` | `LocalMediaReadMessage` | yes |
-| `LocalMediaReadyReply` | `local-media:ready` | `LocalMediaReadyReplyMessage` | yes |
 | `LocalMediaSignalReceive` | `local-media:webrtc:signal` | `LocalMediaSignalReceiveMessage` | yes |
 
 `RoomRenamedMessage` (`room:renamed`) is defined in
@@ -61,7 +60,6 @@ in `crates/realtime/src/dispatch/s2c.rs`.
 | `room_error_with_reason(code, reason)` | `room:error` (reason set) |
 | `preview_result(preview_id, truncated, total_count, entries)` | `playlist:preview:result` |
 | `local_media_read(room_id, request_id, target_user_id, local_media_id, start, end)` | `local-media:read` |
-| `local_media_ready_reply(room_id, local_media_id)` | `local-media:ready` (stored-ABR reply) |
 | `local_media_signal_receive(room_id, from_user_id, local_media_id, signal)` | `local-media:webrtc:signal` |
 
 ### Accessors
@@ -94,18 +92,6 @@ Ask the provider for `[start, end]` of a local file. Fully flat, no nested
 | `end` | `end` | Last byte wanted (inclusive), `u64` |
 
 `TYPE = "local-media:read"`; `new(...)` fills every field.
-
-### `LocalMediaReadyReplyMessage` — `local-media:ready`
-
-Stored-ABR reply for a parent file, sent to the publishing provider; the room
-learns new renditions through `room:snapshot`.
-
-| Field | JSON | Notes |
-| --- | --- | --- |
-| `msg_type` | `type` | `local-media:ready` |
-| `room_id` | `roomId` | |
-| `local_media_id` | `localMediaId` | Parent id the ABR record was stored on |
-| `ready` | `ready` | Always `true` (`new` hardcodes it) |
 
 ### `LocalMediaSignalReceiveMessage` — `local-media:webrtc:signal`
 

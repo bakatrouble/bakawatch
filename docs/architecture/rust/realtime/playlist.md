@@ -143,11 +143,6 @@ Constants: `MAX_NAME_CHARS` 256, `MAX_MIME_CHARS` 128, `MAX_SIZE_BYTES`
 | `add_local` | `fn add_local(state, parsed, caller_id: &str, ctx) -> Result<String, PlaylistCmdError>` | Cap check (`Limit`); pushes a `local_file` item with `playbackMode: relay`, `resolving`, extras `localMediaId`, `localOriginUserId` (when the caller id is non-empty), `localMimeType`, `localSizeBytes`, `durationSeconds?`; bumps revision; logs `playlist.add` `{itemId, localMediaId}`. |
 | `apply_local_ready` | `fn apply_local_ready(state, local_media_id: &str, ctx) -> bool` | Finds the first `local_file` item for the id still `resolving`; flips to `ready`, sets `playable_url = /api/media/local/{id}`; bumps revision; logs `playlist.resolve` `{itemId, status:"ready", localMediaId}`. `false` when nothing matched. |
 
-Note: the module docs say the ABR path would prefer
-`/api/media/local/{id}/hls`, and that restamping is done by
-`hub::abr::publish` after the fact. `apply_local_ready` itself always writes the
-single-file path.
-
 ---
 
 ## playlist/player_writeback.rs

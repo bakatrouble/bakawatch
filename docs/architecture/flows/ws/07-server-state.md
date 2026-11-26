@@ -3,7 +3,7 @@
 Sources: `crates/schema/src/shared/room/snapshot.rs`,
 `crates/schema/src/ws/server/message.rs`,
 `crates/realtime/src/dispatch/{s2c,snapshot,mod}.rs`,
-`crates/realtime/src/hub/{ticker,departure,playlist,changes,local_media,abr}.rs`,
+`crates/realtime/src/hub/{ticker,departure,playlist,changes,local_media}.rs`,
 `crates/ws/src/inbound/{join,playback,presence_media,cursor_point}.rs`,
 `crates/realtime/src/playlist/rest/persist.rs`,
 `crates/realtime/src/resolve/{duration,thumbnail,stale_refresh}`,
@@ -59,7 +59,6 @@ the flattened `extra` map (`durationSeconds`, `isLive`, `thumbnailUrl`,
 | `hub::playlist::run_resolve_job` | room (errors targeted at the actor) | a queued lazy-item resolve finished |
 | `hub::playlist::spawn_background_jobs` | room | duration probe / thumbnail render finished |
 | `hub::local_media::mark_ready` | room | `local-media:ready` flipped a waiting item |
-| `hub::abr::publish` | room | `local-media:abr:publish` stored renditions |
 | `playlist::rest::persist::update_and_fanout` | room | REST add URL / add local / move / rename / remove / retry / import |
 | `hub::changes::publish_room_changed` | room | REST settings PATCH, participant kick, participant role change |
 | `resolve::stale_refresh` (`refresh.rs`) | room | a stale upstream URL was refreshed |
@@ -127,7 +126,7 @@ The ticker suppresses the first `room:control` after it starts: the baseline is
 the first cached state, and only a later revision change emits (see
 `crates/realtime/src/hub/ticker.rs`). Because the ticker watches
 `structuralRevision`, every state change that bumps the revision (playlist
-edits, playback commands, ABR publish, local-media readiness, REST edits)
+edits, playback commands, local-media readiness, REST edits)
 produces the structure shape within one 250 ms tick if the acting handler did
 not already publish it. Presence and viewer preferences do not bump
 `structuralRevision` (they bump only the CAS `revision` and `updatedAt`), so

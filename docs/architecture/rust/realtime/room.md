@@ -157,7 +157,7 @@ Depends on: `crate::dispatch::join::SessionKind`, `bakawatch_schema::room::Role`
 | --- | --- | --- |
 | `UNAUTHORIZED_CODE` | `pub const &str = "unauthorized"` | `room:error` code. |
 | `OpClass` | `enum { Mutate, ManageSecurity }` | Mutation class of a C2S type. |
-| `op_class_for` | `fn op_class_for(msg_type: &str) -> Option<OpClass>` | `room:delete` → `ManageSecurity`. Playback commands, `sponsorblock:cancel/undo`, `playlist:select`, `playlist:item:error/duration/title`, `playlist:preview`, `seek:preview`, `viewer:media:preferences`, `local-media:chunk/ready/abr:publish` → `Mutate`. Everything else (including `room:join`, `playlist:advance`, `participant:update`, `local-media:webrtc:signal`) → `None` (not gated here). |
+| `op_class_for` | `fn op_class_for(msg_type: &str) -> Option<OpClass>` | `room:delete` → `ManageSecurity`. Playback commands, `sponsorblock:cancel/undo`, `playlist:select`, `playlist:item:error/duration/title`, `playlist:preview`, `seek:preview`, `viewer:media:preferences`, `local-media:chunk/ready` → `Mutate`. Everything else (including `room:join`, `playlist:advance`, `participant:update`, `local-media:webrtc:signal`) → `None` (not gated here). |
 | `can_mutate` | `fn can_mutate(_session_kind: SessionKind, role: Role) -> bool` | `Owner | Moderator`. |
 | `authorize_advance` | `fn authorize_advance(role: Role, reason: &str) -> bool` | `skip` needs `can_mutate`; `ended` is allowed for every role; unknown reasons `false`. Runs in the transport; the advance op adds the duration check. |
 | `can_manage_security` | `fn can_manage_security(_session_kind: SessionKind, role: Role) -> bool` | `Owner` only. |

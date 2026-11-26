@@ -55,7 +55,7 @@ already user-facing English, so components usually show `err.message` with a
 generic fallback.
 
 **Busy flags.** Each async action owns a boolean (`busy`, `displayBusy`,
-`deleteBusy`, `settingsPending`, `sharing`, `abrBusy`, `importPending`, …) that
+`deleteBusy`, `settingsPending`, `sharing`, `importPending`, …) that
 disables the triggering controls and changes the button label
 ("Saving…", "Deleting…", "Importing…"). None of the components guards against
 double submits beyond these flags (except `myRooms.load()` and the controller

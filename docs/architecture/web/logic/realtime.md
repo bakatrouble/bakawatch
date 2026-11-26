@@ -323,8 +323,8 @@ From `web/src/realtime/generated/client.ts`:
   `onClose`, `onError`, `binaryType = 'arraybuffer'`. `dispatch` ignores
   non-string frames and frames without a string `type`; JSON parse errors are
   not caught.
-- `ClientMessage` union (24 messages): `cursor:point`, `room:delete`,
-  `room:join`, `local-media:chunk`, `local-media:ready`, `local-media:abr:publish`,
+- `ClientMessage` union (22 messages): `cursor:point`, `room:delete`,
+  `room:join`, `local-media:chunk`, `local-media:ready`,
   `viewer:remint`, `playlist:preview`, `participant:update`, `seek:preview`,
   `viewer:media:preferences`, `local-media:webrtc:signal`, `playlist:advance`,
   `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`,

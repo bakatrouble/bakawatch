@@ -40,7 +40,6 @@ bakawatch_realtime (lib.rs)
 │   ├── snapshot               room:snapshot projection
 │   └── store_join             store-backed room:join flow
 ├── hub                        engine state shared by socket tasks
-│   ├── abr                    local-media ABR publish
 │   ├── backend                RoomBackend: load/update rooms
 │   ├── changes                publish_room_changed
 │   ├── departure              participant departure fan-out
@@ -335,7 +334,7 @@ code: `RoomStateUpdateError`, `SlugError`, `AdmissionError`, `KickRefusal`,
 | [playlist-preview.md](playlist-preview.md) | preview enumeration (yt-dlp and Jellyfin) |
 | [playlist-rest.md](playlist-rest.md) | REST auth, mutate driver, persist/fan-out, resolve follow-up |
 | [resolve.md](resolve.md) | resolve queue, live resolver, first play, mint, duration, thumbnail, reclaim, stale refresh |
-| [hub.md](hub.md) | hub state, backend, registry, fan-out, room cache, ticker, local media, ABR |
+| [hub.md](hub.md) | hub state, backend, registry, fan-out, room cache, ticker, local media |
 | [dispatch.md](dispatch.md) | join flow, join_core, store join, router, S2C constructors, snapshot |
 | [workers-seen.md](workers-seen.md) | spawned tasks and loops (file + function only) |
 

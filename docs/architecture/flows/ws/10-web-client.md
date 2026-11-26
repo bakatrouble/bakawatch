@@ -2,7 +2,7 @@
 
 Sources: `web/src/realtime/{ws,envelope,wire-types}.ts`,
 `web/src/realtime/generated/client.ts` (generated),
-`web/src/composables/{useRoomConnection,useRoomFeed,useRoomPlayback,usePlaylist,usePresenceReporter,useCursorPointer,useViewerMediaPreferences,useLocalShare,useLocalAbr,useRoomSecurity,useRoomErrorToast,useJoinPassword}.ts`,
+`web/src/composables/{useRoomConnection,useRoomFeed,useRoomPlayback,usePlaylist,usePresenceReporter,useCursorPointer,useViewerMediaPreferences,useLocalShare,useRoomSecurity,useRoomErrorToast,useJoinPassword}.ts`,
 `web/src/stores/{room,room-presence,room-pointers,room-seek-preview,control-clock,room-local-source}.ts`,
 `web/src/pages/{Room,Player,Control,Embed}.vue`,
 `web/src/player/{server-clock,sync,sponsorblock,cursor-point}.ts`.
@@ -129,8 +129,7 @@ flowchart LR
 | `cursor:point` | `useRoomPlayback.sendCursorPoint` ← `useCursorPointer` | connected + snapshot |
 | `viewer:media:preferences` | `useViewerMediaPreferences` (`chooseStream`, `chooseCaption`, `chooseAudio`) | `canSend()` |
 | `local-media:chunk` | `useLocalShare.answerRead` | — |
-| `local-media:ready` | `useLocalShare.shareFile`, `useLocalAbr.shareVariantFile` | — |
-| `local-media:abr:publish` | `useLocalAbr.pickAndShareAbr` | — |
+| `local-media:ready` | `useLocalShare.shareFile` | — |
 | `viewer:remint` | none | — |
 | `local-media:webrtc:signal` | none | — |
 
@@ -142,9 +141,6 @@ mutate-only on both sides.
 
 ## Messages with no consumer
 
-- `local-media:ready` (the ABR stored reply): bridged, never subscribed. The
-  provider's own `local-media:ready` C2S announcement is the only direction the
-  web uses.
 - `local-media:webrtc:signal` (the forwarded signal): bridged, never
   subscribed; no web sender either, so the P2P path is not implemented in this
   client.

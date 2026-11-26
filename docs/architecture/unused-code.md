@@ -102,7 +102,7 @@ Applied on `integrate/drain` (commit "SYNC-304: ..."). Rows marked **Removed in 
 | `room_error_with_reason` | function | `crates/schema/src/ws/server/message.rs:176` | b | no production reference; tests at `crates/schema/tests/unit/ws/server/message.rs:25` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `preview_result` | function | `crates/schema/src/ws/server/message.rs:182` | b | no production reference; tests at `crates/schema/tests/unit/ws/server/message.rs:26` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `local_media_read` | function | `crates/schema/src/ws/server/message.rs:198` | b | no production reference; tests at `crates/schema/tests/unit/ws/server/message.rs:27` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `local_media_ready_reply` | function | `crates/schema/src/ws/server/message.rs:226` | b | no production reference; tests at `crates/schema/tests/unit/ws/server/message.rs:28` | keep if part of the tested public/test-helper surface, otherwise remove |
+| `local_media_ready_reply` | function | `crates/schema/src/ws/server/message.rs:226` | b | **Removed in SYNC-294**: the S2C ABR reply was deleted with ABR sharing | removed in SYNC-294 |
 | `run_storage_contract` | function | `crates/store/src/contract.rs:74` | b | no production reference; tests at `crates/store/tests/unit/sql/tests.rs:16` (test support API) | keep if part of the tested public/test-helper surface, otherwise remove |
 | `slug_indexed` | function | `crates/store/src/repos/live/slug.rs:113` | b | no production reference; tests at `tests/realtime_sweep.rs:155` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `viewer_get` | function | `crates/store/src/repos/media.rs:91` | b | no production reference; tests at `tests/valkey_scripts/session_tests.rs:54` | keep if part of the tested public/test-helper surface, otherwise remove |
@@ -216,9 +216,9 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `ConnectionToastOptions` | interface | `web/src/composables/useConnectionToast.ts:12` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `CursorPointerOptions` | interface | `web/src/composables/useCursorPointer.ts:20` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `HashIdentity` | interface | `web/src/composables/useHashIdentity.ts:7` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `ABR_MAX_FILES` | const | `web/src/composables/useLocalAbr.ts:24` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `AbrShareResult` | interface | `web/src/composables/useLocalAbr.ts:26` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `LocalAbrController` | type | `web/src/composables/useLocalAbr.ts:183` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove) |
+| `ABR_MAX_FILES` | const | `web/src/composables/useLocalAbr.ts:24` | c | only same-file references; never imported | **Removed in SYNC-294** (file deleted with ABR sharing) |
+| `AbrShareResult` | interface | `web/src/composables/useLocalAbr.ts:26` | c | only same-file references; never imported | **Removed in SYNC-294** (file deleted with ABR sharing) |
+| `LocalAbrController` | type | `web/src/composables/useLocalAbr.ts:183` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove); the file itself is removed in SYNC-294 |
 | `LocalShareResult` | interface | `web/src/composables/useLocalShare.ts:66` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `RestoreCandidate` | interface | `web/src/composables/useLocalShare.ts:72` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `SourceRetryAction` | type | `web/src/composables/useLocalSourceRetry.ts:9` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
@@ -499,7 +499,7 @@ Separate from the class counts: 9 Valkey key rows (11 key patterns) have no prod
 ## Uncertain items
 
 - `AllowListError::Empty`: confirmed never constructed, but it is part of the public error enum and the guard deliberately skips empty entries; removing it changes the public error surface.
-- `ServerMessage::LocalMediaReadyReply`: the variant is constructed only by the test-only `local_media_ready_reply` constructor, so the variant may be production-dead even though the enum variant itself is matched in serialization code.
+- **Removed in SYNC-294.** `ServerMessage::LocalMediaReadyReply`: the variant is constructed only by the test-only `local_media_ready_reply` constructor, so the variant may be production-dead even though the enum variant itself is matched in serialization code.
 - `SignalType::Ice` / `SignalType::Hangup`: no Rust construction outside tests, but they are wire enums deserialized from client/server JSON; they are live as schema, not dead code.
 - `AdminRoomsResponse` and `MyRoomsResponse`: no Rust construction site, but `@return` doc annotations name them and oas-forge scans those annotations into `src/docs/openapi.yaml`; they are live for API generation.
 - `THUMBNAIL_WIDTH`: ripgrep of stripped code shows no reference, but `format!("scale={THUMBNAIL_WIDTH}:-1")` uses inline capture at `crates/media/src/thumbnail/mod.rs:215`; it is live.

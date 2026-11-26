@@ -62,12 +62,9 @@ Composables/helpers: `usePlaylistDrag` (rows, drag state, pointer handlers),
 - `copiedId = ref<string | null>(null)` — row whose URL was just copied.
 - `addError` = `controller.addError`.
 - Share-derived: `shareBusy` (`share.sharing`), `shareError`
-  (`share.shareError`), `abrBusy` (`share.abrSharing`), `abrError`
-  (`share.abrError`), `restoreList` (`share.restoreCandidates`),
+  (`share.shareError`), `restoreList` (`share.restoreCandidates`),
   `restoreMessage` (`share.restoreNotice`), `regrantBusy` (`share.regranting`).
   Each falls back to `false` / `''` / `[]` when `share` is absent.
-- `shareMenuItems` — one item: label "Share ABR set (up to 8 files)" or
-  "Sharing ABR…", disabled while `abrBusy`, `onSelect: onShareAbr`.
 
 ### Functions
 
@@ -78,8 +75,6 @@ Composables/helpers: `usePlaylistDrag` (rows, drag state, pointer handlers),
   the input on success. `addUrl` trims inside the controller.
 - `onShare()` — `void props.share?.pickAndShare()` (opens the file picker when
   the browser supports it, shares otherwise; no-op without `share`).
-- `onShareAbr()` — `void props.share?.pickAndShareAbr()` (multi-file ABR set,
-  up to 8 files).
 - `onRegrant()` — `void props.share?.regrantAccess()` (re-requests permission
   for persisted file handles after a reload).
 - `displayUrl(item)` — `sourceUrl` when non-empty, else `playableUrl`.
@@ -100,7 +95,6 @@ Composables/helpers: `usePlaylistDrag` (rows, drag state, pointer handlers),
 | --- | --- | --- |
 | Media URL input + "Add Media" (submit) | `canMutate`; button disabled on blank input | `onAdd` → WS `playlist:preview` for playlist links, else `POST /api/rooms/{id}/playlist/items` |
 | "Share Local File" | `canMutate`, `share` present, not sharing | `onShare` → picker, `POST .../items/local`, `local-media:ready` |
-| Ellipsis share menu → "Share ABR set" | same, not ABR-busy | `onShareAbr` |
 | "Re-grant file access" | restore candidates exist | `onRegrant` |
 | Row pointer down / move / up | draggable row (`canMutate` and index ≠ 0) | reorder preview; on release `POST .../items/{itemId}/move` with the final index |
 | Media link | `sourceUrl` is http(s) | opens the original page in a new tab |
@@ -118,10 +112,10 @@ order drops the optimistic order when no drag is active.
 
 - Add form only when `canMutate`: URL input (`type="url"`,
   `aria-label="media url"`), plus-button; `addError` below in `role="alert"`;
-  then the share fieldset (Share button + dropdown).
+  then the share fieldset (Share button).
 - `PlaylistImportDialog` is always rendered (it self-opens from controller
   state).
-- Share/ABR error lines in `role="alert"`.
+- Share error lines in `role="alert"`.
 - Restore block when `canMutate && share`: notice and the candidate filenames,
   with the re-grant button; otherwise just the notice when present.
 - List (`ul.playlist-list`) when `items.length > 0`:

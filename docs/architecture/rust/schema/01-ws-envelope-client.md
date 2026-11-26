@@ -9,10 +9,10 @@ Files: `crates/schema/src/ws/mod.rs`, `crates/schema/src/ws/envelope.rs`,
 ## `ws/mod.rs`
 
 Re-exports: `MessageKind`, `PlaylistPreviewMessage`,
-`media::{AbrPublishMessage, LocalMediaChunkMessage, LocalMediaReadyMessage,
+`media::{LocalMediaChunkMessage, LocalMediaReadyMessage,
 ViewerRemintMessage}`, `ClientMessage`, `signal::{LocalMediaSignalMessage,
 SignalBody, SignalType}`, `Envelope`, `server::media::{LocalMediaReadMessage,
-LocalMediaReadyReplyMessage, LocalMediaSignalReceiveMessage}`, `ServerMessage`.
+LocalMediaSignalReceiveMessage}`, `ServerMessage`.
 
 The wire envelope is flat: `{type, requestId?, sourceUserId?, …fields inline}`.
 Every struct in this module models one message exactly that way. S2C events
@@ -84,7 +84,6 @@ transport answers `invalid_payload`.
 | `ViewerMediaPreferences` | `viewer:media:preferences` | `ViewerMediaPreferencesMessage` | none |
 | `LocalMediaChunk` | `local-media:chunk` | `LocalMediaChunkMessage` | none |
 | `LocalMediaReady` | `local-media:ready` | `LocalMediaReadyMessage` | none |
-| `LocalMediaAbrPublish` | `local-media:abr:publish` | `AbrPublishMessage` | none |
 | `ViewerRemint` | `viewer:remint` | `ViewerRemintMessage` | none |
 | `LocalMediaSignal` | `local-media:webrtc:signal` | `LocalMediaSignalMessage` | `WebrtcSignal` |
 
@@ -166,13 +165,6 @@ Binary fast path: `u32 BE id-len || requestId || raw bytes`. Late or unknown
 | `size_bytes` | `sizeBytes` | yes | Bytes |
 | `content_type` | `contentType` | yes | MIME |
 | `ready` | `ready` | yes | `false` unmarks the provider; default semantics `true` |
-
-### `AbrPublishMessage` — `local-media:abr:publish`
-
-Fields: `type`, envelope, `parentLocalMediaId`, `durationSec: f64`,
-`variants: Vec<AbrVariant>` (1–8 renditions). The sender must own the parent
-meta. Success fans out `room:snapshot` and replies S2C `local-media:ready` for
-the parent.
 
 ### `ViewerRemintMessage` — `viewer:remint`
 

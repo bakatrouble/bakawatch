@@ -1,7 +1,7 @@
-# Local-file relay (L01) and local HLS (L03)
+# Local-file relay (L01)
 
 Files: `crates/media/src/local/mod.rs`, `blocks.rs`, `range.rs`, `viewer.rs`,
-`relay.rs`, `serve.rs`, `hls.rs`.
+`relay.rs`, `serve.rs`.
 
 | File | Owns | Depends on |
 | --- | --- | --- |
@@ -10,8 +10,7 @@ Files: `crates/media/src/local/mod.rs`, `blocks.rs`, `range.rs`, `viewer.rs`,
 | `range.rs` | `Range` parsing, `Content-Range` text | none |
 | `viewer.rs` | viewer capability token mint/hash/validate | `base64`, `rand`, `sha2`, `bakawatch_store` (`Store`, `media::{ViewerCapability, ViewerError}`, `valkey::VIEWER_CAPABILITY_TTL_SECS`) |
 | `relay.rs` | pending chunk table, provider presence, chunk wire parsing | `base64`, `rand`, `serde_json`, `tokio::sync::oneshot`, `std::collections` |
-| `serve.rs` | `RangeService`, the read gate, block assembly, playlist serving | `std::net::IpAddr`, `std::time::Duration`, `bakawatch_schema::shared::FanoutEvent`, `tokio::sync::broadcast`, `hls`, `range`, `relay`, `viewer`, `bakawatch_store::media::LocalMediaMeta` |
-| `hls.rs` | ABR publish validation, master/variant playlist text | `bakawatch_schema::shared::{AbrVariant, media::{MAX_BANDWIDTH_BPS, MAX_VARIANT_BYTES}}`, `bakawatch_store::media::{AbrInfo, LocalMediaMeta}`, `m3u8-rs`, `serde_json` |
+| `serve.rs` | `RangeService`, the read gate, block assembly | `std::net::IpAddr`, `std::time::Duration`, `bakawatch_schema::shared::FanoutEvent`, `tokio::sync::broadcast`, `range`, `relay`, `viewer`, `bakawatch_store::media::LocalMediaMeta` |
 
 The provider browser holds the `File`; the server never sees uploads
 (`POST /api/media/local` stays 410). Viewers fetch byte ranges through
@@ -26,20 +25,15 @@ Wire shapes (built/parsed directly, no WS schema import):
   base64 `data`) or the binary fast path
   `u32 BE id-len || requestId || raw bytes`
 * C2S `local-media:ready {localMediaId, name?, size?, contentType?, ready?}`
-* C2S `local-media:abr:publish {parentLocalMediaId, durationSec, variants[1..8]}`
 
 ## `local/mod.rs`
 
 Module declarations and re-exports:
 
 ```rust
-pub mod blocks; pub mod hls; pub mod range; pub mod relay; pub mod serve; pub mod viewer;
+pub mod blocks; pub mod range; pub mod relay; pub mod serve; pub mod viewer;
 
 pub use blocks::{BLOCK_BYTES, blocks_for_range};
-pub use hls::{ABR_PUBLISH_MESSAGE_TYPE, ABR_READY_MESSAGE_TYPE, AbrPublish,
-    AbrPublishError, AbrPublishFields, HLS_CONTENT_TYPE, HLS_MAX_AGE_SECS,
-    MAX_VARIANTS, MIN_VARIANTS, SEGMENT_SECS, abr_ready_event, apply_abr_to_meta,
-    master_playlist_text, parse_abr_publish, plan_segments, variant_playlist_text};
 pub use range::{MAX_AGE_SECS, MAX_SINGLE_READ_BYTES, ParsedRange, RangeError,
     content_range_value, parse_range_header};
 pub use relay::{ChunkError, ChunkMessage, ChunkOutcome, ChunkParseError,
@@ -166,14 +160,11 @@ socket. Zero polling: `complete`/`cancel` remove the entry.
 | `ServedRange` | `{ kind, start, end, size, content_type, bytes }` | A servable read |
 | `FetchError` (private) | `enum { Timeout, Provider(String), Store(String) }` | Internal fetch failure |
 | `PlannedSpan` (private) | `{ kind, start, end }` | Resolved span |
-| `HlsRefusal` | `enum { Gate(RangeRefusal), VariantNotFound, NotReady }` | Playlist refusal |
 
 | Function | Signature | Purpose | Side effects | Errors |
 | --- | --- | --- | --- | --- |
 | `serve` | `async (service, media_id, vt, uid, client_ip, range) -> Result<ServedRange, RangeRefusal>` | `gate` → `planned_span` → `fetch_span`; builds the result | Valkey, fan-out, provider wait | `RangeRefusal` |
 | `gate` | `async (service, media_id, vt, uid, client_ip) -> Result<LocalMediaMeta, RangeRefusal>` | Requires `vt` and `uid` (else `InvalidCapability`) and an IP (else `ConnectInfoMissing`); `meta_get` (miss → `NotFound`, error → `StoreUnavailable`); requires `ready` and a non-zero size (else `NotReady`); validates the capability (invalid → `InvalidCapability`, error → `StoreUnavailable`); requires `providers.is_online` (else `OwnerOffline`). Capabilities stay valid while the owner is away, so the answer is 410, not 403 | Valkey reads, capability bind/refresh | `RangeRefusal` |
-| `master_playlist` | `async (service, media_id, vt, uid, client_ip) -> Result<String, RangeRefusal>` | `gate`, re-extract `vt`/`uid`, `master_playlist_text` | as `gate` | `RangeRefusal` |
-| `variant_playlist` | `async (service, media_id, variant_id, vt, uid, client_ip) -> Result<String, HlsRefusal>` | `gate`; with ABR, the variant must exist with a positive size (`VariantNotFound` / `NotReady`); without ABR the only valid variant id is the media id (size from meta, duration `SEGMENT_SECS`); builds `variant_playlist_text` | as `gate` | `HlsRefusal` |
 | `planned_span` (private) | `(range, size) -> Result<PlannedSpan, RangeRefusal>` | `Full` → `0..size-1`; `Ranged` clamped so a partial read never exceeds `MAX_SINGLE_READ_BYTES` (the API answers 206 with the capped `Content-Range`); `Unsatisfiable` → `RangeNotSatisfiable { size }` | none | `RangeNotSatisfiable` |
 | `fetch_span` (private) | `async (service, meta, span) -> Result<Vec<u8>, RangeRefusal>` | `fetch_bytes` with failures mapped to `ProviderTimeout`, `ProviderError`, `StoreUnavailable`; provider/cache details logged | as `fetch_bytes` | mapped refusals |
 | `fetch_bytes` (private) | `async (service, meta, start, end) -> Result<Vec<u8>, FetchError>` | For each block start: `media.block_get` (hit → bytes, miss → `read_block_from_provider`, error → `Store`); slices `start..=end` out of each block; a short or misplaced block is `FetchError::Timeout` | Valkey reads, provider reads | `FetchError` |
@@ -200,46 +191,3 @@ sequenceDiagram
   end
   S-->>V: 200/206 bytes
 ```
-
-## `local/hls.rs`
-
-C2S `local-media:abr:publish` validation, storage on the parent meta, and the
-two playlist texts. Playlists are written with `m3u8-rs` (6.0.1), never by
-hand. Segment bytes are approximated: fixed 6 s slices mapped to bytes via
-`sizeBytes / durationSec` (no container index; `media-seek` is only a
-transitive dependency).
-
-| Item | Value | Meaning |
-| --- | --- | --- |
-| `ABR_PUBLISH_MESSAGE_TYPE` | `local-media:abr:publish` | C2S publish |
-| `ABR_READY_MESSAGE_TYPE` | `local-media:ready` | S2C stored reply |
-| `MIN_VARIANTS` / `MAX_VARIANTS` | `1` / `8` | Variant count |
-| `MAX_LABEL_CHARS` | `64` | Label cap |
-| `MAX_HEIGHT_PX` | `4320` | Height bound |
-| `MAX_DURATION_SECS` | `7 * 24 * 3600` | Duration bound |
-| `SEGMENT_SECS` | `6.0` | Segment length |
-| `HLS_MAX_AGE_SECS` | `5` | Playlist cache max-age |
-| `HLS_CONTENT_TYPE` | `application/vnd.apple.mpegurl` | Both HLS routes |
-
-| Item | Shape | Purpose |
-| --- | --- | --- |
-| `AbrPublish` | `{ parent_id, duration_sec: f64, variants: Vec<AbrVariant> }` | Validated publish |
-| `AbrPublishError` | `struct AbrPublishError(pub &'static str)` | Rejection reason, surfaced as `invalid_payload` |
-| `AbrPublishFields<'a>` | `{ parent_local_media_id, duration_sec, variants: &'a [AbrVariant] }` | Media-owned view the WS transport adapts into |
-| `SegmentPlan` | `{ offset, length, duration }` | One planned segment |
-
-| Function | Signature | Purpose | Side effects | Errors |
-| --- | --- | --- | --- | --- |
-| `parse_abr_publish` | `(AbrPublishFields) -> Result<AbrPublish, AbrPublishError>` | Parent id trimmed, non-empty, ≤128 chars (`bad_parent`); duration finite, > 0, ≤ max (`bad_duration`); 1–8 variants (`bad_variant_count`); each via `parse_variant`; duplicate ids (`duplicate_variant_id`) and heights (`duplicate_height`) rejected | none | reasons above |
-| `parse_variant` (private) | `(&AbrVariant) -> Result<AbrVariant, AbrPublishError>` | Id trimmed 1..=128 (`bad_variant_id`); height 1..=4320 (`bad_height`); bandwidth 1..=`MAX_BANDWIDTH_BPS` (`bad_bandwidth`); label ≤64 chars (`bad_label`); `sizeBytes` when present must be 1..=`MAX_VARIANT_BYTES` (`bad_size`); name ≤256 (`bad_name`); MIME trimmed and dropped when empty or >128 | none | reasons |
-| `apply_abr_to_meta` | `(&mut LocalMediaMeta, &AbrPublish)` | Sets `abr = AbrInfo { status: "ready", duration_sec, variants }` on the caller's record (the caller persists it) | none | none |
-| `abr_ready_event` | `(room_id, parent_id) -> Value` | S2C `local-media:ready { roomId, localMediaId, ready: true }` | none | none |
-| `encode_query_value` (private) | `(value) -> String` | Percent-encode everything except unreserved ASCII | none | none |
-| `variant_uri` | `(parent_id, variant_id, vt, uid) -> String` | `/api/media/local/{parent}/hls/{variant}?vt=…&uid=…` | none | none |
-| `segment_uri` | `(media_id, vt, uid) -> String` | `/api/media/local/{id}?vt=…&uid=…` | none | none |
-| `codecs_from_mime` (private) | `(Option<&str>) -> Option<String>` | RFC 6381 `codecs="…"` parameter only | none | none |
-| `estimated_width` (private) | `(height) -> u64` | 16:9 estimate, rounded down to an even number | none | none |
-| `master_variant` (private) | `(parent_id, variant_id, height, bandwidth, codecs, vt, uid) -> VariantStream` | BANDWIDTH always; RESOLUTION/CODECS when known | none | none |
-| `master_playlist_text` | `(parent_id, parent_mime, abr: Option<&AbrInfo>, vt, uid) -> String` | With ABR: one variant per rendition. Without: a single variant wrapping the parent file at 2 Mbit/s, no resolution | none | none (writer errors ignored; ASCII output, lossy UTF-8 conversion) |
-| `plan_segments` | `(size_bytes, duration_sec) -> Vec<SegmentPlan>` | Empty for zero size or non-finite/non-positive duration; `count = ceil(duration / 6).max(1)`; byte boundaries `index*size/count .. (index+1)*size/count`; durations 6 s and a shorter last one (min 0.1) | none | none |
-| `variant_playlist_text` | `(media_id, size_bytes, duration_sec, vt, uid) -> String` | VOD media playlist (version 4, `target_duration = 6`, `end_list`): each segment points at the range route with a `ByteRange` | none | none |

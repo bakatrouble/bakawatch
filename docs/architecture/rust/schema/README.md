@@ -18,7 +18,7 @@ never-called function whose doc block anchors the document header.
 | [01-ws-envelope-client.md](01-ws-envelope-client.md) | `ws` root, `Envelope` and lenient decoders, `ClientMessage`, rate-limit kinds, client media and signal messages |
 | [02-ws-server.md](02-ws-server.md) | `ServerMessage` and the server media messages |
 | [03-shared-room.md](03-shared-room.md) | Fan-out event, join/delete, presence C2S messages, snapshot and control payloads, notices |
-| [04-shared-playback-playlist.md](04-shared-playback-playlist.md) | Playback mode and commands, playlist commands, preview/import views, `AbrVariant` |
+| [04-shared-playback-playlist.md](04-shared-playback-playlist.md) | Playback mode and commands, playlist commands, preview/import views |
 | [05-room-record.md](05-room-record.md) | `RoomState` and every nested value type, the durable/ephemeral split, the action-log projection, SponsorBlock, `Caller` |
 | [06-http-dtos.md](06-http-dtos.md) | Every HTTP request, response and query type with its endpoint |
 | [07-message-index.md](07-message-index.md) | One-page lists: every C2S message type, every S2C message type, every HTTP type |

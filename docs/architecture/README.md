@@ -8,7 +8,7 @@ Every page under this folder was written from the source code, file by file. Whe
 flowchart LR
   Browser["Browser (web/)"] -- "REST /api/*" --> Api[api]
   Browser -- "WS /api/ws" --> Ws[ws]
-  Browser -- "media /api/proxy, /hls, local range" --> Media[media]
+  Browser -- "media /api/proxy, local range" --> Media[media]
   Api --> Realtime[realtime]
   Ws --> Realtime
   Realtime --> Store[store]

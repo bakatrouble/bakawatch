@@ -1,7 +1,7 @@
 # API routes: health, local media, proxy, thumbnails, OTLP
 
 Modules: `routes/health.rs`, `local.rs`, `local_gate.rs`, `local_range.rs`,
-`local_hls.rs`, `media_check.rs`, `proxy.rs`, `thumbnails.rs`, `otlp.rs`.
+`media_check.rs`, `proxy.rs`, `thumbnails.rs`, `otlp.rs`.
 
 | Module | Dependencies |
 | --- | --- |
@@ -9,7 +9,6 @@ Modules: `routes/health.rs`, `local.rs`, `local_gate.rs`, `local_range.rs`,
 | `local.rs` | `axum`, `routes::http_problem` |
 | `local_gate.rs` | `axum`, `tower_governor`, `http`, `std::net` |
 | `local_range.rs` | `axum`, `bakawatch_media::local::{serve, MAX_AGE_SECS, content_range_value}`, `bakawatch_realtime::hub::RoomHub`, `bakawatch_schema::http::LocalQuery`, `crate::ratelimit_layers`, `local_gate`, `http_problem` |
-| `local_hls.rs` | `axum`, `bakawatch_media::local::{hls, serve}`, `bakawatch_schema::http::HlsQuery`, `local_gate`, `local_range`, `http_problem`, `bakawatch_ratelimit::http` |
 | `media_check.rs` | `axum`, `serde_json`, `bakawatch_egress::{dns, guard}`, `bakawatch_media::{config, resolve::{check, cors_probe}, ytdlp}`, `bakawatch_ratelimit::metrics`, `bakawatch_schema::http`, `crate::ratelimit_layers`, `http_problem` |
 | `proxy.rs` | `axum`, `bakawatch_egress::{dns, guard}`, `bakawatch_media::{config, proxy}`, `bakawatch_ratelimit::metrics`, `bakawatch_realtime::{config, hub::fanout, resolve::stale_refresh}`, `bakawatch_store`, `crate::ratelimit_layers`, `http_problem` |
 | `thumbnails.rs` | `axum`, `bakawatch_media::thumbnail`, `http_problem` |
@@ -71,16 +70,6 @@ their `503` bodies stay status reports. No rate limit and no session.
 | `served_response` | `fn served_response(ServedRange, head_only: bool) -> Response` (private) | `200` (full) or `206` (partial) with `content-type`, `accept-ranges: bytes`, `cache-control: private, max-age=15`, `access-control-allow-origin: *`, `content-length`, and `content-range` for partial. `HEAD` sends no body. A builder failure (corrupt provider content type) → 500 `store_unavailable`. | None. |
 | `local_range_handler` | `async fn local_range_handler(State, Path(media_id), Query(LocalQuery), method: Method, headers: HeaderMap, MaybePeer) -> Response` (private) | Reads the `Range` header, resolves the client with `client_address(&state.client_ip, …)`, calls `serve_local_range`, `head_only = method == HEAD`. | As above. |
 | `router` | `pub fn router(state: RangeService) -> Router` | `/media/local/{id}` GET + HEAD, layered with the per-viewer limit (1200/min) then the per-IP `proxy_ip_limit` (2400/min, outermost). | Installs governor layers. |
-
-## `routes/local_hls.rs` — HLS playlists
-
-| Item | Signature | Purpose | Side effects / errors |
-| --- | --- | --- | --- |
-| `error` | `fn error(status, code) -> Response` (private) | Problem body; HLS routes are GET-only. | None. |
-| `playlist_response` | `fn playlist_response(text: String) -> Response` (private) | `200 application/vnd.apple.mpegurl`, `cache-control: private, max-age=5`, `access-control-allow-origin: *`, `content-length`. | None. |
-| `master_handler` | `async fn master_handler(State(RangeService), Path(media_id), Query(HlsQuery), HeaderMap, MaybePeer) -> Response` (private) | `master_playlist`: one variant per ABR rendition, else a single variant wrapping the parent file. Refusals reuse `local_range::refusal_response(_, false)`. | Reads meta and ABR records; provider gate. |
-| `variant_handler` | `async fn variant_handler(State, Path((media_id, variant_id)), Query(HlsQuery), HeaderMap, MaybePeer) -> Response` (private) | `variant_playlist`: VOD, fixed 6 s segments as byte ranges over the range route. `VariantNotFound` 404 `variant_not_found`; `NotReady` 404 `not_ready`; gate refusals as above. | Same. |
-| `router` | `pub fn router(state: RangeService) -> axum::Router` | `/media/local/{id}/hls` and `/media/local/{id}/hls/{variantId}` GET, with the same per-viewer + per-IP layers as the range route. | Installs governor layers. |
 
 ## `routes/media_check.rs` — `POST /api/media/check`
 

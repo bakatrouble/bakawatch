@@ -128,9 +128,9 @@ picks "the first joined room", a socket that joined several rooms (not done by
 the web client, which re-joins on rename rather than adding a room) gets an
 arbitrary one.
 
-`dispatch_direct` intercepts five types that have no router handler:
+`dispatch_direct` intercepts four types that have no router handler:
 `room:delete`, `local-media:chunk`, `local-media:ready`,
-`local-media:abr:publish`, `viewer:remint`. All five do their own
+`viewer:remint`. All four do their own
 `gate::authorize` where a gate applies.
 
 ## Router: rate bucket, gate, handler
@@ -147,7 +147,7 @@ arbitrary one.
      `sponsorblock:*`, `playlist:select`, `playlist:item:error`,
      `playlist:item:duration`, `playlist:item:title`, `playlist:preview`,
      `seek:preview`, `viewer:media:preferences`, `local-media:chunk`,
-     `local-media:ready`, `local-media:abr:publish`.
+     `local-media:ready`.
    - `OpClass::ManageSecurity` → `Role::Owner` only: `room:delete`.
    - `None` (never gated): `room:join`, `playlist:advance`,
      `participant:update`, `cursor:point`, `viewer:remint`,

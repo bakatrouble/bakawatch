@@ -138,21 +138,3 @@ before the cut. Answers the sender's socket only. `TYPE` and
 `{ added: Vec<AddedItemView>, skipped: Vec<EntryIssueView>, failed:
 Vec<EntryIssueView> }`, plus `new(added, skipped, failed)`. Used as
 `ImportResponse.outcome` on the REST import route.
-
-## `AbrVariant` (`shared/media.rs`)
-
-One ABR rendition as published by the provider browser.
-
-| Field | JSON | Notes |
-| --- | --- | --- |
-| `local_media_id` | `localMediaId` | The rendition file's own `media:local:{id}` |
-| `height` | `height` | Pixels; width is estimated 16:9 |
-| `bandwidth` | `bandwidth` | Bit/s, `1..=MAX_BANDWIDTH_BPS` |
-| `label` | `label` | Display label (≤64 chars), `#[serde(default)]` |
-| `mime_type` | `mimeType` | Optional, omitted when `None` |
-| `size_bytes` | `sizeBytes` | Optional, `1..=MAX_VARIANT_BYTES` |
-| `name` | `name` | Display name, `#[serde(default)]` |
-
-Numeric bounds declared here: `MAX_BANDWIDTH_BPS = 200_000_000`,
-`MAX_VARIANT_BYTES = 1 << 43`. The bound checks themselves are in the
-`local-media:abr:publish` handler.

@@ -11,13 +11,12 @@ Sources read for this folder (all lines):
   presence, room notices, snapshot, fanout).
 - `crates/ws/src/**` — transport, inbound handlers, signaling.
 - `crates/realtime/src/**` — dispatch (join, router, s2c, snapshot), hub
-  (fanout, registry, ticker, cache, local media, ABR, preview, playlist),
+  (fanout, registry, ticker, cache, local media, preview, playlist),
   room rules (gate, playback, presence, sponsor, wait, delete, kick, role,
   settings), playlist reducers, resolve queue.
 - `crates/store/src/**` — room record (durable SQL half + ephemeral Valkey
   half), CAS, pub/sub publish, local-media meta, previews.
-- `crates/media/src/local/**` — provider relay (`local-media:read` emission),
-  ABR validation.
+- `crates/media/src/local/**` — provider relay (`local-media:read` emission).
 - `crates/ratelimit/src/room.rs` — the WS buckets.
 - `web/src/realtime/**`, `web/src/stores/**`, `web/src/composables/**`,
   `web/src/pages/{Room,Player,Control,Embed}.vue` — the browser side.
@@ -32,7 +31,7 @@ Sources read for this folder (all lines):
 | [03-client-playback.md](03-client-playback.md) | `playback:play`, `playback:pause`, `playback:seek`, `playback:rate`, `sponsorblock:cancel`, `sponsorblock:undo`. |
 | [04-client-playlist.md](04-client-playlist.md) | `playlist:select`, `playlist:advance`, `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`, `playlist:preview`. |
 | [05-client-presence.md](05-client-presence.md) | `participant:update`, `seek:preview`, `cursor:point`, `viewer:media:preferences`. |
-| [06-client-local-media.md](06-client-local-media.md) | `local-media:chunk`, `local-media:ready`, `local-media:abr:publish`, `viewer:remint`, `local-media:webrtc:signal`. |
+| [06-client-local-media.md](06-client-local-media.md) | `local-media:chunk`, `local-media:ready`, `viewer:remint`, `local-media:webrtc:signal`. |
 | [07-server-state.md](07-server-state.md) | `room:snapshot`, `room:control`, `presence:batch` — the room-state frames and every emitter. |
 | [08-server-notices.md](08-server-notices.md) | `room:deleted`, `room:renamed`, `room:kicked`, `room:join:rejected`, `room:admission:changed`, `session:capabilities`, `session:clock`, `room:error`. |
 | [09-server-media.md](09-server-media.md) | `playlist:preview:result`, `local-media:read`, `local-media:ready` (reply), `local-media:webrtc:signal` (receive). |
@@ -57,7 +56,7 @@ S2C frames come in three shapes (all built from typed structs, never ad hoc
 2. `{type, payload: {...}}` with no room — `room:error`,
    `room:join:rejected` (its `payload.roomId` is nullable), `session:clock`.
 3. Fully flat — `playlist:preview:result`, `local-media:read`,
-   `local-media:ready` (the ABR reply), `local-media:webrtc:signal` (the
+   `local-media:webrtc:signal` (the
    forwarded signal).
 
 `session:clock` and `room:error` carry neither a room nor a `requestId`;
@@ -100,7 +99,6 @@ and `local-media:webrtc:signal` each carry one C2S and one S2C entry.
 | `viewer:media:preferences` | mutate | none | Store the sender's per-item stream/caption/audio choice. | [05](05-client-presence.md) |
 | `local-media:chunk` | mutate | none | Provider answer to a parked `local-media:read` (JSON or binary). | [06](06-client-local-media.md) |
 | `local-media:ready` | mutate | none | Announce a provider-held file; flips a waiting playlist item to ready. | [06](06-client-local-media.md) |
-| `local-media:abr:publish` | mutate | none | Publish 1–8 renditions for a parent file; answers `local-media:ready`. | [06](06-client-local-media.md) |
 | `viewer:remint` | none | none | Rotate the range-route capability; answers `session:capabilities`. | [06](06-client-local-media.md) |
 | `local-media:webrtc:signal` | none | `webrtc_signal` | Forward an offer/answer/ICE to one participant. | [06](06-client-local-media.md) |
 
@@ -124,7 +122,6 @@ session kind (`crates/realtime/src/room/gate.rs`).
 | `room:error` | payload | sender / target user | Refusal with a code, optional `reason`/`retryAfterMs`. | [08](08-server-notices.md) |
 | `playlist:preview:result` | flat | sender | Stored preview entries for one `playlist:preview`. | [09](09-server-media.md) |
 | `local-media:read` | flat | room (addressed by `targetUserId`) | Ask the provider for a byte range. | [09](09-server-media.md) |
-| `local-media:ready` | flat | sender | The ABR record was stored for the parent file. | [09](09-server-media.md) |
 | `local-media:webrtc:signal` | flat | target user only | Forwarded offer/answer/ICE with `fromUserId`. | [09](09-server-media.md) |
 
 ## Error codes seen on `room:error`
@@ -132,9 +129,9 @@ session kind (`crates/realtime/src/room/gate.rs`).
 | Code | Emitted by |
 | --- | --- |
 | `invalid_payload` | transport parse failure, router (no handler / bad typed payload), every handler validation, preview shape failures |
-| `unauthorized` | router gate, `gate::authorize` in the direct handlers, `playlist:advance` op, ABR ownership, `delete_room` |
+| `unauthorized` | router gate, `gate::authorize` in the direct handlers, `playlist:advance` op, `delete_room` |
 | `rate_limited` | router bucket denial (`retryAfterMs` set) |
-| `room_not_found` | `room:delete`, every `update_room`-backed handler, preview, `local-media:abr:publish` |
+| `room_not_found` | `room:delete`, every `update_room`-backed handler, preview |
 | `internal` | store/backend failures everywhere (fail closed) |
 | `target_not_in_room` | `local-media:webrtc:signal` (target not a participant, or unknown room) |
 | `confirm_mismatch` | `room:delete` (`confirm` ≠ slug) |

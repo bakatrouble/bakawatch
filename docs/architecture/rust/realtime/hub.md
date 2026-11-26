@@ -15,7 +15,6 @@ Files:
 | `crates/realtime/src/hub/playlist.rs` | 149 |
 | `crates/realtime/src/hub/preview.rs` | 98 |
 | `crates/realtime/src/hub/local_media.rs` | 198 |
-| `crates/realtime/src/hub/abr.rs` | 118 |
 
 `RoomHub` owns the fan-out channel, the room backend, the socket registry, the
 room-state cache, the dispatch router, local-file provider state, the resolve
@@ -25,7 +24,7 @@ and the drain flag.
 Depends on: `bakawatch_media::local::relay::{PendingChunks, ProviderTable}`,
 `bakawatch_schema::shared::{FanoutEvent, ...}`, `bakawatch_store::Store`,
 `bakawatch_egress` (Dns, AllowList), `bakawatch_media` (yt-dlp, Jellyfin,
-viewer capability, HLS/ABR, local relay), `crate::config`, `crate::dispatch`,
+viewer capability, local relay), `crate::config`, `crate::dispatch`,
 `crate::playlist`, `crate::resolve`, `crate::room`.
 
 ---
@@ -227,12 +226,3 @@ flowchart TD
 | `provider_socket_closed` | `fn provider_socket_closed(hub, sock)` | `providers.socket_gone(sock)` so a closed owner tab reads as offline. |
 | `viewer_remint` | `async fn viewer_remint(hub, room: Option<&str>, user: Option<&str>, role: Role) -> Vec<Value>` | Missing room/user → `invalid_payload`. `issue_viewer_capability` → `session:capabilities` with the new `viewerToken`, or `internal`. |
 | `attach_viewer_token` | `async fn attach_viewer_token(hub, room, user, direct: &mut [Value])` | Mints a viewer capability and patches every `session:capabilities` event in `direct`; silently does nothing on a mint failure or non-matching events. |
-
----
-
-## hub/abr.rs — `local-media:abr:publish`
-
-| Item | Signature | Behaviour |
-| --- | --- | --- |
-| `publish` | `async fn publish(hub, room, owner, parent_id, duration_sec: f64, variants: &[AbrVariant]) -> Vec<Value>` | `parse_abr_publish` (`invalid_payload`). Load meta; a meta row from another room → `invalid_payload`. Ownership: stored meta owner or `providers.owner_of(room, parent)`; else `unauthorized`. Applies ABR to the meta (or a synthetic ready meta), `meta_put` (`internal` on failure). CAS update: `structural_revision += 1`, `updated_at`, `restamp_abr_playable`. Success publishes a snapshot and returns `local-media:abr:ready`; `NotFound` → `room_not_found`; other → `internal`. |
-| `restamp_abr_playable` (private) | `fn restamp_abr_playable(state: &mut RoomState, parent_id: &str)` | Every `local_file` playlist item with that `localMediaId` gets `playable_url = /api/media/local/{id}/hls`. |

@@ -1,14 +1,14 @@
-# Client → server: local-file relay, ABR, viewer token, WebRTC signaling
+# Client → server: local-file relay, viewer token, WebRTC signaling
 
 Sources: `crates/schema/src/ws/client/{media,signal}.rs`,
 `crates/ws/src/inbound/local_media.rs`, `crates/ws/src/signal.rs`,
-`crates/realtime/src/hub/{local_media,abr}.rs`,
+`crates/realtime/src/hub/local_media.rs`,
 `crates/realtime/src/playlist/local.rs`,
-`crates/media/src/local/{relay,hls,viewer,serve}.rs`,
+`crates/media/src/local/{relay,viewer,serve}.rs`,
 `crates/store/src/media.rs`,
-`web/src/composables/{useLocalShare,useLocalAbr}.ts`.
+`web/src/composables/useLocalShare.ts`.
 
-Five message types for provider-held local files and P2P signaling. None of
+Four message types for provider-held local files and P2P signaling. None of
 them has a buffering wait, ticker, or snapshot beyond the one the relay flip
 produces.
 
@@ -16,11 +16,10 @@ produces.
 | --- | --- | --- | --- |
 | `local-media:chunk` | mutate | none | none (only `invalid_payload`/`unauthorized`) |
 | `local-media:ready` | mutate | none | none |
-| `local-media:abr:publish` | mutate | none | S2C `local-media:ready` |
 | `viewer:remint` | none | none | `session:capabilities` |
 | `local-media:webrtc:signal` | none | `webrtc_signal` | none (only errors) |
 
-All five are intercepted by `dispatch_direct`
+All four are intercepted by `dispatch_direct`
 (`crates/ws/src/inbound/mod.rs`) before the router; each handler that mutates
 runs `gate::authorize(sock.session_kind, sock.role, <type>)` itself.
 
@@ -121,9 +120,6 @@ back to JSON base64. Failures answer JSON
 | `contentType` | string? | MIME type |
 | `ready` | bool? | defaults to `true`; `false` unmarks the socket |
 
-The S2C ABR reply uses the same wire name with a different struct; see
-[09-server-media.md](09-server-media.md).
-
 ### Gate and validation
 
 - Gate: mutate.
@@ -142,7 +138,7 @@ The S2C ABR reply uses the same wire name with a different struct; see
   socket is online.
 - `ready: true|absent` → `local_media::mark_ready`:
   1. `store.media.meta_put(LocalMediaMeta {id, roomId, ownerUserId, name,
-     sizeBytes, contentType, ready: true, abr: None})`; failure →
+     sizeBytes, contentType, ready: true})`; failure →
      `room:error internal`.
   2. `store.media.owner_add(room, owner, mediaId)` (owner set); failure →
      `internal`.
@@ -167,96 +163,9 @@ The S2C ABR reply uses the same wire name with a different struct; see
 
 ### Web reaction
 
-`useLocalShare.shareFile` (single file) and `useLocalAbr.shareVariantFile`
-(each variant) call `POST /api/rooms/{id}/playlist/items/local` **first**, then
+`useLocalShare.shareFile` calls `POST /api/rooms/{id}/playlist/items/local` **first**, then
 send `local-media:ready {localMediaId, ready: true, name, sizeBytes,
-contentType}` so the server flips the item from `resolving`. Neither composable
-subscribes to the S2C `local-media:ready` reply.
-
-## `local-media:abr:publish`
-
-### Wire shape
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `type` | `"local-media:abr:publish"` | discriminator |
-| `requestId`, `roomId`, `sourceUserId` | strings | envelope |
-| `parentLocalMediaId` | string | parent file's id |
-| `durationSec` | number | parent duration in seconds |
-| `variants` | array of `AbrVariant` | 1–8 renditions |
-
-`AbrVariant` (`crates/schema/src/shared/media.rs`): `localMediaId` (string),
-`height` (u32), `bandwidth` (u64 bits/s), `label` (string, default `""`),
-`mimeType` (string?), `sizeBytes` (u64?), `name` (string, default `""`).
-
-### Gate and validation
-
-Gate: mutate. Room = envelope slug or joined room plus the sender's `user_id`;
-missing either → `invalid_payload`. No bucket.
-
-`parse_abr_publish` (`crates/media/src/local/hls.rs`):
-
-| Rule | Bound |
-| --- | --- |
-| parent id | trimmed, non-empty, ≤ 128 chars |
-| `durationSec` | finite, `> 0`, ≤ `MAX_DURATION_SECS` (7 days) |
-| variants | 1–`MAX_VARIANTS` (8) |
-| variant id | trimmed, non-empty, ≤ 128 chars, unique |
-| height | 1–`MAX_HEIGHT_PX` (4320), unique across variants |
-| bandwidth | 1–`MAX_BANDWIDTH_BPS` (200 000 000) |
-| label | ≤ 64 chars |
-| `sizeBytes` | when present, 1–`MAX_VARIANT_BYTES` (1 << 43) |
-
-Any violation → `invalid_payload`.
-
-### Handler chain
-
-```mermaid
-sequenceDiagram
-    participant C as Provider
-    participant H as "inbound::local_media::handle_abr_publish"
-    participant A as "hub::abr::publish"
-    participant M as "store.media"
-    participant B as "RoomBackend"
-    participant F as "Fanout"
-    C->>H: local-media:abr:publish
-    H->>H: gate + room_and_owner
-    H->>A: publish(room, owner, parent, duration, variants)
-    A->>A: parse_abr_publish
-    A->>M: meta_get(parent)
-    A->>A: room match + ownership check
-    A->>M: apply_abr_to_meta + meta_put
-    A->>B: update_room (revision bump + restamp playableUrl)
-    A->>F: room:snapshot to room
-    A-->>C: local-media:ready {roomId, localMediaId, ready:true}
-```
-
-1. `store.media.meta_get(parent)`: a stored record from another room →
-   `invalid_payload`.
-2. Ownership: `meta.ownerUserId == sender` **or**
-   `ProviderTable::owner_of(room, parent) == sender`; otherwise
-   `unauthorized`.
-3. `apply_abr_to_meta` stores the rendition set on the `abr` field and
-   `meta_put` persists it (no TTL).
-4. `backend.update_room`: bump `structuralRevision`, stamp `updatedAt`, and
-   restamp every matching `local_file` playlist item's `playableUrl` to
-   `/api/media/local/{parent}/hls`.
-5. Fan out `room:snapshot`; answer the sender directly with the flat
-   `local-media:ready {roomId, localMediaId, ready: true}`.
-
-### Store and errors
-
-`store.media.meta_get`, `store.media.meta_put`, one CAS update.
-Errors: `invalid_payload` (parse, room mismatch), `unauthorized` (gate or
-ownership), `room_not_found` (room gone at update), `internal` (store).
-
-### Web reaction
-
-`useLocalAbr.pickAndShareAbr`: shares up to 8 files (each via REST add-local +
-`local-media:ready`), requires distinct heights and a probeable parent
-duration, estimates bandwidth from size and duration, labels by height, then
-sends one `local-media:abr:publish` with the parent first. No subscription to
-the reply.
+contentType}` so the server flips the item from `resolving`. The client never waits for a reply.
 
 ## `viewer:remint`
 

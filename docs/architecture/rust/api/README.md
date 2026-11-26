@@ -21,7 +21,7 @@ no such module exists. The throttle lives in `bakawatch-auth`
 | [02-problem-origin.md](02-problem-origin.md) | `routes/http_problem.rs` (RFC 9457 bodies), `routes/origin_guard.rs` (CSRF guard) |
 | [03-routes-auth.md](03-routes-auth.md) | `routes/auth.rs`, `me.rs`, `my_rooms.rs`, `account_routes.rs`, `account_display.rs`, `account_delete.rs`, `admin.rs`, `admin_rooms.rs`, `oidc_routes.rs`, `oidc_link.rs` |
 | [04-routes-rooms.md](04-routes-rooms.md) | `routes/rooms/*`, `routes/playlist/*`, `routes/playlist_access.rs` |
-| [05-routes-media.md](05-routes-media.md) | `routes/health.rs`, `local.rs`, `local_gate.rs`, `local_range.rs`, `local_hls.rs`, `media_check.rs`, `proxy.rs`, `thumbnails.rs`, `otlp.rs` |
+| [05-routes-media.md](05-routes-media.md) | `routes/health.rs`, `local.rs`, `local_gate.rs`, `local_range.rs`, `media_check.rs`, `proxy.rs`, `thumbnails.rs`, `otlp.rs` |
 | [06-routes.md](06-routes.md) | every HTTP route as a table, plus the router/middleware layering diagram |
 
 ## Module map

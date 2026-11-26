@@ -58,7 +58,6 @@ Both optional, so an absent `identity` object and `{}` behave the same.
 | `CheckSuccess` | `POST /api/media/check` | `{playable, url, title, playbackMode, durationSeconds, isLive, native, streamCount, message}` | `playbackMode` is `direct`/`relay`; `durationSeconds` nullable; `message` is a `&'static str` |
 | `CheckFailure` | `POST /api/media/check` | `{playable, url, title, failureReason, message}` | |
 | `MediaCheckBody` | `POST /api/media/check` | `{url?}` | URL bounded by `MEDIA_CHECK_URL_MAX_BYTES = 2048` raw bytes |
-| `HlsQuery` | `GET /api/media/local/{id}/hls`, `GET /api/media/local/{id}/hls/{variantId}` | `{vt?, uid?}` | Both required by the handler; missing answers 403 like a bad token |
 | `LocalQuery` | `GET`/`HEAD /api/media/local/{id}` | `{vt?, uid?}` | Same |
 
 ## Rooms (`http/rooms.rs`)

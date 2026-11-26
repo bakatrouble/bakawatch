@@ -3,8 +3,8 @@
 Sources: `crates/schema/src/ws/server/media.rs`,
 `crates/schema/src/shared/playlist/import.rs`,
 `crates/realtime/src/playlist/preview.rs`,
-`crates/realtime/src/hub/{preview,abr}.rs`,
-`crates/media/src/local/{relay,hls,serve}.rs`,
+`crates/realtime/src/hub/preview.rs`,
+`crates/media/src/local/{relay,serve}.rs`,
 `crates/api/src/routes/local_range.rs`,
 `crates/ws/src/signal.rs`,
 `web/src/composables/{usePlaylist,useLocalShare}.ts`.
@@ -123,31 +123,6 @@ file registry; a missing file answers the JSON error
 `read_failed`. Successful bytes go out as the binary chunk frame, with the JSON
 base64 form as fallback. Only the sharing tab holds the file registered, and the
 server now addresses reads to it alone.
-
-## `local-media:ready` (ABR reply)
-
-### Wire shape
-
-Fully flat:
-
-```
-{ type: "local-media:ready", roomId, localMediaId, ready: true }
-```
-
-Same wire name as the C2S provider announcement, different struct
-(`LocalMediaReadyReplyMessage`).
-
-### Emitter
-
-`crates/media/src/local/hls.rs::abr_ready_event(room, parent_id)`, returned by
-`hub::abr::publish` as a direct reply to the `local-media:abr:publish` sender,
-after the rendition record is stored and the snapshot is fanned out. The room
-learns about the renditions through `room:snapshot`, not through this frame.
-
-### Client reaction
-
-None: the web client subscribes to `local-media:read` only. The reply is
-diagnostic; `useLocalAbr` does not wait for it.
 
 ## `local-media:webrtc:signal` (forwarded signal)
 

@@ -78,7 +78,7 @@ and socket transport never read the environment.
 
 Module list only: `account_delete`, `account_display`, `account_routes`,
 `admin`, `admin_rooms`, `auth`, `health`, `http_problem`, `local`,
-`local_gate`, `local_hls`, `local_range`, `me`, `media_check`, `my_rooms`,
+`local_gate`, `local_range`, `me`, `media_check`, `my_rooms`,
 `oidc_link`, `oidc_routes`, `origin_guard`, `otlp`, `playlist`,
 `playlist_access`, `proxy`, `rooms`, `thumbnails`, plus
 `pub use health::HealthState;`. No other items.

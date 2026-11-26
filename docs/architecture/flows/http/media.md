@@ -1,7 +1,6 @@
 # Media routes
 
 `GET`/`HEAD /api/media/proxy/{token}`, `GET`/`HEAD /api/media/local/{id}`,
-`GET /api/media/local/{id}/hls`, `GET /api/media/local/{id}/hls/{variantId}`,
 `GET /api/thumbnails/{key}`, `POST /api/media/check`, `POST /api/media/local`.
 
 None of these needs a session cookie. Two of them are capability-gated: the proxy token
@@ -192,37 +191,6 @@ sequenceDiagram
   end
   M-->>P: 200 or 206 bytes
 ```
-
----
-
-## GET /api/media/local/{id}/hls
-
-HLS master playlist: one variant per ABR rendition, else one variant wrapping the parent
-file.
-
-- **Auth**: same `vt` + `uid` capability gate as the range route.
-- **Rate limit**: same per-viewer 1200/min + per-IP 2400/min layers.
-- **Responses**: `200 application/vnd.apple.mpegurl` with `cache-control: private,
-  max-age=5`, `access-control-allow-origin: *`; refusals map through the range route's
-  codes (`403 invalid_capability`, `404 not_found`/`not_ready`, `410 owner_offline`, `429`,
-  `500`).
-- Chain: `crates/api/src/routes/local_hls.rs:master_handler` →
-  `serve.rs:master_playlist` (`gate`, then `master_playlist_text` from
-  `crates/media/src/local/hls.rs`; variant URIs keep the `vt`/`uid` query).
-
-## GET /api/media/local/{id}/hls/{variantId}
-
-HLS variant playlist: VOD, fixed 6 s segments expressed as byte ranges of the file.
-
-- **Auth / rate limit**: as above.
-- **Responses**: `200 application/vnd.apple.mpegurl`; additionally `404 variant_not_found`
-  (the id is not an ABR variant and not the media id) and `404 not_ready` (variant size
-  unknown).
-- Chain: `variant_handler` → `serve.rs:variant_playlist`: the gate, then locate the variant
-  in `meta.abr.variants` (or accept the media id for the single-file case), require a known
-  size, then `variant_playlist_text(file_id, size, duration, vt, uid)` with
-  `SEGMENT_SECS = 6.0`.
-- Both HLS routes are GET-only, so every failure has a problem body.
 
 ---
 

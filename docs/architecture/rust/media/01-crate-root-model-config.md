@@ -33,7 +33,7 @@ pub mod ytdlp;
 | `config` | pub | `MediaArgs` and Jellyfin server settings |
 | `duration` | pub | Duration acceptance policy over ffprobe |
 | `ffprobe` | pub | ffprobe availability, duration, attached-picture probe |
-| `local` | pub | Local-file relay, range route, ABR/HLS |
+| `local` | pub | Local-file relay, range route |
 | `model` | pub | Wire value types shared by resolve and the API |
 | `proxy` | pub | Media proxy, token mint, HLS rewrite |
 | `resolve` | pub | URL classification and the resolve pipeline |

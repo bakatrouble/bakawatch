@@ -31,7 +31,6 @@ shared `Envelope` (`requestId`, `roomId`, `sourceUserId`).
 | `viewer:media:preferences` | `ViewerMediaPreferencesMessage` | `shared/room/presence.rs` | [03](03-shared-room.md) |
 | `local-media:chunk` | `LocalMediaChunkMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
 | `local-media:ready` | `LocalMediaReadyMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
-| `local-media:abr:publish` | `AbrPublishMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
 | `viewer:remint` | `ViewerRemintMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
 | `local-media:webrtc:signal` | `LocalMediaSignalMessage` | `ws/client/signal.rs` | [01](01-ws-envelope-client.md) |
 
@@ -56,7 +55,6 @@ All `ServerMessage` variants (`ws/server/message.rs`) are serialized only.
 | `room:error` | `RoomErrorMessage` | `{type, payload}` | [03](03-shared-room.md) |
 | `playlist:preview:result` | `PreviewResultMessage` | `{type, previewId, truncated, totalCount, entries}` | [04](04-shared-playback-playlist.md) |
 | `local-media:read` | `LocalMediaReadMessage` | `{type, roomId, requestId, targetUserId, localMediaId, start, end}` | [02](02-ws-server.md) |
-| `local-media:ready` | `LocalMediaReadyReplyMessage` | `{type, roomId, localMediaId, ready}` | [02](02-ws-server.md) |
 | `local-media:webrtc:signal` | `LocalMediaSignalReceiveMessage` | `{type, roomId, localMediaId, fromUserId, signal}` | [02](02-ws-server.md) |
 | `room:renamed` (outside the enum) | `RoomRenamedMessage` | `{type, roomId, payload: {roomId, nextRoomId}}` | [03](03-shared-room.md) |
 
@@ -95,7 +93,6 @@ Shared: `AnonymousIdentity` (`http/mod.rs`).
 | `CheckSuccess` | response | `POST /api/media/check` | [06](06-http-dtos.md) |
 | `CheckFailure` | response | `POST /api/media/check` | [06](06-http-dtos.md) |
 | `MediaCheckBody` | request | `POST /api/media/check` | [06](06-http-dtos.md) |
-| `HlsQuery` | query | `GET /api/media/local/{id}/hls`, `.../hls/{variantId}` | [06](06-http-dtos.md) |
 | `LocalQuery` | query | `GET`/`HEAD /api/media/local/{id}` | [06](06-http-dtos.md) |
 | `ParticipantRoleRequest` | request | `PUT /api/rooms/{id}/participants/{userId}/role` | [06](06-http-dtos.md) |
 | `ParticipantKickRequest` | request | `POST /api/rooms/{id}/participants/{userId}/kick` | [06](06-http-dtos.md) |
@@ -156,7 +153,6 @@ view with `StoredAccount::into_view`.
 | Display-name 64 chars, no control characters | API route `account_display` |
 | Admin list limit 50/200 clamp, `siteRole` values | `crates/api/src/routes/admin.rs` |
 | Media-check URL length 2048 | `crates/api/src/routes/media_check.rs` |
-| `vt`/`uid` required on media routes | `crates/api/src/routes/local_range.rs`, `local_hls.rs` |
 | WebRTC signal body bounds | `crates/ws/src/signal.rs` |
 | Playlist item/entry limits, SSRF, membership | `bakawatch-realtime` / `bakawatch-media` |
 | Room record field backfill (`serde(default)`) | types in `room/state.rs`, `room/split.rs` |

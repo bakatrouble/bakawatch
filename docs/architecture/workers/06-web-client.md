@@ -206,8 +206,6 @@ File: `web/src/composables/useLocalShare.ts`.
   (`refreshRestore`) and re-reads files after a user gesture (`regrantAccess`);
   the persisted handles live in IndexedDB, the `File` objects do not survive a
   reload.
-- ABR sharing (`useLocalAbr`) has no timers or subscriptions; `dispose` is a
-  no-op.
 
 ## Preference persistence
 
@@ -235,7 +233,7 @@ File: `web/src/composables/localMediaFiles.ts` `probeLocalMedia`.
   on `loadedmetadata`, on `error`, or after a 15 s timeout, whichever comes
   first. `done` clears the timer and revokes the URL exactly once.
 - Result: duration (finite and positive only) and `videoHeight` (null for audio
-  or failure). ABR publishing uses the same probe per variant.
+  or failure).
 
 ## UI-only timers
 
