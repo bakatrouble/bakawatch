@@ -1,18 +1,32 @@
 //! The fenced room-state commit.
 //!
 //! The fence is the ephemeral revision: every successful commit moves it, so
-//! a concurrent writer of any half is caught. A commit holds the per-room
-//! lock `room:{id}:cas-lock` (SET NX, short TTL) for its whole length, so no
-//! second commit moves the fence between the durable write and the Valkey
-//! write. A lock that is busy reads as a conflict and the caller retries. Order: the fence is read first,
-//! the durable half is committed (one SQL transaction, fenced on
-//! `rooms.revision`), then the ephemeral half and the changed resolved items
-//! are written in one Valkey script that re-checks the fence. A resolver
-//! write that changes only resolved items commits no SQL at all.
+//! a concurrent writer of any half is caught. Every commit runs under the
+//! per-room lock (`lock.rs`), and the steps run in this order:
 //!
-//! Removing an item deletes its resolved key in the same script as the
-//! fence bump, so a resolve result for a removed item finds the fence moved
-//! and writes nothing; no orphan key can outlive the item.
+//! 1. Take the lock (waiting for a busy one; a heartbeat renews its TTL).
+//! 2. Check the lock is still ours. If not, `Conflict` (nothing written).
+//! 3. Read the durable row and the fence. A fence other than `expected` is a
+//!    `Conflict`. Every commit moves the fence, so an unchanged fence means no
+//!    commit (durable or ephemeral) landed since the caller's read.
+//! 4. Commit the durable half (one SQL transaction, fenced on `rooms.revision`
+//!    as read in step 3). A lost fence is a `Conflict`.
+//! 5. One Valkey script checks the lock token and the fence, then writes the
+//!    ephemeral half and the changed resolved items. A refused script after
+//!    step 4 is an error, not a `Conflict`: the durable half is already written,
+//!    and a retry would replay the operation on top of it.
+//! 6. Release the lock by token (compare-and-delete).
+//!
+//! The only window that is not closed is a holder that stops running for longer
+//! than the lock TTL between steps 4 and 5. Then step 5 refuses and the caller
+//! gets an error; the durable half keeps its change without the ephemeral half.
+//! That case is reported, not repaired (see the store architecture notes).
+//!
+//! Removing an item deletes its resolved key in the same script as the fence
+//! bump, so a resolve result for a removed item finds the fence moved and
+//! writes nothing; no orphan key can outlive the item. A resolver write that
+//! changes only resolved items still bumps the structural revision, so it commits
+//! the durable row (the counter) as well as the item key.
 
 use std::collections::{HashMap, HashSet};
 
@@ -20,51 +34,96 @@ use bakawatch_schema::room::split::{DurableRoom, EphemeralRoom, merge, split};
 use bakawatch_schema::room::{DurableItem, ResolvedItem, RoomState};
 
 use super::LiveRoomsRepo;
+use super::lock::RoomLock;
 use crate::repos::room_record::{
-    encode_resolved, ephemeral_commit, ephemeral_load, load_resolved, load_states,
+    CommitWrite, encode_resolved, ephemeral_commit, ephemeral_load, load_resolved, load_states,
 };
-use crate::room_state::{CasOutcome, RoomStoreError};
-use crate::valkey::keys;
+use crate::room_state::{CasOutcome, LockedUpdate, RoomStoreError};
+use crate::valkey::{StoreError, keys};
 
 impl LiveRoomsRepo {
-    /// Store `next` only when the ephemeral revision still equals `expected`.
-    /// Returns the stored record (revision `expected + 1`) on success, the
-    /// current record on a conflict, and `Missing` when the room has no row.
+    /// Store `next` only when the ephemeral revision still equals `expected`,
+    /// under the room lock. Returns the stored record (revision `expected + 1`)
+    /// on success, the current record on a conflict, and `Missing` when the
+    /// room has no row.
     ///
     /// # Errors
     ///
-    /// A SQL, Valkey, or serialization failure.
+    /// A SQL, Valkey, or serialization failure, or a commit that wrote the
+    /// durable half and then lost its lock (see the module doc).
     pub async fn cas_state(
         &self,
         room_id: &str,
         expected: u64,
         next: RoomState,
     ) -> Result<CasOutcome, RoomStoreError> {
-        // One commit per room at a time. The durable write (SQL) and the
-        // fenced Valkey write are two steps; without the lock another
-        // commit can move the ephemeral fence between them. The durable row
-        // is then already written, the Valkey write conflicts, and the retry
-        // replays the op on top of its own half-applied write.
-        let lock = keys::room_cas_lock(room_id);
-        let token = crate::leases::fresh_lock_token();
-        if !self
-            .cache
-            .try_acquire(&lock, &token, CAS_LOCK_TTL_SECS)
-            .await?
-        {
+        let Some(lock) = self.acquire_room_lock(room_id).await? else {
             return Ok(CasOutcome::Conflict(self.current_state(room_id).await?));
-        }
-        let outcome = Box::pin(self.cas_locked(room_id, expected, next)).await;
-        let _ = self.cache.release_lease(&lock, &token).await;
+        };
+        let outcome = Box::pin(self.cas_locked(room_id, &lock.token, expected, next)).await;
+        self.release_room_lock(lock).await;
         outcome
     }
 
-    async fn cas_locked(
+    /// Read-modify-write the room under its lock: `mutate` runs on the record
+    /// as it is while the lock is held, so no other commit can interleave. A
+    /// mutation that changes nothing stores nothing.
+    ///
+    /// # Errors
+    ///
+    /// A SQL, Valkey, or serialization failure, or a commit that wrote the
+    /// durable half and then lost its lock (see the module doc).
+    pub async fn update_locked<T, E>(
         &self,
         room_id: &str,
+        mut mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
+    ) -> Result<LockedUpdate<T, E>, RoomStoreError> {
+        let Some(lock) = self.acquire_room_lock(room_id).await? else {
+            return Ok(LockedUpdate::Busy);
+        };
+        let outcome = Box::pin(self.update_under_lock(room_id, &lock, &mut mutate)).await;
+        self.release_room_lock(lock).await;
+        outcome
+    }
+
+    async fn update_under_lock<T, E>(
+        &self,
+        room_id: &str,
+        lock: &RoomLock,
+        mutate: &mut impl FnMut(&mut RoomState) -> Result<T, E>,
+    ) -> Result<LockedUpdate<T, E>, RoomStoreError> {
+        let Some(current) = self.get_state(room_id).await? else {
+            return Ok(LockedUpdate::NotFound);
+        };
+        let mut next = current.clone();
+        let value = match mutate(&mut next) {
+            Ok(value) => value,
+            Err(err) => return Ok(LockedUpdate::Refused(err)),
+        };
+        if next == current {
+            return Ok(LockedUpdate::Applied(Box::new(current), value));
+        }
+        match self
+            .cas_locked(room_id, &lock.token, current.revision, next)
+            .await?
+        {
+            CasOutcome::Applied(saved) => Ok(LockedUpdate::Applied(Box::new(saved), value)),
+            CasOutcome::Missing => Ok(LockedUpdate::NotFound),
+            CasOutcome::Conflict(_) => Ok(LockedUpdate::Conflict),
+        }
+    }
+
+    /// The commit steps 2 to 5 of the module doc, under the lock `token`.
+    pub(super) async fn cas_locked(
+        &self,
+        room_id: &str,
+        token: &str,
         expected: u64,
         next: RoomState,
     ) -> Result<CasOutcome, RoomStoreError> {
+        if !self.room_lock_held(room_id, token).await? {
+            return Ok(CasOutcome::Conflict(self.current_state(room_id).await?));
+        }
         let Some(loaded) = self.sql.load_durable_room(room_id).await? else {
             return Ok(CasOutcome::Missing);
         };
@@ -100,12 +159,55 @@ impl LiveRoomsRepo {
             loaded.record.clone()
         };
         let fence = stored.as_ref().map(|_| expected);
-        if !ephemeral_commit(&self.cache, room_id, fence, &ephemeral, &items).await? {
+        if !self
+            .write_valkey(room_id, token, durable_changed, fence, &ephemeral, &items)
+            .await?
+        {
             return Ok(CasOutcome::Conflict(self.current_state(room_id).await?));
         }
         let saved = merge(durable, ephemeral, &parts.resolved);
         self.publish(&saved).await;
         Ok(CasOutcome::Applied(saved))
+    }
+
+    /// Step 7: the Valkey script. `Ok(true)` when it wrote. A refusal with no
+    /// durable write before it is `Ok(false)` (nothing changed). A refusal after
+    /// the durable write is an error: the durable half is already committed, so
+    /// a retry would replay the operation on top of it.
+    async fn write_valkey(
+        &self,
+        room_id: &str,
+        token: &str,
+        durable_changed: bool,
+        fence: Option<u64>,
+        ephemeral: &EphemeralRoom,
+        items: &[(String, String)],
+    ) -> Result<bool, RoomStoreError> {
+        match ephemeral_commit(&self.cache, room_id, token, fence, ephemeral, items).await? {
+            CommitWrite::Applied => Ok(true),
+            refused if durable_changed => {
+                tracing::error!(room = %room_id, ?refused, "room commit lost its lock after the durable write");
+                Err(RoomStoreError::Store(StoreError::client_detail(
+                    "room record",
+                    "commit lost its lock after the durable write",
+                )))
+            }
+            CommitWrite::FenceMismatch | CommitWrite::LockLost => Ok(false),
+        }
+    }
+
+    /// Test seam: the commit steps under a lock `token` the caller claims to
+    /// hold, without taking the lock. Lets a test play a holder whose lock
+    /// expired.
+    #[doc(hidden)]
+    pub async fn cas_state_as_holder(
+        &self,
+        room_id: &str,
+        token: &str,
+        expected: u64,
+        next: RoomState,
+    ) -> Result<CasOutcome, RoomStoreError> {
+        Box::pin(self.cas_locked(room_id, token, expected, next)).await
     }
 
     /// The current merged record, read fresh (the conflict report).
@@ -116,10 +218,6 @@ impl LiveRoomsRepo {
         Ok(load_states(Some(&self.cache), vec![row]).await?.pop())
     }
 }
-
-/// TTL of the per-room commit lock. A commit holds it for milliseconds; the
-/// TTL only bounds a lock left behind by a crashed process.
-const CAS_LOCK_TTL_SECS: u64 = 2;
 
 fn item_ids(playlist: &[DurableItem]) -> Vec<String> {
     playlist.iter().map(|item| item.id.clone()).collect()

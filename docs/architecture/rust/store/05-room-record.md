@@ -19,8 +19,10 @@ Storage keeps it in three independently written halves:
 * **resolved**: one Valkey string per playlist item,
   `room:{id}:resolved:{item}`, holding the resolver output (`ResolvedItem`).
   Absent means pending. Written by the same script as the ephemeral half.
-* **commit lock**: `room:{id}:cas-lock`, held for the length of one
-  `cas_state` (SET NX, 2 s TTL), released by token.
+* **commit lock**: `room:{id}:cas-lock`, a Redlock (`rslock` 0.10, one
+  Valkey, so quorum 1) held for one `cas_state` or `update_locked`. TTL 5 s,
+  extended by a heartbeat every 1.67 s; released by token (see "The commit
+  lock" below).
 * **ephemeral**: one Valkey string, `room:{id}:state` (`EphemeralRoom`),
   holding playback, presence, the action log, and the ephemeral revision.
 
@@ -239,34 +241,77 @@ with the new fence, and a caller that writes on that pair undoes the commit (the
 playlist add that vanished in the e2e runs). `None` when the room has no durable
 row.
 
+### The commit lock (`repos/live/lock.rs`)
+
+`room:{id}:cas-lock` is taken with `rslock::LockManager` (the lock value is 20
+random bytes; scripts see it as lowercase hex). Rules:
+
+- **Acquire** waits up to 10 s (`rslock` retries). A busy lock past the wait is
+  `Busy`, not a lost race.
+- **Heartbeat.** A task extends the TTL (5 s) every 1.67 s while the holder runs.
+  A slow SQL commit does not expire the lock. Only a process that stops running
+  for longer than the TTL loses it.
+- **Token checks.** The commit script refuses (`LockLost`) unless the lock holds
+  the caller's token, and `cas_locked` checks the token before its durable write.
+- **Release** is `rslock`'s token-checked delete: a holder that outlived its TTL
+  cannot delete the lock of the writer that took over.
+
 ### `cas_state(room_id, expected, next) -> Result<CasOutcome, RoomStoreError>`
 
-The fence is the ephemeral revision: every successful commit moves it.
+Takes the lock, runs `cas_locked(token, expected, next)`, releases it. Used by
+`put_state` and by tests.
 
-0. Take `room:{id}:cas-lock` (`try_acquire`, SET NX, 2 s TTL) and release it
-   by token when the commit ends. A busy lock returns `Conflict(current_state)`,
-   so no other commit moves the fence between steps 7 and 8.
-1. `load_room`; absent: `Missing`.
-2. `ephemeral_load`; `current = stored.revision` or `0`. If `current != expected`:
-   `Conflict(current_state)`.
-3. `load_resolved` for the loaded item ids.
-4. `split(next)`; `item_writes` lists the item keys to write (a changed
-   `ResolvedItem`, or the pending state as a delete) and the keys of removed
-   items (always deleted).
-5. `durable_changed = !same_durable(loaded, next)`.
-6. Nothing durable, no item key, and the ephemeral half unchanged (compared with
-   the stored revision aligned): return `Applied(next)` with no write.
-7. If the durable half changed: `commit_durable` (one transaction, fenced on
-   `rooms.revision`). A lost fence returns `Conflict(current_state)`.
-8. `ephemeral_commit(fence = stored.map(|_| expected), ephemeral with revision
-   expected + 1, items)`. A lost fence returns `Conflict(current_state)`.
-   The durable write before this step is not rolled back: the retry loop reloads
-   and reapplies its mutation on top, which then finds the durable half
-   unchanged.
-9. `merge(durable, ephemeral, resolved)`, publish, `Applied(saved)`.
+### `update_locked(room_id, mutate) -> Result<LockedUpdate<T, E>, RoomStoreError>`
 
-`room_state_update` (in `crates/realtime/src/room/store.rs`) retries lost
-fences up to 8 times and skips the write when the mutation changed nothing.
+The read-modify-write `room_state_update` uses. Under the lock: `get_state`,
+`mutate` on the clone, then `cas_locked` at the fence just read. Outcomes:
+`Applied(saved, value)` (or unchanged), `NotFound`, `Refused(E)` (nothing
+stored), `Conflict` (the lock or the fence moved: only when a holder outlived its
+TTL), `Busy` (the lock stayed busy for the whole wait).
+
+### `cas_locked(room_id, token, expected, next)` (the ordering)
+
+1. The lock still holds `token` (`room_lock_held`). If not: `Conflict` (nothing
+   written).
+2. `load_room`; absent: `Missing`.
+3. `ephemeral_load`; `current = stored.revision` or `0`. If `current != expected`:
+   `Conflict(current_state)`. Every commit moves the fence, so an unchanged fence
+   means no commit (durable or ephemeral) landed since the caller's read.
+4. `load_resolved`; `split(next)`; `item_writes` lists the item keys to write and
+   the keys of removed items.
+5. `durable_changed = !same_durable(loaded, next)`. Nothing durable, no item key,
+   and the ephemeral half unchanged: `Applied(next)` with no write.
+6. If the durable half changed: `commit_durable` (one transaction, fenced on
+   `rooms.revision` as read in step 2). A lost fence is `Conflict` (nothing
+   written yet).
+7. `ephemeral_commit(token, fence = stored.map(|_| expected), ephemeral with
+   revision expected + 1, items)`: one Valkey script that checks the token first,
+   then the fence, then writes the state and item keys. `FenceMismatch` or
+   `LockLost` after step 6 is an **error**, not `Conflict`: the durable half is
+   already written, and a retry would replay the operation on top of it.
+   Without a durable write, the same results are `Conflict`.
+8. `merge(durable, ephemeral, resolved)`, publish, `Applied(saved)`.
+
+### Ordering guarantees and the one open window
+
+- Two commits on one room never interleave (the lock). A stale holder cannot
+  write Valkey state (the script's token check), and its durable CAS compares the
+  row revision it read, so it cannot overwrite a durable commit that landed after.
+- A read that straddles a commit is retried (`get_state` re-reads the fence
+  after the row), so a caller cannot build its write on a torn read.
+- **Open:** a holder that stops running for longer than the TTL after step 6 and
+  before step 7 leaves the durable change without its Valkey half. The script
+  refuses, the caller gets an error, and nothing repairs the state: the durable
+  change stands without its resolved keys or action-log entry. The residual is a
+  process stall longer than 5 s in that window. Widening the TTL or adding a
+  repair journal is a lead decision.
+
+### Contention and the retry budget
+
+`room_state_update` runs `update_locked`, so concurrent writers queue on the lock
+rather than race. The 8-attempt budget (`ROOM_STATE_CAS_MAX_ATTEMPTS`) counts
+only `Conflict` and `Busy`, which normal contention does not produce. A test runs
+16 writers on one room and checks that all apply.
 
 ### `put_state(state) -> Result<(), RoomStoreError>`
 

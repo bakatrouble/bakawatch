@@ -59,6 +59,6 @@ pub mod valkey;
 pub use cli_admin::CreateResult;
 pub use repos::rooms::{RenameOutcome, RoomRegistration};
 pub use repos::{accounts, identities, rooms};
-pub use room_state::{CasOutcome, RoomStoreError};
+pub use room_state::{CasOutcome, LockedUpdate, RoomStoreError};
 pub use store::Store;
 pub use throttle::ThrottleSnapshot;

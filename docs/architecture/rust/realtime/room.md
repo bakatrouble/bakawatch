@@ -46,7 +46,8 @@ Owns: nothing; operates on `&mut RoomState`. Depends on
 Purpose: the only fenced read-modify-write for concurrent room writers, plus
 the decoder for `room:{id}:state` pub/sub payloads. Reads through
 `LiveRoomsRepo::get_state` (merged SQL + Valkey record), writes through
-`LiveRoomsRepo::cas_state` (both halves fenced, publishes on success).
+`LiveRoomsRepo::update_locked` (the read-modify-write runs under the room's commit
+lock; both halves are fenced, and it publishes on success).
 
 Depends on: `bakawatch_store::{Store, room_state::{CasOutcome,
 RoomStoreError}}`, `bakawatch_schema::room`, `crate::room::ownership`
@@ -70,7 +71,7 @@ RoomStoreError}}`, `bakawatch_schema::room`, `crate::room::ownership`
 | `decode_state_message` | `fn decode_state_message(payload: &str) -> Option<(u64, Option<RoomState>)>` | Parses the JSON value, rejects non-objects (serde structs also accept sequences), then the envelope. `None` for unparsable payloads. |
 | `room_state_update_with` | `async fn room_state_update_with<T, E, L, C, M, LoadFut, CasFut>(load: L, cas: C, mutate: M) -> Result<(RoomState, T), RoomStateUpdateError<E>>` | The generic loop. Opens a `room.cas` info span (`attempts` field). Per attempt: load (absent → `NotFound`), clone, `mutate` (`Err` → `Mutate`, no attempt consumed), skip the write when the record equals the loaded one (true no-op: no revision bump, no publish), set `revision = expected + 1`, CAS. `Applied(saved)` returns the stored record; `Missing` → `NotFound`; `Conflict` counts and retries until the budget, then `Conflict`. |
 | `retries_exhausted` | `fn retries_exhausted<E>(attempts: usize) -> RoomStateUpdateError<E>` (private) | `warn!` then `Conflict`. |
-| `room_state_update` | `async fn room_state_update<T, E>(store: &Store, room_id: &str, mutate: impl FnMut(&mut RoomState) -> Result<T, E>) -> Result<(RoomState, T), RoomStateUpdateError<E>>` | The live wrapper: `store.live.get_state` / `store.live.cas_state`. Each call touches the store's SQL half and its Valkey half; uncontended it is one load plus one CAS, and the CAS publishes the merged record on success. |
+| `room_state_update` | `async fn room_state_update<T, E>(store: &Store, room_id: &str, mutate: impl FnMut(&mut RoomState) -> Result<T, E>) -> Result<(RoomState, T), RoomStateUpdateError<E>>` | The live wrapper: `store.live.update_locked`, which runs the read and the write under the room's commit lock. `Conflict`/`Busy` are retried up to 8 times; a refused mutation and a commit error return at once. Each call touches the store's SQL half and its Valkey half; uncontended it is one load plus one CAS, and the CAS publishes the merged record on success. |
 | `StoreOwnerKindResolver::new` | `fn new(store: &'a Store) -> Self` | Borrow a store. |
 | `StoreOwnerKindResolver::resolve_owner_kind` | `async fn(&self, user_id: &str) -> Result<OwnerKind, SqlStoreError>` | `store.accounts.find_by_uid(user_id)`; `Some` → `OwnerKind::User`, `None` → `OwnerKind::Anonymous`. |
 

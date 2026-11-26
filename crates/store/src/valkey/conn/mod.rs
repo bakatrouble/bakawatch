@@ -152,6 +152,12 @@ impl Store {
         self.prefixed(key)
     }
 
+    /// A Redlock manager on this store's server, for the per-room commit lock
+    /// (`repos::live::lock`). It opens its own connections to the same URL.
+    pub(crate) fn lock_manager(&self) -> rslock::LockManager {
+        rslock::LockManager::from_clients(vec![(*self.client).clone()])
+    }
+
     /// Liveness probe: `PING` must return `PONG`.
     pub async fn ping(&self) -> Result<(), StoreError> {
         let mut conn = self.conn();

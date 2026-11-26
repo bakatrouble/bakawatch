@@ -51,6 +51,7 @@ tower-sessions = "=0.15.0"
 time = "=0.3.55"
 async-trait = "=0.1.92"
 rand = "=0.10.4"
+rslock = { version = "=0.10.0", features = ["tokio-comp"] }
 num-traits = "=0.2.19"
 rpassword = "=7.5.5"
 base64 = "=0.23.1"

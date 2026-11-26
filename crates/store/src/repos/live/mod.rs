@@ -15,6 +15,7 @@ use crate::sql::SqlStore;
 use crate::valkey::{self, StoreError, keys};
 
 mod cas;
+mod lock;
 mod preview;
 mod slug;
 mod sweep;
@@ -25,6 +26,8 @@ mod sweep;
 pub struct LiveRoomsRepo {
     pub(crate) sql: SqlStore,
     pub(crate) cache: valkey::Store,
+    /// Redlock manager for the per-room commit lock (`lock.rs`).
+    pub(crate) locks: rslock::LockManager,
 }
 
 /// Reads of the merged record before [`LiveRoomsRepo::get_state`] gives up on
@@ -41,7 +44,8 @@ async fn fence_of(cache: &valkey::Store, room_id: &str) -> Result<u64, RoomStore
 
 impl LiveRoomsRepo {
     pub(crate) fn new(sql: SqlStore, cache: valkey::Store) -> Self {
-        Self { sql, cache }
+        let locks = cache.lock_manager();
+        Self { sql, cache, locks }
     }
 
     /// The merged room record, or `None` when the room has no durable row.
@@ -50,6 +54,26 @@ impl LiveRoomsRepo {
     ///
     /// A SQL or Valkey failure, or a record that does not parse.
     pub async fn get_state(&self, room_id: &str) -> Result<Option<RoomState>, RoomStoreError> {
+        self.get_state_after_row(room_id, || async {}).await
+    }
+
+    /// [`Self::get_state`] with a hook that runs after each durable-row read,
+    /// before the fence is re-read. A test seam: it lets a test commit between
+    /// the two reads and check that the read retries.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::get_state`].
+    #[doc(hidden)]
+    pub async fn get_state_after_row<F, Fut>(
+        &self,
+        room_id: &str,
+        mut after_row: F,
+    ) -> Result<Option<RoomState>, RoomStoreError>
+    where
+        F: FnMut() -> Fut,
+        Fut: std::future::Future<Output = ()>,
+    {
         // The durable row (SQL) and the ephemeral half (Valkey) are two reads.
         // A commit between them can pair the old row with the new fence, and
         // a caller that builds its write on that pair would undo the commit.
@@ -60,6 +84,7 @@ impl LiveRoomsRepo {
             let Some(row) = self.sql.load_durable_room(room_id).await? else {
                 return Ok(None);
             };
+            after_row().await;
             let state = load_states(Some(&self.cache), vec![row]).await?.pop();
             if fence_of(&self.cache, room_id).await? == before {
                 return Ok(state);

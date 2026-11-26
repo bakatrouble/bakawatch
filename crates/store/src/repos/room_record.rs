@@ -140,18 +140,35 @@ pub(crate) async fn ephemeral_put(
 /// `expected` set, the write is fenced on the stored revision and an absent
 /// state key refuses it (the room is gone). `Ok(false)` means the fence did
 /// not match and nothing was written.
+/// What the Valkey commit script did with a commit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CommitWrite {
+    /// The state and item keys were written.
+    Applied,
+    /// The fence moved (or the state key is gone): nothing was written.
+    FenceMismatch,
+    /// The caller's lock is no longer held under its token: nothing was written.
+    LockLost,
+}
+
+/// Run the commit script: the state key and `items` are written only when
+/// `lock_token` still holds the room's commit lock and `expected` still
+/// matches the fence (`None` writes without a fence, for a state key that
+/// does not exist yet).
 pub(crate) async fn ephemeral_commit(
     cache: &crate::valkey::Store,
     room_id: &str,
+    lock_token: &str,
     expected: Option<u64>,
     next: &EphemeralRoom,
     items: &[(String, String)],
-) -> Result<bool, StoreError> {
+) -> Result<CommitWrite, StoreError> {
     let json = encode_ephemeral(next)?;
     let expected = expected.map_or_else(String::new, |rev| rev.to_string());
     let state_key = keys::room_state(room_id);
-    let mut key_refs: Vec<&str> = vec![state_key.as_str()];
-    let mut argv: Vec<&str> = vec![expected.as_str(), json.as_str()];
+    let lock_key = keys::room_cas_lock(room_id);
+    let mut key_refs: Vec<&str> = vec![state_key.as_str(), lock_key.as_str()];
+    let mut argv: Vec<&str> = vec![expected.as_str(), json.as_str(), lock_token];
     for (key, value) in items {
         key_refs.push(key.as_str());
         argv.push(value.as_str());
@@ -159,7 +176,11 @@ pub(crate) async fn ephemeral_commit(
     let (applied, _current): (i32, String) = cache
         .eval(crate::room_state::ROOM_STATE_CAS_SCRIPT, &key_refs, &argv)
         .await?;
-    Ok(applied == 1)
+    Ok(match applied {
+        1 => CommitWrite::Applied,
+        -1 => CommitWrite::LockLost,
+        _ => CommitWrite::FenceMismatch,
+    })
 }
 
 /// Move a room's key families from `old_slug` to `new_slug`, including the

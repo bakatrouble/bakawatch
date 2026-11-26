@@ -3,10 +3,10 @@
 //!
 //! [`LiveRoomsRepo::get_state`] reads the merged room record and
 //! [`LiveRoomsRepo::put_state`] writes it. Concurrent writers must use
-//! [`room_state_update`] instead: it fences the read-modify-write with the
-//! compare-and-set [`LiveRoomsRepo::cas_state`] on [`RoomState::revision`],
-//! retrying a bounded number of times. This module keeps the CAS retry loop
-//! and the pub/sub decoder.
+//! [`room_state_update`] instead: it runs the read-modify-write under the
+//! room's commit lock ([`LiveRoomsRepo::update_locked`]), retrying only lost
+//! locks a bounded number of times. This module keeps that loop and the
+//! pub/sub decoder.
 
 use std::future::Future;
 
@@ -17,7 +17,7 @@ use thiserror::Error;
 use crate::room::ownership::OwnerKindResolver;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
-use bakawatch_store::room_state::{CasOutcome, RoomStoreError};
+use bakawatch_store::room_state::{CasOutcome, LockedUpdate, RoomStoreError};
 
 /// Compare-and-set attempts before [`room_state_update`] gives up: the
 /// caller maps the exhaustion to the existing transient `internal` nack —
@@ -162,22 +162,29 @@ fn retries_exhausted<E>(attempts: usize) -> RoomStateUpdateError<E> {
     RoomStateUpdateError::Conflict
 }
 
-/// Fenced room-state write against the live store: loads the room record,
-/// applies `mutate` to a clone, and CAS-commits with
-/// [`LiveRoomsRepo::cas_state`], retrying lost races up to
-/// [`ROOM_STATE_CAS_MAX_ATTEMPTS`] times. Returns the stored record plus the
-/// mutation's value. Round trips without contention: one `GET` + one `EVAL`.
+/// Fenced room-state write against the live store: the read-modify-write runs
+/// under the room's commit lock ([`bakawatch_store::LiveRoomsRepo::update_locked`]),
+/// so a busy room makes the caller wait rather than lose a race. Returns the
+/// stored record plus the mutation's value. Only a lost lock (a holder that
+/// outlived its lock) or a busy wait counts against
+/// [`ROOM_STATE_CAS_MAX_ATTEMPTS`]; a refused mutation and a commit error are
+/// returned at once, never replayed.
 pub async fn room_state_update<T, E>(
     store: &Store,
     room_id: &str,
-    mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
+    mut mutate: impl FnMut(&mut RoomState) -> Result<T, E>,
 ) -> Result<(RoomState, T), RoomStateUpdateError<E>> {
-    room_state_update_with(
-        || store.live.get_state(room_id),
-        |expected, next: RoomState| store.live.cas_state(room_id, expected, next),
-        mutate,
-    )
-    .await
+    let cas_span = tracing::info_span!("room.cas", attempts = tracing::field::Empty);
+    let _cas_guard = cas_span.enter();
+    let mut conflicts = ConflictCount::new(cas_span.clone());
+    loop {
+        match store.live.update_locked(room_id, &mut mutate).await? {
+            LockedUpdate::Applied(saved, value) => return Ok((*saved, value)),
+            LockedUpdate::NotFound => return Err(RoomStateUpdateError::NotFound),
+            LockedUpdate::Refused(err) => return Err(RoomStateUpdateError::Mutate(err)),
+            LockedUpdate::Conflict | LockedUpdate::Busy => conflicts.record::<E>()?,
+        }
+    }
 }
 
 /// [`OwnerKindResolver`] over the accounts schema: an identity with a

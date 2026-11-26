@@ -130,3 +130,49 @@ async fn real_mutation_still_stores_with_a_revision_bump() {
     assert_eq!(saved.revision, expected_revision + 1);
     assert_eq!(saved.generation, state.generation + 1);
 }
+
+/// Sixteen writers on one room through `room_state_update`. Each waits for the
+/// room's commit lock instead of racing it, so none spends the conflict budget
+/// (`ROOM_STATE_CAS_MAX_ATTEMPTS`) and every write lands once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn sixteen_concurrent_updates_on_one_room_all_apply() {
+    let store = bakawatch_store::test_helpers::live_store().await;
+    store
+        .live
+        .put_state(&create_room_state(
+            "busy-room",
+            "owner-1",
+            OwnerKind::User,
+            1_700_000_000_000,
+        ))
+        .await
+        .expect("seed");
+    let mut writers = Vec::new();
+    for n in 0..16 {
+        let store = store.clone();
+        writers.push(tokio::spawn(async move {
+            room_state_update(&store, "busy-room", |room: &mut RoomState| {
+                room.playlist.push(bakawatch_schema::room::PlaylistItem {
+                    id: format!("w{n}"),
+                    ..Default::default()
+                });
+                room.structural_revision = room.structural_revision.saturating_add(1);
+                Ok::<(), std::convert::Infallible>(())
+            })
+            .await
+        }));
+    }
+    for writer in writers {
+        writer
+            .await
+            .expect("join")
+            .expect("a queued writer exhausted the conflict budget");
+    }
+    let room = store
+        .live
+        .get_state("busy-room")
+        .await
+        .expect("read")
+        .expect("room");
+    assert_eq!(room.playlist.len(), 16, "a write was lost");
+}
