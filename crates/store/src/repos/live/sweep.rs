@@ -36,4 +36,32 @@ impl LiveRoomsRepo {
     pub async fn remove_from_pending(&self, room_id: &str) -> Result<(), SqlStoreError> {
         Ok(self.cache.remove_room_from_pending(room_id).await?)
     }
+
+    /// Queue a room for owner succession at `deadline_ms`.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn mark_pending_prune(
+        &self,
+        room_id: &str,
+        deadline_ms: i64,
+    ) -> Result<(), StoreError> {
+        self.cache
+            .mark_room_pending_prune(room_id, deadline_ms)
+            .await
+    }
+
+    /// Queued rooms whose deadline is at or before `now_ms`, at most `limit`.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure.
+    pub async fn pending_prunes_due(
+        &self,
+        now_ms: i64,
+        limit: usize,
+    ) -> Result<Vec<String>, StoreError> {
+        self.cache.pending_prunes_due(now_ms, limit).await
+    }
 }

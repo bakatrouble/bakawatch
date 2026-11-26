@@ -1,13 +1,15 @@
 # 04 — Reclaim and sweep tasks
 
-Two process-wide timer tasks start in `src/main.rs` and stop on the shared
-shutdown watch. Both act on state nobody asked for: leases whose holder died,
+Three process-wide timer tasks start in `src/main.rs` and stop on the shared
+shutdown watch. The third, the owner prune, is described at the end of this
+page. Both act on state nobody asked for: leases whose holder died,
 and temporary rooms that stayed empty.
 
 | Task | Spawn fn | Interval | Shutdown |
 |------|----------|----------|----------|
 | Resolve-lease reclaim | `spawn_resolve_reclaim` → `bakawatch_media::ytdlp::spawn_reclaim_task_with_shutdown` | `reclaim_interval_ms(YTDLP_TIMEOUT_MS)` | `hub.shutdown_watcher()` |
 | Temporary-room sweep | `spawn_room_sweep` → `bakawatch_realtime::room::lifecycle::sweep::spawn_sweep_task_with_shutdown` | `REALTIME__TEMP_ROOM_SWEEP_INTERVAL_SECS` (default 600) | `hub.shutdown_watcher()` |
+| Owner prune | `spawn_owner_prune` → `bakawatch_realtime::room::lifecycle::prune::spawn_prune_task_with_shutdown` | 5 s (`PRUNE_PASS_INTERVAL`) | `hub.shutdown_watcher()` |
 
 ## Derived timings
 
@@ -268,3 +270,38 @@ mid-pass; a pass in flight finishes first.
 - A candidate row whose durable `state_json` does not parse is skipped with a
   warning inside `SqlStore::sweep_candidates` and never enters the candidate
   list, so it is re-read and re-warned on every pass and never deleted.
+
+## Owner prune (succession)
+
+File: `crates/realtime/src/room/lifecycle/prune.rs`. Started from `src/main.rs`
+`spawn_owner_prune` with `ws_config.room_action_log_limit`, on the shared
+shutdown watch. Not part of the temporary-room sweep: ownership moves, rooms
+are not deleted.
+
+### Trigger
+
+- Queue: the owner's last socket leaves (`RoomHub::note_participants_left`
+  removes the owner's participant row). `schedule_owner_prune` writes
+  `room:pending-prunes` with the deadline `now + 60 s`. A user owner whose
+  account row is gone gets the deadline `now`.
+- Timer: the first pass runs at start, then every 5 s (`PRUNE_PASS_INTERVAL`).
+
+### One pass (`prune_once`)
+
+1. `pending_prunes_due(now, 100)`: room ids with deadline at or before now.
+2. Per room: no state, or the owner is a participant again → dequeue.
+3. No successor (`prune_successor` is `None`) → dequeue, nothing changes.
+4. Otherwise `transfer_ownership_on_prune` on a copy, written with
+   `cas_state` on the revision read at step 2. The log entry
+   `ownership.transferred` (`previousOwnerId`, `newOwnerId`) is part of that
+   write. On success → dequeue. On a CAS conflict the room stays queued and is
+   judged again on the next pass.
+
+### Side effects
+
+| Kind | Detail |
+|------|--------|
+| Valkey ZSET | `room:pending-prunes` ZADD on owner departure, ZRANGEBYSCORE and ZREM per pass |
+| Valkey state | owner fields, owner's role, `generation`, action log, via the CAS |
+| SQL | the account lookup for the owner (`accounts.find_by_uid`) and for the successor kind |
+| Logs | `info` when any ownership moved; `warn` on a failed pass |

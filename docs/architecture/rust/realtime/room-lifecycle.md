@@ -172,3 +172,21 @@ Notes:
   the `confirm` value equals the slug.
 - The socket registry drops a deleted room's membership
   (`RoomRegistry::remove_room`) after the `room:deleted` publish.
+
+## prune.rs — owner succession
+
+Purpose: move ownership to a connected successor when the owner stays away.
+`schedule_owner_prune` (called by the departure path when the owner leaves)
+queues the room in `room:pending-prunes` for 60 s, or at once when the owner
+account is gone. `prune_once` (timer, every 5 s) settles the due rooms through
+`transfer_ownership_on_prune` and `cas_state`. Rooms with no successor, rooms
+whose owner came back, and rooms without state leave the queue unchanged.
+
+| Item | Signature | Behaviour |
+| --- | --- | --- |
+| `OWNER_PRUNE_GRACE_MS` | `const i64 = 60_000` | Grace from the owner's departure to succession. |
+| `PRUNE_PASS_INTERVAL` | `const Duration = 5 s` | Timer period of the prune pass. |
+| `AccountKind` | `struct { store: Store }`, `impl OwnerKindResolver` | Production resolver: an account row is `User`, otherwise `Anonymous` (SQL). |
+| `schedule_owner_prune` | `async fn (store, room_id, owner_id, owner_kind, now) -> Result<(), PruneError>` | Queues the room; due at `now` for a user owner whose account is gone. |
+| `prune_once` | `async fn (store, now, configured_action_log_limit: u32) -> Result<PruneOutcome, PruneError>` | One pass over at most 100 due rooms. |
+| `spawn_prune_task_with_shutdown` | `fn (store, interval, shutdown, configured_action_log_limit) -> JoinHandle<()>` | Runs `prune_once` now and then per interval until shutdown. |

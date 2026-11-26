@@ -101,6 +101,7 @@ async fn serve_inner(config: ServeArgs) -> Result<(), ExitCode> {
     let rate_metrics = bakawatch_ratelimit::metrics::RateLimitMetrics::new();
     spawn_resolve_reclaim(&store, &hub, &ws_config);
     spawn_room_sweep(&store, &hub, &config);
+    spawn_owner_prune(&store, &hub, &ws_config);
 
     let app = build_app(&config, &ws_config, &store, ytdlp, &hub, &rate_metrics)?;
     let addr = SocketAddr::from(([0, 0, 0, 0], config.port));
@@ -214,6 +215,17 @@ fn spawn_resolve_reclaim(store: &Store, hub: &RoomHub, ws_config: &WsConfig) {
 
 /// Sweep: candidates from the SQL registry, live Valkey recheck per room, and
 /// the socket registry for rooms that still have members.
+/// Owner succession: settle rooms whose owner left and whose grace ran out.
+fn spawn_owner_prune(store: &Store, hub: &RoomHub, ws_config: &WsConfig) {
+    // The task stops on the shutdown watch; its handle is not awaited.
+    let _prune_task = bakawatch_realtime::room::lifecycle::prune::spawn_prune_task_with_shutdown(
+        store.clone(),
+        bakawatch_realtime::room::lifecycle::prune::PRUNE_PASS_INTERVAL,
+        hub.shutdown_watcher(),
+        ws_config.room_action_log_limit,
+    );
+}
+
 fn spawn_room_sweep(store: &Store, hub: &RoomHub, config: &ServeArgs) {
     let live_registry = hub.registry().clone();
     bakawatch_realtime::room::lifecycle::sweep::spawn_sweep_task_with_shutdown(

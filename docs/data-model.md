@@ -212,7 +212,7 @@ erDiagram
 
 | Key | Purpose |
 | --- | --- |
-| `room:pending-prunes` | Rooms queued for deletion |
+| `room:pending-prunes` | Rooms queued for owner succession, scored by prune deadline (60 s after the owner leaves) |
 | `user:index` | Every account uid |
 | `audit:admin` | Admin action audit trail |
 | `playlist:preview:{id}` | Playlist import preview, short-lived |

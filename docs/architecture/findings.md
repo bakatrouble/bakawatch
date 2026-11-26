@@ -19,6 +19,7 @@ These are places where the code disagrees with its comments or with the publishe
 | 11 | The in-room Speed setting changes only the local rate. No `playback:rate` is sent, so sync reverts the change. Only `/control` sends a rate. | [flows/user-actions/02-playback.md](flows/user-actions/02-playback.md) | Confirmed, medium: SYNC-292 |
 | 12 | After an ABR publish, `playableUrl` points at `/hls`, but the client picks the HLS engine only for `.m3u8` URLs. It may not play that URL through HLS. | [flows/user-actions/03-playlist.md](flows/user-actions/03-playlist.md) | Confirmed, high: SYNC-294. ABR playback fails in Chromium and Firefox. |
 | 13 | `YoutubeVideoRenditionList.replace` sets `active` from its `selected` argument. | [web/player/youtube-player.md](web/player/youtube-player.md) | Not a defect: `qualitySelected` is the quality that is actually playing. |
+| 14 | Ownership never changes. Nothing wrote `room:pending-prunes` or called the succession helpers, so a room kept its owner after the owner left. | [rust/realtime/room-lifecycle.md](rust/realtime/room-lifecycle.md) | Confirmed, medium: SYNC-299. Wired on `fix/ownership`: the owner's departure queues the room (60 s grace, or at once when the account is gone), and the prune pass moves ownership to a connected successor and logs it. |
 
 ## Unused code
 
@@ -26,7 +27,7 @@ The full verified inventory is in [unused-code.md](unused-code.md): 45 items unu
 
 - Workers with no production caller: `spawn_reclaim_task` (the variant without shutdown), `ResolveLease`, `HeartbeatGuard`, `with_extract_lock`, `fetch_with_neg_cache`. (`spawn_caption_enrichment` was removed: captions come from the yt-dlp extract.) See [workers/README.md](workers/README.md).
 - Store methods with no production caller: `LiveRoomsRepo::rename_record`, `Store::claim_room_slug`, `release_room_slug` (used only through test helpers), `hgetall_many`, `mget_many`, `account_exists`, `tokens::proxy_url`. See [rust/store/README.md](rust/store/README.md).
-- Valkey keys that no code writes: `rate:{key}`, `app:alive`, `room:pending-prunes`, `room:{id}:presence`. The legacy `user:*` and `audit:admin` key builders have been unused since SQL took over.
+- Valkey keys that no code writes: `rate:{key}`, `app:alive`, `room:{id}:presence`. (`room:pending-prunes` has a writer since SYNC-299.) The legacy `user:*` and `audit:admin` key builders have been unused since SQL took over.
 - WS messages the web client never sends: `room:delete`, `playback:loop:video`, `playlist:select` (the server always refuses it), `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`, `local-media:webrtc:signal`. (`viewer:remint` is sent by `useLocalSourceRetry.ts:57`; the first pass missed it.) The web client also has no handler for two server-to-client types. See [flows/ws/10-web-client.md](flows/ws/10-web-client.md).
 - `initialMediaUrl` (`?media=`) is parsed but no join path reads it. `JoinReject::RateLimited` is defined but never constructed.
 - `usePlaylist.renameItem` and `addLocalFile` have no caller.

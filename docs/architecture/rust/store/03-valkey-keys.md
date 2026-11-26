@@ -19,7 +19,7 @@ original Valkey-backed design that SQL now replaces.
 | `room:{id}:identity` | Hash, `userId → secret hash` | none | `room_identity` | `LiveRoomsRepo::set_identity_hash` (HSET) | `LiveRoomsRepo::identity_hash`, `Store::room_identity_hash` |
 | `room:{id}:presence` | Hash | none | `room_presence` | none in this crate | none; only added to the delete garbage list in `crates/realtime/src/room/lifecycle/delete/mod.rs::remove_room_data` |
 | `room:index` | Set of room ids | none | `room_index` | `LiveRoomsRepo::claim_record` (SADD), `Store::claim_room_slug` (unused) | `LiveRoomsRepo::slug_indexed` (SISMEMBER); removed by `remove_room_from_index`, `release_room_slug` |
-| `room:pending-prunes` | ZSet, member = room id, score = prune deadline | doc comment: 60 s prune grace | `room_pending_prunes` | none in this workspace (only `ZREM`/`ZSCORE`/`ZADD` inside store scripts) | none in this crate |
+| `room:pending-prunes` | ZSet, member = room id, score = prune deadline | doc comment: 60 s prune grace | `room_pending_prunes` | `PENDING_PRUNE_ADD_SCRIPT` via `Store::mark_room_pending_prune` (owner departure) | `PENDING_PRUNE_DUE_SCRIPT` via `Store::pending_prunes_due` (prune pass), `PENDING_PRUNE_ZREM_SCRIPT` via `remove_room_from_pending` |
 | `user:{uid}` | Hash, account row | none | `user` | none in this crate (accounts are SQL rows) | `Store::account_exists` (EXISTS) |
 | `user:index` | Set of every account uid | none | `user_index` | no caller in this workspace | no caller in this workspace |
 | `user:{uid}:rooms` | Set of owned room ids | none | `user_rooms` | `CLAIM_SLUG_SCRIPT`/`RELEASE_SLUG_SCRIPT` via `Store::claim_room_slug`/`release_room_slug` (unused in production), `INDEX_SREM_SCRIPT` via `remove_room_from_index` | no caller; owner listings read SQL (`RoomsRepo::list_owned_rooms`) |
@@ -61,9 +61,11 @@ original Valkey-backed design that SQL now replaces.
 `LiveRoomsRepo::claim_record` adds to it after the SQL row wins; the SQL row is
 the actual exclusivity guard.
 
-`room:pending-prunes` is a ZSet of rooms in a grace window before a prune. No
-code in this workspace adds members; only `PENDING_PRUNE_ZREM_SCRIPT` and the
-rename script touch it.
+`room:pending-prunes` is a ZSet of rooms in a grace window before owner
+succession. `PENDING_PRUNE_ADD_SCRIPT` writes a member with its deadline when
+the owner leaves (`LiveRoomsRepo::mark_pending_prune`); the prune pass reads
+the due members with `PENDING_PRUNE_DUE_SCRIPT` and removes each one with
+`PENDING_PRUNE_ZREM_SCRIPT` once it is settled.
 
 ### Legacy account and audit keys
 

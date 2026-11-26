@@ -268,3 +268,8 @@ Depends on: `crate::room::actionlog`,
 
 Side effects: one `put_state` write; snapshot/admission fan-out plus one
 targeted capabilities event. Errors: `RoleRefusal`.
+
+Owner succession is driven by `room::lifecycle::prune` (see
+[room-lifecycle.md](room-lifecycle.md), section `prune.rs`): the
+departure path queues the room, and the pass calls `transfer_ownership_on_prune`
+with the SQL-backed `AccountKind` resolver.
