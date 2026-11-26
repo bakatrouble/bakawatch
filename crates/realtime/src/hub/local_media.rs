@@ -4,6 +4,7 @@
 
 use serde_json::Value;
 
+use crate::room::gate::UNAUTHORIZED_CODE;
 use crate::room::state::now_ms;
 use bakawatch_media::local::relay::{
     ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
@@ -32,11 +33,14 @@ pub struct ReadyMeta {
     pub content_type: Option<String>,
 }
 
-/// Apply a JSON `local-media:chunk`: deliver it to the parked read. Returns
-/// `invalid_payload` for a malformed shape, nothing otherwise.
+/// Apply a JSON `local-media:chunk` sent by socket `sock`: deliver it to the
+/// parked read. Returns `invalid_payload` for a malformed shape, nothing
+/// otherwise. A socket that does not serve the parked read's media gets no
+/// delivery.
 #[must_use]
 pub fn accept_chunk_json(
     hub: &RoomHub,
+    sock: SocketId,
     request_id: &str,
     local_media_id: Option<&str>,
     data: Option<&str>,
@@ -49,37 +53,43 @@ pub fn accept_chunk_json(
         error,
     }) {
         Ok(outcome) => {
-            deliver(hub, outcome);
+            deliver(hub, sock, outcome);
             Vec::new()
         }
         Err(_) => vec![error_event("invalid_payload", None)],
     }
 }
 
-/// Apply a binary `local-media:chunk` frame. Malformed frames are dropped
-/// silently; the provider gets no reply either way.
-pub fn accept_chunk_frame(hub: &RoomHub, frame: &[u8]) {
+/// Apply a binary `local-media:chunk` frame sent by socket `sock`. Malformed
+/// frames are dropped silently; the provider gets no reply either way.
+pub fn accept_chunk_frame(hub: &RoomHub, sock: SocketId, frame: &[u8]) {
     if let Ok(chunk) = parse_chunk_frame(frame) {
-        deliver(hub, ChunkOutcome::Data(chunk));
+        deliver(hub, sock, ChunkOutcome::Data(chunk));
     }
 }
 
-fn deliver(hub: &RoomHub, outcome: ChunkOutcome) {
-    match outcome {
-        ChunkOutcome::Data(chunk) => {
-            hub.pending_chunks()
-                .complete(&chunk.request_id, Ok(chunk.bytes));
-        }
+/// Complete the parked read for `outcome` only when `sock` serves the read's
+/// media. Anything else (unknown, timed out, or another socket's media) is
+/// dropped without a reply.
+fn deliver(hub: &RoomHub, sock: SocketId, outcome: ChunkOutcome) {
+    let (request_id, result) = match outcome {
+        ChunkOutcome::Data(chunk) => (chunk.request_id, Ok(chunk.bytes)),
         ChunkOutcome::ProviderError {
             request_id,
             message,
-        } => {
-            hub.pending_chunks().complete(
-                &request_id,
-                Err(bakawatch_media::local::ChunkError::Provider(message)),
-            );
-        }
+        } => (
+            request_id,
+            Err(bakawatch_media::local::ChunkError::Provider(message)),
+        ),
+    };
+    let pending = hub.pending_chunks();
+    let Some((room, media)) = pending.target(&request_id) else {
+        return;
+    };
+    if !hub.providers().serves(&room, &media, sock) {
+        return;
     }
+    let _ = pending.complete(&request_id, result);
 }
 
 /// `local-media:ready`: record the file, the provider socket, and the owner
@@ -104,6 +114,15 @@ pub async fn mark_ready(
         abr: None,
     };
     let store = hub.store();
+    // A socket may only provide media its own user owns: an existing record
+    // under another owner refuses the announcement.
+    match store.media.meta_get(media_id).await {
+        Ok(Some(existing)) if existing.owner_user_id != owner => {
+            return vec![error_event(UNAUTHORIZED_CODE, None)];
+        }
+        Ok(_) => {}
+        Err(_) => return vec![error_event("internal", None)],
+    }
     if store.media.meta_put(&meta).await.is_err()
         || store.media.owner_add(room, owner, media_id).await.is_err()
     {

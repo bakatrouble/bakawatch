@@ -74,7 +74,11 @@ export interface RestoreCandidate {
     filename: string;
 }
 
-export function useLocalShare(socket: RoomSocket, getRoomId: () => string) {
+export function useLocalShare(
+    socket: RoomSocket,
+    getRoomId: () => string,
+    getSelfUid: () => string | null,
+) {
     const sharing = ref(false);
     const shareError = ref('');
     const lastSharedId = ref<string | null>(null);
@@ -185,6 +189,12 @@ export function useLocalShare(socket: RoomSocket, getRoomId: () => string) {
     async function answerRead(message: WireMessage): Promise<void> {
         const frame = unwrapPayload(message);
         if (frame.type !== 'local-media:read') {
+            return;
+        }
+        // The server addresses a read to the media owner only; a frame for
+        // another user is not ours to answer.
+        const selfUid = getSelfUid();
+        if (selfUid === null || frame.targetUserId !== selfUid) {
             return;
         }
         const requestId = typeof frame.requestId === 'string' ? frame.requestId : null;
