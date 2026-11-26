@@ -3,6 +3,7 @@ use std::time::Duration;
 use bakawatch_schema::ws::MessageKind;
 
 use bakawatch_ratelimit::room::*;
+use governor::clock::FakeRelativeClock;
 
 fn key(room: &str, user: &str) -> RoomUser {
     RoomUser::new(room, user)

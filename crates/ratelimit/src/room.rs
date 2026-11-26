@@ -10,12 +10,12 @@ use bakawatch_schema::ws::MessageKind;
 use std::num::NonZeroU32;
 use std::time::Duration;
 
-use governor::{Quota, RateLimiter, middleware::NoOpMiddleware, state::keyed::DashMapStateStore};
-
-/// The clock trait [`RoomLimits`] is generic over, and the production clock
-/// ([`QuantaClock`]). Re-exported so callers that inject a clock need no
-/// `governor` dependency of their own.
-pub use governor::clock::{Clock, FakeRelativeClock, QuantaClock};
+use governor::{
+    Quota, RateLimiter,
+    clock::{Clock, QuantaClock},
+    middleware::NoOpMiddleware,
+    state::keyed::DashMapStateStore,
+};
 
 /// Key for the per-`(room, user)` WS buckets.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]

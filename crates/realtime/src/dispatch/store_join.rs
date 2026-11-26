@@ -21,10 +21,11 @@ use crate::config::WsConfig;
 use crate::identity::argon::verify_secret_async;
 use crate::identity::store_identity;
 use crate::room::store::{RoomStateUpdateError, room_state_update};
-use bakawatch_ratelimit::room::{Clock, RoomLimits, RoomUser};
+use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::ws::MessageKind;
 use bakawatch_store::Store;
+use governor::clock::Clock;
 
 /// `room:error` for Valkey failures during join (fail-closed).
 fn internal_error() -> Value {

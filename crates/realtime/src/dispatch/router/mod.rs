@@ -20,12 +20,13 @@ mod checks;
 use serde_json::Value;
 
 use crate::room::gate::{self, UNAUTHORIZED_CODE};
-use bakawatch_ratelimit::room::{Clock, QuantaClock, RoomLimits, RoomUser};
+use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::PlaybackOp;
 use bakawatch_schema::shared::SessionKind;
 use bakawatch_schema::ws::MessageKind;
 pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason};
+use governor::clock::{Clock, QuantaClock};
 
 /// Which dispatch handler owns a message. `Join` is `room:join`;
 /// `Playback` carries the playback command (T11). Playlist variants are the

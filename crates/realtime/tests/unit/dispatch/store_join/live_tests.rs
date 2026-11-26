@@ -1,12 +1,13 @@
 use serde_json::{Value, json};
 
-use bakawatch_ratelimit::room::{FakeRelativeClock, ROOM_JOIN_CELLS, RoomLimits};
+use bakawatch_ratelimit::room::{ROOM_JOIN_CELLS, RoomLimits};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::dispatch::store_join::*;
 use bakawatch_realtime::identity::argon::set_join_password;
 use bakawatch_realtime::room::lifecycle::admission::create_room;
 use bakawatch_realtime::room::store::room_state_update;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
+use governor::clock::FakeRelativeClock;
 
 fn join_payload(room: Option<&str>, user: &str, password: Option<&str>) -> Value {
     let mut payload = json!({
