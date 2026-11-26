@@ -101,9 +101,10 @@ sequenceDiagram
      - Anonymous caller: `store.live.identity_hash(room, user)` — an existing
        hash must verify (`verify_secret_async`) else `identity_mismatch`; no
        hash means `identity::store_identity` writes one.
-     - `room_state_update(room, |state| join_core::apply_join(...))`:
-       `check_password` (no password → ok; missing → `password_required`;
-       wrong → `invalid_password`, argon2 verify), role = `Owner` when
+     - `check_password` before the CAS (off-thread argon2 verify: no password
+       → ok; missing → `password_required`; wrong → `invalid_password`).
+     - `room_state_update(room, |state| join_core::apply_join(...))`: the
+       verdict is applied only while the stored hash is unchanged; role = `Owner` when
        `caller.user_id() == state.owner_id` else
        `state.room_security.default_join_role`, `join_username` (explicit,
        else the participant's existing name, else a random petname for

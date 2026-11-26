@@ -108,7 +108,9 @@ for `room:join`).
    `store.live.identity_hash` / `identity::store_identity`, then runs
    `room_state_update` with `join_core::apply_join`
    (`crates/realtime/src/dispatch/join_core.rs`):
-   `check_password` → role = `owner` when `caller.user_id() == owner_id`, else
+   `check_password` runs first, off-thread, against the record loaded just
+   before the CAS; the commit then applies the verdict only if the stored hash
+   is unchanged → role = `owner` when `caller.user_id() == owner_id`, else
    `room_security.default_join_role` → `add_participant` (inserts the
    participant, clears `empty_since_ms`).
 5. `join_core::join_events` builds `[room:snapshot, session:capabilities,
@@ -289,12 +291,13 @@ and presence reset.
 5. Accepted → `room:snapshot` → `onSnapshotSeen` clears both flags and the
    player mounts.
 
-**Backend chain.** `join_core::apply_join` → `check_password`
-(`crates/realtime/src/dispatch/join.rs`): no password configured → pass;
-configured and no password given → `password_required`; mismatch →
-`invalid_password` (argon2id verify against `room_security.join_password_hash`
-through `identity::argon::verify_join_password`). The gate runs inside the
-CAS mutation, so a rejected password leaves the record untouched.
+**Backend chain.** `store_join::join_room` → `dispatch::join::check_password`
+(off-thread argon2id verify through `identity::argon::verify_join_password_async`
+against `room_security.join_password_hash`), then `join_core::apply_join` inside
+the CAS mutation: no password configured → pass; configured and no password
+given → `password_required`; mismatch → `invalid_password`. The commit refuses
+a verdict whose stored hash has changed (`invalid_password`), so a rejected
+password leaves the record untouched.
 
 **Wire.** `room:join` (with `joinPassword`) → `room:join:rejected` or the
 normal join triple.

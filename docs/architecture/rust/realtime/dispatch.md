@@ -117,14 +117,12 @@ flowchart TD
   L --> JOIN
 ```
 
-Identity verification is awaited before the CAS; the password gate runs inside
-the CAS mutation, so it is re-validated on every retry.
-
-Note on blocking work: `check_password` calls the synchronous argon2id verify
-(`identity::argon::verify_join_password`), so a room with a join password runs
-the hash comparison on the async worker inside the CAS closure. The
-`spawn_blocking` wrappers exist (`identity::argon`), but the join path does not
-use the async variant.
+Identity verification is awaited before the CAS. The password gate is checked
+before the CAS too: `check_password` awaits the off-thread argon2id verify
+(`identity::argon::verify_join_password_async`) against the record loaded just
+before. The CAS closure (`join_core::apply_join`) is pure: it applies that
+verdict only while the stored `join_password_hash` still matches the one
+verified, and otherwise refuses with `invalid_password`.
 
 ---
 

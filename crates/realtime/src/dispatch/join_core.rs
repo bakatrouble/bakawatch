@@ -8,7 +8,7 @@
 
 use serde_json::Value;
 
-use super::join::{JoinPayload, JoinReject, capabilities_event, check_password, control_event};
+use super::join::{JoinPayload, JoinReject, PasswordCheck, capabilities_event, control_event};
 use super::snapshot::build_snapshot_value;
 use crate::room::state::add_participant;
 use bakawatch_schema::room::caller::Caller;
@@ -37,22 +37,29 @@ pub fn join_username(
     }
 }
 
-/// Gate on the room password, pick the role, and add the participant.
+/// Gate on the password verdict, pick the role, and add the participant.
 ///
-/// Called with the room already loaded and the identity already verified.
-/// On `Err` the state is untouched: the password gate runs before any
-/// mutation. Returns the role the caller joins with.
+/// Called with the room already loaded, the identity already verified, and
+/// the password already checked off-thread (see
+/// [`check_password`](super::join::check_password)). A verdict reached
+/// against a different stored hash is refused. On `Err` the state is
+/// untouched. Returns the role the caller joins with.
 ///
 /// # Errors
 ///
-/// The password reason from [`check_password`]. The room is left unchanged.
+/// The password reason in the verdict, or `InvalidPassword` when the stored
+/// hash changed since the check. The room is left unchanged.
 pub fn apply_join(
     state: &mut RoomState,
     caller: &Caller,
     payload: &JoinPayload,
+    password: &PasswordCheck,
     now_ms: i64,
 ) -> Result<Role, JoinReject> {
-    check_password(state, payload.join_password.as_deref())?;
+    if state.room_security.join_password_hash != password.hash {
+        return Err(JoinReject::InvalidPassword);
+    }
+    password.verdict?;
     let role = if caller.user_id() == state.owner_id {
         Role::Owner
     } else {

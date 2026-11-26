@@ -11,7 +11,9 @@
 
 use serde_json::Value;
 
-use super::join::{JoinPayload, JoinReject, parse_join_payload, rejected_event, resolve_caller};
+use super::join::{
+    JoinPayload, JoinReject, check_password, parse_join_payload, rejected_event, resolve_caller,
+};
 use super::join_core;
 use super::router::error_event;
 use crate::config::WsConfig;
@@ -218,9 +220,17 @@ async fn join_room(
             Err(_) => return vec![internal_error()],
         }
     }
+    // The argon2 verify runs off-thread against the record loaded here. The
+    // commit below accepts the verdict only while the stored hash still matches.
+    let Ok(Some(snapshot)) = store.live.get_state(room_id).await else {
+        return vec![internal_error()];
+    };
+    let Ok(password) = check_password(&snapshot, payload.join_password.as_deref()).await else {
+        return vec![internal_error()];
+    };
     let updated = room_state_update(store, room_id, |state| {
-        // Sync gate, re-validated on every CAS retry.
-        join_core::apply_join(state, caller, payload, now_ms)
+        // Pure gate, re-validated on every CAS retry.
+        join_core::apply_join(state, caller, payload, &password, now_ms)
     })
     .await;
     let (state, role) = match updated {

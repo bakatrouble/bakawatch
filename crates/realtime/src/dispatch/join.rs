@@ -12,7 +12,9 @@
 use serde::Deserialize;
 use serde_json::Value;
 
+use crate::identity::argon::verify_join_password_async;
 use crate::room::lifecycle::admission::RejectReason;
+use crate::room::security::RoomSecurityError;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::RoomControlMessage;
@@ -120,19 +122,43 @@ pub fn resolve_caller(
     }
 }
 
-/// Gate on the room password: rooms without one admit everyone.
-pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(), JoinReject> {
-    if !state.room_security.join_password_enabled {
-        return Ok(());
-    }
-    let Some(password) = given.filter(|p| !p.is_empty()) else {
-        return Err(JoinReject::PasswordRequired);
-    };
-    if crate::identity::argon::verify_join_password(state, password) {
+/// The join-password decision, taken off-thread before the commit.
+///
+/// `hash` is the stored PHC string the candidate was checked against (`None`
+/// when no password is set). The commit accepts `verdict` only while the room
+/// still stores that same hash; otherwise the candidate is checked again on
+/// the client's retry.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PasswordCheck {
+    /// Stored join-password hash the verdict was reached against.
+    pub hash: Option<String>,
+    /// `Ok` admits the caller; `Err` carries the rejection reason.
+    pub verdict: Result<(), JoinReject>,
+}
+
+/// Gate on the room password: rooms without one admit everyone. The argon2
+/// verify runs on the blocking pool, never inside the commit closure.
+///
+/// # Errors
+///
+/// [`RoomSecurityError`] only when the blocking verify task fails (fail closed).
+pub(crate) async fn check_password(
+    state: &RoomState,
+    given: Option<&str>,
+) -> Result<PasswordCheck, RoomSecurityError> {
+    let hash = state.room_security.join_password_hash.clone();
+    let verdict = if !state.room_security.join_password_enabled {
         Ok(())
+    } else if let Some(password) = given.filter(|p| !p.is_empty()) {
+        if verify_join_password_async(state, password).await? {
+            Ok(())
+        } else {
+            Err(JoinReject::InvalidPassword)
+        }
     } else {
-        Err(JoinReject::InvalidPassword)
-    }
+        Err(JoinReject::PasswordRequired)
+    };
+    Ok(PasswordCheck { hash, verdict })
 }
 
 // `room:join:rejected` S2C envelope.

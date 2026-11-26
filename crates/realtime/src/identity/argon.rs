@@ -103,17 +103,6 @@ pub fn set_join_password(
     Ok(())
 }
 
-/// Check a join-password candidate, synchronously. `false` when no password
-/// is set or the hash does not verify.
-#[must_use]
-pub fn verify_join_password(state: &RoomState, given: &str) -> bool {
-    state
-        .room_security
-        .join_password_hash
-        .as_deref()
-        .is_some_and(|stored| verify_phc(given, stored))
-}
-
 /// Set the room join password off-thread. Same semantics as
 /// [`set_join_password`]: an empty password is rejected before any hashing,
 /// and success stores the hash plus salt, enables the gate, stamps the time,

@@ -1,4 +1,4 @@
-use bakawatch_realtime::dispatch::join::JoinPayload;
+use bakawatch_realtime::dispatch::join::{JoinPayload, JoinReject, PasswordCheck};
 use bakawatch_realtime::dispatch::join_core::*;
 use bakawatch_schema::room::Caller;
 use bakawatch_schema::room::OwnerKind;
@@ -10,6 +10,14 @@ fn anon(user_id: &str) -> Caller {
     Caller::Anonymous {
         user_id: user_id.to_owned(),
         user_secret: "secret".to_owned(),
+    }
+}
+
+/// A verdict that admits the caller against a room with no password.
+fn open() -> PasswordCheck {
+    PasswordCheck {
+        hash: None,
+        verdict: Ok(()),
     }
 }
 
@@ -64,8 +72,8 @@ fn account_without_name_gets_none() {
 #[test]
 fn owner_joins_as_owner_and_is_added_once() {
     let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-    let role =
-        apply_join(&mut state, &anon("owner"), &payload(None, None), 5).expect("owner joins");
+    let role = apply_join(&mut state, &anon("owner"), &payload(None, None), &open(), 5)
+        .expect("owner joins");
     assert_eq!(role, Role::Owner);
     assert!(state.participants.contains_key("owner"));
 }
@@ -73,8 +81,14 @@ fn owner_joins_as_owner_and_is_added_once() {
 #[test]
 fn guest_gets_the_room_default_role() {
     let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-    let role =
-        apply_join(&mut state, &anon("guest"), &payload(Some("mo"), None), 5).expect("guest joins");
+    let role = apply_join(
+        &mut state,
+        &anon("guest"),
+        &payload(Some("mo"), None),
+        &open(),
+        5,
+    )
+    .expect("guest joins");
     assert_eq!(role, state.room_security.default_join_role);
     assert_eq!(state.participants["guest"].username.as_deref(), Some("mo"));
 }
@@ -83,7 +97,7 @@ fn guest_gets_the_room_default_role() {
 fn guest_without_name_gets_a_petname_on_the_live_and_fake_paths_alike() {
     // One decision path: a nameless guest always gets a generated name.
     let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-    apply_join(&mut state, &anon("guest"), &payload(None, None), 5).expect("guest joins");
+    apply_join(&mut state, &anon("guest"), &payload(None, None), &open(), 5).expect("guest joins");
     let name = state.participants["guest"]
         .username
         .clone()
@@ -97,7 +111,39 @@ fn password_gate_leaves_the_room_unchanged() {
     bakawatch_realtime::identity::argon::set_join_password(&mut state, "pw", 0)
         .expect("set password");
     let before = state.clone();
-    let result = apply_join(&mut state, &anon("guest"), &payload(None, Some("nope")), 5);
-    assert!(result.is_err());
+    let rejected = PasswordCheck {
+        hash: state.room_security.join_password_hash.clone(),
+        verdict: Err(JoinReject::InvalidPassword),
+    };
+    let result = apply_join(
+        &mut state,
+        &anon("guest"),
+        &payload(None, Some("nope")),
+        &rejected,
+        5,
+    );
+    assert_eq!(result, Err(JoinReject::InvalidPassword));
+    assert_eq!(state, before);
+}
+
+#[test]
+fn verdict_for_a_replaced_password_is_refused() {
+    // Checked against no password; the room has since got one.
+    let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
+    bakawatch_realtime::identity::argon::set_join_password(&mut state, "new", 0)
+        .expect("set password");
+    let unchecked = PasswordCheck {
+        hash: None,
+        verdict: Ok(()),
+    };
+    let before = state.clone();
+    let result = apply_join(
+        &mut state,
+        &anon("guest"),
+        &payload(None, Some("old")),
+        &unchecked,
+        5,
+    );
+    assert_eq!(result, Err(JoinReject::InvalidPassword));
     assert_eq!(state, before);
 }
