@@ -31,8 +31,6 @@ export interface RoomJoinInput {
     // Join password: create-seed or explicit retry only; in memory only.
     joinPassword?: string | null;
     sessionKind?: 'room' | 'player' | 'control' | 'embed';
-    // Seed media URL for new rooms; ignored on join.
-    initialMediaUrl?: string | null;
 }
 
 export type MessageHandler = (message: WireMessage) => void;
@@ -316,9 +314,6 @@ export class RoomSocket {
         }
         if (typeof join.joinPassword === 'string' && join.joinPassword !== '') {
             envelope.joinPassword = join.joinPassword;
-        }
-        if (typeof join.initialMediaUrl === 'string' && join.initialMediaUrl !== '') {
-            envelope.initialMediaUrl = join.initialMediaUrl;
         }
         try {
             client.send(envelope as unknown as ClientMessage);

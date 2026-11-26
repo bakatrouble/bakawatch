@@ -36,15 +36,6 @@ export function formatPosition(ms: number | null): string {
     return `${minutes}:${ss}`;
 }
 
-const LOOP_MODES: Record<string, string> = { off: 'off', once: 'once', always: 'always' };
-
-function describeLoop(detail: Detail): string {
-    const scope = str(detail.scope) === 'playlist' ? 'Playlist loop' : 'Video loop';
-    const next = str(detail.nextMode);
-    const mode = next !== null ? (LOOP_MODES[next] ?? next) : 'changed';
-    return `${scope} set to ${mode}`;
-}
-
 /** Humanize an unknown code: `local-media:ready` -> `Local media ready`. */
 export function humanizeCode(code: string): string {
     const words = code.replace(/[:._-]+/g, ' ').trim();
@@ -65,8 +56,6 @@ export function describeAction(entry: ActionLogEntry): string {
             const rate = num(detail.playbackRate);
             return rate === null ? 'Speed changed' : `Speed set to ${rate}×`;
         }
-        case 'playback:loop':
-            return describeLoop(detail);
         case 'playlist.add':
             return 'Media added';
         case 'playlist.remove':

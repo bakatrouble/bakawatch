@@ -22,7 +22,7 @@ use bakawatch_schema::shared::playlist::command::decode_playlist_command;
 /// cap: the C2S playback commands round-trip through their wire names.
 #[test]
 fn op_message_types_round_trip() {
-    assert_eq!(PlaybackOp::ALL.len(), 7);
+    assert_eq!(PlaybackOp::ALL.len(), 6);
     for op in PlaybackOp::ALL {
         assert_eq!(PlaybackOp::from_message_type(op.message_type()), Some(op));
     }

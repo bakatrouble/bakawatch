@@ -54,7 +54,6 @@ direction:
 | LocalMediaSignal | `local-media:webrtc:signal` | send | `ClientMessage::LocalMediaSignal` |
 | LocalMediaSignalReceive | `local-media:webrtc:signal` | receive | `ServerMessage::LocalMediaSignalReceive` |
 | ParticipantUpdate | `participant:update` | send | `ClientMessage::ParticipantUpdate` |
-| PlaybackLoopVideo | `playback:loop:video` | send | `ClientMessage::PlaybackLoopVideo` |
 | PlaybackPause | `playback:pause` | send | `ClientMessage::PlaybackPause` |
 | PlaybackPlay | `playback:play` | send | `ClientMessage::PlaybackPlay` |
 | PlaybackRate | `playback:rate` | send | `ClientMessage::PlaybackRate` |

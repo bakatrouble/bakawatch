@@ -17,7 +17,6 @@ shared `Envelope` (`requestId`, `roomId`, `sourceUserId`).
 | `playback:pause` | `PlaybackPauseMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playback:seek` | `PlaybackSeekMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playback:rate` | `PlaybackRateMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
-| `playback:loop:video` | `PlaybackLoopVideoMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `sponsorblock:cancel` | `SponsorCancelMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `sponsorblock:undo` | `SponsorUndoMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playlist:select` | `PlaylistSelectMessage` | `shared/playlist/command.rs` | [04](04-shared-playback-playlist.md) |
@@ -149,7 +148,7 @@ view with `StoredAccount::into_view`.
 
 | Rule | Where enforced |
 | --- | --- |
-| Enum spellings (`Role`, `OwnerKind`, `LoopMode`, `SponsorMode`, `AdvanceReason`, `SignalType`, `SessionKind`, `PlaybackMode`) | serde in this crate |
+| Enum spellings (`Role`, `OwnerKind`, `SponsorMode`, `AdvanceReason`, `SignalType`, `SessionKind`, `PlaybackMode`) | serde in this crate |
 | Three-state / lenient optional decoders | `ws/envelope.rs` and `http/rooms.rs::opt_opt` |
 | Playback position and rate bounds | `shared/playback/command.rs::check_command` |
 | Username charset/length (3–32) | `crates/auth/src/local/mod.rs::validate_username` |

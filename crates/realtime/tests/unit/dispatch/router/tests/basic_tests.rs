@@ -180,7 +180,6 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
         "playback:pause",
         "playback:seek",
         "playback:rate",
-        "playback:loop:video",
         "sponsorblock:cancel",
         "sponsorblock:undo",
         "playlist:select",
@@ -198,7 +197,7 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
         "viewer:remint",
         "local-media:webrtc:signal",
     ];
-    assert_eq!(variants.len(), 23, "one type per client message");
+    assert_eq!(variants.len(), 22, "one type per client message");
     for msg_type in variants {
         match msg_type {
             // Intercepted by the transport before routing.
@@ -292,6 +291,26 @@ fn removed_socket_commands_have_no_handler() {
 }
 
 #[test]
+fn removed_video_loop_has_no_handler() {
+    // The video loop message was removed: no handler, no playback op, so the
+    // router answers `invalid_payload` for every role.
+    let router = Router::new();
+    let msg_type = "playback:loop:video";
+    assert_eq!(HandlerId::for_message_type(msg_type), None);
+    assert_eq!(PlaybackOp::from_message_type(msg_type), None);
+    let RouteOutcome::Reply(events) = router.route(
+        msg_type,
+        rate_kind(msg_type),
+        None,
+        SessionKind::Room,
+        Role::Owner,
+    ) else {
+        panic!("{msg_type} must reply, not dispatch");
+    };
+    assert_eq!(events[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
+}
+
+#[test]
 fn removed_playlist_mutations_have_no_handler() {
     // add url, add local, reorder, rename, remove, and retry live at REST:
     // none has a handler on the socket, so every role gets
@@ -356,7 +375,6 @@ fn playback_ops_route_for_owner_and_moderator() {
         ("playback:pause", PlaybackOp::Pause),
         ("playback:seek", PlaybackOp::Seek),
         ("playback:rate", PlaybackOp::Rate),
-        ("playback:loop:video", PlaybackOp::LoopVideo),
         ("sponsorblock:cancel", PlaybackOp::SponsorCancel),
         ("sponsorblock:undo", PlaybackOp::SponsorUndo),
     ] {

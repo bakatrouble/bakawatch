@@ -16,7 +16,7 @@ Re-exports: `ActionLogSnapshotEntry`, `action_log_newest_first`,
 `DurableRoom`, `EphemeralRoom`, `PendingSkip`, `SKIP_GRACE_MS`,
 `SPONSOR_CATEGORIES`, `SkipRecord`, `SponsorBlockPatch`,
 `SponsorBlockSettings`, `SponsorMode`, `SponsorPlayback`, `SponsorSegment`,
-`ActionLogEntry`, `Creator`, `LoopMode`, `OwnerKind`, `Participant`,
+`ActionLogEntry`, `Creator`, `OwnerKind`, `Participant`,
 `PlaybackWait`, `PlaylistChapter`, `PlaylistItem`, `Role`, `RoomSecurity`,
 `RoomState`, `StallNotice`, `create_room_state`, `youtube_iframe_effective`.
 
@@ -82,10 +82,6 @@ Methods:
 | `is_live()` | `extra["isLive"] == true` |
 | `duration_ms()` | `durationSeconds` (preferred, ×1000) or `durationMs`; non-finite or `<= 0` is unknown; result floored to `i64` |
 | `ingest_error()` | `extra["ingestError"]` as a string |
-
-### `LoopMode`
-
-`#[serde(rename_all = "lowercase")]`: `off` (default), `once`, `always`.
 
 ### `PlaybackWait`
 
@@ -211,7 +207,6 @@ Schema-side producers/consumers: `bakawatch-store` (see
 | `playback_rate` | `playbackRate` | |
 | `timeline_anchor_ms` | `timelineAnchorMs` | `i64` |
 | `server_now_ms` | `serverNowMs` | |
-| `video_loop` | `videoLoop` | `LoopMode` |
 | `seek_preview` | `seekPreview` | Optional, omitted when `None` |
 | `pointers` | `pointers` | `HashMap<userId, CursorPointer>`, omitted when empty |
 | `wait` | `wait` | Optional `PlaybackWait` |
@@ -219,7 +214,7 @@ Schema-side producers/consumers: `bakawatch-store` (see
 | `stall_notice` | `stallNotice` | Optional `StallNotice` |
 | `sponsor` | `sponsor` | Optional `Box<SponsorPlayback>` |
 
-`Default`: `paused: true`, `playbackRate: 1.0`, anchors `0`, loop `off`, all
+`Default`: `paused: true`, `playbackRate: 1.0`, anchors `0`, all
 optional fields `None`/empty. The block is ephemeral; entering or leaving a
 pointer or seek preview never bumps the revision.
 

@@ -64,7 +64,6 @@ pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
         | "playback:pause"
         | "playback:seek"
         | "playback:rate"
-        | "playback:loop:video"
         | "sponsorblock:cancel"
         | "sponsorblock:undo"
         | "playlist:select"

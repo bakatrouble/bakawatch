@@ -70,7 +70,6 @@ transport answers `invalid_payload`.
 | `PlaybackPause` | `playback:pause` | `PlaybackPauseMessage` | `PlaybackToggle` |
 | `PlaybackSeek` | `playback:seek` | `PlaybackSeekMessage` | `PlaybackSeek` |
 | `PlaybackRate` | `playback:rate` | `PlaybackRateMessage` | none |
-| `PlaybackLoopVideo` | `playback:loop:video` | `PlaybackLoopVideoMessage` | none |
 | `SponsorBlockCancel` | `sponsorblock:cancel` | `SponsorCancelMessage` | none |
 | `SponsorBlockUndo` | `sponsorblock:undo` | `SponsorUndoMessage` | none |
 | `PlaylistSelect` | `playlist:select` | `PlaylistSelectMessage` | none |

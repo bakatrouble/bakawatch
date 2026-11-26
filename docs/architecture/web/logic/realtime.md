@@ -35,7 +35,7 @@ One `RoomSocket` instance is created per room page (the room page calls
 | --- | --- |
 | `WireMessage` | `{ type: string; requestId?: string \| null; sourceUserId?: string \| null; [field: string]: unknown }` — the in-process frame shape after parsing and flattening. |
 | `SocketStatus` | `'connecting' \| 'open' \| 'reconnecting' \| 'closed'`. |
-| `RoomJoinInput` | Join fields: `roomId?`, `userId?`, `userSecret?`, `username?`, `joinPassword?`, `sessionKind?: 'room' \| 'player' \| 'control' \| 'embed'`, `initialMediaUrl?`. `joinPassword` is memory-only. |
+| `RoomJoinInput` | Join fields: `roomId?`, `userId?`, `userSecret?`, `username?`, `joinPassword?`, `sessionKind?: 'room' \| 'player' \| 'control' \| 'embed'`. `joinPassword` is memory-only. |
 | `MessageHandler` | `(message: WireMessage) => void`. |
 | `Unsubscribe` | `() => void`. |
 
@@ -144,7 +144,7 @@ answers with a fresh `room:snapshot`). No-op when no `joinInput` exists. It does
 | `open()` | Clears the timer; publishes `'connecting'` when `attempts === 0` else `'reconnecting'`; constructs a new `BakawatchWebSocketAPIClient`; bridges every `KNOWN_SERVER_TYPES` entry plus every non-`'*'` subscribed type; drops binary frames (`onBinary(() => {})`); installs `onClose`; starts `client.connect()`. On success: if this client is still current and not closed → `attempts = 0`, publish `'open'`, `sendJoin(joinInput)`. On failure: if still current → forget the client, `scheduleReconnect()`. | New WebSocket, listeners, telemetry, `room:join` frame. |
 | `bridge(client, type)` | Registers one generated-client listener for `type` (once per client, tracked in `bridged`) that runs `dispatch(asKnownMessage(flattenMessage(message)))`. | Adds a listener. |
 | `scheduleReconnect()` | No-op when `closed`, `joinRejected` or `roomGone`. Computes `backoffDelayMs(attempts)`, logs `logReconnectAttempt(attempts + 1, delay)`, increments `attempts`, publishes `'reconnecting'`, arms a `setTimeout` that calls `open()` when still not closed/rejected/room-gone. | Timer, telemetry. |
-| `sendJoin(join)` | Builds the `room:join` envelope: always `type`, a fresh `requestId`, `sessionKind` (default `'room'`); `roomId` only when it trims to a non-empty string (absent asks the server for a random slug); `userId` + `userSecret` only when both are present; `username` when truthy; `joinPassword` when a non-empty string; `initialMediaUrl` when a non-empty string. Sends; swallows a throw (a close racing the join; the reconnect re-sends on open). | One WS frame. |
+| `sendJoin(join)` | Builds the `room:join` envelope: always `type`, a fresh `requestId`, `sessionKind` (default `'room'`); `roomId` only when it trims to a non-empty string (absent asks the server for a random slug); `userId` + `userSecret` only when both are present; `username` when truthy; `joinPassword` when a non-empty string. Sends; swallows a throw (a close racing the join; the reconnect re-sends on open). | One WS frame. |
 | `dispatch(message)` | Latch bookkeeping, then fan-out: `handlers[message.type]` then `handlers['*']`. Bookkeeping: (`0`) on `room:deleted` → `roomGone = true`; (`a`) on `room:snapshot` or `session:capabilities` → `joinRejected = false`; (`b`) on `room:join:rejected` or `room:error` with a non-empty string `code`/`reason` → `joinRejected = (type === 'room:join:rejected')`. So a `room:error` clears the latch rather than setting it. | Calls handlers synchronously. |
 | `clearReconnectTimer()` | Clears and nulls `reconnectTimer`. | — |
 
@@ -329,7 +329,7 @@ From `web/src/realtime/generated/client.ts`:
   `viewer:media:preferences`, `local-media:webrtc:signal`, `playlist:advance`,
   `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`,
   `playlist:select`, `playback:play`, `playback:pause`, `playback:seek`,
-  `playback:rate`, `playback:loop:video`, `sponsorblock:cancel`,
+  `playback:rate`, `sponsorblock:cancel`,
   `sponsorblock:undo`.
 - `ServerMessage` union (15 messages) and `ServerMessageType` /
   `ServerMessageOf<T>`.

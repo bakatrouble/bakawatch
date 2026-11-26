@@ -187,7 +187,6 @@ fn every_mutating_table_type_is_classified() {
         "playback:pause",
         "playback:seek",
         "playback:rate",
-        "playback:loop:video",
         "sponsorblock:cancel",
         "sponsorblock:undo",
         "playlist:select",

@@ -52,8 +52,6 @@ classDiagram
         +f64 playbackRate
         +i64 timelineAnchorMs
         +i64 serverNowMs
-        +LoopMode videoLoop
-        +LoopMode playlistLoop
         +Option~SeekPreview~ seekPreview
     }
 
@@ -125,7 +123,7 @@ classDiagram
 ```
 
 Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `moderator`,
-`guest`), `LoopMode` (`off`, `once`, `always`). Playlist item ids are
+`guest`). Playlist item ids are
 `item-{structuralRevision}` (`playlist/cmd.rs`), unique within a room.
 
 ## 2. Valkey keys

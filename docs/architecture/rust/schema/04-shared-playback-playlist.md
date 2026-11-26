@@ -23,8 +23,8 @@ Used by `CheckSuccess.playbackMode` and playlist item `playbackMode`.
 
 ### `PlaybackOp`
 
-`Play`, `Pause`, `Seek`, `Rate`, `LoopVideo`, `SponsorCancel`, `SponsorUndo`;
-`ALL` has the seven in that order. `message_type(self)` returns the wire name;
+`Play`, `Pause`, `Seek`, `Rate`, `SponsorCancel`, `SponsorUndo`;
+`ALL` has the six in that order. `message_type(self)` returns the wire name;
 `from_message_type(&str) -> Option<Self>` parses it.
 
 | Op | Wire type |
@@ -33,7 +33,6 @@ Used by `CheckSuccess.playbackMode` and playlist item `playbackMode`.
 | `Pause` | `playback:pause` |
 | `Seek` | `playback:seek` |
 | `Rate` | `playback:rate` |
-| `LoopVideo` | `playback:loop:video` |
 | `SponsorCancel` | `sponsorblock:cancel` |
 | `SponsorUndo` | `sponsorblock:undo` |
 
@@ -52,7 +51,6 @@ All are camelCase, carry `type` (default `""`) and the flattened `Envelope`.
 | `PlaybackPauseMessage` | `playback:pause` | `currentTimeMs?: f64` (advisory, same range) |
 | `PlaybackSeekMessage` | `playback:seek` | `targetMs: f64` (required, `0..=86400000`, later clamped to the item duration); `inProgress?: bool` (lenient; `true` marks a scrub report that moves the position but writes no action-log entry) |
 | `PlaybackRateMessage` | `playback:rate` | `playbackRate: f64` (`0.25..=3.0`) |
-| `PlaybackLoopVideoMessage` | `playback:loop:video` | `mode: LoopMode` (`off`/`once`/`always`) |
 | `SponsorCancelMessage` | `sponsorblock:cancel` | envelope only |
 | `SponsorUndoMessage` | `sponsorblock:undo` | envelope only |
 
@@ -67,7 +65,7 @@ Enum wrapping the seven structs; `op()` returns the `PlaybackOp`.
 | `check_current_time_ms(Option<f64>)` | Rejects non-finite, `< 0`, `> MAX_POSITION_MS` |
 | `check_target_ms(f64)` | Same range check |
 | `check_rate(f64)` | Rejects non-finite, `< 0.25`, `> 3.0` |
-| `check_command(&PlaybackCommand)` | Applies the above per variant; loop and sponsor commands have no numeric checks |
+| `check_command(&PlaybackCommand)` | Applies the above per variant; sponsor commands have no numeric checks |
 | `decode_command(msg_type, envelope: &Value)` | Parses the op, deserialises the matching struct (any error → `InvalidPayload`), then runs `check_command` |
 
 `Err` from any of these means nack `invalid_payload`. The transport-level

@@ -54,8 +54,6 @@ export type RoomJoinMessage = { readonly type: "room:join" } & ({
   username?: (string | null);
   /** Session kind from `room:join`. Defaults to `room`. */
   sessionKind?: ("room" | "player" | "control" | "embed");
-  /** Seed media URL for new rooms (stripped after join). */
-  initialMediaUrl?: (string | null);
 });
 
 export type LocalMediaChunkMessage = { readonly type: "local-media:chunk" } & {
@@ -378,20 +376,6 @@ export type PlaybackRateMessage = { readonly type: "playback:rate" } & ({
   playbackRate: number;
 });
 
-export type PlaybackLoopVideoMessage = { readonly type: "playback:loop:video" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `playback:loop:video`. */
-  type?: "playback:loop:video";
-  /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-  mode: ("off" | "once" | "always");
-});
-
 export type SponsorblockCancelMessage = { readonly type: "sponsorblock:cancel" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
@@ -531,8 +515,6 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           playbackRate: number;
           timelineAnchorMs: number;
           serverNowMs: number;
-          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-          videoLoop: ("off" | "once" | "always");
           /** Live seek-bar probe; `None` while nobody previews. */
           seekPreview?: ({
             userId: string;
@@ -615,8 +597,6 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
         playbackRate: number;
         timelineAnchorMs: number;
         serverNowMs: number;
-        /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-        videoLoop: ("off" | "once" | "always");
         /** Live seek-bar probe; `None` while nobody previews. */
         seekPreview?: ({
           userId: string;
@@ -880,8 +860,6 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           playbackRate: number;
           timelineAnchorMs: number;
           serverNowMs: number;
-          /** Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`. */
-          videoLoop: ("off" | "once" | "always");
           /** Live seek-bar probe; `None` while nobody previews. */
           seekPreview?: ({
             userId: string;
@@ -1061,7 +1039,7 @@ export type ServerLocalMediaReadyMessage = { readonly type: "local-media:ready" 
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = CursorPointMessage | RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | PlaybackLoopVideoMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
+export type ClientMessage = CursorPointMessage | RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | ClientLocalMediaReadyMessage | LocalMediaAbrPublishMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
 export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | ServerLocalMediaReadyMessage;
 export type ServerMessageType = ServerMessage["type"];

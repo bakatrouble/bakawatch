@@ -132,7 +132,6 @@ fn json_round_trip_uses_camel_case_names() {
         "playbackRate",
         "timelineAnchorMs",
         "serverNowMs",
-        "videoLoop",
         "participants",
         "connectedAt",
         "actionLog",

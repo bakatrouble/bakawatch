@@ -51,9 +51,6 @@ pub struct RoomJoinMessage {
     /// Surface joining.
     #[serde(default)]
     pub session_kind: SessionKind,
-    /// Seed media URL for new rooms (stripped after join).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub initial_media_url: Option<String>,
 }
 
 /// Owner-only room deletion over WS (T25).

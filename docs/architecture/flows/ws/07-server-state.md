@@ -39,8 +39,7 @@ handler serialises the struct directly).
 | `updatedAt` | i64 | server clock of the last update |
 | `generation` | u64 | room generation |
 
-`Playback`: `paused`, `playbackRate`, `timelineAnchorMs`, `serverNowMs`,
-`videoLoop`, and optional `seekPreview`, `pointers`, `wait`, `waived`,
+`Playback`: `paused`, `playbackRate`, `timelineAnchorMs`, `serverNowMs`, and optional `seekPreview`, `pointers`, `wait`, `waived`,
 `stallNotice`, `sponsor` (each omitted when empty).
 
 `PlaylistItem`: `id`, `name`, `sourceKind`, `playbackMode`, `sourceUrl`,

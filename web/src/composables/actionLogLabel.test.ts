@@ -40,6 +40,13 @@ describe('describeAction', () => {
         );
     });
 
+    it('no longer labels the removed video loop action', () => {
+        // The server stopped emitting `playback:loop`; an old entry falls back.
+        expect(describeAction(entry('playback:loop', { scope: 'video', nextMode: 'once' }))).toBe(
+            'Playback loop',
+        );
+    });
+
     it('falls back to a humanized code for unknown actions', () => {
         expect(describeAction(entry('local-media:ready'))).toBe('Local media ready');
         expect(humanizeCode('room.cas')).toBe('Room cas');

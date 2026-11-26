@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::presence::{CursorPointer, SeekPreview};
 use super::sponsor::SponsorPlayback;
-use super::state::{LoopMode, PlaybackWait, StallNotice};
+use super::state::{PlaybackWait, StallNotice};
 
 /// Playback anchor block of the room state.
 /// @openapi
@@ -19,7 +19,6 @@ pub struct Playback {
     pub playback_rate: f64,
     pub timeline_anchor_ms: i64,
     pub server_now_ms: i64,
-    pub video_loop: LoopMode,
     /// Live seek-bar probe; `None` while nobody previews.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seek_preview: Option<SeekPreview>,
@@ -51,7 +50,6 @@ impl Default for Playback {
             playback_rate: 1.0,
             timeline_anchor_ms: 0,
             server_now_ms: 0,
-            video_loop: LoopMode::Off,
             seek_preview: None,
             pointers: HashMap::new(),
             wait: None,

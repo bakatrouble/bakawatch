@@ -24,7 +24,7 @@ use serde_json::{Value, json};
 
 use bakawatch_realtime::room::playback::{apply_command, control_event};
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::{LoopMode, OwnerKind, RoomState};
+use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::playback::command::decode_command;
 use bakawatch_schema::shared::{PlaybackCommand, PlaybackError};
 
@@ -263,75 +263,19 @@ fn rate_typed_decoding_rejects_bad_envelopes() {
 }
 
 #[test]
-fn loop_modes_set_and_log_transitions_only() {
+fn video_and_playlist_loop_messages_are_removed() {
+    // The loop commands were removed: neither type routes to a playback
+    // handler, and the typed decoder refuses them.
     let mut s = rig();
-    run(
-        &mut s,
-        "playback:loop:video",
-        json!({"mode": "once"}),
-        "u",
-        1000,
-    )
-    .expect("loop");
-    assert_eq!(s.playback.video_loop, LoopMode::Once);
-    let entry = s.action_log.last().expect("log");
-    assert_eq!(
-        (
-            entry.action.as_str(),
-            entry.detail.as_ref().expect("detail")["scope"].as_str()
-        ),
-        ("playback:loop", Some("video"))
-    );
-    assert_eq!(
-        (
-            entry.detail.as_ref().expect("detail")["previousMode"].as_str(),
-            entry.detail.as_ref().expect("detail")["nextMode"].as_str()
-        ),
-        (Some("off"), Some("once"))
-    );
-    // Same mode again: still bumps, logs nothing new.
-    let (generation, logs) = (s.generation, s.action_log.len());
-    run(
-        &mut s,
-        "playback:loop:video",
-        json!({"mode": "once"}),
-        "u",
-        1001,
-    )
-    .expect("loop");
-    assert_eq!(s.generation, generation + 1);
-    assert_eq!(s.action_log.len(), logs);
-    // Playlist loop is gone: the message type is no longer routed.
-    assert!(
-        run(
-            &mut s,
-            "playback:loop:playlist",
-            json!({"mode": "always"}),
-            "u",
-            1002,
-        )
-        .is_err(),
-        "playlist loop is not a command"
-    );
-}
-
-#[test]
-fn loop_typed_decoding_rejects_bad_envelopes() {
-    decode_command(
-        "playback:loop:video",
-        &json!({"type": "playback:loop:video", "mode": "once"}),
-    )
-    .expect("valid loop decodes");
-    for bad in [
-        json!({"type": "playback:loop:video"}),
-        json!({"type": "playback:loop:video", "mode": "sometimes"}),
-        json!({"type": "playback:loop:playlist", "mode": 1}),
-    ] {
-        let msg_type = bad["type"].as_str().expect("type");
+    for msg_type in ["playback:loop:video", "playback:loop:playlist"] {
+        assert!(
+            run(&mut s, msg_type, json!({"mode": "once"}), "u", 1000).is_err(),
+            "{msg_type} is not a command"
+        );
         assert_eq!(
-            decode_command(msg_type, &bad).unwrap_err(),
+            decode_command(msg_type, &json!({"type": msg_type, "mode": "once"})).unwrap_err(),
             PlaybackError::InvalidPayload,
-            "reject {bad}"
+            "{msg_type} does not decode"
         );
     }
 }

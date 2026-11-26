@@ -93,7 +93,7 @@ bakawatch_realtime (lib.rs)
     ├── ownership              transfer_ownership, prune successor
     ├── participant_kick       kick application
     ├── participant_role       role change application
-    ├── playback/              play/pause/seek/rate/loop
+    ├── playback/              play/pause/seek/rate
     │   ├── sponsor            SponsorBlock skip state machine
     │   └── wait               buffering wait state machine
     ├── presence/              presence, seek preview, preferences

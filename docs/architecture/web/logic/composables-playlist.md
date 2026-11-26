@@ -222,7 +222,6 @@ Mapped codes and texts:
 | `playback:unpause` | `Playing from <pos>` |
 | `playback:seek` | `Seeked to <pos>` |
 | `playback:rate` | `Speed set to <n>×`, or `Speed changed` when not numeric |
-| `playback:loop` | `Video loop` / `Playlist loop` (from `detail.scope`) `set to <nextMode>` (or `changed`) |
 | `playlist.add` | `Media added` |
 | `playlist.remove` | `Item removed` |
 | `playlist.select` | `Item <index+1> selected`, or `Item selected` |
@@ -237,5 +236,4 @@ Mapped codes and texts:
 | `room.delete` | `Room deleted` |
 
 Internals: `detailOf(entry)` (payload object or `{}`), `num(value)`, `str(value)`
-(non-empty string or `null`), `describeLoop(detail)`, `LOOP_MODES` (identity map
-of `off`/`once`/`always`).
+(non-empty string or `null`).

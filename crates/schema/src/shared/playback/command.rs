@@ -6,7 +6,6 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::room::LoopMode;
 use crate::ws::Envelope;
 use crate::ws::envelope::opt_bool_lenient;
 
@@ -17,26 +16,24 @@ pub const MIN_PLAYBACK_RATE: f64 = 0.25;
 /// `playback:rate` upper bound.
 pub const MAX_PLAYBACK_RATE: f64 = 3.0;
 
-/// The C2S playback commands (six T11 commands, two SponsorBlock commands).
+/// The C2S playback commands (four T11 commands, two SponsorBlock commands).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlaybackOp {
     Play,
     Pause,
     Seek,
     Rate,
-    LoopVideo,
     SponsorCancel,
     SponsorUndo,
 }
 
 impl PlaybackOp {
     /// Every command, for router registration.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 6] = [
         Self::Play,
         Self::Pause,
         Self::Seek,
         Self::Rate,
-        Self::LoopVideo,
         Self::SponsorCancel,
         Self::SponsorUndo,
     ];
@@ -49,7 +46,6 @@ impl PlaybackOp {
             Self::Pause => "playback:pause",
             Self::Seek => "playback:seek",
             Self::Rate => "playback:rate",
-            Self::LoopVideo => "playback:loop:video",
             Self::SponsorCancel => "sponsorblock:cancel",
             Self::SponsorUndo => "sponsorblock:undo",
         }
@@ -155,24 +151,6 @@ pub struct PlaybackRateMessage {
     pub playback_rate: f64,
 }
 
-/// Set the video (single-item) loop mode (T11).
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playback:loop:video"
-pub struct PlaybackLoopVideoMessage {
-    /// Message name, fixed to `playback:loop:video`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// Loop mode: `off` / `once` / `always`.
-    pub mode: LoopMode,
-}
-
 /// Cancel the room's pending SponsorBlock skip (owner or moderator).
 /// The room plays through that segment.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -215,7 +193,6 @@ pub enum PlaybackCommand {
     Pause(PlaybackPauseMessage),
     Seek(PlaybackSeekMessage),
     Rate(PlaybackRateMessage),
-    LoopVideo(PlaybackLoopVideoMessage),
     SponsorCancel(SponsorCancelMessage),
     SponsorUndo(SponsorUndoMessage),
 }
@@ -229,7 +206,6 @@ impl PlaybackCommand {
             Self::Pause(_) => PlaybackOp::Pause,
             Self::Seek(_) => PlaybackOp::Seek,
             Self::Rate(_) => PlaybackOp::Rate,
-            Self::LoopVideo(_) => PlaybackOp::LoopVideo,
             Self::SponsorCancel(_) => PlaybackOp::SponsorCancel,
             Self::SponsorUndo(_) => PlaybackOp::SponsorUndo,
         }
@@ -276,9 +252,7 @@ pub fn check_command(cmd: &PlaybackCommand) -> Result<(), PlaybackError> {
         PlaybackCommand::Rate(msg) => {
             check_rate(msg.playback_rate)?;
         }
-        PlaybackCommand::LoopVideo(_)
-        | PlaybackCommand::SponsorCancel(_)
-        | PlaybackCommand::SponsorUndo(_) => {}
+        PlaybackCommand::SponsorCancel(_) | PlaybackCommand::SponsorUndo(_) => {}
     }
     Ok(())
 }
@@ -304,9 +278,6 @@ pub fn decode_command(
         }
         PlaybackOp::Rate => {
             PlaybackCommand::Rate(serde_json::from_value(envelope.clone()).map_err(invalid)?)
-        }
-        PlaybackOp::LoopVideo => {
-            PlaybackCommand::LoopVideo(serde_json::from_value(envelope.clone()).map_err(invalid)?)
         }
         PlaybackOp::SponsorCancel => PlaybackCommand::SponsorCancel(
             serde_json::from_value(envelope.clone()).map_err(invalid)?,

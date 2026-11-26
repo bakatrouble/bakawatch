@@ -24,9 +24,8 @@ pub use sponsor::{
     SponsorBlockSettings, SponsorMode, SponsorPlayback, SponsorSegment,
 };
 pub use state::{
-    ActionLogEntry, Creator, LoopMode, OwnerKind, Participant, PlaybackWait, PlaylistChapter,
-    PlaylistItem, Role, RoomSecurity, RoomState, StallNotice, create_room_state,
-    youtube_iframe_effective,
+    ActionLogEntry, Creator, OwnerKind, Participant, PlaybackWait, PlaylistChapter, PlaylistItem,
+    Role, RoomSecurity, RoomState, StallNotice, create_room_state, youtube_iframe_effective,
 };
 
 // Public room-security projection: the join-password flag and the

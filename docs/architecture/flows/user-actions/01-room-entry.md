@@ -78,8 +78,7 @@ account dialog and replaces the URL with the previous page.
 4. `web/src/realtime/ws.ts:RoomSocket.connect` → `open` →
    `BakawatchWebSocketAPIClient.connect()` opens `GET /api/ws`; on open the
    socket sends `room:join` (`sendJoin`): `{type, requestId, sessionKind,
-   roomId?, userId?, userSecret?, username?, joinPassword?,
-   initialMediaUrl?}`. `roomId` is omitted when blank (random create).
+   roomId?, userId?, userSecret?, username?, joinPassword?}`. `roomId` is omitted when blank (random create).
 
 **Wire.** `room:join` (client → server). No rate-limit bucket; never
 role-gated (`crates/realtime/src/dispatch/router/mod.rs:route` skips the gate
@@ -586,12 +585,9 @@ client missed the notice.
   `history.replaceState`. It sends playback/seek but no presence, playlist or
   settings messages.
 - `web/src/pages/Embed.vue` (`/room/:id/embed`): the same player and password
-  gate with `sessionKind:'embed'`, plus `?media=<url>` → `initialMediaUrl` on
-  `room:join`. It does not read the URL hash; the anonymous pair comes from
-  localStorage, or the session cookie. The join payload type carries
-  `initialMediaUrl`, but no backend code reads it (grep shows only the two
-  struct declarations), so the seed does not create a playlist item. The page
-  also has a `MediaUnsupportedView` branch for `media_unsupported` reasons the
+  gate with `sessionKind:'embed'`, and shows `?media=<url>` only in the
+  unsupported-media view; nothing is sent on `room:join`. It does not read the URL hash; the anonymous pair comes from
+  localStorage, or the session cookie. The page also has a `MediaUnsupportedView` branch for `media_unsupported` reasons the
   server never sends (see action 7).
 - `web/src/pages/Control.vue` (`/room/:id/control`): `sessionKind:'control'`,
   renders `ControlPanel`; sends `playback:play`, `playback:pause`,

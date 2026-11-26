@@ -151,17 +151,6 @@ impl PlaylistItem {
     }
 }
 
-/// Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`.
-/// @openapi
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub enum LoopMode {
-    #[default]
-    Off,
-    Once,
-    Always,
-}
-
 /// Buffering wait: the room is held paused while a moderator or owner stalls.
 /// Set only while `paused` is true; cleared on resume, play, or pause.
 /// @openapi

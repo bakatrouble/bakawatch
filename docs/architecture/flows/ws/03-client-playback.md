@@ -160,23 +160,6 @@ Same bucket, gate, validation, outputs and errors. Web sender:
   `roomRate` from the playback block; the player applies it through the sync
   decision.
 
-## `playback:loop:video`
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `mode` | `"off"` \| `"once"` \| `"always"` | serde enforces the spelling |
-
-- Hops: `handle_playback` → `apply_command` → `apply_loop_video` → `set_video_loop`.
-- Bucket: none.
-- Mutation (`set_video_loop`): replace `playback.videoLoop`, bump
-  generation/revision; log `playback:loop` with
-  `{scope: "video", previousMode, nextMode, enabled}` only when the mode
-  changed.
-- Returns `true` regardless, so the room always gets `room:control` +
-  `room:snapshot`, even for a repeated mode.
-- Web: no sender in the web app (nothing sends this type); the playback block
-  is read for the current loop mode only.
-
 ## `sponsorblock:cancel`
 
 | Field | Type |

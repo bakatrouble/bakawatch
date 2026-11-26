@@ -15,7 +15,7 @@ were only consulted to confirm behaviour.
 | File | Actions documented |
 | --- | --- |
 | [01-room-entry.md](01-room-entry.md) | app load and session, open a room and join, create random, create custom slug, join existing, join with password, other join rejections, reconnect and slug re-join, leave, kicked, room deleted, room-not-found mid-use, player/embed/control surfaces |
-| [02-playback.md](02-playback.md) | play/pause (room and control surface), seek (slider, keys, gestures), live seek preview, rate change (synced and local-only), video loop (no UI), buffering wait and "Play anyway", SponsorBlock skip/cancel/undo/manual skip, end of media, autoplay recovery, local volume/mute/fullscreen/PiP/captions, playback errors |
+| [02-playback.md](02-playback.md) | play/pause (room and control surface), seek (slider, keys, gestures), live seek preview, rate change (synced and local-only), buffering wait and "Play anyway", SponsorBlock skip/cancel/undo/manual skip, end of media, autoplay recovery, local volume/mute/fullscreen/PiP/captions, playback errors |
 | [03-playlist.md](03-playlist.md) | add URL, preview a playlist link, import entries, share a local file (+ viewer read path), share an ABR set, drag reorder, remove, retry, skip, re-add and advance, resolver follow-ups, server-supported actions with no UI, error surface |
 | [04-presence-and-cursor.md](04-presence-and-cursor.md) | automatic presence heartbeat and viewers strip, shared pointer, stream/quality choice, captions on/off and track choice, audio track choice, how presence and preferences render, moderation menu entry points |
 | [05-settings-and-moderation.md](05-settings-and-moderation.md) | room display name, slug rename, join password set/clear, default join role, YouTube player, SponsorBlock settings, participant role change, kick, delete entry point |
@@ -36,7 +36,7 @@ kicked; room deleted; room not found mid-use; player/embed/control surfaces.
 **Playback (02):** play/pause from the room player; play/pause from the
 control surface; seek with the slider; seek with keys, gestures and centre
 buttons; live seek preview; rate change from the control surface; rate change
-from the in-room Speed row (local); video loop (server-only); buffering wait
+from the in-room Speed row (local); buffering wait
 and "Play anyway"; SponsorBlock auto-skip, Cancel, Undo and manual skip; end
 of media; autoplay blocked; volume/mute/fullscreen/PiP/cast/captions
 toggles; subtitle style; error dismissal.
@@ -140,18 +140,20 @@ These are facts from the code, not opinions:
 1. **The in-room Speed row is local-only.** The player skin changes the media
    element's rate but sends no `playback:rate`; the next sync tick restores the
    room rate. Only `/room/:id/control` sends `playback:rate`.
-2. **`playback:loop:video` has no UI.** The server implements it; nothing in
-   `web/src` sends it.
-3. **`playlist:select` cannot succeed.** The server always refuses it with
+2. **The video loop was removed (SYNC-301).** `playback:loop:video` and its
+   action-log label no longer exist.
+3. **Playlist item write-backs have no UI.** `playlist:item:error`,
+   `:duration`, and `:title` are implemented server-side and never sent by the
+   web app.
+4. **`playlist:select` cannot succeed.** The server always refuses it with
    `selection_locked`; row clicks are not wired.
-4. **`playlist` rename has no control.** `POST/PATCH` route and
+5. **`playlist` rename has no control.** `POST/PATCH` route and
    `usePlaylist.renameItem` exist, but no element calls them.
-5. **`initialMediaUrl` is parsed and dropped.** The embed page's `?media=`
-   seed reaches `RoomJoinMessage`/`JoinPayload`, but no join-flow code reads
-   it, so it creates no playlist item.
-6. **Embed-only join reasons are unreachable.** `Embed.vue` handles
+6. **The embed `?media=` seed was removed from the join (SYNC-302).** The
+   value only feeds the unsupported-media view.
+7. **Embed-only join reasons are unreachable.** `Embed.vue` handles
    `media_unsupported` / `media_url_unsupported`; the backend emits neither.
-7. **Two presence-batch sources.** A `participant:update` fans out a batch
+8. **Two presence-batch sources.** A `participant:update` fans out a batch
    immediately, and the per-room ticker emits one every 250 ms.
 8. **Two room:control shapes.** The join/ticker shape carries `roomId, state`;
    the playback-mutation shape carries `generation, position, updatedAt,

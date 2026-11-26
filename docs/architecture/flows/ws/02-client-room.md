@@ -28,11 +28,9 @@ Flat `room:join` (all envelope meta fields are camelCase and optional):
 | `joinPassword` | string? | room password when the room has one |
 | `username` | string? | display name; at most 64 characters |
 | `sessionKind` | `"room"` \| `"player"` \| `"control"` \| `"embed"` | defaults to `room` |
-| `initialMediaUrl` | string? | parsed into `JoinPayload` but not read by any join path; no seed is applied |
 
 Unknown fields are ignored by serde (`JoinPayload` has no deny-unknown
-attribute). `initialMediaUrl` is accepted and dropped: `JoinPayload` carries
-the field and nothing in `store_join` or `join_core` reads it.
+attribute). A stale `initialMediaUrl` from an old client is dropped with them.
 
 ### Who may send it
 
