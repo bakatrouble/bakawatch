@@ -3,7 +3,8 @@
 
 The server starts before the run and stops after it, also when the run fails
 or is interrupted (Ctrl-C, SIGTERM). Extra arguments go to `cargo nextest
-run`.
+run`, which covers the whole workspace unless they pick packages with
+`-p`/`--package`.
 
     python3 -I scripts/test-suite.py --no-fail-fast
     python3 -I scripts/test-suite.py --exec bunx playwright test e2e
@@ -133,6 +134,22 @@ def run_child(command: list[str], env: dict[str, str]) -> int:
         _child = None
 
 
+def selects_packages(args: list[str]) -> bool:
+    """Whether the nextest arguments pick packages (`-p`, `--package`)."""
+    return any(
+        arg in ("-p", "--package")
+        or arg.startswith("--package=")
+        or (arg.startswith("-p") and len(arg) > 2)
+        for arg in args
+    )
+
+
+def nextest_command(args: list[str]) -> list[str]:
+    """`cargo nextest run`, over the workspace unless packages are picked."""
+    scope = [] if selects_packages(args) else ["--workspace"]
+    return ["cargo", "nextest", "run", *scope, *args]
+
+
 def main(argv: list[str]) -> int:
     args = list(argv)
     port = int(os.environ.get("KEVY_TEST_PORT") or DEFAULT_PORT)
@@ -160,9 +177,7 @@ def main(argv: list[str]) -> int:
         kevy = start_kevy(port, data_dir)
         wait_for_port(port, kevy, data_dir)
         env = dict(os.environ, VALKEY_TEST_URL=f"redis://127.0.0.1:{port}")
-        command = (
-            args if exec_mode else ["cargo", "nextest", "run", "--workspace", *args]
-        )
+        command = args if exec_mode else nextest_command(args)
         return run_child(command, env)
     finally:
         stop_kevy(kevy)
