@@ -70,7 +70,7 @@ flowchart TD
   B -->|store error inside claim| R2[500, store undoes any row it wrote]
   B -->|won| C[finish_claim: get_state, store_identity]
   C -->|ok| OK[slug returned, 201]
-  C -->|error| U[release_claim: SQL row, identity, live key, index]
+  C -->|error| U[release_claim: identity, live key, index, SQL row last]
   U --> R3[500, slug free again]
 ```
 

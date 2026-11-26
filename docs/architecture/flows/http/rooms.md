@@ -39,8 +39,9 @@ Handler chain (`crates/api/src/routes/room_create.rs:create_room_handler`):
    - `finish_claim`: the winner is read back; an anonymous owner gets
      `identity::store_identity` (the argon2id hash of the secret, so the owner's first join
      verifies it; a refused slug never gets an identity row).
-   - Any failure after the claim releases it (`LiveRoomsRepo::release_claim`): the registry row,
-     the identity hash, the live record and the index entry go, so the slug is free for a retry.
+   - Any failure after the claim releases it (`LiveRoomsRepo::release_claim`): the identity
+     hash, the live record and the index entry go, then the registry row last, so the slug is
+     free for a retry. A release that fails partway keeps the slug claimed.
 3. Success `201`; a store failure at any step is `500 internal_error`, with the slug released.
 
 All four are inside the session layer, share `RoomsState { store, hub: Option<RoomHub> }`,

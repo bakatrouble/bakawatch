@@ -60,20 +60,20 @@ impl LiveRoomsRepo {
         }
     }
 
-    /// Release a claim: the SQL registry row goes first (it is the claim the
-    /// next create checks), then the identity hash, the live record, and the
-    /// index entry. A failure partway leaves what the failed step could not
-    /// remove, and the next claim of the slug overwrites the live record.
+    /// Release a claim: the identity hash, the live record and the index
+    /// entry go first, and the SQL registry row (the claim the next create
+    /// checks) goes last. A failure partway keeps the slug claimed, so a new
+    /// owner never inherits a stale identity hash.
     ///
     /// # Errors
     ///
     /// A SQL or Valkey failure.
     pub async fn release_claim(&self, slug: &str) -> Result<(), StoreError> {
+        self.cache.del(&keys::room_identity(slug)).await?;
+        self.cache.release_room_slug(slug).await?;
         durable_remove(self.sql.db(), slug)
             .await
-            .map_err(|err| map_sql(&err))?;
-        self.cache.del(&keys::room_identity(slug)).await?;
-        self.cache.release_room_slug(slug).await
+            .map_err(|err| map_sql(&err))
     }
 
     /// Free a slug: drop it from `room:index` and delete its state record.
