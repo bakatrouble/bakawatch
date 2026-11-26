@@ -394,12 +394,12 @@ the HLS master), fan out a snapshot and answer the sender with
 
 **Resulting UI.** The server restamps the parent item's `playableUrl` to
 `/api/media/local/{id}/hls` (`restamp_abr_playable`) and bumps the structural
-revision, so the room then loads that URL. On the client this URL does not
-select the HLS engine: `Room.vue`'s `isHls` check looks for `.m3u8` and the
-local item's `localMimeType` (e.g. `video/mp4`) short-circuits the
-content-type probe, which only runs for `/api/media/proxy/` paths. How the
-ABR master is meant to reach the HLS engine is therefore unclear from this
-code; the quality list, when the manifest is parsed, comes from the HLS
+revision, so the room then loads that URL. The client selects the HLS engine
+through `stores/room-local-source.ts:isHlsSource`, which accepts `.m3u8` and the
+local ABR master path `/api/media/local/{id}/hls` (with or without a query).
+The `room.ts`, `Player.vue` and `Embed.vue` pages all use it. The content-type
+probe still runs only for `/api/media/proxy/` paths; the HLS flag alone picks
+the engine for the ABR master. The quality list, when the manifest is parsed, comes from the HLS
 manifest rather than the item's `mediaStreams` extras (the ABR publish does
 not rewrite them).
 

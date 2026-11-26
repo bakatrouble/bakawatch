@@ -1,6 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { parseSnapshotItem } from '../composables/usePlaylist';
-import { buildLocalSource, parseViewerCapability } from './room-local-source';
+import { buildLocalSource, isHlsSource, parseViewerCapability } from './room-local-source';
+
+describe('HLS source detection', () => {
+    it('treats the ABR master path as HLS, with or without the viewer capability', () => {
+        const master = '/api/media/local/parent-1/hls';
+        expect(isHlsSource(master)).toBe(true);
+        const capability = { token: 'vt-1', uid: 'user-9' };
+        expect(isHlsSource(buildLocalSource(master, capability) ?? '')).toBe(true);
+        expect(isHlsSource('/api/media/local/parent-1/hls?vt=vt-1&uid=user-9')).toBe(true);
+        expect(isHlsSource('/api/media/local/parent-1/hls#x')).toBe(true);
+    });
+
+    it('keeps .m3u8 manifests HLS and leaves plain files progressive', () => {
+        expect(isHlsSource('https://cdn.example/master.m3u8')).toBe(true);
+        expect(isHlsSource('https://cdn.example/master.M3U8?sig=1')).toBe(true);
+        expect(isHlsSource('/api/media/local/abc')).toBe(false);
+        expect(isHlsSource('/api/media/local/abc?vt=vt-1&uid=u')).toBe(false);
+        expect(isHlsSource('/api/media/local/parent-1/hlsx')).toBe(false);
+        expect(isHlsSource('/api/media/local/parent-1/hls/variant-2')).toBe(false);
+        expect(isHlsSource('https://cdn.example/video.mp4')).toBe(false);
+        expect(isHlsSource('')).toBe(false);
+    });
+});
 
 describe('local-file source builder', () => {
     const capability = { token: 'vt-1', uid: 'user-9' };
