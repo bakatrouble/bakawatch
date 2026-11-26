@@ -75,9 +75,9 @@ fn ready_flips_resolving_item_to_ready() {
     assert_eq!(item.name, "clip.mp4");
     assert_eq!(item.source_kind, "local_file");
     assert_eq!(item.playback_mode, "relay");
-    // The provider's ready is a resolver write-back: no playlist structure
-    // changes, so the structural revision stays where the add left it.
-    assert_eq!(s.structural_revision, before);
+    // The provider's ready is a resolver write-back: it bumps the structural
+    // revision once, so clients order the playlist frame after it.
+    assert_eq!(s.structural_revision, before + 1);
     assert_eq!(s.action_log.len(), 2);
     // Unknown id flips nothing and writes nothing.
     assert!(!apply_local_ready(
@@ -85,7 +85,11 @@ fn ready_flips_resolving_item_to_ready() {
         "00000000-0000-4000-8000-000000000099",
         &ctx(None)
     ));
-    assert_eq!(s.structural_revision, before);
+    assert_eq!(
+        s.structural_revision,
+        before + 1,
+        "an unknown id writes nothing"
+    );
     // An already-ready item does not flip again.
     assert!(!apply_local_ready(&mut s, UUID, &ctx(None)));
 }

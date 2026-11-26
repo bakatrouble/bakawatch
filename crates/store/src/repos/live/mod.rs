@@ -27,6 +27,18 @@ pub struct LiveRoomsRepo {
     pub(crate) cache: valkey::Store,
 }
 
+/// Reads of the merged record before [`LiveRoomsRepo::get_state`] gives up on
+/// a read that a commit kept interleaving with.
+const GET_STATE_ATTEMPTS: usize = 8;
+
+/// The ephemeral fence of `room_id` (`0` when the half is absent, as the CAS
+/// reads it).
+async fn fence_of(cache: &valkey::Store, room_id: &str) -> Result<u64, RoomStoreError> {
+    Ok(ephemeral_load(cache, room_id)
+        .await?
+        .map_or(0, |live| live.revision))
+}
+
 impl LiveRoomsRepo {
     pub(crate) fn new(sql: SqlStore, cache: valkey::Store) -> Self {
         Self { sql, cache }
@@ -38,10 +50,25 @@ impl LiveRoomsRepo {
     ///
     /// A SQL or Valkey failure, or a record that does not parse.
     pub async fn get_state(&self, room_id: &str) -> Result<Option<RoomState>, RoomStoreError> {
-        let Some(row) = self.sql.load_durable_room(room_id).await? else {
-            return Ok(None);
-        };
-        Ok(load_states(Some(&self.cache), vec![row]).await?.pop())
+        // The durable row (SQL) and the ephemeral half (Valkey) are two reads.
+        // A commit between them can pair the old row with the new fence, and
+        // a caller that builds its write on that pair would undo the commit.
+        // The fence is read before and after the row: an unchanged fence means
+        // no commit landed in between. A moved fence retries the read.
+        for _ in 0..GET_STATE_ATTEMPTS {
+            let before = fence_of(&self.cache, room_id).await?;
+            let Some(row) = self.sql.load_durable_room(room_id).await? else {
+                return Ok(None);
+            };
+            let state = load_states(Some(&self.cache), vec![row]).await?.pop();
+            if fence_of(&self.cache, room_id).await? == before {
+                return Ok(state);
+            }
+        }
+        Err(RoomStoreError::Store(StoreError::client_detail(
+            "room record",
+            "read raced a commit on every attempt",
+        )))
     }
 
     /// Persist the record: the durable half, the ephemeral half, and the

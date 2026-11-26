@@ -93,15 +93,17 @@ pub(crate) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, action: &str, 
     append_with_limit(state, entry, ctx.action_log_limit);
 }
 
-/// Log one resolver write-back. The action log and the update time move; the
-/// structural revision does not, and the durable half is untouched, so a
-/// resolve or a player's error report writes only the item's resolved key.
+/// Log one resolver write-back. Like [`touch`], it bumps `structural_revision`:
+/// the room:control structure frame carries the playlist and clients order it
+/// only by that counter, so a resolve that left it unchanged let a stale
+/// frame (built before the resolve) overwrite the ready item.
 pub(crate) fn touch_resolver(
     state: &mut RoomState,
     ctx: &PlaylistCtx<'_>,
     action: &str,
     detail: Value,
 ) {
+    state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
     let mut entry = ActionLogEntry::new(action, ctx.actor_id, ctx.now_ms);
     entry.detail = Some(detail);

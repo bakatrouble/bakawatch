@@ -10,6 +10,15 @@ pub fn room_state(room_id: &str) -> String {
     format!("room:{room_id}:state")
 }
 
+/// `room:{id}:cas-lock` — the per-room commit lock: held for the length of one
+/// room-state commit (SET NX with a short TTL, released by token). It keeps a
+/// second commit from moving the fence between a durable write and the Valkey
+/// write that follows it.
+#[must_use]
+pub fn room_cas_lock(room_id: &str) -> String {
+    format!("room:{room_id}:cas-lock")
+}
+
 /// `room:{id}:resolved:{item}` — the resolver output of one playlist item
 /// (JSON `ResolvedItem`), no TTL. Absent reads as the pending state. Written
 /// and deleted by the room-state CAS script, moved on a slug rename, and

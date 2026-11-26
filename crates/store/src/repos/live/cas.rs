@@ -1,7 +1,10 @@
 //! The fenced room-state commit.
 //!
 //! The fence is the ephemeral revision: every successful commit moves it, so
-//! a concurrent writer of any half is caught. Order: the fence is read first,
+//! a concurrent writer of any half is caught. A commit holds the per-room
+//! lock `room:{id}:cas-lock` (SET NX, short TTL) for its whole length, so no
+//! second commit moves the fence between the durable write and the Valkey
+//! write. A lock that is busy reads as a conflict and the caller retries. Order: the fence is read first,
 //! the durable half is committed (one SQL transaction, fenced on
 //! `rooms.revision`), then the ephemeral half and the changed resolved items
 //! are written in one Valkey script that re-checks the fence. A resolver
@@ -32,6 +35,31 @@ impl LiveRoomsRepo {
     ///
     /// A SQL, Valkey, or serialization failure.
     pub async fn cas_state(
+        &self,
+        room_id: &str,
+        expected: u64,
+        next: RoomState,
+    ) -> Result<CasOutcome, RoomStoreError> {
+        // One commit per room at a time. The durable write (SQL) and the
+        // fenced Valkey write are two steps; without the lock another
+        // commit can move the ephemeral fence between them. The durable row
+        // is then already written, the Valkey write conflicts, and the retry
+        // replays the op on top of its own half-applied write.
+        let lock = keys::room_cas_lock(room_id);
+        let token = crate::leases::fresh_lock_token();
+        if !self
+            .cache
+            .try_acquire(&lock, &token, CAS_LOCK_TTL_SECS)
+            .await?
+        {
+            return Ok(CasOutcome::Conflict(self.current_state(room_id).await?));
+        }
+        let outcome = Box::pin(self.cas_locked(room_id, expected, next)).await;
+        let _ = self.cache.release_lease(&lock, &token).await;
+        outcome
+    }
+
+    async fn cas_locked(
         &self,
         room_id: &str,
         expected: u64,
@@ -88,6 +116,10 @@ impl LiveRoomsRepo {
         Ok(load_states(Some(&self.cache), vec![row]).await?.pop())
     }
 }
+
+/// TTL of the per-room commit lock. A commit holds it for milliseconds; the
+/// TTL only bounds a lock left behind by a crashed process.
+const CAS_LOCK_TTL_SECS: u64 = 2;
 
 fn item_ids(playlist: &[DurableItem]) -> Vec<String> {
     playlist.iter().map(|item| item.id.clone()).collect()

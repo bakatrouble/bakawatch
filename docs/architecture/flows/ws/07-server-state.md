@@ -132,9 +132,9 @@ edits, playback commands, REST edits)
 produces the structure shape within one 250 ms tick if the acting handler did
 not already publish it. Presence and viewer preferences do not bump
 `structuralRevision` (they bump only the CAS `revision` and `updatedAt`), and
-neither do the resolver write-backs (resolve, resolve error, player item error,
-local-media readiness), so they emit no `room:control` at all; their state reaches clients through
-`presence:batch` and the next `room:snapshot`.
+and so do the resolver write-backs (resolve, resolve error, player item error,
+local-media readiness): they are playlist structure changes, so the ticker emits
+the structure shape for them too, and clients order it by the counter.
 
 ```mermaid
 sequenceDiagram

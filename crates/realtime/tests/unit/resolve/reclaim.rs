@@ -123,8 +123,9 @@ async fn resolving_item_is_rerun_and_marked_ready() {
         .expect("read")
         .expect("room");
     assert_eq!(
-        saved_state.structural_revision, before,
-        "a resolver write is no playlist structure change"
+        saved_state.structural_revision,
+        before + 1,
+        "a resolver write bumps the structural revision once"
     );
     assert!(
         store
@@ -203,8 +204,9 @@ async fn failing_rerun_marks_resolve_abandoned() {
         .expect("read")
         .expect("room");
     assert_eq!(
-        after.structural_revision, before,
-        "a resolver error is no playlist structure change"
+        after.structural_revision,
+        before + 1,
+        "a resolver error bumps the structural revision once"
     );
     assert!(
         after.revision > revision_before,

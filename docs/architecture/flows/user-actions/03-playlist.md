@@ -511,7 +511,8 @@ end; two snapshots arrive (add + advance). The Logs tab shows
 **Item fields written by the resolver** (`apply_resolved`). The resolver output
 (`ingestStatus`, `playbackMode`, `playableUrl`, `mediaStreams`, `textTracks`,
 `audioTracks`, `unavailableTextTracks`, `defaultStreamId`, `isLive`) is stored
-in the item's Valkey key, `room:{id}:resolved:{item}`, with no SQL write. The
+in the item's Valkey key, `room:{id}:resolved:{item}`. The write also bumps
+`structural_revision`, so the room row is updated in SQL too. The
 durable fields it also sets (chapters, sponsor segments, `thumbnailUrl`,
 `durationSeconds`, `author`) are SQL rows. The playlist row and the player's
 track menus read the merged item.

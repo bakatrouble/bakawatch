@@ -19,13 +19,15 @@ Storage keeps it in three independently written halves:
 * **resolved**: one Valkey string per playlist item,
   `room:{id}:resolved:{item}`, holding the resolver output (`ResolvedItem`).
   Absent means pending. Written by the same script as the ephemeral half.
+* **commit lock**: `room:{id}:cas-lock`, held for the length of one
+  `cas_state` (SET NX, 2 s TTL), released by token.
 * **ephemeral**: one Valkey string, `room:{id}:state` (`EphemeralRoom`),
   holding playback, presence, the action log, and the ephemeral revision.
 
 Reads merge the three. A write that changes only ephemeral fields (presence,
 playback, action log) commits no SQL. A resolver write (resolve, resolve
-error, player write-backs, stale refresh) changes only resolved items and
-commits no SQL either.
+error, player write-backs, stale refresh) bumps `structural_revision`, so it
+commits the room row (that counter) and writes the resolved key for the item.
 
 ## Field ownership
 
@@ -132,7 +134,8 @@ remove the children (see [06-sql-schema.md](06-sql-schema.md)).
 `cas_state` compares the loaded durable record with the next one **ignoring
 `updatedAt`** (`same_durable`). Only a change to a durable field or to the item
 list is a durable write. Ephemeral activity, and resolver output (which lives
-in the resolved keys), never is.
+in the resolved keys), never is. A resolver write is a durable change because
+it moves `structural_revision`; its resolved output still lives in the key.
 
 ## Resolved items in Valkey
 
@@ -227,14 +230,22 @@ pub struct LiveRoomsRepo {
 
 ### `get_state(room_id) -> Result<Option<RoomState>, RoomStoreError>`
 
-`load_room` (SQL), then `load_states` with the one row: the state key and the
-item keys are read, and the merged record comes back. `None` when the room has
-no durable row.
+The SQL row and the Valkey half are two reads, so the fence is read before
+and after them: `fence_of` (the ephemeral revision, `0` when absent), the
+`load_room` row, `load_states` (the state key and the item keys), then `fence_of`
+again. A moved fence retries, up to 8 reads, and then returns a `client_detail`
+error. Without the check a commit landing between the reads pairs the old row
+with the new fence, and a caller that writes on that pair undoes the commit (the
+playlist add that vanished in the e2e runs). `None` when the room has no durable
+row.
 
 ### `cas_state(room_id, expected, next) -> Result<CasOutcome, RoomStoreError>`
 
 The fence is the ephemeral revision: every successful commit moves it.
 
+0. Take `room:{id}:cas-lock` (`try_acquire`, SET NX, 2 s TTL) and release it
+   by token when the commit ends. A busy lock returns `Conflict(current_state)`,
+   so no other commit moves the fence between steps 7 and 8.
 1. `load_room`; absent: `Missing`.
 2. `ephemeral_load`; `current = stored.revision` or `0`. If `current != expected`:
    `Conflict(current_state)`.
@@ -330,7 +341,7 @@ sequenceDiagram
     L-->>C: Conflict(current)
   else fence matches
     L->>V: MGET room:id:resolved:* (loaded items)
-    L->>L: same_durable? no, so no SQL write
+    L->>S: same_durable? no (structural moved), so commit the room row
     L->>V: EVAL commit (fence, state JSON, item key SET)
     alt fence lost in script
       V-->>L: {0, current}

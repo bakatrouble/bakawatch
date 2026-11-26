@@ -398,13 +398,13 @@ async fn durable_update_then_removal(valkey: &LiveValkey, url: Option<&str>) {
 async fn sqlite_room_state_contracts() {
     let valkey = live_valkey().await;
     resolve_writes_only_the_item_key(&valkey, None).await;
-    removed_item_leaves_no_key(&valkey, None).await;
+    Box::pin(removed_item_leaves_no_key(&valkey, None)).await;
     missing_key_reads_as_resolving(&valkey, None).await;
-    rename_moves_item_keys(&valkey, None).await;
+    Box::pin(rename_moves_item_keys(&valkey, None)).await;
     delete_cascades(&valkey, None).await;
     empty_since_is_durable(&valkey, None).await;
     corrupt_row_policy(&valkey).await;
-    durable_update_then_removal(&valkey, None).await;
+    Box::pin(durable_update_then_removal(&valkey, None)).await;
     let (_store, sql) = fixture(&valkey, None).await;
     foreign_keys_hold(&sql).await;
 }
@@ -424,9 +424,9 @@ async fn postgres_room_state_contracts() {
         .expect("scratch database");
     let valkey = live_valkey().await;
     resolve_writes_only_the_item_key(&valkey, Some(&url)).await;
-    removed_item_leaves_no_key(&valkey, Some(&url)).await;
+    Box::pin(removed_item_leaves_no_key(&valkey, Some(&url))).await;
     missing_key_reads_as_resolving(&valkey, Some(&url)).await;
-    rename_moves_item_keys(&valkey, Some(&url)).await;
+    Box::pin(rename_moves_item_keys(&valkey, Some(&url))).await;
     delete_cascades(&valkey, Some(&url)).await;
     empty_since_is_durable(&valkey, Some(&url)).await;
     let (_store, sql) = fixture(&valkey, Some(&url)).await;
