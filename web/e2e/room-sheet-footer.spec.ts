@@ -2,6 +2,7 @@
 import { expect, test } from '@playwright/test';
 import { TIMEOUTS } from './support/config';
 import { enterRandomRoom, preferMobileLayout } from './support/helpers';
+import { settlePill } from './support/room-sheet';
 
 test.describe('sheet pill in the footer row', () => {
     test.beforeEach(async ({ page }) => {
@@ -23,6 +24,7 @@ test.describe('sheet pill in the footer row', () => {
             await expect(page.getByRole('button', { name: /^Playlist ·/ })).toBeVisible({
                 timeout: TIMEOUTS.ui,
             });
+            await settlePill(page);
             const row = await page.evaluate(() => {
                 const box = (selector: string): DOMRect => {
                     const el = document.querySelector(selector);

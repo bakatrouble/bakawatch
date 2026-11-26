@@ -55,6 +55,17 @@ export function geometry(page: Page): Promise<SheetGeometry> {
     });
 }
 
+/**
+ * Wait until the sheet pill's CSS transitions have ended. The pill slides in
+ * from below on its first show, and `toBeVisible` passes while it is still
+ * moving, so a box read right after it reports a point mid-slide.
+ */
+export async function settlePill(page: Page): Promise<void> {
+    await page.locator('.room-sheet-pill').evaluate(async (el) => {
+        await Promise.all(el.getAnimations().map((animation) => animation.finished));
+    });
+}
+
 /** Centre of a locator's box, for the mouse. */
 export async function centre(locator: Locator): Promise<{ x: number; y: number }> {
     const box = await locator.boundingBox();

@@ -101,8 +101,11 @@ test.describe('bottom sheet footer and edges', () => {
         await enterRandomRoom(page);
         const pill = page.getByRole('button', { name: /^Playlist ·/ });
         await expect(pill).toBeVisible({ timeout: TIMEOUTS.ui });
+        // The pill slides in from below on its first show. A hover waits until
+        // the box is stable and receives the pointer, so the centre read next is
+        // the pill's resting position, not a point mid-animation.
+        await pill.hover();
         const from = await centre(pill);
-        await page.mouse.move(from.x, from.y);
         await page.mouse.down();
         await page.mouse.move(from.x, from.y - 120, { steps: 8 });
         const mid = await geometry(page);

@@ -3,6 +3,7 @@ import { TIMEOUTS } from './support/config';
 import {
     chooseSelectOption,
     createRandomRoom,
+    expectViewerCount,
     joinRoom,
     openRoomSettings,
     registerViaApi,
@@ -103,6 +104,10 @@ test('a slug rename moves the other clients to the new slug', async ({ page, bro
     const viewer = await browser.newContext();
     const viewerPage = await viewer.newPage();
     await joinRoom(viewerPage, slug);
+    // joinRoom returns once the room shell renders, which is before the socket
+    // has joined. The rename is sent only to clients already on the old slug,
+    // so wait until the viewer's own strip counts both members.
+    await expectViewerCount(viewerPage, 2);
 
     const settings = await openRoomSettings(page);
     const nextSlug = uniqueTag('both-moved');

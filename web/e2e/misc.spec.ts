@@ -88,8 +88,16 @@ test('the player and embed pages follow the room playback state', async ({ page,
     await embedContext.close();
 });
 
-test('a room page for an unknown slug still renders the join flow', async ({ page }) => {
+// The server refuses a join to a room that does not exist (room_not_found);
+// the page says so and returns to the landing page (SYNC-308). The room shell
+// renders for a moment before the refusal arrives, so the test waits for the
+// outcome, not for that transient shell.
+test('a room page for an unknown slug says the room does not exist and returns home', async ({
+    page,
+}) => {
     await page.goto(`/room/never-created-${Date.now().toString(36)}`);
-    await expect(page.getByLabel('playlist')).toBeVisible({ timeout: TIMEOUTS.ui });
-    await expect(page.getByLabel('playlist')).toContainText('No items yet.');
+    await expect(page.getByText('This room does not exist.', { exact: true })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
 });
