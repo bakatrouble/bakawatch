@@ -106,7 +106,12 @@ test('the glow samples the playing clip, and Off removes it without a reload', a
     // Back on, again without a reload, and it samples the playing clip.
     await chooseAmbient(page, 'On');
     await expect(page.locator('.room-ambient-outer canvas')).toHaveCount(2);
-    await togglePlayback(page);
+    // The room kept playing across the reload (the clip is still running
+    // unless it has ended), so press play only when the element is paused.
+    await expectMedia(page);
+    if ((await mediaState(page))?.paused) {
+        await togglePlayback(page);
+    }
     await expectPlaying(page);
     await expect
         .poll(async () => (await glowState(page)).sums.some((sum) => sum > 0), {
