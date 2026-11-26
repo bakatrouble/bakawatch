@@ -1,4 +1,4 @@
-//! Playback commands: play / pause / seek / rate / loop.
+//! Playback commands: play / pause / seek / rate.
 //!
 //! Pure mutations over [`RoomState`](bakawatch_schema::room::RoomState). Parsing from
 //! the flat envelope fields lives in the `parse_*` helpers; persistence and
@@ -12,7 +12,7 @@
 use serde_json::{Value, json};
 
 use crate::room::actionlog::append_with_limit;
-use bakawatch_schema::room::{ActionLogEntry, LoopMode, PlaylistItem, RoomState};
+use bakawatch_schema::room::{ActionLogEntry, PlaylistItem, RoomState};
 use bakawatch_schema::shared::PlaybackCommand;
 use bakawatch_schema::shared::RoomControlMessage;
 
@@ -257,45 +257,6 @@ pub fn apply_rate(state: &mut RoomState, rate: f64, actor: &str, now_ms: i64, li
     );
 }
 
-/// Shared loop body. Unchanged modes still bump but log nothing: there is no
-/// transition to record.
-fn set_video_loop(state: &mut RoomState, mode: LoopMode, actor: &str, now_ms: i64, limit: u32) {
-    let previous = std::mem::replace(&mut state.playback.video_loop, mode);
-    bump(state, now_ms);
-    if previous != mode {
-        log(
-            state,
-            "playback:loop",
-            actor,
-            now_ms,
-            json!({
-                "scope": "video",
-                "previousMode": previous, "nextMode": mode, "enabled": mode != LoopMode::Off,
-            }),
-            limit,
-        );
-    }
-}
-
-// Video loop mode. Infallible once parsed.
-//
-/// @channel /api/ws
-/// Set the video loop mode.
-/// One of off, once, always.
-/// @tag playback
-/// @send PlaybackLoopVideo: $PlaybackLoopVideoMessage
-/// @openapi message PlaybackLoopVideo
-/// name: playback:loop:video
-pub fn apply_loop_video(
-    state: &mut RoomState,
-    mode: LoopMode,
-    actor: &str,
-    now_ms: i64,
-    limit: u32,
-) {
-    set_video_loop(state, mode, actor, now_ms, limit);
-}
-
 /// Apply one decoded playback command. Infallible: [`decode_command`]
 /// validated the shape and the ranges, so this only mutates. Returns `false`
 /// when the command changed nothing (a play or pause the room already is in);
@@ -320,10 +281,6 @@ pub fn apply_command(
         }
         PlaybackCommand::Rate(msg) => {
             apply_rate(state, msg.playback_rate, actor, now_ms, limit);
-            true
-        }
-        PlaybackCommand::LoopVideo(msg) => {
-            apply_loop_video(state, msg.mode, actor, now_ms, limit);
             true
         }
         PlaybackCommand::SponsorCancel(_) => {

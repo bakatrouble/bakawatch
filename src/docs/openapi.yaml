@@ -2444,14 +2444,6 @@ components:
       required:
       - ok
       description: Success body for `POST /api/auth/logout`.
-    LoopMode:
-      type: string
-      enum:
-      - "off"
-      - once
-      - always
-      default: "off"
-      description: "Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`."
     MeResponse:
       type: object
       properties:
@@ -2672,8 +2664,6 @@ components:
         serverNowMs:
           type: integer
           format: int64
-        videoLoop:
-          $ref: "#/components/schemas/LoopMode"
         seekPreview:
           anyOf:
           - $ref: "#/components/schemas/SeekPreview"
@@ -2713,7 +2703,6 @@ components:
       - playbackRate
       - timelineAnchorMs
       - serverNowMs
-      - videoLoop
       description: Playback anchor block of the room state.
     PlaybackMode:
       type: string

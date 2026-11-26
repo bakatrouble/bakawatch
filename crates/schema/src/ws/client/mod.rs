@@ -52,7 +52,6 @@ pub fn playback_command_from_message(
         ClientMessage::PlaybackPause(inner) => PlaybackCommand::Pause(inner.clone()),
         ClientMessage::PlaybackSeek(inner) => PlaybackCommand::Seek(inner.clone()),
         ClientMessage::PlaybackRate(inner) => PlaybackCommand::Rate(inner.clone()),
-        ClientMessage::PlaybackLoopVideo(inner) => PlaybackCommand::LoopVideo(inner.clone()),
         ClientMessage::SponsorBlockCancel(inner) => PlaybackCommand::SponsorCancel(inner.clone()),
         ClientMessage::SponsorBlockUndo(inner) => PlaybackCommand::SponsorUndo(inner.clone()),
         _ => return Err(PlaybackError::InvalidPayload),

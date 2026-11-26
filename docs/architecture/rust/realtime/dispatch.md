@@ -135,7 +135,7 @@ use the async variant.
 | Variant | Wire types |
 | --- | --- |
 | `Join` | `room:join` |
-| `Playback(PlaybackOp)` | `playback:play`, `playback:pause`, `playback:seek`, `playback:rate`, `playback:loop:video`, `sponsorblock:cancel`, `sponsorblock:undo` |
+| `Playback(PlaybackOp)` | `playback:play`, `playback:pause`, `playback:seek`, `playback:rate`, `sponsorblock:cancel`, `sponsorblock:undo` |
 | `Playlist` | `playlist:select`, `playlist:advance`, `playlist:item:error`, `playlist:item:duration`, `playlist:item:title` |
 | `PlaylistPreview` | `playlist:preview` |
 | `Signal` | `local-media:webrtc:signal` |

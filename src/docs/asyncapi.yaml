@@ -82,8 +82,6 @@ channels:
         $ref: "#/components/messages/PlaybackSeek"
       PlaybackRate:
         $ref: "#/components/messages/PlaybackRate"
-      PlaybackLoopVideo:
-        $ref: "#/components/messages/PlaybackLoopVideo"
       SponsorBlockCancel:
         $ref: "#/components/messages/SponsorBlockCancel"
       SponsorBlockUndo:
@@ -469,16 +467,6 @@ operations:
     description: Applies to the anchor; the projected playhead follows.
     tags:
     - name: playback
-  apply_loop_video:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaybackLoopVideo"
-    summary: Set the video loop mode.
-    description: One of off, once, always.
-    tags:
-    - name: playback
   cancel:
     action: send
     channel:
@@ -556,10 +544,6 @@ components:
       name: participant:update
       payload:
         $ref: "#/components/schemas/ParticipantUpdateMessage"
-    PlaybackLoopVideo:
-      name: playback:loop:video
-      payload:
-        $ref: "#/components/schemas/PlaybackLoopVideoMessage"
     PlaybackPause:
       name: playback:pause
       payload:
@@ -1086,14 +1070,6 @@ components:
         Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).
 
         Rebuilt from the validated C2S fields with the sender as `fromUserId`; unknown C2S fields are stripped. Delivered to the target user's sockets only — never fanned out to the room.
-    LoopMode:
-      type: string
-      enum:
-      - "off"
-      - once
-      - always
-      default: "off"
-      description: "Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`."
     Participant:
       type: object
       properties:
@@ -1187,8 +1163,6 @@ components:
         serverNowMs:
           type: integer
           format: int64
-        videoLoop:
-          $ref: "#/components/schemas/LoopMode"
         seekPreview:
           anyOf:
           - $ref: "#/components/schemas/SeekPreview"
@@ -1228,23 +1202,7 @@ components:
       - playbackRate
       - timelineAnchorMs
       - serverNowMs
-      - videoLoop
       description: Playback anchor block of the room state.
-    PlaybackLoopVideoMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playback:loop:video`.
-          const: playback:loop:video
-        mode:
-          $ref: "#/components/schemas/LoopMode"
-          description: "Loop mode: `off` / `once` / `always`."
-      required:
-      - mode
-      allOf:
-      - $ref: "#/components/schemas/Envelope"
-      description: Set the video (single-item) loop mode (T11).
     PlaybackPauseMessage:
       type: object
       properties:

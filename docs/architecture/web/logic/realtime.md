@@ -328,7 +328,7 @@ From `web/src/realtime/generated/client.ts`:
   `viewer:media:preferences`, `local-media:webrtc:signal`, `playlist:advance`,
   `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`,
   `playlist:select`, `playback:play`, `playback:pause`, `playback:seek`,
-  `playback:rate`, `playback:loop:video`, `sponsorblock:cancel`,
+  `playback:rate`, `sponsorblock:cancel`,
   `sponsorblock:undo`.
 - `ServerMessage` union (15 messages) and `ServerMessageType` /
   `ServerMessageOf<T>`.

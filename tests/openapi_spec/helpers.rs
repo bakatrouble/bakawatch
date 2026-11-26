@@ -239,7 +239,6 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "RoomSettingsPatch",
     "RoomSnapshotPayload",
     "ActionLogSnapshotEntry",
-    "LoopMode",
     "Participant",
     "Playback",
     "PlaybackWait",

@@ -29,7 +29,7 @@ Sources read for this folder (all lines):
 | --- | --- |
 | [01-transport.md](01-transport.md) | Socket lifecycle, frame parsing, typed union, `requestId` dedupe, gate + rate-bucket order, fan-out filtering, close codes, error construction. |
 | [02-client-room.md](02-client-room.md) | `room:join`, `room:delete`. |
-| [03-client-playback.md](03-client-playback.md) | `playback:play`, `playback:pause`, `playback:seek`, `playback:rate`, `playback:loop:video`, `sponsorblock:cancel`, `sponsorblock:undo`. |
+| [03-client-playback.md](03-client-playback.md) | `playback:play`, `playback:pause`, `playback:seek`, `playback:rate`, `sponsorblock:cancel`, `sponsorblock:undo`. |
 | [04-client-playlist.md](04-client-playlist.md) | `playlist:select`, `playlist:advance`, `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`, `playlist:preview`. |
 | [05-client-presence.md](05-client-presence.md) | `participant:update`, `seek:preview`, `cursor:point`, `viewer:media:preferences`. |
 | [06-client-local-media.md](06-client-local-media.md) | `local-media:chunk`, `local-media:ready`, `local-media:abr:publish`, `viewer:remint`, `local-media:webrtc:signal`. |
@@ -86,7 +86,6 @@ and `local-media:webrtc:signal` each carry one C2S and one S2C entry.
 | `playback:pause` | mutate | `playback_toggle` | Pause from the projected playhead. | [03](03-client-playback.md) |
 | `playback:seek` | mutate | `playback_seek` | Move the anchor, clamped to the item duration. | [03](03-client-playback.md) |
 | `playback:rate` | mutate | none | Set the playback rate (0.25–3.0). | [03](03-client-playback.md) |
-| `playback:loop:video` | mutate | none | Set the video loop mode (`off`/`once`/`always`). | [03](03-client-playback.md) |
 | `sponsorblock:cancel` | mutate | none | Cancel the pending SponsorBlock skip. | [03](03-client-playback.md) |
 | `sponsorblock:undo` | mutate | none | Undo the last automatic SponsorBlock skip. | [03](03-client-playback.md) |
 | `playlist:select` | mutate | none | Always rejected with `selection_locked`. | [04](04-client-playlist.md) |

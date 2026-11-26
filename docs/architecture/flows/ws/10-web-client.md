@@ -116,7 +116,6 @@ flowchart LR
 | `playback:pause` | `useRoomPlayback.sendPlayback`, `Control.vue sendPause` | same |
 | `playback:seek` | `useRoomPlayback.sendPlayback` (Room page), `Control.vue sendSeekBy` | same |
 | `playback:rate` | `Control.vue sendRate` | `canMutate` |
-| `playback:loop:video` | none | — |
 | `sponsorblock:cancel` | `useRoomPlayback.sendSponsorCommand` ← `useSponsorBlockToasts` | `canSend()` |
 | `sponsorblock:undo` | same | `canSend()` |
 | `playlist:select` | none (removed on purpose) | — |

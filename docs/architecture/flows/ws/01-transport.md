@@ -157,7 +157,7 @@ arbitrary one.
 | `type` | Outcome |
 | --- | --- |
 | `room:join` | `Join` |
-| `playback:play/pause/seek/rate/loop:video`, `sponsorblock:cancel/undo` | `Playback(op)` |
+| `playback:play/pause/seek/rate`, `sponsorblock:cancel/undo` | `Playback(op)` |
 | `playlist:select/advance/item:error/item:duration/item:title` | `Playlist` |
 | `playlist:preview` | `PlaylistPreview` |
 | `local-media:webrtc:signal` | `Signal` |

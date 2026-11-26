@@ -17,13 +17,13 @@ wait and the sponsor skip.
 Shared schema types: `PlaybackCommand`, `RoomControlMessage`,
 `ParticipantUpdateMessage`, `SeekPreviewMessage`, `CursorPointMessage`,
 `ViewerMediaPreferencesMessage` (`bakawatch_schema::shared`), `RoomState`,
-`PlaylistItem`, `LoopMode`, `ActionLogEntry`, `SeekPreview`, `CursorPointer`,
+`PlaylistItem`, `ActionLogEntry`, `SeekPreview`, `CursorPointer`,
 `PlaybackWait`, `StallNotice`, `PendingSkip`, `SkipRecord`, `SponsorPlayback`,
 `SponsorSegment`, `SKIP_GRACE_MS` (`bakawatch_schema::room`).
 
 ---
 
-## room/playback/mod.rs — play / pause / seek / rate / loop
+## room/playback/mod.rs — play / pause / seek / rate
 
 Semantics documented in the module and enforced by code:
 
@@ -50,9 +50,7 @@ Semantics documented in the module and enforced by code:
 | `apply_seek` | `fn apply_seek(state, target_ms: f64, actor, now_ms, limit)` | `apply_seek_logged(..., log_entry = true)`. |
 | `apply_seek_logged` | `fn apply_seek_logged(state, target_ms: f64, actor, now_ms, limit, log_entry: bool)` | Floors the target and clamps it to the head item's duration when known. It does **not** clamp a negative target itself; the schema decode (`check_target_ms`, `0..=MAX_POSITION_MS`) rejects negatives before this layer. Sets the anchor, the monotonic clock, bumps, and logs `playback:seek` `{fromMs, toMs}` only when `log_entry`. `false` is used for in-progress scrub reports and system seeks. |
 | `apply_rate` | `fn apply_rate(state, rate: f64, actor, now_ms, limit)` | Freezes the projection into the anchor, restarts the clock, stores the rate, bumps, logs `playback:rate` `{playbackRate}`. |
-| `set_video_loop` (private) | `fn set_video_loop(state, mode: LoopMode, actor, now_ms, limit)` | Replaces `video_loop`, always bumps; logs `playback:loop` `{scope:"video", previousMode, nextMode, enabled}` only on a real change. |
-| `apply_loop_video` | `fn apply_loop_video(state, mode, actor, now_ms, limit)` | `set_video_loop`. |
-| `apply_command` | `fn apply_command(state, cmd: &PlaybackCommand, actor, now_ms, limit) -> bool` | Dispatch: `Play`/`Pause` return whether the state moved; `Seek` uses `log_entry = msg.in_progress != Some(true)` and returns `true`; `Rate`, `LoopVideo` return `true`; `SponsorCancel`/`SponsorUndo` call `sponsor::cancel`/`undo` and return `true`. Infallible: `decode_command` (schema) validated shape and ranges. |
+| `apply_command` | `fn apply_command(state, cmd: &PlaybackCommand, actor, now_ms, limit) -> bool` | Dispatch: `Play`/`Pause` return whether the state moved; `Seek` uses `log_entry = msg.in_progress != Some(true)` and returns `true`; `Rate` returns `true`; `SponsorCancel`/`SponsorUndo` call `sponsor::cancel`/`undo` and return `true`. Infallible: `decode_command` (schema) validated shape and ranges. |
 | `control_event` | `fn control_event(state: &RoomState, server_wall_now_ms: i64) -> Value` | `room:control` payload through `RoomControlMessage::playback`: generation, playback state, current index, update time, publish wall clock (never the playback timeline stamp). `Value::Null` on a serialization failure. |
 | `mod sponsor`, `mod wait` | — | Submodules below. |
 

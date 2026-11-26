@@ -10,7 +10,7 @@ mutations moved to REST (see `03-playlist.md`), but playback stayed on the
 socket.
 
 The server gate (`crates/realtime/src/room/gate.rs`) classifies:
-`playback:play|pause|seek|rate|loop:video`, `sponsorblock:cancel|undo` and
+`playback:play|pause|seek|rate`, `sponsorblock:cancel|undo` and
 `seek:preview` as `Mutate` → owner/moderator only. `playlist:advance` is
 special: `skip` needs the mutation right, `ended` is accepted from any role
 and checked again inside the op.
@@ -300,13 +300,10 @@ sequenceDiagram
 
 ---
 
-## 6. Video loop
+## 6. Video loop (removed)
 
-`playback:loop:video` is implemented server-side (`apply_loop_video`, modes
-`off`/`once`/`always`, logs `playback:loop`) but **no UI element sends it**:
-grep over `web/src` finds only the generated client type and the action-log
-label. There is no playlist-loop message either. Recorded as a server-only
-capability.
+The `playback:loop:video` message, its loop mode and its action-log label were
+removed (SYNC-301). There is no playlist-loop message either.
 
 ---
 

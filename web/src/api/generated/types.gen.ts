@@ -414,11 +414,6 @@ export type LogoutResponse = {
 };
 
 /**
- * Loop mode for one scope (video or playlist); wire names: `off`/`once`/`always`.
- */
-export type LoopMode = 'off' | 'once' | 'always';
-
-/**
  * `GET /api/me` response body.
  */
 export type MeResponse = {
@@ -618,7 +613,6 @@ export type Playback = {
     playbackRate: number;
     timelineAnchorMs: number;
     serverNowMs: number;
-    videoLoop: LoopMode;
     /**
      * Live seek-bar probe; `None` while nobody previews.
      */
