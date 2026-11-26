@@ -137,7 +137,8 @@ included.
 | --- | --- | --- |
 | `playlist` | `playlist` | Ordered `PlaylistItem` list |
 | `position` | `position` | `PlaybackPosition` |
-| `structural_revision` | `structuralRevision` | Mutation counter; the CAS `revision` never rides the wire |
+| `structural_revision` | `structuralRevision` | Mutation counter and the client ordering key within one room instance; the CAS `revision` never rides the wire |
+| `created_at` | `createdAt` | Creation time of the room record; identifies the room instance |
 
 Used by the snapshot, the join/ticker `room:control`, and the REST playlist
 state response.
@@ -190,7 +191,9 @@ Built by `of(state, server_wall_now_ms)`.
 
 `{ type, roomId, payload: RoomControlPayload }`. `structure(state)` and
 `playback(state, server_wall_now_ms)` build the two shapes. Emitted whenever
-`structuralRevision` moves (join included) and on playback mutations.
+`structuralRevision` moves (join included) and on playback mutations. Both
+shapes carry `createdAt` (the room instance); the web client drops frames older
+than the newest it applied per instance (see `flows/ws/07-server-state.md`).
 
 ### `PresenceEntry`
 

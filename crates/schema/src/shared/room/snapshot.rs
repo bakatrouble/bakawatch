@@ -36,11 +36,15 @@ impl PlaybackPosition {
     }
 }
 
-/// Shared room-state view: the playlist slice plus the playback position
-/// and the structure revision. Nested by the snapshot, the join/ticker
-/// `room:control` shape, and the REST playlist state response, so the three
-/// carry one definition. `structural_revision` is the mutation counter;
-/// the CAS `revision` counter never rides the wire.
+/// Shared room-state view: the playlist slice plus the playback position,
+/// the structure revision and the room instance. Nested by the snapshot, the
+/// join/ticker `room:control` shape, and the REST playlist state response, so
+/// the three carry one definition. `structural_revision` is the mutation
+/// counter and the ordering key clients compare; it is monotonic per room
+/// record, across every writer and across renames. `created_at` identifies
+/// the record: a room deleted and recreated under the same slug starts over at
+/// revision 1 with a later `created_at`. The CAS `revision` counter never
+/// rides the wire.
 /// @openapi
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -49,8 +53,10 @@ pub struct RoomStateView {
     pub playlist: Vec<PlaylistItem>,
     /// Playback anchor plus the current index.
     pub position: PlaybackPosition,
-    /// Structure revision that moved.
+    /// Structure revision that moved; the ordering key within one room instance.
     pub structural_revision: u64,
+    /// Unix millis when this room record was created; identifies the room instance.
+    pub created_at: i64,
 }
 
 impl RoomStateView {
@@ -61,6 +67,7 @@ impl RoomStateView {
             playlist: state.playlist.clone(),
             position: PlaybackPosition::of(state),
             structural_revision: state.structural_revision,
+            created_at: state.created_at,
         }
     }
 }
@@ -219,6 +226,8 @@ pub struct RoomPlaybackPayload {
     pub updated_at: i64,
     /// Server wall clock (ms) when the event was published.
     pub server_wall_now_ms: i64,
+    /// Unix millis when the room record was created; identifies the room instance.
+    pub created_at: i64,
 }
 
 impl RoomPlaybackPayload {
@@ -230,6 +239,7 @@ impl RoomPlaybackPayload {
             position: PlaybackPosition::of(state),
             updated_at: state.updated_at,
             server_wall_now_ms,
+            created_at: state.created_at,
         }
     }
 }
@@ -249,9 +259,14 @@ pub enum RoomControlPayload {
 ///
 /// Emitted whenever `structural_revision` moves (join included). The join
 /// and ticker shape carries `{roomId, state: {playlist, position:
-/// {playback}, structuralRevision}}`; the playback-mutation
+/// {playback}, structuralRevision, createdAt}}`; the playback-mutation
 /// shape carries `{generation, position: {playback},
-/// updatedAt, serverWallNowMs}`.
+/// updatedAt, serverWallNowMs, createdAt}`.
+///
+/// Ordering: a client keeps the highest `structuralRevision` (and `generation`)
+/// it applied for the room instance identified by `createdAt`, and drops any
+/// frame older than that, whichever node or path sent it. A frame with a later
+/// `createdAt` is a recreated room and replaces the clock.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi

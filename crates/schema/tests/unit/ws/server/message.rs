@@ -86,3 +86,62 @@ fn room_id_accessor_matches_envelope() {
     assert_eq!(ServerMessage::session_clock(1, 2).room_id(), None);
     assert_eq!(ServerMessage::room_error("internal", None).room_id(), None);
 }
+
+/// Structure frames sent out of order still carry their revisions, so a
+/// client can order them; the room instance (`createdAt`) is the same for
+/// every frame of one record.
+#[test]
+fn structure_frames_carry_revisions_and_room_instance() {
+    let mut state = bakawatch_schema::room::create_room_state(
+        "room-3",
+        "owner-1",
+        bakawatch_schema::room::OwnerKind::User,
+        100,
+    );
+    let mut frames = Vec::new();
+    for revision in [1_u64, 2, 3] {
+        state.structural_revision = revision;
+        frames.push(ServerMessage::room_control_structure(&state).into_value());
+    }
+    // Delivered newest first, then older ones: the revisions order them.
+    let delivered: Vec<u64> = [2_usize, 1, 0]
+        .into_iter()
+        .map(|i| {
+            frames[i]["payload"]["state"]["structuralRevision"]
+                .as_u64()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(delivered, vec![3, 2, 1]);
+    for frame in &frames {
+        assert_eq!(frame["payload"]["state"]["createdAt"], 100);
+    }
+    let playback = ServerMessage::room_control_playback(&state, 150).into_value();
+    assert_eq!(playback["payload"]["createdAt"], 100);
+}
+
+/// A recreated room under the same slug starts at revision 1 with a later
+/// `createdAt`; the frame identifies it as a new instance.
+#[test]
+fn recreated_room_frame_has_a_later_created_at_and_a_low_revision() {
+    let mut old_live = bakawatch_schema::room::create_room_state(
+        "room-4",
+        "owner-1",
+        bakawatch_schema::room::OwnerKind::User,
+        100,
+    );
+    old_live.structural_revision = 9;
+    let recreated = bakawatch_schema::room::create_room_state(
+        "room-4",
+        "owner-1",
+        bakawatch_schema::room::OwnerKind::User,
+        500,
+    );
+    let old_frame = ServerMessage::room_control_structure(&old_live).into_value();
+    let new_frame = ServerMessage::room_control_structure(&recreated).into_value();
+    assert_eq!(old_frame["payload"]["state"]["structuralRevision"], 9);
+    assert_eq!(new_frame["payload"]["state"]["structuralRevision"], 1);
+    let later = new_frame["payload"]["state"]["createdAt"].as_i64().unwrap();
+    let earlier = old_frame["payload"]["state"]["createdAt"].as_i64().unwrap();
+    assert!(later > earlier);
+}

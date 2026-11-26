@@ -442,7 +442,7 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
   payload: ({
     /** Room the state belongs to. */
     roomId: string;
-    /** Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire. */
+    /** Shared room-state view: the playlist slice plus the playback position, the structure revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter and the ordering key clients compare; it is monotonic per room record, across every writer and across renames. `created_at` identifies the record: a room deleted and recreated under the same slug starts over at revision 1 with a later `created_at`. The CAS `revision` counter never rides the wire. */
     state: {
       /** Playlist items in order. */
       playlist: ({
@@ -628,8 +628,10 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           } | null);
         };
       };
-      /** Structure revision that moved. */
+      /** Structure revision that moved; the ordering key within one room instance. */
       structuralRevision: number;
+      /** Unix millis when this room record was created; identifies the room instance. */
+      createdAt: number;
     };
   } | {
     /** Room generation. */
@@ -714,6 +716,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
     updatedAt: number;
     /** Server wall clock (ms) when the event was published. */
     serverWallNowMs: number;
+    /** Unix millis when the room record was created; identifies the room instance. */
+    createdAt: number;
   });
 };
 
@@ -864,7 +868,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     ownerId: string;
     /** Display name, null when unset (falls back to the slug). */
     displayName?: (string | null);
-    /** Shared room-state view: the playlist slice plus the playback position and the structure revision. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter; the CAS `revision` counter never rides the wire. */
+    /** Shared room-state view: the playlist slice plus the playback position, the structure revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter and the ordering key clients compare; it is monotonic per room record, across every writer and across renames. `created_at` identifies the record: a room deleted and recreated under the same slug starts over at revision 1 with a later `created_at`. The CAS `revision` counter never rides the wire. */
     state: {
       /** Playlist items in order. */
       playlist: ({
@@ -1050,8 +1054,10 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           } | null);
         };
       };
-      /** Structure revision that moved. */
+      /** Structure revision that moved; the ordering key within one room instance. */
       structuralRevision: number;
+      /** Unix millis when this room record was created; identifies the room instance. */
+      createdAt: number;
     };
     /** Participants keyed by user id. */
     participants: {

@@ -9,7 +9,7 @@ Source files (`web/src/stores/`):
 | `room-local-source.ts` | — | Pure functions: viewer capability and local-file source URL |
 | `room-pointers.ts` | — | Composable: other viewers' shared pointers with TTL fade |
 | `room-seek-preview.ts` | — | Composable: another viewer's live scrub overlay |
-| `control-clock.ts` | — | Pure functions: ordering guard for `room:control` frames |
+| `control-clock.ts` | — | Pure functions: ordering guard for `room:control` frames and room snapshots. Keeps the highest `structuralRevision`/`generation` per room instance (`createdAt`); drops older frames, replaces the clock on a newer instance |
 | `device-prefs.ts` | `devicePrefs` | Device-local preferences in localStorage |
 | `session.ts` | `session` | `GET /api/me` session, seeded into the Pinia Colada cache |
 | `my-rooms.ts` | `myRooms` | Owned rooms list and its dialog flag |

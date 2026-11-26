@@ -66,6 +66,9 @@ export function flattenMessage(message: WireMessage): WireMessage {
         if (typeof state.structuralRevision === 'number' && flat.structuralRevision === undefined) {
             flat.structuralRevision = state.structuralRevision;
         }
+        if (typeof state.createdAt === 'number' && flat.createdAt === undefined) {
+            flat.createdAt = state.createdAt;
+        }
         if (Array.isArray(state.playlist) && flat.playlist === undefined) {
             flat.playlist = state.playlist;
         }

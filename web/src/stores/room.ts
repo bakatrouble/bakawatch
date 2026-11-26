@@ -223,9 +223,20 @@ export const useRoomStore = defineStore('room', () => {
     // room logs the accepted join plus counts; every snapshot logs counts.
     function onSnapshot(message: WireMessage): string | null {
         const frame = unwrapPayload(message);
-        // The snapshot is the full state at join: it resets the clock, so a
-        // room that was recreated under the same id starts from its own numbers.
-        controlClock = advanceControlClock(controlClock, frame, true);
+        const id = frame.roomId;
+        const snapshotRoomId = typeof id === 'string' && id !== '' ? id : null;
+        // A snapshot older than the state already applied (a late frame from
+        // another node) must not roll the playlist back. A recreated room
+        // under the same slug has a later createdAt and is applied.
+        if (isStaleControl(controlClock, frame)) {
+            playerLog('control', 'snapshot-stale-dropped', {
+                createdAt: frame.createdAt,
+                structuralRevision: frame.structuralRevision,
+                applied: controlClock,
+            });
+            return snapshotRoomId;
+        }
+        controlClock = advanceControlClock(controlClock, frame);
         const items = parseSnapshotItems(frame);
         snapshotItems.value = items;
         actionLogEntries.value = parseActionLog(frame);
@@ -257,8 +268,7 @@ export const useRoomStore = defineStore('room', () => {
             joinLoggedFor = activeRoomId.value;
             logRoomJoin('accepted', undefined, activeRoomId.value ?? undefined);
         }
-        const id = frame.roomId;
-        return typeof id === 'string' && id !== '' ? id : null;
+        return snapshotRoomId;
     }
 
     function onControl(message: WireMessage, player: RoomPlayerApi | null): void {
@@ -268,13 +278,14 @@ export const useRoomStore = defineStore('room', () => {
         }
         if (isStaleControl(controlClock, message)) {
             playerLog('control', 'stale-dropped', {
+                createdAt: message.createdAt,
                 generation: message.generation,
                 structuralRevision: message.structuralRevision,
                 applied: controlClock,
             });
             return;
         }
-        controlClock = advanceControlClock(controlClock, message, false);
+        controlClock = advanceControlClock(controlClock, message);
         playerLog('control', 'received', { room: parsed });
         playback.value = parsed;
         // The skip state rides every playback frame; absent means none now.

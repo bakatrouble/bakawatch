@@ -101,17 +101,41 @@ shapes (`RoomControlPayload`, `#[serde(untagged)]`):
 Structure shape (join and ticker):
 
 ```
-{ roomId, state: { playlist, position: { playback }, structuralRevision } }
+{ roomId, state: { playlist, position: { playback }, structuralRevision, createdAt } }
 ```
 
 Playback shape (playback mutations, seek preview, pointer):
 
 ```
-{ generation, position: { playback }, updatedAt, serverWallNowMs }
+{ generation, position: { playback }, updatedAt, serverWallNowMs, createdAt }
 ```
 
 The two are told apart by their keys; the structure shape carries `state`, the
 playback shape carries `generation` and `serverWallNowMs`.
+
+### Ordering and room instance
+
+Every frame of a room carries the ordering counters and the room instance:
+
+- `structuralRevision` (structure shape) is the record's durable mutation
+  counter. It starts at 1 when the record is created and every writer bumps it
+  under the CAS: playlist edits, local and thumbnail writes, resolver
+  write-backs, playback commands. A rename keeps the record, so it keeps the
+  counter. Nodes do not share an ordering, so a frame can arrive after a newer
+  one from another node.
+- `generation` (playback shape) moves with every playback mutation.
+- `createdAt` (both shapes) is the record's creation time. A room deleted and
+  recreated under the same slug starts again at revision 1 with a later
+  `createdAt`.
+
+The web client keeps the highest `structuralRevision` and `generation` it
+applied for the instance named by `createdAt`, and drops any older frame or
+snapshot (`web/src/stores/control-clock.ts`). A frame with a later `createdAt`
+is a recreated room: it replaces the clock instead of being compared against
+the old instance. A frame with an earlier `createdAt` belongs to a deleted
+instance and is dropped. Frames from a single node are still ordered by the
+ticker's per-process guard (`announced_revision`), which is an optimisation;
+the client guard is the one that holds across nodes.
 
 ### Emitters
 
