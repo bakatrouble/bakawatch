@@ -48,4 +48,4 @@ The full verified inventory is in [unused-code.md](unused-code.md): 4 items unus
 - The `RoomLimits` comment says `Clone` shares the buckets, but `RoomLimits` does not implement `Clone`.
 - `PlaylistImportDialog` says it sends `playlist:import`, but it calls REST import. `playlistDrag.ts` says it sends `playlist:reorder`, but it calls the REST move endpoint.
 - The `useRoomFeed.ts` comment says `session:clock` arrives about once per second. The server sends it once per ping, every 20 seconds.
-- The `media` crate's `proxy/mod.rs` links to `[store]` and `[token]` modules that do not exist. The `repos/mod.rs` comment says "traits". `sql/migration.rs` says one migration, but there are two.
+- The `media` crate's `proxy/mod.rs` links to `[store]` and `[token]` modules that do not exist. The `repos/mod.rs` comment says "traits". The migration module comment once said one migration; the module is now one file per migration under `sql/migration/`.

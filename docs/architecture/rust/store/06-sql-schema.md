@@ -2,7 +2,8 @@
 
 Files: `crates/store/src/sql/mod.rs`,
 `crates/store/src/sql/entities/{mod,account,identity,room,audit}.rs`,
-`crates/store/src/sql/migration.rs`, `crates/store/src/sql/audit_log.rs`.
+`crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name}.rs`,
+`crates/store/src/sql/audit_log.rs`.
 
 `SqlStore` holds the durable operations as crate-private inherent methods. The
 public surface is the repo structs in `repos/` (see
@@ -62,9 +63,9 @@ The database must already exist. A pool with `max_connections(8)` connects and
 
 ## Schema
 
-Two migrations exist (`migration.rs`'s module comment still says "one
-migration exists today"; the list below is what `Migrator::migrations()`
-returns). `Migrator::migrations()` returns, in order:
+Two migrations exist, one file each under `sql/migration/` (`mod.rs` holds the
+`Migrator` and the shared accounts columns; the list below is what
+`Migrator::migrations()` returns). `Migrator::migrations()` returns, in order:
 
 1. `m20261119_000001_init` — creates `accounts`, `identities`, `rooms`,
    `audits` and their indexes.

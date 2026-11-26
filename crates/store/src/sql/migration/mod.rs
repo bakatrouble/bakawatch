@@ -1,0 +1,47 @@
+//! Versioned SQL migrations, run at startup (SQLite, Postgres).
+//!
+//! [`Migrator::up`] applies every pending migration in order; SeaORM tracks
+//! them in the `seaql_migrations` table, so restarts are no-ops. One file per
+//! migration, named `m<date>_<seq>_<name>.rs` after its
+//! `MigrationName`, in the order listed in [`Migrator::migrations`]. A
+//! migration that needs more than one file is a folder of the same name with
+//! its own `mod.rs`. Migrations are never edited once released; a schema
+//! change adds a new file.
+//!
+//! The migrations use only builder types that map cleanly to both SQLite and
+//! Postgres (string/text, boolean, big integers, doubles, an autoincrement
+//! big-integer audit key), so the one set applies unchanged on both backends;
+//! no dialect-specific statements. The shared iden enum for the accounts table
+//! lives here; each migration declares the tables it creates or changes.
+
+mod m20261119_000001_init;
+mod m20261120_000001_account_display_name;
+
+use sea_orm_migration::prelude::*;
+
+pub struct Migrator;
+
+#[async_trait::async_trait]
+impl MigratorTrait for Migrator {
+    fn migrations() -> Vec<Box<dyn MigrationTrait>> {
+        vec![
+            Box::new(m20261119_000001_init::Migration),
+            Box::new(m20261120_000001_account_display_name::Migration),
+        ]
+    }
+}
+
+/// Accounts table columns, shared by the init migration and the display-name
+/// migration.
+#[derive(DeriveIden)]
+enum Accounts {
+    Table,
+    Uid,
+    Username,
+    UsernameLower,
+    DisplayName,
+    PasswordHash,
+    SiteRole,
+    Disabled,
+    CreatedAt,
+}
