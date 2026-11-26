@@ -72,9 +72,6 @@ async fn account_list_comes_from_the_store() {
     store
         .identities
         .claim_oidc_account(NewOidcAccount {
-            name_key: "user:name:moe",
-            user_key: &format!("user:{uid}"),
-            identities_key: &format!("user:{uid}:identities"),
             provider: "oidc",
             subject: "sub-1",
             uid: &uid,

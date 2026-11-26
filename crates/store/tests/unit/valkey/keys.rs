@@ -14,8 +14,6 @@ fn room_and_user_keys_match_plan_section_4() {
 
 #[test]
 fn user_identity_and_session_keys_match_plan_section_4() {
-    assert_eq!(user_name("Alice"), "user:name:alice");
-    assert_eq!(user_name("ALICE"), "user:name:alice");
     assert_eq!(user_identities("u1"), "user:u1:identities");
     assert_eq!(user_oidc_index("u1"), "user:u1:oidc");
     assert_eq!(user_sessions("u1"), "user:u1:sessions");
@@ -82,7 +80,6 @@ fn builders_do_not_collide_across_families() {
         user("x"),
         user_index().to_owned(),
         user_rooms("x"),
-        user_name("x"),
         user_identities("x"),
         audit_admin().to_owned(),
         viewer_capability("x", "y"),

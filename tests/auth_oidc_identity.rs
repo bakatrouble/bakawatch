@@ -28,9 +28,6 @@ async fn lookup_miss_then_claim_then_hit() {
     let outcome = store
         .identities
         .claim_oidc_account(NewOidcAccount {
-            name_key: "user:name:alice",
-            user_key: "user:u1",
-            identities_key: "user:u1:identities",
             provider: "oidc",
             subject: "sub-1",
             uid: "u1",
@@ -60,21 +57,12 @@ async fn lookup_miss_then_claim_then_hit() {
 
 #[tokio::test]
 async fn name_taken_identity_taken_and_uid_collision() {
-    fn mk<'a>(
-        name_key: &'a str,
-        user_key: &'a str,
-        identities_key: &'a str,
-        subject: &'a str,
-        uid: &'a str,
-    ) -> NewOidcAccount<'a> {
+    fn mk<'a>(username: &'a str, subject: &'a str, uid: &'a str) -> NewOidcAccount<'a> {
         NewOidcAccount {
-            name_key,
-            user_key,
-            identities_key,
             provider: "oidc",
             subject,
             uid,
-            username: "Bob",
+            username,
             created_at: "0",
         }
     }
@@ -82,13 +70,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
     assert_eq!(
         store
             .identities
-            .claim_oidc_account(mk(
-                "user:name:bob",
-                "user:u1",
-                "user:u1:identities",
-                "s1",
-                "u1"
-            ))
+            .claim_oidc_account(mk("Bob", "s1", "u1"))
             .await
             .unwrap(),
         ClaimOidcOutcome::Created
@@ -97,13 +79,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
     assert_eq!(
         store
             .identities
-            .claim_oidc_account(mk(
-                "user:name:bob",
-                "user:u2",
-                "user:u2:identities",
-                "s2",
-                "u2"
-            ))
+            .claim_oidc_account(mk("Bob", "s2", "u2"))
             .await
             .unwrap(),
         ClaimOidcOutcome::NameTaken
@@ -112,13 +88,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
     assert_eq!(
         store
             .identities
-            .claim_oidc_account(mk(
-                "user:name:bob2",
-                "user:u3",
-                "user:u3:identities",
-                "s1",
-                "u3"
-            ))
+            .claim_oidc_account(mk("Bob2", "s1", "u3"))
             .await
             .unwrap(),
         ClaimOidcOutcome::IdentityTaken
@@ -127,13 +97,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
     assert_eq!(
         store
             .identities
-            .claim_oidc_account(mk(
-                "user:name:bob3",
-                "user:u1",
-                "user:u1:identities",
-                "s3",
-                "u1"
-            ))
+            .claim_oidc_account(mk("Bob3", "s3", "u1"))
             .await
             .unwrap(),
         ClaimOidcOutcome::UidCollision

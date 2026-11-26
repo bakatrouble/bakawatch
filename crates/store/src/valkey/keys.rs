@@ -58,10 +58,10 @@ pub fn user(uid: &str) -> String {
     format!("user:{uid}")
 }
 
-/// `user:index` — SET of every account uid, maintained by the account-claim
-/// Lua scripts (`accounts.rs`, `oidc_identity.rs`). The admin user listing
-/// reads this instead of `SCAN user:name:*`. Accounts created before this
-/// set existed have no member (backfill gap).
+/// `user:index` — SET of every account uid, maintained by the legacy
+/// pre-SQL account-claim Lua scripts. The admin user listing reads the SQL
+/// `accounts` table instead. Accounts created before this set existed have
+/// no member (backfill gap).
 #[must_use]
 pub fn user_index() -> &'static str {
     "user:index"
@@ -75,16 +75,6 @@ pub fn user_index() -> &'static str {
 #[must_use]
 pub fn user_rooms(uid: &str) -> String {
     format!("user:{uid}:rooms")
-}
-
-/// Prefix of the `user:name:{lowercase}` claim keys.
-pub const USER_NAME_PREFIX: &str = "user:name:";
-
-/// `user:name:{lowercase}` — username → uid; the name is lowercased here so
-/// lookups stay case-insensitive.
-#[must_use]
-pub fn user_name(name: &str) -> String {
-    format!("{USER_NAME_PREFIX}{}", name.to_lowercase())
 }
 
 /// `user:{uid}:identities` — SET of linked login methods, no TTL.

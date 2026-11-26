@@ -16,7 +16,7 @@ use super::entities::{account, identity};
 use super::{SqlStore, SqlStoreError, is_unique_violation};
 use crate::repos::accounts::{
     ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, find_account_by_name,
-    register_account,
+    register_account, username_lower,
 };
 use crate::repos::admin::IdentityLink;
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
@@ -30,15 +30,6 @@ fn row_to_account(row: account::Model) -> StoredAccount {
         site_role: row.site_role.into(),
         disabled: row.disabled,
         created_at: row.created_at.0,
-    }
-}
-
-/// Lowercase name from a `user:name:{lower}` claim key (the suffix is
-/// already lowercased by [`keys::user_name`](crate::valkey::keys::user_name)).
-fn lower_from_name_key(name_key: &str) -> String {
-    match name_key.strip_prefix("user:name:") {
-        Some(lower) => lower.to_owned(),
-        None => name_key.to_lowercase(),
     }
 }
 
@@ -62,7 +53,7 @@ impl SqlStore {
         &self,
         new: NewAccount<'_>,
     ) -> Result<ClaimOutcome, SqlStoreError> {
-        let lower = lower_from_name_key(new.name_key);
+        let lower = username_lower(new.username);
         if name_taken(&self.db, &lower).await? {
             return Ok(ClaimOutcome::NameTaken);
         }
@@ -89,8 +80,8 @@ impl SqlStore {
         }
     }
 
-    pub(crate) async fn lookup_uid(&self, name_key: &str) -> Result<Option<String>, SqlStoreError> {
-        let lower = lower_from_name_key(name_key);
+    pub(crate) async fn lookup_uid(&self, username: &str) -> Result<Option<String>, SqlStoreError> {
+        let lower = username_lower(username);
         Ok(account::Entity::find()
             .filter(account::Column::UsernameLower.eq(lower))
             .one(&self.db)
@@ -127,7 +118,7 @@ impl SqlStore {
         &self,
         new: NewOidcAccount<'_>,
     ) -> Result<ClaimOidcOutcome, SqlStoreError> {
-        let lower = lower_from_name_key(new.name_key);
+        let lower = username_lower(new.username);
         if name_taken(&self.db, &lower).await? {
             return Ok(ClaimOidcOutcome::NameTaken);
         }

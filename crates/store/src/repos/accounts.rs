@@ -1,11 +1,10 @@
-//! Account rows and their seams: the `user:{uid}` row, the atomic name
-//! claim, the row types, and the helpers the repo forwards to.
+//! Account rows and their seams: the row type, the username normalization,
+//! the registration flow, and the helpers the repo forwards to.
 //!
-//! The claim is one atomic script (`SET` the name key, `HSET` the row,
-//! `SADD` the identities set and the `user:index` member), so the first
-//! claim wins and a duplicate — including a case variation — is rejected.
-//! Key strings come from [`keys`], so scripts, SQL impls, and tests share
-//! one layout.
+//! The claim is one `INSERT` into `accounts`; the unique `username_lower`
+//! index makes the first claim win and rejects a duplicate — including a
+//! case variation. Callers pass the username as typed; [`username_lower`]
+//! is the one place it is lowercased for storage and lookup.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -15,7 +14,6 @@ use bakawatch_schema::account::AccountView;
 
 use crate::sql::{SqlStore, SqlStoreError};
 use crate::valkey;
-use crate::valkey::keys;
 
 /// Site role assigned to every account created here (the admin role is set
 /// by the CLI or an admin, never here).
@@ -57,15 +55,9 @@ impl StoredAccount {
     }
 }
 
-/// Inputs for one atomic account claim ([`SqlStore::claim_account`](crate::sql::SqlStore)).
+/// Inputs for one account claim ([`SqlStore::claim_account`](crate::sql::SqlStore)).
 #[derive(Debug, Clone, Copy)]
 pub struct NewAccount<'a> {
-    /// `user:name:{lowercase}` key (lowercased by the builder).
-    pub name_key: &'a str,
-    /// `user:{uid}` key.
-    pub user_key: &'a str,
-    /// `user:{uid}:identities` key.
-    pub identities_key: &'a str,
     /// Fresh random uid.
     pub uid: &'a str,
     /// Username as typed (case preserved for display).
@@ -81,32 +73,19 @@ pub struct NewAccount<'a> {
 pub enum ClaimOutcome {
     /// The name key, user row, and identities entry were all written.
     Created,
-    /// `user:name:{lowercase}` already exists; nothing was written.
+    /// The case-insensitive username is already claimed; nothing was written.
     NameTaken,
     /// The fresh uid collided with an existing `user:{uid}` row
     /// (2^-128 per try); the caller retries with a new uid.
     UidCollision,
 }
 
-/// The three keys for one account: name claim, user row, identities set.
-/// The name key is lowercased by [`keys::user_name`], so claims and lookups
-/// stay case-insensitive.
+/// The stored `username_lower`: the username lowercased by Rust, used for
+/// the case-insensitive claim and for lookups. Kept as its own column
+/// because SQLite's `LOWER()` only folds ASCII.
 #[must_use]
-pub fn account_keys(username: &str, uid: &str) -> (String, String, String) {
-    (
-        keys::user_name(username),
-        keys::user(uid),
-        keys::user_identities(uid),
-    )
-}
-
-/// Lowercase name from a `user:name:{lower}` claim key.
-#[must_use]
-pub fn lower_from_name_key(name_key: &str) -> String {
-    match name_key.strip_prefix(keys::USER_NAME_PREFIX) {
-        Some(lower) => lower.to_owned(),
-        None => name_key.to_lowercase(),
-    }
+pub fn username_lower(username: &str) -> String {
+    username.to_lowercase()
 }
 
 /// Fresh account id: 128 random bits, base64url without padding (22 chars).
@@ -130,7 +109,7 @@ pub fn utc_now_secs() -> String {
 pub enum RegisterOutcome {
     /// Account created; carries the new uid.
     Created {
-        /// The claimed uid (also stored under `user:name:{lowercase}`).
+        /// The claimed uid.
         uid: String,
     },
     /// The (case-insensitive) username is already taken.
@@ -148,12 +127,8 @@ pub async fn register_account(
     let created_at = utc_now_secs();
     loop {
         let uid = new_uid();
-        let (name_key, user_key, identities_key) = account_keys(username, &uid);
         match store
             .claim_account(NewAccount {
-                name_key: &name_key,
-                user_key: &user_key,
-                identities_key: &identities_key,
                 uid: &uid,
                 username,
                 password_hash,
@@ -168,13 +143,13 @@ pub async fn register_account(
     }
 }
 
-/// Find an account by username (case-insensitive): name key → uid → row.
-/// Returns `None` for an unclaimed name or a dangling name key.
+/// Find an account by username (case-insensitive): `username_lower` → uid →
+/// row. Returns `None` for an unclaimed name.
 pub async fn find_account_by_name(
     store: &SqlStore,
     username: &str,
 ) -> Result<Option<StoredAccount>, SqlStoreError> {
-    let Some(uid) = store.lookup_uid(&keys::user_name(username)).await? else {
+    let Some(uid) = store.lookup_uid(username).await? else {
         return Ok(None);
     };
     store.load_account(&uid).await

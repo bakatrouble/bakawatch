@@ -8,7 +8,7 @@
 
 use bakawatch_schema::account::AccountView;
 
-use super::accounts::{StoredAccount, account_keys, new_uid, utc_now_secs};
+use super::accounts::{StoredAccount, new_uid, utc_now_secs};
 use crate::sql::{SqlStore, SqlStoreError};
 
 /// Provider label used in `user:identity:{provider}:{sub}`.
@@ -25,12 +25,6 @@ pub const USERNAME_MAX_LEN: usize = 32;
 /// ([`SqlStore::claim_oidc_account`](crate::sql::SqlStore)).
 #[derive(Debug, Clone, Copy)]
 pub struct NewOidcAccount<'a> {
-    /// `user:name:{lowercase}` key (lowercased by the caller).
-    pub name_key: &'a str,
-    /// `user:{uid}` key.
-    pub user_key: &'a str,
-    /// `user:{uid}:identities` key.
-    pub identities_key: &'a str,
     /// OIDC provider label ([`OIDC_PROVIDER`]).
     pub provider: &'a str,
     /// OIDC subject (`sub` claim).
@@ -48,7 +42,7 @@ pub struct NewOidcAccount<'a> {
 pub enum ClaimOidcOutcome {
     /// Name, user row, identity link, and identities entry were all written.
     Created,
-    /// `user:name:{lowercase}` already exists; nothing was written.
+    /// The case-insensitive username is already claimed; nothing was written.
     NameTaken,
     /// The fresh uid collided with an existing `user:{uid}` row; the caller
     /// retries with a new uid.
@@ -175,12 +169,8 @@ pub async fn find_or_create_account(
             suffixed(&base, attempt + 1)
         };
         let uid = new_uid();
-        let (name_key, user_key, identities_key) = account_keys(&username, &uid);
         match store
             .claim_oidc_account(NewOidcAccount {
-                name_key: &name_key,
-                user_key: &user_key,
-                identities_key: &identities_key,
                 provider: OIDC_PROVIDER,
                 subject: sub,
                 uid: &uid,

@@ -35,8 +35,9 @@ pub struct AccountsRepo {
 `has_password = !password_hash.is_empty()`. `AccountView` is defined in
 `crates/schema/src/account.rs` and is not serde-serialisable.
 
-`NewAccount<'a>` (all borrowed): `name_key`, `user_key`, `identities_key`,
-`uid`, `username`, `password_hash`, `created_at`.
+`NewAccount<'a>` (all borrowed): `uid`, `username`, `password_hash`,
+`created_at`. Callers pass the username as typed; the store derives the
+lowercase claim itself.
 
 `ClaimOutcome`: `Created`, `NameTaken`, `UidCollision`.
 
@@ -44,14 +45,13 @@ pub struct AccountsRepo {
 
 | Function | Behaviour |
 | --- | --- |
-| `account_keys(username, uid) -> (String, String, String)` | `(user_name(username), user(uid), user_identities(uid))`; the name key is lowercased by the builder |
-| `lower_from_name_key(name_key) -> String` | Strips `USER_NAME_PREFIX`, else lowercases |
+| `username_lower(username) -> String` | `username.to_lowercase()`; the stored `username_lower` and the lookup key |
 | `new_uid() -> String` | 16 random bytes (`rand::rng().fill_bytes`), base64url without padding (22 chars) |
 | `utc_now_secs() -> String` | Unix seconds as a string; `map_or_default` so a clock error gives `""` |
 
 ### `register_account(store, username, password_hash) -> Result<RegisterOutcome, SqlStoreError>`
 
-Loops forever: generate a uid, build the three keys, call `claim_account`.
+Loops forever: generate a uid, call `claim_account` with the username.
 `Created` returns the uid, `NameTaken` returns, `UidCollision` retries with a
 fresh uid. Username validation is not done here (see
 `crates/auth/src/local/mod.rs::validate_username`, which uses
@@ -61,8 +61,7 @@ fresh uid. Username validation is not done here (see
 
 ### `find_account_by_name(store, username) -> Result<Option<StoredAccount>, SqlStoreError>`
 
-`lookup_uid(user_name(username))`, then `load_account`; an unclaimed name or a
-dangling name key gives `None`.
+`lookup_uid(username)`, then `load_account`; an unclaimed name gives `None`.
 
 ### Methods
 

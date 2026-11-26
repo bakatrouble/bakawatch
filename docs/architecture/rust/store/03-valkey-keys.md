@@ -24,7 +24,6 @@ original Valkey-backed design that SQL now replaces.
 | `user:{uid}` | Hash, account row | none | `user` | none in this crate (accounts are SQL rows) | none |
 | `user:index` | Set of every account uid | none | `user_index` | no caller in this workspace | no caller in this workspace |
 | `user:{uid}:rooms` | Set of owned room ids | none | `user_rooms` | `RELEASE_SLUG_SCRIPT` via `Store::release_room_slug` (called by `release_claim`), `INDEX_SREM_SCRIPT` via `remove_room_from_index`; nothing adds members | no caller; owner listings read SQL (`RoomsRepo::list_owned_rooms`) |
-| `user:name:{lowercase}` | String, username → uid | none | `user_name` (lowercases the name; prefix `USER_NAME_PREFIX`) | no caller in this workspace | no caller; case-insensitive claims use the SQL unique index |
 | `user:{uid}:identities` | Set of login methods | none | `user_identities` | no caller in this workspace | no caller; identities are SQL rows |
 | `user:{uid}:oidc` | Set of `user:identity:{provider}:{sub}` keys | none | `user_oidc_index` | no caller in this workspace | no caller |
 | `audit:admin` | List of JSON entries | none | `audit_admin` | no caller; `AuditRepo` writes the SQL `audits` table | no caller; `AuditRepo::list_audit` reads SQL |
@@ -71,8 +70,9 @@ the due members with `PENDING_PRUNE_DUE_SCRIPT` and removes each one with
 
 ### Legacy account and audit keys
 
-`user`, `user_name`, `user_identities`, `user_oidc_index`, `user_index` and
-`audit_admin` builders describe the pre-SQL Valkey layout. The current code
+`user`, `user_identities`, `user_oidc_index`, `user_index` and `audit_admin`
+builders describe the pre-SQL Valkey layout (the `user:name:*` builder is
+gone: usernames are claimed through the SQL `username_lower` unique index). The current code
 stores accounts in the SQL `accounts` table, OIDC links in `identities`, and
 audit entries in `audits`; see [06-sql-schema.md](06-sql-schema.md). Some doc
 comments in `repos/` still say "Append one JSON entry to `audit:admin`" while

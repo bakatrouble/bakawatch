@@ -27,7 +27,7 @@ pub fn now_secs() -> u64 {
 pub enum CreateResult {
     /// Name claim, user row, and identities entry written; carries the uid.
     Created {
-        /// The claimed uid (also stored under `user:name:{lowercase}`).
+        /// The claimed uid.
         uid: String,
     },
     /// The name was claimed concurrently; the caller re-reads and promotes.

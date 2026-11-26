@@ -100,7 +100,7 @@ Key builders live in `crates/store/src/valkey/keys.rs`; the table was rebuilt fr
 | `app:alive` | `app_alive` | `crates/store/src/valkey/keys.rs:229` | writer and reader | no `keys::app_alive` call site anywhere | remove builder |
 | `room:{id}:presence` | `room_presence` | `crates/store/src/valkey/keys.rs:21` | writer and reader | only the delete garbage list names it; presence is in the room JSON | remove builder and the delete-list entry |
 | `media:ytdlp:neg:{hash}` | `ytdlp_neg` | `crates/store/src/valkey/keys.rs:156` | production writer and reader | only `MediaCacheRepo::read_failure`/`write_failure`, reached only through test-only `fetch_with_neg_cache` | remove with the negative-cache feature or wire it into the live extractor |
-| `user:{uid}`, `user:name:*`, `user:{uid}:identities` | `user`, `user_name`, `user_identities` | `crates/store/src/valkey/keys.rs:39` | Valkey writer and reader | builders are called by account_keys, but the SQL claim path only extracts the lowercase name; no HSET/SET/SADD writes these keys | keep the builders only if the legacy layout is still supported; otherwise remove with account_keys |
+| `user:{uid}`, `user:{uid}:identities` | `user`, `user_identities` | `crates/store/src/valkey/keys.rs:39` | Valkey writer and reader | no production caller: accounts are SQL rows and the claim uses `username_lower`; only the keys unit test and one session test reference the builders | remove the builders, or keep them only if the legacy Valkey layout is still supported |
 
 ## SQL columns never read
 

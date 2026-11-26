@@ -14,7 +14,7 @@ They return `Result<_, SqlStoreError>`.
 | Item | Behaviour |
 | --- | --- |
 | `row_to_account(row: account::Model) -> StoredAccount` | Maps the row; `display_name` is filtered so an empty string becomes `None` |
-| `lower_from_name_key(name_key) -> String` | Strips the `"user:name:"` prefix, else lowercases the whole key. Used to derive `username_lower` from a builder-produced claim key |
+| `username_lower(username) -> String` (`repos/accounts.rs`) | The one normalization: `username.to_lowercase()`, stored as `username_lower` and used for every lookup |
 | `name_taken(db, lower) -> Result<bool>` | `SELECT ... WHERE username_lower = lower` |
 | `uid_taken(db, uid) -> Result<bool>` | `find_by_id` |
 
@@ -29,12 +29,15 @@ They return `Result<_, SqlStoreError>`.
 4. Success → `Created`.
 
 The re-read order is the same as the old Valkey Lua claim: name, then uid.
+`NewAccount` carries the username as typed; the claim derives
+`username_lower` with `repos::accounts::username_lower` (Rust lowercasing;
+SQLite's `LOWER()` only folds ASCII).
 
 ### Reads
 
 | Method | Query |
 | --- | --- |
-| `lookup_uid(name_key) -> Option<String>` | `WHERE username_lower = <lower>`; returns `uid` |
+| `lookup_uid(username) -> Option<String>` | `WHERE username_lower = username_lower(username)`; returns `uid` |
 | `load_account(uid) -> Option<StoredAccount>` | `find_by_id` |
 
 ### OIDC claim and reads

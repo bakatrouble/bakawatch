@@ -44,8 +44,8 @@ username and password length; hash off-thread; `accounts.create_account`
 (atomic, case-insensitive name claim); `login_session` writes the session
 cookie; answer `201 AuthUser {uid, username, siteRole}`.
 
-**Store writes.** `user:{uid}` hash, `user:name:{lowercase}` claim,
-`user:index`; session record.
+**Store writes.** The SQL `accounts` row (with its `username_lower` unique
+claim) and the session record.
 
 **Resulting UI.** Header switches to the account dropdown (`displayName` or
 `username`); `canCreateRooms`/`canChooseSlug` from the refreshed `/api/me`

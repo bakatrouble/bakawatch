@@ -1,11 +1,8 @@
-//! Account persistence: the `user:{uid}` HASH, `user:name:{lowercase}`
-//! claim, and `user:{uid}:identities` SET.
+//! Account persistence over the SQL `accounts` row and its
+//! `username_lower` unique index.
 //!
-//! The name claim is one atomic Lua step (`SET` name key + `HSET` the user
-//! row + `SADD` the identities set + `SADD` the `user:index` uid set), so
-//! the first claim wins and a duplicate — including a case variation — is
-//! rejected. [`Store`] is used through its existing helpers only
-//! ([`Store::eval`], [`Store::get`], [`Store::hget`]).
+//! The name claim is one `INSERT`; the unique index makes the first claim
+//! win and rejects a duplicate — including a case variation.
 
 /// Maximum account display-name length in characters.
 pub const MAX_ACCOUNT_DISPLAY_NAME_LEN: usize = 64;
