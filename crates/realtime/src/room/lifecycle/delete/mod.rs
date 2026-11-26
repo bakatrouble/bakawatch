@@ -186,6 +186,12 @@ pub async fn remove_room_data(
         keys::room_identity(room_id),
         keys::room_presence(room_id),
     ];
+    garbage.extend(
+        state
+            .playlist
+            .iter()
+            .map(|item| keys::room_resolved(room_id, &item.id)),
+    );
     for id in store
         .live
         .take_room_media(room_id)

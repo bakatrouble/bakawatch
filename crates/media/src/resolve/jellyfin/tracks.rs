@@ -22,7 +22,8 @@ use serde::Deserialize;
 use super::client::{keyed_url, video_master_url};
 use super::language::bcp47;
 use crate::config::JellyfinServer;
-use crate::model::{AudioTrack, ResolveFailure, TextTrack, TrackKind};
+use crate::model::ResolveFailure;
+use bakawatch_schema::room::{AudioTrack, TextTrack, TrackKind};
 
 /// Label cap, matching the other track lists (64 chars).
 const MAX_LABEL_CHARS: usize = 64;

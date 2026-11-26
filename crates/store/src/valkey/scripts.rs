@@ -190,7 +190,8 @@ return uid"#;
 
 /// Move a room's key families to its new slug: the live record, the identity
 /// hash, the pending-prunes member, and the per-room preview, media, and
-/// viewer index sets. No payload parsing: the durable row moved in SQL
+/// viewer index sets, and each item's resolved key (`KEYS[12..]` are
+/// `(old, new)` pairs). No payload parsing: the durable row moved in SQL
 /// already, this only relocates what Valkey holds.
 pub const RENAME_LIVE_KEYS_SCRIPT: &str = r"
 local from = ARGV[1]
@@ -219,6 +220,9 @@ end
 move_set(KEYS[6], KEYS[7])
 move_set(KEYS[8], KEYS[9])
 move_set(KEYS[10], KEYS[11])
-local viewers = redis.call('SMEMBERS', KEYS[10])
+-- Per-item resolved keys: KEYS[12..] are (old, new) pairs, one per item.
+for k = 12, #KEYS, 2 do
+  move_key(KEYS[k], KEYS[k + 1])
+end
 return 1
 ";

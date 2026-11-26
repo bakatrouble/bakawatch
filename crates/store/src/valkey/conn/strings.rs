@@ -15,6 +15,21 @@ impl Store {
             .await
     }
 
+    /// Read many string values in one round trip, aligned with `keys`
+    /// (`None` where a key is absent). An empty input makes no call.
+    pub async fn mget(&self, keys: &[String]) -> Result<Vec<Option<String>>, StoreError> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let prefixed: Vec<String> = keys.iter().map(|key| self.pk(key)).collect();
+        self.run(
+            "mget",
+            keys.first().map(String::as_str),
+            self.conn().mget::<_, Vec<Option<String>>>(prefixed),
+        )
+        .await
+    }
+
     /// Write a string value with no expiry, for keys kept
     /// without a TTL (rooms, accounts, audit log, index sets).
     pub async fn set(&self, key: &str, value: &str) -> Result<(), StoreError> {

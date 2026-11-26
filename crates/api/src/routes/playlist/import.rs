@@ -71,7 +71,7 @@ pub async fn import_handler(
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
-    let done = match import_preview(
+    let done = match Box::pin(import_preview(
         &state.store,
         mutation,
         &room_id,
@@ -79,7 +79,7 @@ pub async fn import_handler(
         now_ms(),
         &preview_id,
         &entry_ids,
-    )
+    ))
     .await
     {
         Ok(done) => done,

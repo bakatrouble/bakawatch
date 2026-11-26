@@ -4,8 +4,8 @@
 
 use super::*;
 use bakawatch_egress::guard::AllowList;
-use bakawatch_media::model::{AudioTrack, TrackKind};
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::{AudioTrack, TextTrack, TrackKind};
 use serde_json::Value;
 
 /// Signed-URL-shaped YouTube timedtext caption source.
@@ -25,10 +25,8 @@ fn caption_track(id: &str, src: &str, lang: &str) -> TextTrack {
 }
 
 fn wire_srcs(state: &RoomState) -> Vec<String> {
-    state.playlist[0]
-        .extra
-        .get("textTracks")
-        .expect("textTracks on the item")
+    serde_json::to_value(&state.playlist[0].text_tracks)
+        .expect("textTracks serialize")
         .as_array()
         .expect("textTracks is an array")
         .iter()
@@ -195,12 +193,8 @@ async fn finalized_item_carries_audio_tracks_on_the_wire() {
     )
     .await
     .expect("applies");
-    let tracks = state.playlist[0]
-        .extra
-        .get("audioTracks")
-        .expect("audioTracks on the item")
-        .as_array()
-        .expect("audioTracks is an array");
+    let tracks = serde_json::to_value(&state.playlist[0].audio_tracks).expect("audioTracks");
+    let tracks = tracks.as_array().expect("audioTracks is an array");
     assert_eq!(tracks.len(), 2);
     assert_eq!(tracks[0]["id"], "a-en");
     assert_eq!(tracks[0]["label"], "American English");

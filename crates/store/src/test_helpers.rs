@@ -79,6 +79,18 @@ async fn create_postgres_database(base_url: &str, db: &str) -> Result<(), sea_or
     Ok(())
 }
 
+/// Create the scratch Postgres database `db` on the server at `base_url` and
+/// return its URL. The caller migrates it (see [`crate::sql::migrate_steps`])
+/// and drops it with [`drop_postgres_scratch`].
+///
+/// # Errors
+///
+/// The database cannot be created (missing rights, or it already exists).
+pub async fn postgres_scratch_url(base_url: &str, db: &str) -> Result<String, sea_orm::DbErr> {
+    create_postgres_database(base_url, db).await?;
+    Ok(with_postgres_db_name(base_url, db))
+}
+
 /// Best-effort cleanup: the store's pool is dropped before this runs, and
 /// `WITH (FORCE)` drops any stragglers. A failure only warns — the next
 /// run uses a fresh unique name either way.

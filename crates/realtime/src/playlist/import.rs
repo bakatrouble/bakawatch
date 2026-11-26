@@ -232,11 +232,8 @@ pub fn import_entries(
         match add_resolving(state, &entry.url, Some(&entry.title), ctx, dns, allow) {
             Ok(item_id) => {
                 if let Some(item) = state.playlist.iter_mut().find(|item| item.id == item_id) {
-                    item.extra.insert(
-                        "importedFromPlaylistId".to_owned(),
-                        json!(record.preview_id),
-                    );
-                    item.extra.insert("isLive".to_owned(), json!(entry.is_live));
+                    item.imported_from_playlist_id = Some(record.preview_id.clone());
+                    item.is_live = Some(entry.is_live);
                 }
                 // The push above is the one log entry for this item; stamp
                 // the preview id onto its detail (still a single entry).

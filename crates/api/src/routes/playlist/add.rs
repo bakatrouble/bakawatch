@@ -76,7 +76,7 @@ pub async fn add_url_handler(
         user_secret: req.identity.user_secret.as_deref(),
     };
     let allow = allowlist(&engine);
-    let result = mutate(
+    let result = Box::pin(mutate(
         &state.store,
         mutation,
         &room_id,
@@ -91,7 +91,7 @@ pub async fn add_url_handler(
             };
             Ok((item_id, Some(follow)))
         },
-    )
+    ))
     .await;
     match result {
         Ok(done) => match done
@@ -155,7 +155,7 @@ pub async fn add_local_handler(
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
-    let result = mutate(
+    let result = Box::pin(mutate(
         &state.store,
         mutation,
         &room_id,
@@ -166,7 +166,7 @@ pub async fn add_local_handler(
             let item_id = add_local(room, &parsed, actor, ctx)?;
             Ok((item_id, None))
         },
-    )
+    ))
     .await;
     match result {
         Ok(done) => match done

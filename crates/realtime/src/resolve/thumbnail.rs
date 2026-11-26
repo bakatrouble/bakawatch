@@ -10,8 +10,6 @@
 //! finished generation fans out with the next snapshot exactly like other
 //! playlist mutations. Any failure is a no-op: no thumbnail, no item error.
 
-use serde_json::{Value, json};
-
 use crate::config::WsConfig;
 use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
@@ -21,11 +19,6 @@ use bakawatch_media::thumbnail::keys::{thumbnail_key, thumbnail_url};
 use bakawatch_media::thumbnail::{ThumbnailCache, generate_thumbnail};
 use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_store::Store;
-
-/// Extra key carrying the served thumbnail on a playlist item. The snapshot
-/// serializes `extra` flattened, so this surfaces as `thumbnailUrl` with no
-/// struct change (records stored without it simply lack it).
-pub const THUMBNAIL_URL_EXTRA: &str = "thumbnailUrl";
 
 /// One pending generation: the room/item to stamp, the cache key derived
 /// from the source URL, the playable URL ffmpeg reads, and the known
@@ -49,7 +42,7 @@ pub struct ThumbnailJob {
 /// Served thumbnail for an item, if one was stamped.
 #[must_use]
 pub fn item_thumbnail_url(item: &PlaylistItem) -> Option<&str> {
-    item.extra.get(THUMBNAIL_URL_EXTRA).and_then(Value::as_str)
+    item.thumbnail_url.as_deref()
 }
 
 /// True for direct upstream URLs ffmpeg may read. Same-origin proxy paths
@@ -83,7 +76,7 @@ pub fn thumbnail_job_for(state: &RoomState, room_id: &str, item_id: &str) -> Opt
         source_url: item.source_url.clone(),
         key: thumbnail_key(&item.source_url),
         fetch_url: item.playable_url.clone(),
-        duration_secs: item.duration_ms().map(|ms| ms as f64 / 1000.0),
+        duration_secs: item.known_duration_ms().map(|ms| ms as f64 / 1000.0),
     })
 }
 
@@ -106,8 +99,7 @@ pub fn apply_thumbnail_result(
     if item.ingest_status != "ready" || item_thumbnail_url(item).is_some() {
         return false;
     }
-    item.extra
-        .insert(THUMBNAIL_URL_EXTRA.to_owned(), json!(thumbnail_url(key)));
+    item.thumbnail_url = Some(thumbnail_url(key));
     state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = now;
     true

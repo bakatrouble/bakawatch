@@ -17,6 +17,8 @@ pub struct RoomSummary {
     pub participant_count: usize,
     /// Owner stamp time (ms).
     pub created_at: i64,
+    /// Unix millis of the last durable write.
+    pub updated_at: i64,
 }
 
 /// One page of the admin room listing.
@@ -44,7 +46,8 @@ pub async fn list_rooms(store: &Store, limit: u64, offset: u64) -> Option<RoomPa
             owner_id: saved.owner_id.clone(),
             owner_kind: saved.owner_kind,
             participant_count: saved.participants.len(),
-            created_at: saved.owner_updated_at,
+            created_at: saved.created_at,
+            updated_at: saved.updated_at,
         })
         .collect();
     Some(RoomPage { rooms, total })

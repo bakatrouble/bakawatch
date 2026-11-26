@@ -25,7 +25,8 @@
 use super::track_order::order_tracks;
 use yt_dlp::model::caption::{Extension, Subtitle};
 
-pub use crate::model::{TextTrack, TrackKind, is_youtube_timedtext_url};
+pub use crate::model::is_youtube_timedtext_url;
+use bakawatch_schema::room::{TextTrack, TrackKind};
 
 /// Label length cap: 64 chars.
 const MAX_LABEL_CHARS: usize = 64;

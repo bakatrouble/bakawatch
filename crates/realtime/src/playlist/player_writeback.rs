@@ -5,7 +5,7 @@ use serde_json::json;
 
 use bakawatch_schema::room::RoomState;
 
-use super::cmd::{PlaylistCmdError, PlaylistCtx, find, touch};
+use super::cmd::{PlaylistCmdError, PlaylistCtx, find, touch, touch_resolver};
 
 // Player write-back: record a playback error message for an item.
 //
@@ -24,8 +24,8 @@ pub fn item_error(
 ) -> Result<(), PlaylistCmdError> {
     let item = find(state, item_id)?;
     "error".clone_into(&mut item.ingest_status);
-    item.extra.insert("ingestError".to_owned(), json!(message));
-    touch(
+    item.ingest_error = Some(message.to_owned());
+    touch_resolver(
         state,
         ctx,
         "playlist.item_error",
@@ -52,9 +52,7 @@ pub fn item_duration(
     if !secs.is_finite() || secs < 0.0 {
         return Err(PlaylistCmdError::BadPayload);
     }
-    find(state, item_id)?
-        .extra
-        .insert("durationSeconds".to_owned(), json!(secs));
+    find(state, item_id)?.duration_seconds = Some(secs);
     touch(
         state,
         ctx,

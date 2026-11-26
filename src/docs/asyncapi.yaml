@@ -699,6 +699,37 @@ components:
       - skip
       - ended
       description: "Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode."
+    AudioTrack:
+      type: object
+      properties:
+        id:
+          type: string
+          description: yt-dlp `format_id` of the chosen rendition for this language.
+        label:
+          type: string
+          description: Display label (note prefix or language, ≤64 chars).
+        language:
+          type:
+          - string
+          - "null"
+          description: BCP-47 language tag, when reported.
+        isDefault:
+          type: boolean
+          description: True for the default (original-language, else first) track.
+        autoDubbed:
+          type: boolean
+          description: True when the note marks an auto-dubbed rendition.
+        src:
+          type:
+          - string
+          - "null"
+          description: "Playable source of this track on its own (Jellyfin: the transcoded master with `AudioStreamIndex`). Unminted until the mint step replaces it; absent for yt-dlp renditions, which play through the paired master."
+      required:
+      - id
+      - label
+      - isDefault
+      - autoDubbed
+      description: One playlist audio track. `serde` is camelCase for later wire use.
     CursorPointMessage:
       type: object
       properties:
@@ -942,6 +973,40 @@ components:
         Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).
 
         Rebuilt from the validated C2S fields with the sender as `fromUserId`; unknown C2S fields are stripped. Delivered to the target user's sockets only — never fanned out to the room.
+    MediaStream:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Stream id (`auto` for adaptive, yt-dlp `format_id` otherwise).
+        src:
+          type: string
+          description: Source URL (unminted when relay is planned; the mint step replaces it).
+        height:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+          description: Frame height in px; `None` for adaptive manifests.
+        label:
+          type: string
+          description: Display label (`Auto`, `720p`, …).
+        codecs:
+          type:
+          - string
+          - "null"
+          description: Combined `vcodec,acodec` string, when known.
+        adaptive:
+          type: boolean
+          description: True for HLS/DASH manifests (ABR lives in the player menu).
+      required:
+      - id
+      - src
+      - label
+      - adaptive
+      description: One selectable stream. `serde` is camelCase for later wire use.
     Participant:
       type: object
       properties:
@@ -1225,14 +1290,101 @@ components:
           type: string
         sourceKind:
           type: string
-        playbackMode:
-          type: string
         sourceUrl:
           type: string
+        playbackMode:
+          type: string
+          description: "Resolver: `direct`, `relay`, or empty until resolved."
         playableUrl:
           type: string
+          description: "Resolver: the default playable URL (minted when relayed)."
         ingestStatus:
           type: string
+          description: "Resolver: `resolving`, `ready`, or `error`."
+        ingestError:
+          type:
+          - string
+          - "null"
+          description: Resolver or player error message, when the item failed.
+        durationSeconds:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Known length in seconds (durable).
+        durationMs:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Known length in milliseconds (durable; read as an alias of `durationSeconds`).
+        thumbnailUrl:
+          type:
+          - string
+          - "null"
+          description: "Thumbnail URL (durable): a minted upstream image or a generated thumbnail."
+        author:
+          type:
+          - string
+          - "null"
+          description: Channel or uploader name (durable).
+        importedFromPlaylistId:
+          type:
+          - string
+          - "null"
+          description: Playlist id this item was imported from (durable).
+        localMediaId:
+          type:
+          - string
+          - "null"
+          description: Provider's local media id for `local_file` items (durable).
+        localMimeType:
+          type:
+          - string
+          - "null"
+          description: Provider-declared MIME type of a local file (durable).
+        localSizeBytes:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+          description: Provider-declared size of a local file in bytes (durable).
+        localOriginUserId:
+          type:
+          - string
+          - "null"
+          description: User id of the member who added a local file (durable).
+        isLive:
+          type:
+          - boolean
+          - "null"
+          description: "Resolver: whether the item is a live broadcast."
+        mediaStreams:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaStream"
+          description: "Resolver: selectable streams. Omitted when empty."
+        textTracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TextTrack"
+          description: "Resolver: caption tracks. Omitted when empty."
+        audioTracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AudioTrack"
+          description: "Resolver: audio renditions. Omitted when empty."
+        unavailableTextTracks:
+          type: array
+          items:
+            type: string
+          description: "Resolver: subtitle labels the resolver cannot serve as text."
+        defaultStreamId:
+          type:
+          - string
+          - "null"
+          description: "Resolver: id of the default stream, when any stream exists."
         chapters:
           type: array
           items:
@@ -1247,8 +1399,9 @@ components:
             empty.
       required:
       - id
-      additionalProperties: {}
-      description: One playlist entry. Anything beyond the core fields rides along in `extra`.
+      description: >-
+        One playlist entry, merged from its durable and resolver halves. Absent
+        optional fields are omitted from the wire, as before the split.
     PlaylistItemDurationMessage:
       type: object
       properties:
@@ -2265,6 +2418,52 @@ components:
       - userIds
       - atMs
       description: Notice that a wait ended with viewers still stalled past the cap.
+    TextTrack:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Track id (`{language}-{position}`, 1-based).
+        src:
+          type: string
+          description: "Source URL: raw upstream URL until the mint step proxies it."
+        label:
+          type: string
+          description: Display label (track name or language, ≤64 chars).
+        language:
+          type:
+          - string
+          - "null"
+          description: BCP-47 language tag, when known.
+        kind:
+          $ref: "#/components/schemas/TrackKind"
+          description: Manual subtitle vs automatic caption.
+        type:
+          type: string
+          description: Container format (`vtt`, `srt`, …). Wire name `type`.
+        isDefault:
+          type: boolean
+          description: True for the original-language track (else the first track).
+        needsMint:
+          type: boolean
+          writeOnly: true
+          description: >-
+            True while `src` is unminted. Skipped on the wire (server-internal mint flag,
+            never sent to clients).
+      required:
+      - id
+      - src
+      - label
+      - kind
+      - type
+      - isDefault
+      description: One playlist text track. `serde` is camelCase for later wire use.
+    TrackKind:
+      type: string
+      enum:
+      - captions
+      - subtitles
+      description: "Track kind: manual upload vs machine-generated caption."
     ViewerMediaPreference:
       type: object
       properties:

@@ -1,4 +1,3 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
@@ -28,7 +27,7 @@ async fn seeded_store() -> bakawatch_store::Store {
         source_url: "https://cdn.example/x.mp4".to_owned(),
         playable_url: String::new(),
         ingest_status: "resolving".to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     });
     store.live.put_state(&state).await.expect("seed");
     store

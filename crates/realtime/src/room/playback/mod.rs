@@ -50,7 +50,7 @@ fn next_server_now_ms(previous: i64, now_ms: i64) -> i64 {
 /// or `durationMs` in the item extras. Non-positive/non-finite is unknown.
 /// `pub(crate)` so the advance op reuses the same duration source.
 pub(crate) fn item_duration_ms(item: &PlaylistItem) -> Option<i64> {
-    item.duration_ms()
+    item.known_duration_ms()
 }
 
 /// Every success bumps `generation` + `structural_revision`

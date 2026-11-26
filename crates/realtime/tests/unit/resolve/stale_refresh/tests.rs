@@ -9,10 +9,11 @@ use std::time::Duration;
 use tokio::time::timeout;
 
 use bakawatch_egress::guard::DnsLookupError;
-use bakawatch_media::model::{SourceKind, TextTrack, TrackKind};
+use bakawatch_media::model::SourceKind;
 use bakawatch_realtime::resolve::stale_refresh::*;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
+use bakawatch_schema::room::{TextTrack, TrackKind};
 use bakawatch_schema::shared::PlaybackMode;
 
 use bakawatch_realtime::hub::fanout::Fanout;
@@ -23,7 +24,6 @@ use bakawatch_media::model::ResolveFailure;
 use bakawatch_media::model::ResolvedMedia;
 use bakawatch_store::Store;
 use bakawatch_store::tokens::{ProxyPayload, StaleRefreshHook};
-use std::collections::HashMap;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, Default)]
@@ -130,7 +130,7 @@ async fn seeded_rooms(store: &Store) {
         source_url: "https://example.com/watch?v=1".to_owned(),
         playable_url: "/api/media/proxy/old-token".to_owned(),
         ingest_status: "ready".to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     });
     store.live.put_state(&state).await.expect("seed room");
 }
@@ -230,7 +230,7 @@ async fn refresh_replaces_the_items_tracks_not_only_its_playable_url() {
         .iter()
         .find(|item| item.id == "i1")
         .expect("item kept");
-    assert_eq!(item.extra["textTracks"][0]["id"], "fresh-1");
+    assert_eq!(item.text_tracks[0].id, "fresh-1");
 }
 
 #[tokio::test]

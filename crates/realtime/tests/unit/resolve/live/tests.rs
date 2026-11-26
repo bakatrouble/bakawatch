@@ -5,10 +5,11 @@ use std::net::IpAddr;
 use std::str::FromStr as _;
 
 use bakawatch_egress::guard::{AllowList, DnsLookup, DnsLookupError};
-use bakawatch_media::model::{ResolvedMedia, SourceKind, TextTrack};
+use bakawatch_media::model::{ResolvedMedia, SourceKind};
 use bakawatch_realtime::playlist::cmd::{
     PlaylistCtx, add_resolving, apply_resolve_error, apply_resolved,
 };
+use bakawatch_schema::room::TextTrack;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::PlaybackMode;
@@ -114,10 +115,7 @@ fn failed_resolve_sets_error_and_keeps_row() {
         .expect("row kept");
     assert_eq!(item.ingest_status, "error");
     assert_eq!(item.name, url, "URL name kept so the row is identifiable");
-    assert_eq!(
-        item.extra.get("ingestError"),
-        Some(&json!("metadata failed"))
-    );
+    assert_eq!(item.ingest_error.as_deref(), Some("metadata failed"));
 }
 
 /// Typed decode coverage for all eleven playlist commands: each valid

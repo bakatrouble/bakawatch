@@ -24,6 +24,9 @@ pub struct AdminRoomRow {
     pub participant_count: usize,
     #[serde(rename = "createdAt")]
     pub created_at: i64,
+    /// Unix millis of the room's last durable write.
+    #[serde(rename = "updatedAt")]
+    pub updated_at: i64,
 }
 
 /// `GET /api/admin/rooms` response body.
@@ -59,9 +62,22 @@ pub struct AdminUserRow {
     /// Login methods (`local`, `oidc`).
     #[serde(rename = "loginMethods")]
     pub login_methods: Vec<String>,
+    /// Linked OIDC identities, one per link, with the time each was linked.
+    pub identities: Vec<AdminIdentityLink>,
     /// Unix seconds at creation, as stored.
     #[serde(rename = "createdAt")]
     pub created_at: String,
+}
+
+/// One linked OIDC identity of an account.
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AdminIdentityLink {
+    /// Identity provider id (the `provider` of the link).
+    pub provider: String,
+    /// Unix seconds when the identity was linked, as stored.
+    pub linked_at: String,
 }
 
 /// `GET /api/admin/users` pagination (`limit` default 50, max 200).

@@ -1,12 +1,15 @@
 //! SeaORM entities for the SQL metadata backend (SQLite, Postgres).
 //!
-//! Four small tables; only portable column types (no JSON column types —
-//! room records ride as TEXT on both backends). Booleans are native
-//! `BOOLEAN` (integer-affinity on SQLite, real boolean on Postgres);
-//! timestamps reuse the Valkey encodings (`created_at` seconds-as-TEXT
-//! for accounts, millis-as-INT for rooms).
+//! Only portable column types: text, boolean, big integers, and doubles for
+//! the item durations (no JSON column types; the SponsorBlock settings ride
+//! as TEXT on both backends). Timestamps are unix millis, except account
+//! `created_at`, which keeps the seconds-as-TEXT encoding.
 
 pub mod account;
 pub mod audit;
 pub mod identity;
+pub mod playlist_chapter;
+pub mod playlist_item;
+pub mod playlist_segment;
 pub mod room;
+pub mod room_role;

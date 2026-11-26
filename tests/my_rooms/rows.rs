@@ -139,7 +139,7 @@ async fn rows_carry_current_item_and_viewer_count() {
             source_url: "https://cdn.example/second.mp4".to_owned(),
             playable_url: "https://cdn.example/second.mp4".to_owned(),
             ingest_status: "resolving".to_owned(),
-            extra: std::collections::HashMap::default(),
+            ..Default::default()
         },
         PlaylistItem {
             sponsor_segments: Vec::new(),
@@ -151,9 +151,8 @@ async fn rows_carry_current_item_and_viewer_count() {
             source_url: "https://cdn.example/first.mp4".to_owned(),
             playable_url: "https://cdn.example/first.mp4".to_owned(),
             ingest_status: "ready".to_owned(),
-            extra: [("thumbnailUrl".to_owned(), json!("/api/thumbnails/abc123"))]
-                .into_iter()
-                .collect(),
+            thumbnail_url: Some("/api/thumbnails/abc123".to_owned()),
+            ..Default::default()
         },
     ];
     for (user, role) in [("u-1", Role::Owner), ("u-2", Role::Guest)] {
@@ -178,9 +177,8 @@ async fn rows_carry_current_item_and_viewer_count() {
         source_url: "https://cdn.example/only.mp4".to_owned(),
         playable_url: "https://cdn.example/only.mp4".to_owned(),
         ingest_status: "ready".to_owned(),
-        extra: [("thumbnailUrl".to_owned(), json!("/api/thumbnails/abc123"))]
-            .into_iter()
-            .collect(),
+        thumbnail_url: Some("/api/thumbnails/abc123".to_owned()),
+        ..Default::default()
     }];
     put_room(&store, &thumb).await;
 

@@ -37,6 +37,8 @@ pub struct UserView {
     pub disabled: bool,
     /// Login methods: `local`, `oidc`, or both.
     pub login_methods: Vec<String>,
+    /// Linked OIDC identities with their link times.
+    pub identities: Vec<bakawatch_schema::http::AdminIdentityLink>,
     /// Creation stamp, as stored.
     pub created_at: String,
 }
@@ -222,17 +224,25 @@ async fn apply_disabled(
 }
 
 async fn user_view(store: &Store, account: &AccountView) -> Result<UserView, UpdateError> {
-    let identities = store
+    let links = store
         .admin
-        .load_identities(&account.uid)
+        .load_identity_links(&account.uid)
         .await
         .map_err(|_| UpdateError::Internal)?;
+    let providers: Vec<String> = links.iter().map(|link| link.provider.clone()).collect();
     Ok(UserView {
         id: account.uid.clone(),
         username: account.username.clone(),
         site_role: account.site_role.clone(),
         disabled: account.disabled,
-        login_methods: login_methods(account, &identities),
+        login_methods: login_methods(account, &providers),
+        identities: links
+            .into_iter()
+            .map(|link| bakawatch_schema::http::AdminIdentityLink {
+                provider: link.provider,
+                linked_at: link.linked_at,
+            })
+            .collect(),
         created_at: account.created_at.clone(),
     })
 }

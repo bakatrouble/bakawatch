@@ -6,9 +6,9 @@
 //! vs. uid collision) is told apart by re-reading, in the same order as
 //! the Valkey Lua scripts (name, then uid, then identity).
 
-use sea_orm::Set;
 use sea_orm::entity::prelude::*;
 use sea_orm::{IntoActiveModel, TransactionTrait};
+use sea_orm::{QueryOrder, Set};
 
 use super::entities::{account, identity};
 use super::{SqlStore, SqlStoreError, is_unique_violation};
@@ -16,6 +16,7 @@ use crate::repos::accounts::{
     ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount, find_account_by_name,
     register_account,
 };
+use crate::repos::admin::IdentityLink;
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 
 fn row_to_account(row: account::Model) -> StoredAccount {
@@ -186,6 +187,25 @@ impl SqlStore {
                 }
             }
         }
+    }
+
+    /// The links of `uid`, oldest first, each with its link time.
+    pub(crate) async fn load_identity_links(
+        &self,
+        uid: &str,
+    ) -> Result<Vec<IdentityLink>, SqlStoreError> {
+        Ok(identity::Entity::find()
+            .filter(identity::Column::Uid.eq(uid))
+            .order_by_asc(identity::Column::CreatedAt)
+            .order_by_asc(identity::Column::Provider)
+            .all(&self.db)
+            .await?
+            .into_iter()
+            .map(|row| IdentityLink {
+                provider: row.provider,
+                linked_at: row.created_at,
+            })
+            .collect())
     }
 
     pub async fn load_identities(&self, uid: &str) -> Result<Vec<String>, SqlStoreError> {

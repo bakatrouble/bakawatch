@@ -126,10 +126,7 @@ async fn full_import_adds_everything_resolving_with_preview_id() {
             item.ingest_status, "resolving",
             "no resolver runs at import"
         );
-        assert_eq!(
-            item.extra.get("importedFromPlaylistId"),
-            Some(&serde_json::Value::String("preview-1".to_owned()))
-        );
+        assert_eq!(item.imported_from_playlist_id.as_deref(), Some("preview-1"));
     }
     assert_eq!(
         s.structural_revision,

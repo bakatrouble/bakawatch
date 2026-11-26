@@ -3,7 +3,7 @@
 use super::LiveRoomsRepo;
 use bakawatch_schema::room::RoomState;
 
-use crate::repos::room_record::{durable_insert, durable_remove};
+use crate::repos::room_record::{encode_resolved, ephemeral_put};
 use crate::sql::SqlStoreError;
 use crate::valkey::{StoreError, keys};
 
@@ -19,28 +19,23 @@ impl LiveRoomsRepo {
     }
 
     /// Claim `slug` for a fresh record: the durable row is the exclusive
-    /// claim (the unique slug), then the live half and the index follow.
-    /// A failure after the row is written releases the claim again, so a
-    /// failed claim leaves nothing behind.
+    /// claim (the unique slug), then the live half, the resolved items, and
+    /// the index follow. A failure after the row is written releases the
+    /// claim again, so a failed claim leaves nothing behind.
     pub async fn claim_record(&self, slug: &str, state_json: &str) -> Result<bool, StoreError> {
-        let state: RoomState = serde_json::from_str(state_json)
+        let mut state: RoomState = serde_json::from_str(state_json)
             .map_err(|err| StoreError::client_detail("room record", err.to_string()))?;
-        let mut state = state;
         state.room_id = slug.to_owned();
-        let (durable, ephemeral) = bakawatch_schema::room::split::split(&state);
-        if !durable_insert(self.sql.db(), &durable, ephemeral.empty_since_ms)
+        let parts = bakawatch_schema::room::split::split(&state);
+        if !self
+            .sql
+            .insert_durable(&parts.durable)
             .await
             .map_err(|err| map_sql(&err))?
         {
             return Ok(false);
         }
-        let ephemeral_json = serde_json::to_string(&ephemeral)
-            .map_err(|err| StoreError::client_detail("room live record", err.to_string()))?;
-        if let Err(err) = self
-            .cache
-            .set(&keys::room_state(slug), &ephemeral_json)
-            .await
-        {
+        if let Err(err) = self.write_fresh_live(slug, &parts).await {
             self.undo_claim(slug).await;
             return Err(err);
         }
@@ -49,6 +44,27 @@ impl LiveRoomsRepo {
             return Err(err);
         }
         Ok(true)
+    }
+
+    /// The live half and the non-pending resolved items of a fresh room.
+    async fn write_fresh_live(
+        &self,
+        slug: &str,
+        parts: &bakawatch_schema::room::split::SplitRoom,
+    ) -> Result<(), StoreError> {
+        ephemeral_put(&self.cache, slug, &parts.ephemeral).await?;
+        for item in &parts.durable.playlist {
+            let Some(resolved) = parts.resolved.get(&item.id) else {
+                continue;
+            };
+            let json = encode_resolved(resolved, &item.source_kind)?;
+            if !json.is_empty() {
+                self.cache
+                    .set(&keys::room_resolved(slug, &item.id), &json)
+                    .await?;
+            }
+        }
+        Ok(())
     }
 
     /// Undo a claim after a later step of the same claim failed. The release
@@ -71,7 +87,8 @@ impl LiveRoomsRepo {
     pub async fn release_claim(&self, slug: &str) -> Result<(), StoreError> {
         self.cache.del(&keys::room_identity(slug)).await?;
         self.cache.release_room_slug(slug).await?;
-        durable_remove(self.sql.db(), slug)
+        self.sql
+            .delete_durable(slug)
             .await
             .map_err(|err| map_sql(&err))
     }

@@ -289,7 +289,7 @@ async fn retry_resets_and_resolver_marks_ready() {
     retry_reset(&mut s, &id, &c).expect("retry");
     assert_eq!(s.playlist[0].ingest_status, "resolving");
     assert!(
-        !s.playlist[0].extra.contains_key("ingestError"),
+        s.playlist[0].ingest_error.is_none(),
         "retry clears the error"
     );
     // Run the fake resolver (no network) and apply the result.
@@ -344,10 +344,16 @@ fn every_mutation_appends_action_log() {
             "playlist.remove",
         ]
     );
+    // Resolver write-backs (resolve, item error) log but leave the playlist
+    // structure alone: only the other mutations bump the structural revision.
+    let structural = actions
+        .iter()
+        .filter(|action| !matches!(**action, "playlist.resolve" | "playlist.item_error"))
+        .count();
     assert_eq!(
         s.structural_revision,
-        rev0 + actions.len() as u64,
-        "each mutation bumps the revision once"
+        rev0 + structural as u64,
+        "each structural mutation bumps the revision once"
     );
 }
 

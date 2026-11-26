@@ -33,9 +33,9 @@ use bakawatch_egress::guard::{AllowList, assert_public_http_url_resolved_with_al
 use bakawatch_schema::shared::PlaybackMode;
 
 pub use crate::model::{
-    AudioTrack, MediaStream, PairedAudio, PairedHls, PairedVideo, ResolveFailure, ResolvedMedia,
-    SourceKind, TextTrack, TrackKind,
+    PairedAudio, PairedHls, PairedVideo, ResolveFailure, ResolvedMedia, SourceKind,
 };
+use bakawatch_schema::room::MediaStream;
 
 /// The test binary is a separate crate, so the shape helper needs `pub`.
 pub use self::classify::shape_jellyfin_emby;

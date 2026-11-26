@@ -2,11 +2,9 @@
 //! No store, no network, no runtime. Run with
 //! `cargo bench -p bakawatch-realtime --bench playlist_reducers`.
 
-use std::collections::HashMap;
 use std::hint::black_box;
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use serde_json::json;
 
 use bakawatch_realtime::playlist::advance::advance;
 use bakawatch_realtime::playlist::cmd::{PlaylistCtx, remove, reorder};
@@ -26,8 +24,6 @@ fn ctx() -> PlaylistCtx<'static> {
 }
 
 fn item(id: usize) -> PlaylistItem {
-    let mut extra = HashMap::new();
-    extra.insert("durationSeconds".to_owned(), json!(180.0));
     PlaylistItem {
         sponsor_segments: Vec::new(),
         chapters: Vec::new(),
@@ -38,7 +34,7 @@ fn item(id: usize) -> PlaylistItem {
         source_url: "https://cdn.example/v.mp4".to_owned(),
         playable_url: "https://cdn.example/v.mp4".to_owned(),
         ingest_status: "ready".to_owned(),
-        extra,
+        ..Default::default()
     }
 }
 

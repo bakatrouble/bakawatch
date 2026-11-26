@@ -18,7 +18,7 @@
 
 use serde_json::json;
 
-use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
+use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, touch_resolver};
 use bakawatch_schema::room::RoomState;
 
 /// `name` bound from `mediaTitleSchema` (1–256 chars after sanitizing).
@@ -165,27 +165,18 @@ pub fn add_local(
         return Err(PlaylistCmdError::Limit);
     }
     let id = format!("item-{}", state.structural_revision);
-    let mut extra = std::collections::HashMap::new();
-    extra.insert("localMediaId".to_owned(), json!(parsed.local_media_id));
-    if !caller_id.is_empty() {
-        extra.insert("localOriginUserId".to_owned(), json!(caller_id));
-    }
-    extra.insert("localMimeType".to_owned(), json!(parsed.mime_type));
-    extra.insert("localSizeBytes".to_owned(), json!(parsed.size_bytes));
-    if let Some(secs) = parsed.duration_secs {
-        extra.insert("durationSeconds".to_owned(), json!(secs));
-    }
     state.playlist.push(bakawatch_schema::room::PlaylistItem {
-        sponsor_segments: Vec::new(),
-        chapters: Vec::new(),
         id: id.clone(),
         name: parsed.name.clone(),
         source_kind: "local_file".to_owned(),
         playback_mode: "relay".to_owned(),
-        source_url: String::new(),
-        playable_url: String::new(),
         ingest_status: "resolving".to_owned(),
-        extra,
+        duration_seconds: parsed.duration_secs,
+        local_media_id: Some(parsed.local_media_id.clone()),
+        local_origin_user_id: (!caller_id.is_empty()).then(|| caller_id.to_owned()),
+        local_mime_type: Some(parsed.mime_type.clone()),
+        local_size_bytes: Some(parsed.size_bytes),
+        ..Default::default()
     });
     state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
@@ -212,7 +203,7 @@ pub fn apply_local_ready(
         .find(|item| {
             item.source_kind == "local_file"
                 && item.ingest_status == "resolving"
-                && item.local_media_id().is_some_and(|id| id == local_media_id)
+                && item.local_media_id.as_deref() == Some(local_media_id)
         })
         .map(|item| item.id.clone());
     let Some(item_id) = found else {
@@ -222,12 +213,11 @@ pub fn apply_local_ready(
         "ready".clone_into(&mut item.ingest_status);
         item.playable_url = format!("/api/media/local/{local_media_id}");
     }
-    state.structural_revision = state.structural_revision.saturating_add(1);
-    state.updated_at = ctx.now_ms;
-    let mut entry =
-        bakawatch_schema::room::ActionLogEntry::new("playlist.resolve", ctx.actor_id, ctx.now_ms);
-    entry.detail =
-        Some(json!({"itemId": item_id, "status": "ready", "localMediaId": local_media_id}));
-    crate::room::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
+    touch_resolver(
+        state,
+        ctx,
+        "playlist.resolve",
+        json!({"itemId": item_id, "status": "ready", "localMediaId": local_media_id}),
+    );
     true
 }

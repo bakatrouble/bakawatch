@@ -1,0 +1,145 @@
+//! Playlist items: the merged view of one queue entry.
+//!
+//! A [`PlaylistItem`] carries the durable fields (name, source, duration,
+//! thumbnail, author, chapters, sponsor segments, local-file stamps) and the
+//! resolver fields (ingest status and error, playback plan, streams, tracks,
+//! liveness). Storage keeps the two apart: the durable fields are SQL rows and
+//! the resolver fields are one Valkey key per item. [`split`](super::split)
+//! projects a merged item into both halves and merges them back.
+
+use serde::{Deserialize, Serialize};
+
+use super::media::{AudioTrack, MediaStream, TextTrack};
+use super::sponsor::SponsorSegment;
+
+/// One chapter of a playlist item: a labelled span of the timeline.
+/// Sorted by start, inside the item's duration, never overlapping the next.
+/// @openapi
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistChapter {
+    /// Chapter start on the item timeline (ms).
+    pub start_ms: u64,
+    /// Chapter end on the item timeline (ms), after the start.
+    pub end_ms: u64,
+    /// Chapter title from the extractor; empty when the extractor gave none.
+    #[serde(default)]
+    pub title: String,
+}
+
+/// One playlist entry, merged from its durable and resolver halves.
+/// Absent optional fields are omitted from the wire, as before the split.
+/// @openapi
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PlaylistItem {
+    pub id: String,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub source_kind: String,
+    #[serde(default)]
+    pub source_url: String,
+    /// Resolver: `direct`, `relay`, or empty until resolved.
+    #[serde(default)]
+    pub playback_mode: String,
+    /// Resolver: the default playable URL (minted when relayed).
+    #[serde(default)]
+    pub playable_url: String,
+    /// Resolver: `resolving`, `ready`, or `error`.
+    #[serde(default)]
+    pub ingest_status: String,
+    /// Resolver or player error message, when the item failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ingest_error: Option<String>,
+    /// Known length in seconds (durable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_seconds: Option<f64>,
+    /// Known length in milliseconds (durable; read as an alias of `durationSeconds`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<f64>,
+    /// Thumbnail URL (durable): a minted upstream image or a generated thumbnail.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thumbnail_url: Option<String>,
+    /// Channel or uploader name (durable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<String>,
+    /// Playlist id this item was imported from (durable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub imported_from_playlist_id: Option<String>,
+    /// Provider's local media id for `local_file` items (durable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_media_id: Option<String>,
+    /// Provider-declared MIME type of a local file (durable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_mime_type: Option<String>,
+    /// Provider-declared size of a local file in bytes (durable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_size_bytes: Option<u64>,
+    /// User id of the member who added a local file (durable).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub local_origin_user_id: Option<String>,
+    /// Resolver: whether the item is a live broadcast.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub is_live: Option<bool>,
+    /// Resolver: selectable streams. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media_streams: Vec<MediaStream>,
+    /// Resolver: caption tracks. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub text_tracks: Vec<TextTrack>,
+    /// Resolver: audio renditions. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub audio_tracks: Vec<AudioTrack>,
+    /// Resolver: subtitle labels the resolver cannot serve as text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unavailable_text_tracks: Vec<String>,
+    /// Resolver: id of the default stream, when any stream exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_stream_id: Option<String>,
+    /// Chapters from the resolver (two or more, or none). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chapters: Vec<PlaylistChapter>,
+    /// SponsorBlock segments fetched at resolve (YouTube items only). Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sponsor_segments: Vec<SponsorSegment>,
+}
+
+impl PlaylistItem {
+    /// Whether the item is a lazy remote item: still `resolving` with a
+    /// source URL to resolve. Its first play must run the resolver; a local
+    /// file waits for its provider instead (empty source URL), and a ready
+    /// or failed item has nothing left to run.
+    #[must_use]
+    pub fn is_lazy_remote(&self) -> bool {
+        self.ingest_status == "resolving" && !self.source_url.trim().is_empty()
+    }
+
+    /// Whether the resolver stamped this item as a live broadcast.
+    #[must_use]
+    pub fn is_live_broadcast(&self) -> bool {
+        self.is_live == Some(true)
+    }
+
+    /// Known item length in ms, if any: `durationSeconds` (preferred) or `durationMs`.
+    /// Non-positive/non-finite reads as unknown — the same source the playback seek
+    /// clamp, the `ended` rule, and the duration probe agree on.
+    #[allow(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        reason = "guarded: finite positive ms within i64 range; `as` saturates"
+    )]
+    #[must_use]
+    pub fn known_duration_ms(&self) -> Option<i64> {
+        let ms = match (self.duration_seconds, self.duration_ms) {
+            (Some(s), _) if s.is_finite() && s > 0.0 => s * 1000.0,
+            (_, Some(m)) if m.is_finite() && m > 0.0 => m,
+            _ => return None,
+        };
+        if ms.is_finite() && ms > 0.0 && ms <= i64::MAX as f64 {
+            Some(ms.floor() as i64)
+        } else {
+            None
+        }
+    }
+}

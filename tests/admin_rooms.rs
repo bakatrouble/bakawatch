@@ -227,6 +227,7 @@ async fn row_shape_matches_the_contract() {
             "ownerKind": "anonymous",
             "participantCount": 2,
             "createdAt": 1_700_000_000_111i64,
+            "updatedAt": saved.updated_at,
         }])
     );
 }

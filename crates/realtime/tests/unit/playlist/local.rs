@@ -47,11 +47,11 @@ fn add_creates_resolving_local_file_item() {
     assert_eq!(item.source_kind, "local_file");
     assert_eq!(item.playback_mode, "relay");
     assert_eq!(item.ingest_status, "resolving");
-    assert_eq!(item.extra["localMediaId"], UUID);
-    assert_eq!(item.extra["localOriginUserId"], "owner-1");
-    assert_eq!(item.extra["localMimeType"], "video/mp4");
-    assert_eq!(item.extra["localSizeBytes"], 1024);
-    assert_eq!(item.extra["durationSeconds"], 12.5);
+    assert_eq!(item.local_media_id.as_deref(), Some(UUID));
+    assert_eq!(item.local_origin_user_id.as_deref(), Some("owner-1"));
+    assert_eq!(item.local_mime_type.as_deref(), Some("video/mp4"));
+    assert_eq!(item.local_size_bytes, Some(1024));
+    assert_eq!(item.duration_seconds, Some(12.5));
     assert_eq!(s.structural_revision, before + 1);
     assert_eq!(s.action_log.len(), 1);
     assert_eq!(s.action_log[0].action, "playlist.add");
@@ -67,7 +67,7 @@ fn ready_flips_resolving_item_to_ready() {
     let item = s
         .playlist
         .iter()
-        .find(|i| i.extra["localMediaId"] == UUID)
+        .find(|i| i.local_media_id.as_deref() == Some(UUID))
         .expect("item");
     assert_eq!(item.ingest_status, "ready");
     assert_eq!(item.playable_url, format!("/api/media/local/{UUID}"));
@@ -75,7 +75,9 @@ fn ready_flips_resolving_item_to_ready() {
     assert_eq!(item.name, "clip.mp4");
     assert_eq!(item.source_kind, "local_file");
     assert_eq!(item.playback_mode, "relay");
-    assert_eq!(s.structural_revision, before + 1);
+    // The provider's ready is a resolver write-back: no playlist structure
+    // changes, so the structural revision stays where the add left it.
+    assert_eq!(s.structural_revision, before);
     assert_eq!(s.action_log.len(), 2);
     // Unknown id flips nothing and writes nothing.
     assert!(!apply_local_ready(
@@ -83,7 +85,7 @@ fn ready_flips_resolving_item_to_ready() {
         "00000000-0000-4000-8000-000000000099",
         &ctx(None)
     ));
-    assert_eq!(s.structural_revision, before + 1);
+    assert_eq!(s.structural_revision, before);
     // An already-ready item does not flip again.
     assert!(!apply_local_ready(&mut s, UUID, &ctx(None)));
 }
@@ -101,7 +103,7 @@ fn ready_leaves_non_local_items_alone() {
         source_url: "https://cdn.example/v.mp4".to_owned(),
         playable_url: "https://cdn.example/v.mp4".to_owned(),
         ingest_status: "ready".to_owned(),
-        extra: std::collections::HashMap::new(),
+        ..Default::default()
     });
     let before = s.playlist[0].clone();
     assert!(!apply_local_ready(&mut s, UUID, &ctx(None)));

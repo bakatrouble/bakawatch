@@ -53,6 +53,7 @@ pub async fn list_rooms(
             owner_kind: room.owner_kind,
             participant_count: room.participant_count,
             created_at: room.created_at,
+            updated_at: room.updated_at,
         })
         .collect();
     (

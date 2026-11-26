@@ -2,7 +2,6 @@
 //! SponsorBlock off, and a segment at the end of the item.
 
 use num_traits::ToPrimitive;
-use serde_json::json;
 
 use bakawatch_realtime::room::playback::projected_ms;
 use bakawatch_realtime::room::playback::sponsor::{cancel, evaluate_skip, sponsor_pending, undo};
@@ -32,8 +31,13 @@ fn room() -> RoomState {
         id: "item-1".to_owned(),
         ..PlaylistItem::default()
     };
-    item.extra
-        .insert("durationMs".to_owned(), json!(DURATION_MS));
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "test durations are small whole milliseconds"
+    )]
+    {
+        item.duration_ms = Some(DURATION_MS as f64);
+    }
     item.sponsor_segments = vec![
         segment(10_000, 20_000, "sponsor"),
         segment(30_000, 40_000, "intro"),

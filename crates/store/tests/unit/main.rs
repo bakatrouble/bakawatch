@@ -5,6 +5,7 @@
 )]
 
 mod leases;
+mod room_state;
 mod slugs;
 mod sql;
 mod tokens;

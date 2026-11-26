@@ -55,14 +55,14 @@ pub async fn remove_handler(
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
-    let result = mutate(
+    let result = Box::pin(mutate(
         &state.store,
         mutation,
         &room_id,
         identity,
         now_ms(),
         |room, ctx, _| remove(room, &item_id, ctx).map(|()| ((), None)),
-    )
+    ))
     .await;
     match result {
         Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
@@ -104,7 +104,7 @@ pub async fn retry_handler(
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
-    let result = mutate(
+    let result = Box::pin(mutate(
         &state.store,
         mutation,
         &room_id,
@@ -125,7 +125,7 @@ pub async fn retry_handler(
                 }),
             ))
         },
-    )
+    ))
     .await;
     match result {
         Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
@@ -167,7 +167,7 @@ pub async fn move_handler(
         user_id: req.identity.user_id.as_deref(),
         user_secret: req.identity.user_secret.as_deref(),
     };
-    let result = mutate(
+    let result = Box::pin(mutate(
         &state.store,
         mutation,
         &room_id,
@@ -183,7 +183,7 @@ pub async fn move_handler(
             reorder(room, from, to, ctx)?;
             Ok(((), None))
         },
-    )
+    ))
     .await;
     match result {
         Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),

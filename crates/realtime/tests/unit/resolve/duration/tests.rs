@@ -1,7 +1,5 @@
 //! Pure coverage for the duration probe trigger and stamp.
 
-use std::collections::HashMap;
-
 use serde_json::json;
 
 use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
@@ -32,7 +30,7 @@ fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
         source_url: source.to_owned(),
         playable_url: playable.to_owned(),
         ingest_status: "ready".to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     }
 }
 
@@ -69,8 +67,14 @@ fn item_with_a_known_duration_is_never_probed() {
             "https://www.youtube.com/watch?v=abc123",
             "https://www.youtube.com/watch?v=abc123",
         );
-        for (key, value) in extra.as_object().expect("extra object") {
-            item.extra.insert(key.clone(), value.clone());
+        if let Some(secs) = extra
+            .get("durationSeconds")
+            .and_then(serde_json::Value::as_f64)
+        {
+            item.duration_seconds = Some(secs);
+        }
+        if let Some(ms) = extra.get("durationMs").and_then(serde_json::Value::as_f64) {
+            item.duration_ms = Some(ms);
         }
         assert!(
             duration_job_for(&state_with(item), "room-1", "item-1").is_none(),
@@ -83,7 +87,7 @@ fn item_with_a_known_duration_is_never_probed() {
         "https://cdn.example/v.mp4",
         "https://cdn.example/v.mp4",
     );
-    item.extra.insert("durationSeconds".to_owned(), json!(0.0));
+    item.duration_seconds = Some(0.0);
     assert!(
         duration_job_for(&state_with(item), "room-1", "item-1").is_some(),
         "non-positive durations stay unknown"
@@ -119,7 +123,7 @@ fn resolving_live_or_missing_items_need_no_probe() {
         "https://cdn.example/live.m3u8",
         "https://cdn.example/live.m3u8",
     );
-    live.extra.insert("isLive".to_owned(), json!(true));
+    live.is_live = Some(true);
     assert!(duration_job_for(&state_with(live), "room-1", "item-1").is_none());
 
     let state = state_with(ready_item(
@@ -148,8 +152,8 @@ fn probe_result_is_stored_as_duration_seconds() {
         .is_ok()
     );
     assert_eq!(
-        state.playlist[0].extra["durationSeconds"],
-        json!(10.0),
+        state.playlist[0].duration_seconds,
+        Some(10.0),
         "the probe result is stored as durationSeconds"
     );
     assert_eq!(known_duration_secs(&state.playlist[0]), Some(10.0));
@@ -174,8 +178,8 @@ fn probe_result_is_stored_as_duration_seconds() {
     );
     assert_eq!(state.structural_revision, revision);
     assert_eq!(
-        state.playlist[0].extra["durationSeconds"],
-        json!(10.0),
+        state.playlist[0].duration_seconds,
+        Some(10.0),
         "a second stamp never overwrites: one probe max"
     );
 }
@@ -217,7 +221,7 @@ fn failed_probe_leaves_the_item_unchanged() {
         .iter()
         .find(|i| i.id == "item-1")
         .expect("item");
-    assert_eq!(item.extra.get("durationSeconds"), None);
+    assert_eq!(item.duration_seconds, None);
     assert_eq!(known_duration_secs(item), None);
     assert_eq!(state.structural_revision, revision);
     // Still unknown, so the next resolve may try again exactly once more —

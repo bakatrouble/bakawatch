@@ -17,18 +17,18 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::future::Future;
 
 use bakawatch_egress::guard::{AllowList, DnsLookup, DnsLookupError};
-use bakawatch_media::model::{ResolveFailure, ResolvedMedia, SourceKind, TextTrack};
+use bakawatch_media::model::{ResolveFailure, ResolvedMedia, SourceKind};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
 use bakawatch_realtime::resolve::first_play::{FirstPlayTarget, ResolveOnce, resolve_item_once};
 use bakawatch_realtime::resolve::live::{SyncOutcome, apply_sync_op};
+use bakawatch_schema::room::TextTrack;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState};
 use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_schema::shared::playlist::command::decode_playlist_command;
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
-use std::collections::HashMap;
 
 /// Decode the flat advance envelope through the `ws::schema` struct, then run
 /// the pure op — the same path the transport handler takes.
@@ -84,7 +84,7 @@ fn seeded_state(status: &str) -> RoomState {
         source_url: "https://cdn.example/head.mp4".to_owned(),
         playable_url: "https://cdn.example/head.mp4".to_owned(),
         ingest_status: "ready".to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     });
     state.playlist.push(PlaylistItem {
         sponsor_segments: Vec::new(),
@@ -96,7 +96,7 @@ fn seeded_state(status: &str) -> RoomState {
         source_url: "https://cdn.example/x.mp4".to_owned(),
         playable_url: String::new(),
         ingest_status: status.to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     });
     state
 }

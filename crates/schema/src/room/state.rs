@@ -9,8 +9,9 @@ use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 
 use super::playback::Playback;
+use super::playlist::PlaylistItem;
 use super::presence::PresenceFields;
-use super::sponsor::{SponsorBlockSettings, SponsorSegment};
+use super::sponsor::SponsorBlockSettings;
 
 /// Who owns a room: a logged-in user id, or an anonymous `userId` identity.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -40,115 +41,6 @@ pub enum Role {
 pub struct Creator {
     pub id: String,
     pub kind: OwnerKind,
-}
-
-/// One chapter of a playlist item: a labelled span of the timeline.
-/// Sorted by start, inside the item's duration, never overlapping the next.
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlaylistChapter {
-    /// Chapter start on the item timeline (ms).
-    pub start_ms: u64,
-    /// Chapter end on the item timeline (ms), after the start.
-    pub end_ms: u64,
-    /// Chapter title from the extractor; empty when the extractor gave none.
-    #[serde(default)]
-    pub title: String,
-}
-
-/// One playlist entry. Anything beyond the core fields rides along in `extra`.
-/// @openapi
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlaylistItem {
-    pub id: String,
-    #[serde(default)]
-    pub name: String,
-    #[serde(default)]
-    pub source_kind: String,
-    #[serde(default)]
-    pub playback_mode: String,
-    #[serde(default)]
-    pub source_url: String,
-    #[serde(default)]
-    pub playable_url: String,
-    #[serde(default)]
-    pub ingest_status: String,
-    /// Chapters from the resolver (two or more, or none). Omitted when empty.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub chapters: Vec<PlaylistChapter>,
-    /// SponsorBlock segments fetched at resolve (YouTube items only). Omitted when empty.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub sponsor_segments: Vec<SponsorSegment>,
-    #[serde(default, flatten)]
-    pub extra: HashMap<String, serde_json::Value>,
-}
-
-impl PlaylistItem {
-    /// Provider's local media id for `local_file` items, if stamped.
-    #[must_use]
-    pub fn local_media_id(&self) -> Option<&str> {
-        self.extra
-            .get("localMediaId")
-            .and_then(serde_json::Value::as_str)
-    }
-
-    /// Whether the item is a lazy remote item: still `resolving` with a
-    /// source URL to resolve. Its first play must run the resolver; a local
-    /// file waits for its provider instead (empty source URL), and a ready
-    /// or failed item has nothing left to run.
-    #[must_use]
-    pub fn is_lazy_remote(&self) -> bool {
-        self.ingest_status == "resolving" && !self.source_url.trim().is_empty()
-    }
-
-    /// Whether the resolver stamped this item as a live broadcast.
-    #[must_use]
-    pub fn is_live(&self) -> bool {
-        self.extra
-            .get("isLive")
-            .and_then(serde_json::Value::as_bool)
-            == Some(true)
-    }
-
-    /// Known item length in ms, if any: `durationSeconds` (preferred) or `durationMs`.
-    /// Non-positive/non-finite reads as unknown — the same source the playback seek
-    /// clamp, the `ended` rule, and the duration probe agree on.
-    #[allow(
-        clippy::cast_precision_loss,
-        clippy::cast_possible_truncation,
-        reason = "guarded: finite positive ms within i64 range; `as` saturates"
-    )]
-    #[must_use]
-    pub fn duration_ms(&self) -> Option<i64> {
-        let seconds = self
-            .extra
-            .get("durationSeconds")
-            .and_then(serde_json::Value::as_f64);
-        let millis = self
-            .extra
-            .get("durationMs")
-            .and_then(serde_json::Value::as_f64);
-        let ms = match (seconds, millis) {
-            (Some(s), _) if s.is_finite() && s > 0.0 => s * 1000.0,
-            (_, Some(m)) if m.is_finite() && m > 0.0 => m,
-            _ => return None,
-        };
-        if ms.is_finite() && ms > 0.0 && ms <= i64::MAX as f64 {
-            Some(ms.floor() as i64)
-        } else {
-            None
-        }
-    }
-
-    /// Resolver/player error stamped on the item, if any.
-    #[must_use]
-    pub fn ingest_error(&self) -> Option<&str> {
-        self.extra
-            .get("ingestError")
-            .and_then(serde_json::Value::as_str)
-    }
 }
 
 /// Buffering wait: the room is held paused while a moderator or owner stalls.
@@ -305,6 +197,8 @@ pub struct RoomState {
     pub participants: HashMap<String, Participant>,
     pub action_log: Vec<ActionLogEntry>,
     pub room_security: RoomSecurity,
+    /// Unix millis of room creation (never changes).
+    pub created_at: i64,
     pub updated_at: i64,
     pub generation: u64,
     pub structural_revision: u64,
@@ -354,6 +248,7 @@ pub fn create_room_state(
         participants: HashMap::new(),
         action_log: Vec::new(),
         room_security: RoomSecurity::default(),
+        created_at: now_ms,
         updated_at: now_ms,
         generation: 1,
         structural_revision: 1,

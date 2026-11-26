@@ -28,12 +28,13 @@ use crate::resolve::prepared::{apply_prepared, prepare_outcome};
 use crate::resolve::reclaim::handle_abandoned_resolve;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_media::model::{
-    AudioTrack, ResolveFailure, ResolvedMedia, TextTrack, carries_api_key, is_youtube_timedtext_url,
+    ResolveFailure, ResolvedMedia, carries_api_key, is_youtube_timedtext_url,
 };
 use bakawatch_media::proxy::mint::{
     mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
 };
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::{AudioTrack, TextTrack};
 use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_store::Store;
 use bakawatch_store::leases::ReclaimDecision;

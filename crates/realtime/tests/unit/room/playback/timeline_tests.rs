@@ -2,8 +2,6 @@
 //! the current item's known duration, and changing the playing item
 //! restarts the timeline at 0 while keeping the paused flag.
 
-use std::collections::HashMap;
-
 use serde_json::json;
 
 use bakawatch_realtime::playlist::advance::{AdvanceOutcome, advance};
@@ -63,10 +61,6 @@ fn ctx() -> PlaylistCtx<'static> {
 }
 
 fn item(id: &str, duration_secs: Option<f64>) -> PlaylistItem {
-    let mut extra = HashMap::new();
-    if let Some(secs) = duration_secs {
-        extra.insert("durationSeconds".to_owned(), json!(secs));
-    }
     PlaylistItem {
         sponsor_segments: Vec::new(),
         chapters: Vec::new(),
@@ -77,7 +71,8 @@ fn item(id: &str, duration_secs: Option<f64>) -> PlaylistItem {
         source_url: "https://cdn.example/v.mp4".to_owned(),
         playable_url: "https://cdn.example/v.mp4".to_owned(),
         ingest_status: "ready".to_owned(),
-        extra,
+        duration_seconds: duration_secs,
+        ..Default::default()
     }
 }
 

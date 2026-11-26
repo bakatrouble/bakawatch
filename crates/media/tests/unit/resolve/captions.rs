@@ -61,8 +61,8 @@ fn automatic_captions_sort_after_embedded() {
     assert_eq!(langs, vec!["en", "es", "ar", "de"]);
     assert!(tracks[0].is_default);
     assert_eq!(tracks.iter().filter(|t| t.is_default).count(), 1);
-    assert_eq!(tracks[2].kind, TrackKind::Captions);
-    assert_eq!(tracks[3].kind, TrackKind::Captions);
+    assert_eq!(tracks[2].kind, bakawatch_schema::room::TrackKind::Captions);
+    assert_eq!(tracks[3].kind, bakawatch_schema::room::TrackKind::Captions);
 }
 
 #[test]
@@ -99,19 +99,19 @@ fn vtt_upgrades_non_vtt_pick_and_manual_wins_ties() {
         .iter()
         .find(|t| t.language.as_deref() == Some("en"))
         .expect("en track");
-    assert_eq!(en.kind, TrackKind::Captions);
+    assert_eq!(en.kind, bakawatch_schema::room::TrackKind::Captions);
     assert_eq!(en.track_type, "vtt");
     let fr = tracks
         .iter()
         .find(|t| t.language.as_deref() == Some("fr"))
         .expect("fr track");
-    assert_eq!(fr.kind, TrackKind::Subtitles);
+    assert_eq!(fr.kind, bakawatch_schema::room::TrackKind::Subtitles);
     assert_eq!(fr.track_type, "vtt");
     let de = tracks
         .iter()
         .find(|t| t.language.as_deref() == Some("de"))
         .expect("de track");
-    assert_eq!(de.kind, TrackKind::Subtitles);
+    assert_eq!(de.kind, bakawatch_schema::room::TrackKind::Subtitles);
     assert_eq!(de.track_type, "srt");
 }
 
@@ -125,14 +125,14 @@ fn kinds_and_unminted_src_are_marked() {
         Some("en"),
     );
     let en = &tracks[0];
-    assert_eq!(en.kind, TrackKind::Subtitles);
+    assert_eq!(en.kind, bakawatch_schema::room::TrackKind::Subtitles);
     assert_eq!(en.track_type, "vtt");
     assert!(en.needs_mint);
     let es = tracks
         .iter()
         .find(|t| t.language.as_deref() == Some("es"))
         .expect("es track");
-    assert_eq!(es.kind, TrackKind::Captions);
+    assert_eq!(es.kind, bakawatch_schema::room::TrackKind::Captions);
     assert!(es.needs_mint);
 }
 
@@ -174,7 +174,7 @@ fn skips_unusable_tracks() {
     let mut no_lang = manual("fr", Extension::Vtt);
     no_lang.language_code = None;
     let tracks = build_text_tracks(&[bad, no_lang], None);
-    assert_eq!(tracks, [] as [bakawatch_media::model::TextTrack; 0]);
+    assert_eq!(tracks, [] as [bakawatch_schema::room::TextTrack; 0]);
 }
 
 #[test]

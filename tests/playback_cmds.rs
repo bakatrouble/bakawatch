@@ -106,9 +106,7 @@ fn seek_clamps_to_item_duration_and_advances_clock() {
     let mut s = rig();
     s.playlist.push(bakawatch_schema::room::PlaylistItem {
         id: "item-1".to_owned(),
-        extra: [("durationSeconds".to_owned(), json!(60.0))]
-            .into_iter()
-            .collect(),
+        duration_seconds: Some(60.0),
         ..Default::default()
     });
     run(

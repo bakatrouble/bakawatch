@@ -58,7 +58,7 @@ fn split_av_formats_are_skipped_for_paired_hls() {
     let selected = build_selectable(&[video_only, audio_only], "", 1080);
     assert_eq!(
         selected.streams,
-        [] as [bakawatch_media::model::MediaStream; 0]
+        [] as [bakawatch_schema::room::MediaStream; 0]
     );
 }
 

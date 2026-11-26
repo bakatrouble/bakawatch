@@ -119,7 +119,7 @@ pub async fn patch_room_settings(
         anonymous,
     };
     let hub = state.hub.as_ref();
-    match patch_settings(&state.store, hub, attempt).await {
+    match Box::pin(patch_settings(&state.store, hub, attempt)).await {
         Ok(next) => {
             let youtube_default = state
                 .hub

@@ -3,8 +3,6 @@
 //! and skip. The error text rides in the `ingestError` extra that the
 //! snapshot and the row read.
 
-use std::collections::HashMap;
-
 use serde_json::json;
 
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
@@ -35,7 +33,7 @@ fn ready_item(id: &str) -> PlaylistItem {
         source_url: "https://cdn.example/v.mp4".to_owned(),
         playable_url: "https://cdn.example/v.mp4".to_owned(),
         ingest_status: "ready".to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     }
 }
 
@@ -71,7 +69,10 @@ fn item_error_marks_the_item_failed_for_the_room() {
 
     let item = &state.playlist[0];
     assert_eq!(item.ingest_status, "error");
-    assert_eq!(item.ingest_error(), Some("player: source not supported"));
+    assert_eq!(
+        item.ingest_error.as_deref(),
+        Some("player: source not supported")
+    );
 }
 
 /// The error is recorded in the action log with the item id and message.

@@ -1,7 +1,5 @@
 //! Pure coverage for the thumbnail trigger and stamp.
 
-use std::collections::HashMap;
-
 use serde_json::json;
 
 use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
@@ -22,7 +20,7 @@ fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
         source_url: source.to_owned(),
         playable_url: playable.to_owned(),
         ingest_status: "ready".to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     }
 }
 
@@ -110,7 +108,7 @@ fn generation_failure_leaves_the_item_without_thumbnail() {
         .find(|i| i.id == "item-1")
         .expect("item");
     assert_eq!(item_thumbnail_url(item), None);
-    assert_eq!(item.extra.get("thumbnailUrl"), None);
+    assert_eq!(item.thumbnail_url, None);
 }
 
 #[test]

@@ -1,147 +1,122 @@
-//! Room record persistence: the durable half in SQL, the ephemeral half in
-//! Valkey, and the CAS rules for each.
+//! Room record reads and the Valkey halves: the merge of durable rows with
+//! their live state and resolved items, the room-state commit script, and the
+//! key moves a rename needs.
 //!
-//! The two halves are written independently: a write that changes only
-//! ephemeral fields (presence, playback, action log) never touches SQL, and
-//! a write that changes only durable fields (playlist, settings, roles)
-//! never rewrites the live record.
+//! The durable half is read and written in SQL (`crate::sql`); this module
+//! holds the Valkey side: `room:{id}:state` (the ephemeral half) and
+//! `room:{id}:resolved:{item}` (one resolved item each). Reads merge all of
+//! them in one MGET per key family, for a page of rooms as for one room.
 
-use sea_orm::QueryOrder;
-use sea_orm::entity::prelude::*;
-use sea_orm::sea_query::Expr;
-use sea_orm::{ColumnTrait, Condition, QueryFilter, Set};
+use std::collections::HashMap;
 
-use bakawatch_schema::room::RoomState;
-use bakawatch_schema::room::split::{DurableRoom, EphemeralRoom};
+use bakawatch_schema::room::split::{EphemeralRoom, merge};
+use bakawatch_schema::room::{ResolvedItem, RoomState};
 
-use crate::sql::entities::room;
-use crate::sql::{SqlStoreError, is_unique_violation};
+use crate::sql::SqlStoreError;
+use crate::sql::room_load::DurableRow;
 use crate::valkey::{StoreError, keys};
 
-/// One durable row: the record plus its fencing revision.
-#[derive(Clone, Debug)]
-pub(crate) struct DurableRow {
-    /// The durable half.
-    pub record: DurableRoom,
-    /// Column revision (the durable CAS fence).
-    pub revision: i64,
+/// Keys per MGET: keeps one read bounded on a long list of rooms.
+const MGET_CHUNK: usize = 1000;
+
+/// Merge durable rows with their live halves, in row order. A row without a
+/// state key reads as fresh live defaults; without a resolved key an item
+/// reads as pending. `cache` is `None` on SQL-only handles (tests), which
+/// read every room as having no live half.
+pub(crate) async fn load_states(
+    cache: Option<&crate::valkey::Store>,
+    rows: Vec<DurableRow>,
+) -> Result<Vec<RoomState>, SqlStoreError> {
+    let Some(cache) = cache else {
+        return Ok(rows
+            .into_iter()
+            .map(|row| {
+                let now = row.record.updated_at;
+                merge(row.record, EphemeralRoom::empty(now), &HashMap::new())
+            })
+            .collect());
+    };
+    let state_keys: Vec<String> = rows
+        .iter()
+        .map(|row| keys::room_state(&row.record.room_id))
+        .collect();
+    let states = read_keys(cache, &state_keys).await?;
+    let mut resolved_keys = Vec::new();
+    for row in &rows {
+        for item in &row.record.playlist {
+            resolved_keys.push(keys::room_resolved(&row.record.room_id, &item.id));
+        }
+    }
+    let resolved_raw = read_keys(cache, &resolved_keys).await?;
+    let mut resolved_by_key: HashMap<String, ResolvedItem> = HashMap::new();
+    for (key, raw) in resolved_keys.into_iter().zip(resolved_raw) {
+        if let Some(item) = raw.and_then(|json| decode_resolved(&key, &json)) {
+            resolved_by_key.insert(key, item);
+        }
+    }
+    let mut out = Vec::with_capacity(rows.len());
+    for (row, raw) in rows.into_iter().zip(states) {
+        let ephemeral = raw.and_then(|json| serde_json::from_str::<EphemeralRoom>(&json).ok());
+        let room_id = row.record.room_id.clone();
+        let mut resolved = HashMap::new();
+        for item in &row.record.playlist {
+            let key = keys::room_resolved(&room_id, &item.id);
+            if let Some(found) = resolved_by_key.remove(&key) {
+                resolved.insert(item.id.clone(), found);
+            }
+        }
+        let ephemeral = ephemeral.unwrap_or_else(|| EphemeralRoom::empty(row.record.updated_at));
+        out.push(merge(row.record, ephemeral, &resolved));
+    }
+    Ok(out)
 }
 
-/// Read the durable half, or `None` when the room has no row.
-pub(crate) async fn durable_load(
-    db: &DatabaseConnection,
-    slug: &str,
-) -> Result<Option<DurableRow>, SqlStoreError> {
-    let Some(row) = room::Entity::find_by_id(slug.to_owned()).one(db).await? else {
-        return Ok(None);
-    };
-    let record: DurableRoom = serde_json::from_str(&row.state_json)?;
-    Ok(Some(DurableRow {
-        record,
-        revision: row.revision,
-    }))
+/// The resolved items of one room, keyed by item id. Absent keys are
+/// pending and corrupt values read as absent, so they are simply left out.
+pub(crate) async fn load_resolved(
+    cache: &crate::valkey::Store,
+    room_id: &str,
+    item_ids: &[String],
+) -> Result<HashMap<String, ResolvedItem>, StoreError> {
+    let resolved_keys: Vec<String> = item_ids
+        .iter()
+        .map(|id| keys::room_resolved(room_id, id))
+        .collect();
+    let raw = read_keys(cache, &resolved_keys).await?;
+    let mut out = HashMap::new();
+    for ((item_id, key), json) in item_ids.iter().zip(&resolved_keys).zip(raw) {
+        if let Some(item) = json.and_then(|json| decode_resolved(key, &json)) {
+            out.insert(item_id.clone(), item);
+        }
+    }
+    Ok(out)
 }
 
-/// Insert the room's durable row. `Ok(false)` when the slug already exists.
-pub(crate) async fn durable_insert(
-    db: &DatabaseConnection,
-    record: &DurableRoom,
-    empty_since_ms: Option<i64>,
-) -> Result<bool, SqlStoreError> {
-    let state_json = serde_json::to_string(record)?;
-    let row = room::ActiveModel {
-        slug: Set(record.room_id.clone()),
-        owner_id: Set(record.owner_id.clone()),
-        owner_kind: Set(owner_kind_str(record.owner_kind).to_owned()),
-        permanent: Set(record.permanent),
-        display_name: Set(record.display_name.clone()),
-        empty_since_ms: Set(empty_since_ms),
-        state_json: Set(state_json),
-        revision: Set(0),
-        created_at: Set(record.owner_updated_at),
-        updated_at: Set(record.updated_at),
-    };
-    match room::Entity::insert(row).exec(db).await {
-        Ok(_) => Ok(true),
-        Err(err) if is_unique_violation(&err) => Ok(false),
-        Err(err) => Err(err.into()),
+/// Read `keys` in MGET chunks, aligned with the input.
+async fn read_keys(
+    cache: &crate::valkey::Store,
+    keys: &[String],
+) -> Result<Vec<Option<String>>, StoreError> {
+    let mut out = Vec::with_capacity(keys.len());
+    for chunk in keys.chunks(MGET_CHUNK) {
+        out.extend(cache.mget(chunk).await?);
+    }
+    Ok(out)
+}
+
+/// Decode one resolved item. A corrupt value reads as absent (the item is
+/// pending and resolves again on its next play), and the fault is logged.
+fn decode_resolved(key: &str, json: &str) -> Option<ResolvedItem> {
+    match serde_json::from_str(json) {
+        Ok(item) => Some(item),
+        Err(err) => {
+            tracing::warn!(key = %key, %err, "room resolved item corrupt, reading as pending");
+            None
+        }
     }
 }
 
-/// Replace the durable half when the row is still at `expected_revision`.
-/// Returns `true` when the row moved; `false` means a concurrent writer won.
-pub(crate) async fn durable_cas(
-    db: &DatabaseConnection,
-    record: &DurableRoom,
-    expected_revision: i64,
-) -> Result<bool, SqlStoreError> {
-    let state_json = serde_json::to_string(record)?;
-    let result = room::Entity::update_many()
-        .col_expr(room::Column::StateJson, Expr::value(state_json))
-        .col_expr(room::Column::OwnerId, Expr::value(record.owner_id.clone()))
-        .col_expr(
-            room::Column::OwnerKind,
-            Expr::value(owner_kind_str(record.owner_kind)),
-        )
-        .col_expr(room::Column::Permanent, Expr::value(record.permanent))
-        .col_expr(
-            room::Column::DisplayName,
-            Expr::value(record.display_name.clone()),
-        )
-        .col_expr(room::Column::UpdatedAt, Expr::value(record.updated_at))
-        .col_expr(room::Column::Revision, Expr::value(expected_revision + 1))
-        .filter(room::Column::Slug.eq(record.room_id.clone()))
-        .filter(room::Column::Revision.eq(expected_revision))
-        .exec(db)
-        .await?;
-    Ok(result.rows_affected == 1)
-}
-
-/// Rooms owned by `uid`, in no particular order.
-pub(crate) async fn durable_list_owned(
-    db: &DatabaseConnection,
-    uid: &str,
-) -> Result<Vec<DurableRoom>, SqlStoreError> {
-    Ok(room::Entity::find()
-        .filter(
-            Condition::all()
-                .add(room::Column::OwnerId.eq(uid.to_owned()))
-                .add(
-                    room::Column::OwnerKind
-                        .eq(owner_kind_str(bakawatch_schema::room::OwnerKind::User)),
-                ),
-        )
-        .all(db)
-        .await?
-        .into_iter()
-        .filter_map(|row| serde_json::from_str::<DurableRoom>(&row.state_json).ok())
-        .collect())
-}
-
-/// Every durable room, in slug order.
-pub(crate) async fn durable_list_all(
-    db: &DatabaseConnection,
-) -> Result<Vec<DurableRoom>, SqlStoreError> {
-    Ok(room::Entity::find()
-        .order_by_asc(room::Column::Slug)
-        .all(db)
-        .await?
-        .into_iter()
-        .filter_map(|row| serde_json::from_str::<DurableRoom>(&row.state_json).ok())
-        .collect())
-}
-
-/// Remove the durable row. Absent rows are ignored.
-pub(crate) async fn durable_remove(
-    db: &DatabaseConnection,
-    slug: &str,
-) -> Result<(), SqlStoreError> {
-    room::Entity::delete_by_id(slug.to_owned()).exec(db).await?;
-    Ok(())
-}
-
-/// Read the ephemeral half. A missing, unreadable, or pre-split record reads
-/// as the empty live record (`None` means the room has no live half at all).
+/// Read the ephemeral half of one room. `None` means no live record exists.
 pub(crate) async fn ephemeral_load(
     cache: &crate::valkey::Store,
     room_id: &str,
@@ -150,50 +125,93 @@ pub(crate) async fn ephemeral_load(
     Ok(raw.and_then(|json| serde_json::from_str(&json).ok()))
 }
 
-/// Write the ephemeral half, without a fence (fresh claim path).
+/// Write the ephemeral half without a fence (fresh claim path).
 pub(crate) async fn ephemeral_put(
     cache: &crate::valkey::Store,
     room_id: &str,
     next: &EphemeralRoom,
 ) -> Result<(), StoreError> {
-    let json = serde_json::to_string(next)
-        .map_err(|err| StoreError::client_detail("room live", err.to_string()))?;
+    let json = encode_ephemeral(next)?;
     cache.set(&keys::room_state(room_id), &json).await
 }
 
-/// Replace the ephemeral half when the stored revision is still `expected`.
-pub(crate) async fn ephemeral_cas(
+/// Store the room-state commit: the ephemeral half and the item writes
+/// (`(key, json)`, where an empty json deletes the key), in one script. With
+/// `expected` set, the write is fenced on the stored revision and an absent
+/// state key refuses it (the room is gone). `Ok(false)` means the fence did
+/// not match and nothing was written.
+pub(crate) async fn ephemeral_commit(
     cache: &crate::valkey::Store,
     room_id: &str,
-    expected: u64,
+    expected: Option<u64>,
     next: &EphemeralRoom,
+    items: &[(String, String)],
 ) -> Result<bool, StoreError> {
-    let json = serde_json::to_string(next)
-        .map_err(|err| StoreError::client_detail("room live", err.to_string()))?;
-    let expected = expected.to_string();
+    let json = encode_ephemeral(next)?;
+    let expected = expected.map_or_else(String::new, |rev| rev.to_string());
+    let state_key = keys::room_state(room_id);
+    let mut key_refs: Vec<&str> = vec![state_key.as_str()];
+    let mut argv: Vec<&str> = vec![expected.as_str(), json.as_str()];
+    for (key, value) in items {
+        key_refs.push(key.as_str());
+        argv.push(value.as_str());
+    }
     let (applied, _current): (i32, String) = cache
-        .eval(
-            crate::room_state::ROOM_STATE_CAS_SCRIPT,
-            &[keys::room_state(room_id).as_str()],
-            &[expected.as_str(), json.as_str()],
-        )
+        .eval(crate::room_state::ROOM_STATE_CAS_SCRIPT, &key_refs, &argv)
         .await?;
     Ok(applied == 1)
 }
 
-/// Merge the row with its live half; a room without a live record still
-/// reads (fresh live defaults).
-pub(crate) fn merged(durable: DurableRoom, ephemeral: Option<EphemeralRoom>) -> RoomState {
-    let now = durable.updated_at;
-    bakawatch_schema::room::split::merge(
-        durable,
-        ephemeral.unwrap_or_else(|| EphemeralRoom::empty(now)),
-    )
+/// Move a room's key families from `old_slug` to `new_slug`, including the
+/// resolved key of each item (`item_ids` are the item ids of the room).
+pub(crate) async fn move_live_keys(
+    cache: &crate::valkey::Store,
+    old_slug: &str,
+    new_slug: &str,
+    item_ids: &[String],
+) -> Result<(), StoreError> {
+    let mut owned: Vec<String> = vec![
+        keys::room_state(old_slug),
+        keys::room_state(new_slug),
+        keys::room_identity(old_slug),
+        keys::room_identity(new_slug),
+        keys::room_pending_prunes().to_owned(),
+        keys::playlist_room_previews(old_slug),
+        keys::playlist_room_previews(new_slug),
+        keys::local_media_room_ids(old_slug),
+        keys::local_media_room_ids(new_slug),
+        keys::viewer_room_members(old_slug),
+        keys::viewer_room_members(new_slug),
+    ];
+    for item in item_ids {
+        owned.push(keys::room_resolved(old_slug, item));
+        owned.push(keys::room_resolved(new_slug, item));
+    }
+    let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
+    let _: i64 = cache
+        .eval(
+            crate::valkey::scripts::RENAME_LIVE_KEYS_SCRIPT,
+            &refs,
+            &[old_slug, new_slug],
+        )
+        .await?;
+    Ok(())
 }
 
-fn owner_kind_str(kind: bakawatch_schema::room::OwnerKind) -> &'static str {
-    match kind {
-        bakawatch_schema::room::OwnerKind::User => "user",
-        bakawatch_schema::room::OwnerKind::Anonymous => "anonymous",
+/// The stored JSON of a resolved item, or empty when the item is in its
+/// pending state (the key is then deleted, not written).
+pub(crate) fn encode_resolved(
+    item: &ResolvedItem,
+    source_kind: &str,
+) -> Result<String, StoreError> {
+    if *item == ResolvedItem::pending(source_kind) {
+        return Ok(String::new());
     }
+    serde_json::to_string(item)
+        .map_err(|err| StoreError::client_detail("room resolved", err.to_string()))
+}
+
+fn encode_ephemeral(next: &EphemeralRoom) -> Result<String, StoreError> {
+    serde_json::to_string(next)
+        .map_err(|err| StoreError::client_detail("room live", err.to_string()))
 }

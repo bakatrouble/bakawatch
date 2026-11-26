@@ -5,7 +5,6 @@
 use super::{RoomRegistration, contract::fail};
 use crate::repos::accounts::RegisterOutcome;
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
-use crate::repos::room_record::durable_insert;
 use crate::slugs::normalize_custom_slug;
 use crate::sql::{SqlStore, SqlStoreError};
 use bakawatch_schema::room::split::{merge, split};
@@ -36,11 +35,11 @@ pub(crate) async fn claim_room(
     let mut fresh = create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
     fresh.permanent = reg.permanent;
     fresh.display_name = reg.display_name.map(str::to_owned);
-    let (durable, ephemeral) = split(&fresh);
-    if !durable_insert(repo.db(), &durable, ephemeral.empty_since_ms).await? {
+    let parts = split(&fresh);
+    if !repo.insert_durable(&parts.durable).await? {
         return Ok(None);
     }
-    Ok(Some(merge(durable, ephemeral)))
+    Ok(Some(merge(parts.durable, parts.ephemeral, &parts.resolved)))
 }
 
 /// Rooms: register, duplicate, find, owner lists.

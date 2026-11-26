@@ -10,6 +10,15 @@ pub fn room_state(room_id: &str) -> String {
     format!("room:{room_id}:state")
 }
 
+/// `room:{id}:resolved:{item}` — the resolver output of one playlist item
+/// (JSON `ResolvedItem`), no TTL. Absent reads as the pending state. Written
+/// and deleted by the room-state CAS script, moved on a slug rename, and
+/// removed with its item and with the room.
+#[must_use]
+pub fn room_resolved(room_id: &str, item_id: &str) -> String {
+    format!("room:{room_id}:resolved:{item_id}")
+}
+
 /// `room:{id}:identity` — HASH userId → secret hash, no TTL.
 #[must_use]
 pub fn room_identity(room_id: &str) -> String {

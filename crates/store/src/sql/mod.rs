@@ -17,7 +17,11 @@ pub(crate) mod audit_log;
 pub(crate) mod entities;
 mod identities;
 mod migration;
+pub(crate) mod room_load;
+mod room_rows;
+mod room_write;
 mod rooms;
+mod txn;
 
 pub use entities::{account, audit, identity, room};
 use sea_orm::{ConnectOptions, Database, DatabaseConnection};
@@ -35,6 +39,10 @@ pub enum SqlStoreError {
     Valkey(crate::valkey::StoreError),
     /// Room record JSON failure (read or write).
     Json(serde_json::Error),
+    /// A stored row that does not decode to its domain value (a bad enum
+    /// text, a negative count). Never written by this code; reported, not
+    /// repaired.
+    Corrupt(String),
     /// Bad `DATABASE_URL` (anything but a `sqlite:` or `postgres://` URL).
     Config(String),
     /// The store was built without Valkey and a Valkey-backed half was
@@ -48,6 +56,7 @@ impl std::fmt::Display for SqlStoreError {
             Self::Db(err) => write!(f, "sql store: {err}"),
             Self::Valkey(err) => write!(f, "sql store valkey: {err}"),
             Self::Json(err) => write!(f, "sql store json: {err}"),
+            Self::Corrupt(detail) => write!(f, "sql store corrupt row: {detail}"),
             Self::Config(detail) => write!(f, "sql store config: {detail}"),
             Self::Unavailable(what) => write!(f, "sql store unavailable: {what}"),
         }
@@ -60,7 +69,7 @@ impl std::error::Error for SqlStoreError {
             Self::Db(err) => Some(err),
             Self::Valkey(err) => Some(err),
             Self::Json(err) => Some(err),
-            Self::Config(_) | Self::Unavailable(_) => None,
+            Self::Config(_) | Self::Corrupt(_) | Self::Unavailable(_) => None,
         }
     }
 }
@@ -211,6 +220,30 @@ async fn connect_postgres(url: &str) -> Result<DatabaseConnection, SqlStoreError
     opt.sqlx_logging(false).max_connections(8);
     let db = Database::connect(opt).await?;
     migration::Migrator::up(&db, None).await?;
+    Ok(db)
+}
+
+/// Open `url` and apply migrations up to `steps` (every pending one when
+/// `None`), returning the connection. Tests seed a database at an earlier
+/// schema with `Some(n)`, then finish the migrations with `None`.
+///
+/// # Errors
+///
+/// A connection or migration failure.
+#[cfg(any(test, feature = "test-helpers"))]
+pub async fn migrate_steps(
+    url: &str,
+    steps: Option<u32>,
+) -> Result<DatabaseConnection, SqlStoreError> {
+    let target = if url.starts_with("sqlite:") {
+        with_create_mode(url)
+    } else {
+        url.to_owned()
+    };
+    let mut opt = ConnectOptions::new(target);
+    opt.sqlx_logging(false).max_connections(1);
+    let db = sea_orm::Database::connect(opt).await?;
+    migration::Migrator::up(&db, steps).await?;
     Ok(db)
 }
 

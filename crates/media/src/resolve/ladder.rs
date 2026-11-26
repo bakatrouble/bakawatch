@@ -10,8 +10,8 @@
 //! time only, but `Downloader` is `Clone` + `set_args`, so per-extract
 //! application is race-free).
 
-use crate::resolve::MediaStream;
 use crate::ytdlp::FormatInfo;
+use bakawatch_schema::room::MediaStream;
 
 /// Cap for the selectable ladder and the yt-dlp format/sort target:
 /// 1080; raising it needs new rungs + relay bandwidth.

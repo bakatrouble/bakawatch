@@ -14,8 +14,8 @@ use super::audio_tracks::{is_pairable_audio, ordered_pairable_audio};
 use super::ladder::Selectable;
 use crate::ytdlp::FormatInfo;
 
-use crate::model::MediaStream;
 pub use crate::model::{PairedAudio, PairedHls, PairedVideo, build_paired_master};
+use bakawatch_schema::room::MediaStream;
 
 /// Default audio codec when yt-dlp reports no audio codec.
 const DEFAULT_AUDIO_CODEC: &str = "mp4a.40.2";

@@ -5,12 +5,23 @@
 use bakawatch_schema::account::AccountView;
 use bakawatch_schema::room::RoomState;
 
-use super::room_record;
+use super::room_record::load_states;
 use crate::cli_admin::CreateResult;
 use crate::repos::accounts::{RegisterOutcome, StoredAccount};
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 use crate::sql::{SqlStore, SqlStoreError};
+
+/// One OIDC link of an account: the provider and the time it was linked
+/// (unix seconds, as stored).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct IdentityLink {
+    /// Identity provider id.
+    pub provider: String,
+    /// Link time, as stored.
+    pub linked_at: String,
+}
 use crate::valkey;
+use sea_orm::Condition;
 
 /// Admin repo: accounts and the admin view over sessions and rooms.
 #[derive(Clone, Debug)]
@@ -179,6 +190,15 @@ impl AdminRepo {
         self.sql.claim_oidc_account(new).await
     }
 
+    /// The links of `uid` with their link times, oldest first.
+    ///
+    /// # Errors
+    ///
+    /// A SQL failure.
+    pub async fn load_identity_links(&self, uid: &str) -> Result<Vec<IdentityLink>, SqlStoreError> {
+        self.sql.load_identity_links(uid).await
+    }
+
     /// The provider names linked to `uid`, sorted.
     ///
     /// # Errors
@@ -238,28 +258,14 @@ impl AdminRepo {
         self.cache.revoke_sessions(uid).await
     }
 
-    /// Every room record, in no particular order, with the live half merged.
-    /// Rows whose stored JSON cannot be parsed are skipped silently; a SQL or
-    /// Valkey failure fails the call.
+    /// Every room record in slug order, with its live halves merged. A SQL
+    /// or Valkey failure fails the call.
     ///
     /// # Errors
     ///
     /// A SQL or Valkey failure.
     pub async fn list_room_states(&self) -> Result<Vec<RoomState>, SqlStoreError> {
-        // The durable rows are the room list; each merges its live half.
-        let mut rooms = Vec::new();
-        for record in room_record::durable_list_all(self.sql.db()).await? {
-            rooms.push(self.merge_live(record).await?);
-        }
-        Ok(rooms)
-    }
-
-    /// Merge a durable row with its live half.
-    async fn merge_live(
-        &self,
-        record: bakawatch_schema::room::split::DurableRoom,
-    ) -> Result<RoomState, SqlStoreError> {
-        let ephemeral = room_record::ephemeral_load(&self.cache, &record.room_id).await?;
-        Ok(room_record::merged(record, ephemeral))
+        let rows = self.sql.load_durable(Condition::all()).await?;
+        load_states(Some(&self.cache), rows).await
     }
 }

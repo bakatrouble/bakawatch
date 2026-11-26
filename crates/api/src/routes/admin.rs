@@ -91,6 +91,7 @@ fn user_row(view: UserView) -> AdminUserRow {
         site_role: view.site_role,
         disabled: view.disabled,
         login_methods: view.login_methods,
+        identities: view.identities,
         created_at: view.created_at,
     }
 }

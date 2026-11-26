@@ -5,8 +5,8 @@
 use serde_json::json;
 
 use bakawatch_media::config::{JellyfinApiKey, JellyfinServer};
-use bakawatch_media::model::TrackKind;
 use bakawatch_media::resolve::jellyfin::tracks::{MediaStreamDto, source_tracks};
+use bakawatch_schema::room::TrackKind;
 
 const ITEM: &str = "0123456789abcdef0123456789abcdef";
 const SOURCE: &str = "srcsrcsrcsrcsrcsrcsrcsrcsrcsrcsrc";

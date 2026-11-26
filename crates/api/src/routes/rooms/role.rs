@@ -105,7 +105,7 @@ pub async fn update_participant_role(
             }),
     };
     let hub = state.hub.as_ref();
-    match set_role(&state.store, hub, attempt).await {
+    match Box::pin(set_role(&state.store, hub, attempt)).await {
         Ok(next) => {
             let youtube_default = state
                 .hub

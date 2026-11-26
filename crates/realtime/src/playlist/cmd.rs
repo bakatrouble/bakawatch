@@ -6,12 +6,9 @@
 //! module first. Live store + T19 resolver wiring
 //! lives in [`crate::resolve::live`].
 
-use std::collections::HashMap;
-
 use serde_json::{Value, json};
 
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
-use crate::resolve::thumbnail::THUMBNAIL_URL_EXTRA;
 use crate::room::actionlog::append_with_limit;
 use crate::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_egress::guard::{
@@ -96,6 +93,21 @@ pub(crate) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, action: &str, 
     append_with_limit(state, entry, ctx.action_log_limit);
 }
 
+/// Log one resolver write-back. The action log and the update time move; the
+/// structural revision does not, and the durable half is untouched, so a
+/// resolve or a player's error report writes only the item's resolved key.
+pub(crate) fn touch_resolver(
+    state: &mut RoomState,
+    ctx: &PlaylistCtx<'_>,
+    action: &str,
+    detail: Value,
+) {
+    state.updated_at = ctx.now_ms;
+    let mut entry = ActionLogEntry::new(action, ctx.actor_id, ctx.now_ms);
+    entry.detail = Some(detail);
+    append_with_limit(state, entry, ctx.action_log_limit);
+}
+
 /// Find an item by id.
 pub(crate) fn find<'a>(
     state: &'a mut RoomState,
@@ -128,19 +140,15 @@ pub fn add_resolving(
         .map_err(|e| PlaylistCmdError::Ssrf(e.to_string()))?;
     let id = format!("item-{}", state.structural_revision);
     state.playlist.push(PlaylistItem {
-        chapters: Vec::new(),
-        sponsor_segments: Vec::new(),
         id: id.clone(),
         name: name
             .filter(|n| !n.trim().is_empty())
             .unwrap_or(url)
             .to_owned(),
         source_kind: "remote_url".to_owned(),
-        playback_mode: String::new(),
         source_url: url.to_owned(),
-        playable_url: String::new(),
         ingest_status: "resolving".to_owned(),
-        extra: HashMap::new(),
+        ..PlaylistItem::default()
     });
     touch(
         state,
@@ -168,49 +176,26 @@ pub fn apply_resolved(
     "remote_url".clone_into(&mut item.source_kind);
     item.playable_url.clone_from(&resolved.playable_url);
     "ready".clone_into(&mut item.ingest_status);
-    item.extra.remove("ingestError");
-    item.extra
-        .insert("mediaStreams".to_owned(), json!(resolved.streams));
-    item.extra
-        .insert("textTracks".to_owned(), json!(resolved.text_tracks));
-    item.extra
-        .insert("audioTracks".to_owned(), json!(resolved.audio_tracks));
-    item.extra.insert(
-        "unavailableTextTracks".to_owned(),
-        json!(resolved.unavailable_text_tracks),
-    );
-    item.extra.insert(
-        "defaultStreamId".to_owned(),
-        json!(resolved.default_stream_id),
-    );
-    item.extra
-        .insert("isLive".to_owned(), json!(resolved.is_live));
+    item.ingest_error = None;
+    item.media_streams.clone_from(&resolved.streams);
+    item.text_tracks.clone_from(&resolved.text_tracks);
+    item.audio_tracks.clone_from(&resolved.audio_tracks);
+    item.unavailable_text_tracks
+        .clone_from(&resolved.unavailable_text_tracks);
+    item.default_stream_id
+        .clone_from(&resolved.default_stream_id);
+    item.is_live = Some(resolved.is_live);
     item.chapters.clone_from(&resolved.chapters);
     item.sponsor_segments.clone_from(&resolved.sponsor_segments);
     // A resolved thumbnail (Jellyfin `Images/Primary`, already minted) is
-    // served as `thumbnailUrl`; without one, a stale value is dropped so the
-    // generated-thumbnail job can run again.
-    match &resolved.thumbnail_url {
-        Some(url) => {
-            item.extra
-                .insert(THUMBNAIL_URL_EXTRA.to_owned(), json!(url));
-        }
-        None => {
-            item.extra.remove(THUMBNAIL_URL_EXTRA);
-        }
+    // served as the item's thumbnail; without one, a stale value is dropped
+    // so the generated-thumbnail job can run again.
+    item.thumbnail_url.clone_from(&resolved.thumbnail_url);
+    if let Some(secs) = resolved.duration_secs {
+        item.duration_seconds = Some(duration_f64(secs));
     }
-    if let Some(d) = resolved.duration_secs {
-        item.extra.insert("durationSeconds".to_owned(), json!(d));
-    }
-    match &resolved.author {
-        Some(author) => {
-            item.extra.insert("author".to_owned(), json!(author));
-        }
-        None => {
-            item.extra.remove("author");
-        }
-    }
-    touch(
+    item.author.clone_from(&resolved.author);
+    touch_resolver(
         state,
         ctx,
         "playlist.resolve",
@@ -228,14 +213,23 @@ pub fn apply_resolve_error(
 ) -> Result<(), PlaylistCmdError> {
     let item = find(state, item_id)?;
     "error".clone_into(&mut item.ingest_status);
-    item.extra.insert("ingestError".to_owned(), json!(message));
-    touch(
+    item.ingest_error = Some(message.to_owned());
+    touch_resolver(
         state,
         ctx,
         "playlist.resolve",
         json!({"itemId": item_id, "status": "error", "error": message}),
     );
     Ok(())
+}
+
+/// Whole seconds from the resolver as the item's duration (exact up to 2^53).
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "resolver durations are whole seconds far below 2^53"
+)]
+fn duration_f64(secs: u64) -> f64 {
+    secs as f64
 }
 
 /// Restart the room timeline at 0 without touching the paused flag: the
@@ -312,8 +306,7 @@ pub fn retry_reset(
 ) -> Result<(), PlaylistCmdError> {
     let item = find(state, item_id)?;
     "resolving".clone_into(&mut item.ingest_status);
-    item.extra.remove("ingestError");
-    item.extra.remove("error");
+    item.ingest_error = None;
     touch(state, ctx, "playlist.retry", json!({"itemId": item_id}));
     Ok(())
 }

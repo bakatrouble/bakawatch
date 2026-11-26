@@ -6,7 +6,6 @@ use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_store::publish::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
-use std::collections::HashMap;
 use std::time::Duration;
 
 fn sample(room: &str, revision: u64) -> RoomState {
@@ -20,10 +19,7 @@ fn big(room: &str, revision: u64) -> RoomState {
     let mut state = sample(room, revision);
     let item = bakawatch_schema::room::PlaylistItem {
         id: "big".to_owned(),
-        extra: HashMap::from([(
-            "blob".to_owned(),
-            serde_json::Value::String("x".repeat(STATE_PUBLISH_MAX_BYTES)),
-        )]),
+        ingest_error: Some("x".repeat(STATE_PUBLISH_MAX_BYTES)),
         ..Default::default()
     };
     state.playlist.push(item);

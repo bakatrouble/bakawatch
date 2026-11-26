@@ -1,8 +1,5 @@
-use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-
-use serde_json::json;
 
 use bakawatch_media::model::ResolveFailure;
 use bakawatch_media::model::ResolvedMedia;
@@ -45,7 +42,7 @@ async fn seeded_room(status: &str) -> (bakawatch_store::Store, u64) {
         source_url: "https://cdn.example/x.mp4".to_owned(),
         playable_url: String::new(),
         ingest_status: status.to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     });
     let revision = state.structural_revision;
     store.live.put_state(&state).await.expect("seed");
@@ -91,6 +88,13 @@ async fn saved_item(store: &bakawatch_store::Store) -> PlaylistItem {
 #[tokio::test]
 async fn resolving_item_is_rerun_and_marked_ready() {
     let (store, before) = seeded_room("resolving").await;
+    let revision_before = store
+        .live
+        .get_state("r1")
+        .await
+        .expect("read")
+        .expect("room")
+        .revision;
     let serve = serve_config();
     let called = Arc::new(AtomicBool::new(false));
     let hit = called.clone();
@@ -112,6 +116,16 @@ async fn resolving_item_is_rerun_and_marked_ready() {
     assert_eq!(item.ingest_status, "ready");
     assert_eq!(item.name, "Ready Title");
     assert_eq!(item.playable_url, "https://cdn.example/x.mp4");
+    let saved_state = store
+        .live
+        .get_state("r1")
+        .await
+        .expect("read")
+        .expect("room");
+    assert_eq!(
+        saved_state.structural_revision, before,
+        "a resolver write is no playlist structure change"
+    );
     assert!(
         store
             .live
@@ -119,9 +133,9 @@ async fn resolving_item_is_rerun_and_marked_ready() {
             .await
             .expect("read")
             .expect("room")
-            .structural_revision
-            > before,
-        "write must bump the revision"
+            .revision
+            > revision_before,
+        "write must bump the record revision"
     );
 }
 
@@ -161,6 +175,13 @@ async fn ready_item_is_dropped_without_rerun() {
 async fn failing_rerun_marks_resolve_abandoned() {
     let (store, before) = seeded_room("resolving").await;
     let serve = serve_config();
+    let revision_before = store
+        .live
+        .get_state("r1")
+        .await
+        .expect("read")
+        .expect("room")
+        .revision;
     let decision = handle_abandoned_resolve(
         &store,
         &serve,
@@ -174,20 +195,20 @@ async fn failing_rerun_marks_resolve_abandoned() {
     assert_eq!(decision, ReclaimDecision::MarkedError);
     let item = saved_item(&store).await;
     assert_eq!(item.ingest_status, "error");
+    assert_eq!(item.ingest_error.as_deref(), Some(RESOLVE_ABANDONED));
+    let after = store
+        .live
+        .get_state("r1")
+        .await
+        .expect("read")
+        .expect("room");
     assert_eq!(
-        item.extra.get("ingestError"),
-        Some(&json!(RESOLVE_ABANDONED))
+        after.structural_revision, before,
+        "a resolver error is no playlist structure change"
     );
     assert!(
-        store
-            .live
-            .get_state("r1")
-            .await
-            .expect("read")
-            .expect("room")
-            .structural_revision
-            > before,
-        "error write must bump the revision"
+        after.revision > revision_before,
+        "error write must bump the record revision"
     );
 }
 
@@ -297,7 +318,7 @@ async fn first_play_concurrent_write_during_resolve_survives() {
         item_id: "i1",
     };
     let racer = store.clone();
-    let outcome = bakawatch_realtime::resolve::first_play::resolve_item_once(
+    let outcome = Box::pin(bakawatch_realtime::resolve::first_play::resolve_item_once(
         &store,
         &bakawatch_egress::dns::SystemDns,
         &target,
@@ -310,7 +331,7 @@ async fn first_play_concurrent_write_during_resolve_survives() {
             .expect("concurrent write");
             Ok::<ResolvedMedia, ResolveFailure>(ready_media())
         },
-    )
+    ))
     .await;
     assert!(
         matches!(

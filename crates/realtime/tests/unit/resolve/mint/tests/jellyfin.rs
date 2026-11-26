@@ -6,7 +6,8 @@ use super::*;
 use super::{FakeDns, ctx, relay_media, seeded_state, target};
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::model::ResolvedMedia;
-use bakawatch_media::model::{AudioTrack, MediaStream, SourceKind, TextTrack, TrackKind};
+use bakawatch_media::model::SourceKind;
+use bakawatch_schema::room::{AudioTrack, MediaStream, TextTrack, TrackKind};
 use bakawatch_schema::shared::PlaybackMode;
 
 const KEY: &str = "KEY-SECRET-xyz-789";
@@ -60,20 +61,13 @@ async fn jellyfin_item_stores_no_key_in_playable_streams_or_thumbnail() {
     let item = &state.playlist[0];
     assert_eq!(item.ingest_status, "ready");
     assert!(item.playable_url.starts_with("/api/media/proxy/"));
-    let stored_thumb = item
-        .extra
-        .get("thumbnailUrl")
-        .and_then(|v| v.as_str())
-        .expect("thumbnail stamped");
+    let stored_thumb = item.thumbnail_url.as_deref().expect("thumbnail stamped");
     assert!(
         stored_thumb.starts_with("/api/media/proxy/"),
         "{stored_thumb}"
     );
-    let streams = item
-        .extra
-        .get("mediaStreams")
-        .and_then(|v| v.as_array())
-        .expect("streams kept");
+    let streams = serde_json::to_value(&item.media_streams).expect("streams");
+    let streams = streams.as_array().expect("streams kept");
     assert_eq!(streams[0]["src"], serde_json::json!(item.playable_url));
 
     let wire = serde_json::to_string(item).expect("item serializes");
@@ -143,7 +137,8 @@ async fn jellyfin_tracks_store_only_minted_sources() {
 
     let item = &state.playlist[0];
     assert_eq!(item.ingest_status, "ready");
-    let audio = item.extra["audioTracks"].as_array().expect("audio tracks");
+    let audio = serde_json::to_value(&item.audio_tracks).expect("audio tracks");
+    let audio = audio.as_array().expect("audio tracks");
     assert_eq!(audio.len(), 1, "the refused track is dropped");
     assert!(
         audio[0]["src"]
@@ -151,14 +146,15 @@ async fn jellyfin_tracks_store_only_minted_sources() {
             .unwrap_or_default()
             .starts_with("/api/media/proxy/")
     );
-    let text = item.extra["textTracks"].as_array().expect("text tracks");
+    let text = serde_json::to_value(&item.text_tracks).expect("text tracks");
+    let text = text.as_array().expect("text tracks");
     assert!(
         text[0]["src"]
             .as_str()
             .unwrap_or_default()
             .starts_with("/api/media/proxy/")
     );
-    assert_eq!(item.extra["unavailableTextTracks"][0], "Signs (PGS)");
+    assert_eq!(item.unavailable_text_tracks[0], "Signs (PGS)");
     let wire = serde_json::to_string(item).expect("item serializes");
     assert!(!wire.contains(KEY), "key in stored item: {wire}");
     assert!(!wire.contains("ApiKey"), "query in stored item: {wire}");

@@ -18,8 +18,9 @@ use url::Url;
 use super::tracks::{MediaStreamDto, SourceTracks, source_tracks};
 use super::{JellyfinLink, item_page_url};
 use crate::config::JellyfinServer;
-use crate::model::{MediaStream, ResolveFailure, ResolvedMedia, SourceKind};
+use crate::model::{ResolveFailure, ResolvedMedia, SourceKind};
 use crate::upstream::upstream_buffered_client;
+use bakawatch_schema::room::MediaStream;
 use bakawatch_schema::shared::PlaybackMode;
 
 /// Bitrate ceiling sent with the master playlist request.

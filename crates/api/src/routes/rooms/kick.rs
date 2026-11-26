@@ -98,7 +98,7 @@ pub async fn kick_participant(
             }),
     };
     let hub = state.hub.as_ref();
-    match apply_kick(&state.store, hub, attempt).await {
+    match Box::pin(apply_kick(&state.store, hub, attempt)).await {
         Ok(next) => {
             let youtube_default = state
                 .hub

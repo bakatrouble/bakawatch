@@ -1,12 +1,10 @@
-use std::collections::HashMap;
-
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::model::{
-    PairedAudio, PairedHls, PairedVideo, SourceKind, TextTrack, build_paired_master,
+    PairedAudio, PairedHls, PairedVideo, SourceKind, build_paired_master,
 };
 use bakawatch_realtime::resolve::mint::*;
-use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
+use bakawatch_schema::room::{TextTrack, create_room_state};
 use bakawatch_store::tokens::PROXY_PATH_PREFIX;
 use bakawatch_store::tokens::url_sha256_hex;
 
@@ -78,7 +76,7 @@ fn seeded_state(source_url: &str, playable: &str, status: &str) -> RoomState {
         source_url: source_url.to_owned(),
         playable_url: playable.to_owned(),
         ingest_status: status.to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     });
     state
 }
@@ -200,7 +198,7 @@ async fn private_relay_target_fails_closed() {
     .expect("error path still applies");
     let item = &state.playlist[0];
     assert_eq!(item.ingest_status, "error");
-    assert!(item.extra.contains_key("ingestError"));
+    assert!(item.ingest_error.is_some());
     assert!(item.playable_url.is_empty(), "never a raw private URL");
 }
 

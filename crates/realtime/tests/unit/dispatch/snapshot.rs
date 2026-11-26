@@ -43,7 +43,6 @@ fn snapshot_carries_display_name_null_when_unset() {
 
 #[test]
 fn snapshot_carries_item_author_when_stamped() {
-    use std::collections::HashMap;
     let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
     s.playlist.push(bakawatch_schema::room::PlaylistItem {
         sponsor_segments: Vec::new(),
@@ -55,7 +54,8 @@ fn snapshot_carries_item_author_when_stamped() {
         source_url: "https://example.com/v.mp4".to_owned(),
         playable_url: "https://example.com/v.mp4".to_owned(),
         ingest_status: "ready".to_owned(),
-        extra: HashMap::from([("author".to_owned(), serde_json::json!("Some Channel"))]),
+        author: Some("Some Channel".to_owned()),
+        ..Default::default()
     });
     let snap = build_snapshot_value(&s, false);
     assert_eq!(

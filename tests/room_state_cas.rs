@@ -117,7 +117,7 @@ fn item(id: &str) -> PlaylistItem {
         source_url: format!("https://example.com/{id}.mp4"),
         playable_url: String::new(),
         ingest_status: "resolving".to_owned(),
-        extra: HashMap::new(),
+        ..Default::default()
     }
 }
 

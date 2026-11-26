@@ -1916,6 +1916,19 @@ components:
       - entryId
       - itemId
       description: "One imported entry: the preview id plus the new playlist item id."
+    AdminIdentityLink:
+      type: object
+      properties:
+        provider:
+          type: string
+          description: Identity provider id (the `provider` of the link).
+        linkedAt:
+          type: string
+          description: Unix seconds when the identity was linked, as stored.
+      required:
+      - provider
+      - linkedAt
+      description: One linked OIDC identity of an account.
     AdminRoomRow:
       type: object
       properties:
@@ -1941,6 +1954,10 @@ components:
         createdAt:
           type: integer
           format: int64
+        updatedAt:
+          type: integer
+          format: int64
+          description: Unix millis of the room's last durable write.
       required:
       - id
       - slug
@@ -1948,6 +1965,7 @@ components:
       - ownerKind
       - participantCount
       - createdAt
+      - updatedAt
       description: "One row of `GET /api/admin/rooms`: the room record projected to the list shape."
     AdminRoomsResponse:
       type: object
@@ -1986,6 +2004,11 @@ components:
           items:
             type: string
           description: Login methods (`local`, `oidc`).
+        identities:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminIdentityLink"
+          description: Linked OIDC identities, one per link, with the time each was linked.
         createdAt:
           type: string
           description: Unix seconds at creation, as stored.
@@ -1995,6 +2018,7 @@ components:
       - siteRole
       - disabled
       - loginMethods
+      - identities
       - createdAt
       description: One row of the admin user list and the PATCH response.
     AnonymousIdentity:
@@ -2011,6 +2035,37 @@ components:
           - "null"
           description: Anonymous caller secret (ignored when a session is present).
       description: "Anonymous caller identity: the browser-kept pair, verified against the stored hash when no session is present. Both members are optional so an absent `identity` object and `{}` behave the same (no identity)."
+    AudioTrack:
+      type: object
+      properties:
+        id:
+          type: string
+          description: yt-dlp `format_id` of the chosen rendition for this language.
+        label:
+          type: string
+          description: Display label (note prefix or language, ≤64 chars).
+        language:
+          type:
+          - string
+          - "null"
+          description: BCP-47 language tag, when reported.
+        isDefault:
+          type: boolean
+          description: True for the default (original-language, else first) track.
+        autoDubbed:
+          type: boolean
+          description: True when the note marks an auto-dubbed rendition.
+        src:
+          type:
+          - string
+          - "null"
+          description: "Playable source of this track on its own (Jellyfin: the transcoded master with `AudioStreamIndex`). Unminted until the mint step replaces it; absent for yt-dlp renditions, which play through the paired master."
+      required:
+      - id
+      - label
+      - isDefault
+      - autoDubbed
+      description: One playlist audio track. `serde` is camelCase for later wire use.
     AuthPolicy:
       type: object
       properties:
@@ -2382,6 +2437,40 @@ components:
       - displayName
       - siteRole
       description: The logged-in user block of the response.
+    MediaStream:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Stream id (`auto` for adaptive, yt-dlp `format_id` otherwise).
+        src:
+          type: string
+          description: Source URL (unminted when relay is planned; the mint step replaces it).
+        height:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+          maximum: 4294967295
+          description: Frame height in px; `None` for adaptive manifests.
+        label:
+          type: string
+          description: Display label (`Auto`, `720p`, …).
+        codecs:
+          type:
+          - string
+          - "null"
+          description: Combined `vcodec,acodec` string, when known.
+        adaptive:
+          type: boolean
+          description: True for HLS/DASH manifests (ABR lives in the player menu).
+      required:
+      - id
+      - src
+      - label
+      - adaptive
+      description: One selectable stream. `serde` is camelCase for later wire use.
     MoveRequest:
       type: object
       properties:
@@ -2664,14 +2753,101 @@ components:
           type: string
         sourceKind:
           type: string
-        playbackMode:
-          type: string
         sourceUrl:
           type: string
+        playbackMode:
+          type: string
+          description: "Resolver: `direct`, `relay`, or empty until resolved."
         playableUrl:
           type: string
+          description: "Resolver: the default playable URL (minted when relayed)."
         ingestStatus:
           type: string
+          description: "Resolver: `resolving`, `ready`, or `error`."
+        ingestError:
+          type:
+          - string
+          - "null"
+          description: Resolver or player error message, when the item failed.
+        durationSeconds:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Known length in seconds (durable).
+        durationMs:
+          type:
+          - number
+          - "null"
+          format: double
+          description: Known length in milliseconds (durable; read as an alias of `durationSeconds`).
+        thumbnailUrl:
+          type:
+          - string
+          - "null"
+          description: "Thumbnail URL (durable): a minted upstream image or a generated thumbnail."
+        author:
+          type:
+          - string
+          - "null"
+          description: Channel or uploader name (durable).
+        importedFromPlaylistId:
+          type:
+          - string
+          - "null"
+          description: Playlist id this item was imported from (durable).
+        localMediaId:
+          type:
+          - string
+          - "null"
+          description: Provider's local media id for `local_file` items (durable).
+        localMimeType:
+          type:
+          - string
+          - "null"
+          description: Provider-declared MIME type of a local file (durable).
+        localSizeBytes:
+          type:
+          - integer
+          - "null"
+          format: int64
+          minimum: 0
+          description: Provider-declared size of a local file in bytes (durable).
+        localOriginUserId:
+          type:
+          - string
+          - "null"
+          description: User id of the member who added a local file (durable).
+        isLive:
+          type:
+          - boolean
+          - "null"
+          description: "Resolver: whether the item is a live broadcast."
+        mediaStreams:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaStream"
+          description: "Resolver: selectable streams. Omitted when empty."
+        textTracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TextTrack"
+          description: "Resolver: caption tracks. Omitted when empty."
+        audioTracks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AudioTrack"
+          description: "Resolver: audio renditions. Omitted when empty."
+        unavailableTextTracks:
+          type: array
+          items:
+            type: string
+          description: "Resolver: subtitle labels the resolver cannot serve as text."
+        defaultStreamId:
+          type:
+          - string
+          - "null"
+          description: "Resolver: id of the default stream, when any stream exists."
         chapters:
           type: array
           items:
@@ -2686,8 +2862,9 @@ components:
             empty.
       required:
       - id
-      additionalProperties: {}
-      description: One playlist entry. Anything beyond the core fields rides along in `extra`.
+      description: >-
+        One playlist entry, merged from its durable and resolver halves. Absent
+        optional fields are omitted from the wire, as before the split.
     PlaylistStateResponse:
       type: object
       properties:
@@ -3139,6 +3316,52 @@ components:
       - userIds
       - atMs
       description: Notice that a wait ended with viewers still stalled past the cap.
+    TextTrack:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Track id (`{language}-{position}`, 1-based).
+        src:
+          type: string
+          description: "Source URL: raw upstream URL until the mint step proxies it."
+        label:
+          type: string
+          description: Display label (track name or language, ≤64 chars).
+        language:
+          type:
+          - string
+          - "null"
+          description: BCP-47 language tag, when known.
+        kind:
+          $ref: "#/components/schemas/TrackKind"
+          description: Manual subtitle vs automatic caption.
+        type:
+          type: string
+          description: Container format (`vtt`, `srt`, …). Wire name `type`.
+        isDefault:
+          type: boolean
+          description: True for the original-language track (else the first track).
+        needsMint:
+          type: boolean
+          writeOnly: true
+          description: >-
+            True while `src` is unminted. Skipped on the wire (server-internal mint flag,
+            never sent to clients).
+      required:
+      - id
+      - src
+      - label
+      - kind
+      - type
+      - isDefault
+      description: One playlist text track. `serde` is camelCase for later wire use.
+    TrackKind:
+      type: string
+      enum:
+      - captions
+      - subtitles
+      description: "Track kind: manual upload vs machine-generated caption."
     UnlinkResponse:
       type: object
       properties:

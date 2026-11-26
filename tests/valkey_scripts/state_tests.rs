@@ -177,10 +177,7 @@ async fn valkey_room_state_pubsub() {
     huge.revision = 2;
     let item = bakawatch_schema::room::PlaylistItem {
         id: "big".to_owned(),
-        extra: std::collections::HashMap::from([(
-            "blob".to_owned(),
-            serde_json::Value::String("x".repeat(128 * 1024)),
-        )]),
+        ingest_error: Some("x".repeat(128 * 1024)),
         ..Default::default()
     };
     huge.playlist.push(item);
