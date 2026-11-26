@@ -17,7 +17,6 @@ import {
     importPlaylist,
     movePlaylistItem,
     removePlaylistItem,
-    renamePlaylistItem,
     retryPlaylistItem,
 } from '../api/http/playlist';
 import { ApiError } from '../api/types';
@@ -251,20 +250,6 @@ export function usePlaylist(
         }
     }
 
-    // POST /api/rooms/{id}/playlist/items/{itemId} {name}.
-    async function renameItem(itemId: string, name: string): Promise<boolean> {
-        if (itemId === '' || name.trim() === '') {
-            return false;
-        }
-        try {
-            await renamePlaylistItem(getRoomId(), itemId, name);
-            return true;
-        } catch (error) {
-            reportFailure(error);
-            return false;
-        }
-    }
-
     // DELETE /api/rooms/{id}/playlist/items/{itemId}.
     async function removeItem(itemId: string): Promise<boolean> {
         if (itemId === '') {
@@ -309,7 +294,6 @@ export function usePlaylist(
         addLocalFile,
         advanceItem,
         moveItem,
-        renameItem,
         removeItem,
         retryItem,
         dispose,

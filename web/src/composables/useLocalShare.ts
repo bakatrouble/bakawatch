@@ -81,7 +81,6 @@ export function useLocalShare(
 ) {
     const sharing = ref(false);
     const shareError = ref('');
-    const lastSharedId = ref<string | null>(null);
     // Reload-restore flow: persisted FSA handles from IndexedDB
     // need a fresh user gesture (requestPermission) before this tab can
     // answer range reads again.
@@ -301,7 +300,6 @@ export function useLocalShare(
             sizeBytes: file.size,
             contentType: mimeType,
         });
-        lastSharedId.value = localMediaId;
         return { ok: true, localMediaId, error: null };
     }
 
@@ -330,7 +328,6 @@ export function useLocalShare(
     return {
         sharing,
         shareError,
-        lastSharedId,
         pickAndShare,
         shareFile,
         restoreCandidates,

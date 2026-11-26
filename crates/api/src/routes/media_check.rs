@@ -126,7 +126,7 @@ where
 
 /// Build the rate-limited check route over the given dependencies, counting
 /// 429s into a fresh (unshared) counter. Tests that assert on the counter
-/// use [`router_with_metrics`]; production uses [`production_router`].
+/// use [`router_with_metrics`]; production uses [`production_router_with_metrics`].
 pub fn router<E, T, D>(deps: CheckDeps<E, T, D>) -> Router
 where
     E: Extractor + Clone + Send + Sync + 'static,
@@ -164,16 +164,6 @@ where
 /// `upstream_buffered_client()`, system DNS. Fails startup on a malformed
 /// allowlist (fail closed, loud).
 pub type ProductionDeps = CheckDeps<YtDlp, ReqwestTransport, SystemDns>;
-
-/// Production route: [`router`] over [`ProductionDeps`].
-pub fn production_router(media: &MediaArgs, ytdlp: YtDlp) -> Result<Router, String> {
-    production_router_with_metrics(
-        media,
-        ytdlp,
-        RateLimitMetrics::new(),
-        ClientIpExtractor::new(),
-    )
-}
 
 /// Production route counting 429s into `metrics` (the handle `/api/health`
 /// snapshots). Fails startup on a malformed allowlist (fail closed, loud).

@@ -170,5 +170,3 @@ export function useVideoJsControls(
         getMediaElement,
     };
 }
-
-export type VideoJsControls = ReturnType<typeof useVideoJsControls>;

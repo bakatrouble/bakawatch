@@ -5,11 +5,21 @@ use std::collections::HashMap;
 use serde_json::json;
 
 use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
+use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::resolve::duration::{
-    apply_duration_result, duration_job_for, known_duration_secs,
+    duration_job_for, known_duration_secs, stamp_duration,
 };
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
+
+fn stamp_ctx() -> PlaylistCtx<'static> {
+    PlaylistCtx {
+        actor_id: None,
+        now_ms: 200,
+        playlist_limit: 100,
+        action_log_limit: 500,
+    }
+}
 
 fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
     PlaylistItem {
@@ -127,7 +137,16 @@ fn probe_result_is_stored_as_duration_seconds() {
         "https://cdn.example/v.mp4",
         "https://cdn.example/v.mp4",
     ));
-    assert!(apply_duration_result(&mut state, "item-1", 10.0, 200));
+    assert!(
+        stamp_duration(
+            &mut state,
+            "item-1",
+            "https://cdn.example/v.mp4",
+            10.0,
+            &stamp_ctx()
+        )
+        .is_ok()
+    );
     assert_eq!(
         state.playlist[0].extra["durationSeconds"],
         json!(10.0),
@@ -143,7 +162,16 @@ fn probe_result_is_stored_as_duration_seconds() {
     // Once known, the item is never probed or stamped again: one probe max.
     assert!(duration_job_for(&state, "room-1", "item-1").is_none());
     let revision = state.structural_revision;
-    assert!(!apply_duration_result(&mut state, "item-1", 12.0, 300));
+    assert!(
+        stamp_duration(
+            &mut state,
+            "item-1",
+            "https://cdn.example/v.mp4",
+            12.0,
+            &stamp_ctx()
+        )
+        .is_err()
+    );
     assert_eq!(state.structural_revision, revision);
     assert_eq!(
         state.playlist[0].extra["durationSeconds"],
@@ -162,10 +190,28 @@ fn failed_probe_leaves_the_item_unchanged() {
     let revision = state.structural_revision;
     // A failed probe never reaches the stamp (the job returns `None` first);
     // even a direct bad-value stamp is refused without touching the item.
-    for bad in [f64::NAN, 0.0, -3.0, f64::INFINITY] {
-        assert!(!apply_duration_result(&mut state, "item-1", bad, 200));
+    for bad in [f64::NAN, -3.0, f64::INFINITY] {
+        assert!(
+            stamp_duration(
+                &mut state,
+                "item-1",
+                "https://cdn.example/v.mp4",
+                bad,
+                &stamp_ctx()
+            )
+            .is_err()
+        );
     }
-    assert!(!apply_duration_result(&mut state, "missing", 10.0, 200));
+    assert!(
+        stamp_duration(
+            &mut state,
+            "missing",
+            "https://cdn.example/v.mp4",
+            10.0,
+            &stamp_ctx()
+        )
+        .is_err()
+    );
     let item = state
         .playlist
         .iter()

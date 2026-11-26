@@ -15,16 +15,6 @@ impl Store {
             .await
     }
 
-    /// `true` when a `user:{uid}` account row exists. Room ownership
-    /// resolution uses this: an identity with an account row is a `user`,
-    /// otherwise `anonymous`.
-    pub async fn account_exists(&self, uid: &str) -> Result<bool, StoreError> {
-        let key = self.pk(&crate::valkey::keys::user(uid));
-        let mut c = self.conn();
-        self.run("account_exists", Some(key.as_str()), c.exists(key.clone()))
-            .await
-    }
-
     /// Write a string value with no expiry, for keys kept
     /// without a TTL (rooms, accounts, audit log, index sets).
     pub async fn set(&self, key: &str, value: &str) -> Result<(), StoreError> {
@@ -112,20 +102,5 @@ impl Store {
         let key = self.pk(key);
         self.run("del", Some(key.as_str()), self.conn().del(key.as_str()))
             .await
-    }
-
-    /// Batched string reads in one round trip: one Lua step that `GET`s
-    /// every key. Used for room-state listing (`room:{id}:state` values are
-    /// JSON strings), replacing one `GET` per room. Missing keys come back
-    /// as `None`, in input order.
-    pub async fn mget_many(&self, keys: &[String]) -> Result<Vec<Option<String>>, StoreError> {
-        const SCRIPT: &str = r#"local out = {}
-        for i, k in ipairs(KEYS) do out[i] = redis.call("GET", k) end
-        return out"#;
-        if keys.is_empty() {
-            return Ok(Vec::new());
-        }
-        let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
-        self.eval(SCRIPT, &refs, &[]).await
     }
 }

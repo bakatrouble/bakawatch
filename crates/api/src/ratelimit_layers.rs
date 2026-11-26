@@ -12,10 +12,10 @@ use tower_governor::GovernorError;
 use crate::routes::http_problem::{problem_response, problem_response_with_headers, status_code};
 use bakawatch_ratelimit::http::{
     KeyedRateLimitLayer, MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, OTLP_IP_BURST,
-    OTLP_IP_PER_MINUTE, PLAYLIST_PREVIEW_BURST, PLAYLIST_PREVIEW_PER_MINUTE, PROXY_IP_BURST,
-    PROXY_IP_PER_MINUTE, PROXY_TOKEN_BURST, PROXY_TOKEN_PER_MINUTE, keyed_limit_nonzero,
+    OTLP_IP_PER_MINUTE, PROXY_IP_BURST, PROXY_IP_PER_MINUTE, PROXY_TOKEN_BURST,
+    PROXY_TOKEN_PER_MINUTE, keyed_limit_nonzero,
 };
-use bakawatch_ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor, SessionUserExtractor};
+use bakawatch_ratelimit::keys::{ClientIpExtractor, ProxyTokenExtractor};
 use bakawatch_ratelimit::nonzero;
 
 /// Problem response for a `tower-governor` denial. Keeps the limiter's
@@ -77,19 +77,4 @@ pub fn otlp_ip_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<Client
     const PER_MINUTE: NonZeroU32 = nonzero(OTLP_IP_PER_MINUTE);
     const BURST: NonZeroU32 = nonzero(OTLP_IP_BURST);
     keyed_limit_nonzero(PER_MINUTE, BURST, client_ip, governor_problem)
-}
-
-/// Playlist-preview limit: 30/min per user (number chosen here).
-#[must_use]
-pub fn playlist_preview_limit(
-    session_cookie_name: &str,
-) -> KeyedRateLimitLayer<SessionUserExtractor> {
-    const PER_MINUTE: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_PER_MINUTE);
-    const BURST: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_BURST);
-    keyed_limit_nonzero(
-        PER_MINUTE,
-        BURST,
-        SessionUserExtractor::new(session_cookie_name),
-        governor_problem,
-    )
 }

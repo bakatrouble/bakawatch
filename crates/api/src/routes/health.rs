@@ -14,7 +14,7 @@
 //! Rate-limit metrics come from our own per-limit 429 counters (see
 //! `bakawatch_ratelimit::metrics`): `tower-governor` exposes none. The
 //! in-process WS buckets
-//! ([`bakawatch_ratelimit::room::RoomLimits::key_count`]) have no shared
+//! (`bakawatch_ratelimit::room::RoomLimits`) have no shared
 //! instance to read and stay unreported.
 //!
 //! [`HealthState`] is built from closures so tests can inject a fake Valkey

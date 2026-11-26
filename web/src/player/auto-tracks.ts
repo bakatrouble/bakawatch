@@ -27,10 +27,6 @@ export function setAutoDubbedAudioLabels(labels: Iterable<string>): void {
     currentAutoDubbedAudioLabels.value = new Set(labels);
 }
 
-export function autoDubbedAudioLabels(): ReadonlySet<string> {
-    return currentAutoDubbedAudioLabels.value;
-}
-
 export function useAutoDubbedAudioLabels(): typeof currentAutoDubbedAudioLabels {
     return currentAutoDubbedAudioLabels;
 }

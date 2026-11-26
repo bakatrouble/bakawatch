@@ -37,14 +37,6 @@ export interface PlaylistPreviewEntry {
     thumbnailUrl?: string;
 }
 
-// playlist:preview:result
-export interface PlaylistPreview {
-    previewId: string;
-    entries: PlaylistPreviewEntry[];
-    truncated: boolean;
-    totalCount: number;
-}
-
 export interface RoomSummary {
     id: string;
     slug: string;

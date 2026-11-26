@@ -23,9 +23,9 @@ use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::ytdlp::YtDlpError;
 use bakawatch_realtime::playlist::preview::{
     PREVIEW_TIMEOUT_CODE, PreviewError, PreviewRecord, RawEntry, build_preview_entries,
-    caller_may_use, fetch_error_event, load_preview, new_preview_id, preview_result_event,
-    save_preview, validate_preview_url,
+    fetch_error_event, new_preview_id, preview_result_event, save_preview, validate_preview_url,
 };
+use bakawatch_realtime::playlist::rest::persist::load_import_preview;
 use bakawatch_store::test_helpers::live_store;
 
 struct FakeDns;
@@ -131,18 +131,20 @@ async fn preview_round_trips_and_binds_caller_and_room() {
         "preview record is stored"
     );
 
-    let loaded = load_preview(live, &record.preview_id)
+    let loaded = load_import_preview(live, &record.preview_id, "room-1", "user-1")
         .await
-        .unwrap()
         .unwrap();
     assert_eq!(loaded, record);
-    assert!(caller_may_use(&loaded, "room-1", "user-1"));
     assert!(
-        !caller_may_use(&loaded, "room-1", "user-2"),
+        load_import_preview(live, &record.preview_id, "room-1", "user-2")
+            .await
+            .is_err(),
         "another caller is rejected"
     );
     assert!(
-        !caller_may_use(&loaded, "room-9", "user-1"),
+        load_import_preview(live, &record.preview_id, "room-9", "user-1")
+            .await
+            .is_err(),
         "another room is rejected"
     );
 

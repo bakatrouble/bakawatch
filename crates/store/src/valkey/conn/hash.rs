@@ -39,19 +39,4 @@ impl Store {
         )
         .await
     }
-
-    /// Batched HASH reads in one round trip: one Lua step that `HGETALL`s
-    /// every key. Used for the admin account listing (`user:{uid}` rows),
-    /// replacing one `HGETALL` per account. Each entry is the flat
-    /// field/value list, in input order; missing rows come back empty.
-    pub async fn hgetall_many(&self, keys: &[String]) -> Result<Vec<Vec<String>>, StoreError> {
-        const SCRIPT: &str = r#"local out = {}
-        for i, k in ipairs(KEYS) do out[i] = redis.call("HGETALL", k) end
-        return out"#;
-        if keys.is_empty() {
-            return Ok(Vec::new());
-        }
-        let refs: Vec<&str> = keys.iter().map(String::as_str).collect();
-        self.eval(SCRIPT, &refs, &[]).await
-    }
 }

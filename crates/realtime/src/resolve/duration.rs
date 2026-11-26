@@ -85,31 +85,11 @@ pub fn duration_job_for(state: &RoomState, room_id: &str, item_id: &str) -> Opti
     })
 }
 
-/// Stamp a probed duration onto the item: `true` plus a revision bump when
-/// the item still wants it, otherwise unchanged (unknown item, stale
-/// generation, or a duration that landed meanwhile — a failed probe never
-/// reaches here, so the item is untouched on failure).
-pub fn apply_duration_result(state: &mut RoomState, item_id: &str, secs: f64, now: i64) -> bool {
-    if !secs.is_finite() || secs <= 0.0 {
-        return false;
-    }
-    let Some(item) = state.playlist.iter_mut().find(|i| i.id == item_id) else {
-        return false;
-    };
-    if item.ingest_status != "ready" || known_duration_secs(item).is_some() {
-        return false;
-    }
-    item.extra
-        .insert(DURATION_SECONDS_EXTRA.to_owned(), serde_json::json!(secs));
-    state.structural_revision = state.structural_revision.saturating_add(1);
-    state.updated_at = now;
-    true
-}
-
 /// Mutation refusal for the fenced duration write: the item is gone, stale,
 /// or already has a duration — nothing to persist.
 #[derive(Debug)]
-enum DurationSkip {
+pub enum DurationSkip {
+    /// The item is gone, its source changed, or it already has a duration.
     Skipped,
 }
 
@@ -163,7 +143,11 @@ async fn probe_secs(job: &DurationJob, serve: &WsConfig) -> Option<f64> {
 
 /// Write the probed duration onto the freshly loaded item, refusing when the
 /// item is gone, its source URL changed, or a duration landed meanwhile.
-fn stamp_duration(
+/// Non-finite or negative probes are refused by [`item_duration`].
+///
+/// # Errors
+/// [`DurationSkip::Skipped`] when the write is refused.
+pub fn stamp_duration(
     state: &mut RoomState,
     item_id: &str,
     expected_source: &str,

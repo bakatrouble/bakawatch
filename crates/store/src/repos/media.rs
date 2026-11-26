@@ -117,18 +117,6 @@ impl MediaCacheRepo {
         Ok(())
     }
 
-    pub async fn viewer_touch(
-        &self,
-        room_id: &str,
-        user_id: &str,
-        ttl_secs: u64,
-    ) -> Result<(), ViewerError> {
-        self.cache
-            .touch(&keys::viewer_capability(room_id, user_id), ttl_secs)
-            .await?;
-        Ok(())
-    }
-
     pub async fn viewer_delete(&self, room_id: &str, user_id: &str) -> Result<(), ViewerError> {
         self.cache
             .viewer_delete_capability(room_id, user_id)

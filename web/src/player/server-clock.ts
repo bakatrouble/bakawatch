@@ -68,9 +68,3 @@ export function observeServerNowMs(
 export function serverNowEstimateMs(clientNowMs: number = Date.now()): number {
     return clientNowMs + offsetMs;
 }
-
-export function resetServerClock(): void {
-    offsetMs = 0;
-    hasSample = false;
-    lastRttMs = 0;
-}

@@ -9,13 +9,12 @@
 use crate::valkey::Store;
 use crate::valkey::keys;
 pub use crate::valkey::scripts::{
-    BLOCK_TRACK_SCRIPT, CLAIM_SLUG_SCRIPT, INDEX_SREM_SCRIPT, LOCAL_META_PUT_SCRIPT,
-    LOCAL_OWNER_ADD_SCRIPT, PENDING_PRUNE_ZREM_SCRIPT, RELEASE_SLUG_SCRIPT, SAVE_PREVIEW_SCRIPT,
-    SESSION_DELETE_SCRIPT, SESSION_SAVE_SCRIPT, SESSION_WRITE_SCRIPT, SWEEP_MEDIA_SCRIPT,
-    SWEEP_PREVIEWS_SCRIPT, VIEWER_BIND_SCRIPT, VIEWER_DELETE_SCRIPT, VIEWER_PUT_SCRIPT,
-    VIEWER_SWEEP_SCRIPT,
+    BLOCK_TRACK_SCRIPT, INDEX_SREM_SCRIPT, LOCAL_META_PUT_SCRIPT, LOCAL_OWNER_ADD_SCRIPT,
+    PENDING_PRUNE_ZREM_SCRIPT, RELEASE_SLUG_SCRIPT, SAVE_PREVIEW_SCRIPT, SESSION_DELETE_SCRIPT,
+    SESSION_SAVE_SCRIPT, SESSION_WRITE_SCRIPT, SWEEP_MEDIA_SCRIPT, SWEEP_PREVIEWS_SCRIPT,
+    VIEWER_BIND_SCRIPT, VIEWER_DELETE_SCRIPT, VIEWER_PUT_SCRIPT, VIEWER_SWEEP_SCRIPT,
 };
-use crate::valkey::scripts::{EXISTS_SCRIPT, SADD_SCRIPT, SET_CONTAINS_SCRIPT};
+use crate::valkey::scripts::{SADD_SCRIPT, SET_CONTAINS_SCRIPT};
 
 impl Store {
     /// The stored secret hash for `user_id` in `room_id`'s identity map,
@@ -27,25 +26,6 @@ impl Store {
         user_id: &str,
     ) -> Result<Option<String>, crate::valkey::StoreError> {
         self.hget(&keys::room_identity(room_id), user_id).await
-    }
-
-    /// Atomically claim `slug`, storing `state_json` at
-    /// `room:{slug}:state` plus the `room:index` (and owner-index) entries.
-    /// `true` when this caller won the slug.
-    pub async fn claim_room_slug(
-        &self,
-        slug: &str,
-        state_json: &str,
-    ) -> Result<bool, crate::valkey::StoreError> {
-        let state_key = keys::room_state(slug);
-        let claimed: i32 = self
-            .eval(
-                CLAIM_SLUG_SCRIPT,
-                &[state_key.as_str(), keys::room_index()],
-                &[state_json, slug],
-            )
-            .await?;
-        Ok(claimed == 1)
     }
 
     /// Free a slug: remove the id from `room:index` and delete
@@ -343,12 +323,6 @@ impl Store {
         self.eval::<i64>(SADD_SCRIPT, &[key], &[member])
             .await
             .map(|_| ())
-    }
-
-    /// `true` when `key` exists.
-    pub async fn key_exists(&self, key: &str) -> Result<bool, crate::valkey::StoreError> {
-        let n: i64 = self.eval(EXISTS_SCRIPT, &[key], &[]).await?;
-        Ok(n == 1)
     }
 
     /// `true` when `member` is in the SET at `key`.

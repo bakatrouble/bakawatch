@@ -223,17 +223,6 @@ pub async fn begin_link(store: &Store, session: &Session) -> Result<(), Callback
         .map_err(|_| CallbackError::Session)
 }
 
-/// Remember the pending login for the next callback (state, nonce, PKCE).
-///
-/// # Errors
-/// The session store's error when the pending login cannot be saved.
-pub async fn remember_pending(
-    session: &Session,
-    pending: &super::flow::PendingLogin,
-) -> Result<(), tower_sessions::session::Error> {
-    save_pending(session, pending).await
-}
-
 /// Unlink the OIDC identity from the signed-in account. Refused when it is the
 /// last login method.
 ///

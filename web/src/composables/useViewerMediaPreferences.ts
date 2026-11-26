@@ -293,5 +293,3 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         onPlayerReady: applyCaptionToPlayer,
     };
 }
-
-export type ViewerMediaPreferences = ReturnType<typeof useViewerMediaPreferences>;

@@ -148,7 +148,7 @@ async fn valkey_session_delete_and_revoke() {
 /// Valkey validation of the `remove_from_index` script.
 #[tokio::test]
 async fn valkey_take_room_previews_and_media() {
-    use bakawatch_realtime::playlist::preview::{PreviewRecord, load_preview, save_preview};
+    use bakawatch_realtime::playlist::preview::{PreviewRecord, save_preview};
     use bakawatch_store::media::LocalMediaMeta;
 
     let store = bakawatch_store::test_helpers::live_store().await;
@@ -173,7 +173,9 @@ async fn valkey_take_room_previews_and_media() {
     let swept = store.live.take_room_previews(&room_a).await.expect("sweep");
     assert_eq!(swept, vec![format!("pv-a-{tag}")]);
     assert!(
-        load_preview(&store, &format!("pv-b-{tag}"))
+        store
+            .live
+            .preview_json(&format!("pv-b-{tag}"))
             .await
             .expect("read b")
             .is_some(),

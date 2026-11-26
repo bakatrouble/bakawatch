@@ -5,22 +5,6 @@
 //! [`keys`](super::keys), so no other crate holds connections, key formats,
 //! or script text.
 
-/// Atomically claims `room:{id}:state` (`SET NX`), adds the id to
-/// `room:index`, and — when the state JSON is user-owned (`ownerKind ==
-/// "user") — adds the id to `user:{ownerId}:rooms` (anonymous-owned rooms
-/// are never indexed). Returns `1` on claim, `0` when the slug is taken.
-pub const CLAIM_SLUG_SCRIPT: &str = r"
-if redis.call('SET', KEYS[1], ARGV[1], 'NX') == false then
-  return 0
-end
-redis.call('SADD', KEYS[2], ARGV[2])
-local ok, st = pcall(cjson.decode, ARGV[1])
-if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
-  redis.call('SADD', 'user:' .. st.ownerId .. ':rooms', ARGV[2])
-end
-return 1
-";
-
 /// Atomically removes the id from `room:index` and from its owner's
 /// `user:{uid}:rooms` set (owner parsed from the stored state JSON), then
 /// deletes `room:{id}:state`.
@@ -107,9 +91,6 @@ pub const BLOCK_TRACK_SCRIPT: &str = SADD_SCRIPT;
 /// Single-key `SADD`: shared by `Store::sadd_member` and
 /// `Store::block_index_add`.
 pub(crate) const SADD_SCRIPT: &str = r"return redis.call('SADD', KEYS[1], ARGV[1])";
-
-/// Single-key `EXISTS`: shared by `Store::key_exists`.
-pub(crate) const EXISTS_SCRIPT: &str = r"return redis.call('EXISTS', KEYS[1])";
 
 /// Single-key `SISMEMBER`: shared by `Store::set_contains`.
 pub(crate) const SET_CONTAINS_SCRIPT: &str = r"return redis.call('SISMEMBER', KEYS[1], ARGV[1])";

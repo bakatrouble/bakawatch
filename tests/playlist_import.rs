@@ -27,9 +27,9 @@ use bakawatch_realtime::playlist::import::{
     authorize_import, import_entries, invalid_payload_event, outcome_view,
     parse_import_payload_value, preview_not_found_event,
 };
-use bakawatch_realtime::playlist::preview::{
-    PreviewEntry, PreviewRecord, load_preview, save_preview,
-};
+use bakawatch_realtime::playlist::preview::{PreviewEntry, PreviewRecord, save_preview};
+use bakawatch_realtime::playlist::rest::PlaylistRestError;
+use bakawatch_realtime::playlist::rest::persist::load_import_preview;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::test_helpers::live_store;
@@ -324,7 +324,10 @@ async fn wrong_caller_or_room_is_rejected_without_revealing_the_record() {
 #[tokio::test]
 async fn expired_preview_is_not_found() {
     let store = live_store().await;
-    assert!(load_preview(&store, "missing").await.unwrap().is_none());
+    assert!(matches!(
+        load_import_preview(&store, "missing", "room-1", "user-1").await,
+        Err(PlaylistRestError::PreviewNotFound)
+    ));
     let event = preview_not_found_event();
     assert_eq!(event["type"], "room:error");
     assert_eq!(event["payload"]["code"], PREVIEW_NOT_FOUND_CODE);
@@ -335,7 +338,9 @@ async fn saved_preview_loads_for_import() {
     let store = live_store().await;
     let rec = record(vec![entry("entry-0", 0, "https://videos.test/v0")]);
     save_preview(&store, &rec).await.unwrap();
-    let loaded = load_preview(&store, "preview-1").await.unwrap().unwrap();
+    let loaded = load_import_preview(&store, "preview-1", "room-1", "user-1")
+        .await
+        .unwrap();
     assert_eq!(loaded, rec);
     assert!(authorize_import(&loaded, "room-1", "user-1").is_ok());
 }

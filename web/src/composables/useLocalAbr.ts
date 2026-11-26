@@ -179,5 +179,3 @@ export function useLocalAbr(socket: RoomSocket, getRoomId: () => string) {
 
     return { abrSharing, abrError, pickAndShareAbr, dispose };
 }
-
-export type LocalAbrController = ReturnType<typeof useLocalAbr>;

@@ -39,12 +39,7 @@ use bakawatch_media::resolve::jellyfin::normalize_pasted;
 use bakawatch_media::ytdlp::{YtDlp, YtDlpError};
 use bakawatch_schema::shared::{PreviewEntryView, PreviewResultMessage};
 use bakawatch_store::Store;
-use bakawatch_store::valkey::keys;
 
-/// C2S message type handled here.
-pub const PREVIEW_MESSAGE_TYPE: &str = "playlist:preview";
-/// S2C result type.
-pub const PREVIEW_RESULT_TYPE: &str = "playlist:preview:result";
 /// `room:error` code when flat enumeration exceeds its wall-clock budget.
 pub const PREVIEW_TIMEOUT_CODE: &str = "preview_timeout";
 /// `room:error` code for a configured Jellyfin link to a single item.
@@ -358,29 +353,4 @@ pub async fn save_preview(store: &Store, record: &PreviewRecord) -> Result<(), S
         )
         .await
         .map_err(|err| err.to_string())
-}
-
-/// Load a preview record by id (`None` when expired or unknown).
-///
-/// # Errors
-///
-/// A Valkey failure, or a stored record that does not parse, as its message.
-pub async fn load_preview(
-    store: &Store,
-    preview_id: &str,
-) -> Result<Option<PreviewRecord>, String> {
-    let raw = store
-        .live
-        .preview_get(&keys::playlist_preview(preview_id))
-        .await
-        .map_err(|err| err.to_string())?;
-    raw.map(|json| serde_json::from_str(&json).map_err(|err| err.to_string()))
-        .transpose()
-}
-
-/// Whether `caller_id` may use `record` in `room_id`: bound to both, so a
-/// different caller (or room) cannot import from it (checked again in T24).
-#[must_use]
-pub fn caller_may_use(record: &PreviewRecord, room_id: &str, caller_id: &str) -> bool {
-    record.room_id == room_id && record.caller_id == caller_id
 }

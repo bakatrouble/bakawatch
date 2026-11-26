@@ -105,12 +105,6 @@ describe('usePlaylist error exposure', () => {
         expect(notify).toHaveBeenCalledWith('You are not allowed to change the playlist.');
     });
 
-    it('renameItem reports a network failure through the notifier', async () => {
-        httpMock.renamePlaylistItem.mockRejectedValueOnce(offline);
-        expect(await controller().renameItem('item-1', 'New name')).toBe(false);
-        expect(notify).toHaveBeenCalledWith('Could not reach the server.');
-    });
-
     it('removeItem reports the refusal through the notifier', async () => {
         httpMock.removePlaylistItem.mockRejectedValueOnce(
             new ApiError('not-found', 'The playlist item was not found.'),

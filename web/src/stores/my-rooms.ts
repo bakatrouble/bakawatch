@@ -1,7 +1,7 @@
 // Rooms owned by the logged-in account (GET /api/me/rooms), backed by the
 // shared ['me', 'rooms'] query entry. Same public API as before: App.vue
 // calls load() when the dialog opens; the dialog reads rooms/loading/error.
-import { useQuery, useQueryCache } from '@pinia/colada';
+import { useQuery } from '@pinia/colada';
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
 import type { MyRoomRow } from '../api';
@@ -42,9 +42,5 @@ export const useMyRoomsStore = defineStore('myRooms', () => {
         void load();
     }
 
-    function reset(): void {
-        useQueryCache().setQueryData([...queryKeys.myRooms], []);
-    }
-
-    return { rooms, loading, error, load, reset, open, show };
+    return { rooms, loading, error, load, open, show };
 });

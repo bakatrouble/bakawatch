@@ -15,9 +15,6 @@ pub struct Credentials {
     pub password: String,
 }
 
-/// Register request body: the shared [`Credentials`].
-pub type RegisterRequest = Credentials;
-
 /// Login request body: the shared [`Credentials`].
 pub type LoginRequest = Credentials;
 
@@ -75,12 +72,6 @@ pub struct DisplayNameBody {
     #[serde(rename = "displayName", default)]
     pub display_name: Option<String>,
 }
-
-/// Request body: `null` (or blank) clears back to the username.
-pub type DisplayNameRequest = DisplayNameBody;
-
-/// Success body: the stored name (`null` when cleared).
-pub type DisplayNameResponse = DisplayNameBody;
 
 // Identity endpoint DTOs (`GET /api/me`).
 

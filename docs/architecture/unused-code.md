@@ -6,38 +6,49 @@ Method: every `pub`/`pub(crate)` item in `crates/*/src`, `src/`, `tests/` and `b
 
 No crate was built or linted for this inventory (other agents were building); no source file was edited. Items that oas-forge consumes from doc comments, serde consumes from string attributes, or `format!` captures were treated as live and are listed under Uncertain.
 
+## SYNC-304 status
+
+Applied on `integrate/drain` (commit "SYNC-304: ..."). Rows marked **Removed in SYNC-304** were deleted, with the tests that covered only them. Rows marked "Not removed" or "Kept" keep their code, for the reason on the row.
+
+- Removed: the 33 class (a) rows above and the three class (b) duplicates named in the task (`apply_duration_result`, `load_preview`, `caller_may_use`). The duplicates' callers moved to the live paths: `stamp_duration` (now `pub`, so the duration tests call it), `load_import_preview` (REST import) and `preview_json`.
+- Cascade removals (not inventory rows): `CLAIM_SLUG_SCRIPT` and its `ops` re-export, `EXISTS_SCRIPT`, and the unused imports they left.
+- Left as class (b) after the removals: `preview_get` (now tests only), `PlaylistItem::ingest_error`, `usePlaylist.addLocalFile`.
+- Not removed: the AirPlay probe and icons (backlog). The narrow settings menu is no longer dead: `SkinSettingsMenu` reads `compact` and `tiny` (settings-menu merge), so its Unwired "Decisions" row is stale.
+- Area reference pages under `docs/architecture/rust/*`, `web/*` and `flows/*` still describe some removed symbols (for example `rust/store/02-valkey-connection.md`, `rust/realtime/playlist-preview.md`, `rust/api/05-routes-media.md`). They are not yet updated.
+- The Summary counts below are the pre-SYNC-304 inventory.
+
 ## Rust — class (a): no reference anywhere
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `Store::account_exists` | method | `crates/store/src/valkey/conn/strings.rs:21` | a | rg: only definition plus the metric-label string "account_exists" | remove; the SQL/Valkey path that used it is gone |
-| `Store::mget_many` | method | `crates/store/src/valkey/conn/strings.rs:121` | a | rg: only definition | remove; the SQL/Valkey path that used it is gone |
-| `Store::hgetall_many` | method | `crates/store/src/valkey/conn/hash.rs:47` | a | rg: only definition | remove; the SQL/Valkey path that used it is gone |
-| `MediaCacheRepo::viewer_touch` | method | `crates/store/src/repos/media.rs:120` | a | rg: only definition | remove |
-| `LiveRoomsRepo::rename_record` | method | `crates/store/src/repos/live/slug.rs:59` | a | rg: only definition (SQL RoomsRepo::rename_room is the live path) | remove |
-| `Store::claim_room_slug` | method | `crates/store/src/store/ops.rs:35` | a | rg: only definition; no test reference either | remove |
-| `Store::key_exists` | method | `crates/store/src/store/ops.rs:349` | a | rg: only definition; both callers use set_contains | remove; set_contains covers the live checks |
-| `Kv::srem` | method | `crates/store/src/test_helpers.rs:241` | a | rg: no reference, not even tests (the test helper module itself is behind cfg(test)/test-helpers) | remove from the test helper (unused even by tests) |
-| `connect_test_store_with_timeout` | function | `crates/store/src/test_helpers.rs:58` | a | rg: no reference anywhere, including the helper module itself | remove from the test helper |
-| `unique_test_key` | function | `crates/store/src/test_helpers.rs:109` | a | rg: no reference anywhere | remove from the test helper |
-| `connect_sql` | function | `crates/store/src/test_helpers.rs:135` | a | rg: no reference anywhere; callers use connect_sql_only/sqlite_test_url | remove from the test helper |
-| `spawn_caption_enrichment` | function | `crates/media/src/resolve/enrich.rs:46` | a | rg: only definition and a module-doc link; enrich_captions is called only from here | remove |
-| `with_extract_lock` | function | `crates/media/src/ytdlp/lock.rs:119` | a | rg: only definition, its mod.rs re-export line, and its body's call to with_extract_lock_impl | remove |
-| `playlist_preview_limit` | function | `crates/api/src/ratelimit_layers.rs:98` | a | rg: only definition (findings #10) | remove |
-| `production_router` | function | `crates/api/src/routes/media_check.rs:161` | a | rg: only definition and a doc link; production uses production_router_with_metrics | remove |
-| `remember_pending` | function | `crates/auth/src/oidc/complete.rs:230` | a | rg: only definition; save_pending is called through the OIDC flow directly | remove |
-| `RoomLimits::retain_recent` | method | `crates/ratelimit/src/room.rs:204` | a | rg: only definition; the inner DashMap retain_recent calls are the same-file ones | remove |
-| `RoomLimits::key_count` | method | `crates/ratelimit/src/room.rs:216` | a | rg: only definition and a health.rs doc comment | remove |
-| `PREVIEW_MESSAGE_TYPE` | const | `crates/realtime/src/playlist/preview.rs:45` | a | rg: only definition; the literal "playlist:preview" is used instead | remove, or use it in the router/dispatch registration instead of the duplicated literals |
-| `PREVIEW_RESULT_TYPE` | const | `crates/realtime/src/playlist/preview.rs:47` | a | rg: only definition; the literal is used in the dispatch registry | remove, or use it in the router/dispatch registration instead of the duplicated literals |
-| `PLAYLIST_MESSAGE_TYPES` | const | `crates/realtime/src/playlist/cmd.rs:74` | a | rg: only definition; the router registers the types separately | remove, or use it in the router/dispatch registration instead of the duplicated literals |
-| `RegisterRequest` | type alias | `crates/schema/src/http/account.rs:19` | a | rg: only definition; handlers use Credentials directly | remove alias; use the underlying type |
-| `DisplayNameRequest` | type alias | `crates/schema/src/http/account.rs:80` | a | rg: only definition; handlers use DisplayNameBody directly | remove alias; use the underlying type |
-| `DisplayNameResponse` | type alias | `crates/schema/src/http/account.rs:83` | a | rg: only definition; handlers use DisplayNameBody directly | remove alias; use the underlying type |
-| `ServerMessage::room_snapshot_with` | method | `crates/schema/src/ws/server/message.rs:98` | a | rg: only definition; production builds RoomSnapshotMessage::new directly | remove |
-| `PlaylistItem::ingest_error` | method | `crates/schema/src/room/state.rs:147` | a | rg: only definition | remove |
-| `AllowListError::Empty` | enum variant | `crates/egress/src/guard.rs:124` | a | rg: never constructed; empty entries are skipped at guard.rs:159 | remove variant (or stop skipping empty entries at guard.rs:159 if the error is wanted) |
-| `JoinReject::RateLimited` | enum variant | `crates/realtime/src/dispatch/join.rs:69` | a | rg: only its code() match arm and one test assertion (findings #29) | remove variant and its code() arm (or construct it from the admission limiter) |
+| `Store::account_exists` | method | `crates/store/src/valkey/conn/strings.rs:21` | a | rg: only definition plus the metric-label string "account_exists" | **Removed in SYNC-304** (was: remove; the SQL/Valkey path that used it is gone) |
+| `Store::mget_many` | method | `crates/store/src/valkey/conn/strings.rs:121` | a | rg: only definition | **Removed in SYNC-304** (was: remove; the SQL/Valkey path that used it is gone) |
+| `Store::hgetall_many` | method | `crates/store/src/valkey/conn/hash.rs:47` | a | rg: only definition | **Removed in SYNC-304** (was: remove; the SQL/Valkey path that used it is gone) |
+| `MediaCacheRepo::viewer_touch` | method | `crates/store/src/repos/media.rs:120` | a | rg: only definition | **Removed in SYNC-304** (was: remove) |
+| `LiveRoomsRepo::rename_record` | method | `crates/store/src/repos/live/slug.rs:59` | a | rg: only definition (SQL RoomsRepo::rename_room is the live path) | **Removed in SYNC-304** (was: remove) |
+| `Store::claim_room_slug` | method | `crates/store/src/store/ops.rs:35` | a | rg: only definition; no test reference either | **Removed in SYNC-304** (was: remove) |
+| `Store::key_exists` | method | `crates/store/src/store/ops.rs:349` | a | rg: only definition; both callers use set_contains | **Removed in SYNC-304** (was: remove; set_contains covers the live checks) |
+| `Kv::srem` | method | `crates/store/src/test_helpers.rs:241` | a | rg: no reference, not even tests (the test helper module itself is behind cfg(test)/test-helpers) | **Removed in SYNC-304** (was: remove from the test helper (unused even by tests)) |
+| `connect_test_store_with_timeout` | function | `crates/store/src/test_helpers.rs:58` | a | rg: no reference anywhere, including the helper module itself | **Removed in SYNC-304** (was: remove from the test helper) |
+| `unique_test_key` | function | `crates/store/src/test_helpers.rs:109` | a | rg: no reference anywhere | **Removed in SYNC-304** (was: remove from the test helper) |
+| `connect_sql` | function | `crates/store/src/test_helpers.rs:135` | a | rg: no reference anywhere; callers use connect_sql_only/sqlite_test_url | **Removed in SYNC-304** (was: remove from the test helper) |
+| `spawn_caption_enrichment` | function | `crates/media/src/resolve/enrich.rs:46` | a | rg: only definition and a module-doc link; enrich_captions is called only from here | **Not removed** — Already gone before SYNC-304: absent on `integrate/drain`. |
+| `with_extract_lock` | function | `crates/media/src/ytdlp/lock.rs:119` | a | rg: only definition, its mod.rs re-export line, and its body's call to with_extract_lock_impl | **Not removed** — Kept: yt-dlp single-flight backlog item. |
+| `playlist_preview_limit` | function | `crates/api/src/ratelimit_layers.rs:98` | a | rg: only definition (findings #10) | **Removed in SYNC-304** (was: remove) |
+| `production_router` | function | `crates/api/src/routes/media_check.rs:161` | a | rg: only definition and a doc link; production uses production_router_with_metrics | **Removed in SYNC-304** (was: remove) |
+| `remember_pending` | function | `crates/auth/src/oidc/complete.rs:230` | a | rg: only definition; save_pending is called through the OIDC flow directly | **Removed in SYNC-304** (was: remove) |
+| `RoomLimits::retain_recent` | method | `crates/ratelimit/src/room.rs:204` | a | rg: only definition; the inner DashMap retain_recent calls are the same-file ones | **Removed in SYNC-304** (was: remove) |
+| `RoomLimits::key_count` | method | `crates/ratelimit/src/room.rs:216` | a | rg: only definition and a health.rs doc comment | **Removed in SYNC-304** (was: remove) |
+| `PREVIEW_MESSAGE_TYPE` | const | `crates/realtime/src/playlist/preview.rs:45` | a | rg: only definition; the literal "playlist:preview" is used instead | **Removed in SYNC-304** (was: remove, or use it in the router/dispatch registration instead of the duplicated literals) |
+| `PREVIEW_RESULT_TYPE` | const | `crates/realtime/src/playlist/preview.rs:47` | a | rg: only definition; the literal is used in the dispatch registry | **Removed in SYNC-304** (was: remove, or use it in the router/dispatch registration instead of the duplicated literals) |
+| `PLAYLIST_MESSAGE_TYPES` | const | `crates/realtime/src/playlist/cmd.rs:74` | a | rg: only definition; the router registers the types separately | **Not removed** — Kept: Uncertain (router registration candidate). |
+| `RegisterRequest` | type alias | `crates/schema/src/http/account.rs:19` | a | rg: only definition; handlers use Credentials directly | **Removed in SYNC-304** (was: remove alias; use the underlying type) |
+| `DisplayNameRequest` | type alias | `crates/schema/src/http/account.rs:80` | a | rg: only definition; handlers use DisplayNameBody directly | **Removed in SYNC-304** (was: remove alias; use the underlying type) |
+| `DisplayNameResponse` | type alias | `crates/schema/src/http/account.rs:83` | a | rg: only definition; handlers use DisplayNameBody directly | **Removed in SYNC-304** (was: remove alias; use the underlying type) |
+| `ServerMessage::room_snapshot_with` | method | `crates/schema/src/ws/server/message.rs:98` | a | rg: only definition; production builds RoomSnapshotMessage::new directly | **Removed in SYNC-304** (was: remove) |
+| `PlaylistItem::ingest_error` | method | `crates/schema/src/room/state.rs:147` | a | rg: only definition | **Not removed** — Not removed: now used by `player_writeback_tests.rs`, so it is no longer unused. |
+| `AllowListError::Empty` | enum variant | `crates/egress/src/guard.rs:124` | a | rg: never constructed; empty entries are skipped at guard.rs:159 | **Not removed** — Kept: Uncertain (public error surface). |
+| `JoinReject::RateLimited` | enum variant | `crates/realtime/src/dispatch/join.rs:69` | a | rg: only its code() match arm and one test assertion (findings #29) | **Not removed** — Not removed: now constructed by `store_join.rs` (wired after SYNC-297). |
 
 ## Rust — class (b): referenced only by tests, benches or test helpers
 
@@ -67,9 +78,9 @@ No crate was built or linted for this inventory (other agents were building); no
 | `verify_identity` | function | `crates/realtime/src/identity/mod.rs:105` | b | no production reference; tests at `crates/realtime/tests/unit/identity/tests.rs:55` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `preview_not_found_event` | function | `crates/realtime/src/playlist/import.rs:133` | b | no production reference; tests at `tests/playlist_import.rs:28` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `invalid_payload_event` | function | `crates/realtime/src/playlist/import.rs:139` | b | no production reference; tests at `tests/playlist_import.rs:27` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `load_preview` | function | `crates/realtime/src/playlist/preview.rs:368` | b | no production reference; tests at `tests/playlist_import.rs:31` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `caller_may_use` | function | `crates/realtime/src/playlist/preview.rs:384` | b | no production reference; tests at `tests/playlist_preview.rs:26` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `apply_duration_result` | function | `crates/realtime/src/resolve/duration.rs:92` | b | no production reference; tests at `crates/realtime/tests/unit/resolve/duration/tests.rs:9` | keep if part of the tested public/test-helper surface, otherwise remove |
+| `load_preview` | function | `crates/realtime/src/playlist/preview.rs:368` | b | no production reference; tests at `tests/playlist_import.rs:31` | **Removed in SYNC-304** (was: keep if part of the tested public/test-helper surface, otherwise remove) |
+| `caller_may_use` | function | `crates/realtime/src/playlist/preview.rs:384` | b | no production reference; tests at `tests/playlist_preview.rs:26` | **Removed in SYNC-304** (was: keep if part of the tested public/test-helper surface, otherwise remove) |
+| `apply_duration_result` | function | `crates/realtime/src/resolve/duration.rs:92` | b | no production reference; tests at `crates/realtime/tests/unit/resolve/duration/tests.rs:9` | **Removed in SYNC-304** (was: keep if part of the tested public/test-helper surface, otherwise remove) |
 | `should_spawn_reclaim` | function | `crates/realtime/src/resolve/reclaim.rs:32` | b | no production reference; tests at `crates/realtime/tests/unit/resolve/reclaim.rs:242` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `record_ownership_transfer` | function | `crates/realtime/src/room/actionlog.rs:109` | b | no production reference; tests at `crates/realtime/tests/unit/room/actionlog.rs:76` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `DEFAULT_SWEEP_INTERVAL_SECS` | const | `crates/realtime/src/room/lifecycle/sweep.rs:36` | b | no production reference; tests at `tests/realtime_sweep.rs:15` | keep if part of the tested public/test-helper surface, otherwise remove |
@@ -172,11 +183,11 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `PROBLEM_TYPE_PREFIX` | const | `web/src/api/http/problem.ts:7` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `ProblemError` | class | `web/src/api/http/problem.ts:40` | c | only re-exported from the api barrel; no importer anywhere | drop from the barrel; keep the definition (used inside its module) |
 | `MyRoomCurrentItem` | interface | `web/src/api/http/rooms.ts:33` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `useMeQuery` | const | `web/src/api/queries.ts:19` | a | no reference in web/src, including tests | remove |
-| `useMyRoomsQuery` | const | `web/src/api/queries.ts:31` | a | no reference in web/src, including tests | remove |
+| `useMeQuery` | const | `web/src/api/queries.ts:19` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove) |
+| `useMyRoomsQuery` | const | `web/src/api/queries.ts:31` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove) |
 | `SiteRole` | type | `web/src/api/types.ts:5` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `PlaybackMode` | type | `web/src/api/types.ts:7` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `PlaylistPreview` | interface | `web/src/api/types.ts:41` | a | no reference in web/src, including tests | remove |
+| `PlaylistPreview` | interface | `web/src/api/types.ts:41` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove) |
 | `RoomSummary` | interface | `web/src/api/types.ts:48` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 
 ### Composables (`web/src/composables`)
@@ -207,7 +218,7 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `HashIdentity` | interface | `web/src/composables/useHashIdentity.ts:7` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `ABR_MAX_FILES` | const | `web/src/composables/useLocalAbr.ts:24` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `AbrShareResult` | interface | `web/src/composables/useLocalAbr.ts:26` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `LocalAbrController` | type | `web/src/composables/useLocalAbr.ts:183` | a | no reference in web/src, including tests | remove |
+| `LocalAbrController` | type | `web/src/composables/useLocalAbr.ts:183` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove) |
 | `LocalShareResult` | interface | `web/src/composables/useLocalShare.ts:66` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `RestoreCandidate` | interface | `web/src/composables/useLocalShare.ts:72` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `SourceRetryAction` | type | `web/src/composables/useLocalSourceRetry.ts:9` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
@@ -245,7 +256,7 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `SPONSOR_SKIPPED_TOAST_MS` | const | `web/src/composables/useSponsorBlockToasts.ts:14` | b | no production importer; only *.test.ts references it (internal use may exist) | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `SponsorToastOptions` | interface | `web/src/composables/useSponsorBlockToasts.ts:16` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `ViewerMediaPreferencesOptions` | interface | `web/src/composables/useViewerMediaPreferences.ts:41` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `ViewerMediaPreferences` | type | `web/src/composables/useViewerMediaPreferences.ts:297` | a | no reference in web/src, including tests | remove |
+| `ViewerMediaPreferences` | type | `web/src/composables/useViewerMediaPreferences.ts:297` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove) |
 
 ### Components and component helpers (`web/src/components`)
 
@@ -256,7 +267,7 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `BOUNDARY_PAD` | const | `web/src/components/player/skin/fitInsidePlayer.ts:7` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `SkinGestureOptions` | interface | `web/src/components/player/skin/useSkinGestures.ts:10` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `SkinShortcutOptions` | interface | `web/src/components/player/skin/useSkinShortcuts.ts:29` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `VideoJsControls` | type | `web/src/components/player/video/useVideoJsControls.ts:174` | a | no reference in web/src, including tests | remove |
+| `VideoJsControls` | type | `web/src/components/player/video/useVideoJsControls.ts:174` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove) |
 | `VideoSourceOptions` | interface | `web/src/components/player/video/useVideoSource.ts:15` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `LoadedSource` | interface | `web/src/components/player/video/video-source.ts:5` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `sourceFor` | function | `web/src/components/player/video/video-source.ts:12` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
@@ -282,7 +293,7 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `AdvanceCandidate` | interface | `web/src/player/advance.ts:8` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `AutoMenuKind` | type | `web/src/player/auto-tracks.ts:8` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `SplittableMenuEntry` | interface | `web/src/player/auto-tracks.ts:12` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `autoDubbedAudioLabels` | function | `web/src/player/auto-tracks.ts:30` | a | no reference in web/src, including tests | remove |
+| `autoDubbedAudioLabels` | function | `web/src/player/auto-tracks.ts:30` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove) |
 | `isAutoEntry` | function | `web/src/player/auto-tracks.ts:60` | b | no production importer; only *.test.ts references it (internal use may exist) | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `AutoplaySignal` | type | `web/src/player/autoplay-signal.ts:9` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `AutoplayEnv` | interface | `web/src/player/autoplay-signal.ts:11` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
@@ -306,7 +317,7 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `playerDebugEnabled` | function | `web/src/player/playerLog.ts:30` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `observeRttMs` | function | `web/src/player/server-clock.ts:19` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `estimateOffsetMs` | function | `web/src/player/server-clock.ts:29` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
-| `resetServerClock` | function | `web/src/player/server-clock.ts:72` | a | no reference in web/src, including tests | remove |
+| `resetServerClock` | function | `web/src/player/server-clock.ts:72` | a | no reference in web/src, including tests | **Removed in SYNC-304** (was: remove) |
 | `SponsorSkipView` | interface | `web/src/player/sponsorblock.ts:25` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `SPONSOR_CATEGORY_COLORS` | const | `web/src/player/sponsorblock.ts:63` | c | only same-file references; never imported | remove the `export` keyword (keep the definition) |
 | `formatClock` | function | `web/src/player/sponsorblock.ts:197` | b | no production importer; only *.test.ts references it (internal use may exist) | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
@@ -406,14 +417,14 @@ Every `.vue` file is referenced: each component name occurs in at least one othe
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `useMyRoomsStore.reset` | store action | `web/src/stores/my-rooms.ts:45` | a | rg web/src: no .reset() call and no destructuring; only the store's return object names it | remove |
-| `usePlaylist.addLocalFile` | composable method | `web/src/composables/usePlaylist.ts:211` | a | rg web/src: no caller outside the definition; useLocalShare uses addPlaylistLocal directly | remove |
-| `usePlaylist.renameItem` | composable method | `web/src/composables/usePlaylist.ts:255` | a | rg web/src: no caller; PlaylistRowActions has no rename action | remove |
+| `useMyRoomsStore.reset` | store action | `web/src/stores/my-rooms.ts:45` | a | rg web/src: no .reset() call and no destructuring; only the store's return object names it | **Removed in SYNC-304** (was: remove) |
+| `usePlaylist.addLocalFile` | composable method | `web/src/composables/usePlaylist.ts:211` | a | rg web/src: no caller outside the definition; useLocalShare uses addPlaylistLocal directly | **Not removed** — Not removed: now used by `usePlaylist.test.ts`, so it is no longer unused. |
+| `usePlaylist.renameItem` | composable method | `web/src/composables/usePlaylist.ts:255` | a | rg web/src: no caller; PlaylistRowActions has no rename action | **Removed in SYNC-304** (was: remove) |
 | `usePlaylist.dispose` | composable method | `web/src/composables/usePlaylist.ts:126` | c | registered on onUnmounted inside the composable; the returned member is never called | stop returning/exposing it |
 | `useRoomFeed.presenceCount / presenceLines` | composable state | `web/src/composables/useRoomFeed.ts:119` | c | returned from useRoomFeed; Room.vue destructures neither and rg finds no other reader | stop returning/exposing it |
 | `useRoomSecurity.youtubeIframe` | composable state | `web/src/composables/useRoomSecurity.ts:284` | c | returned but no consumer; Room.vue gets youtubeIframe from useRoomFeed | stop returning/exposing it |
 | `useRoomSecurity.dispose` | composable method | `web/src/composables/useRoomSecurity.ts:296` | c | called by onUnmounted inside the composable; never called through the controller | stop returning/exposing it |
-| `useLocalShare.lastSharedId` | composable state | `web/src/composables/useLocalShare.ts:80` | a | write-only ref (set at line 294); never read internally or externally | remove |
+| `useLocalShare.lastSharedId` | composable state | `web/src/composables/useLocalShare.ts:80` | a | write-only ref (set at line 294); never read internally or externally | **Removed in SYNC-304** (was: remove) |
 | `useLocalShare.shareFile` | composable method | `web/src/composables/useLocalShare.ts:249` | c | used only by pickAndShare in the same file; exported in the return object | stop returning/exposing it |
 | `useLocalShare.refreshRestore` | composable method | `web/src/composables/useLocalShare.ts:98` | c | called only internally at line 242; exported in the return object | stop returning/exposing it |
 | `room store: activeRoomId, snapshotItems, presenceEntries, participantInfo, fallbackItems, viewerCapability, sponsorSettings, youtubeIframeOverride` | store state | `web/src/stores/room.ts:331` | c | returned at lines 331-358 but read only inside stores/room.ts; useRoomFeed/useRoomShell expose the subset the pages consume | stop returning/exposing it |
@@ -422,8 +433,8 @@ Additional component-level dead declarations:
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `airplaySupported` | computed state | `web/src/components/player/skin/SkinTopControls.vue:25` | a | set on mount at lines 87-91 and never read; no AirPlay button is rendered | remove the probe |
-| `airplay-enter` / `airplay-exit` icons | constant entries | `web/src/components/player/skin/SkinIcon.ts:32` | a | registered in the icon map but no component renders either key | remove entries (and the AirPlay import) |
+| `airplaySupported` | computed state | `web/src/components/player/skin/SkinTopControls.vue:25` | a | set on mount at lines 87-91 and never read; no AirPlay button is rendered | **Not removed** — Kept: AirPlay backlog item. |
+| `airplay-enter` / `airplay-exit` icons | constant entries | `web/src/components/player/skin/SkinIcon.ts:32` | a | registered in the icon map but no component renders either key | **Not removed** — Kept: AirPlay backlog item. |
 
 ## Web — WebSocket coverage versus the schema
 

@@ -210,31 +210,6 @@ impl RoomLimits {
             Err(_) => Check::denied(Duration::ZERO),
         }
     }
-
-    /// Drop keys whose state is indistinguishable from fresh. Run on a timer.
-    pub fn retain_recent(&self) {
-        self.seek_preview.retain_recent();
-        self.playback_seek.retain_recent();
-        self.playback_toggle.retain_recent();
-        self.participant_update.retain_recent();
-        self.cursor_point.retain_recent();
-        self.webrtc_signal.retain_recent();
-        self.playlist_preview.retain_recent();
-        self.room_join.retain_recent();
-    }
-
-    /// Number of live keys across all eight buckets (estimate, for metrics).
-    #[must_use]
-    pub fn key_count(&self) -> usize {
-        self.seek_preview.len()
-            + self.playback_seek.len()
-            + self.playback_toggle.len()
-            + self.participant_update.len()
-            + self.cursor_point.len()
-            + self.webrtc_signal.len()
-            + self.playlist_preview.len()
-            + self.room_join.len()
-    }
 }
 
 impl Default for RoomLimits {

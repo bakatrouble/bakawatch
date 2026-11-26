@@ -53,14 +53,6 @@ pub async fn connect_test_store() -> Result<Store, crate::valkey::StoreError> {
         .with_key_prefix(&unique_prefix()))
 }
 
-/// Connect to the live Valkey named by [`valkey_test_url`] with an
-/// explicit per-operation bound (tight-SLO tests).
-pub async fn connect_test_store_with_timeout(
-    op_timeout: Duration,
-) -> Result<Store, crate::valkey::StoreError> {
-    connect_store_with_timeout(&valkey_test_url(), op_timeout).await
-}
-
 /// Default per-operation bound for live-Valkey tests, in milliseconds.
 #[must_use]
 pub fn default_test_op_timeout_ms() -> u64 {
@@ -104,18 +96,6 @@ pub async fn drop_postgres_scratch(base_url: &str, db: &str) {
     }
     let _ = admin.close().await;
 }
-/// Unique key suffix for one test (`{prefix}-{pid}-{nanos}-{counter}`),
-/// so parallel tests never share rooms or users.
-pub fn unique_test_key(prefix: &str) -> String {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let nanos = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    format!("{prefix}-{}-{nanos:x}-{n:04x}", std::process::id() % 1000)
-}
-
 /// SQLite URL for a scratch database file (created by migrations on
 /// connect, `mode=rwc`).
 #[must_use]
@@ -128,12 +108,6 @@ pub fn sqlite_test_url(db_file: &Path) -> String {
 /// dropping it removes the database.
 pub async fn connect_sqlite_test(db_file: &Path) -> Result<SqlStore, crate::sql::SqlStoreError> {
     connect_sql_only(&sqlite_test_url(db_file)).await
-}
-
-/// Connect a SQL [`SqlStore`] to `url` on top of the given Valkey handle
-/// (production shape: SQL metadata plus live Valkey).
-pub async fn connect_sql(url: &str, valkey: Store) -> Result<SqlStore, crate::sql::SqlStoreError> {
-    SqlStore::connect(url, valkey).await
 }
 
 /// Connect a SQL-only [`SqlStore`] to `url` (migrations run on connect;
@@ -234,12 +208,6 @@ impl Kv {
     /// `SADD key member`.
     pub async fn sadd(&self, key: &str, member: &str) {
         self.run::<i64>(redis::cmd("SADD").arg(self.p(key)).arg(member))
-            .await;
-    }
-
-    /// `SREM key member`.
-    pub async fn srem(&self, key: &str, member: &str) {
-        self.run::<i64>(redis::cmd("SREM").arg(self.p(key)).arg(member))
             .await;
     }
 

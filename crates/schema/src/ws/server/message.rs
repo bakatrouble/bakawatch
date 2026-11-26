@@ -21,10 +21,7 @@ use crate::shared::{
     AdmissionChangedMessage, RoomDeletedMessage, RoomErrorMessage, RoomJoinRejectedMessage,
     RoomKickedMessage, SessionCapabilitiesMessage, SessionClockMessage,
 };
-use crate::shared::{
-    PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage,
-    RoomSnapshotPayload,
-};
+use crate::shared::{PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage};
 use crate::shared::{PreviewEntryView, PreviewResultMessage};
 use crate::ws::SignalBody;
 use crate::ws::{
@@ -91,12 +88,6 @@ impl ServerMessage {
             state.room_id.clone(),
             snapshot_payload(state, youtube_iframe_default, permanent),
         )))
-    }
-
-    /// `room:snapshot` from an already-built projection.
-    #[must_use]
-    pub fn room_snapshot_with(room_id: String, payload: RoomSnapshotPayload) -> Self {
-        Self::RoomSnapshot(Box::new(RoomSnapshotMessage::new(room_id, payload)))
     }
 
     /// Join/ticker `room:control` for `state`.
