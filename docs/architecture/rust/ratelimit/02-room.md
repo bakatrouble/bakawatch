@@ -35,15 +35,18 @@ single node holds no Valkey pub/sub, and the buckets have no I/O to fail.
 | `Check` | `#[derive(Clone, Copy, Debug, PartialEq, Eq)] pub struct` | `allowed: bool`, `retry_after: Duration` (zero when allowed). | — |
 | `Check::allowed` | `fn allowed() -> Self` (private) | Allowed, zero wait. | None. |
 | `Check::denied` | `fn denied(retry_after: Duration) -> Self` (private) | Denied with a wait. | None. |
-| `RoomLimits` | `#[derive(Debug)] pub struct` | Seven limiters: `seek_preview`, `playback_seek`, `playback_toggle`, `participant_update`, `cursor_point`, `webrtc_signal`, `playlist_preview`. Clone is not implemented; the hub holds one instance (the doc comment says "Clone shares the buckets", but no `Clone` impl exists). | — |
-| `RoomLimits::new` | `pub fn new() -> Self` | Builds all seven with the quotas above. | Allocates seven maps. |
+| `RoomLimits` | `#[derive(Debug)] pub struct` | Eight limiters: `seek_preview`, `playback_seek`, `playback_toggle`, `participant_update`, `cursor_point`, `webrtc_signal`, `playlist_preview`, `room_join`. Clone is not implemented; the hub holds one instance (the doc comment says "Clone shares the buckets", but no `Clone` impl exists). | — |
+| `RoomLimits::new` | `pub fn new() -> Self` | Builds all eight with the quotas above. | Allocates eight maps. |
 | `RoomLimits::check` | `pub fn check(&self, kind: MessageKind, key: &RoomUser) -> Check` | Selects the limiter and the cell cost (`WEBRTC_SIGNAL_BATCH` for `WebrtcSignal`, one cell otherwise), calls `check_key_n`; `Ok(Err(not_until))` → denied with `wait_time_from(clock.now())`; `Err` (batch can never fit) → denied with zero wait (fail closed). | Mutates limiter state (consumes cells). |
-| `RoomLimits::retain_recent` | `pub fn retain_recent(&self)` | Drops keys indistinguishable from fresh, on all seven. | Mutates the key maps. |
-| `RoomLimits::key_count` | `pub fn key_count(&self) -> usize` | Sum of live keys across the seven buckets (estimate; used by tests/metrics; the health body does not read it). | None. |
+| `RoomLimits::retain_recent` | `pub fn retain_recent(&self)` | Drops keys indistinguishable from fresh, on all eight. | Mutates the key maps. |
+| `RoomLimits::key_count` | `pub fn key_count(&self) -> usize` | Sum of live keys across the eight buckets (estimate; used by tests/metrics; the health body does not read it). | None. |
 | `impl Default for RoomLimits` | `fn default() -> Self` | `RoomLimits::new()`. | None. |
 
 Mapping to message kinds (`MessageKind` from `bakawatch-schema::ws`):
 `SeekPreview`, `PlaybackSeek`, `PlaybackToggle`, `ParticipantUpdate`,
-`CursorPoint`, `WebrtcSignal`, `PlaylistPreview`. Buckets without a
-`MessageKind` (room settings, playlist mutations, presence media, join) have no
-WS bucket; they rely on the router gate.
+`CursorPoint`, `WebrtcSignal`, `PlaylistPreview`, `RoomJoin`. `RoomJoin` is
+not checked by `Router::route`: the join flow spends it before any password
+verify and answers `room:join:rejected` `rate_limited`
+(`crates/realtime/src/dispatch/store_join.rs`). Buckets without a `MessageKind`
+(room settings, playlist mutations, presence media) have no WS bucket; they
+rely on the router gate.

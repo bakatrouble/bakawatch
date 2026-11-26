@@ -11,7 +11,9 @@
 
 use serde_json::Value;
 
-use super::join::{JoinPayload, JoinReject, parse_join_payload, rejected_event, resolve_caller};
+use super::join::{
+    JoinPayload, JoinReject, check_password, parse_join_payload, rejected_event, resolve_caller,
+};
 use super::join_core;
 use super::router::error_event;
 use crate::config::WsConfig;
@@ -19,7 +21,9 @@ use crate::identity::argon::verify_secret_async;
 use crate::identity::store_identity;
 use crate::room::lifecycle::admission::{AdmissionError, RoomCreated, create_room};
 use crate::room::store::{RoomStateUpdateError, room_state_update};
+use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
 use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::ws::MessageKind;
 use bakawatch_store::RoomRegistration;
 use bakawatch_store::Store;
 
@@ -143,6 +147,14 @@ async fn create_and_join(
     .await
 }
 
+/// Spend one `room:join` attempt from the caller's `(room, user)` bucket.
+/// Runs before any argon2 verify, so a denied attempt costs no hashing.
+fn join_attempt_allowed(limits: &RoomLimits, room: &str, user: &str) -> bool {
+    limits
+        .check(MessageKind::RoomJoin, &RoomUser::new(room, user))
+        .allowed
+}
+
 /// Run the full join flow against Valkey.
 ///
 /// Returns exactly one `room:join:rejected` (or `room:error`) on failure, or
@@ -150,10 +162,13 @@ async fn create_and_join(
 /// A fresh claim also registers the room in the SQL registry
 /// from its creation-time state, so My Rooms lists it and the sweeper sees
 /// it; registry failures fail closed. `None` (tests) skips the registration.
+/// Each attempt to join a named room spends one `room:join` bucket cell; a
+/// denied attempt answers `rate_limited` before any verify runs.
 pub async fn handle_join_live(
     store: &Store,
     payload: &Value,
     account: Option<Caller>,
+    limits: &RoomLimits,
     config: &WsConfig,
     now_ms: i64,
 ) -> Vec<Value> {
@@ -169,6 +184,11 @@ pub async fn handle_join_live(
         Ok(caller) => caller,
         Err(reason) => return vec![rejected_event(reason, requested)],
     };
+    if let Some(room) = requested
+        && !join_attempt_allowed(limits, room, caller.user_id())
+    {
+        return vec![rejected_event(JoinReject::RateLimited, Some(room))];
+    }
     let room_key = requested.unwrap_or_default();
     if room_key.is_empty() {
         return create_and_join(store, &parsed, &caller, requested, config, now_ms).await;
@@ -218,9 +238,17 @@ async fn join_room(
             Err(_) => return vec![internal_error()],
         }
     }
+    // The argon2 verify runs off-thread against the record loaded here. The
+    // commit below accepts the verdict only while the stored hash still matches.
+    let Ok(Some(snapshot)) = store.live.get_state(room_id).await else {
+        return vec![internal_error()];
+    };
+    let Ok(password) = check_password(&snapshot, payload.join_password.as_deref()).await else {
+        return vec![internal_error()];
+    };
     let updated = room_state_update(store, room_id, |state| {
-        // Sync gate, re-validated on every CAS retry.
-        join_core::apply_join(state, caller, payload, now_ms)
+        // Pure gate, re-validated on every CAS retry.
+        join_core::apply_join(state, caller, payload, &password, now_ms)
     })
     .await;
     let (state, role) = match updated {

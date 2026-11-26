@@ -150,5 +150,5 @@ session kind (`crates/realtime/src/room/gate.rs`).
 `room:join:rejected` instead carries a `reason` string:
 `password_required`, `invalid_password`, `create_forbidden`, `slug_taken`,
 `slug_invalid`, `custom_slug_requires_login`, `identity_mismatch`. The
-`rate_limited` reason exists in `JoinReject`
-(`crates/realtime/src/dispatch/join.rs`) but no code path constructs it.
+`rate_limited` is constructed when the `(room, user)` `room:join` bucket is
+spent (`crates/realtime/src/dispatch/store_join.rs`).

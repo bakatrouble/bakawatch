@@ -32,6 +32,9 @@ pub enum MessageKind {
     WebrtcSignal,
     /// `playlist:preview`: 30 per minute.
     PlaylistPreview,
+    /// `room:join` attempt against a named room: 10 burst, one per 6 s.
+    /// Spent before the join password is verified.
+    RoomJoin,
 }
 
 // Flat C2S playback commands (T11).

@@ -13,7 +13,7 @@ passes its handler in (the crate does not depend on the API layer).
 | File | Contents |
 | --- | --- |
 | [01-http-keys.md](01-http-keys.md) | `lib.rs` (`nonzero`), `http.rs` (layer builders and quota constants), `keys.rs` (key types and extractors) |
-| [02-room.md](02-room.md) | `room.rs`: the seven per-`(room, user)` WS buckets |
+| [02-room.md](02-room.md) | `room.rs`: the eight per-`(room, user)` WS buckets |
 | [03-metrics.md](03-metrics.md) | `metrics.rs`: rejection counters, the counting middleware, the health snapshot |
 
 ## Module map

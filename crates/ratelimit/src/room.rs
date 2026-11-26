@@ -71,6 +71,12 @@ pub const WEBRTC_SIGNAL_PERIOD: Duration = Duration::from_millis(20_000 / 60);
 pub const PLAYLIST_PREVIEW_CELLS: u32 = 30;
 /// `playlist:preview` replenishment period: 60 s / 30.
 pub const PLAYLIST_PREVIEW_PERIOD: Duration = Duration::from_secs(2);
+/// `room:join` attempt against a named room: 10 burst, one per 6 s (10 per
+/// minute sustained), per `(room, user)`. Every attempt that reaches the
+/// password gate spends a cell, so a wrong-password run hits the limit.
+pub const ROOM_JOIN_CELLS: u32 = 10;
+/// `room:join` replenishment period: 6 s (10 per minute).
+pub const ROOM_JOIN_PERIOD: Duration = Duration::from_secs(6);
 /// Cells consumed per `webrtc:signal` message: clients batch up to 4 signals
 /// per message, so one message costs 4 cells.
 pub const WEBRTC_SIGNAL_BATCH: u32 = 4;
@@ -91,6 +97,7 @@ const WEBRTC_SIGNAL_CELLS_NZ: NonZeroU32 = nonzero(WEBRTC_SIGNAL_CELLS);
 /// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
 /// time so a zero literal fails the build instead of panicking at runtime.
 const PLAYLIST_PREVIEW_CELLS_NZ: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_CELLS);
+const ROOM_JOIN_CELLS_NZ: NonZeroU32 = nonzero(ROOM_JOIN_CELLS);
 /// [`WEBRTC_SIGNAL_BATCH`] as a [`NonZeroU32`], evaluated at compile time.
 const WEBRTC_SIGNAL_BATCH_NZ: NonZeroU32 = nonzero(WEBRTC_SIGNAL_BATCH);
 
@@ -134,7 +141,7 @@ impl Check {
     }
 }
 
-/// The seven per-`(room, user)` WS buckets. The dispatch `Router` owns one
+/// The eight per-`(room, user)` WS buckets. The dispatch `Router` owns one
 /// instance, so the type has no `Clone`.
 #[derive(Debug)]
 pub struct RoomLimits {
@@ -145,10 +152,11 @@ pub struct RoomLimits {
     cursor_point: RoomLimiter,
     webrtc_signal: RoomLimiter,
     playlist_preview: RoomLimiter,
+    room_join: RoomLimiter,
 }
 
 impl RoomLimits {
-    /// Build all four buckets with the quotas above.
+    /// Build all eight buckets with the quotas above.
     #[must_use]
     pub fn new() -> Self {
         Self {
@@ -174,6 +182,7 @@ impl RoomLimits {
                 PLAYLIST_PREVIEW_CELLS_NZ,
                 PLAYLIST_PREVIEW_PERIOD,
             )),
+            room_join: RoomLimiter::dashmap(quota(ROOM_JOIN_CELLS_NZ, ROOM_JOIN_PERIOD)),
         }
     }
 
@@ -193,6 +202,7 @@ impl RoomLimits {
             MessageKind::CursorPoint => (&self.cursor_point, NonZeroU32::MIN),
             MessageKind::WebrtcSignal => (&self.webrtc_signal, WEBRTC_SIGNAL_BATCH_NZ),
             MessageKind::PlaylistPreview => (&self.playlist_preview, NonZeroU32::MIN),
+            MessageKind::RoomJoin => (&self.room_join, NonZeroU32::MIN),
         };
         match limiter.check_key_n(key, cells) {
             Ok(Ok(())) => Check::allowed(),
@@ -210,9 +220,10 @@ impl RoomLimits {
         self.cursor_point.retain_recent();
         self.webrtc_signal.retain_recent();
         self.playlist_preview.retain_recent();
+        self.room_join.retain_recent();
     }
 
-    /// Number of live keys across all four buckets (estimate, for metrics).
+    /// Number of live keys across all eight buckets (estimate, for metrics).
     #[must_use]
     pub fn key_count(&self) -> usize {
         self.seek_preview.len()
@@ -222,6 +233,7 @@ impl RoomLimits {
             + self.cursor_point.len()
             + self.webrtc_signal.len()
             + self.playlist_preview.len()
+            + self.room_join.len()
     }
 }
 
