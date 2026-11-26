@@ -117,9 +117,20 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
             }
             if last_revision.is_none_or(|rev| control_changed(rev, cached.structural_revision)) {
                 last_revision = Some(cached.structural_revision);
-                state
-                    .fanout()
-                    .publish(FanoutEvent::room(&room, control_event(&cached)));
+                // A revision this process already fanned out (a local command
+                // announced it as it happened) is not announced again: the
+                // ticker reads it up to 250 ms late, and by then a newer
+                // playback command may be in flight, so the repeat would
+                // carry a state the room has moved past.
+                let announced = state
+                    .room_cache()
+                    .announced_revision(&room)
+                    .is_some_and(|rev| rev >= cached.structural_revision);
+                if !announced {
+                    state
+                        .fanout()
+                        .publish(FanoutEvent::room(&room, control_event(&cached)));
+                }
             }
         }
         // Draining: the claim drops here and is released.

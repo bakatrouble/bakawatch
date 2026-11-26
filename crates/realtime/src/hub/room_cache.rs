@@ -23,12 +23,33 @@ use tokio::sync::{RwLock, watch};
 pub struct RoomCache {
     states: Arc<RwLock<HashMap<String, RoomState>>>,
     subs: Arc<Mutex<HashMap<String, tokio::task::AbortHandle>>>,
+    announced: Arc<Mutex<HashMap<String, u64>>>,
 }
 
 impl RoomCache {
     /// Cached state, if any.
     pub async fn get(&self, room_id: &str) -> Option<RoomState> {
         self.states.read().await.get(room_id).cloned()
+    }
+
+    /// Record that this process fanned out the room at `revision` itself, so
+    /// the ticker does not announce that revision again.
+    pub fn note_announced(&self, room_id: &str, revision: u64) {
+        let mut map = self
+            .announced
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let entry = map.entry(room_id.to_owned()).or_insert(revision);
+        *entry = (*entry).max(revision);
+    }
+
+    /// The highest revision this process announced for the room, if any.
+    pub fn announced_revision(&self, room_id: &str) -> Option<u64> {
+        self.announced
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(room_id)
+            .copied()
     }
 
     /// Store `state` when its revision is newer; stale (<= cached) loses.
@@ -89,6 +110,10 @@ impl RoomCache {
             handle.abort();
         }
         self.states.write().await.remove(room_id);
+        self.announced
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(room_id);
     }
 }
 

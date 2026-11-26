@@ -153,3 +153,22 @@ async fn live_state_pubsub_updates_cache() {
     assert_eq!(seen.expect("cached").structural_revision, 2);
     state.room_cache().evict(&room).await;
 }
+
+#[test]
+fn announced_revision_keeps_the_highest_one() {
+    let cache = RoomCache::default();
+    assert_eq!(cache.announced_revision("r"), None);
+    cache.note_announced("r", 7);
+    cache.note_announced("r", 5);
+    assert_eq!(cache.announced_revision("r"), Some(7));
+    cache.note_announced("r", 9);
+    assert_eq!(cache.announced_revision("r"), Some(9));
+}
+
+#[tokio::test]
+async fn evict_forgets_the_announced_revision() {
+    let cache = RoomCache::default();
+    cache.note_announced("r", 4);
+    cache.evict("r").await;
+    assert_eq!(cache.announced_revision("r"), None);
+}

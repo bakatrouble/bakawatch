@@ -128,9 +128,11 @@ read, stale messages (`revision <= cached`) are ignored.
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
-| `RoomCache` | `struct { states: Arc<RwLock<HashMap<String, RoomState>>>, subs: Arc<Mutex<HashMap<String, AbortHandle>>> }`, `Clone, Debug, Default` | |
+| `RoomCache` | `struct { states: Arc<RwLock<HashMap<String, RoomState>>>, subs: Arc<Mutex<HashMap<String, AbortHandle>>>, announced: Arc<Mutex<HashMap<String, u64>>> }`, `Clone, Debug, Default` | `announced` holds the highest revision this process fanned out per room; `evict` clears it. |
 | `get` | `async fn get(&self, room_id) -> Option<RoomState>` | Clone of the cached state. |
 | `insert_newer` | `async fn insert_newer(&self, state: RoomState) -> bool` | Inserts only when the revision is newer; stale loses. |
+| `note_announced` | `fn note_announced(&self, room_id: &str, revision: u64)` | Records a revision this process fanned out (keeps the highest). Called by the playback handler before its `room:control` and snapshot fan-out. |
+| `announced_revision` | `fn announced_revision(&self, room_id: &str) -> Option<u64>` | The highest announced revision for the room, if any. The ticker skips `room:control` for revisions at or below it. |
 | `sub_count` | `fn sub_count(&self) -> usize` | Tests. |
 | `ensure_subscriber` | `fn ensure_subscriber(&self, room_id, state: &RoomHub)` | No-op when one runs. Spawns `live_subscriber` and stores its abort handle. Stops on shutdown or eviction. |
 | `evict` | `async fn evict(&self, room_id)` | Aborts the subscriber and drops the cached state. |
@@ -149,7 +151,8 @@ Started lazily by the first join, stopped when the room goes quiet or the
 server drains. The 250 ms interval drives emissions only — no Valkey reads; the
 room cache serves the state. `presence:batch` uses
 `dispatch::should_emit_presence_batch`; `room:control` fires when the cached
-`structural_revision` moves past the baseline taken at start. The buffering wait
+`structural_revision` moves past the baseline taken at start, unless this process
+already announced that revision (see `RoomCache::announced_revision`). The buffering wait
 and the SponsorBlock skip are advanced on this cadence.
 
 | Item | Signature | Behaviour |
@@ -163,7 +166,8 @@ draining or when the registry says the room is empty; read the cache (`None` →
 continue); baseline `last_revision` on the first cached state (suppresses the
 initial `room:control`); run wait and sponsor ticks when pending; emit
 `presence:batch` on cadence; emit `room:control` when the structural revision
-moved. On an empty room: `room_cache.evict(room)`, then `release_ticker_if_empty`;
+moved and the revision is above `announced_revision` (a local playback command
+announces its revision at fan-out, and the ticker reads it up to 250 ms later). On an empty room: `room_cache.evict(room)`, then `release_ticker_if_empty`;
 if a join raced in, the subscriber is restarted and the loop continues. On
 drain, the loop ends after `evict` and the `TickerClaim` drop releases the claim.
 

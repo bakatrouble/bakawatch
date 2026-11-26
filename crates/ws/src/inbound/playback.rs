@@ -113,6 +113,11 @@ pub(crate) async fn handle_playback(
         tracing::debug!(op = ?op, "playback command was a no-op");
         return send_values(out_tx, &[playback::control_event(&updated.state, now)]).await;
     }
+    // The ticker announces structural revisions it sees in the cache; this one
+    // is announced here, so the ticker must not announce it again.
+    state
+        .room_cache()
+        .note_announced(&room, updated.state.structural_revision);
     state.fanout().publish(FanoutEvent::room(
         &room,
         playback::control_event(&updated.state, now),
