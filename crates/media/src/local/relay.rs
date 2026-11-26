@@ -42,16 +42,25 @@ pub enum ChunkError {
     Provider(String),
 }
 
+/// One parked read: the media it asks for and where its answer goes.
+#[derive(Debug)]
+struct PendingRead {
+    room_id: String,
+    media_id: String,
+    tx: oneshot::Sender<ChunkResult>,
+}
+
 /// In-flight `local-media:read` requests, keyed by `requestId`.
 #[derive(Clone, Debug, Default)]
 pub struct PendingChunks {
-    inner: Arc<Mutex<HashMap<String, oneshot::Sender<ChunkResult>>>>,
+    inner: Arc<Mutex<HashMap<String, PendingRead>>>,
 }
 
 impl PendingChunks {
-    /// Park a request: returns its fresh `requestId` and the completion end.
+    /// Park a read of `media_id` in `room_id`: returns its fresh `requestId`
+    /// and the completion end.
     #[must_use]
-    pub fn begin(&self) -> (String, oneshot::Receiver<ChunkResult>) {
+    pub fn begin(&self, room_id: &str, media_id: &str) -> (String, oneshot::Receiver<ChunkResult>) {
         let mut bytes = [0u8; 16];
         rand::rng().fill(&mut bytes[..]);
         let mut id = String::with_capacity(32);
@@ -63,8 +72,26 @@ impl PendingChunks {
         self.inner
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .insert(id.clone(), tx);
+            .insert(
+                id.clone(),
+                PendingRead {
+                    room_id: room_id.to_owned(),
+                    media_id: media_id.to_owned(),
+                    tx,
+                },
+            );
         (id, rx)
+    }
+
+    /// The `(room, media)` a parked request reads, or `None` when it is not
+    /// parked (timed out, answered, or unknown).
+    #[must_use]
+    pub fn target(&self, request_id: &str) -> Option<(String, String)> {
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(request_id)
+            .map(|pending| (pending.room_id.clone(), pending.media_id.clone()))
     }
 
     /// Deliver a provider answer. Returns `false` when the request already
@@ -74,12 +101,12 @@ impl PendingChunks {
         reason = "late-chunk delivery is best-effort; callers intentionally ignore `false`."
     )]
     pub fn complete(&self, request_id: &str, result: ChunkResult) -> bool {
-        let sender = self
+        let pending = self
             .inner
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(request_id);
-        sender.is_some_and(|tx| tx.send(result).is_ok())
+        pending.is_some_and(|pending| pending.tx.send(result).is_ok())
     }
 
     /// Drop a request without answering (timeout cleanup).
@@ -167,6 +194,16 @@ impl ProviderTable {
             }
         });
         zeroed
+    }
+
+    /// Whether `socket` is one of the sockets serving `media_id` in `room`.
+    #[must_use]
+    pub fn serves(&self, room_id: &str, media_id: &str, socket: SocketId) -> bool {
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(&(room_id.to_owned(), media_id.to_owned()))
+            .is_some_and(|entry| entry.sockets.contains(&socket))
     }
 
     /// Whether any provider socket currently serves `media_id` in `room`.

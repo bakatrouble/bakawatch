@@ -156,7 +156,7 @@ Handler chain:
 4. `fetch_bytes`: for each 256 KiB block, `store.media.block_get`; a miss calls
    `read_block_from_provider`, which parks a pending read, publishes a room-scoped
    `local-media:read` event carrying `targetUserId` = the media's owner
-   (`FanoutEvent::room`, so every member receives it and the owner's client answers), waits
+   (`FanoutEvent::room_target`, so only the owner's sockets receive it and answer), waits
    up to `PROVIDER_TIMEOUT` (10 s), then `store.media.block_put`s the received bytes.
    Timeout → `504`, provider error → `502`, cache failure → `500`.
 5. `served_response` builds 200/206 with the headers above.

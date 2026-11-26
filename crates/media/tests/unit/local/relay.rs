@@ -5,16 +5,32 @@ use base64::Engine as _;
 #[test]
 fn pending_request_ids_are_unique_and_completable() {
     let pending = PendingChunks::default();
-    let (a, mut rx_a) = pending.begin();
-    let (b, _) = pending.begin();
+    let (a, mut rx_a) = pending.begin("r", "m");
+    let (b, _) = pending.begin("r", "m");
     assert_ne!(a, b);
     assert_eq!(pending.pending_count(), 2);
+    assert_eq!(pending.target(&a), Some(("r".to_owned(), "m".to_owned())));
     assert!(pending.complete(&a, Ok(vec![1, 2, 3])));
     assert_eq!(rx_a.try_recv(), Ok(Ok(vec![1, 2, 3])));
     // Unknown ids complete to false; completing twice fails the second.
     assert!(!pending.complete("nope", Ok(vec![])));
+    assert_eq!(pending.target(&a), None);
     pending.cancel(&b);
     assert_eq!(pending.pending_count(), 0);
+}
+
+#[test]
+fn only_the_serving_socket_is_a_provider_for_the_read() {
+    let table = ProviderTable::default();
+    table.mark_ready("r", "m", "owner", 1);
+    assert!(table.serves("r", "m", 1));
+    // A guest's socket (or any socket not marked ready for this media) does
+    // not serve it, and neither does the same socket for another media.
+    assert!(!table.serves("r", "m", 2));
+    assert!(!table.serves("r", "other", 1));
+    assert!(!table.serves("other-room", "m", 1));
+    assert!(table.mark_unready("r", "m", 1));
+    assert!(!table.serves("r", "m", 1));
 }
 
 #[test]

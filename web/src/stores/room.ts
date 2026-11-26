@@ -43,6 +43,7 @@ import {
 } from './control-clock';
 import {
     buildLocalSource,
+    isHlsSource,
     parseViewerCapability,
     type ViewerCapability,
 } from './room-local-source';
@@ -136,7 +137,7 @@ export const useRoomStore = defineStore('room', () => {
         buildPresenceUsers(presenceEntries.value, participantInfo.value, selfUid.value),
     );
 
-    const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value));
+    const isHls = computed(() => isHlsSource(currentSrc.value));
     const roomRate = computed(() => playback.value?.playbackRate ?? 1);
     // Effective IFrame flag (room override over the server
     // default) and the raw per-room override from the latest snapshot.

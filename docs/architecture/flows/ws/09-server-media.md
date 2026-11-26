@@ -77,20 +77,25 @@ the owner the request is addressed to; `start`/`end` are inclusive byte offsets.
 1. A block miss in the range route (`GET /api/media/local/{id}` with a viewer
    capability) parks a oneshot in `hub.pending_chunks()`; `begin()` returns a
    32-hex-char `requestId`.
-2. It sends `FanoutEvent::room(room, local_media_read_event_for(...))` through
-   the hub's fan-out sender (`RangeService { events: hub.fanout().sender(), … }`,
-   wired in `crates/api/src/routes/local_range.rs`).
+2. It sends `FanoutEvent::room_target(room, owner, local_media_read_event_for(...))`
+   through the hub's fan-out sender (`RangeService { events: hub.fanout().sender(), … }`,
+   wired in `crates/api/src/routes/local_range.rs`). `FanoutEvent::delivers_to`
+   passes it only to sockets of the owner; other members never receive it.
 3. It waits `provider_timeout` for the chunk; on timeout it cancels the parked
    read and the HTTP route answers 504.
 
-The event is published with `FanoutEvent::room`, **not** `room_target`: every
-socket joined to the room receives the frame, and the `targetUserId` field is
-what tells the provider's browser that the read is for it. Other members are
-expected to ignore it. (The `FanoutEvent::delivers_to` filter has no target to
-apply here, so `targetUserId` is not enforced server-side for this frame.)
-
 The alternate builder `local_media_read_event` (with `targetUserId: ""`) is used
 by unit tests only.
+
+Chunk acceptance (`hub::local_media::accept_chunk_json` / `accept_chunk_frame`)
+completes a parked read only when the answering socket serves that read's media
+(`ProviderTable::serves`). The check uses the media recorded when the read was
+parked (`PendingChunks::target`), so a claimed `localMediaId` cannot redirect a
+chunk. Other sockets' chunks are dropped without a reply.
+
+`local-media:ready` (`hub::local_media::mark_ready`) refuses with
+`unauthorized` when the stored record for the media id belongs to another
+user, so a guest cannot register as the provider of the owner's file.
 
 ```mermaid
 sequenceDiagram
@@ -98,26 +103,26 @@ sequenceDiagram
     participant R as "HTTP range route"
     participant P as "PendingChunks"
     participant F as Fanout
-    participant O as "provider browser"
+    participant O as "provider browser (owner)"
     V->>R: GET range (vt, uid)
-    R->>P: begin() -> requestId
-    R->>F: local-media:read {requestId, targetUserId, start, end}
-    F->>O: frame (all room members receive it)
+    R->>P: begin(room, media) -> requestId
+    R->>F: local-media:read {requestId, targetUserId = owner, start, end}
+    F->>O: frame (owner's sockets only)
     O->>O: slice the in-memory File
-    O-->>R: local-media:chunk (binary or JSON)
+    O-->>R: local-media:chunk (binary or JSON), accepted from a serving socket
     R-->>V: bytes (and caches the block)
 ```
 
 ### Client reaction
 
-`useLocalShare.answerRead`: checks `targetUserId`? — it reads
+`useLocalShare.answerRead` ignores a frame unless its `targetUserId` equals the
+local uid (`getSelfUid`, passed from `Room.vue`). It then reads
 `requestId`/`localMediaId`/`start`/`end` and looks the media up in the local
 file registry; a missing file answers the JSON error
 `provider_unavailable`, a bad range `invalid_range`, a read failure
 `read_failed`. Successful bytes go out as the binary chunk frame, with the JSON
-base64 form as fallback. Every room page runs this subscription, so any member
-holding the same `localMediaId` could answer; in practice only the sharing tab
-has the file registered.
+base64 form as fallback. Only the sharing tab holds the file registered, and the
+server now addresses reads to it alone.
 
 ## `local-media:ready` (ABR reply)
 

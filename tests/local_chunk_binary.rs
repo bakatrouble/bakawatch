@@ -110,7 +110,7 @@ async fn binary_chunk_completes_pending_read() {
     });
     ready_rx.await.unwrap();
 
-    let (request_id, parked) = pending.begin();
+    let (request_id, parked) = pending.begin("r", "m");
     fanout.publish(bakawatch_schema::shared::FanoutEvent::broadcast(
         bakawatch_media::local::relay::local_media_read_event("r", &request_id, "m", 0, 4),
     ));
@@ -126,7 +126,7 @@ async fn binary_chunk_completes_pending_read() {
 #[tokio::test]
 async fn json_path_still_completes_pending_reads() {
     let pending = PendingChunks::default();
-    let (id, parked) = pending.begin();
+    let (id, parked) = pending.begin("r", "m");
     let payload = serde_json::json!({
         "type": "local-media:chunk",
         "requestId": id,
@@ -147,7 +147,7 @@ async fn json_path_still_completes_pending_reads() {
     assert_eq!(got, vec![1, 2, 3]);
 
     // Provider-error JSON still routes to the parked request as an error.
-    let (err_id, err_rx) = pending.begin();
+    let (err_id, err_rx) = pending.begin("r", "m");
     let failed =
         serde_json::json!({"type": "local-media:chunk", "requestId": err_id, "error": "sliced"});
     match decode_chunk(&failed).expect("error chunk parses") {

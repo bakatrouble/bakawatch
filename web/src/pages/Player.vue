@@ -15,6 +15,7 @@
     } from '../player/sync';
     import type { RoomRole } from '../realtime/wire-types';
     import { ensureAnonymousIdentity, RoomSocket, type WireMessage } from '../realtime/ws';
+    import { isHlsSource } from '../stores/room-local-source';
     import {
         logRoomJoin,
         logSnapshotReceived,
@@ -66,7 +67,7 @@
         return typeof url === 'string' ? url : '';
     });
 
-    const isHls = computed(() => /\.m3u8(?:[?#]|$)/i.test(currentSrc.value));
+    const isHls = computed(() => isHlsSource(currentSrc.value));
     const roomRate = computed(() => playback.value?.playbackRate ?? 1);
 
     function applyControlToPlayer(): void {

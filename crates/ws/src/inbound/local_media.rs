@@ -34,6 +34,7 @@ pub(crate) async fn handle_local_chunk(
     }
     let events = local_media::accept_chunk_json(
         state.hub(),
+        sock.id,
         &msg.request_id,
         msg.local_media_id.as_deref(),
         msg.data.as_deref(),
@@ -53,7 +54,7 @@ pub(crate) async fn handle_binary_chunk(
     if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
         return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
     }
-    local_media::accept_chunk_frame(state.hub(), frame);
+    local_media::accept_chunk_frame(state.hub(), sock.id, frame);
     true
 }
 

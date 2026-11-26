@@ -212,10 +212,12 @@ async fn read_block_from_provider(
 
     let size = meta.size_bytes.ok_or(FetchError::Timeout)?;
     let end = (block_start + BLOCK_BYTES - 1).min(size - 1);
-    let (request_id, rx) = service.pending.begin();
+    let (request_id, rx) = service.pending.begin(&meta.room_id, &meta.id);
+    // Addressed to the owner's sockets only: other members never see it.
     // Dropped when no socket is subscribed: the read then times out.
-    let _ = service.events.send(FanoutEvent::room(
+    let _ = service.events.send(FanoutEvent::room_target(
         &meta.room_id,
+        &meta.owner_user_id,
         local_media_read_event_for(
             &meta.room_id,
             &meta.owner_user_id,

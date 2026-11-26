@@ -47,7 +47,11 @@
     const { isOwner, canMutate, canSettings, canDelete } = connection;
 
     const playlist = usePlaylist(socket, () => roomId.value, useRoomActionToast());
-    const localShare = useLocalShare(socket, () => roomId.value);
+    const localShare = useLocalShare(
+        socket,
+        () => roomId.value,
+        () => selfUid.value,
+    );
     // Anonymous callers prove identity with the browser-kept pair, the same
     // identity the socket join uses; logged-in users send nothing.
     const getAnonymousPair = (): AnonymousRoomPair | null => {
