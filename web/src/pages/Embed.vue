@@ -170,7 +170,7 @@
         }
         // Not live: the same deleted state as room:deleted. No retry.
         if (reason === 'room_not_found') {
-            onRoomDeleted();
+            error.value = 'This room does not exist.';
             logRoomJoin('rejected', reason, roomId.value);
             return;
         }

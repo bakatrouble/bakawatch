@@ -56,10 +56,10 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
         timeout: TIMEOUTS.ui,
     });
 
-    // The slug no longer resolves: reopening it shows the deleted state. The
-    // join is refused as room_not_found and the room is not recreated.
+    // The slug no longer resolves: reopening it says the room does not exist.
+    // The join is refused as room_not_found and the room is not recreated.
     await page.goto(`/room/${roomId}`);
-    await expect(page.getByText('This room was deleted.', { exact: true })).toBeVisible({
+    await expect(page.getByText('This room does not exist.', { exact: true })).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });

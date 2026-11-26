@@ -149,8 +149,8 @@ direct reply on the sender's socket; never fanned out.
 
 `useJoinPassword.onJoinRejected` (room page) and the `Player.vue` /
 `Control.vue` / `Embed.vue` copies: password reasons open the password prompt,
-`room_not_found` shows the deleted state (`This room was deleted.`, the room
-page leaves to `/`), anything else goes to the join-error toast. `RoomSocket.dispatch` sets `joinRejected` when the frame carries a
+`room_not_found` shows the not-found state (`This room does not exist.`, the
+room page leaves to `/`), anything else goes to the join-error toast. `RoomSocket.dispatch` sets `joinRejected` when the frame carries a
 non-empty `reason`, which stops the reconnect loop until a snapshot,
 capabilities frame, `retryJoin`, or `connect` clears it.
 

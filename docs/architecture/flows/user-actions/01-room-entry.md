@@ -369,7 +369,7 @@ Player/Embed.
 
 | reason | when the server sends it | UI text |
 | --- | --- | --- |
-| `room_not_found` | the named room is not live, or no room id was sent; nothing is created | the deleted state: toast `This room was deleted.` and a return to `/` on the room page; `This room was deleted.` inline on player, embed and control. No retry. |
+| `room_not_found` | the named room is not live, or no room id was sent; nothing is created | the not-found state: toast `This room does not exist.` and a return to `/` on the room page; `This room does not exist.` inline on player, embed and control. The server cannot tell a deleted room from one never created. No retry. |
 | `invalid_payload` | the join payload does not decode | generic `Cannot join this room` / `Room error.` toast |
 
 Room creation refusals (`create_forbidden`, `custom_slug_requires_login`,

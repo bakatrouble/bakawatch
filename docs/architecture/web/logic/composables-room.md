@@ -79,6 +79,7 @@ viewer's role and identity, and the S2C frames the page's features do not own
 | --- | --- | --- | --- |
 | `bind(next)` | `RoomConnectionBindings` | `void` | Stores the bindings and registers the lifecycle. Call once per page setup, after the feature handlers exist. See below. |
 | `handleRoomDeleted()` | — | `Promise<void>` | Returns without bindings. Sets `confirmDelete = false`, shows `toasts.warning('Room deleted', 'This room was deleted.')`, `router.push('/')`. |
+| `handleRoomNotFound()` | — | `Promise<void>` | Returns without bindings. Shows `toasts.warning('Room not found', 'This room does not exist.')`, `router.push('/')`. |
 | `handleRoomKicked()` | — | `Promise<void>` | Shows `toasts.warning('You were removed from this room')`, `router.push('/')`. The socket closes with the page. |
 
 ### Internal functions
@@ -86,7 +87,7 @@ viewer's role and identity, and the S2C frames the page's features do not own
 | Function | Purpose |
 | --- | --- |
 | `handleSnapshot(message)` | Guard on bindings; calls `bindings.join.onSnapshotSeen()`; sets `snapshotSeen`; `snapshotId = bindings.feed.onSnapshot(message)`; when the returned id differs from the route id and `room` is non-null (a slug rename) → `adoptRoomId`. |
-| `onJoinRejected(message)` | `room_not_found` → `handleRoomDeleted()` (deleted toast, leave to `/`, no retry); any other reason → `bindings.join.onJoinRejected(message)`. |
+| `onJoinRejected(message)` | `room_not_found` → `handleRoomNotFound()` ("This room does not exist." toast, leave to `/`, no retry); any other reason → `bindings.join.onJoinRejected(message)`. |
 | `adoptRoomId(id)` | Sets `room = {...room, id, slug: id}` (only when `room` exists) and `router.replace({name: 'room', params: {id}})`. |
 | `onSocketRenamed(message)` | `nextRoomId` from `unwrapPayload(message)`; ignores empty/non-string; `socket.rejoin(next)` then `adoptRoomId(next)`. The re-join is harmless when the owner's own PATCH already moved the URL. |
 | `onCapabilities(message)` | `toRoomRole(frame)` sets `role`; otherwise `canMutate === true` → `'moderator'`, `false` → `'guest'`. Mirrors `room.isOwner`. Then forwards the frame to `bindings.feed.onCapabilities` so the viewer token is kept. |

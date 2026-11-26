@@ -112,12 +112,12 @@ test('a deleted room stays deleted when its URL is reopened', async ({ page, bro
 
     const viewer = await browser.newContext();
 
-    // The room page: the join is refused, the deleted state is shown, and the
+    // The room page: the join is refused, the not-found state is shown, and the
     // viewer lands on the landing page. The room is not recreated.
     const roomPage = await viewer.newPage();
     const roomWatch = await watchSocket(roomPage);
     await roomPage.goto(`/room/${roomId}`);
-    await expect(roomPage.getByText('This room was deleted.', { exact: true })).toBeVisible({
+    await expect(roomPage.getByText('This room does not exist.', { exact: true })).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
     await expect(roomPage).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
@@ -132,8 +132,8 @@ test('a deleted room stays deleted when its URL is reopened', async ({ page, bro
         const watch = await watchSocket(viewerPage);
         await viewerPage.goto(`/room/${roomId}/${surface}`);
         await expect(
-            viewerPage.getByText('This room was deleted.', { exact: true }),
-            `${surface} page shows the deletion`,
+            viewerPage.getByText('This room does not exist.', { exact: true }),
+            `${surface} page says the room does not exist`,
         ).toBeVisible({ timeout: TIMEOUTS.ui });
         await expect
             .poll(() => watch.rejections, { timeout: TIMEOUTS.ui })

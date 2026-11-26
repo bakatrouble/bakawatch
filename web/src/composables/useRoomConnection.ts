@@ -137,12 +137,21 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         await router.push('/');
     }
 
+    async function handleRoomNotFound(): Promise<void> {
+        if (bindings === null) {
+            return;
+        }
+        toasts.warning('Room not found', 'This room does not exist.');
+        await router.push('/');
+    }
+
     // A join naming a room that is not live: the room was deleted or never
-    // claimed. Show the deleted state and leave; the socket never retries.
+    // claimed (the server cannot tell which). Say so and leave; the socket
+    // never retries.
     function onJoinRejected(message: WireMessage): void {
         const reason = unwrapPayload(message).reason ?? message.reason;
         if (reason === 'room_not_found') {
-            void handleRoomDeleted();
+            void handleRoomNotFound();
             return;
         }
         bindings?.join.onJoinRejected(message);
