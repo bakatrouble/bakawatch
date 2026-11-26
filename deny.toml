@@ -4,13 +4,13 @@
 [advisories]
 ignore = [
     # rsa 0.9.10 via openidconnect 4.1.0 (latest release, no fixed 0.9 line).
-    # The Marvin leak is in private-key operations; bakasync only verifies
+    # The Marvin leak is in private-key operations; bakawatch only verifies
     # OIDC signatures and never signs or decrypts with RSA.
-    { id = "RUSTSEC-2023-0071", reason = "rsa via openidconnect is verify-only in bakasync; the leak is in private-key operations, and openidconnect 4.1.0 pins rsa 0.9 with no fix" },
+    { id = "RUSTSEC-2023-0071", reason = "rsa via openidconnect is verify-only in bakawatch; the leak is in private-key operations, and openidconnect 4.1.0 pins rsa 0.9 with no fix" },
 ]
 
 [licenses]
-# bakasync is GPL-3.0-only (see LICENSE). GPL-3.0-only is in the tree from the
+# bakawatch is GPL-3.0-only (see LICENSE). GPL-3.0-only is in the tree from the
 # yt-dlp fork's media-seek crate, so the project has to stay GPL-3.0-only.
 allow = [
     "0BSD",

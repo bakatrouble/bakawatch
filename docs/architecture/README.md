@@ -1,6 +1,6 @@
-# bakasync architecture
+# bakawatch architecture
 
-bakasync is a watch-together server. It is a Rust workspace (`crates/*` plus the root binary in `src/`) that serves a Vue 3 + TypeScript web app (`web/`), embedded in the binary. Rooms live in two stores. Durable state (accounts, room ownership, settings, playlist, roles) is in SQL. Ephemeral state (playback, presence, action log) is in Valkey. Clients talk to the server over REST for writes such as playlist edits and settings. They use one WebSocket per room for live state, playback control and presence.
+bakawatch is a watch-together server. It is a Rust workspace (`crates/*` plus the root binary in `src/`) that serves a Vue 3 + TypeScript web app (`web/`), embedded in the binary. Rooms live in two stores. Durable state (accounts, room ownership, settings, playlist, roles) is in SQL. Ephemeral state (playback, presence, action log) is in Valkey. Clients talk to the server over REST for writes such as playlist edits and settings. They use one WebSocket per room for live state, playback control and presence.
 
 Every page under this folder was written from the source code, file by file. Where the code and its comments or the published API documents disagree, the page states what the code does and records the disagreement. [findings.md](findings.md) collects these disagreements, and [unused-code.md](unused-code.md) lists the code nothing uses.
 
