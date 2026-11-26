@@ -8,6 +8,7 @@ use sea_orm::entity::prelude::*;
 use sea_orm::{Condition, Set};
 
 use super::entities::identity;
+use super::entities::timestamps::UnixSeconds;
 use super::{SqlStore, SqlStoreError};
 use crate::repos::accounts::utc_now_secs;
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
@@ -28,7 +29,7 @@ impl SqlStore {
                     provider: Set(provider.to_owned()),
                     subject: Set(sub.to_owned()),
                     uid: Set(uid.to_owned()),
-                    created_at: Set(utc_now_secs()),
+                    created_at: Set(UnixSeconds(utc_now_secs())),
                 };
                 match identity::Entity::insert(row).exec(&self.db).await {
                     Ok(_) => Ok(LinkOutcome::Linked),

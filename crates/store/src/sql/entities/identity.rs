@@ -8,6 +8,8 @@
 
 use sea_orm::entity::prelude::*;
 
+use super::timestamps::UnixSeconds;
+
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "identities")]
 pub struct Model {
@@ -16,10 +18,25 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub subject: String,
     pub uid: String,
-    pub created_at: String,
+    pub created_at: UnixSeconds,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    /// The account this link signs in (`identities.uid` -> `accounts.uid`,
+    /// `ON DELETE CASCADE`).
+    #[sea_orm(
+        belongs_to = "super::account::Entity",
+        from = "Column::Uid",
+        to = "super::account::Column::Uid"
+    )]
+    Account,
+}
+
+impl Related<super::account::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Account.def()
+    }
+}
 
 impl ActiveModelBehavior for ActiveModel {}

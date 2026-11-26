@@ -1,7 +1,7 @@
 # SQL backend: connection, entities, migrations, schema
 
 Files: `crates/store/src/sql/mod.rs`,
-`crates/store/src/sql/entities/{mod,account,identity,room,room_role,playlist_item,playlist_chapter,playlist_segment,audit}.rs`,
+`crates/store/src/sql/entities/{mod,account,identity,room,room_role,playlist_item,playlist_chapter,playlist_segment,audit,enums,sponsor_block,timestamps}.rs`,
 `crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns}.rs`,
 `crates/store/src/sql/{room_load,room_rows,room_write,rooms,txn,audit_log}.rs`.
 
@@ -72,7 +72,7 @@ Migration 3, step by step:
 
 1. `ALTER TABLE rooms ADD COLUMN` for each new scalar, one statement per column
    (SQLite accepts one `ADD COLUMN` per `ALTER`): `creator_id`, `creator_kind`,
-   `owner_updated_at`, `youtube_iframe`, `sponsor_block`,
+   `owner_updated_at`, `youtube_iframe`, `sponsor_block` (native JSON),
    `join_password_enabled`, `join_password_updated_at`, `join_password_hash`,
    `join_password_salt`, `admission_version`, `default_join_role`,
    `structural_revision`. Each new `NOT NULL` column has a default.
@@ -83,7 +83,8 @@ Migration 3, step by step:
    with **frozen** serde structs in the migration file (`OldRoom`, `OldItem`, and
    their parts), which describe the JSON the previous code wrote. They are not
    the live schema types, so a later change to those cannot change what this
-   migration reads. The SponsorBlock settings are copied as the same JSON text.
+   migration reads. The SponsorBlock settings are copied as one JSON value
+   (`SqlValue::Json`), not re-serialized text.
    Item durable fields come from the named keys of the old `extra` map;
    resolver keys (`ingestStatus`, `ingestError`, `playbackMode`, `playableUrl`,
    `mediaStreams`, `textTracks`, `audioTracks`, `unavailableTextTracks`,
@@ -106,9 +107,63 @@ provided (`down` is the SeaORM default error).
 ## Tables
 
 All column types are portable: `string` (TEXT), `text`, `boolean`,
-`big_integer`, `double`, and an autoincrement big-integer audit key. Timestamps
-are unix millis except account `created_at` (unix seconds as TEXT). No JSON
-column type is used.
+`big_integer`, `double`, native JSON, and an autoincrement big-integer audit
+key. Timestamps are unix millis except account and identity `created_at`
+(unix seconds as TEXT). The one JSON column is `rooms.sponsor_block`.
+
+## Entities: relations and typed columns
+
+`crates/store/src/sql/entities/` declares one entity per table. Every entity's
+`Relation` enum and `Related` impls mirror the foreign keys above, and the
+relation loaders use them (see
+[05-room-record.md](05-room-record.md)):
+
+| Entity | Relation | Kind | Key |
+| --- | --- | --- | --- |
+| `account::Entity` | `Identities` | has many | `identities.uid` -> `accounts.uid` |
+| `identity::Entity` | `Account` | belongs to | `identities.uid` -> `accounts.uid` |
+| `room::Entity` | `RoomRoles`, `PlaylistItems` | has many | `slug` -> `rooms.slug` |
+| `room_role::Entity` | `Room` | belongs to | `slug` -> `rooms.slug` |
+| `playlist_item::Entity` | `Room` | belongs to | `slug` -> `rooms.slug` |
+| `playlist_item::Entity` | `Chapters`, `SponsorSegments` | has many | `(slug, item_id)` -> `playlist_items` |
+| `playlist_chapter::Entity`, `playlist_segment::Entity` | `PlaylistItem` | belongs to | composite `(slug, item_id)` |
+
+Fixed-set text columns are `DeriveActiveEnum` types with explicit
+`string_value` text, so the stored text is unchanged. The domain types in
+`bakawatch-schema` never depend on SeaORM; the conversions live next to the
+enums in `sql/entities/enums.rs`.
+
+| Column(s) | Entity type | Stored values |
+| --- | --- | --- |
+| `rooms.owner_kind`, `rooms.creator_kind` | `OwnerKindDb` | `user`, `anonymous` |
+| `rooms.default_join_role`, `room_roles.role` | `RoleDb` | `owner`, `moderator`, `guest` |
+| `accounts.site_role` | `SiteRoleDb` | `user`, `admin` |
+| `playlist_items.source_kind` | `SourceKindDb` | `remote_url`, `local_file` |
+| `playlist_item_sponsor_segments.category` | `SponsorCategoryDb` | `sponsor`, `selfpromo`, `interaction`, `intro`, `outro`, `preview`, `filler`, `music_offtopic` |
+| `playlist_item_sponsor_segments.action_type` | `SponsorActionDb` | `skip` |
+
+An out-of-set value cannot be produced by this code (writers convert the domain
+value and refuse anything else); if one is stored by hand or by a downgrade, the
+row query fails with a `DbErr::Type` instead of decoding. The corrupt-row
+policy (skip a bad row in a listing, fail a single-room read) still covers the
+values decoded after the query (`SqlStoreError::Corrupt`).
+
+Timestamp columns are wrappers from `sql/entities/timestamps.rs`, mapped with
+`DeriveValueType` so the database sees the same integer or text:
+
+| Column(s) | Entity type | Stored form |
+| --- | --- | --- |
+| `rooms.owner_updated_at`, `created_at`, `updated_at` | `UnixMillis` | BIGINT unix millis |
+| `rooms.empty_since_ms`, `join_password_updated_at` | `Option<UnixMillis>` | nullable BIGINT unix millis |
+| `accounts.created_at`, `identities.created_at` | `UnixSeconds` | TEXT unix seconds (decimal string) |
+
+`rooms.sponsor_block` is `Option<SponsorBlockJson>`
+(`sql/entities/sponsor_block.rs`), a serde-transparent wrapper around
+`SponsorBlockSettings` deriving `FromJsonQueryResult`. The column type is
+`JsonBinary` in the entity and in the migration: `jsonb` on Postgres,
+`jsonb_text` (TEXT affinity) on SQLite, where it stores the JSON text and
+`json_valid` reads it back. SeaORM binds a `Value::Json` on write and decodes it
+with sqlx's JSON codec on read; no call site serializes the settings by hand.
 
 ### `accounts` (`sql/entities/account.rs`)
 
@@ -121,7 +176,7 @@ column type is used.
 | `password_hash` | TEXT | not null; argon2id PHC, empty for OIDC-only rows |
 | `site_role` | TEXT | not null; `user` or `admin` |
 | `disabled` | BOOLEAN | not null |
-| `created_at` | TEXT | not null; unix seconds as text |
+| `created_at` | TEXT | not null; unix seconds as text (`UnixSeconds`) |
 
 ### `identities` (`sql/entities/identity.rs`)
 
@@ -130,7 +185,7 @@ column type is used.
 | `provider` | TEXT | composite primary key (`provider`, `subject`) |
 | `subject` | TEXT | composite primary key |
 | `uid` | TEXT | not null; foreign key to `accounts(uid)` `ON DELETE CASCADE`; index `idx_identities_uid` |
-| `created_at` | TEXT | not null; the link time, unix seconds as text (shown in the admin user list) |
+| `created_at` | TEXT | not null; the link time, unix seconds as text (`UnixSeconds`; shown in the admin user list) |
 
 ### `rooms` (`sql/entities/room.rs`)
 
@@ -139,24 +194,24 @@ column type is used.
 | `slug` | TEXT | primary key; referenced by the child tables with `ON UPDATE CASCADE`, `ON DELETE CASCADE` |
 | `owner_id` | TEXT | not null; index `idx_rooms_owner` with `owner_kind` |
 | `owner_kind` | TEXT | not null; `user` or `anonymous` |
-| `owner_updated_at` | BIGINT | not null; last ownership change |
+| `owner_updated_at` | BIGINT | not null; last ownership change (`UnixMillis`) |
 | `creator_id` | TEXT | not null (stable across ownership transfers) |
 | `creator_kind` | TEXT | not null; `user` or `anonymous` |
 | `youtube_iframe` | BOOLEAN | nullable (`NULL` falls back to the server default) |
-| `sponsor_block` | TEXT | nullable; `SponsorBlockSettings` JSON, `NULL` means defaults |
+| `sponsor_block` | JSONB (`jsonb`) on Postgres; `jsonb_text` (TEXT affinity) on SQLite | nullable; `SponsorBlockSettings` JSON, `NULL` means defaults |
 | `display_name` | TEXT | nullable |
 | `permanent` | BOOLEAN | not null |
-| `empty_since_ms` | BIGINT | nullable; index `idx_rooms_empty_since` (the sweep filter) |
+| `empty_since_ms` | BIGINT | nullable; `UnixMillis`; index `idx_rooms_empty_since` (the sweep filter) |
 | `join_password_enabled` | BOOLEAN | not null |
-| `join_password_updated_at` | BIGINT | nullable |
+| `join_password_updated_at` | BIGINT | nullable; `UnixMillis` |
 | `join_password_hash` | TEXT | nullable; PHC argon2id, server-side only |
 | `join_password_salt` | TEXT | nullable; server-side only |
 | `admission_version` | BIGINT | not null |
 | `default_join_role` | TEXT | not null; `owner`, `moderator`, or `guest` |
 | `structural_revision` | BIGINT | not null |
 | `revision` | BIGINT | not null, default `0`; durable CAS fence |
-| `created_at` | BIGINT | not null; unix millis of creation |
-| `updated_at` | BIGINT | not null; unix millis of the last durable write |
+| `created_at` | BIGINT | not null; unix millis of creation (`UnixMillis`) |
+| `updated_at` | BIGINT | not null; unix millis of the last durable write (`UnixMillis`) |
 
 ### `room_roles` (`sql/entities/room_role.rs`)
 
@@ -173,7 +228,8 @@ column type is used.
 | `slug` | TEXT | primary key (part); foreign key to `rooms(slug)` cascading |
 | `item_id` | TEXT | primary key (part) |
 | `position` | BIGINT | not null; queue index, index `idx_playlist_items_position (slug, position)` |
-| `name`, `source_kind`, `source_url` | TEXT | not null |
+| `name`, `source_url` | TEXT | not null |
+| `source_kind` | TEXT | not null; `SourceKindDb` (`remote_url` or `local_file`) |
 | `duration_seconds`, `duration_ms` | DOUBLE | nullable |
 | `thumbnail_url`, `author`, `imported_from_playlist_id` | TEXT | nullable |
 | `local_media_id`, `local_mime_type` | TEXT | nullable |
@@ -188,14 +244,15 @@ column type is used.
 | `ord` | BIGINT | primary key (part); index order within the item |
 | `start_ms`, `end_ms` | BIGINT | not null |
 | `title` (chapters) | TEXT | not null |
-| `category`, `action_type` (segments) | TEXT | not null |
+| `category` (segments) | TEXT | not null; `SponsorCategoryDb` |
+| `action_type` (segments) | TEXT | not null; `SponsorActionDb` (`skip`) |
 
 ### `audits` (`sql/entities/audit.rs`)
 
 | Column | Type | Constraints |
 | --- | --- | --- |
 | `id` | BIGINT | primary key, autoincrement; append order |
-| `entry` | TEXT | not null; opaque JSON |
+| `entry` | TEXT | not null; opaque JSON (stays TEXT: the init migration has run on deployed databases; a later migration can move it to native JSON) |
 
 `seaql_migrations` is SeaORM's bookkeeping table.
 
@@ -203,7 +260,7 @@ column type is used.
 
 | Object | Kind | Serves | Decision |
 | --- | --- | --- | --- |
-| `identities.uid` → `accounts.uid` | FK, `ON DELETE CASCADE` | Integrity: an identity without an account can never sign in. Account deletion already removes the rows in its transaction; the cascade is the backstop | Added |
+| `identities.uid` → `accounts.uid` | FK, `ON DELETE CASCADE` | Integrity: an identity without an account can never sign in. Account deletion is one `DELETE` on `accounts`; the cascade removes the links | Added |
 | `room_roles.slug` → `rooms.slug` | FK, `ON UPDATE CASCADE`, `ON DELETE CASCADE` | Every child row follows a rename and disappears with its room | Added |
 | `playlist_items.slug` → `rooms.slug` | FK, same actions | Same | Added |
 | `playlist_item_chapters`, `playlist_item_sponsor_segments` → `playlist_items(slug, item_id)` | FK, same actions | Chapter and segment rows follow their item | Added |
@@ -278,7 +335,7 @@ erDiagram
     bigint owner_updated_at
     string creator_id
     string creator_kind
-    string sponsor_block
+    jsonb sponsor_block
     boolean permanent
     bigint empty_since_ms
     boolean join_password_enabled

@@ -14,7 +14,7 @@
 
 mod accounts;
 pub(crate) mod audit_log;
-pub(crate) mod entities;
+pub mod entities;
 mod identities;
 mod migration;
 pub(crate) mod room_load;

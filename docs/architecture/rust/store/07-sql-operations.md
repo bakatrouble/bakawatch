@@ -66,7 +66,7 @@ maps to provider names, sorts and dedups.
 | `password_hash(uid)` | `load_account(uid).map(|row| row.password_hash)` |
 | `set_password_hash(uid, hash)` | Load, set, `UPDATE`; absent row no-op |
 | `set_display_name(uid, Option<&str>)` | Load, set (`None` or empty → `NULL`), `UPDATE`; absent row no-op |
-| `delete_account(uid) -> bool` | Absent → `false`. Otherwise one transaction: `DELETE FROM identities WHERE uid = ...`, then `DELETE FROM accounts WHERE uid = ...`; returns `true` |
+| `delete_account(uid) -> bool` | One `DELETE FROM accounts WHERE uid = ...`; `identities.uid` cascades, so the links go with it. Returns `rows_affected > 0` |
 
 `delete_account` does not delete the account's rooms, sessions, or media. Room
 and session cleanup is the caller's concern (the API's account-delete route).
@@ -107,8 +107,8 @@ to that case. Postgres ignores the SQLite mode and runs a plain `BEGIN`.
   before it writes (the fence, the existence check), so each is immediate.
 - `claim_oidc` (accounts): inserts only. The first insert takes the write lock,
   so deferred is safe.
-- `delete_account` (accounts): deletes only, the existence read runs before
-  the transaction. Deferred is safe.
+- `delete_account` (accounts): one delete; the children cascade in the
+  database, so no transaction is opened here.
 
 Any new transaction that reads before it writes follows the rule.
 
@@ -122,7 +122,7 @@ and [05-room-record.md](05-room-record.md)).
 
 | Method | Behaviour |
 | --- | --- |
-| `load_durable(condition)` | `load_rooms`: the `rooms` rows matching the condition, in slug order, each with its children from four batched queries (roles, items by position, chapters, segments; slugs in chunks of 400) |
+| `load_durable(condition)` | `load_rooms`: the `rooms` rows matching the condition, in slug order, each with its children from four relation-loader queries (roles and items per room chunk, chapters and segments per item chunk; 400 keys per `IN (...)`) |
 | `load_durable_room(slug)` | `load_room`: the single-room form |
 | `merge_rows(rows)` | `load_states` with this handle's Valkey (one MGET for states, one for item keys) |
 
@@ -179,8 +179,10 @@ durable changes and a room can have gained a participant since.
 `SqlStore::list_accounts() -> Vec<StoredAccount>` selects every account row,
 unsorted (the repo sorts). `display_name` empty strings are filtered to `None`.
 
-`SqlStore::set_site_role(uid, role)` loads the row, sets `site_role`, updates;
-absent row is a silent no-op.
+`SqlStore::set_site_role(uid, role)` converts `role` to `SiteRoleDb` (an
+unknown role is a `DbErr::Type`), loads the row, sets `site_role`, updates;
+absent row is a silent no-op. `list_accounts` maps the stored enum back to
+the `site_role` string of `StoredAccount`.
 
 Constants in `cli_admin.rs`:
 

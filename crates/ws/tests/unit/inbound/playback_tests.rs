@@ -37,6 +37,7 @@ async fn seed_room(state: &WsState) {
     room.playback.paused = false;
     room.playlist.push(PlaylistItem {
         id: "item-1".to_owned(),
+        source_kind: "remote_url".to_owned(),
         ..Default::default()
     });
     state

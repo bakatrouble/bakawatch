@@ -2,13 +2,26 @@
 //! [`super::contract`] to keep both files under the 400-line cap). Each
 //! check runs one phase in order; failures name the check.
 
+use std::collections::BTreeMap;
+
 use super::{RoomRegistration, contract::fail};
 use crate::repos::accounts::RegisterOutcome;
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
 use crate::slugs::normalize_custom_slug;
 use crate::sql::{SqlStore, SqlStoreError};
 use bakawatch_schema::room::split::{merge, split};
-use bakawatch_schema::room::{OwnerKind, RoomState, create_room_state};
+use bakawatch_schema::room::{
+    OwnerKind, RoomState, SponsorBlockSettings, SponsorMode, create_room_state,
+};
+
+/// The room's SponsorBlock settings in the contract: written as native JSON
+/// and read back field by field on both backends.
+fn contract_sponsor_block() -> SponsorBlockSettings {
+    SponsorBlockSettings {
+        enabled: false,
+        categories: BTreeMap::from([("intro".to_owned(), SponsorMode::Show)]),
+    }
+}
 
 fn reg<'a>(slug: &'a str, owner: &'a str, now_ms: i64) -> RoomRegistration<'a> {
     RoomRegistration {
@@ -35,6 +48,7 @@ pub(crate) async fn claim_room(
     let mut fresh = create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
     fresh.permanent = reg.permanent;
     fresh.display_name = reg.display_name.map(str::to_owned);
+    fresh.sponsor_block = Some(contract_sponsor_block());
     let parts = split(&fresh);
     if !repo.insert_durable(&parts.durable).await? {
         return Ok(None);
@@ -65,6 +79,9 @@ pub(super) async fn check_rooms(repo: &SqlStore, uid: &str, other: &str) -> Resu
         .ok_or_else(|| fail("room_find", "room missing"))?;
     if found.owner_id != uid {
         return Err(fail("room_find", "owner mismatch"));
+    }
+    if found.sponsor_block != Some(contract_sponsor_block()) {
+        return Err(fail("room_find", "sponsorBlock did not round-trip as JSON"));
     }
     if repo
         .find_room("contract-missing")

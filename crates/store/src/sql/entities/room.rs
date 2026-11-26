@@ -4,12 +4,16 @@
 //! owner pair is not a foreign key, because an anonymous owner is a browser
 //! id, not an account), the display settings, the join-password record, the
 //! admission and role settings, the revisions, and the empty-since mark the
-//! sweeper filters on. Only the SponsorBlock settings stay one JSON text
-//! column. Roles, playlist items, and their chapter and segment rows live in
-//! the child tables, which reference this row with `ON UPDATE CASCADE` and
-//! `ON DELETE CASCADE`.
+//! sweeper filters on. The SponsorBlock settings are the native JSON column
+//! [`SponsorBlockJson`]. Roles and playlist items (and their chapter and
+//! segment rows) live in the child tables, which reference this row with
+//! `ON UPDATE CASCADE` and `ON DELETE CASCADE`.
 
 use sea_orm::entity::prelude::*;
+
+use super::enums::{OwnerKindDb, RoleDb};
+use super::sponsor_block::SponsorBlockJson;
+use super::timestamps::UnixMillis;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "rooms")]
@@ -17,38 +21,59 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub slug: String,
     pub owner_id: String,
-    /// `"user"` or `"anonymous"`.
-    pub owner_kind: String,
+    /// `user` or `anonymous`.
+    pub owner_kind: OwnerKindDb,
     /// Unix millis of the last ownership change.
-    pub owner_updated_at: i64,
+    pub owner_updated_at: UnixMillis,
     pub creator_id: String,
-    /// `"user"` or `"anonymous"`.
-    pub creator_kind: String,
+    /// `user` or `anonymous`.
+    pub creator_kind: OwnerKindDb,
     pub youtube_iframe: Option<bool>,
-    /// `SponsorBlockSettings` as JSON; `NULL` means the defaults.
-    pub sponsor_block: Option<String>,
+    /// `SponsorBlockSettings` as native JSON; `NULL` means the defaults.
+    #[sea_orm(column_type = "JsonBinary")]
+    pub sponsor_block: Option<SponsorBlockJson>,
     pub display_name: Option<String>,
     pub permanent: bool,
     /// Unix millis when the room last became empty; `NULL` while occupied.
-    pub empty_since_ms: Option<i64>,
+    pub empty_since_ms: Option<UnixMillis>,
     pub join_password_enabled: bool,
-    pub join_password_updated_at: Option<i64>,
+    /// Unix millis of the last join-password change.
+    pub join_password_updated_at: Option<UnixMillis>,
     /// PHC-format argon2id hash of the join password.
     pub join_password_hash: Option<String>,
     pub join_password_salt: Option<String>,
     pub admission_version: i64,
     /// `owner`, `moderator`, or `guest`.
-    pub default_join_role: String,
+    pub default_join_role: RoleDb,
     pub structural_revision: i64,
     /// Durable CAS fence, bumped on every durable write.
     pub revision: i64,
     /// Unix millis of room creation.
-    pub created_at: i64,
+    pub created_at: UnixMillis,
     /// Unix millis of the last durable write.
-    pub updated_at: i64,
+    pub updated_at: UnixMillis,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    /// Participant roles (`room_roles.slug` -> `rooms.slug`).
+    #[sea_orm(has_many = "super::room_role::Entity")]
+    RoomRoles,
+    /// Durable playlist items (`playlist_items.slug` -> `rooms.slug`).
+    #[sea_orm(has_many = "super::playlist_item::Entity")]
+    PlaylistItems,
+}
+
+impl Related<super::room_role::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::RoomRoles.def()
+    }
+}
+
+impl Related<super::playlist_item::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::PlaylistItems.def()
+    }
+}
 
 impl ActiveModelBehavior for ActiveModel {}

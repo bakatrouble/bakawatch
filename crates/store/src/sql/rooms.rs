@@ -9,7 +9,9 @@
 use sea_orm::entity::prelude::*;
 use sea_orm::{Condition, Set};
 
+use super::entities::enums::OwnerKindDb;
 use super::entities::room;
+use super::entities::timestamps::UnixMillis;
 use super::room_load::{DurableRow, load_room, load_rooms};
 use super::room_write::{delete_room, insert_room, update_room};
 use super::txn::begin_write;
@@ -108,7 +110,7 @@ impl SqlStore {
             .load_durable(
                 Condition::all()
                     .add(room::Column::OwnerId.eq(uid.to_owned()))
-                    .add(room::Column::OwnerKind.eq("user")),
+                    .add(room::Column::OwnerKind.eq(OwnerKindDb::User)),
             )
             .await?;
         self.merge_rows(rows).await
@@ -168,7 +170,7 @@ impl SqlStore {
             .set(room::ActiveModel {
                 slug: Set(new_slug.clone()),
                 permanent: Set(true),
-                updated_at: Set(now_ms),
+                updated_at: Set(UnixMillis(now_ms)),
                 revision: Set(old.revision.saturating_add(1)),
                 ..Default::default()
             })

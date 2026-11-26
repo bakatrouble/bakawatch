@@ -10,10 +10,12 @@ use sea_orm::entity::prelude::*;
 use sea_orm::{IntoActiveModel, TransactionTrait};
 use sea_orm::{QueryOrder, Set};
 
+use super::entities::enums::SiteRoleDb;
+use super::entities::timestamps::UnixSeconds;
 use super::entities::{account, identity};
 use super::{SqlStore, SqlStoreError, is_unique_violation};
 use crate::repos::accounts::{
-    ClaimOutcome, NewAccount, RegisterOutcome, SITE_ROLE_USER, StoredAccount, find_account_by_name,
+    ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, find_account_by_name,
     register_account,
 };
 use crate::repos::admin::IdentityLink;
@@ -25,9 +27,9 @@ fn row_to_account(row: account::Model) -> StoredAccount {
         username: row.username,
         display_name: row.display_name.filter(|s| !s.is_empty()),
         password_hash: row.password_hash,
-        site_role: row.site_role,
+        site_role: row.site_role.into(),
         disabled: row.disabled,
-        created_at: row.created_at,
+        created_at: row.created_at.0,
     }
 }
 
@@ -70,9 +72,9 @@ impl SqlStore {
             username_lower: Set(lower.clone()),
             display_name: Set(None),
             password_hash: Set(new.password_hash.to_owned()),
-            site_role: Set(SITE_ROLE_USER.to_owned()),
+            site_role: Set(SiteRoleDb::User),
             disabled: Set(false),
-            created_at: Set(new.created_at.to_owned()),
+            created_at: Set(UnixSeconds(new.created_at.to_owned())),
         };
         match account::Entity::insert(row).exec(&self.db).await {
             Ok(_) => Ok(ClaimOutcome::Created),
@@ -147,15 +149,15 @@ impl SqlStore {
             display_name: Set(None),
             // OIDC-only rows carry no password (same as Valkey).
             password_hash: Set(String::new()),
-            site_role: Set(SITE_ROLE_USER.to_owned()),
+            site_role: Set(SiteRoleDb::User),
             disabled: Set(false),
-            created_at: Set(new.created_at.to_owned()),
+            created_at: Set(UnixSeconds(new.created_at.to_owned())),
         };
         let identity_row = identity::ActiveModel {
             provider: Set(provider.to_owned()),
             subject: Set(subject.to_owned()),
             uid: Set(new.uid.to_owned()),
-            created_at: Set(new.created_at.to_owned()),
+            created_at: Set(UnixSeconds(new.created_at.to_owned())),
         };
         let outcome = self
             .db
@@ -203,7 +205,7 @@ impl SqlStore {
             .into_iter()
             .map(|row| IdentityLink {
                 provider: row.provider,
-                linked_at: row.created_at,
+                linked_at: row.created_at.0,
             })
             .collect())
     }
@@ -301,29 +303,12 @@ impl SqlStore {
     }
 
     pub(crate) async fn delete_account(&self, uid: &str) -> Result<bool, SqlStoreError> {
-        let Some(row) = account::Entity::find_by_id(uid.to_owned())
-            .one(&self.db)
+        // `identities.uid` references `accounts.uid` with `ON DELETE
+        // CASCADE`, so one delete removes the links with the account.
+        Ok(account::Entity::delete_by_id(uid.to_owned())
+            .exec(&self.db)
             .await?
-        else {
-            return Ok(false);
-        };
-        let uid_owned = row.uid.clone();
-        self.db
-            .transaction(|txn| {
-                Box::pin(async move {
-                    identity::Entity::delete_many()
-                        .filter(identity::Column::Uid.eq(uid_owned.clone()))
-                        .exec(txn)
-                        .await?;
-                    account::Entity::delete_by_id(uid_owned).exec(txn).await?;
-                    Ok::<_, sea_orm::DbErr>(())
-                })
-            })
-            .await
-            .map_err(|e| match e {
-                sea_orm::TransactionError::Transaction(err)
-                | sea_orm::TransactionError::Connection(err) => SqlStoreError::Db(err),
-            })?;
-        Ok(true)
+            .rows_affected
+            > 0)
     }
 }

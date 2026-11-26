@@ -18,6 +18,21 @@ pub struct Model {
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    /// The item this chapter belongs to
+    /// (composite key `(slug, item_id)`).
+    #[sea_orm(
+        belongs_to = "super::playlist_item::Entity",
+        from = "(Column::Slug, Column::ItemId)",
+        to = "(super::playlist_item::Column::Slug, super::playlist_item::Column::ItemId)"
+    )]
+    PlaylistItem,
+}
+
+impl Related<super::playlist_item::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::PlaylistItem.def()
+    }
+}
 
 impl ActiveModelBehavior for ActiveModel {}

@@ -36,7 +36,7 @@ commits the room row (that counter) and writes the resolved key for the item.
 From `crates/schema/src/room/split.rs` and `items.rs`:
 
 **`DurableRoom` (SQL)**: `roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`,
-`creator`, `youtubeIframe`, `sponsorBlock` (one JSON text column), `displayName`,
+`creator`, `youtubeIframe`, `sponsorBlock` (one native JSON column), `displayName`,
 `permanent`, `emptySinceMs`, `playlist` (`Vec<DurableItem>`), `roles` (map
 `uid → Role`), `roomSecurity` (join-password record, admission version,
 default join role), `structuralRevision`, `createdAt`, `updatedAt`.
@@ -92,16 +92,22 @@ graph TD
 ### Batched loading (`sql/room_load.rs`)
 
 `load_rooms(db, condition)` returns the matching `rooms` rows in slug order
-with their children. It runs one query per table (`room_roles`,
-`playlist_items`, chapters, segments), with the slugs of the page in
-`IN (...)` chunks of 400. A page of rooms costs the same number of queries as
+with their children. The room rows load first; then the relation loaders
+(`LoaderTrait::load_many`) fetch the children through the relations the
+entities declare: `room_roles` and `playlist_items` for a chunk of at most 400
+rooms, then chapters and segments for a chunk of at most 400 items (the
+composite `(slug, item_id)` key). Items are ordered by `position` and child
+rows by `ord` in memory. A page of rooms costs the same number of queries as
 one room. `load_room(db, slug)` is the single-room form.
 
 Rows become records in `sql/room_rows.rs`: `room_model(record, revision)`,
 `role_models`, `item_model(slug, position, item)`, `chapter_models`,
-`segment_models` go in; `record_from_rows(room, children)` comes out. A row that
-does not decode (a bad enum text, a negative count) is
-`SqlStoreError::Corrupt`, never a silent default.
+`segment_models` go in; `record_from_rows(room, children)` comes out. The
+entity row types hold the typed columns (enums, `UnixMillis`, and the
+`SponsorBlockJson` JSON value), and this module is where they convert to and
+from the schema's domain types. A row that does not decode after the query (a
+negative count) is `SqlStoreError::Corrupt`, never a silent default; a fixed-set
+text column outside its enum fails the row query itself.
 
 ### Write transactions (`sql/room_write.rs`, `sql/txn.rs`)
 

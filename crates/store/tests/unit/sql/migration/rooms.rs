@@ -1,9 +1,13 @@
 //! Checks on the converted `rooms` columns and the child tables.
 
+use std::collections::BTreeMap;
+
 use super::fixtures::LOCAL_UUID;
 use super::queries::{count, query_all, query_one};
 use bakawatch_schema::room::{SponsorBlockSettings, SponsorMode};
-use sea_orm::{DatabaseConnection, DbBackend};
+use bakawatch_store::sql::entities::room;
+use bakawatch_store::sql::entities::sponsor_block::SponsorBlockJson;
+use sea_orm::{DatabaseConnection, DbBackend, EntityTrait};
 
 #[allow(
     clippy::cognitive_complexity,
@@ -25,11 +29,27 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
             .expect("iframe"),
         Some(true)
     );
-    let sponsor: SponsorBlockSettings =
-        serde_json::from_str(&opt_text("sponsor_block").expect("sponsor json"))
-            .expect("sponsor parses");
-    assert!(sponsor.enabled);
-    assert_eq!(sponsor.categories.get("sponsor"), Some(&SponsorMode::Skip));
+    // The column holds JSON, and the entity reads it back through the
+    // FromJsonQueryResult type on both backends.
+    let sponsor: Option<serde_json::Value> =
+        room.try_get("", "sponsor_block").expect("sponsor json");
+    assert_eq!(
+        sponsor,
+        Some(serde_json::json!({"enabled": true, "categories": {"sponsor": "skip"}}))
+    );
+    check_native_json(db, backend).await;
+    let loaded = room::Entity::find_by_id("lounge".to_owned())
+        .one(db)
+        .await
+        .expect("room row")
+        .expect("lounge");
+    assert_eq!(
+        loaded.sponsor_block,
+        Some(SponsorBlockJson(SponsorBlockSettings {
+            enabled: true,
+            categories: BTreeMap::from([("sponsor".to_owned(), SponsorMode::Skip)]),
+        }))
+    );
     assert_eq!(opt_text("display_name").as_deref(), Some("Lounge"));
     assert!(room.try_get::<bool>("", "permanent").expect("permanent"));
     assert_eq!(opt_int("empty_since_ms"), None);
@@ -70,6 +90,36 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
             .expect("role"),
         "guest"
     );
+}
+
+/// The column is native JSON: `jsonb` on Postgres, a JSON-valid text value
+/// on SQLite (which has no native JSON storage type).
+async fn check_native_json(db: &DatabaseConnection, backend: DbBackend) {
+    match backend {
+        DbBackend::Postgres => {
+            let kind: String = query_one(
+                db,
+                backend,
+                "SELECT jsonb_typeof(sponsor_block) AS kind FROM rooms WHERE slug = 'lounge'",
+            )
+            .await
+            .try_get("", "kind")
+            .expect("jsonb_typeof");
+            assert_eq!(kind, "object");
+        }
+        DbBackend::Sqlite => {
+            let valid: i64 = query_one(
+                db,
+                backend,
+                "SELECT json_valid(sponsor_block) AS ok FROM rooms WHERE slug = 'lounge'",
+            )
+            .await
+            .try_get("", "ok")
+            .expect("json_valid");
+            assert_eq!(valid, 1, "the stored sponsor_block is JSON text");
+        }
+        _ => {}
+    }
 }
 
 #[allow(

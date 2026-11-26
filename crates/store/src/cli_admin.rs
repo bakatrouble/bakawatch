@@ -3,6 +3,7 @@
 //! (`ensure_admin`) lives in the binary (`bakawatch_auth::admin::create`) and calls
 //! the admin repo.
 
+use crate::sql::entities::enums::SiteRoleDb;
 use crate::sql::{SqlStore, SqlStoreError};
 
 /// Site role written by the `admin create` command.
@@ -47,7 +48,7 @@ impl SqlStore {
             return Ok(());
         };
         let mut active = row.into_active_model();
-        active.site_role = Set(role.to_owned());
+        active.site_role = Set(SiteRoleDb::try_from(role)?);
         active.update(self.db()).await?;
         Ok(())
     }

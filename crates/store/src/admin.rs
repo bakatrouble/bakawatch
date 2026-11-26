@@ -35,9 +35,9 @@ impl SqlStore {
                 username: row.username,
                 display_name: row.display_name.filter(|s| !s.is_empty()),
                 password_hash: row.password_hash,
-                site_role: row.site_role,
+                site_role: row.site_role.into(),
                 disabled: row.disabled,
-                created_at: row.created_at,
+                created_at: row.created_at.0,
             })
             .collect())
     }

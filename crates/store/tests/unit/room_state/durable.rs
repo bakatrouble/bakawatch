@@ -55,8 +55,10 @@ pub(super) async fn foreign_keys_hold(sql: &SqlStore) {
     );
 }
 
-/// A row whose stored enum text does not decode is skipped by listings and
-/// the sweep, and a single-room read reports it instead of hiding the room.
+/// A row with a value that does not decode (a negative counter) is skipped by
+/// listings and the sweep, and a single-room read reports it instead of
+/// hiding the room. Fixed-set text columns are enum-typed in the entity, so
+/// an out-of-set value fails the row query itself (see the schema docs).
 pub(super) async fn corrupt_row_policy(valkey: &LiveValkey) {
     let (store, sql) = fixture(valkey, None).await;
     let slug = "corrupt-row";
@@ -64,9 +66,7 @@ pub(super) async fn corrupt_row_policy(valkey: &LiveValkey) {
     state.empty_since_ms = Some(1);
     store.live.put_state(&state).await.expect("seed");
     sql.db()
-        .execute_unprepared(
-            "UPDATE rooms SET default_join_role = 'bogus' WHERE slug = 'corrupt-row'",
-        )
+        .execute_unprepared("UPDATE rooms SET admission_version = -1 WHERE slug = 'corrupt-row'")
         .await
         .expect("corrupt the row");
     let swept = store.rooms.sweep_candidates(100).await.expect("sweep");

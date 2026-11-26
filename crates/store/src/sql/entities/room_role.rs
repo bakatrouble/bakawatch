@@ -3,6 +3,8 @@
 
 use sea_orm::entity::prelude::*;
 
+use super::enums::RoleDb;
+
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "room_roles")]
 pub struct Model {
@@ -11,10 +13,24 @@ pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub user_id: String,
     /// `owner`, `moderator`, or `guest`.
-    pub role: String,
+    pub role: RoleDb,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    /// The room this role belongs to (`room_roles.slug` -> `rooms.slug`).
+    #[sea_orm(
+        belongs_to = "super::room::Entity",
+        from = "Column::Slug",
+        to = "super::room::Column::Slug"
+    )]
+    Room,
+}
+
+impl Related<super::room::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Room.def()
+    }
+}
 
 impl ActiveModelBehavior for ActiveModel {}

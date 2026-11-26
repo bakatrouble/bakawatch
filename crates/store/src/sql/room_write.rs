@@ -15,12 +15,11 @@ use sea_orm::{Condition, Set};
 use bakawatch_schema::room::{DurableItem, DurableRoom, Role};
 
 use super::SqlStoreError;
+use super::entities::enums::RoleDb;
 use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
 use super::is_unique_violation;
 use super::room_load::DurableRow;
-use super::room_rows::{
-    chapter_models, item_model, role_models, role_str, room_model, segment_models,
-};
+use super::room_rows::{chapter_models, item_model, role_models, room_model, segment_models};
 
 /// Set the active-model fields whose values differ between `old` and `new`.
 macro_rules! set_changed {
@@ -60,7 +59,7 @@ pub(crate) async fn insert_room<C: ConnectionTrait>(
     txn: &C,
     record: &DurableRoom,
 ) -> Result<bool, SqlStoreError> {
-    let row = room_model(record, 0)?;
+    let row = room_model(record, 0);
     match room::Entity::insert(room::ActiveModel::from(row))
         .exec(txn)
         .await
@@ -83,8 +82,8 @@ pub(crate) async fn update_room<C: ConnectionTrait>(
     loaded: &DurableRow,
     next: &DurableRoom,
 ) -> Result<bool, SqlStoreError> {
-    let old = room_model(&loaded.record, loaded.revision)?;
-    let new = room_model(next, loaded.revision.saturating_add(1))?;
+    let old = room_model(&loaded.record, loaded.revision);
+    let new = room_model(next, loaded.revision.saturating_add(1));
     let mut am = settings_changes(&old, &new);
     security_changes(&old, &new, &mut am);
     let result = room::Entity::update_many()
@@ -133,7 +132,7 @@ async fn insert_item<C: ConnectionTrait>(
 ) -> Result<(), SqlStoreError> {
     playlist_item::Entity::insert(playlist_item::ActiveModel::from(item_model(
         slug, position, item,
-    )))
+    )?))
     .exec(txn)
     .await?;
     insert_chapters(txn, slug, &item.id, item).await?;
@@ -164,7 +163,7 @@ async fn insert_segments<C: ConnectionTrait>(
     item_id: &str,
     item: &DurableItem,
 ) -> Result<(), SqlStoreError> {
-    let rows = segment_models(slug, item_id, &item.sponsor_segments);
+    let rows = segment_models(slug, item_id, &item.sponsor_segments)?;
     if rows.is_empty() {
         return Ok(());
     }
@@ -201,12 +200,12 @@ async fn diff_roles<C: ConnectionTrait>(
             None => added.push(room_role::Model {
                 slug: slug.to_owned(),
                 user_id: user.clone(),
-                role: role_str(*role).to_owned(),
+                role: RoleDb::from(*role),
             }),
             Some(prev) if prev != role => {
                 room_role::Entity::update_many()
                     .set(room_role::ActiveModel {
-                        role: Set(role_str(*role).to_owned()),
+                        role: Set(RoleDb::from(*role)),
                         ..Default::default()
                     })
                     .filter(room_role::Column::Slug.eq(slug.to_owned()))
@@ -268,8 +267,8 @@ async fn update_item<C: ConnectionTrait>(
     prev: &DurableItem,
     item: &DurableItem,
 ) -> Result<(), SqlStoreError> {
-    let old_model = item_model(slug, 0, prev);
-    let new_model = item_model(slug, 0, item);
+    let old_model = item_model(slug, 0, prev)?;
+    let new_model = item_model(slug, 0, item)?;
     if old_model != new_model {
         write_item_columns(txn, slug, &item.id, item_set(new_model, position)).await?;
     } else if old_position != position {

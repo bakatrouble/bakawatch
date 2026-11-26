@@ -177,6 +177,7 @@ async fn valkey_room_state_pubsub() {
     huge.revision = 2;
     let item = bakawatch_schema::room::PlaylistItem {
         id: "big".to_owned(),
+        source_kind: "remote_url".to_owned(),
         ingest_error: Some("x".repeat(128 * 1024)),
         ..Default::default()
     };

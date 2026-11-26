@@ -2,7 +2,9 @@
 //!
 //! * `rooms` gains the durable scalars as columns (creator, owner timestamp,
 //!   join-password record, admission and role settings, structural revision).
-//!   The SponsorBlock settings stay one JSON text column.
+//!   The SponsorBlock settings become one native JSON column (`jsonb` on
+//!   Postgres; a text-affinity JSON column on SQLite), holding the same
+//!   object the record carried.
 //! * Roles, playlist items, chapters, and sponsor segments move to their own
 //!   tables, keyed by the room slug (and item id), with foreign keys that
 //!   cascade on delete and on slug rename.
@@ -180,7 +182,7 @@ async fn add_room_columns(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
             .default(0)
             .to_owned(),
         ColumnDef::new(Rooms::YoutubeIframe).boolean().to_owned(),
-        ColumnDef::new(Rooms::SponsorBlock).text().to_owned(),
+        ColumnDef::new(Rooms::SponsorBlock).json_binary().to_owned(),
         ColumnDef::new(Rooms::JoinPasswordEnabled)
             .boolean()
             .not_null()
@@ -477,7 +479,8 @@ struct OldRoom {
     creator: OldCreator,
     #[serde(default)]
     youtube_iframe: Option<bool>,
-    /// SponsorBlock settings: stored verbatim (the same JSON the column holds).
+    /// SponsorBlock settings: stored as the JSON value of the native JSON
+    /// column.
     #[serde(default)]
     sponsor_block: Option<Json>,
     #[serde(default)]
@@ -591,12 +594,10 @@ async fn convert_row(manager: &SchemaManager<'_>, row: &QueryResult) -> Result<(
     let raw: String = row.try_get("", "state_json")?;
     let record: OldRoom = serde_json::from_str(&raw)
         .map_err(|err| DbErr::Migration(format!("room {slug:?}: state_json: {err}")))?;
-    let sponsor_block = record
-        .sponsor_block
-        .as_ref()
-        .map(serde_json::to_string)
-        .transpose()
-        .map_err(|err| DbErr::Migration(format!("room {slug:?}: sponsorBlock: {err}")))?;
+    // The settings were one JSON value in the record; the column holds the
+    // same value as native JSON now (jsonb on Postgres, text-affinity JSON
+    // on SQLite).
+    let sponsor_block = record.sponsor_block.clone().map(Box::new);
     let update = Query::update()
         .table(Rooms::Table)
         .values([
@@ -618,7 +619,7 @@ async fn convert_row(manager: &SchemaManager<'_>, row: &QueryResult) -> Result<(
                 Rooms::YoutubeIframe,
                 SqlValue::from(record.youtube_iframe).into(),
             ),
-            (Rooms::SponsorBlock, SqlValue::from(sponsor_block).into()),
+            (Rooms::SponsorBlock, SqlValue::Json(sponsor_block).into()),
             (
                 Rooms::DisplayName,
                 SqlValue::from(record.display_name.clone()).into(),

@@ -2,9 +2,13 @@
 //!
 //! The uid is the primary key; `username_lower` carries a unique index so
 //! the first claim wins case-insensitively while `username` keeps the
-//! display case.
+//! display case. An account owns its identities; the foreign key in
+//! `identities.uid` cascades on delete.
 
 use sea_orm::entity::prelude::*;
+
+use super::enums::SiteRoleDb;
+use super::timestamps::UnixSeconds;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "accounts")]
@@ -15,12 +19,23 @@ pub struct Model {
     pub username_lower: String,
     pub display_name: Option<String>,
     pub password_hash: String,
-    pub site_role: String,
+    pub site_role: SiteRoleDb,
     pub disabled: bool,
-    pub created_at: String,
+    pub created_at: UnixSeconds,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    /// OIDC links of this account (`identities.uid` -> `accounts.uid`,
+    /// `ON DELETE CASCADE`).
+    #[sea_orm(has_many = "super::identity::Entity")]
+    Identities,
+}
+
+impl Related<super::identity::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::Identities.def()
+    }
+}
 
 impl ActiveModelBehavior for ActiveModel {}

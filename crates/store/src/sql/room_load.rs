@@ -1,8 +1,10 @@
 //! Batched loading of durable room records.
 //!
-//! One query per table: the room rows of a filter, then the child rows of
-//! every room in those rows, fetched by slug in chunks. A page of rooms costs
-//! the same number of queries as one room, never one query per room.
+//! The room rows of a filter load first, then the relation loaders fetch the
+//! children: roles and playlist items per room, chapters and segments per
+//! item. Each hop is one query per chunk (`WHERE ... IN (...)` on the
+//! relation's key), so a page of rooms costs the same number of queries as
+//! one room, never one query per room.
 
 use std::collections::HashMap;
 
@@ -15,7 +17,7 @@ use super::SqlStoreError;
 use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
 use super::room_rows::{RoomChildren, record_from_rows};
 
-/// Slugs per `IN (...)` query: keeps every statement under the bind limit.
+/// Rows per `IN (...)` query: keeps every statement under the bind limit.
 const IN_CHUNK: usize = 400;
 
 /// One durable record with the column revision it was read at.
@@ -41,82 +43,93 @@ pub(crate) async fn load_rooms<C: ConnectionTrait>(
         .order_by_asc(room::Column::Slug)
         .all(db)
         .await?;
-    let slugs: Vec<String> = rooms.iter().map(|row| row.slug.clone()).collect();
-    let mut children = load_children(db, &slugs).await?;
     let mut out = Vec::with_capacity(rooms.len());
-    for row in rooms {
-        let kids = children.remove(&row.slug).unwrap_or_default();
-        match record_from_rows(&row, &kids) {
-            Ok(record) => out.push(DurableRow {
-                record,
-                revision: row.revision,
-            }),
-            Err(err) if lenient => {
-                tracing::warn!(room_id = %row.slug, %err, "sql rooms: corrupt row, skipping");
+    for chunk in rooms.chunks(IN_CHUNK) {
+        let mut children = load_children(db, chunk).await?;
+        for row in chunk {
+            let kids = children.remove(&row.slug).unwrap_or_default();
+            match record_from_rows(row, &kids) {
+                Ok(record) => out.push(DurableRow {
+                    record,
+                    revision: row.revision,
+                }),
+                Err(err) if lenient => {
+                    tracing::warn!(room_id = %row.slug, %err, "sql rooms: corrupt row, skipping");
+                }
+                Err(err) => return Err(err),
             }
-            Err(err) => return Err(err),
         }
     }
     Ok(out)
 }
 
-/// The child rows of `slugs`, grouped by room, fetched in `IN` chunks.
+/// The child rows of `rooms`, grouped by room slug.
 async fn load_children<C: ConnectionTrait>(
     db: &C,
-    slugs: &[String],
+    rooms: &[room::Model],
 ) -> Result<HashMap<String, RoomChildren>, SqlStoreError> {
-    let mut children: HashMap<String, RoomChildren> = HashMap::new();
-    for chunk in slugs.chunks(IN_CHUNK) {
-        let ids = chunk.to_vec();
-        for row in room_role::Entity::find()
-            .filter(room_role::Column::Slug.is_in(ids.clone()))
-            .all(db)
-            .await?
-        {
-            children
-                .entry(row.slug.clone())
-                .or_default()
-                .roles
-                .push(row);
-        }
-        for row in playlist_item::Entity::find()
-            .filter(playlist_item::Column::Slug.is_in(ids.clone()))
-            .order_by_asc(playlist_item::Column::Position)
-            .all(db)
-            .await?
-        {
-            children
-                .entry(row.slug.clone())
-                .or_default()
-                .items
-                .push(row);
-        }
-        for row in playlist_chapter::Entity::find()
-            .filter(playlist_chapter::Column::Slug.is_in(ids.clone()))
-            .order_by_asc(playlist_chapter::Column::Ord)
-            .all(db)
-            .await?
-        {
-            children
-                .entry(row.slug.clone())
-                .or_default()
-                .chapters
-                .push(row);
-        }
-        for row in playlist_segment::Entity::find()
-            .filter(playlist_segment::Column::Slug.is_in(ids))
-            .order_by_asc(playlist_segment::Column::Ord)
-            .all(db)
-            .await?
-        {
-            children
-                .entry(row.slug.clone())
-                .or_default()
-                .segments
-                .push(row);
-        }
+    let roles = rooms.load_many(room_role::Entity, db).await?;
+    let mut items = rooms.load_many(playlist_item::Entity, db).await?;
+    for rows in &mut items {
+        rows.sort_by_key(|item| item.position);
+    }
+    let items: Vec<playlist_item::Model> = items.into_iter().flatten().collect();
+    let (chapters, segments) = load_item_children(db, &items).await?;
+    let mut children: HashMap<String, RoomChildren> = HashMap::with_capacity(rooms.len());
+    for (row, roles) in rooms.iter().zip(roles) {
+        children.insert(
+            row.slug.clone(),
+            RoomChildren {
+                roles,
+                ..RoomChildren::default()
+            },
+        );
+    }
+    for item in items {
+        children
+            .entry(item.slug.clone())
+            .or_default()
+            .items
+            .push(item);
+    }
+    for ((slug, _), rows) in chapters {
+        children.entry(slug).or_default().chapters.extend(rows);
+    }
+    for ((slug, _), rows) in segments {
+        children.entry(slug).or_default().segments.extend(rows);
     }
     Ok(children)
+}
+
+/// The chapter and segment rows of `items`, keyed by the item's composite
+/// key. Rows arrive in `ord` order within each item.
+type ItemChildren<M> = HashMap<(String, String), Vec<M>>;
+
+async fn load_item_children<C: ConnectionTrait>(
+    db: &C,
+    items: &[playlist_item::Model],
+) -> Result<
+    (
+        ItemChildren<playlist_chapter::Model>,
+        ItemChildren<playlist_segment::Model>,
+    ),
+    SqlStoreError,
+> {
+    let mut chapters: ItemChildren<playlist_chapter::Model> = HashMap::new();
+    let mut segments: ItemChildren<playlist_segment::Model> = HashMap::new();
+    for chunk in items.chunks(IN_CHUNK) {
+        let loaded = chunk.load_many(playlist_chapter::Entity, db).await?;
+        for (item, mut rows) in chunk.iter().zip(loaded) {
+            rows.sort_by_key(|row| row.ord);
+            chapters.insert((item.slug.clone(), item.item_id.clone()), rows);
+        }
+        let loaded = chunk.load_many(playlist_segment::Entity, db).await?;
+        for (item, mut rows) in chunk.iter().zip(loaded) {
+            rows.sort_by_key(|row| row.ord);
+            segments.insert((item.slug.clone(), item.item_id.clone()), rows);
+        }
+    }
+    Ok((chapters, segments))
 }
 
 /// The durable record of one room, or `None` when it has no row.

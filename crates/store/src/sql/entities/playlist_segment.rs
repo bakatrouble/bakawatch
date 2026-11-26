@@ -3,6 +3,8 @@
 
 use sea_orm::entity::prelude::*;
 
+use super::enums::{SponsorActionDb, SponsorCategoryDb};
+
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "playlist_item_sponsor_segments")]
 pub struct Model {
@@ -14,11 +16,28 @@ pub struct Model {
     pub ord: i64,
     pub start_ms: i64,
     pub end_ms: i64,
-    pub category: String,
-    pub action_type: String,
+    /// One of the SponsorBlock categories the resolver keeps.
+    pub category: SponsorCategoryDb,
+    /// The action type; the resolver keeps only `skip`.
+    pub action_type: SponsorActionDb,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]
-pub enum Relation {}
+pub enum Relation {
+    /// The item this segment belongs to
+    /// (composite key `(slug, item_id)`).
+    #[sea_orm(
+        belongs_to = "super::playlist_item::Entity",
+        from = "(Column::Slug, Column::ItemId)",
+        to = "(super::playlist_item::Column::Slug, super::playlist_item::Column::ItemId)"
+    )]
+    PlaylistItem,
+}
+
+impl Related<super::playlist_item::Entity> for Entity {
+    fn to() -> RelationDef {
+        Relation::PlaylistItem.def()
+    }
+}
 
 impl ActiveModelBehavior for ActiveModel {}
