@@ -45,9 +45,12 @@ flowchart TD
   C --> D["interval 250ms"]
   D --> E{"tick"}
   E --> F{"is_draining?"}
-  F -->|"yes"| Z["evict cache, release claim, end"]
+  F -->|"yes"| Z["end: TickerClaim drop releases claim"]
   F -->|"no"| G{"registry.is_empty(room)?"}
-  G -->|"yes"| Z
+  G -->|"yes"| X["evict cache, release_ticker_if_empty"]
+  X -->|"released"| Y["disarm claim, end"]
+  X -->|"a join raced in"| R2["ensure_subscriber, continue"]
+  R2 --> E
   G -->|"no"| H{"cache.get(room)"}
   H -->|"None"| E
   H -->|"Some state"| I{"first state seen?"}
@@ -117,14 +120,22 @@ No HTTP calls, no pub/sub publishes, no subprocesses.
 ### How it stops
 
 - `state.is_draining()` (set by `hub.drain()`) — checked after each tick.
-- `registry.is_empty(&room)` — the last socket left the room.
-- A panicking tick: the task unwinds without reaching `evict`/`release_ticker`,
-  so the claim stays in the `HashSet` and a later join for that room does not
-  spawn a new ticker. This is visible in the code path (no guard type, no
-  `Drop` impl); no handling exists for it.
+- `registry.is_empty(&room)` followed by `release_ticker_if_empty` — the last
+  socket left the room. The emptiness check and the claim release happen under
+  the membership lock (`RoomRegistry::release_ticker_if_empty`), and a join
+  takes the same lock before it claims. A join that lands first keeps the
+  claim and the ticker runs on; a join that lands after finds the claim free
+  and spawns a new ticker. The cache is evicted before the release, and the
+  subscriber is restarted when a join raced in.
+- A panic in the task: the claim is held by a `TickerClaim` guard
+  (`crates/realtime/src/hub/rooms.rs`) that releases it on drop, so the unwind
+  frees the claim and a later join spawns a new ticker. The cache subscriber
+  is not evicted on a panic; it stays until the room is evicted or the process
+  restarts.
+- Draining: `TickerClaim` drops after the loop's `evict`, and releases the claim.
 
-On the normal exits the loop calls `room_cache.evict(&room)` and
-`registry.release_ticker(&room)`, in that order.
+On the empty exit, the guard is disarmed after `release_ticker_if_empty`
+succeeds, so a newer ticker's claim is not released by the old guard.
 
 ### Failure behaviour
 

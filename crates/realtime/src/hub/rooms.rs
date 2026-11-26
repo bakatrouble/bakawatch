@@ -129,4 +129,55 @@ impl RoomRegistry {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .remove(room);
     }
+
+    /// Release the ticker claim only when `room` has no members, deciding and
+    /// releasing under the membership lock. A join takes the same lock before
+    /// it claims, so it either lands first (the claim stays, the ticker keeps
+    /// running) or finds the claim free and spawns a new ticker. Returns
+    /// `true` when the claim was released.
+    pub async fn release_ticker_if_empty(&self, room: &str) -> bool {
+        let inner = self.inner.write().await;
+        let empty = inner.get(room).is_none_or(HashMap::is_empty);
+        if empty {
+            self.release_ticker(room);
+        }
+        empty
+    }
+}
+
+/// Holds a room's ticker claim for the life of its ticker task. Dropping it
+/// releases the claim on every exit, including a panic, so a later join can
+/// start a new ticker. After [`release_ticker_if_empty`](RoomRegistry::release_ticker_if_empty)
+/// has released the claim itself, call [`disarm`](Self::disarm) so the drop
+/// does not release a claim that a newer ticker may now hold.
+pub struct TickerClaim {
+    registry: RoomRegistry,
+    room: String,
+    armed: bool,
+}
+
+impl TickerClaim {
+    /// Wrap a claim the caller already took with
+    /// [`claim_ticker`](RoomRegistry::claim_ticker).
+    #[must_use]
+    pub fn new(registry: RoomRegistry, room: &str) -> Self {
+        Self {
+            registry,
+            room: room.to_owned(),
+            armed: true,
+        }
+    }
+
+    /// The claim was already released; dropping this guard does nothing.
+    pub fn disarm(&mut self) {
+        self.armed = false;
+    }
+}
+
+impl Drop for TickerClaim {
+    fn drop(&mut self) {
+        if self.armed {
+            self.registry.release_ticker(&self.room);
+        }
+    }
 }
