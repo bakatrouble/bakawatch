@@ -90,7 +90,6 @@ always within the custom charset.
 | `claim` (private) | `async fn claim(store, slug, state_json) -> Result<bool, SlugError>` | `store.live.claim_slug` (`claim_record`). The SQL row insert is the exclusive claim; then `SET room:{id}:state` and `SADD room:index`. A failure after the row is written calls `release_claim`, so the slug is free again. |
 | `claim_custom_slug` | `async fn claim_custom_slug(store, raw, state_json) -> Result<String, SlugError>` | Normalize then claim; `Taken` on a loss. |
 | `claim_random_slug` | `async fn claim_random_slug(store, make_state: impl Fn(&str) -> Result<String, RoomStoreError>) -> Result<String, SlugError>` | Up to 8 candidates: generate, `is_valid_slug` (defensive), serialize (`Room` error surfaces), claim. `RetriesExhausted` after the loop. |
-| `release_slug` | `async fn release_slug(store, slug) -> Result<(), SlugError>` | `store.live.release_slug`: removes from `room:index` and deletes `room:{id}:state` atomically. Called by deletion. |
 
 Side effects: Valkey writes as described. Errors: `SlugError`.
 

@@ -93,12 +93,7 @@ u-app (toaster bottom-center)
    ├─ div.flex-1 > router-view
    ├─ footer            v-if !isBare
    │  └─ div.app-footer-inner
-   │     ├─ p "© 2026 bakawatch"
-   │     └─ nav[aria-label=legal]
-   │        ├─ router-link /imprint  "Imprint"
-   │        ├─ router-link /privacy  "Privacy"
-   │        ├─ router-link /terms    "Terms"
-   │        └─ router-link /docs/scalar/rest "API docs"
+   │     └─ p "© 2026 bakawatch"
    ├─ AuthModal
    ├─ AccountDialog     v-model:open = accountDialog.open
    ├─ MyRoomsDialog     v-model:open = myRooms.open
@@ -152,7 +147,8 @@ All four are tiny `defineStore` setup stores; they hold no server data except
 
 - State: `open = ref(false)`, `mode = ref<AuthMode>('login')`, where
   `AuthMode = 'login' | 'register'`.
-- `openLogin()` sets `mode = 'login'`, `open = true`.
+- `openLogin(target?)` sets `mode = 'login'`, `open = true`, and keeps the page
+  to return to after a login (`takeAfterLogin()`; cleared on close).
 - `openRegister()` sets `mode = 'register'`, `open = true`.
 - `close()` sets `open = false`.
 - `setMode(next)` sets `mode` only (used by the switch link inside the modal).
@@ -187,11 +183,8 @@ Network: `listMyRooms()` is `GET /api/me/rooms` (plain fetch wrapper; see
 | `/room/:id/embed` | `embed` | `pages/Embed.vue` | — |
 | `/room/:id/player` | `player` | `pages/Player.vue` | — |
 | `/room/:id/control` | `control` | `pages/Control.vue` | — |
-| `/login` | `login` | `pages/Login.vue` | — |
-| `/register` | `register` | `pages/Register.vue` | — |
 | `/account` | `account` | inline `{ render: () => null }` | `requiresAuth`; `beforeEnter` opens the account dialog and redirects to the previous page or `/` |
 | `/admin` | `admin` | `pages/Admin.vue` | `requiresAuth`, `requiresAdmin` |
-| `/privacy` | `privacy` | `pages/Privacy.vue` | — |
 | `/docs` | — | redirect → `/docs/scalar/rest` | — |
 | `/docs/scalar` | — | redirect → `/docs/scalar/rest` | — |
 | `/docs/scalar/rest` | `docs-scalar-rest` | `pages/DocsScalarRest.vue` | — |
@@ -201,8 +194,6 @@ Network: `listMyRooms()` is `GET /api/me/rooms` (plain fetch wrapper; see
 | `/docs/redoc/ws` | `docs-redoc-ws` | `pages/DocsRedocWs.vue` | — |
 | `/docs/rest`, `/docs/ws` | — | redirects → Scalar equivalents | legacy |
 | `/docs2`, `/docs2/rest`, `/docs2/ws` | — | redirects → Redoc equivalents | legacy |
-| `/terms` | `terms` | `pages/Terms.vue` | — |
-| `/imprint` | `imprint` | `pages/Imprint.vue` | — |
 
 ### `/account` entry point
 
@@ -211,9 +202,8 @@ Network: `listMyRooms()` is `GET /api/me/rooms` (plain fetch wrapper; see
 1. `useAccountDialogStore().show()` — the dialog opens over whatever page is
    shown next.
 2. `back = from.fullPath`.
-3. If there is no previous route name, `back === to.path`, or `back` starts with
-   `/login` or `/register`, redirect to `{ path: '/' }`; otherwise redirect to
-   `{ path: back }`. The URL therefore never remains on `/account`. The comment
+3. If there is no previous route name or `back === to.path`, redirect to
+   `{ path: '/' }`; otherwise redirect to `{ path: back }`. The URL therefore never remains on `/account`. The comment
    notes the route is kept for bookmarks and the OIDC link flow, and that the
    server's link callback answers JSON without redirecting.
 
@@ -225,11 +215,12 @@ Network: `listMyRooms()` is `GET /api/me/rooms` (plain fetch wrapper; see
 - Public routes (`!to.meta.requiresAuth`) pass immediately.
 - Otherwise it reads `useSession()`; if `session.value.status !== 'logged-in'`
   it awaits `fetchMe()`. A rejected `fetchMe()` (failed `GET /api/me`) is caught
-  and treated as logged out. Still not logged in → redirect
-  `{ path: '/login', query: { redirect: to.fullPath } }`. The decision lives in
-  `router/auth-guard.ts` (`authorizeRoute`), so the guard never rejects navigation.
-- `to.meta.requiresAdmin` and `session.value.role !== 'admin'` → the same login
-  redirect (not a 403 page).
+  and treated as logged out. Still not logged in → the login modal opens with
+  `to.fullPath` as the page to return to, and the guard redirects to `{ path: '/' }`.
+  The decision lives in `router/auth-guard.ts` (`authorizeRoute`), so the guard
+  never rejects navigation.
+- `to.meta.requiresAdmin` and `session.value.role !== 'admin'` → redirect to
+  `{ path: '/' }` without the modal (not a 403 page).
 - Otherwise pass.
 
 `router.afterEach((to))` calls `logRouteNavigation(name, durationMs, slug)` from

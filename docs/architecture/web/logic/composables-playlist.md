@@ -25,7 +25,7 @@ flowchart LR
     UP --> PS["preview / previewPending"]
     UE --> PE["previewError"]
 
-    R["REST add/rename/remove/move/retry/import"] --> API["api/http/playlist.ts"]
+    R["REST add/remove/move/retry/import"] --> API["api/http/playlist.ts"]
     API --> SRV["server"]
     SRV -->|"fans out room:snapshot"| ST["room store snapshotItems"]
     ST --> ROWS["panel rows"]
@@ -225,7 +225,6 @@ Mapped codes and texts:
 | `playlist.remove` | `Item removed` |
 | `playlist.select` | `Item <index+1> selected`, or `Item selected` |
 | `playlist.reorder` | `Playlist reordered` |
-| `playlist.rename` | `Item renamed to <name>` (or `an empty name`) |
 | `playlist.retry` | `Item retried` |
 | `playlist.resolve` | `Media could not be loaded[: <error>]` when `status === 'error'`, else `Media loaded` |
 | `playlist.item_duration` | `Duration recorded` |

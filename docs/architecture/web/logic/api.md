@@ -15,7 +15,7 @@ documented line by line):
 | `http/account.ts` | `GET /api/me`, `POST /api/account/password`, `POST /api/account/display-name`, `DELETE /api/account` |
 | `http/auth.ts` | `POST /api/auth/{register,login,logout}`, `GET /api/auth/policy`, OIDC login/link/unlink |
 | `http/media.ts` | `POST /api/media/check` |
-| `http/playlist.ts` | playlist mutations (add url/local, rename, remove, retry, move, import) |
+| `http/playlist.ts` | playlist mutations (add url/local, remove, retry, move, import) |
 | `http/rooms.ts` | `GET /api/me/rooms`, `DELETE /api/rooms/{id}`, participant role/kick, room settings patch |
 | `http/admin.ts` | `GET /api/admin/users`, `PATCH /api/admin/users/{uid}`, `GET /api/admin/rooms` |
 
@@ -203,7 +203,6 @@ not apply the answers locally.
 | --- | --- | --- |
 | `addPlaylistUrl(roomId, url)` | `POST /api/rooms/{id}/playlist/items {url, identity?}` | `PlaylistItemDto` |
 | `addPlaylistLocal(roomId, local)` | `POST /api/rooms/{id}/playlist/items/local {localMediaId, name, mimeType, sizeBytes, durationSeconds?, identity?}` | `PlaylistItemDto` |
-| `renamePlaylistItem(roomId, itemId, name)` | `PATCH /api/rooms/{id}/playlist/items/{itemId} {name, identity?}` | `PlaylistStateResponse` |
 | `removePlaylistItem(roomId, itemId)` | `DELETE …/items/{itemId}` with `{identity?}` body | `PlaylistStateResponse` |
 | `retryPlaylistItem(roomId, itemId)` | `POST …/items/{itemId}/retry {identity?}` | `PlaylistStateResponse` |
 | `movePlaylistItem(roomId, itemId, toIndex)` | `POST …/items/{itemId}/move {toIndex, identity?}` | `PlaylistStateResponse` |
@@ -273,7 +272,7 @@ Barrel that re-exports every name the original single-file client exported:
   `listAllRooms`, `listUsers`, `updateUser`, `getPasswordPolicy`, `isAuthUser`,
   `login`, `logout`, `register`, `startOidcLink`, `startOidcLogin`, `unlinkOidc`,
   `checkMedia`, `addPlaylistLocal`, `addPlaylistUrl`, `importPlaylist`,
-  `movePlaylistItem`, `removePlaylistItem`, `renamePlaylistItem`,
+  `movePlaylistItem`, `removePlaylistItem`,
   `retryPlaylistItem`, `PROBLEM_TYPE`, `problemFrom`, `problemText`, `API_BASE`,
   `networkError`, `deleteRoom`, `listMyRooms`.
 

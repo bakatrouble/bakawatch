@@ -18,7 +18,7 @@ Order of phases:
 | Disable | `check_disable` | `set_disabled(true)` reads back true; `set_disabled(false)` re-enables |
 | Password | `check_password` | Hash reads `hash-1`; `set_password_hash("hash-2")` reads back; an unknown uid returns `None` |
 | Identities | `check_identities` | An unlinked `("oidc", "contract-sub-1")` misses; first link is `Linked`; relink is `AlreadyLinked`; lookup points at the uid; `load_identities` contains `oidc`; a second account's link attempt is `Conflict`; unlink is `Removed`; re-unlink is `NoLink`. Returns the second account's uid |
-| Rooms | `check_rooms` | `register_room("contract-room", uid, ...)` wins with owner, `displayName == "Lounge"`, `permanent`; `"Contract-Room"` for another owner is refused (case-insensitive); `find_room` returns the owner; unknown slug misses; a second owner's room is registered; `list_owned_rooms(uid)` is exactly `["contract-room"]` |
+| Rooms | `check_rooms` | `claim_room("contract-room", uid, ...)` wins with owner, `displayName == "Lounge"`, `permanent`; `"Contract-Room"` for another owner is refused (case-insensitive); `find_room` returns the owner; unknown slug misses; a second owner's room is registered; `list_owned_rooms(uid)` is exactly `["contract-room"]` |
 | Sweep | `check_sweep` | Registers `contract-temp-old` with `permanent: false`, `now_ms: 1000`; `sweep_candidates(2000)` contains it and not the fresh rooms |
 | Rename | `check_room_rename` (in `contract_rename.rs`) | See below |
 | Remove | `check_remove` | `remove_room("contract-room")` makes `find_room` miss and the owner list drop it |

@@ -55,12 +55,11 @@ path gates in `dispatch::router`, the REST path authorizes in
 | `apply_resolve_error` | `fn apply_resolve_error(state, item_id, message: &str, ctx) -> Result<(), PlaylistCmdError>` | Sets `ingestStatus: "error"`, extra `ingestError`, logs `playlist.resolve` `{status:"error", error}`. |
 | `reset_timeline` | `pub(super) fn reset_timeline(state, now_ms)` | Anchor 0, monotonic `server_now_ms`, clears `playback.sponsor`, clears `playback.pointers`. Does not touch `paused`. |
 | `reorder` | `fn reorder(state, from: usize, to: usize, ctx) -> Result<(), PlaylistCmdError>` | `OutOfRange` for indices ≥ len. Removes and reinserts; when the head id changed, resets the timeline (the new head is current). Logs `playlist.reorder` `{from, to}`. |
-| `rename` | `fn rename(state, item_id, name: &str, ctx) -> Result<(), PlaylistCmdError>` | Blank name → `BadPayload`; sets the name; logs `playlist.rename` `{itemId, name}`. |
 | `remove` | `fn remove(state, item_id, ctx) -> Result<(), PlaylistCmdError>` | `NotFound`. Removing the head resets the timeline; any other removal leaves playback alone. Logs `playlist.remove` `{itemId}`. |
 | `retry_reset` | `fn retry_reset(state, item_id, ctx) -> Result<(), PlaylistCmdError>` | Sets `resolving`, clears `ingestError` and `error`; logs `playlist.retry`. |
 
 Note: `PLAYLIST_MESSAGE_TYPES` says "handled by T12"; the user-driven add,
-add-local, reorder, rename, remove, retry and import now run over REST
+add-local, reorder, remove, retry and import now run over REST
 (`playlist::rest`). Only select/advance and the player write-backs remain on
 the socket.
 

@@ -76,7 +76,6 @@ Every mutating body nests `identity: AnonymousIdentity` (defaulted).
 | `MyRoomsResponse` | `GET /api/me/rooms` | `{rooms}` | Newest first, at most `MY_ROOMS_MAX = 200` |
 | `AddUrlRequest` | `POST /api/rooms/{id}/playlist/items` | `{url, name?, identity}` | URL is SSRF-gated; room playlist limit enforced; `name` defaults to the URL |
 | `AddLocalRequest` | `POST /api/rooms/{id}/playlist/items/local` | `{localMediaId, name, mimeType, sizeBytes, durationSeconds?, identity}` | Local file announced with `local-media:ready`; size `1..=MAX_SIZE_BYTES` (handler) |
-| `RenameRequest` | `PATCH /api/rooms/{id}/playlist/items/{itemId}` | `{name, identity}` | Blank names rejected by the handler |
 | `MoveRequest` | `POST /api/rooms/{id}/playlist/items/{itemId}/move` | `{toIndex, identity}` | Item id is the source; only the destination index travels |
 | `ImportRequest` | `POST /api/rooms/{id}/playlist/import` | `{previewId, entryIds, identity}` | Preview id from an earlier `playlist:preview`; entry ids in request order |
 | `PlaylistAuthBody` | `DELETE .../playlist/items/{itemId}`, `POST .../playlist/items/{itemId}/retry` | `{identity}` | No other fields |

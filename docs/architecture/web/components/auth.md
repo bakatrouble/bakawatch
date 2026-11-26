@@ -2,11 +2,10 @@
 
 Source: `web/src/components/auth/AuthModal.vue`,
 `web/src/components/auth/LoginForm.vue`, `web/src/components/auth/PasswordForm.vue`,
-`web/src/components/auth/RegisterForm.vue`, `web/src/pages/Login.vue`,
-`web/src/pages/Register.vue`.
+`web/src/components/auth/RegisterForm.vue`.
 
-All three forms are shared between the global modal and the standalone route
-pages. Each form validates locally with valibot, calls the REST wrapper, then
+The login and register forms are used by the global modal only; the password
+form is used by the account dialog. Each form validates locally with valibot, calls the REST wrapper, then
 refreshes the session through `fetchMe()` (`GET /api/me`) and emits `success`;
 the parent decides what happens next.
 
@@ -32,8 +31,8 @@ Functions:
 - `onOpenChange(next: boolean)` — on `false` calls `store.close()`. It is bound
   to `UModal`'s `update:open`, so overlay click, Escape and the close control
   all close the modal without changing the route.
-- `onSuccess()` — `store.close()`; the route is left as it is ("success closes
-  the dialog and stays put" per the file comment).
+- `onSuccess()` — `store.takeAfterLogin()`, then `store.close()`; when a guarded
+  route asked for a page, the modal then pushes it with `router.push`.
 
 Template: `UModal` with `:open`, `:title`, `:description`, `@update:open`. Body:
 `LoginForm` (with `id-prefix="modal-login"`) when `mode === 'login'`, else
@@ -159,42 +158,13 @@ Server mapping: 400 `current_password_required`, 400 `password_too_short`,
 403 `invalid_current_password` "Current password is wrong.", 403 local auth
 disabled.
 
-## `pages/Login.vue`
+## Routes into the modal
 
-Purpose: `/login` page. Opens the global auth modal on mount over the shell and
-also renders a login form inline.
-
-Props/emits/exposes: none.
-
-Children: `LoginForm` only (plus `router-link` to register).
-
-Stores/composables: `useRouter`, `useRoute`, `useAuthModalStore`,
-`useSession().session`.
-
-Functions:
-
-- `redirectTarget(): string` — `route.query.redirect` when it is a string, else
-  `'/'`.
-- `onSuccess(): Promise<void>` — `router.push(redirectTarget())`. The inline
-  form navigates immediately on success.
-- `onMounted` → `authModal.openLogin()` (opens the modal).
-- `watch(() => authModal.open, isOpen)` — when the modal closes, replaces the
-  route with `redirectTarget()` if the session is logged in, else `'/'`. This
-  is what keeps the URL off the dialog route when the user dismisses the modal
-  (the inline form's own `onSuccess` has already navigated in the success case).
-
-The inline `LoginForm` is rendered without `idPrefix`, so its input ids are
-`login-username` / `login-password`. The modal form uses `modal-login-*`, so the
-two forms do not collide while both are in the DOM.
-
-## `pages/Register.vue`
-
-Same shape as `Login.vue` without the redirect query:
-
-- `onSuccess()` → `router.push('/')`.
-- `onMounted` → `authModal.openRegister()`.
-- `watch(open)` → on close `router.replace('/')`.
-- Inline `RegisterForm` (default id prefix `register`), link to `/login`.
+There are no login or register pages. A header button opens the modal
+(`openLogin()` / `openRegister()`). A guarded route (`/account`, `/admin`)
+sends a logged-out visitor to `/` and calls `openLogin(to.fullPath)`
+(`web/src/router/auth-guard.ts`); after a successful login, `onSuccess()`
+pushes that page (`takeAfterLogin()`), and a plain login closes the modal.
 
 ## Flow
 
@@ -215,8 +185,8 @@ sequenceDiagram
     F-->>P: emit success
     alt AuthModal
         P->>P: store.close()
-    else Login page
-        P->>P: router.push(redirect or /)
+    else guarded route
+        P->>P: router.push(remembered page)
     end
 ```
 

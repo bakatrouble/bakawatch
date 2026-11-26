@@ -162,7 +162,6 @@ Custom-slug rooms are permanent; random-slug rooms are temporary.
 
 | Method | Behaviour |
 | --- | --- |
-| `register_room(reg) -> Option<RoomState>` | SQL insert of a fresh record; `None` when the slug is taken or invalid |
 | `find_room(slug) -> Option<RoomState>` | Durable row merged with the live half |
 | `list_owned_rooms(uid) -> Vec<RoomState>` | User-owned rows for the uid, each merged |
 | `remove_room(room_id)` | Delete the durable row only |
@@ -170,9 +169,9 @@ Custom-slug rooms are permanent; random-slug rooms are temporary.
 | `sweep_candidates(empty_older_than_ms) -> Vec<RoomState>` | Rows empty at or before the cutoff, merged |
 | `live_room_state(slug) -> Option<RoomState>` | Alias of `find_room` |
 
-`register_room` has no production caller: room creation's claim
-(`LiveRoomsRepo::claim_record`, below) writes the registry row itself. Its
-callers are the store contract checks and realtime tests.
+Rows are written only by the claim path (`LiveRoomsRepo::claim_record`,
+below). The SQL contract checks write rows through `claim_room`, which runs
+the same `durable_insert` step.
 
 Call sites observed: `rename_room` in `crates/realtime/src/room/settings/mod.rs`;
 `sweep_candidates` in `crates/realtime/src/room/lifecycle/sweep.rs`;
@@ -182,7 +181,7 @@ Call sites observed: `rename_room` in `crates/realtime/src/room/settings/mod.rs`
 Room creation writes the registry row through `LiveRoomsRepo::claim_slug`
 (`crates/realtime/src/room/lifecycle/slugs.rs::claim_custom_slug` and
 `claim_random_slug`), which writes the SQL row and the Valkey half. The row
-shape is the same as `register_room`'s.
+shape is the one the claim path writes.
 
 ## `AuditRepo` (`repos/audit.rs`)
 

@@ -143,30 +143,25 @@ These are facts from the code, not opinions:
    room rate. Only `/room/:id/control` sends `playback:rate`.
 2. **The video loop was removed (SYNC-301).** `playback:loop:video` and its
    action-log label no longer exist.
-3. **Playlist item write-backs have no UI.** `playlist:item:error`,
-   `:duration`, and `:title` are implemented server-side and never sent by the
-   web app.
-4. **`playlist:select` cannot succeed.** The server always refuses it with
+3. **`playlist:select` cannot succeed.** The server always refuses it with
    `selection_locked`; row clicks are not wired.
-5. **`playlist` rename has no control.** The `PATCH` route exists,
-   but no element calls it.
-6. **The embed `?media=` seed was removed from the join (SYNC-302).** The
+4. **The embed `?media=` seed was removed from the join (SYNC-302).** The
    value only feeds the unsupported-media view.
-7. **Embed-only join reasons are unreachable.** `Embed.vue` handles
+5. **Embed-only join reasons are unreachable.** `Embed.vue` handles
    `media_unsupported` / `media_url_unsupported`; the backend emits neither.
-8. **Two presence-batch sources.** A `participant:update` fans out a batch
+6. **Two presence-batch sources.** A `participant:update` fans out a batch
    immediately, and the per-room ticker emits one every 250 ms.
-8. **Two room:control shapes.** The join/ticker shape carries `roomId, state`;
+7. **Two room:control shapes.** The join/ticker shape carries `roomId, state`;
    the playback-mutation shape carries `generation, position, updatedAt,
    serverWallNowMs`. The browser's envelope flattener hoists both into the
    same flat fields (`paused`, `positionMs`, `playbackRate`, …).
-9. **Creation is REST; a join never creates.** `POST /api/rooms` claims a
+8. **Creation is REST; a join never creates.** `POST /api/rooms` claims a
     slug (a custom slug is logged-in only, so an anonymous caller gets
     `403 custom_slug_requires_login`). A `room:join` naming a slug that is not
     live is `room_not_found`, so a deleted room cannot be recreated by a join.
-10. **Identity is bound at join.** Logging in or out does not change an open
+9. **Identity is bound at join.** Logging in or out does not change an open
     socket's `user_id`/`role`; the next `room:join` picks the new identity.
     The one live role update is the targeted `session:capabilities` after a
     role change.
-11. **Room deletion is REST in this app.** The WS `room:delete` handler exists
+10. **Room deletion is REST in this app.** The WS `room:delete` handler exists
     and is owner-only, but no UI sends it.

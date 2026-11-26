@@ -42,15 +42,14 @@ another crate.
 | 30 | POST | `/api/rooms/{id}/participants/{userId}/kick` | `routes/rooms/kick.rs::kick_participant` | owner (anyone but self) or moderator (guests only) | none | `ParticipantKickRequest {identity?}` (may be empty) | `RoomSnapshotPayload`; 400, 403, 404, 500 |
 | 31 | POST | `/api/rooms/{id}/playlist/items` | `routes/playlist/add.rs::add_url_handler` | owner-or-moderator via `playlist::rest` gate (session or anonymous pair) | none | `AddUrlRequest {url, name?, identity}` | `PlaylistItem` (201); 400 `invalid_payload`/`ssrf_blocked`, 403, 404, 409, 500 |
 | 32 | POST | `/api/rooms/{id}/playlist/items/local` | `routes/playlist/add.rs::add_local_handler` | same gate | none | `AddLocalRequest` | `PlaylistItem` (201); 400, 403, 404, 409, 500 |
-| 33 | PATCH | `/api/rooms/{id}/playlist/items/{itemId}` | `routes/playlist/edit.rs::rename_handler` | same gate | none | `RenameRequest` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 34 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | `routes/playlist/edit.rs::remove_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 35 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | `routes/playlist/edit.rs::retry_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 36 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | `routes/playlist/edit.rs::move_handler` | same gate | none | `MoveRequest {toIndex, identity}` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 37 | POST | `/api/rooms/{id}/playlist/import` | `routes/playlist/import.rs::import_handler` | same gate | none | `ImportRequest {previewId, entryIds, identity}` | `ImportResponse {outcome}`; 400, 403, 404, 500 |
-| 38 | POST | `/api/otlp/v1/traces` | reverse proxy (`routes/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 over the cap |
-| 39 | POST | `/api/otlp/v1/logs` | reverse proxy (`routes/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 |
-| 40 | GET | `/api/ws` | `crates/ws/src/transport/mod.rs::ws_handler` (route built in `crates/ws/src/lib.rs::router`) | session optional (anonymous allowed); per-message WS buckets | in-process per-`(room,user)` GCRA buckets per message kind | WebSocket upgrade | `101`; `503` while draining |
-| 41 | GET | any non-`/api` path | `src/web.rs::spa_router` | none | none | — | embedded SPA (release) or Vite proxy (debug) |
+| 33 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | `routes/playlist/edit.rs::remove_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 34 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | `routes/playlist/edit.rs::retry_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 35 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | `routes/playlist/edit.rs::move_handler` | same gate | none | `MoveRequest {toIndex, identity}` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 36 | POST | `/api/rooms/{id}/playlist/import` | `routes/playlist/import.rs::import_handler` | same gate | none | `ImportRequest {previewId, entryIds, identity}` | `ImportResponse {outcome}`; 400, 403, 404, 500 |
+| 37 | POST | `/api/otlp/v1/traces` | reverse proxy (`routes/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 over the cap |
+| 38 | POST | `/api/otlp/v1/logs` | reverse proxy (`routes/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 |
+| 39 | GET | `/api/ws` | `crates/ws/src/transport/mod.rs::ws_handler` (route built in `crates/ws/src/lib.rs::router`) | session optional (anonymous allowed); per-message WS buckets | in-process per-`(room,user)` GCRA buckets per message kind | WebSocket upgrade | `101`; `503` while draining |
+| 40 | GET | any non-`/api` path | `src/web.rs::spa_router` | none | none | — | embedded SPA (release) or Vite proxy (debug) |
 
 Notes:
 

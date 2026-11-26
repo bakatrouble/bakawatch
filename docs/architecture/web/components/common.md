@@ -83,6 +83,6 @@ carry labels. Animations are disabled under `prefers-reduced-motion` (skeletons,
 ambient glow, sheet pill, track transitions).
 
 **Navigation.** Components never import the router except for the account
-flows (`AccountControls`, `AccountDialog`, `Login`, `Register`) and the room
+flows (`AccountControls`, `AccountDialog`, `AuthModal`) and the room
 rename/delete paths (`Room.vue` via composables). Room links use
 `{name:'room', params:{id}}`; the docs bar and footer use literal paths.

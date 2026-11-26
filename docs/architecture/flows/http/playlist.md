@@ -1,7 +1,6 @@
 # Playlist endpoints
 
 `POST /api/rooms/{id}/playlist/items`, `POST /api/rooms/{id}/playlist/items/local`,
-`PATCH /api/rooms/{id}/playlist/items/{itemId}`,
 `DELETE /api/rooms/{id}/playlist/items/{itemId}`,
 `POST /api/rooms/{id}/playlist/items/{itemId}/retry`,
 `POST /api/rooms/{id}/playlist/items/{itemId}/move`,
@@ -147,22 +146,6 @@ Chain (`crates/api/src/routes/playlist/add.rs:add_local_handler`):
 Store: room state read/write. WS: `room:snapshot`. Background: none from this handler.
 Web: `addPlaylistLocal` → `usePlaylist.addLocalFile`, called by
 `web/src/composables/useLocalShare.ts` (the provider announces the file first); `web/src/components/playlist/LocalFilePicker.vue` is the file picker UI.
-
----
-
-## PATCH /api/rooms/{id}/playlist/items/{itemId}
-
-Rename an item.
-
-- **Request**: `RenameRequest {name, identity}`; a blank name is `invalid_payload`.
-- **Responses**: `200 PlaylistStateResponse {roomId, state: {playlist, position,
-  structuralRevision}}`. Problems: `400 invalid_payload`, `403 unauthorized`, `404
-  room_not_found`/`item_not_found`, `500 internal_error`.
-- Chain: `crates/api/src/routes/playlist/edit.rs:rename_handler` → `cmd::rename` (sets the
-  name, bumps `structuralRevision`, updates `updatedAt`, logs `playlist.rename`) →
-  `update_and_fanout`. No resolve.
-- Web: no caller. The client helper `renamePlaylistItem`
-  (`web/src/api/http/playlist.ts`) is exported and unused; no UI rename control exists.
 
 ---
 

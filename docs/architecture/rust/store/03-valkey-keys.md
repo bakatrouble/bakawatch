@@ -22,7 +22,7 @@ original Valkey-backed design that SQL now replaces.
 | `room:pending-prunes` | ZSet, member = room id, score = prune deadline | doc comment: 60 s prune grace | `room_pending_prunes` | `PENDING_PRUNE_ADD_SCRIPT` via `Store::mark_room_pending_prune` (owner departure) | `PENDING_PRUNE_DUE_SCRIPT` via `Store::pending_prunes_due` (prune pass), `PENDING_PRUNE_ZREM_SCRIPT` via `remove_room_from_pending` |
 | `user:{uid}` | Hash, account row | none | `user` | none in this crate (accounts are SQL rows) | none |
 | `user:index` | Set of every account uid | none | `user_index` | no caller in this workspace | no caller in this workspace |
-| `user:{uid}:rooms` | Set of owned room ids | none | `user_rooms` | `RELEASE_SLUG_SCRIPT` via `Store::release_room_slug` (reached only from tests), `INDEX_SREM_SCRIPT` via `remove_room_from_index`; nothing adds members | no caller; owner listings read SQL (`RoomsRepo::list_owned_rooms`) |
+| `user:{uid}:rooms` | Set of owned room ids | none | `user_rooms` | `RELEASE_SLUG_SCRIPT` via `Store::release_room_slug` (called by `release_claim`), `INDEX_SREM_SCRIPT` via `remove_room_from_index`; nothing adds members | no caller; owner listings read SQL (`RoomsRepo::list_owned_rooms`) |
 | `user:name:{lowercase}` | String, username → uid | none | `user_name` (lowercases the name; prefix `USER_NAME_PREFIX`) | no caller in this workspace | no caller; case-insensitive claims use the SQL unique index |
 | `user:{uid}:identities` | Set of login methods | none | `user_identities` | no caller in this workspace | no caller; identities are SQL rows |
 | `user:{uid}:oidc` | Set of `user:identity:{provider}:{sub}` keys | none | `user_oidc_index` | no caller in this workspace | no caller |

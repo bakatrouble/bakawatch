@@ -81,7 +81,7 @@ The shells do identity and persistence, then call these.
 ## dispatch/store_join.rs — store-backed join
 
 Join only. Creation is `POST /api/rooms`
-([`admission::create_room`](../room/lifecycle/admission/create.rs)).
+([`admission::create_room`](../../../../crates/realtime/src/room/lifecycle/admission/create.rs)).
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |

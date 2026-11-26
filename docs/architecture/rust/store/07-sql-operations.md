@@ -95,17 +95,6 @@ same provider point at the uid, all of them go. `rows_affected > 0` →
 Loads `ephemeral_load(valkey, record.room_id)` when a Valkey handle exists
 (`None` in SQL-only tests) and calls `merged`.
 
-### `register_room(reg: RoomRegistration<'_>) -> Option<RoomState>`
-
-1. `normalize_custom_slug(reg.slug)`; invalid → `Ok(None)`.
-2. `create_room_state(&slug, owner_id, owner_kind, now_ms)`, then apply
-   `permanent` and `display_name` (falling back to `None`, which the snapshot
-   renders as the slug).
-3. Split; `durable_insert` with the fresh `empty_since_ms`.
-4. Insert lost (slug taken) → `Ok(None)`; the caller already holds the winner's
-   record. Success → `Some(merge(durable, ephemeral))`, i.e. the newly created
-   state, not a re-read.
-
 ### Reads
 
 | Method | Behaviour |

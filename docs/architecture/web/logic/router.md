@@ -19,11 +19,8 @@ is its own chunk except `/account`, whose component is an inline
 | `/room/:id/embed` | `embed` | `pages/Embed.vue` | — | The page joins with `sessionKind: 'embed'`. |
 | `/room/:id/player` | `player` | `pages/Player.vue` | — | Identity handover in the URL hash; the page joins with `sessionKind: 'player'`. |
 | `/room/:id/control` | `control` | `pages/Control.vue` | — | Identity handover in the URL hash; the page joins with `sessionKind: 'control'`. |
-| `/login` | `login` | `pages/Login.vue` | — | |
-| `/register` | `register` | `pages/Register.vue` | — | |
 | `/account` | `account` | inline render-null component | `requiresAuth` | Entry point only; `beforeEnter` opens the account dialog and replaces the route. |
 | `/admin` | `admin` | `pages/Admin.vue` | `requiresAuth`, `requiresAdmin` | |
-| `/privacy` | `privacy` | `pages/Privacy.vue` | — | |
 | `/docs` | — | redirect `/docs/scalar/rest` | — | |
 | `/docs/scalar` | — | redirect `/docs/scalar/rest` | — | |
 | `/docs/scalar/rest` | `docs-scalar-rest` | `pages/DocsScalarRest.vue` | — | |
@@ -36,8 +33,6 @@ is its own chunk except `/account`, whose component is an inline
 | `/docs2` | — | redirect `/docs/redoc/rest` | — | Former URL. |
 | `/docs2/rest` | — | redirect `/docs/redoc/rest` | — | Former URL. |
 | `/docs2/ws` | — | redirect `/docs/redoc/ws` | — | Former URL. |
-| `/terms` | `terms` | `pages/Terms.vue` | — | |
-| `/imprint` | `imprint` | `pages/Imprint.vue` | — | |
 
 There is no catch-all route: an unknown path matches nothing and Vue Router
 renders an empty view (the route is still logged by `afterEach` with
@@ -62,8 +57,8 @@ flowchart LR
 
 1. `useAccountDialogStore().show()` — opens the global account dialog.
 2. `back = from.fullPath`.
-3. Redirect `/` when there is no `from.name`, when `back === to.path`, or when
-   `back` starts with `/login` or `/register`; otherwise redirect to `back`.
+3. Redirect `/` when there is no `from.name` or when `back === to.path`;
+   otherwise redirect to `back`.
 
 The route is kept for bookmarks and the OIDC link flow; the OIDC callback on the
 server answers JSON and never redirects anywhere.
@@ -75,20 +70,19 @@ flowchart TD
     A["navigation starts"] --> B["navigationStartedAt = Date.now()"]
     B --> C{"to.meta.requiresAuth?"}
     C -- no --> OK["return true"]
-    C -- yes --> D["useSession()"]
-    D --> E{"session.status === 'logged-in'?"}
-    E -- no --> F["await fetchMe()"]
-    E -- yes --> G{"to.meta.requiresAdmin?"}
-    F -- rejects --> R
+    C -- yes --> D{"session.status === 'logged-in'?"}
+    D -- no --> F["await fetchMe(); a rejection counts as logged out"]
+    D -- yes --> G{"to.meta.requiresAdmin?"}
     F --> G2{"now logged in?"}
-    G2 -- no --> R["redirect /login?redirect=<fullPath>"]
+    G2 -- no --> R["openLogin(to.fullPath); redirect to /"]
     G2 -- yes --> G
     G -- no --> OK
     G -- yes --> H{"session.role === 'admin'?"}
     H -- yes --> OK
-    H -- no --> R
+    H -- no --> HOME["redirect to /"]
     OK --> Z["afterEach: logRouteNavigation"]
     R --> Z
+    HOME --> Z
 ```
 
 `beforeEach` behaviour in detail:
@@ -96,30 +90,19 @@ flowchart TD
 - Always records `navigationStartedAt = Date.now()` first, even for public
   routes, because `afterEach` measures against it.
 - Public routes return `true` immediately; no session fetch.
-- Protected routes: `useSession()` (the composable wrapper, not the store
-  directly). If the current status is not `'logged-in'`, it awaits `fetchMe()`
-  (**`GET /api/me`**) — it does not use `ensureKnown`, so every anonymous
-  attempt at a protected route makes one request.
-- Still not logged in → `{path: '/login', query: {redirect: to.fullPath}}`.
-- `requiresAdmin` with `session.role !== 'admin'` → the same login redirect
-  (there is no dedicated "not allowed" page).
+- Protected routes: `authorizeRoute(to, useSession(), openLogin)`
+  (`web/src/router/auth-guard.ts`). If the current status is not `'logged-in'`,
+  it awaits `fetchMe()` (**`GET /api/me`**); it does not use `ensureKnown`, so
+  every anonymous attempt at a protected route makes one request.
+- A failed `fetchMe()` is caught and counts as logged out, so navigation never
+  rejects.
+- Still not logged in → the login modal opens with `to.fullPath` as the page to
+  return to (`useAuthModalStore().openLogin(target)`), and the guard returns
+  `{path: '/'}`. A successful login in the modal pushes the remembered page
+  (`takeAfterLogin()`); closing the modal forgets it.
+- `requiresAdmin` with `session.role !== 'admin'` → `{path: '/'}` without the
+  modal (the visitor is logged in).
 - Otherwise `true`.
-
-`fetchMe` rejects on a network/HTTP failure; the guard does not catch it, so the
-guard's promise rejects and the navigation fails instead of redirecting. (This is
-what the code does; there is no try/catch in the guard.)
-
-`router.afterEach`:
-
-- `name = typeof to.name === 'string' ? to.name : 'unknown'`.
-- `id` = `to.params.id`, first element when it is an array, else `undefined` for
-  non-string values.
-- `logRouteNavigation(name, Date.now() - navigationStartedAt, roomId)` — the
-  route **name** and the raw room slug only; the path is never logged raw.
-
-`navigationStartedAt` is a module-level `let` declared after the hooks are
-registered; the callbacks run after module evaluation, so the binding is
-initialised by then.
 
 ## Redirect chains
 

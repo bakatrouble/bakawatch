@@ -70,26 +70,25 @@ on the route, if any.
 | 20 | POST | `/api/rooms/{id}/participants/{userId}/kick` | Remove a participant | room owner, or moderator for guests | — | `routes/rooms/kick.rs:kick_participant` | yes |
 | 21 | POST | `/api/rooms/{id}/playlist/items` | Queue a remote URL | room owner/moderator | — | `routes/playlist/add.rs:add_url_handler` | yes |
 | 22 | POST | `/api/rooms/{id}/playlist/items/local` | Queue a provider-held local file | room owner/moderator | — | `routes/playlist/add.rs:add_local_handler` | yes |
-| 23 | PATCH | `/api/rooms/{id}/playlist/items/{itemId}` | Rename an item | room owner/moderator | — | `routes/playlist/edit.rs:rename_handler` | yes |
-| 24 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | Remove an item | room owner/moderator | — | `routes/playlist/edit.rs:remove_handler` | yes |
-| 25 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | Re-run the resolver | room owner/moderator | — | `routes/playlist/edit.rs:retry_handler` | yes |
-| 26 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | Move an item | room owner/moderator | — | `routes/playlist/edit.rs:move_handler` | yes |
-| 27 | POST | `/api/rooms/{id}/playlist/import` | Import preview entries | room owner/moderator | — | `routes/playlist/import.rs:import_handler` | yes |
-| 28 | GET | `/api/media/proxy/{token}` | Fetch upstream media through a proxy token | token capability | IP 2400/min + token 1200/min | `media/proxy/handler.rs:proxy_handler` | yes |
-| 29 | HEAD | `/api/media/proxy/{token}` | Same, headers only | token capability | IP 2400/min + token 1200/min | `media/proxy/handler.rs:proxy_handler` | yes |
-| 30 | GET | `/api/media/local/{id}` | Local-file byte range | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_range.rs:local_range_handler` | yes |
-| 31 | HEAD | `/api/media/local/{id}` | Same, headers only | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_range.rs:local_range_handler` | yes |
-| 32 | POST | `/api/media/check` | Playability probe | anonymous | IP 10/min | `routes/media_check.rs:check_handler` | yes |
-| 33 | POST | `/api/media/local` | Always `410` (no uploads) | anonymous | — | `routes/local.rs:local_upload_disabled` | yes |
-| 34 | GET | `/api/health` | Liveness + metrics | anonymous | — | `routes/health.rs:health` | yes |
-| 35 | GET | `/api/ready` | Readiness (drain + Valkey) | anonymous | — | `routes/health.rs:ready` | yes |
-| 36 | GET | `/api/thumbnails/{key}` | Serve a cached thumbnail JPEG | anonymous (cache key) | — | `routes/thumbnails.rs:serve_thumbnail` | **no** |
-| 37 | GET | `/api/openapi.yaml` | The HTTP document | anonymous | — | `src/openapi.rs:openapi_yaml` | **no** (serves itself) |
-| 38 | GET | `/api/asyncapi.yaml` | The WebSocket document | anonymous | — | `src/openapi.rs:asyncapi_yaml` | **no** (serves itself) |
-| 39 | GET | `/api/ws` | WebSocket upgrade | anonymous, session optional | — (per-message buckets are in-process) | `crates/ws/src/lib.rs:router` → `transport::ws_handler` | **no** (in asyncapi.yaml) |
-| 40 | POST | `/api/otlp/v1/traces` | Browser OTLP traces proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
-| 41 | POST | `/api/otlp/v1/logs` | Browser OTLP logs proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
-| 42 | any | every other path | SPA bundle (release) or Vite dev proxy (debug) | anonymous | — | `src/web.rs:spa_router` | n/a |
+| 23 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | Remove an item | room owner/moderator | — | `routes/playlist/edit.rs:remove_handler` | yes |
+| 24 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | Re-run the resolver | room owner/moderator | — | `routes/playlist/edit.rs:retry_handler` | yes |
+| 25 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | Move an item | room owner/moderator | — | `routes/playlist/edit.rs:move_handler` | yes |
+| 26 | POST | `/api/rooms/{id}/playlist/import` | Import preview entries | room owner/moderator | — | `routes/playlist/import.rs:import_handler` | yes |
+| 27 | GET | `/api/media/proxy/{token}` | Fetch upstream media through a proxy token | token capability | IP 2400/min + token 1200/min | `media/proxy/handler.rs:proxy_handler` | yes |
+| 28 | HEAD | `/api/media/proxy/{token}` | Same, headers only | token capability | IP 2400/min + token 1200/min | `media/proxy/handler.rs:proxy_handler` | yes |
+| 29 | GET | `/api/media/local/{id}` | Local-file byte range | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_range.rs:local_range_handler` | yes |
+| 30 | HEAD | `/api/media/local/{id}` | Same, headers only | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_range.rs:local_range_handler` | yes |
+| 31 | POST | `/api/media/check` | Playability probe | anonymous | IP 10/min | `routes/media_check.rs:check_handler` | yes |
+| 32 | POST | `/api/media/local` | Always `410` (no uploads) | anonymous | — | `routes/local.rs:local_upload_disabled` | yes |
+| 33 | GET | `/api/health` | Liveness + metrics | anonymous | — | `routes/health.rs:health` | yes |
+| 34 | GET | `/api/ready` | Readiness (drain + Valkey) | anonymous | — | `routes/health.rs:ready` | yes |
+| 35 | GET | `/api/thumbnails/{key}` | Serve a cached thumbnail JPEG | anonymous (cache key) | — | `routes/thumbnails.rs:serve_thumbnail` | **no** |
+| 36 | GET | `/api/openapi.yaml` | The HTTP document | anonymous | — | `src/openapi.rs:openapi_yaml` | **no** (serves itself) |
+| 37 | GET | `/api/asyncapi.yaml` | The WebSocket document | anonymous | — | `src/openapi.rs:asyncapi_yaml` | **no** (serves itself) |
+| 38 | GET | `/api/ws` | WebSocket upgrade | anonymous, session optional | — (per-message buckets are in-process) | `crates/ws/src/lib.rs:router` → `transport::ws_handler` | **no** (in asyncapi.yaml) |
+| 39 | POST | `/api/otlp/v1/traces` | Browser OTLP traces proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
+| 40 | POST | `/api/otlp/v1/logs` | Browser OTLP logs proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
+| 41 | any | every other path | SPA bundle (release) or Vite dev proxy (debug) | anonymous | — | `src/web.rs:spa_router` | n/a |
 
 Not an endpoint: `api_not_found` (`crates/api/src/app.rs`) is the `/api` fallback; every
 unmatched `/api/*` path answers a `404` problem body.

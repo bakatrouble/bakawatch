@@ -177,5 +177,5 @@ Template branches:
 2. `checked` otherwise → "Not allowed: this page is for site admins only."
 3. not checked → `LoadingRows label="Loading admin" :rows="4" row-class="h-10"`.
 
-Note: the router guard already redirects non-admins to `/login`; this page's own
+Note: the router guard already redirects non-admins to `/`; this page's own
 check covers a role change after navigation and a direct render.

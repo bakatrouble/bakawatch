@@ -102,7 +102,6 @@ Shared: `AnonymousIdentity` (`http/mod.rs`).
 | `MyRoomsResponse` | response | `GET /api/me/rooms` | [06](06-http-dtos.md) |
 | `AddUrlRequest` | request | `POST /api/rooms/{id}/playlist/items` | [06](06-http-dtos.md) |
 | `AddLocalRequest` | request | `POST /api/rooms/{id}/playlist/items/local` | [06](06-http-dtos.md) |
-| `RenameRequest` | request | `PATCH /api/rooms/{id}/playlist/items/{itemId}` | [06](06-http-dtos.md) |
 | `MoveRequest` | request | `POST /api/rooms/{id}/playlist/items/{itemId}/move` | [06](06-http-dtos.md) |
 | `ImportRequest` | request | `POST /api/rooms/{id}/playlist/import` | [06](06-http-dtos.md) |
 | `PlaylistAuthBody` | request | `DELETE .../items/{itemId}`, `POST .../items/{itemId}/retry` | [06](06-http-dtos.md) |

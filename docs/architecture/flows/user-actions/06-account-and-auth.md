@@ -7,7 +7,8 @@ account.
 UI entry points: `web/src/components/account/AccountControls.vue` (header and
 room header), `web/src/components/auth/AuthModal.vue` (`LoginForm.vue`,
 `RegisterForm.vue`), `web/src/components/dialogs/AccountDialog.vue`
-(`PasswordForm.vue`), and the routes `/login`, `/register`, `/account`.
+(`PasswordForm.vue`), and the route `/account`. The login and register forms are
+only reachable through the modal (header buttons, or a guarded route).
 
 Two session facts that shape every action:
 
@@ -24,9 +25,7 @@ Two session facts that shape every action:
 ## 1. Register a local account
 
 **Where it starts.** `AccountControls` `Register` button →
-`authModal.openRegister()` → `AuthModal` → `RegisterForm`; or the
-`/register` route (`web/src/pages/Register.vue`) which opens the modal and
-also renders the form inline.
+`authModal.openRegister()` → `AuthModal` → `RegisterForm`.
 
 **Preconditions.** `LOCAL_AUTH_ENABLED` (otherwise `403 local_auth_disabled`).
 Client-side valibot rules: username 3–32 chars `[A-Za-z0-9_.-]`; password at
@@ -61,14 +60,15 @@ session cookie instead of the anonymous pair.
 
 ## 2. Log in (local)
 
-**Where it starts.** `AccountControls` `Log in`, or `/login`
-(`LoginForm.vue`).
+**Where it starts.** `AccountControls` `Log in` (`authModal.openLogin()`), or a
+guarded route (`/account`, `/admin`) sent to `/` with the modal open, which
+remembers the page (`LoginForm.vue`).
 
 **Frontend chain.** submit → valibot (username ≥3, password non-empty) →
 `useLoginMutation` → `web/src/api/http/auth.ts:login` →
 `POST /api/auth/login {username, password}` → success → `fetchMe()` →
-`emit('success')` (modal closes; on `/login` the page pushes
-`redirectTarget()` — the `?redirect=` query or `/`).
+`emit('success')` (modal closes; when a guarded route opened the
+modal, the modal pushes that route, see `auth-modal.ts:takeAfterLogin`).
 
 **Backend chain.** `crates/api/src/routes/auth.rs:login` →
 `crates/auth/src/local/flow.rs:login`: throttle check first (per client IP and
@@ -131,7 +131,8 @@ is disabled) → `crates/auth/src/local/flow.rs:logout` → `destroy_session`;
 answer `200 {ok:true}`.
 
 **Resulting UI.** Header returns to `Log in` / `Register` / `Preferences`.
-`/admin` and `/account` guards redirect to `/login`. An open room socket is
+`/admin` and `/account` guards send a logged-out visitor to `/` with the login
+modal open, and a logged-in non-admin to `/`. An open room socket is
 unchanged; after a reload it joins anonymously and lists the same room only
 if anonymous joining is allowed or the account still owns it (the room owner
 id is the account uid, so an anonymous rejoin is no longer the owner).

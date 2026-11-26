@@ -20,9 +20,9 @@ component's behaviour depends on them.
 | --- | --- | --- |
 | [app-shell.md](app-shell.md) | Bootstrap order, the app shell, global dialogs, route table, navigation guard, component/page trees | `web/src/main.ts`, `web/src/App.vue`, `web/src/router/index.ts`, `web/src/stores/{account-dialog,auth-modal,my-rooms,settings-dialog}.ts` |
 | [account-admin.md](account-admin.md) | Header account menu, site-admin users and rooms tables, the `/admin` page | `components/account/AccountControls.vue`, `components/admin/*.vue`, `pages/Admin.vue` |
-| [auth.md](auth.md) | Global auth modal, login/register/password forms, `/login` and `/register` pages | `components/auth/*.vue`, `pages/Login.vue`, `pages/Register.vue` |
+| [auth.md](auth.md) | Global auth modal, login/register/password forms, the guard's login entry | `components/auth/*.vue`, `stores/auth-modal.ts`, `router/auth-guard.ts` |
 | [dialogs.md](dialogs.md) | Account dialog, My rooms dialog, device Settings dialog | `components/dialogs/*.vue` |
-| [landing-docs.md](landing-docs.md) | Landing page, media tester, API reference pages and bar, legal placeholders | `pages/Landing.vue`, `components/playlist/MediaTester.vue`, `components/docs/DocsBar.vue`, `pages/Docs*.vue`, `pages/{Imprint,Privacy,Terms}.vue` |
+| [landing-docs.md](landing-docs.md) | Landing page, media tester, API reference pages and bar | `pages/Landing.vue`, `components/playlist/MediaTester.vue`, `components/docs/DocsBar.vue`, `pages/Docs*.vue` |
 | [playlist.md](playlist.md) | Playlist panel, per-row actions, import dialog, hidden file input, unsupported-media view | `components/playlist/*.vue` |
 | [room-page.md](room-page.md) | The `/room/:id` page: socket lifecycle, shell wiring, every event handler and sender | `pages/Room.vue` |
 | [room-shell.md](room-shell.md) | Room header, footer, skeleton, stage with ambient light, player area, sidebar/sheet parts | `components/room/{RoomHeader,RoomFooter,RoomSkeleton,RoomStage,RoomPlayerArea,RoomStageEmpty,RoomSidebar*,RoomSheet*,EmbedsPopover,DeleteRoomDialog,JoinPasswordPrompt}.vue`, `ambient-light.ts`, `sidebar-tab.ts`, `RoomLayout.css` |
@@ -46,7 +46,7 @@ component's behaviour depends on them.
 | `components/logs` | `LogList`, `LogPanel`, `RoomActionLog` |
 | `components/playlist` | `LocalFilePicker`, `MediaTester`, `MediaUnsupportedView`, `PlaylistImportDialog`, `PlaylistPanel`, `PlaylistRowActions` |
 | `components/room` | `ControlPanel`, `DeleteRoomDialog`, `EmbedsPopover`, `JoinPasswordPrompt`, `RoomFooter`, `RoomHeader`, `RoomPlayerArea`, `RoomPresence`, `RoomPresenceRow`, `RoomSettings`, `RoomSettingsDialog`, `RoomSheetHandle`, `RoomSheetPill`, `RoomSidebarActions`, `RoomSidebarBody`, `RoomSidebarHead`, `RoomSidebarTabs`, `RoomSkeleton`, `RoomSponsorBlockSettings`, `RoomStage`, `RoomStageEmpty` |
-| `pages` | `Admin`, `Control`, `DocsRedocRest`, `DocsRedocWs`, `DocsScalarRest`, `DocsScalarWs`, `Embed`, `Imprint`, `Landing`, `Login`, `Player`, `Privacy`, `Register`, `Room`, `Terms` |
+| `pages` | `Admin`, `Control`, `DocsRedocRest`, `DocsRedocWs`, `DocsScalarRest`, `DocsScalarWs`, `Embed`, `Landing`, `Player`, `Room` |
 
 `components/playlist/PlaylistPanel.css` holds the panel's non-Tailwind rules;
 `components/room/RoomLayout.css` holds the room layout, track and sheet rules;
@@ -75,11 +75,8 @@ flowchart TB
     rv --> embed["Embed"]
     rv --> player["Player"]
     rv --> control["Control"]
-    rv --> login["Login"]
-    rv --> register["Register"]
     rv --> admin["Admin"]
     rv --> docs["Docs (4 variants)"]
-    rv --> legal["Imprint / Privacy / Terms"]
 ```
 
 ## Conventions used across the components

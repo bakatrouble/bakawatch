@@ -221,7 +221,6 @@ store failure to `RoomCheckError::Store` (fail closed).
 | `undo_claim(slug)` (private) | `release_claim`; a failure is logged and the original error is returned |
 | `release_claim(slug) -> Result<(), StoreError>` | Used when a claim fails after the row is written, and by `finish_claim` in realtime. Order: `DEL room:{slug}:identity`, then `Store::release_room_slug` (SREM index + DEL state), then `durable_remove` last. The SQL row is the claim, so a release that fails partway keeps the slug claimed and a new owner never inherits a stale identity hash |
 | `move_live_keys(cache, old_slug, new_slug)` (private, `sql/rooms.rs`) | Called by `RoomsRepo::rename_room` after the SQL row moves. Runs `RENAME_LIVE_KEYS_SCRIPT` (11 keys, see [04-valkey-scripts.md](04-valkey-scripts.md)). The `viewer:{old}:members` set moves with it; the per-viewer `viewer:{old}:{user}` keys are not listed and stay under the old slug until they expire |
-| `release_slug(slug)` | `durable_remove`, then `Store::release_room_slug` (SREM index + DEL state; script also drops the owner index) |
 | `slug_indexed(slug)` | `SISMEMBER room:index slug` |
 
 SQL errors on this Valkey-facing path become

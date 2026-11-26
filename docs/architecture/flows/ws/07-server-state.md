@@ -59,7 +59,7 @@ the flattened `extra` map (`durationSeconds`, `isLive`, `thumbnailUrl`,
 | `hub::playlist::run_resolve_job` | room (errors targeted at the actor) | a queued lazy-item resolve finished |
 | `hub::playlist::spawn_background_jobs` | room | duration probe / thumbnail render finished |
 | `hub::local_media::mark_ready` | room | `local-media:ready` flipped a waiting item |
-| `playlist::rest::persist::update_and_fanout` | room | REST add URL / add local / move / rename / remove / retry / import |
+| `playlist::rest::persist::update_and_fanout` | room | REST add URL / add local / move / remove / retry / import |
 | `hub::changes::publish_room_changed` | room | REST settings PATCH, participant kick, participant role change |
 | `resolve::stale_refresh` (`refresh.rs`) | room | a stale upstream URL was refreshed |
 

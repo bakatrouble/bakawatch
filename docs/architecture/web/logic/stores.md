@@ -357,7 +357,7 @@ session before offering room creation.
 
 | Store | Members | Notes |
 | --- | --- | --- |
-| `useAuthModalStore` (`authModal`) | `open: Ref<boolean>`, `mode: Ref<AuthMode>`, `openLogin()`, `openRegister()`, `close()`, `setMode(next)` | `AuthMode = 'login' \| 'register'`. Header buttons and the `/login`+`/register` routes open it. No other side effects. |
+| `useAuthModalStore` (`authModal`) | `open: Ref<boolean>`, `mode: Ref<AuthMode>`, `afterLogin: Ref<string \| null>`, `openLogin(target?)`, `openRegister()`, `close()`, `setMode(next)`, `takeAfterLogin()` | `AuthMode = 'login' \| 'register'`. Header buttons and the auth guard (`openLogin(fullPath)`) open it. `takeAfterLogin()` returns the remembered page once; `close()` clears it. No other side effects. |
 | `useAccountDialogStore` (`accountDialog`) | `open: Ref<boolean>`, `show()`, `close()` | Opened by the header profile item and by the `/account` route guard; closing only hides it (routing belongs to the opener). |
 | `useSettingsDialogStore` (`settingsDialog`) | `open: Ref<boolean>`, `show()`, `close()` | Opened by the account menu and the anonymous gear. |
 

@@ -19,7 +19,7 @@ from the anonymous `userId`/`userSecret` pair in the body.
 | `rooms/settings_patch.rs` | `bakawatch_realtime::room::settings::SettingsPatch`, `bakawatch_schema::http::RoomSettingsPatch` |
 | `playlist/mod.rs` | `axum`, `serde_json`, `http_problem`, `bakawatch_realtime::{config::WsConfig, hub::RoomHub, playlist::rest::PlaylistRestError}`, `bakawatch_schema::{http::PlaylistStateResponse, room::RoomState, shared::RoomStateView}`, `bakawatch_store` |
 | `playlist/add.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `playlist_access`, `bakawatch_egress::dns::SystemDns`, `bakawatch_media::resolve::jellyfin::normalize_pasted`, `bakawatch_realtime::{playlist::{cmd::add_resolving, local, preview_jellyfin, rest::mutation}, resolve::live::allowlist, room::state::now_ms}`, `bakawatch_schema::http::{AddLocalRequest, AddUrlRequest}` |
-| `playlist/edit.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `playlist_access`, `bakawatch_realtime::{playlist::{cmd, rest::mutation}, room::state::now_ms}`, `bakawatch_schema::http::{MoveRequest, PlaylistAuthBody, RenameRequest}` |
+| `playlist/edit.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `playlist_access`, `bakawatch_realtime::{playlist::{cmd, rest::mutation}, room::state::now_ms}`, `bakawatch_schema::http::{MoveRequest, PlaylistAuthBody, }` |
 | `playlist/import.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `playlist_access`, `bakawatch_realtime::{playlist::{import, rest::{PlaylistRestError, mutation::import_preview}}, room::state::now_ms}`, `bakawatch_schema::http::{ImportRequest, ImportResponse}` |
 | `playlist_access.rs` | `tower_sessions`, `bakawatch_auth::caller`, `bakawatch_schema::room::caller::Caller`, `bakawatch_store` |
 
@@ -94,7 +94,6 @@ the anonymous pair in the body.
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
-| `rename_handler` | `pub async fn rename_handler(State, session, Path((room_id, item_id)): Path<(String, String)>, body: Option<Json<Value>>) -> Response` | `playlist::cmd::rename`; blank names rejected by the reducer. `200 PlaylistStateResponse`. | Persists, fan-out. Errors 400/403/404/500. |
 | `remove_handler` | `pub async fn remove_handler(...) -> Response` | `playlist::cmd::remove`; removing the head hands playback to the next item. `200`. | Persists, fan-out. |
 | `retry_handler` | `pub async fn retry_handler(...) -> Response` | `retry_reset` then a `FollowUp {item_id, url, name}` from the stored item, so the resolver runs again. `200`. | Persists, resolver follow-up, fan-out. |
 | `move_handler` | `pub async fn move_handler(...) -> Response` | Finds the item index, converts `to_index` (`usize::try_from`, failure → `BadPayload`), calls `reorder`. `200`. | Persists, fan-out. |

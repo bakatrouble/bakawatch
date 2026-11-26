@@ -527,13 +527,10 @@ The player write-backs `playlist:item:error`, `playlist:item:duration`, and
 The resolver and duration probes still fill duration and title when the
 player does not.
 
-Two items also have no caller:
+One item also has no caller:
 
-- The rename route `PATCH /api/rooms/{id}/playlist/items/{itemId}`: no UI offers
-  a rename control, and no web helper calls it. The server reducer and route
-  exist and are used by nothing in this app.
 - `usePlaylist.addLocalFile`: the local-share flow calls
-  `addPlaylistLocal` directly from `useLocalShare` instead.
+  `addPlaylistLocal` directly from `useLocalShare` instead; only its test calls it.
 
 ---
 
@@ -544,5 +541,5 @@ Two items also have no caller:
 | Under the add input | `addError` (`role="alert"`) | SSRF text, `The playlist is full.`, `You are not allowed to change the playlist.` |
 | Import dialog | `previewError` / `importError` (`role="alert"`) | `rate_limited`, `preview_not_found`, `invalid_payload`, SSRF |
 | Inline share lines | `shareError` | `File is empty.`, `Only video or audio files can be shared.`, `Could not queue the file.` |
-| Toast | `useRoomActionToast` → `notifyFailure` | row actions (remove/retry/move/rename), `description` from `ApiError.message` |
+| Toast | `useRoomActionToast` → `notifyFailure` | row actions (remove/retry/move), `description` from `ApiError.message` |
 | Toast (socket) | `useRoomErrorToast` | every `room:error`, e.g. `room_not_found` navigates away |

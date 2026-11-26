@@ -40,9 +40,9 @@ account dropdown or `Log in` / `Register` / `Preferences` buttons.
 `canCreateRooms` and `canChooseSlug` gate the landing-page actions.
 
 **Route guards.** `web/src/router/index.ts:router.beforeEach` loads the
-session for `meta.requiresAuth` routes (`/account`, `/admin`), redirecting to
-`/login?redirect=…` when anonymous or, for `/admin`, when
-`session.role !== 'admin'`. `/account` has a `beforeEnter` that opens the
+session for `meta.requiresAuth` routes (`/account`, `/admin`), sending an anonymous
+visitor to `/` with the login modal open (the requested page is remembered and
+the login returns there), and a logged-in non-admin to `/` for `/admin`. `/account` has a `beforeEnter` that opens the
 account dialog and replaces the URL with the previous page.
 
 ---

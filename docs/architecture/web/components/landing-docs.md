@@ -1,10 +1,9 @@
-# Landing page, API reference pages, legal placeholders
+# Landing page and API reference pages
 
 Source: `web/src/pages/Landing.vue`, `web/src/components/playlist/MediaTester.vue`,
 `web/src/components/docs/DocsBar.vue`, `web/src/pages/DocsScalarRest.vue`,
 `web/src/pages/DocsScalarWs.vue`, `web/src/pages/DocsRedocRest.vue`,
-`web/src/pages/DocsRedocWs.vue`, `web/src/pages/Imprint.vue`,
-`web/src/pages/Privacy.vue`, `web/src/pages/Terms.vue`.
+`web/src/pages/DocsRedocWs.vue`.
 
 ## `pages/Landing.vue`
 
@@ -156,8 +155,3 @@ The Redoc pages:
 Redoc's `init` returns `{unmount}` per its use here; the exact bundle typings are
 not imported (the local type is structural).
 
-## Legal placeholders
-
-`Imprint.vue`, `Privacy.vue`, `Terms.vue` each contain an empty
-`<script setup lang="ts">` block and a `<main><h1>Imprint|Privacy|Terms</h1></main>`.
-No props, state, API calls or actions. They exist so the footer links resolve.
