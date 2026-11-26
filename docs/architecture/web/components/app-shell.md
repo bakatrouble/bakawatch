@@ -227,8 +227,10 @@ Network: `listMyRooms()` is `GET /api/me/rooms` (plain fetch wrapper; see
 - Records `navigationStartedAt = Date.now()` (module-level, used by `afterEach`).
 - Public routes (`!to.meta.requiresAuth`) pass immediately.
 - Otherwise it reads `useSession()`; if `session.value.status !== 'logged-in'`
-  it awaits `fetchMe()`. Still not logged in → redirect
-  `{ path: '/login', query: { redirect: to.fullPath } }`.
+  it awaits `fetchMe()`. A rejected `fetchMe()` (failed `GET /api/me`) is caught
+  and treated as logged out. Still not logged in → redirect
+  `{ path: '/login', query: { redirect: to.fullPath } }`. The decision lives in
+  `router/auth-guard.ts` (`authorizeRoute`), so the guard never rejects navigation.
 - `to.meta.requiresAdmin` and `session.value.role !== 'admin'` → the same login
   redirect (not a 403 page).
 - Otherwise pass.

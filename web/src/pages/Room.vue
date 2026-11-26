@@ -3,6 +3,7 @@
     import { computed, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import type { AnonymousRoomPair } from '../api/http/rooms';
+    import SessionLoadError from '../components/common/SessionLoadError.vue';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
     import LocalFilePicker from '../components/playlist/LocalFilePicker.vue';
     import DeleteRoomDialog from '../components/room/DeleteRoomDialog.vue';
@@ -44,7 +45,7 @@
     // binds the feature handlers below, before mount.
     const connection = useRoomConnection({ socket, route, router, session, fetchMe });
     const { room, roomId, connected, role, selfUid, snapshotSeen } = connection;
-    const { isOwner, canMutate, canSettings, canDelete } = connection;
+    const { isOwner, canMutate, canSettings, canDelete, sessionFailed, retrySession } = connection;
 
     const playlist = usePlaylist(socket, () => roomId.value, useRoomActionToast());
     const localShare = useLocalShare(socket, () => roomId.value);
@@ -380,6 +381,7 @@
                 />
             </room-footer>
         </template>
+        <session-load-error v-else-if="sessionFailed" @retry="retrySession" />
         <room-skeleton v-else />
     </div>
 </template>

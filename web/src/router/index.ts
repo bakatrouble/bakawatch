@@ -2,6 +2,7 @@ import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 import { useSession } from '../composables/useSession';
 import { useAccountDialogStore } from '../stores/account-dialog';
 import { logRouteNavigation } from '../telemetry/events';
+import { authorizeRoute } from './auth-guard';
 
 export const routes: RouteRecordRaw[] = [
     { path: '/', name: 'landing', component: () => import('../pages/Landing.vue') },
@@ -84,22 +85,9 @@ export const router = createRouter({
     routes,
 });
 
-router.beforeEach(async (to) => {
+router.beforeEach((to) => {
     navigationStartedAt = Date.now();
-    if (!to.meta.requiresAuth) {
-        return true;
-    }
-    const { session, fetchMe } = useSession();
-    if (session.value.status !== 'logged-in') {
-        await fetchMe();
-    }
-    if (session.value.status !== 'logged-in') {
-        return { path: '/login', query: { redirect: to.fullPath } };
-    }
-    if (to.meta.requiresAdmin && session.value.role !== 'admin') {
-        return { path: '/login', query: { redirect: to.fullPath } };
-    }
-    return true;
+    return authorizeRoute(to, useSession());
 });
 
 // Route name plus duration and the raw room slug; the path is never logged

@@ -1,11 +1,13 @@
 <script setup lang="ts">
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { useRoute } from 'vue-router';
+    import SessionLoadError from '../components/common/SessionLoadError.vue';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
     import RoomPlayer from '../components/player/RoomPlayer.vue';
     import MediaUnsupportedView from '../components/playlist/MediaUnsupportedView.vue';
     import JoinPasswordPrompt from '../components/room/JoinPasswordPrompt.vue';
     import { useSession } from '../composables/useSession';
+    import { useSessionLoad } from '../composables/useSessionLoad';
     import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock';
     import {
         decideSyncAction,
@@ -31,6 +33,7 @@
 
     const route = useRoute();
     const { fetchMe } = useSession();
+    const { failed: sessionFailed, load: loadSession } = useSessionLoad(fetchMe);
     const socket = new RoomSocket();
 
     const error = ref('');
@@ -193,6 +196,30 @@
         applyControlToPlayer();
     }
 
+    // Loads the session, then connects as the viewer's identity. A failed load
+    // leaves the socket unconnected and shows the retry state.
+    async function connectSession(): Promise<void> {
+        const me = await loadSession();
+        if (me === null) {
+            return;
+        }
+        const seed = seedMediaUrl.value ? { initialMediaUrl: seedMediaUrl.value } : {};
+        if (me.userId === null) {
+            const identity = ensureAnonymousIdentity();
+            selfUid.value = identity.uid;
+            socket.connect({
+                roomId: roomId.value,
+                userId: identity.uid,
+                userSecret: identity.secret,
+                sessionKind: 'embed',
+                ...seed,
+            });
+        } else {
+            selfUid.value = me.userId;
+            socket.connect({ roomId: roomId.value, sessionKind: 'embed', ...seed });
+        }
+    }
+
     watch(currentSrc, async () => {
         await nextTick();
         applyControlToPlayer();
@@ -210,24 +237,7 @@
         socket.on('room:join:rejected', onJoinRejected);
         socket.on('room:deleted', onRoomDeleted);
         socket.on('room:kicked', onRoomKicked);
-        void (async () => {
-            const me = await fetchMe();
-            const seed = seedMediaUrl.value ? { initialMediaUrl: seedMediaUrl.value } : {};
-            if (me.userId === null) {
-                const identity = ensureAnonymousIdentity();
-                selfUid.value = identity.uid;
-                socket.connect({
-                    roomId: roomId.value,
-                    userId: identity.uid,
-                    userSecret: identity.secret,
-                    sessionKind: 'embed',
-                    ...seed,
-                });
-            } else {
-                selfUid.value = me.userId;
-                socket.connect({ roomId: roomId.value, sessionKind: 'embed', ...seed });
-            }
-        })();
+        void connectSession();
     });
 
     onBeforeUnmount(() => {
@@ -238,14 +248,15 @@
 <template>
     <media-unsupported-view v-if="mediaUnsupported" :room-id="roomId" :media-url="seedMediaUrl" />
     <main v-else class="flex min-h-screen flex-col bg-background">
+        <session-load-error v-if="sessionFailed" @retry="connectSession" />
         <join-password-prompt
-            v-if="needsPassword"
+            v-else-if="needsPassword"
             :invalid="passwordInvalid"
             @submit="onPasswordSubmit"
         />
         <p v-else-if="error !== ''" class="p-2 text-center text-sm text-red-400">{{ error }}</p>
         <p
-            v-if="!connected && error === '' && !needsPassword"
+            v-if="!connected && error === '' && !needsPassword && !sessionFailed"
             class="p-2 text-center text-sm text-muted-foreground"
         >
             Connecting to room…

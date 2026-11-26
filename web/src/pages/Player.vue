@@ -1,11 +1,13 @@
 <script setup lang="ts">
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { useRoute } from 'vue-router';
+    import SessionLoadError from '../components/common/SessionLoadError.vue';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
     import RoomPlayer from '../components/player/RoomPlayer.vue';
     import JoinPasswordPrompt from '../components/room/JoinPasswordPrompt.vue';
     import { readHashIdentity } from '../composables/useHashIdentity';
     import { useSession } from '../composables/useSession';
+    import { useSessionLoad } from '../composables/useSessionLoad';
     import { getLastRttMs, observeServerNowMs, serverNowEstimateMs } from '../player/server-clock';
     import {
         decideSyncAction,
@@ -31,6 +33,7 @@
 
     const route = useRoute();
     const { fetchMe } = useSession();
+    const { failed: sessionFailed, load: loadSession } = useSessionLoad(fetchMe);
     const socket = new RoomSocket();
 
     const error = ref('');
@@ -178,6 +181,26 @@
         applyControlToPlayer();
     }
 
+    // Loads the session, then connects as the viewer's identity. A failed load
+    // leaves the socket unconnected and shows the retry state.
+    async function connectSession(): Promise<void> {
+        const me = await loadSession();
+        if (me === null) {
+            return;
+        }
+        if (me.userId === null) {
+            const identity = ensureAnonymousIdentity();
+            socket.connect({
+                roomId: roomId.value,
+                userId: identity.uid,
+                userSecret: identity.secret,
+                sessionKind: 'player',
+            });
+        } else {
+            socket.connect({ roomId: roomId.value, sessionKind: 'player' });
+        }
+    }
+
     watch(currentSrc, async () => {
         await nextTick();
         applyControlToPlayer();
@@ -207,20 +230,7 @@
             });
             return;
         }
-        void (async () => {
-            const me = await fetchMe();
-            if (me.userId === null) {
-                const identity = ensureAnonymousIdentity();
-                socket.connect({
-                    roomId: roomId.value,
-                    userId: identity.uid,
-                    userSecret: identity.secret,
-                    sessionKind: 'player',
-                });
-            } else {
-                socket.connect({ roomId: roomId.value, sessionKind: 'player' });
-            }
-        })();
+        void connectSession();
     });
 
     onBeforeUnmount(() => {
@@ -230,14 +240,15 @@
 
 <template>
     <main class="flex min-h-screen flex-col bg-background">
+        <session-load-error v-if="sessionFailed" @retry="connectSession" />
         <join-password-prompt
-            v-if="needsPassword"
+            v-else-if="needsPassword"
             :invalid="passwordInvalid"
             @submit="onPasswordSubmit"
         />
         <p v-else-if="error !== ''" class="p-2 text-center text-sm text-red-400">{{ error }}</p>
         <p
-            v-if="!connected && error === '' && !needsPassword"
+            v-if="!connected && error === '' && !needsPassword && !sessionFailed"
             class="p-2 text-center text-sm text-muted-foreground"
         >
             Connecting to room…

@@ -99,7 +99,9 @@ viewer's role and identity, and the S2C frames the page's features do not own
   `'session:capabilities'` → `onCapabilities`, `'session:clock'` →
   `feed.onClock`, `'room:deleted'`, `'room:renamed'`, `'room:kicked'`,
   `'room:join:rejected'` → `join.onJoinRejected`.
-- an async connect: `me = await fetchMe()`; `id = (roomId === 'new' &&
+- an async connect (`connectRoom`, also the retry): `me = await loadSession()`
+  (`useSessionLoad`; a failed `GET /api/me` sets `sessionFailed` and the page
+  shows `SessionLoadError` with Retry instead of the skeleton); `id = (roomId === 'new' &&
   route.query.create === 'random') ? '' : roomId`; `room = {id, slug: id,
   isOwner: false, itemCount: 0, items: []}`; `creationPending` for the random
   create case; `target = creationPending ? '' : roomId`; then `socket.connect`
