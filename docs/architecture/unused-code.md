@@ -4,7 +4,7 @@ Verified inventory of code with no production consumer, grouped by crate and web
 
 Method: every `pub`/`pub(crate)` item in `crates/*/src`, `src/`, `tests/` and `benches/` was extracted and each name was searched with ripgrep over the workspace (excluding `target/`, `.git/`, `web/node_modules/`, generated web code). References were classified as production code, test/bench code, import/re-export, comment, or string. Class (a) means no reference anywhere; (b) means referenced only by tests, benches or test helpers; (c) means referenced only from other unused code (web: the export is used only inside its defining module). Items that oas-forge consumes from doc comments, serde consumes from string attributes, or `format!` captures were treated as live and are listed under Uncertain.
 
-Re-verified on `master 387b37be` after the typing refactor, the unused-key cleanup and the web outer-behaviour test pass: every remaining row was checked again with ripgrep. File:line values are current. Rows whose item was removed, or now has a production caller, were dropped. Classes were recomputed from the current reference counts. Web rows were checked against `web/src` and `web/e2e` (generated code excluded; barrel re-exports count as no use).
+Re-verified on `master 049e46f0` after the typing refactor, the unused-key cleanup, the web outer-behaviour pass and the Rust test-helper relocation: every remaining row was checked again with ripgrep. File:line values are current. Rows whose item was removed, or now has a production caller, were dropped. Classes were recomputed from the current reference counts. Web rows were checked against `web/src` and `web/e2e` (generated code excluded; barrel re-exports count as no use).
 
 ## Rust — class (a): no reference anywhere
 
@@ -16,60 +16,9 @@ Re-verified on `master 387b37be` after the typing refactor, the unused-key clean
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `fake` | function | crates/api/src/routes/health.rs:122 | b | public test constructor in production code; only tests use it (`tests/health.rs:49`, `tests/ws_join.rs:54`) | keep if part of the tested public/test-helper surface, otherwise remove |
-| `session_uid` | function | crates/auth/src/admin/mod.rs:284 | b | no production reference; tests at `tests/me_router.rs:126` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `test_session` | function | crates/auth/src/session/mod.rs:28 | b | behind the auth `test-helpers` feature; tests only (`tests/oidc_edge.rs:28`) | keep if part of the tested public/test-helper surface, otherwise remove |
-| `assert_public_http_url` | function | crates/egress/src/guard.rs:294 | b | no production reference; tests at `crates/egress/tests/unit/tests.rs:39` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `assert_public_http_url_resolved` | function | crates/egress/src/guard.rs:335 | b | no production reference; tests at `crates/egress/tests/unit/tests.rs:41` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `ffprobe_available` | function | crates/media/src/ffprobe.rs:75 | b | no production reference; tests at `crates/media/tests/unit/ffprobe/tests.rs:12` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `pending_count` | function | crates/media/src/local/relay.rs:122 | b | no production reference; tests at `tests/local_range/provider.rs:39` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `owner_of` | function | crates/media/src/local/relay.rs:220 | b | no production reference; tests at `crates/media/tests/unit/local/relay.rs:44` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `with_ttl` | function | crates/media/src/proxy/hls.rs:75 | b | no production reference; tests at `crates/media/tests/unit/proxy/tests/hls.rs:271` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `ytdlp_format_args` | function | crates/media/src/resolve/ladder.rs:44 | b | no production reference; tests at `crates/media/tests/unit/resolve/tests/args_tests.rs:6` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `parse_master_playlist` | function | crates/media/src/resolve/paired_hls.rs:208 | b | no production reference; tests at `crates/media/tests/unit/resolve/paired_hls.rs:72` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `ffmpeg_available` | function | crates/media/src/thumbnail/mod.rs:63 | b | no production reference; tests at `crates/media/tests/unit/thumbnail/tests.rs:11` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `upstream_client` | function | crates/media/src/upstream.rs:74 | b | no production reference; tests at `crates/media/tests/unit/upstream.rs:9` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `keyed_limit` | function | crates/ratelimit/src/http.rs:64 | b | no production reference; tests at `crates/ratelimit/tests/unit/http.rs:87` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `sub_count` | function | crates/realtime/src/hub/room_cache.rs:48 | b | no production reference; tests at `crates/realtime/tests/unit/hub/ticker.rs:142` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `member_count` | function | crates/realtime/src/hub/rooms.rs:92 | b | no production reference; tests at `crates/realtime/tests/unit/hub/rooms.rs:12` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `set_join_password` | function | crates/realtime/src/identity/argon.rs:93 | b | no production reference; tests at `crates/realtime/tests/unit/dispatch/store_join/live_tests.rs:6` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `generate_secret` | function | crates/realtime/src/identity/mod.rs:44 | b | no production reference; tests at `crates/realtime/tests/unit/identity/tests.rs:10` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `verify_identity` | function | crates/realtime/src/identity/mod.rs:105 | b | no production reference; tests at `crates/realtime/tests/unit/identity/tests.rs:55` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `preview_not_found_event` | function | crates/realtime/src/playlist/import.rs:114 | b | no production reference; tests at `tests/playlist_import.rs:28` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `invalid_payload_event` | function | crates/realtime/src/playlist/import.rs:120 | b | no production reference; tests at `tests/playlist_import.rs:27` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `should_spawn_reclaim` | function | crates/realtime/src/resolve/reclaim.rs:33 | b | production mentions it only in a doc comment (`reclaim.rs:12`); tests at `crates/realtime/tests/unit/resolve/reclaim.rs:272` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `record_ownership_transfer` | function | crates/realtime/src/room/actionlog.rs:114 | b | no production reference; tests at `crates/realtime/tests/unit/room/actionlog.rs:92`. The prune path logs through `transfer_ownership_on_prune` (SYNC-299), so this helper has no reason-carrying caller | keep if part of the tested public/test-helper surface, otherwise remove |
-| `DEFAULT_SWEEP_INTERVAL_SECS` | const | crates/realtime/src/room/lifecycle/sweep.rs:37 | b | no production reference; tests at `tests/realtime_sweep.rs:15` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `apply_seek` | function | crates/realtime/src/room/playback/mod.rs:178 | b | no production reference; tests at `crates/realtime/tests/unit/room/playback/wait_tests.rs:10` | remove with its tests, or wire it |
-| `LoginRequest` | type | crates/schema/src/http/account.rs:22 | b | no production reference; tests at `tests/admin_users/patch_tests.rs:74` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `decode_command` | function | crates/schema/src/shared/playback/command.rs:263 | b | no production reference; tests at `tests/playback_cmds.rs:32` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `decode_playlist_command` | function | crates/schema/src/shared/playlist/command.rs:167 | b | no production reference; tests at `tests/realtime_first_play.rs:30` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `run_storage_contract` | function | crates/store/src/contract.rs:81 | b | no production reference; tests at `crates/store/tests/unit/sql/tests.rs:16` (test support API) | keep if part of the tested public/test-helper surface, otherwise remove |
-| `slug_indexed` | function | crates/store/src/repos/live/slug.rs:100 | b | no production reference; tests at `tests/room_indexes.rs:177` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `viewer_get` | function | crates/store/src/repos/media.rs:87 | b | no production reference; tests at `tests/valkey_scripts/session_tests.rs:54` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `connect_sql_only` | function | crates/store/src/sql/mod.rs:135 | b | no production reference; called through `crates/store/src/test_helpers.rs:123` (test support API) | keep if part of the tested public/test-helper surface, otherwise remove |
-| `client_msg` | function | crates/store/src/valkey/conn/mod.rs:62 | b | no production reference; tests at `tests/store_timeouts.rs:47` (test support API) | keep if part of the tested public/test-helper surface, otherwise remove |
-| `with_key_prefix` | function | crates/store/src/valkey/conn/mod.rs:138 | b | no production reference; tests at `tests/store_timeouts.rs:90` (test support API) | keep if part of the tested public/test-helper surface, otherwise remove |
-| `user_index` | function | crates/store/src/valkey/keys.rs:66 | b | no production reference; tests at `crates/store/tests/unit/valkey/keys.rs:11` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `user_oidc_index` | function | crates/store/src/valkey/keys.rs:91 | b | no production reference; tests at `crates/store/tests/unit/valkey/keys.rs:18` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `audit_admin` | function | crates/store/src/valkey/keys.rs:97 | b | no production reference; tests at `crates/store/tests/unit/valkey/keys.rs:21` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `app_alive` | function | crates/store/src/valkey/keys.rs:237 | b | no production reference; tests at `crates/store/tests/unit/valkey/keys.rs:68` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `with_socket_config` | function | crates/ws/src/lib.rs:87 | b | no production reference; tests at `tests/ws_transport.rs:77` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `ResolveLease` | struct | crates/media/src/ytdlp/lease.rs:22 | b | re-exported by `ytdlp/mod.rs`; only tests use `begin_with` (`tests/ytdlp_backend.rs:25`) | remove with the lease feature, or wire it into `first_play` |
 | `ResolveLease::finish` | method | crates/media/src/ytdlp/lease.rs:81 | b | only tests call it (`tests/ytdlp_backend.rs:96`) | remove with the lease feature, or wire it |
-| `PLAYLIST_PREVIEW_PER_MINUTE` | const | crates/ratelimit/src/http.rs:43 | b | no production reference; tests at `crates/ratelimit/tests/unit/http.rs:53` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `PLAYLIST_PREVIEW_BURST` | const | crates/ratelimit/src/http.rs:45 | b | no production reference; tests at `crates/ratelimit/tests/unit/http.rs:54` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `finalize_resolve` | function | crates/realtime/src/resolve/mint.rs:296 | b | no production reference; tests at `crates/realtime/tests/unit/resolve/mint/tests/mod.rs:128` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `OWNERSHIP_TRANSFERRED_ACTION` | const | crates/realtime/src/room/ownership.rs:16 | b | no production reference; tests at `crates/realtime/tests/unit/room/lifecycle/prune.rs:101` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `cas_state_as_holder_paused` | method | crates/store/src/repos/live/cas.rs:165 | b | no production reference; tests at `crates/store/tests/unit/room_lock.rs:315` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `migrate_steps` | function | crates/store/src/sql/mod.rs:234 | b | no production reference; tests at `crates/store/tests/unit/sql/migration/mod.rs:29` | keep if part of the tested public/test-helper surface, otherwise remove |
-
-## Rust — class (c): referenced only from other unused code
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `PlaybackOp::from_message_type` | method | crates/schema/src/shared/playback/command.rs:56 | c | only `decode_command` (test-only) and tests call it | remove with `decode_command`, or wire it |
-| `run_concurrent_renames` | function | crates/store/src/contract.rs:77 | c | only test-only `run_storage_contract` (`contract.rs:93`) and `crates/store/tests/unit/sql/tests.rs:154` call it | keep with the test contract, or remove |
 
 ## Web — exported symbols never imported
 
@@ -126,9 +75,9 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 
 | Area | Class a (unused anywhere) | Class b (tests only) | Class c (unused-code-only / internal-only) |
 | --- | --- | --- | --- |
-| Rust | 1 | 47 | 2 |
+| Rust | 1 | 3 | 0 |
 | Web exported symbols | 0 | 3 | 0 |
-| **Total** | **1** | **50** | **2** |
+| **Total** | **1** | **6** | **0** |
 
 Separate from the class counts: 4 WebSocket rows are missing on one side.
 
