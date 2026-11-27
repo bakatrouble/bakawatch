@@ -11,10 +11,11 @@ use bakawatch_media::ytdlp::YtDlp;
 use super::RoomHub;
 use crate::config::WsConfig;
 use crate::dispatch::router::error_event;
-use crate::playlist::preview::{self, PreviewRecord, RawEntry};
+use crate::playlist::preview::{self, RawEntry};
 use crate::playlist::preview_jellyfin;
 use crate::resolve::live;
 use crate::room::state::now_ms;
+use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 
 /// Run one preview for `room` and return the events for the sender's socket.
 ///

@@ -6,6 +6,7 @@
 //! [`scripts`](crate::valkey::scripts), so no other crate holds connections, key
 //! formats, or script text.
 
+use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 use serde::Serialize;
 
 use crate::valkey::Store;
@@ -143,17 +144,20 @@ impl Store {
     /// a TTL, indexed under `playlist:room:{room}:previews`.
     pub async fn preview_put_indexed(
         &self,
-        preview_id: &str,
-        room_id: &str,
-        json: &str,
+        record: &PreviewRecord,
         ttl_secs: u64,
     ) -> Result<(), crate::valkey::StoreError> {
-        let key = keys::playlist_preview(preview_id);
-        let index_key = keys::playlist_room_previews(room_id);
+        let json = crate::json_codec::encode(record, "playlist preview")?;
+        let key = keys::playlist_preview(&record.preview_id);
+        let index_key = keys::playlist_room_previews(&record.room_id);
         self.eval::<i64>(
             SAVE_PREVIEW_SCRIPT,
             &[key.as_str(), index_key.as_str()],
-            &[json, &ttl_secs.to_string(), preview_id],
+            &[
+                json.as_str(),
+                &ttl_secs.to_string(),
+                record.preview_id.as_str(),
+            ],
         )
         .await
         .map(|_| ())

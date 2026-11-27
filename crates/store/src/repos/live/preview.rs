@@ -1,17 +1,24 @@
 //! Playlist preview records kept in the cache.
 
+use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+
 use super::LiveRoomsRepo;
 use crate::valkey::{StoreError, keys};
 
 impl LiveRoomsRepo {
-    /// The raw JSON of a stored playlist preview, or `None` when expired or
-    /// unknown. Decoding is the caller's job.
+    /// A stored playlist preview, or `None` when expired or unknown.
     ///
     /// # Errors
     ///
-    /// A Valkey failure.
-    pub async fn preview_json(&self, preview_id: &str) -> Result<Option<String>, StoreError> {
-        self.cache.get(&keys::playlist_preview(preview_id)).await
+    /// A Valkey failure, or a stored value that does not decode.
+    pub async fn preview_record(
+        &self,
+        preview_id: &str,
+    ) -> Result<Option<PreviewRecord>, StoreError> {
+        match self.cache.get(&keys::playlist_preview(preview_id)).await? {
+            Some(raw) => crate::json_codec::decode(&raw, "playlist preview").map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Store a playlist preview and index it under its room.
@@ -21,22 +28,9 @@ impl LiveRoomsRepo {
     /// A Valkey failure.
     pub async fn preview_put_indexed(
         &self,
-        preview_id: &str,
-        room_id: &str,
-        value: &str,
+        record: &PreviewRecord,
         ttl_secs: u64,
     ) -> Result<(), StoreError> {
-        self.cache
-            .preview_put_indexed(preview_id, room_id, value, ttl_secs)
-            .await
-    }
-
-    /// Read a raw key from the cache (playlist preview records).
-    ///
-    /// # Errors
-    ///
-    /// A Valkey failure.
-    pub async fn preview_get(&self, key: &str) -> Result<Option<String>, StoreError> {
-        self.cache.get(key).await
+        self.cache.preview_put_indexed(record, ttl_secs).await
     }
 }

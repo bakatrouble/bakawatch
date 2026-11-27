@@ -27,11 +27,12 @@ use bakawatch_realtime::playlist::import::{
     authorize_import, import_entries, invalid_payload_event, outcome_view,
     parse_import_payload_value, preview_not_found_event,
 };
-use bakawatch_realtime::playlist::preview::{PreviewEntry, PreviewRecord, save_preview};
+use bakawatch_realtime::playlist::preview::save_preview;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::persist::load_import_preview;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
 use bakawatch_store::test_helpers::live_store;
 
 struct FakeDns;

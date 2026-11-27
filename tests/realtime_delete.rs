@@ -43,7 +43,8 @@ async fn audit_entry_carries_the_room_delete_fields() {
     assert_eq!(entry.time_secs, 7);
 }
 
-use bakawatch_realtime::playlist::preview::{PreviewRecord, save_preview};
+use bakawatch_realtime::playlist::preview::save_preview;
+use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 use bakawatch_store::Store;
 use bakawatch_store::media::LocalMediaMeta;
 use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
@@ -131,10 +132,10 @@ async fn has_state(store: &Store, room_id: &str) -> bool {
 }
 
 /// Whether the playlist preview record exists.
-async fn has_preview(store: &Store, preview_key: &str) -> bool {
+async fn has_preview(store: &Store, preview_id: &str) -> bool {
     store
         .live
-        .preview_get(preview_key)
+        .preview_record(preview_id)
         .await
         .expect("read preview")
         .is_some()
@@ -208,7 +209,7 @@ async fn delete_removes_only_target_room_previews_and_media() {
     );
 
     assert!(!has_state(&store, "r1").await);
-    assert!(!has_preview(&store, &keys::playlist_preview("p-r1")).await);
+    assert!(!has_preview(&store, "p-r1").await);
     assert_eq!(
         kv.set_members(&keys::playlist_room_previews("r1")).await,
         [] as [std::string::String; 0]
@@ -228,7 +229,7 @@ async fn delete_removes_only_target_room_previews_and_media() {
 
     // The other room is untouched: state, preview, media, blocks, indexes.
     assert!(has_state(&store, "r2").await);
-    assert!(has_preview(&store, &keys::playlist_preview("p-r2")).await);
+    assert!(has_preview(&store, "p-r2").await);
     assert_eq!(
         kv.set_members(&keys::playlist_room_previews("r2")).await,
         vec!["p-r2".to_owned()]
@@ -264,17 +265,17 @@ async fn preview_saved_then_deleted_leaves_no_index_member() {
     assert_eq!(
         store
             .live
-            .preview_get(&keys::playlist_preview("p-9"))
+            .preview_record("p-9")
             .await
             .expect("read preview"),
-        Some(serde_json::to_string(&record).expect("record json"))
+        Some(record.clone())
     );
 
     assert_eq!(
         delete_room(&store, "r9", &owner()).await,
         Ok(DeleteOutcome::Deleted)
     );
-    assert!(!has_preview(&store, &keys::playlist_preview("p-9")).await);
+    assert!(!has_preview(&store, "p-9").await);
     assert_eq!(
         kv.set_members(&keys::playlist_room_previews("r9")).await,
         [] as [std::string::String; 0]

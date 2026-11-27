@@ -16,7 +16,8 @@ use bakawatch_media::resolve::jellyfin::{self, CollectionEntry, JellyfinLink};
 use bakawatch_store::Store;
 use bakawatch_store::tokens::{MintMeta, proxy_url};
 
-use crate::playlist::preview::{PreviewEntry, PreviewError, RawEntry};
+use crate::playlist::preview::{PreviewError, RawEntry};
+use bakawatch_schema::shared::playlist::preview::PreviewEntry;
 
 /// Whether `raw` is a configured Jellyfin link that names a series or
 /// season. A failed lookup answers `false`: the add goes on, and the resolver

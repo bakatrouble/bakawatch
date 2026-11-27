@@ -7,7 +7,8 @@ use serde_json::json;
 use tower_sessions::MemoryStore;
 
 use bakawatch_realtime::hub::RoomHub;
-use bakawatch_realtime::playlist::preview::{PreviewEntry, PreviewRecord, save_preview};
+use bakawatch_realtime::playlist::preview::save_preview;
+use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
 

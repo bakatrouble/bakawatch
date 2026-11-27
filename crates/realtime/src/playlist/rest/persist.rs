@@ -117,16 +117,13 @@ pub async fn load_import_preview(
     preview_id: &str,
     room_id: &str,
     caller_id: &str,
-) -> Result<crate::playlist::preview::PreviewRecord, PlaylistRestError> {
-    let raw = store
+) -> Result<bakawatch_schema::shared::playlist::preview::PreviewRecord, PlaylistRestError> {
+    let record = store
         .live
-        .preview_json(preview_id)
+        .preview_record(preview_id)
         .await
-        .map_err(|_| PlaylistRestError::Internal)?;
-    let record = match raw {
-        Some(json) => serde_json::from_str(&json).map_err(|_| PlaylistRestError::Internal)?,
-        None => return Err(PlaylistRestError::PreviewNotFound),
-    };
+        .map_err(|_| PlaylistRestError::Internal)?
+        .ok_or(PlaylistRestError::PreviewNotFound)?;
     if crate::playlist::import::authorize_import(&record, room_id, caller_id).is_err() {
         return Err(PlaylistRestError::Unauthorized(
             "preview belongs to another room or caller",

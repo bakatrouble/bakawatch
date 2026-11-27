@@ -22,10 +22,11 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::ytdlp::YtDlpError;
 use bakawatch_realtime::playlist::preview::{
-    PREVIEW_TIMEOUT_CODE, PreviewError, PreviewRecord, RawEntry, build_preview_entries,
-    fetch_error_event, new_preview_id, preview_result_event, save_preview, validate_preview_url,
+    PREVIEW_TIMEOUT_CODE, PreviewError, RawEntry, build_preview_entries, fetch_error_event,
+    new_preview_id, preview_result_event, save_preview, validate_preview_url,
 };
 use bakawatch_realtime::playlist::rest::persist::load_import_preview;
+use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 use bakawatch_store::test_helpers::live_store;
 
 struct FakeDns;
@@ -124,7 +125,7 @@ async fn preview_round_trips_and_binds_caller_and_room() {
     // layer; the repo surfaces the record, not the TTL).
     assert!(
         live.live
-            .preview_json(&record.preview_id)
+            .preview_record(&record.preview_id)
             .await
             .expect("preview read")
             .is_some(),

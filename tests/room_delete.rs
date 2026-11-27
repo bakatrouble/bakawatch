@@ -23,13 +23,13 @@ use bakawatch_api::routes::rooms::{RoomsState, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_realtime::identity::hash_secret;
-use bakawatch_realtime::playlist::preview::{PreviewRecord, save_preview};
+use bakawatch_realtime::playlist::preview::save_preview;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 use bakawatch_store::Store;
 use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_store::valkey::keys;
 
 /// Persist a room like the claim path does: the state record, the
 /// `room:index` entry, and the owner's `user:{uid}:rooms` entry for
@@ -364,7 +364,7 @@ async fn room_keys_are_gone_after_owner_delete() {
     assert!(
         store
             .live
-            .preview_get(&keys::playlist_preview("p1"))
+            .preview_record("p1")
             .await
             .expect("preview read")
             .is_none(),

@@ -5,10 +5,11 @@
 //! fake-Jellyfin tests.
 
 use bakawatch_media::config::{JellyfinApiKey, JellyfinServer};
+use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
 
 use bakawatch_realtime::playlist::preview::{
-    NOT_A_PLAYLIST_CODE, PreviewEntry, PreviewError, PreviewRecord, RawEntry,
-    build_preview_entries, canonical_existing, normalize_preview_input, preview_result_event,
+    NOT_A_PLAYLIST_CODE, PreviewError, RawEntry, build_preview_entries, canonical_existing,
+    normalize_preview_input, preview_result_event,
 };
 
 const KEY: &str = "KEY-preview-456";
