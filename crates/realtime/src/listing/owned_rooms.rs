@@ -52,7 +52,7 @@ pub async fn owned_room_cards(store: &Store, uid: &str, limit: usize) -> Option<
             Ok(Some(live)) => live,
             _ => saved.clone(),
         };
-        cards.push(card_of(&saved, &live));
+        cards.push(RoomCard::of(&saved, &live));
     }
     cards.sort_by(|a, b| {
         b.created_at
@@ -63,30 +63,37 @@ pub async fn owned_room_cards(store: &Store, uid: &str, limit: usize) -> Option<
     Some(cards)
 }
 
-fn card_of(saved: &RoomState, live: &RoomState) -> RoomCard {
-    RoomCard {
-        room_id: saved.room_id.clone(),
-        display_name: live.display_name.clone(),
-        created_at: saved.owner_updated_at,
-        has_password: live.room_security.join_password_hash.is_some(),
-        permanent: is_permanent(live),
-        default_join_role: live.room_security.default_join_role,
-        current_item: current_item_of(live),
-        viewer_count: live.participants.len(),
+impl RoomCard {
+    /// The card for a room, from its saved owner record and its live state.
+    #[must_use]
+    pub fn of(saved: &RoomState, live: &RoomState) -> Self {
+        Self {
+            room_id: saved.room_id.clone(),
+            display_name: live.display_name.clone(),
+            created_at: saved.owner_updated_at,
+            has_password: live.room_security.join_password_hash.is_some(),
+            permanent: is_permanent(live),
+            default_join_role: live.room_security.default_join_role,
+            current_item: CurrentItemCard::of(live),
+            viewer_count: live.participants.len(),
+        }
     }
 }
 
-/// The card's current-item projection: the playlist head, with the
-/// name falling back to the source URL.
-fn current_item_of(state: &RoomState) -> Option<CurrentItemCard> {
-    let item = state.playlist.first()?;
-    let name = if item.name.trim().is_empty() {
-        item.source_url.clone()
-    } else {
-        item.name.clone()
-    };
-    Some(CurrentItemCard {
-        name,
-        thumbnail_url: item_thumbnail_url(item).map(str::to_owned),
-    })
+impl CurrentItemCard {
+    /// The card's current-item projection: the playlist head, with the
+    /// name falling back to the source URL.
+    #[must_use]
+    pub fn of(state: &RoomState) -> Option<Self> {
+        let item = state.playlist.first()?;
+        let name = if item.name.trim().is_empty() {
+            item.source_url.clone()
+        } else {
+            item.name.clone()
+        };
+        Some(Self {
+            name,
+            thumbnail_url: item_thumbnail_url(item).map(str::to_owned),
+        })
+    }
 }
