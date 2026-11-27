@@ -21,15 +21,45 @@ struct StoredEntry {
     detail: Option<serde_json::Value>,
 }
 
-impl ActionLogEntry {
-    /// The entry for one stored record, or `None` when its detail does not
-    /// match its action code.
-    fn from_stored(raw: StoredEntry) -> Option<Self> {
+/// Why a stored log entry was dropped.
+#[derive(Debug)]
+pub enum EntryError {
+    /// The record is not an entry: a missing field, or a value of the wrong type.
+    Unparsed(serde_json::Error),
+    /// The detail does not match the entry's action code.
+    Mismatch {
+        /// The action code the detail failed to match.
+        action: String,
+    },
+}
+
+impl std::fmt::Display for EntryError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unparsed(err) => write!(f, "does not parse: {err}"),
+            Self::Mismatch { action } => write!(f, "detail does not match action {action}"),
+        }
+    }
+}
+
+impl std::error::Error for EntryError {}
+
+impl TryFrom<serde_json::Value> for ActionLogEntry {
+    type Error = EntryError;
+
+    /// One stored record. The detail is decoded against the record's action
+    /// code, which is why the record is read in two steps.
+    fn try_from(value: serde_json::Value) -> Result<Self, Self::Error> {
+        let raw: StoredEntry = serde_json::from_value(value).map_err(EntryError::Unparsed)?;
         let detail = match raw.detail {
             None => None,
-            Some(value) => Some(ActionLogDetail::decode(&raw.action, value)?),
+            Some(value) => Some(ActionLogDetail::decode(&raw.action, value).ok_or_else(|| {
+                EntryError::Mismatch {
+                    action: raw.action.clone(),
+                }
+            })?),
         };
-        Some(Self {
+        Ok(Self {
             action: raw.action,
             actor_id: raw.actor_id,
             at: raw.at,
@@ -46,29 +76,17 @@ where
     D: Deserializer<'de>,
 {
     let raw = Vec::<serde_json::Value>::deserialize(deserializer)?;
-    Ok(raw.into_iter().filter_map(read_entry).collect())
+    Ok(raw
+        .into_iter()
+        .filter_map(|value| match ActionLogEntry::try_from(value) {
+            Ok(entry) => Some(entry),
+            Err(err) => {
+                tracing::warn!(error = %err, "dropped an action-log entry");
+                None
+            }
+        })
+        .collect())
 }
-
-/// One stored entry, or `None` (with a warning) when it does not parse or its
-/// detail does not match its action code.
-fn read_entry(value: serde_json::Value) -> Option<ActionLogEntry> {
-    let stored = parse_stored(value)?;
-    let action = stored.action.clone();
-    let entry = ActionLogEntry::from_stored(stored);
-    if entry.is_none() {
-        tracing::warn!(action = %action, "dropped an action-log entry whose detail does not match its action");
-    }
-    entry
-}
-
-fn parse_stored(value: serde_json::Value) -> Option<StoredEntry> {
-    serde_json::from_value(value)
-        .inspect_err(
-            |err| tracing::warn!(error = %err, "dropped an action-log entry that does not parse"),
-        )
-        .ok()
-}
-
 /// `room:snapshot` view of one log entry (the `actionLog` field).
 ///
 /// Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`,

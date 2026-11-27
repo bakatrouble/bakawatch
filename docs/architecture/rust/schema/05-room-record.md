@@ -145,7 +145,9 @@ RFC 3339 instant of the entry; `detail` is `Option<ActionLogDetail>`
 `detail` as `None`; `with_detail(detail, actor_id, at)` takes the action code
 from the typed detail, so the two can never disagree.
 
-`ActionLogEntry` has no `Deserialize` impl. The room's log reader
+`ActionLogEntry` has no `Deserialize` impl; it converts from a stored record with
+`TryFrom<serde_json::Value>`, which reports an `EntryError` when the record does
+not parse or its detail does not match. The room's log reader
 (`room::actionlog::deserialize_action_log`, used by `RoomState::action_log` and
 `EphemeralRoom::action_log`) parses each stored record and decodes its `detail`
 against the entry's `action` through `ActionLogDetail::decode`. A record that
