@@ -29,7 +29,6 @@ Re-verified on `master b43a6079` after the typing refactor (typed REST bodies, t
 | `parse_master_playlist` | function | crates/media/src/resolve/paired_hls.rs:208 | b | no production reference; tests at `crates/media/tests/unit/resolve/paired_hls.rs:72` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `ffmpeg_available` | function | crates/media/src/thumbnail/mod.rs:63 | b | no production reference; tests at `crates/media/tests/unit/thumbnail/tests.rs:11` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `upstream_client` | function | crates/media/src/upstream.rs:74 | b | no production reference; tests at `crates/media/tests/unit/upstream.rs:9` | keep if part of the tested public/test-helper surface, otherwise remove |
-| `fetch_with_neg_cache` | function | crates/media/src/ytdlp/neg_cache.rs:39 | b | re-exported by `ytdlp/mod.rs`; only tests call it (`tests/ytdlp_backend.rs:27`) | remove with the negative-cache feature, or wire it into the live extractor |
 | `keyed_limit` | function | crates/ratelimit/src/http.rs:64 | b | no production reference; tests at `crates/ratelimit/tests/unit/http.rs:87` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `sub_count` | function | crates/realtime/src/hub/room_cache.rs:48 | b | no production reference; tests at `crates/realtime/tests/unit/hub/ticker.rs:142` | keep if part of the tested public/test-helper surface, otherwise remove |
 | `member_count` | function | crates/realtime/src/hub/rooms.rs:92 | b | no production reference; tests at `crates/realtime/tests/unit/hub/rooms.rs:12` | keep if part of the tested public/test-helper surface, otherwise remove |
@@ -69,26 +68,8 @@ Re-verified on `master b43a6079` after the typing refactor (typed REST bodies, t
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `MediaCacheRepo::read_failure` | method | crates/store/src/repos/media.rs:149 | c | only test-only `fetch_with_neg_cache` (`crates/media/src/ytdlp/neg_cache.rs:51`) and tests call it | remove with the negative-cache feature |
-| `MediaCacheRepo::write_failure` | method | crates/store/src/repos/media.rs:153 | c | only test-only `fetch_with_neg_cache` (`crates/media/src/ytdlp/neg_cache.rs:62`) and tests call it | remove with the negative-cache feature |
-| `ytdlp_neg` | key builder | crates/store/src/valkey/keys.rs:164 | c | only `MediaCacheRepo::read_failure`/`write_failure` use it; those are reached only from test-only `fetch_with_neg_cache` | remove with the negative-cache feature, or wire it into the live extractor |
 | `PlaybackOp::from_message_type` | method | crates/schema/src/shared/playback/command.rs:56 | c | only `decode_command` (test-only) and tests call it | remove with `decode_command`, or wire it |
 | `run_concurrent_renames` | function | crates/store/src/contract.rs:77 | c | only test-only `run_storage_contract` (`contract.rs:93`) and `crates/store/tests/unit/sql/tests.rs:154` call it | keep with the test contract, or remove |
-
-## Valkey keys without a production writer or reader
-
-Key builders live in `crates/store/src/valkey/keys.rs`; the table was rebuilt from call sites, not copied from the docs.
-
-| Key | Builder | File:line | Missing side | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `user:index` | `user_index` | `crates/store/src/valkey/keys.rs:66` | writer and reader | rg: only `crates/store/tests/unit/valkey/keys.rs:11` references the builder | remove builder |
-| `user:{uid}:oidc` | `user_oidc_index` | `crates/store/src/valkey/keys.rs:91` | writer and reader | rg: only the keys unit test (`:18`) references it | remove builder |
-| `audit:admin` | `audit_admin` | `crates/store/src/valkey/keys.rs:97` | writer and reader | rg: only the keys unit test (`:21`); AuditRepo writes/reads SQL `audits` | remove builder |
-| `rate:{key}` | `rate_limit` | `crates/store/src/valkey/keys.rs:231` | writer and reader | only the keys unit test (`:67`) references the builder | remove builder |
-| `app:alive` | `app_alive` | `crates/store/src/valkey/keys.rs:237` | writer and reader | no `keys::app_alive` call site anywhere; only the keys unit test (`:68`) | remove builder |
-| `room:{id}:presence` | `room_presence` | `crates/store/src/valkey/keys.rs:39` | writer and reader | only the delete garbage list names it (`crates/realtime/src/room/lifecycle/delete/mod.rs:189`); presence is in the room JSON | remove builder and the delete-list entry |
-| `media:ytdlp:neg:{hash}` | `ytdlp_neg` | `crates/store/src/valkey/keys.rs:164` | production writer and reader | only `MediaCacheRepo::read_failure`/`write_failure`, reached only through test-only `fetch_with_neg_cache` | remove with the negative-cache feature or wire it into the live extractor |
-| `user:{uid}`, `user:{uid}:identities` | `user`, `user_identities` | `crates/store/src/valkey/keys.rs:57` | Valkey writer and reader | no production caller: accounts are SQL rows and the claim uses `username_lower`; only the keys unit test and one session test (`crates/api/tests/unit/session.rs:19`) reference the builders | remove the builders, or keep them only if the legacy Valkey layout is still supported |
 
 ## Web — exported symbols never imported
 
@@ -229,7 +210,6 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 | --- | --- | --- |
 | Ownership succession | `record_ownership_transfer` (the reason-carrying log helper), the `ownership.transferred` action-log label in web | `transfer_ownership_on_prune` is wired (SYNC-299): the owner's departure queues the room in `room:pending-prunes`, and the prune pass moves ownership. The prune entry has no `reason` field, so `record_ownership_transfer` has no production caller (tests only). Ownership transfer still has no UI. |
 | P2P local media | `local-media:webrtc:signal` forwarding, its rate bucket and schema (`SignalType::Ice`/`Hangup`) | No `RTCPeerConnection` in web; local shares always go through the WS relay. |
-| yt-dlp negative cache | `fetch_with_neg_cache`, `MediaCacheRepo::read_failure`/`write_failure`, `media:ytdlp:neg:*` | The single-flight extract lock is wired (`LockedExtractor` in `resolve/live.rs`); the 60 s failure cache is not, so a failing URL is re-extracted on every retry. |
 | AirPlay button | `airplaySupported` probe, `airplay-enter`/`airplay-exit` icons (`SkinTopControls.vue`, `SkinIcon.ts`) | No button is rendered. |
 | Narrow settings menu | `SkinControlBar.vue:128` passes `tiny`; `SkinSettingsMenu` declares `compact`/`tiny` | `tiny` only hides the whole settings trigger and popover (`v-if="!tiny"`, below 240 px); there is no tiny layout. `compact` has a layout (`settingsMenuLayout.ts`). |
 

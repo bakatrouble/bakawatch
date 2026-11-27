@@ -44,7 +44,7 @@ impl Extractor for CountingExtract {
 async fn same_url_extracts_do_not_overlap() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let inner = CountingExtract::new();
-    let locked = LockedExtractor::new(&inner, &store, 30_000, None);
+    let locked = LockedExtractor::new(&inner, &store, 30_000);
 
     let (first, second) = tokio::join!(
         locked.extract("https://example.test/same", &[]),
@@ -63,7 +63,7 @@ async fn same_url_extracts_do_not_overlap() {
 async fn different_urls_extract_concurrently() {
     let store = bakawatch_store::test_helpers::live_store().await;
     let inner = CountingExtract::new();
-    let locked = LockedExtractor::new(&inner, &store, 30_000, None);
+    let locked = LockedExtractor::new(&inner, &store, 30_000);
 
     let (first, second) = tokio::join!(
         locked.extract("https://example.test/one", &[]),

@@ -14,14 +14,6 @@ use tower_sessions::{
 #[test]
 fn user_sessions_key_shape() {
     assert_eq!(user_sessions_key("u1"), "user:u1:sessions");
-    assert_ne!(
-        user_sessions_key("u1"),
-        bakawatch_store::valkey::keys::user("u1")
-    );
-    assert_ne!(
-        user_sessions_key("u1"),
-        bakawatch_store::valkey::keys::user_identities("u1")
-    );
 }
 
 #[test]

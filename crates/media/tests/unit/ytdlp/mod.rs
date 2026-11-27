@@ -4,6 +4,5 @@ mod lease;
 mod lock;
 mod locked;
 mod metrics;
-mod neg_cache;
 mod reclaim;
 mod runner;

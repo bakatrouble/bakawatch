@@ -10,11 +10,9 @@
 //! ladder filter.
 //!
 //! Follow-ups live in the sibling modules: single-flight locks
-//! `media:ytdlp:lock:{sha256(url)}` ([`super::lock`]),
+//! `media:ytdlp:lock:{sha256(url)}` ([`super::lock`]), and
 //! `media:ytdlp:resolve-lease:{room}:{item}` + reclaim set
-//! `media:ytdlp:pending-resolves` ([`super::lease`], [`super::reclaim`]),
-//! and the 60 s negative failure cache (the crate does not provide it,
-//! [`super::neg_cache`]).
+//! `media:ytdlp:pending-resolves` ([`super::lease`], [`super::reclaim`]).
 
 use std::path::PathBuf;
 use std::sync::Arc;

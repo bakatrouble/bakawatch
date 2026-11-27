@@ -25,7 +25,7 @@ use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakawatch_media::resolve::{ResolveInput, resolve_media_source};
 use bakawatch_media::sponsorblock::enrich_resolved;
-use bakawatch_media::ytdlp::locked::{LockedExtractor, VideoCacheReader};
+use bakawatch_media::ytdlp::locked::LockedExtractor;
 use bakawatch_media::ytdlp::{YtDlp, YtDlpConfig};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaylistCommand;
@@ -182,11 +182,7 @@ async fn resolve_with(
     );
     match Box::pin(YtDlp::build(ytdlp)).await {
         Ok(extractor) => {
-            let cache = match ytdlp.valkey_url.as_deref() {
-                Some(valkey_url) => VideoCacheReader::connect(valkey_url).await,
-                None => None,
-            };
-            let locked = LockedExtractor::new(&extractor, store, ytdlp.timeout_ms, cache.as_ref());
+            let locked = LockedExtractor::new(&extractor, store, ytdlp.timeout_ms);
             let mut resolved = resolve_media_source(ResolveInput {
                 url,
                 name,

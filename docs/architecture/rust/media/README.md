@@ -85,8 +85,7 @@ crates/media/src/
     ├── gate.rs                semaphore + timeout
     ├── heartbeat.rs           lock/lease TTL renewal
     ├── lock.rs                single-flight extract lock
-    ├── locked.rs              lock-wired Extractor + crate-cache reader
-    ├── neg_cache.rs           60 s negative cache
+    ├── locked.rs              lock-wired Extractor
     ├── lease.rs               resolve lease
     ├── reclaim.rs             abandoned-lease reclaim pass
     └── metrics.rs             event-hook counters
@@ -206,7 +205,7 @@ graph TD
 | [04-resolve-jellyfin.md](04-resolve-jellyfin.md) | Jellyfin link shapes, item fetch, master URL, tracks, collections, language mapping |
 | [05-proxy-core.md](05-proxy-core.md) | Egress HTTP clients (`upstream.rs`), proxy handler, route, hooks, headers, upstream transport |
 | [06-proxy-hls-and-mint.md](06-proxy-hls-and-mint.md) | Token mint, paired-master rewriting, HLS rewrite, rewrite cache; HLS rewrite flowchart |
-| [07-ytdlp.md](07-ytdlp.md) | yt-dlp wrapper, config, gate, lock, negative cache, lease, reclaim, metrics |
+| [07-ytdlp.md](07-ytdlp.md) | yt-dlp wrapper, config, gate, lock, lease, reclaim, metrics |
 | [08-local-relay.md](08-local-relay.md) | Local-file range route, viewer capability, provider channel, block cache |
 | [09-thumbnails-duration-ffprobe.md](09-thumbnails-duration-ffprobe.md) | Thumbnail cache and generation, ffprobe reads, duration policy, SponsorBlock |
 

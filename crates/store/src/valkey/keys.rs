@@ -34,12 +34,6 @@ pub fn room_identity(room_id: &str) -> String {
     format!("room:{room_id}:identity")
 }
 
-/// `room:{id}:presence` — HASH userId → patch + clocks, ephemeral.
-#[must_use]
-pub fn room_presence(room_id: &str) -> String {
-    format!("room:{room_id}:presence")
-}
-
 /// `room:index` — SET of room ids for slug collision checks and listing.
 #[must_use]
 pub fn room_index() -> &'static str {
@@ -52,21 +46,6 @@ pub fn room_pending_prunes() -> &'static str {
     "room:pending-prunes"
 }
 
-/// `user:{uid}` — account HASH, no TTL.
-#[must_use]
-pub fn user(uid: &str) -> String {
-    format!("user:{uid}")
-}
-
-/// `user:index` — SET of every account uid, maintained by the legacy
-/// pre-SQL account-claim Lua scripts. The admin user listing reads the SQL
-/// `accounts` table instead. Accounts created before this set existed have
-/// no member (backfill gap).
-#[must_use]
-pub fn user_index() -> &'static str {
-    "user:index"
-}
-
 /// `user:{uid}:rooms` — SET of room ids owned by `uid` with
 /// `ownerKind == user`, maintained by the room-claim Lua script
 /// (`slugs.rs`) and cleared on delete (`delete_store.rs`). Anonymous-owned
@@ -75,27 +54,6 @@ pub fn user_index() -> &'static str {
 #[must_use]
 pub fn user_rooms(uid: &str) -> String {
     format!("user:{uid}:rooms")
-}
-
-/// `user:{uid}:identities` — SET of linked login methods, no TTL.
-#[must_use]
-pub fn user_identities(uid: &str) -> String {
-    format!("user:{uid}:identities")
-}
-
-/// `user:{uid}:oidc` — reverse index: SET of `user:identity:{provider}:{sub}`
-/// keys linked to this uid, maintained atomically by the link/unlink Lua
-/// scripts (and the account-delete cleanup) so unlink needs no keyspace
-/// SCAN. No TTL.
-#[must_use]
-pub fn user_oidc_index(uid: &str) -> String {
-    format!("user:{uid}:oidc")
-}
-
-/// `audit:admin` — LIST of admin action JSON entries, no TTL.
-#[must_use]
-pub fn audit_admin() -> &'static str {
-    "audit:admin"
 }
 
 /// `viewer:{roomId}:{userId}` — viewer capability, TTL 3600 s.
@@ -158,13 +116,6 @@ pub fn ytdlp_lock(hash: &str) -> String {
     format!("media:ytdlp:lock:{hash}")
 }
 
-/// `media:ytdlp:neg:{hash}` — negative failure cache, 60 s TTL (N02).
-/// Failures land here; successes never do (the crate caches those).
-#[must_use]
-pub fn ytdlp_neg(hash: &str) -> String {
-    format!("media:ytdlp:neg:{hash}")
-}
-
 /// `media:ytdlp:resolve-lease:{room}:{item}` — in-flight resolve lease.
 #[must_use]
 pub fn ytdlp_resolve_lease(room_id: &str, item_id: &str) -> String {
@@ -224,16 +175,4 @@ pub fn user_sessions(uid: &str) -> String {
 #[must_use]
 pub fn session_record(id: &str) -> String {
     format!("session:{id}")
-}
-
-/// `rate:{key}` — HTTP rate-limit token bucket, 5-min stale TTL.
-#[must_use]
-pub fn rate_limit(key: &str) -> String {
-    format!("rate:{key}")
-}
-
-/// `app:alive` — 15 s liveness heartbeat.
-#[must_use]
-pub fn app_alive() -> &'static str {
-    "app:alive"
 }

@@ -44,7 +44,7 @@ pub struct Store {
     pub leases: LeasesRepo,
     /// Media proxy tokens (ephemeral, Valkey).
     pub tokens: TokensRepo,
-    /// Local media meta, blocks, viewer capabilities, negative cache.
+    /// Local media meta, blocks and viewer capabilities.
     pub media: MediaCacheRepo,
     /// Session records and the per-user session index (ephemeral, Valkey).
     pub sessions: SessionsRepo,

@@ -108,13 +108,6 @@ entry missing if the second command fails, and the sweep walks the index only.
 | `viewer_delete_room(room_id)` | `VIEWER_SWEEP_SCRIPT` | `()`; the swept count is discarded |
 | `viewer_bind(room_id, user_id, token_hash, client_ip, ttl_secs)` | `VIEWER_BIND_SCRIPT` | `true` only when the script returned code `1` |
 
-### yt-dlp negative cache
-
-| Method | Command | Key |
-| --- | --- | --- |
-| `read_failure(hash) -> Option<String>` | `GET` | `media:ytdlp:neg:{hash}` |
-| `write_failure(hash, reason)` | `SET EX 60` | same; `YTDLP_NEG_TTL_SECS` |
-
 ### Media types (`src/media.rs`)
 
 `LocalMediaMeta` (`camelCase`):

@@ -1,12 +1,12 @@
-//! Media repo: local media meta and owner sets, media blocks, viewer
-//! capabilities, and the yt-dlp negative cache. Ephemeral keys in Valkey;
-//! each method is one command or one atomic script.
+//! Media repo: local media meta and owner sets, media blocks, and viewer
+//! capabilities. Ephemeral keys in Valkey; each method is one command or one
+//! atomic script.
 
 use base64::Engine as _;
 
 use crate::media::{BlockError, LocalMediaMeta, MetaError, ViewerCapability, ViewerError};
 
-use crate::valkey::{self, StoreError, keys};
+use crate::valkey::{self, keys};
 
 /// Media repo over the Valkey cache.
 #[derive(Clone, Debug)]
@@ -142,17 +142,5 @@ impl MediaCacheRepo {
             .viewer_bind_capability(room_id, user_id, token_hash, client_ip, ttl_secs)
             .await?;
         Ok(code == 1)
-    }
-}
-
-impl MediaCacheRepo {
-    pub async fn read_failure(&self, hash: &str) -> Result<Option<String>, StoreError> {
-        self.cache.get(&keys::ytdlp_neg(hash)).await
-    }
-
-    pub async fn write_failure(&self, hash: &str, reason: &str) -> Result<(), StoreError> {
-        self.cache
-            .set_with_ttl(&keys::ytdlp_neg(hash), reason, valkey::YTDLP_NEG_TTL_SECS)
-            .await
     }
 }

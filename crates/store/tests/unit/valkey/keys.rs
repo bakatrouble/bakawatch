@@ -4,21 +4,15 @@ use bakawatch_store::valkey::keys::*;
 fn room_and_user_keys_match_plan_section_4() {
     assert_eq!(room_state("abc"), "room:abc:state");
     assert_eq!(room_identity("abc"), "room:abc:identity");
-    assert_eq!(room_presence("abc"), "room:abc:presence");
     assert_eq!(room_index(), "room:index");
     assert_eq!(room_pending_prunes(), "room:pending-prunes");
-    assert_eq!(user("u1"), "user:u1");
-    assert_eq!(user_index(), "user:index");
     assert_eq!(user_rooms("u1"), "user:u1:rooms");
 }
 
 #[test]
 fn user_identity_and_session_keys_match_plan_section_4() {
-    assert_eq!(user_identities("u1"), "user:u1:identities");
-    assert_eq!(user_oidc_index("u1"), "user:u1:oidc");
     assert_eq!(user_sessions("u1"), "user:u1:sessions");
     assert_eq!(session_record("abc"), "session:abc");
-    assert_eq!(audit_admin(), "audit:admin");
 }
 
 #[test]
@@ -43,7 +37,6 @@ fn media_proxy_and_auth_keys_match_plan_section_4() {
 #[test]
 fn ytdlp_and_local_media_keys_match_plan_section_4() {
     assert_eq!(ytdlp_lock("h1"), "media:ytdlp:lock:h1");
-    assert_eq!(ytdlp_neg("h1"), "media:ytdlp:neg:h1");
     assert_eq!(
         ytdlp_resolve_lease("r1", "i1"),
         "media:ytdlp:resolve-lease:r1:i1"
@@ -64,8 +57,6 @@ fn local_media_index_and_rate_keys_match_plan_section_4() {
         "media:local:room:r1:owner:u1"
     );
     assert_eq!(local_media_room_ids("r1"), "media:local:room:r1:ids");
-    assert_eq!(rate_limit("proxy:1.2.3.4"), "rate:proxy:1.2.3.4");
-    assert_eq!(app_alive(), "app:alive");
 }
 
 #[test]
@@ -74,20 +65,13 @@ fn builders_do_not_collide_across_families() {
     let varied = [
         room_state("x"),
         room_identity("x"),
-        room_presence("x"),
         room_index().to_owned(),
         room_pending_prunes().to_owned(),
-        user("x"),
-        user_index().to_owned(),
         user_rooms("x"),
-        user_identities("x"),
-        audit_admin().to_owned(),
         viewer_capability("x", "y"),
         playlist_preview("x"),
         media_proxy("x"),
         local_media("x"),
-        rate_limit("x"),
-        app_alive().to_owned(),
     ];
     let mut sorted: Vec<String> = varied.to_vec();
     sorted.sort();

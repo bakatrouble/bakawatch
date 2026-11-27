@@ -1,8 +1,8 @@
 # yt-dlp wrapper
 
 Files: `crates/media/src/ytdlp/mod.rs`, `runner.rs`, `format_info.rs`,
-`error.rs`, `gate.rs`, `heartbeat.rs`, `lock.rs`, `locked.rs`, `neg_cache.rs`,
-`lease.rs`, `reclaim.rs`, `metrics.rs`.
+`error.rs`, `gate.rs`, `heartbeat.rs`, `lock.rs`, `locked.rs`, `lease.rs`,
+`reclaim.rs`, `metrics.rs`.
 
 | File | Owns | Depends on |
 | --- | --- | --- |
@@ -13,8 +13,7 @@ Files: `crates/media/src/ytdlp/mod.rs`, `runner.rs`, `format_info.rs`,
 | `gate.rs` | `with_slot` | `tokio::sync::Semaphore`, `tokio::time` |
 | `heartbeat.rs` | `HeartbeatGuard` | `bakawatch_store::Store`, `tokio` |
 | `lock.rs` | extract-level single flight | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `heartbeat` |
-| `locked.rs` | live `Extractor` wrapper and crate-cache reader | `lock`, `runner::VideoInfo`, `bakawatch_store` (`Store`, `tokens::url_sha256_hex`, `valkey::StoreError`), `yt_dlp::cache` (`VideoBackend`, `RedisVideoCache`), `resolve::{Extractor, ExtractFailure}` |
-| `neg_cache.rs` | 60 s negative cache | `bakawatch_store` (`Store`, `valkey::StoreError`) |
+| `locked.rs` | live `Extractor` wrapper | `lock`, `runner::VideoInfo`, `bakawatch_store` (`Store`, `tokens::url_sha256_hex`, `valkey::StoreError`), `resolve::{Extractor, ExtractFailure}` |
 | `lease.rs` | `ResolveLease` | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `heartbeat` |
 | `reclaim.rs` | abandoned-lease reclaim pass and spawners | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `tokio` |
 | `metrics.rs` | hook counters and snapshot | `yt_dlp::events` (`DownloadEvent`, `EventFilter`, `EventHook`, `HookResult`), `serde`, atomics |
@@ -29,7 +28,7 @@ Module declarations and re-exports:
 
 ```rust
 pub mod error; pub mod format_info; pub mod gate; pub mod heartbeat;
-pub mod lease; pub mod lock; pub mod locked; pub mod metrics; pub mod neg_cache;
+pub mod lease; pub mod lock; pub mod locked; pub mod metrics;
 pub mod reclaim; pub mod runner;
 
 pub use error::YtDlpError;
@@ -39,7 +38,6 @@ pub use lease::{ResolveLease, encode_pending_member, parse_pending_member};
 pub use lock::{LockError, extract_failover_wait_ms, heartbeat_interval,
     lock_heartbeat_ttl_secs, with_extract_lock};
 pub use metrics::{HookCounters, MetricsHook};
-pub use neg_cache::{GuardedExtractError, fetch_with_neg_cache};
 pub use reclaim::{ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves,
     spawn_reclaim_task, spawn_reclaim_task_with_shutdown};
 pub use runner::{FormatInfo, VideoInfo, YtDlp, YtDlpConfig};
@@ -157,8 +155,8 @@ Re-exported from `bakawatch_store::leases`: `LOCK_WAIT_POLL`, `LockError`,
 `read_ready: FnMut() -> Future<Output = Result<Option<T>, StoreError>>` is the
 shared cache read; `work: FnOnce() -> Future<Output = Result<T, WE>>` is the
 extract. The live pipeline supplies both through
-[`locked::LockedExtractor`]: `read_ready` reads the crate cache and `work` is
-the wrapped `YtDlp::extract`.
+[`locked::LockedExtractor`]: `read_ready` is a miss and `work` is the wrapped
+`YtDlp::extract`, whose crate cache makes a waiter's run cheap.
 
 ```mermaid
 sequenceDiagram
@@ -185,35 +183,16 @@ sequenceDiagram
 ## `ytdlp/locked.rs`
 
 Live wiring of the lock into the T19 pipeline. `resolve::live::resolve_with`
-opens the cache reader and passes `&LockedExtractor` where the pipeline takes
-its `Extractor`.
+passes `&LockedExtractor` where the pipeline takes its `Extractor`.
 
 | Item | Signature | Purpose |
 | --- | --- | --- |
-| `VideoCacheReader` | `struct { cache: RedisVideoCache }` | Read side of the crate's `yt-dlp:video:{hash}` cache; the crate writes it from `fetch_video_infos`. |
-| `VideoCacheReader::connect` | `async (valkey_url: &str) -> Option<Self>` | Opens the Redis client; `None` when the connection fails, so the lock still works without cache hits. |
-| `VideoCacheReader::read` (private) | `async (&self, url) -> Option<VideoInfo>` | `RedisVideoCache::get(url)` → `VideoInfo::from(Video)`; cache errors are logged and treated as a miss. |
-| `LockedExtractor` | `struct { inner: &E, store: &Store, timeout_ms: u64, cache: Option<&VideoCacheReader> }` | Implements `resolve::Extractor`: hashes the shaped URL with `url_sha256_hex`, calls `with_extract_lock`, and maps `LockError` to `ExtractFailure`. |
-| `impl Extractor for LockedExtractor` | `async extract(url, format_args) -> Result<VideoInfo, ExtractFailure>` | `read_ready` reads the crate cache when one is configured; `work` is the wrapped extract. Timeout → `"timed out waiting for another extract of this URL"`; backend failure → `"extract lock unavailable: ..."`. |
+| `LockedExtractor` | `struct { inner: &E, store: &Store, timeout_ms: u64 }` | Implements `resolve::Extractor`: hashes the shaped URL with `url_sha256_hex`, calls `with_extract_lock`, and maps `LockError` to `ExtractFailure`. |
+| `impl Extractor for LockedExtractor` | `async extract(url, format_args) -> Result<VideoInfo, ExtractFailure>` | `read_ready` is always a miss; `work` is the wrapped extract, which the crate's own Redis cache turns into a cache hit once the holder has stored the metadata. Timeout → `"timed out waiting for another extract of this URL"`; backend failure → `"extract lock unavailable: ..."`. |
 
-Same-URL extracts serialise cluster-wide and a waiter returns the holder's
-cached metadata; different URLs still extract in parallel. The uncached stale
-refresh (no `valkey_url`) has no cache reader, so waiters never hit a stale
-entry.
-
-## `ytdlp/neg_cache.rs`
-
-60 s negative failure cache at `media:ytdlp:neg:{hash}`. Successes are never
-stored here (the crate's `cache-redis` owns those keys).
-
-| Item | Shape | Purpose |
-| --- | --- | --- |
-| `GuardedExtractError<EE>` | `enum { CachedFailure(String), Extract(EE), Backend(StoreError) }` | Live negative entry / fresh failure / cache backend failure |
-| `impl Display` | `fmt` | `yt-dlp cached failure: …`, `yt-dlp extract failed: …`, `yt-dlp negative cache failed: …` |
-
-| Function | Signature | Purpose | Side effects | Errors |
-| --- | --- | --- | --- | --- |
-| `fetch_with_neg_cache` | `async <F, Fut, T, E>(store, url_hash, extract: F) -> Result<T, GuardedExtractError<E>>` | Reads `media.read_failure`; a live entry short-circuits with `CachedFailure` (no extract). Else runs `extract()`; a failure writes the `Debug` text with a 60 s TTL best-effort (`let _ =` so a cache write failure never masks the extract error) | Valkey read; on failure a write | `CachedFailure`, `Extract`, `Backend` |
+Same-URL extracts serialise cluster-wide; different URLs still extract in
+parallel. A waiter's `work` call is cheap after the holder because
+`fetch_video_infos` checks the crate cache before running yt-dlp.
 
 ## `ytdlp/lease.rs`
 

@@ -92,7 +92,7 @@ Handler chain:
 3. `request.rs` then publishes `room:deleted` to the room (`FanoutEvent::room`) and calls
    `hub.registry().remove_room(room_id)`.
 4. `crates/realtime/src/room/lifecycle/delete/mod.rs:delete_room` → `remove_room_data`:
-   - delete `room:{id}:state`, `room:{id}:identity`, `room:{id}:presence`;
+   - delete `room:{id}:state`, `room:{id}:identity`;
    - for every id in `store.live.take_room_media` delete `media:local:{id}` and its block
      cache (`media:local:blocks:{id}`); for every id in `store.live.take_room_previews`
      delete `playlist:preview:{id}`;

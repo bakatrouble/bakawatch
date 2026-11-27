@@ -391,9 +391,9 @@ store failure to `RoomCheckError::Store` (fail closed).
 | `remove_from_index(room_id, owner)` / `remove_from_pending(room_id)` | Index and pending-prune members |
 
 `crates/realtime/src/room/lifecycle/delete/mod.rs::remove_room_data` uses
-these. It deletes `room:{id}:state`, `room:{id}:identity`,
-`room:{id}:presence`, every `room:{id}:resolved:{item}` of the loaded
-playlist, and the media and preview keys named by the sweep indexes.
+these. It deletes `room:{id}:state`, `room:{id}:identity`, every
+`room:{id}:resolved:{item}` of the loaded playlist, and the media and preview
+keys named by the sweep indexes.
 
 ## Pub/sub payload (`publish.rs`)
 

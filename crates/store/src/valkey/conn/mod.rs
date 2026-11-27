@@ -25,16 +25,10 @@ pub const PLAYLIST_PREVIEW_TTL_SECS: u64 = 900;
 pub use crate::tokens::MEDIA_PROXY_TTL_SECS;
 /// TTL for `media:local:block:*` entries (1 h).
 pub const LOCAL_BLOCK_TTL_SECS: u64 = 3600;
-/// Heartbeat TTL for `app:alive` (15 s).
-pub const APP_ALIVE_TTL_SECS: u64 = 15;
-/// Stale TTL for `rate:{key}` buckets (5 min).
-pub const RATE_BUCKET_STALE_TTL_SECS: u64 = 300;
 /// Heartbeat window for `media:ytdlp:lock:*` keys (10–30 s).
 pub const YTDLP_LOCK_MIN_TTL_SECS: u64 = 10;
 /// Heartbeat window for `media:ytdlp:lock:*` keys (10–30 s).
 pub const YTDLP_LOCK_MAX_TTL_SECS: u64 = 30;
-/// TTL for `media:ytdlp:neg:{hash}` failure entries (60 s, N02).
-pub const YTDLP_NEG_TTL_SECS: u64 = 60;
 /// Default bound for one Valkey round trip (`VALKEY_OP_TIMEOUT_MS`).
 pub const DEFAULT_OP_TIMEOUT_MS: u64 = 2000;
 

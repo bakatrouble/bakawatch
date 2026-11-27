@@ -162,7 +162,7 @@ not `local`, else `oidc`. Then `fetchMe()`.
 requires a session (`401`), provider must be known (`404 unknown_provider`),
 identity must be linked (`404 identity_not_linked`), and unlinking the **last**
 login method is refused (`400 last_login_method`, "add a password before
-unlinking"). Success removes the identity row and its `user:{uid}:oidc` index
+unlinking"). Success removes the identity row.
 member; answer `200 {ok:true}`.
 
 **Resulting UI.** The dialog's `Login methods` line and the password form's

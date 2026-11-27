@@ -304,6 +304,6 @@ above:
 | Seam | File | Effect |
 |------|------|--------|
 | yt-dlp slot gate | `crates/media/src/ytdlp/gate.rs` `with_slot` | one `Semaphore` permit (`YTDLP_MAX_CONCURRENT`), whole future bounded by `YTDLP_TIMEOUT_MS` |
-| yt-dlp negative cache | `crates/media/src/ytdlp/neg_cache.rs` | 60 s `media:ytdlp:neg:{hash}`; also has no production caller |
+| yt-dlp lease helper | `crates/media/src/ytdlp/lease.rs` | `ResolveLease` has no production caller; `first_play` takes the lease with `try_acquire` |
 | extract lock | `crates/media/src/ytdlp/lock.rs` | cluster-wide single flight for one URL hash with a 150 ms poll; no production caller |
 | resolve lease with heartbeat | `crates/media/src/ytdlp/lease.rs` | TTL renewal guard; no production caller (the live path uses `try_acquire` directly) |

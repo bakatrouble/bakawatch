@@ -112,7 +112,7 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 | `user_row` | `fn user_row(UserView) -> AdminUserRow` (private) | Maps id, username, site role, disabled, login methods, created at. | None. |
 | `update_error_response` | `fn update_error_response(UpdateError) -> Response` (private) | 400 `invalid_site_role`, 404 `user_not_found`, 400 `self_action_forbidden`, 500. | None. |
 | `list_users` | `pub async fn list_users(State, session: Session, Query(query): Query<ListQuery>) -> Response` | `200` array of `AdminUserRow`, `limit` default 50 clamped to `ADMIN_LIST_MAX_LIMIT` (200), `offset` default 0, ordered by lowercase username. | Reads all accounts, then identities per row. Errors 401/403/500. |
-| `patch_user` | `pub async fn patch_user(State, session: Session, Path(uid): Path<String>, Json(body): Json<PatchUser>) -> Response` | `200` updated `AdminUserRow`. Calls `bakawatch_auth::admin::update_user`. | Writes role/disabled, appends one `audit:admin` entry per applied change, revokes all sessions when disabling. Errors: 400/401/403/404/500. |
+| `patch_user` | `pub async fn patch_user(State, session: Session, Path(uid): Path<String>, Json(body): Json<PatchUser>) -> Response` | `200` updated `AdminUserRow`. Calls `bakawatch_auth::admin::update_user`. | Writes role/disabled, appends one SQL `audits` row per applied change, revokes all sessions when disabling. Errors: 400/401/403/404/500. |
 | `router` | `pub fn router(state: AdminState) -> Router` | `/admin/users` GET, `/admin/users/{uid}` PATCH. | None. |
 
 ## `routes/admin_rooms.rs` — `GET /api/admin/rooms`

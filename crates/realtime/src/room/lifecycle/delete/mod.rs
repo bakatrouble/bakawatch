@@ -169,10 +169,9 @@ pub async fn delete_room(
 }
 
 /// Remove every key family of `room_id` plus its index entries without any
-/// ownership check: the state JSON, the
-/// identity and presence hashes, the local-media meta/block/owner sets,
-/// playlist previews and local-media viewer capabilities (swept via their
-/// per-room index sets, never SCAN), the
+/// ownership check: the state JSON, the identity hash, the local-media
+/// meta/block/owner sets, playlist previews and local-media viewer
+/// capabilities (swept via their per-room index sets, never SCAN), the
 /// `room:index` member, the owner's `user:{uid}:rooms` member for user-owned
 /// rooms, and the `room:pending-prunes` member. The caller loads the state
 /// first (the owner kind decides the owner-set removal) and audits when its
@@ -183,11 +182,7 @@ pub async fn remove_room_data(
     state: &RoomState,
 ) -> Result<(), DeleteError> {
     let store_err = |err: &dyn Debug| DeleteError::Store(format!("{err:?}"));
-    let mut garbage = vec![
-        keys::room_state(room_id),
-        keys::room_identity(room_id),
-        keys::room_presence(room_id),
-    ];
+    let mut garbage = vec![keys::room_state(room_id), keys::room_identity(room_id)];
     garbage.extend(
         state
             .playlist

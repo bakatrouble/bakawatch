@@ -195,8 +195,7 @@ pub struct AuditRepo { pub(crate) sql: SqlStore }
 `AuditEntry` (`repos/audit.rs`) holds the actor, the `AuditAction` (from
 `bakawatch-schema`), the target, and `occurred_at`, the instant it happened. The writers in
 the auth and realtime crates build it; the store stores it in the typed
-columns of `audits` (see [06-sql-schema.md](06-sql-schema.md)). The Valkey list
-key `audit:admin` is unused.
+columns of `audits` (see [06-sql-schema.md](06-sql-schema.md)).
 
 ## `AdminRepo` (`repos/admin.rs`)
 

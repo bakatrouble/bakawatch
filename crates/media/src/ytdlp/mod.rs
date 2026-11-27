@@ -21,9 +21,8 @@
 //! * no ladder selection (T19) and no caption shaping (N03);
 //!   [`runner::VideoInfo`] only carries the fields those need;
 //! * no room or lease policy: the single-flight extract lock ([`lock`]) is
-//!   wired into the live pipeline by [`locked`]; the 60 s negative failure
-//!   cache ([`neg_cache`]), resolve leases ([`lease`]), and the reclaim
-//!   pass ([`reclaim`]) are separate modules.
+//!   wired into the live pipeline by [`locked`]; resolve leases ([`lease`])
+//!   and the reclaim pass ([`reclaim`]) are separate modules.
 
 pub mod error;
 pub mod format_info;
@@ -33,7 +32,6 @@ pub mod lease;
 pub mod lock;
 pub mod locked;
 pub mod metrics;
-pub mod neg_cache;
 pub mod reclaim;
 pub mod runner;
 
@@ -46,7 +44,6 @@ pub use lock::{
     with_extract_lock,
 };
 pub use metrics::{HookCounters, MetricsHook};
-pub use neg_cache::{GuardedExtractError, fetch_with_neg_cache};
 pub use reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
     spawn_reclaim_task_with_shutdown,

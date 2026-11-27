@@ -10,10 +10,9 @@ Re-exports:
 
 ```rust
 pub use conn::{
-    APP_ALIVE_TTL_SECS, DEFAULT_OP_TIMEOUT_MS, INCR_WITH_TTL_SCRIPT, LOCAL_BLOCK_TTL_SECS,
-    MEDIA_PROXY_TTL_SECS, PLAYLIST_PREVIEW_TTL_SECS, RATE_BUCKET_STALE_TTL_SECS, Store,
-    StoreError, VIEWER_CAPABILITY_TTL_SECS, YTDLP_LOCK_MAX_TTL_SECS, YTDLP_LOCK_MIN_TTL_SECS,
-    YTDLP_NEG_TTL_SECS,
+    DEFAULT_OP_TIMEOUT_MS, INCR_WITH_TTL_SCRIPT, LOCAL_BLOCK_TTL_SECS, MEDIA_PROXY_TTL_SECS,
+    PLAYLIST_PREVIEW_TTL_SECS, Store, StoreError, VIEWER_CAPABILITY_TTL_SECS,
+    YTDLP_LOCK_MAX_TTL_SECS, YTDLP_LOCK_MIN_TTL_SECS,
 };
 pub const USER_SESSIONS_TTL_SECS: u64 = 31 * 24 * 3600;
 pub use timeout::with_timeout;
@@ -27,11 +26,8 @@ TTL constants defined here:
 | `PLAYLIST_PREVIEW_TTL_SECS` | `900` | `playlist:preview:{id}` |
 | `MEDIA_PROXY_TTL_SECS` | `7 * 24 * 3600` (re-export of `crate::tokens::MEDIA_PROXY_TTL_SECS`) | `media:proxy:*` |
 | `LOCAL_BLOCK_TTL_SECS` | `3600` | `media:local:block:{id}:{start}` |
-| `APP_ALIVE_TTL_SECS` | `15` | `app:alive` |
-| `RATE_BUCKET_STALE_TTL_SECS` | `300` | `rate:{key}` |
 | `YTDLP_LOCK_MIN_TTL_SECS` | `10` | `media:ytdlp:lock:*` |
 | `YTDLP_LOCK_MAX_TTL_SECS` | `30` | `media:ytdlp:lock:*` |
-| `YTDLP_NEG_TTL_SECS` | `60` | `media:ytdlp:neg:{hash}` |
 | `DEFAULT_OP_TIMEOUT_MS` | `2000` | `VALKEY_OP_TIMEOUT_MS` default |
 | `USER_SESSIONS_TTL_SECS` | `2678400` (31 d) | `user:{uid}:sessions` |
 
@@ -126,7 +122,7 @@ Every method applies `pk` and `run`, so each shares the per-operation timeout.
 | --- | --- | --- | --- |
 | `hset` | `async fn hset(&self, key, field, value) -> Result<(), StoreError>` | `HSET` | No TTL; used for `room:{id}:identity` |
 | `hget` | `async fn hget(&self, key, field) -> Result<Option<String>, StoreError>` | `HGET` | |
-| `smembers` | `async fn smembers(&self, key) -> Result<Vec<String>, StoreError>` | `SMEMBERS` | Empty when absent; used for `user:{uid}:identities` and pending-resolve members |
+| `smembers` | `async fn smembers(&self, key) -> Result<Vec<String>, StoreError>` | `SMEMBERS` | Empty when absent; used for pending-resolve members |
 
 ## Per-operation timeout (`timeout.rs`)
 

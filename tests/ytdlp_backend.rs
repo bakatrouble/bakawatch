@@ -1,10 +1,10 @@
-//! yt-dlp backend tests against the live `Store` (lease and lock repo,
-//! negative-cache repo), on a per-test Valkey keyspace.
+//! yt-dlp backend tests against the live `Store` (lease, lock and reclaim
+//! repos), on a per-test Valkey keyspace.
 //!
 //! These tests need a script-capable backend (lock acquire/renew/release,
-//! lease track/write, reclaim scans, negative-cache read/write), so they
-//! exercise the `bakawatch-media` traits through the live store's repos.
-//! Pure formula/table tests stay in the media crate next to the code.
+//! lease track/write, reclaim scans), so they exercise the
+//! `bakawatch-media` traits through the live store's repos. Pure
+//! formula/table tests stay in the media crate next to the code.
 
 #![allow(
     clippy::unwrap_used,
@@ -24,7 +24,6 @@ use std::time::Duration;
 use bakawatch_media::ytdlp::heartbeat::HeartbeatGuard;
 use bakawatch_media::ytdlp::lease::ResolveLease;
 use bakawatch_media::ytdlp::lock::{LockError, with_extract_lock_impl};
-use bakawatch_media::ytdlp::neg_cache::{GuardedExtractError, fetch_with_neg_cache};
 use bakawatch_media::ytdlp::reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
     spawn_reclaim_task_with_shutdown,
@@ -205,84 +204,6 @@ async fn waiter_times_out_when_lock_never_clears() {
     .expect_err("budget must expire");
     assert!(matches!(err, LockError::Timeout));
     assert_eq!(work_ran.load(Ordering::SeqCst), 0, "work must not run");
-}
-
-#[tokio::test]
-async fn hit_avoids_the_extract() {
-    let store = bakawatch_store::test_helpers::live_store().await;
-    let media = store.media.clone();
-    media
-        .write_failure("abc", "network down")
-        .await
-        .expect("seed");
-    let calls = Arc::new(AtomicU64::new(0));
-    let err = fetch_with_neg_cache(&store, "abc", || {
-        calls.fetch_add(1, Ordering::SeqCst);
-        async { Ok::<_, bakawatch_store::valkey::StoreError>("unreachable".to_owned()) }
-    })
-    .await
-    .expect_err("cached failure");
-    assert!(matches!(err, GuardedExtractError::CachedFailure(reason) if reason == "network down"));
-    assert_eq!(calls.load(Ordering::SeqCst), 0, "extract must not run");
-}
-
-#[tokio::test]
-async fn miss_runs_extract_and_caches_failure() {
-    let store = bakawatch_store::test_helpers::live_store().await;
-    let media = store.media.clone();
-    let calls = Arc::new(AtomicU64::new(0));
-    let err = fetch_with_neg_cache(&store, "abc", || {
-        calls.fetch_add(1, Ordering::SeqCst);
-        async { Err::<String, String>("boom".to_owned()) }
-    })
-    .await
-    .expect_err("fresh failure");
-    assert!(matches!(err, GuardedExtractError::Extract(e) if e == "boom"));
-    assert_eq!(
-        media.read_failure("abc").await.expect("read").as_deref(),
-        Some("\"boom\"")
-    );
-    // Second call hits the negative entry without running the extract.
-    let err = fetch_with_neg_cache(&store, "abc", || async {
-        calls.fetch_add(1, Ordering::SeqCst);
-        Ok::<_, bakawatch_store::valkey::StoreError>(String::new())
-    })
-    .await
-    .expect_err("cached failure");
-    assert!(matches!(err, GuardedExtractError::CachedFailure(_)));
-    assert_eq!(calls.load(Ordering::SeqCst), 1, "extract ran once");
-}
-
-#[tokio::test]
-async fn success_is_never_cached() {
-    let store = bakawatch_store::test_helpers::live_store().await;
-    let media = store.media.clone();
-    let got = fetch_with_neg_cache(&store, "abc", || async {
-        Ok::<_, bakawatch_store::valkey::StoreError>("video".to_owned())
-    })
-    .await
-    .expect("success passes through");
-    assert_eq!(got, "video");
-    assert_eq!(media.read_failure("abc").await.expect("read"), None);
-}
-
-#[tokio::test]
-async fn expired_entry_runs_the_extract() {
-    let store = bakawatch_store::test_helpers::live_store().await;
-    let media = store.media.clone();
-    // The entry is removed before the lookup, so the extract runs.
-    media.write_failure("abc", "stale").await.expect("seed");
-    store
-        .live
-        .delete_keys(&[keys::ytdlp_neg("abc")])
-        .await
-        .expect("expire");
-    let got = fetch_with_neg_cache(&store, "abc", || async {
-        Ok::<_, bakawatch_store::valkey::StoreError>("fresh".to_owned())
-    })
-    .await
-    .expect("expired entry is ignored");
-    assert_eq!(got, "fresh");
 }
 
 #[tokio::test]

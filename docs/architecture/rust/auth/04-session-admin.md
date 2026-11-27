@@ -76,7 +76,7 @@ record's `expiry_date`, giving a sliding ~30-day expiry.
 | `apply_site_role` | `async fn apply_site_role(store, actor, target, role) -> Result<(), UpdateError>` (private) | No-op when unchanged; else writes the role, appends `admin.set_role`, logs. | SQL write + audit entry. |
 | `apply_disabled` | `async fn apply_disabled(store, actor, target, disabled) -> Result<(), UpdateError>` (private) | No-op when unchanged; writes the flag, appends `admin.disable`/`admin.enable`, and on disable revokes every session. | SQL write, audit entry, session revocation, log line. |
 | `user_view` | `async fn user_view(store, account) -> Result<UserView, UpdateError>` (private) | Loads identities and builds the view. | SQL read. |
-| `append` | `async fn append(store, actor, action, target) -> Result<(), UpdateError>` (private) | Appends one `audit:admin` entry. | Audit write. |
+| `append` | `async fn append(store, actor, action, target) -> Result<(), UpdateError>` (private) | Appends one SQL `audits` row. | Audit write. |
 | `audit_entry` | `pub fn audit_entry(actor: &str, action: AuditAction, target: &str) -> AuditEntry` | The entry `{actor, action, target, occurred_at}` with `occurred_at = OffsetDateTime::now_utc()`. | None. |
 | `revoke_all_sessions` | `pub async fn revoke_all_sessions(store: &Store, uid: &str) -> Result<(), UpdateError>` | One store step (`revoke_sessions_fast`) deleting records and index entries; logs the revoked count. | Session deletion. |
 | `session_uid` | `pub async fn session_uid(session: &Session) -> Option<String>` | `session_user` re-export for callers that need the id only. | Session read. |
@@ -98,7 +98,7 @@ record's `expiry_date`, giving a sliding ~30-day expiry.
 | `TerminalTwicePrompt` | `pub struct` | Double no-echo prompt via `rpassword`. | Reads the terminal; mismatch → `Usage("passwords do not match")`; prompt failure → `Store`. |
 | `read_password_stdin` | `pub fn read_password_stdin() -> Result<String, AdminError>` | One line from stdin, trailing `\n`/`\r` stripped, no second prompt (automation). | Reads stdin; read failure → `Store`. |
 | `lookup` | `async fn lookup(store, username) -> Result<Option<AccountView>, AdminError>` (private) | `admin.find_by_name`. | SQL read; error message includes the store error debug. |
-| `append_audit` | `async fn append_audit(store, action, username) -> Result<(), AdminError>` (private) | Writes one `audit:admin` entry. | Audit write. |
+| `append_audit` | `async fn append_audit(store, action, username) -> Result<(), AdminError>` (private) | Writes one SQL `audits` row. | Audit write. |
 
 ## `config.rs` — `AuthArgs`
 

@@ -140,7 +140,7 @@ pub async fn list_users(
 }
 
 /// Set a user's site role and/or disabled flag.
-/// Each applied change appends one `audit:admin` entry. Disabling revokes
+/// Each applied change appends one SQL `audits` entry. Disabling revokes
 /// every session of the target; an empty body is a no-op returning the
 /// current row.
 /// @route PATCH /api/admin/users/{uid}

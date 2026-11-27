@@ -72,7 +72,7 @@ admins only.`
 (`400 self_action_forbidden`), unknown uid → `404 user_not_found`; apply the
 change; disabling revokes every session of the target through the
 `user:{uid}:sessions` index (shared with the password-change path); each
-applied change appends one `audit:admin` entry.
+applied change appends one SQL `audits` row.
 
 **Resulting UI.** The table row updates. A disabled user's next request fails
 as anonymous (`/api/me` → no user); their open room sockets keep their
@@ -104,7 +104,7 @@ through this table.
 **Backend chain.** `crates/api/src/routes/admin_rooms.rs:list_rooms`
 (admin-only; reads `listing::admin_rooms::list_rooms`) and the room deletion
 path described in `01-room-entry.md` §11. A site admin may delete a room they
-do not own; that appends one `audit:admin` entry
+do not own; that appends one SQL `audits` row
 (`room/lifecycle/delete/mod.rs:delete_audit_entry`).
 
 **Resulting UI.** The row disappears after the refetch; members of the room

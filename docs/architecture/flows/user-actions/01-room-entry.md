@@ -526,7 +526,7 @@ implemented (`handle_room_delete`) but unused by the web app.
    `delete_room` (removes the state, identities, presence, local-media meta
    and index sets, previews, viewer capabilities, `room:index`,
    `user:{uid}:rooms`, pending prunes, SQL registry row; an admin deleting
-   someone else's room appends one `audit:admin` entry).
+   someone else's room appends one SQL `audits` entry).
 3. On success the handler publishes `room:deleted` to the room and removes the
    registry entry, then answers `204`.
 4. `useRoomDelete` closes the dialog and `router.push('/')`.

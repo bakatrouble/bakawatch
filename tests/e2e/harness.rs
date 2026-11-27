@@ -234,17 +234,13 @@ pub async fn drain_control_generation(ws: &mut WsStream, timeout: Duration) -> i
     max
 }
 
-/// Remove a room's live keys (state, identity, presence). Best-effort.
+/// Remove a room's live keys (state, identity). Best-effort.
 /// Each server owns its keyspace, so this only tidies within the test.
 pub async fn cleanup_room(store: &Store, room: &str) {
     use bakawatch_store::valkey::keys;
     let _ = store
         .live
-        .delete_keys(&[
-            keys::room_state(room),
-            keys::room_identity(room),
-            keys::room_presence(room),
-        ])
+        .delete_keys(&[keys::room_state(room), keys::room_identity(room)])
         .await;
 }
 

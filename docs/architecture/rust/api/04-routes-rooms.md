@@ -31,7 +31,7 @@ from the anonymous `userId`/`userSecret` pair in the body.
 | `RoomsState::new` | `pub fn new(store: Store) -> Self` | State without a hub. | None. |
 | `RoomsState::with_hub` | `pub fn with_hub(mut self, hub: RoomHub) -> Self` | Attaches the hub. | None. |
 | `err` | `fn err(status, code) -> Response` (private) | Problem body without a detail. | None. |
-| `delete_room_handler` | `pub async fn delete_room_handler(State, session: Session, Path(room_id): Path<String>, Json(body): Json<DeleteRequest>) -> Response` | `204` on success. Builds `DeleteAttempt {room_id, confirm, session_actor, anonymous}` and calls `request_delete`. Auth (403) is checked before confirm (400). | Deletes the room, fans `room:deleted` to its sockets, removes the registry entry; admin deletion of someone else's room writes `audit:admin`. Errors: 404 `room_not_found`, 403 `forbidden`, 400 `confirm_mismatch`, 500 `internal_error`. |
+| `delete_room_handler` | `pub async fn delete_room_handler(State, session: Session, Path(room_id): Path<String>, Json(body): Json<DeleteRequest>) -> Response` | `204` on success. Builds `DeleteAttempt {room_id, confirm, session_actor, anonymous}` and calls `request_delete`. Auth (403) is checked before confirm (400). | Deletes the room, fans `room:deleted` to its sockets, removes the registry entry; admin deletion of someone else's room writes a SQL `audits` row. Errors: 404 `room_not_found`, 403 `forbidden`, 400 `confirm_mismatch`, 500 `internal_error`. |
 | `router` | `pub fn router(state: RoomsState) -> Router` | `/rooms/{id}` DELETE, `/rooms/{id}/settings` PATCH, `/rooms/{id}/participants/{userId}/role` PUT, `/rooms/{id}/participants/{userId}/kick` POST. | None. |
 
 ## `rooms/kick.rs` — `POST /api/rooms/{id}/participants/{userId}/kick`

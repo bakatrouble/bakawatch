@@ -150,7 +150,6 @@ version models the action code and an untouched JSON value otherwise
 erDiagram
     ROOM_INDEX ||--o{ ROOM_STATE : "room:index lists room ids"
     ROOM_STATE ||--o| ROOM_IDENTITY : "room:{id}:identity"
-    ROOM_STATE ||--o| ROOM_PRESENCE : "room:{id}:presence"
     ROOM_STATE ||--o{ VIEWER_CAPABILITY : "viewer:{room}:{user}"
     ROOM_STATE ||--o| VIEWER_MEMBERS : "viewer:{room}:members"
     ROOM_STATE ||--o{ PLAYLIST_PREVIEW : "playlist:room:{room}:previews"
@@ -158,12 +157,6 @@ erDiagram
     ROOM_STATE ||--o{ LOCAL_MEDIA_OWNER : "media:local:room:{room}:owner:{user}"
     ROOM_STATE ||--o{ YTDLP_LEASE : "media:ytdlp:resolve-lease:{room}:{item}"
     ROOM_STATE ||--o{ MY_ROOMS : "user:{uid}:rooms"
-
-    USER_INDEX ||--o{ USER : "user:index lists uids"
-    USER ||--o| USER_NAME : "user:name:{lower} -> uid"
-    USER ||--o| USER_IDENTITIES : "user:{uid}:identities"
-    USER ||--o{ MY_ROOMS : "user:{uid}:rooms"
-    USER ||--o{ SESSION : "session:{id}"
 
     LOCAL_MEDIA ||--o{ LOCAL_MEDIA_BLOCK : "media:local:block:{id}:{start}"
     LOCAL_MEDIA ||--o| LOCAL_MEDIA_BLOCKS : "media:local:blocks:{id}"
@@ -182,9 +175,6 @@ erDiagram
     }
     ROOM_IDENTITY {
         string name "room:{roomId}:identity"
-    }
-    ROOM_PRESENCE {
-        string name "room:{roomId}:presence"
     }
     VIEWER_CAPABILITY {
         string name "viewer:{roomId}:{userId}"
@@ -207,15 +197,6 @@ erDiagram
     MY_ROOMS {
         string name "user:{uid}:rooms"
     }
-    USER {
-        string name "user:{uid} (StoredAccount)"
-    }
-    USER_NAME {
-        string name "user:name:{lowercase name}"
-    }
-    USER_IDENTITIES {
-        string name "user:{uid}:identities"
-    }
     SESSION {
         string name "session:{id}"
     }
@@ -232,14 +213,10 @@ erDiagram
 | Key | Purpose |
 | --- | --- |
 | `room:pending-prunes` | Rooms queued for owner succession, scored by prune deadline (60 s after the owner leaves) |
-| `user:index` | Every account uid |
-| `audit:admin` | Admin action audit trail |
 | `playlist:preview:{id}` | Playlist import preview, short-lived |
 | `auth:fail:ip:{ip}`, `auth:fail:user:{name}` | Login failure counters |
-| `rate:{key}` | Rate-limit buckets |
-| `media:ytdlp:lock:{hash}`, `media:ytdlp:neg:{hash}` | yt-dlp single-flight lock and negative cache |
+| `media:ytdlp:lock:{hash}` | yt-dlp single-flight extract lock |
 | `media:ytdlp:pending-resolves` | Resolves in progress |
-| `app:alive` | Liveness marker |
 
 ## Notes
 
