@@ -18,7 +18,7 @@ function isCurrent(item: ReportableItem | null, itemId: string): item is Reporta
 
 // The item's known length, when the room already has one (the server's probe
 // or an earlier report). Non-positive and non-finite values count as unknown.
-export function hasKnownDuration(item: ReportableItem): boolean {
+function hasKnownDuration(item: ReportableItem): boolean {
     const secs = item.durationSeconds;
     return typeof secs === 'number' && Number.isFinite(secs) && secs > 0;
 }

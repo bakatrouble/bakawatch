@@ -258,7 +258,7 @@ const QUALITY_RANK = new Map([
 ]);
 
 // Human label for a YouTube quality id (`hd1080` → `1080p`).
-export function qualityLabelFor(id: string): string {
+function qualityLabelFor(id: string): string {
     const match = /^hd(\d+)$/.exec(id);
     if (match) {
         return `${match[1]}p`;
@@ -280,7 +280,7 @@ export function qualityLabelFor(id: string): string {
 }
 
 // Sort quality ids best-first; unknown ids keep input order at the end.
-export function sortQualityIds(ids: string[]): string[] {
+function sortQualityIds(ids: string[]): string[] {
     return [...ids].sort((a, b) => {
         const rankA = QUALITY_RANK.get(a) ?? QUALITY_RANK.size;
         const rankB = QUALITY_RANK.get(b) ?? QUALITY_RANK.size;

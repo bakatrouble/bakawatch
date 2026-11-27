@@ -16,23 +16,8 @@ const YOUTUBE_HOSTS = ['youtube.com', 'youtu.be', 'youtube-nocookie.com'] as con
 
 const ID_PATH_PREFIXES = new Set(['embed', 'shorts', 'live', 'v']);
 
-function hostOf(rawUrl: string): string | null {
-    try {
-        return new URL(rawUrl.trim()).hostname.toLowerCase();
-    } catch {
-        return null;
-    }
-}
-
 function isYouTubeHost(host: string): boolean {
     return YOUTUBE_HOSTS.some((known) => host === known || host.endsWith(`.${known}`));
-}
-
-// True for youtube.com, youtu.be and youtube-nocookie.com URLs (including
-// subdomains like m. or music.), regardless of path.
-export function isYouTubeUrl(rawUrl: string): boolean {
-    const host = hostOf(rawUrl);
-    return host !== null && isYouTubeHost(host);
 }
 
 function cleanId(candidate: string | null): string | null {
@@ -81,8 +66,4 @@ export function youtubeStateToSyncEvent(state: number): YouTubeSyncEvent | null 
         return 'local-pause';
     }
     return null;
-}
-
-export function isYouTubeBuffering(state: number): boolean {
-    return state === YOUTUBE_PLAYER_STATE.buffering;
 }

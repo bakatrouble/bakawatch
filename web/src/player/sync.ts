@@ -116,7 +116,7 @@ function stringList(value: unknown): string[] {
 }
 
 // The wire `wait` block; absent or without viewers means no wait.
-export function toRoomWait(raw: unknown): RoomWait | null {
+function toRoomWait(raw: unknown): RoomWait | null {
     if (typeof raw !== 'object' || raw === null) {
         return null;
     }
@@ -125,7 +125,7 @@ export function toRoomWait(raw: unknown): RoomWait | null {
     return viewers.length > 0 ? { viewers, capped: stringList(record.capped) } : null;
 }
 
-export function toStallNotice(raw: unknown): StallNotice | null {
+function toStallNotice(raw: unknown): StallNotice | null {
     if (typeof raw !== 'object' || raw === null) {
         return null;
     }

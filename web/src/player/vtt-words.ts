@@ -27,7 +27,7 @@ const NAMED_ENTITIES: Record<string, string> = {
     rlm: '‏',
 };
 
-export function parseTime(stamp: string): number {
+function parseTime(stamp: string): number {
     const parts = stamp.split(':');
     const seconds = Number.parseFloat(parts.pop() ?? '0');
     const minutes = Number.parseInt(parts.pop() ?? '0', 10);
@@ -36,7 +36,7 @@ export function parseTime(stamp: string): number {
 }
 
 // Decodes character references. Unknown names are left as written.
-export function decodeEntities(text: string): string {
+function decodeEntities(text: string): string {
     return text.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (whole, name: string) => {
         if (name.startsWith('#x') || name.startsWith('#X')) {
             return String.fromCodePoint(Number.parseInt(name.slice(2), 16));

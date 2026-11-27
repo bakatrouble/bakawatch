@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     CATCH_UP_CLEAR_SEC,
-    CATCH_UP_MAX_SEC,
     catchUpRate,
-    DRIFT_THRESHOLD_SEC,
     driftThresholdSec,
     expectedTimeSec,
     isBeyondThreshold,
@@ -53,10 +51,10 @@ describe('expectedTimeSec', () => {
 });
 
 describe('driftThresholdSec', () => {
-    it('never drops below the floor', () => {
-        expect(driftThresholdSec(0)).toBe(DRIFT_THRESHOLD_SEC);
-        expect(driftThresholdSec(-100)).toBe(DRIFT_THRESHOLD_SEC);
-        expect(driftThresholdSec(200)).toBe(DRIFT_THRESHOLD_SEC);
+    it('never drops below the 0.8 s floor', () => {
+        expect(driftThresholdSec(0)).toBe(0.8);
+        expect(driftThresholdSec(-100)).toBe(0.8);
+        expect(driftThresholdSec(200)).toBe(0.8);
     });
 
     it('grows with half-RTT past the floor', () => {
@@ -64,8 +62,8 @@ describe('driftThresholdSec', () => {
     });
 
     it('treats non-finite RTT as zero', () => {
-        expect(driftThresholdSec(Number.NaN)).toBe(DRIFT_THRESHOLD_SEC);
-        expect(driftThresholdSec(Number.POSITIVE_INFINITY)).toBe(DRIFT_THRESHOLD_SEC);
+        expect(driftThresholdSec(Number.NaN)).toBe(0.8);
+        expect(driftThresholdSec(Number.POSITIVE_INFINITY)).toBe(0.8);
     });
 
     it('honours a custom base above the latency term', () => {
@@ -101,24 +99,28 @@ describe('catchUpRate', () => {
         expect(catchUpRate(-1, -1.5)).toBeNull();
     });
 
-    it('holds the current rate for drift inside the threshold', () => {
+    it('holds the current rate for drift inside the 0.8 s floor', () => {
         expect(catchUpRate(1, -0.5)).toBeNull();
-        expect(catchUpRate(1, -DRIFT_THRESHOLD_SEC)).toBeNull();
+        expect(catchUpRate(1, -0.8)).toBeNull();
     });
 
-    it('holds the current rate past the catch-up band', () => {
+    it('holds the current rate past the 3.0 s catch-up band', () => {
         expect(catchUpRate(1, -5)).toBeNull();
-        expect(catchUpRate(1, -(CATCH_UP_MAX_SEC + 0.01))).toBeNull();
+        expect(catchUpRate(1, -3.01)).toBeNull();
     });
 
     it('never speeds up while ahead', () => {
         expect(catchUpRate(1, 1.5)).toBeNull();
-        expect(catchUpRate(1, DRIFT_THRESHOLD_SEC + 0.01)).toBeNull();
+        expect(catchUpRate(1, 0.81)).toBeNull();
     });
 
     it('boosts the room rate while behind inside the band', () => {
         expect(catchUpRate(1, -1.5)).toBe(1.4);
-        expect(catchUpRate(1, -CATCH_UP_MAX_SEC)).toBe(1.4);
+        expect(catchUpRate(1, -3)).toBe(1.4);
+    });
+
+    it('starts the boost just past the 0.8 s floor', () => {
+        expect(catchUpRate(1, -0.81)).toBe(1.4);
     });
 
     it('caps the boost at the schema maximum', () => {
@@ -160,7 +162,7 @@ describe('isRemoteSeekActive', () => {
 
 describe('catch-up clear threshold', () => {
     it('documents the restore band used by the sync decision', () => {
-        expect(CATCH_UP_CLEAR_SEC).toBeLessThan(DRIFT_THRESHOLD_SEC);
+        expect(CATCH_UP_CLEAR_SEC).toBeLessThan(0.8);
         expect(CATCH_UP_CLEAR_SEC).toBeGreaterThan(0);
     });
 });

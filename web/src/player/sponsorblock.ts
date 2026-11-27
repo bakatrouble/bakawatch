@@ -194,7 +194,7 @@ export function parseSponsorPlayback(raw: unknown): SponsorPlaybackView | null {
 }
 
 // `m:ss`, or `h:mm:ss` from an hour on.
-export function formatClock(seconds: number): string {
+function formatClock(seconds: number): string {
     const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
     const hours = Math.floor(total / 3600);
     const minutes = Math.floor((total % 3600) / 60);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { autoDubbedLabelSet, isAutoEntry, splitMenuEntries } from './auto-tracks';
+import { autoDubbedLabelSet, splitMenuEntries } from './auto-tracks';
 
 describe('autoDubbedLabelSet', () => {
     it('includes labels whose every entry is auto-dubbed', () => {
@@ -54,14 +54,28 @@ describe('splitMenuEntries', () => {
         expect(auto).toHaveLength(0);
     });
 
-    it('isAutoEntry matches captions by kind and audio by label', () => {
-        expect(isAutoEntry({ id: 'a', label: 'X', kind: 'captions' }, 'captions', new Set())).toBe(
-            true,
+    it('splits captions by track kind, ignoring the audio label set', () => {
+        const entries = [
+            { id: 'manual', label: 'English', kind: 'subtitles' },
+            { id: 'auto', label: 'Deutsch (auto)', kind: 'captions' },
+        ];
+        const { manual, auto } = splitMenuEntries(
+            entries,
+            'captions',
+            new Set(['English', 'Deutsch (auto)']),
         );
-        expect(isAutoEntry({ id: 'a', label: 'X', kind: 'subtitles' }, 'captions', new Set())).toBe(
-            false,
-        );
-        expect(isAutoEntry({ id: 'a', label: 'X' }, 'audio', new Set(['X']))).toBe(true);
-        expect(isAutoEntry({ id: 'a', label: 'X' }, 'audio', new Set())).toBe(false);
+        expect(manual.map((entry) => entry.id)).toEqual(['manual']);
+        expect(auto.map((entry) => entry.id)).toEqual(['auto']);
+    });
+
+    it('splits audio by label, ignoring the track kind', () => {
+        const entries = [
+            { id: 'orig', label: 'English', kind: 'captions' },
+            { id: 'dub', label: 'Deutsch (auto)', kind: 'subtitles' },
+            { id: 'near', label: 'Deutsch', kind: 'captions' },
+        ];
+        const { manual, auto } = splitMenuEntries(entries, 'audio', new Set(['Deutsch (auto)']));
+        expect(manual.map((entry) => entry.id)).toEqual(['orig', 'near']);
+        expect(auto.map((entry) => entry.id)).toEqual(['dub']);
     });
 });

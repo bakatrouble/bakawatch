@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STALL_NOTICE_MS, stallNoticeText, waitingText } from './buffering-wait';
+import { stallNoticeText, waitingText } from './buffering-wait';
 
 const names = (userId: string): string => ({ 'mod-1': 'Mira', 'owner-1': 'Ola' })[userId] ?? userId;
 
@@ -31,10 +31,14 @@ describe('stallNoticeText', () => {
         );
     });
 
-    it('expires after the display window', () => {
+    it('stays up for 8 s after the wait ended, then expires', () => {
         const notice = { userIds: ['mod-1'], atMs: 1000 };
-        expect(stallNoticeText(notice, 1000 + STALL_NOTICE_MS, names)).not.toBeNull();
-        expect(stallNoticeText(notice, 1000 + STALL_NOTICE_MS + 1, names)).toBeNull();
+        expect(stallNoticeText(notice, 1000 + 8000, names)).not.toBeNull();
+        expect(stallNoticeText(notice, 1000 + 8001, names)).toBeNull();
+    });
+
+    it('shows nothing for a notice that names nobody', () => {
+        expect(stallNoticeText({ userIds: [], atMs: 1000 }, 1000, names)).toBeNull();
     });
 
     it('shows nothing without a notice', () => {

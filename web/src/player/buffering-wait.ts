@@ -6,7 +6,7 @@ import type { RoomWait, StallNotice } from './sync';
 // Server cap on one stall (WAIT_CAP_MS in crates/realtime/src/room/playback/wait.rs).
 const WAIT_CAP_SEC = 30;
 // How long the stopped-waiting note stays on screen after the wait ended.
-export const STALL_NOTICE_MS = 8000;
+const STALL_NOTICE_MS = 8000;
 
 // Names for the given user ids, in order; an unknown id reads as the id.
 function joinNames(userIds: string[], nameOf: (userId: string) => string): string {

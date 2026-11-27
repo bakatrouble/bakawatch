@@ -1,32 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import {
-    extractYouTubeVideoId,
-    isYouTubeBuffering,
-    isYouTubeUrl,
-    YOUTUBE_PLAYER_STATE,
-    youtubeStateToSyncEvent,
-} from './youtube';
-
-describe('isYouTubeUrl', () => {
-    it('matches the three YouTube hosts and their subdomains', () => {
-        expect(isYouTubeUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(true);
-        expect(isYouTubeUrl('https://m.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(true);
-        expect(isYouTubeUrl('https://music.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(true);
-        expect(isYouTubeUrl('https://youtu.be/dQw4w9WgXcQ')).toBe(true);
-        expect(isYouTubeUrl('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')).toBe(true);
-    });
-
-    it('rejects other providers, direct files and garbage', () => {
-        expect(isYouTubeUrl('https://vimeo.com/12345')).toBe(false);
-        expect(isYouTubeUrl('https://example.com/video.mp4')).toBe(false);
-        expect(isYouTubeUrl('https://example.com/watch?v=dQw4w9WgXcQ')).toBe(false);
-        expect(isYouTubeUrl('https://fakeyoutube.com/watch?v=dQw4w9WgXcQ')).toBe(false);
-        expect(isYouTubeUrl('not a url')).toBe(false);
-        expect(isYouTubeUrl('')).toBe(false);
-    });
-});
+import { extractYouTubeVideoId, YOUTUBE_PLAYER_STATE, youtubeStateToSyncEvent } from './youtube';
 
 describe('extractYouTubeVideoId', () => {
+    it('recognises the three YouTube hosts and their subdomains', () => {
+        expect(extractYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(
+            'dQw4w9WgXcQ',
+        );
+        expect(extractYouTubeVideoId('https://m.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(
+            'dQw4w9WgXcQ',
+        );
+        expect(extractYouTubeVideoId('https://music.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(
+            'dQw4w9WgXcQ',
+        );
+        expect(extractYouTubeVideoId('https://youtu.be/dQw4w9WgXcQ')).toBe('dQw4w9WgXcQ');
+        expect(extractYouTubeVideoId('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')).toBe(
+            'dQw4w9WgXcQ',
+        );
+    });
+
+    it('rejects other providers, direct files, lookalike hosts and garbage', () => {
+        expect(extractYouTubeVideoId('https://vimeo.com/12345')).toBeNull();
+        expect(extractYouTubeVideoId('https://example.com/video.mp4')).toBeNull();
+        expect(extractYouTubeVideoId('https://example.com/watch?v=dQw4w9WgXcQ')).toBeNull();
+        expect(extractYouTubeVideoId('https://fakeyoutube.com/watch?v=dQw4w9WgXcQ')).toBeNull();
+        expect(extractYouTubeVideoId('not a url')).toBeNull();
+        expect(extractYouTubeVideoId('')).toBeNull();
+    });
+
     it('parses watch, short, embed, shorts and live URLs', () => {
         expect(extractYouTubeVideoId('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe(
             'dQw4w9WgXcQ',
@@ -74,9 +74,12 @@ describe('youtubeStateToSyncEvent', () => {
         expect(youtubeStateToSyncEvent(YOUTUBE_PLAYER_STATE.unstarted)).toBeNull();
     });
 
-    it('detects buffering only for the buffering state', () => {
-        expect(isYouTubeBuffering(YOUTUBE_PLAYER_STATE.buffering)).toBe(true);
-        expect(isYouTubeBuffering(YOUTUBE_PLAYER_STATE.playing)).toBe(false);
-        expect(isYouTubeBuffering(YOUTUBE_PLAYER_STATE.paused)).toBe(false);
+    it('reads the IFrame API numeric states as documented', () => {
+        expect(youtubeStateToSyncEvent(1)).toBe('local-play');
+        expect(youtubeStateToSyncEvent(2)).toBe('local-pause');
+        expect(youtubeStateToSyncEvent(0)).toBe('local-pause');
+        expect(youtubeStateToSyncEvent(3)).toBeNull();
+        expect(youtubeStateToSyncEvent(5)).toBeNull();
+        expect(youtubeStateToSyncEvent(-1)).toBeNull();
     });
 });

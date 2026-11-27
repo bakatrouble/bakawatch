@@ -4,7 +4,7 @@
 const ROOM_RATE_MIN = 0.25;
 const ROOM_RATE_MAX = 3;
 
-export function clampRoomRate(rate: number): number {
+function clampRoomRate(rate: number): number {
     return Math.min(ROOM_RATE_MAX, Math.max(ROOM_RATE_MIN, rate));
 }
 

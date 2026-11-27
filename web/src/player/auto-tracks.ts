@@ -53,7 +53,7 @@ export function autoDubbedLabelSet(
     return labels;
 }
 
-export function isAutoEntry(
+function isAutoEntry(
     entry: SplittableMenuEntry,
     menuKind: AutoMenuKind,
     autoLabels: ReadonlySet<string>,
