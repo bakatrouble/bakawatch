@@ -50,22 +50,26 @@ pub enum MessageKind {
 // Success answers nothing directly — the sender learns the new state through
 // the fanned-out `room:control`, like every other member.
 
-/// Build one playback command from its already-parsed typed message: no
-/// re-decode, just the range checks. `Err` means nack `invalid_payload`.
-pub fn playback_command_from_message(
-    msg: &ClientMessage,
-) -> Result<PlaybackCommand, PlaybackError> {
-    let cmd = match msg {
-        ClientMessage::PlaybackPlay(inner) => PlaybackCommand::Play(inner.clone()),
-        ClientMessage::PlaybackPause(inner) => PlaybackCommand::Pause(inner.clone()),
-        ClientMessage::PlaybackSeek(inner) => PlaybackCommand::Seek(inner.clone()),
-        ClientMessage::PlaybackRate(inner) => PlaybackCommand::Rate(inner.clone()),
-        ClientMessage::SponsorBlockCancel(inner) => PlaybackCommand::SponsorCancel(inner.clone()),
-        ClientMessage::SponsorBlockUndo(inner) => PlaybackCommand::SponsorUndo(inner.clone()),
-        _ => return Err(PlaybackError::InvalidPayload),
-    };
-    cmd.validate()?;
-    Ok(cmd)
+impl TryFrom<&ClientMessage> for PlaybackCommand {
+    type Error = PlaybackError;
+
+    /// Build one playback command from its already-parsed typed message: no
+    /// re-decode, just the range checks. `Err` means nack `invalid_payload`.
+    fn try_from(msg: &ClientMessage) -> Result<Self, Self::Error> {
+        let cmd = match msg {
+            ClientMessage::PlaybackPlay(inner) => PlaybackCommand::Play(inner.clone()),
+            ClientMessage::PlaybackPause(inner) => PlaybackCommand::Pause(inner.clone()),
+            ClientMessage::PlaybackSeek(inner) => PlaybackCommand::Seek(inner.clone()),
+            ClientMessage::PlaybackRate(inner) => PlaybackCommand::Rate(inner.clone()),
+            ClientMessage::SponsorBlockCancel(inner) => {
+                PlaybackCommand::SponsorCancel(inner.clone())
+            }
+            ClientMessage::SponsorBlockUndo(inner) => PlaybackCommand::SponsorUndo(inner.clone()),
+            _ => return Err(PlaybackError::InvalidPayload),
+        };
+        cmd.validate()?;
+        Ok(cmd)
+    }
 }
 
 // Typed C2S playlist command union: decode the flat envelope into one of
@@ -75,20 +79,23 @@ pub fn playback_command_from_message(
 // the command enum and the envelope decode; the typed-message conversion
 // stays here — it needs the [`ClientMessage`] union.
 
-/// Build one playlist command from its already-parsed typed message: no
-/// re-decode. `Err` is the wire-shaped decode failure the caller maps to
-/// `invalid_payload`.
-pub fn playlist_command_from_message(
-    msg: &ClientMessage,
-) -> Result<PlaylistCommand, serde_json::Error> {
-    match msg {
-        ClientMessage::PlaylistAdvance(inner) => Ok(PlaylistCommand::Advance(inner.clone())),
-        ClientMessage::PlaylistItemError(inner) => Ok(PlaylistCommand::ItemError(inner.clone())),
-        ClientMessage::PlaylistItemDuration(inner) => {
-            Ok(PlaylistCommand::ItemDuration(inner.clone()))
+/// The message is not one of the four playlist command variants.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NotPlaylistCommand;
+
+impl TryFrom<&ClientMessage> for PlaylistCommand {
+    type Error = NotPlaylistCommand;
+
+    /// Build one playlist command from its already-parsed typed message: no
+    /// re-decode. `Err` is the refusal the caller maps to `invalid_payload`.
+    fn try_from(msg: &ClientMessage) -> Result<Self, Self::Error> {
+        match msg {
+            ClientMessage::PlaylistAdvance(inner) => Ok(Self::Advance(inner.clone())),
+            ClientMessage::PlaylistItemError(inner) => Ok(Self::ItemError(inner.clone())),
+            ClientMessage::PlaylistItemDuration(inner) => Ok(Self::ItemDuration(inner.clone())),
+            ClientMessage::PlaylistItemTitle(inner) => Ok(Self::ItemTitle(inner.clone())),
+            _ => Err(NotPlaylistCommand),
         }
-        ClientMessage::PlaylistItemTitle(inner) => Ok(PlaylistCommand::ItemTitle(inner.clone())),
-        _ => Err(serde::de::Error::custom("not a playlist command")),
     }
 }
 

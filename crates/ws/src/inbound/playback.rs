@@ -10,9 +10,8 @@ use bakawatch_realtime::room::playback;
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_realtime::room::store::RoomStateUpdateError;
 use bakawatch_schema::room::RoomState;
-use bakawatch_schema::shared::PlaybackOp;
+use bakawatch_schema::shared::{PlaybackCommand, PlaybackOp};
 use bakawatch_schema::ws::ClientMessage;
-use bakawatch_schema::ws::client::playback_command_from_message;
 
 /// The command's room: the envelope slug, else the first joined room.
 fn command_room(sock: &SocketState, msg: &ClientMessage) -> Option<String> {
@@ -39,7 +38,7 @@ async fn apply_update(
     let updated = state
         .backend()
         .update_room(room, |room_state| {
-            let cmd = playback_command_from_message(msg).map_err(|_| "invalid_payload")?;
+            let cmd = PlaybackCommand::try_from(msg).map_err(|_| "invalid_payload")?;
             Ok::<bool, &'static str>(playback::apply_command(room_state, &cmd, actor, now, limit))
         })
         .await;

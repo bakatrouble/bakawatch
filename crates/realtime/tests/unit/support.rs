@@ -7,7 +7,7 @@ use bakawatch_realtime::room::security::{RoomSecurityError, apply_join_password}
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::{PlaybackCommand, PlaybackError, PlaylistCommand};
 use bakawatch_schema::ws::ClientMessage;
-use bakawatch_schema::ws::client::{playback_command_from_message, playlist_command_from_message};
+use bakawatch_schema::ws::client::NotPlaylistCommand;
 use bakawatch_store::Store;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -67,13 +67,14 @@ fn client_message(msg_type: &str, envelope: &Value) -> Result<ClientMessage, ser
 /// Decode one playback command; `Err` is the `invalid_payload` nack.
 pub fn decode_playback(msg_type: &str, envelope: &Value) -> Result<PlaybackCommand, PlaybackError> {
     let msg = client_message(msg_type, envelope).map_err(|_| PlaybackError::InvalidPayload)?;
-    playback_command_from_message(&msg)
+    PlaybackCommand::try_from(&msg)
 }
 
 /// Decode one playlist command; `Err` is the wire-shaped decode failure.
 pub fn decode_playlist(
     msg_type: &str,
     envelope: &Value,
-) -> Result<PlaylistCommand, serde_json::Error> {
-    playlist_command_from_message(&client_message(msg_type, envelope)?)
+) -> Result<PlaylistCommand, NotPlaylistCommand> {
+    let msg = client_message(msg_type, envelope).map_err(|_| NotPlaylistCommand)?;
+    PlaylistCommand::try_from(&msg)
 }

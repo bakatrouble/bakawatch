@@ -65,7 +65,7 @@ Enum wrapping the six structs; `op()` returns the `PlaybackOp`.
 | `PlaybackCommand::validate()` | Applies the above per variant; sponsor commands have no numeric checks |
 
 `Err` from any of these means nack `invalid_payload`. The typed converter is
-`playback_command_from_message(&ClientMessage)` in `ws/client.rs` (see
+`PlaybackCommand::try_from(&ClientMessage)` in `ws/client.rs` (see
 [01-ws-envelope-client.md](01-ws-envelope-client.md)); the ws crate calls it
 directly.
 
@@ -92,7 +92,7 @@ or `ended` (a viewer's end-of-media report, any joined member, deduped by id).
 ### `PlaylistCommand`
 
 `Advance`, `ItemError`, `ItemDuration`, `ItemTitle`.
-`playlist_command_from_message(&ClientMessage)` maps the matching typed variant
+`PlaylistCommand::try_from(&ClientMessage)` maps the matching typed variant
 or returns the serde decode error (mapped to `invalid_payload` by the caller).
 Range checks stay on the typed structs at the call site.
 

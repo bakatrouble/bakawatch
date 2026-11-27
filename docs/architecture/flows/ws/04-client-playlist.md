@@ -47,7 +47,7 @@ sequenceDiagram
 1. Room = envelope slug else the socket's joined room; `None` →
    `invalid_payload`.
 2. `actor` = `sock.user_id`; `actor_opt` is `None` for an empty id.
-3. `playlist_command_from_message(msg)` maps the typed variant to a
+3. `PlaylistCommand::try_from(msg)` maps the typed variant to a
    `PlaylistCommand`; a mismatch answers `PlaylistCmdError::BadPayload.event()`
    (`room:error` / `invalid_payload`).
 4. `playlist:advance` only: `authorize_advance(sock.role, reason)` — `skip`

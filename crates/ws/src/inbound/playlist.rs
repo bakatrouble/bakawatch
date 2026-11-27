@@ -8,7 +8,6 @@ use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::shared::PlaylistCommand;
 use bakawatch_schema::ws::ClientMessage;
 use bakawatch_schema::ws::PlaylistPreviewMessage;
-use bakawatch_schema::ws::client::playlist_command_from_message;
 
 /// Run a `playlist:*` command: apply the pure op on either backend,
 /// persist, and fan out `room:snapshot`. The gate and rate limits already ran
@@ -40,7 +39,7 @@ pub(crate) async fn handle_playlist(
     // The message already parsed once at the transport; building the
     // command from the typed variant keeps the `invalid_payload` nack for
     // malformed reads.
-    let Ok(cmd) = playlist_command_from_message(msg) else {
+    let Ok(cmd) = PlaylistCommand::try_from(msg) else {
         return send_values(
             out_tx,
             vec![bakawatch_realtime::playlist::cmd::PlaylistCmdError::BadPayload.event()],

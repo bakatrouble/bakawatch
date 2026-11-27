@@ -29,7 +29,7 @@ sequenceDiagram
     R->>H: RouteOutcome::Playback(op)
     H->>H: room = envelope slug or joined room
     H->>B: update_room(room, apply)
-    B->>P: playback_command_from_message + apply_command
+    B->>P: PlaybackCommand::try_from + apply_command
     P-->>B: changed?
     B-->>H: saved state + changed
     alt changed
@@ -47,7 +47,7 @@ Step by step (`handle_playback`, `crates/ws/src/inbound/playback.rs`):
 2. `actor = sock.user_id` (empty string when unset; post-gate sockets always
    have one).
 3. `apply_update` → `backend.update_room(room, |state| …)`:
-   - `playback_command_from_message(msg)` (`crates/schema/src/ws/client.rs`)
+   - `PlaybackCommand::try_from(msg)` (`crates/schema/src/ws/client.rs`)
      maps the typed variant to a `PlaybackCommand` and runs `PlaybackCommand::validate`
      range checks. A range failure is `Err("invalid_payload")`, which the CAS
      loop turns into `RoomStateUpdateError::Mutate` before any write.

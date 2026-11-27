@@ -32,7 +32,6 @@ use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::{PlaybackCommand, PlaybackError, RoomControlPayload};
 use bakawatch_schema::ws::ClientMessage;
 use bakawatch_schema::ws::ServerMessage;
-use bakawatch_schema::ws::client::playback_command_from_message;
 
 fn rig() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1000)
@@ -48,7 +47,7 @@ fn decode_playback(msg_type: &str, envelope: &Value) -> Result<PlaybackCommand, 
     }
     let msg: ClientMessage =
         serde_json::from_value(tagged).map_err(|_| PlaybackError::InvalidPayload)?;
-    playback_command_from_message(&msg)
+    PlaybackCommand::try_from(&msg)
 }
 
 /// Decode a fields-only payload as the flat envelope for `msg_type`, then
