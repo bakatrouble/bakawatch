@@ -1,6 +1,6 @@
 //! HTTP rate-limit layers.
 //!
-//! [`keyed_limit`] builds a `tower-governor` [`GovernorLayer`] for a
+//! [`keyed_limit_nonzero`] builds a `tower-governor` [`GovernorLayer`] for a
 //! per-minute quota; the named constructors live in `bakawatch-api`
 //! (`ratelimit_layers`), which passes its denial-to-response handler in.
 //! Login throttling is a plain function the auth handler calls: a body key
@@ -38,49 +38,13 @@ pub const OTLP_IP_BURST: u32 = 120;
 pub const ROOM_CREATE_PER_MINUTE: u32 = 120;
 /// Burst for the room-create limit (half a minute of quota).
 pub const ROOM_CREATE_BURST: u32 = 60;
-/// Sustained rate for playlist preview, per user. No number is specified;
-/// 30/min is a chosen default, documented here so it can be tuned.
-pub const PLAYLIST_PREVIEW_PER_MINUTE: u32 = 30;
-/// Burst for the playlist-preview limit (one minute of quota).
-pub const PLAYLIST_PREVIEW_BURST: u32 = 30;
 
-/// Concrete layer type returned by [`keyed_limit`] and the named
+/// Concrete layer type returned by [`keyed_limit_nonzero`] and the named
 /// constructors: key extractor `K`, default (no-op) middleware, and axum
 /// responses. The denial handler (429/400/500 responses) is passed in by the
 /// caller (in `bakawatch-api` it builds problem responses); without it the
 /// layer would fall back to `tower-governor`'s `axum` feature conversion.
 pub type KeyedRateLimitLayer<K> = GovernorLayer<K, NoOpMiddleware, Body>;
-
-/// Build a fail-closed keyed `tower-governor` layer.
-///
-/// `per_minute` is the sustained rate (one cell per `60/per_minute` seconds),
-/// `burst` the bucket capacity. Returns `None` when either is zero; the
-/// caller must not install a layer then (no layer means no limit, so a
-/// `None` must fail startup, not silently run unlimited). Requests whose key
-/// cannot be extracted are denied by the layer: missing socket info maps to
-/// 500 (server wiring fault), malformed key material to 400 (client fault).
-/// `on_denied` maps the denial to the response (the API layer builds a
-/// problem response there).
-pub fn keyed_limit<K>(
-    per_minute: u32,
-    burst: u32,
-    extractor: K,
-    on_denied: impl Fn(GovernorError) -> Response + Send + Sync + 'static,
-) -> Option<KeyedRateLimitLayer<K>>
-where
-    K: KeyExtractor,
-{
-    let period = Duration::from_secs(60).checked_div(per_minute)?;
-    if burst == 0 {
-        return None;
-    }
-    let mut config = GovernorConfigBuilder::default().key_extractor(extractor);
-    config.period(period);
-    config.burst_size(burst);
-    config
-        .finish()
-        .map(|config| GovernorLayer::new(config).error_handler(on_denied))
-}
 
 /// Build a fail-closed keyed layer from proven-nonzero quotas.
 ///

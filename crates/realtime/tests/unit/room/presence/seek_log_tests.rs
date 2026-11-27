@@ -1,16 +1,17 @@
 //! Seek logging: an in-progress scrub report moves the room position but writes
 //! no action-log entry; a final seek is logged once.
 //!
-//! Seeks run through the typed path: [`decode_command`] validates the flat
-//! envelope through `PlaybackSeekMessage`, [`apply_command`] mutates.
+//! Seeks run through the typed path: [`decode_playback`](crate::support::decode_playback)
+//! validates the flat envelope through `PlaybackSeekMessage`, [`apply_command`]
+//! mutates.
 
 use serde_json::{Value, json};
 
+use crate::support::decode_playback;
 use bakawatch_realtime::room::playback::apply_command;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::PlaybackError;
-use bakawatch_schema::shared::playback::command::decode_command;
 
 fn seek_entries(state: &RoomState) -> usize {
     state
@@ -26,7 +27,7 @@ fn run_seek(state: &mut RoomState, fields: Value, now: i64) -> Result<(), Playba
         .as_object_mut()
         .expect("fields object")
         .insert("type".to_owned(), Value::String("playback:seek".to_owned()));
-    let cmd = decode_command("playback:seek", &envelope)?;
+    let cmd = decode_playback("playback:seek", &envelope)?;
     apply_command(state, &cmd, "owner-1", now, 500);
     Ok(())
 }

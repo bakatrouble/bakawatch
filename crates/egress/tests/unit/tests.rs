@@ -36,9 +36,13 @@ fn public_urls_pass() {
         "https://93.184.216.34/stream",
         "https://[2606:2800:220:1:248:1893:25c8:1946]/x",
     ] {
-        assert!(assert_public_http_url(raw).is_ok(), "{raw}");
         assert!(
-            assert_public_http_url_resolved(raw, &public_dns()).is_ok(),
+            assert_public_http_url_with_allowlist(raw, &AllowList::empty()).is_ok(),
+            "{raw}"
+        );
+        assert!(
+            assert_public_http_url_resolved_with_allowlist(raw, &public_dns(), &AllowList::empty())
+                .is_ok(),
             "{raw}"
         );
     }
@@ -54,7 +58,7 @@ fn non_http_schemes_rejected() {
         "gopher://example.com/",
     ] {
         assert_eq!(
-            assert_public_http_url(raw),
+            assert_public_http_url_with_allowlist(raw, &AllowList::empty()),
             Err(UrlSafetyError::UnsupportedScheme),
             "{raw}"
         );
@@ -71,7 +75,7 @@ fn non_http_schemes_rejected() {
 fn invalid_urls_rejected() {
     for raw in ["", "not a url", "http://", "://missing-scheme"] {
         assert_eq!(
-            assert_public_http_url(raw),
+            assert_public_http_url_with_allowlist(raw, &AllowList::empty()),
             Err(UrlSafetyError::InvalidUrl),
             "{raw}"
         );
@@ -92,7 +96,7 @@ fn blocked_hostnames_rejected() {
     ] {
         assert!(
             matches!(
-                assert_public_http_url(raw),
+                assert_public_http_url_with_allowlist(raw, &AllowList::empty()),
                 Err(UrlSafetyError::BlockedHostname(_))
             ),
             "{raw}"
@@ -124,7 +128,7 @@ fn blocked_literal_ips_rejected() {
     ] {
         assert!(
             matches!(
-                assert_public_http_url(raw),
+                assert_public_http_url_with_allowlist(raw, &AllowList::empty()),
                 Err(UrlSafetyError::BlockedIp(_))
             ),
             "{raw}"
@@ -181,7 +185,14 @@ fn allowlist_exempts_hostname_from_dns_recheck() {
         fail: false,
     };
     // Without the allowlist a public-looking hostname resolving private is rejected.
-    assert!(assert_public_http_url_resolved("http://jellyfin.lan/x", &private_dns).is_err());
+    assert!(
+        assert_public_http_url_resolved_with_allowlist(
+            "http://jellyfin.lan/x",
+            &private_dns,
+            &AllowList::empty()
+        )
+        .is_err()
+    );
     // Listed hostname is trusted and skips re-resolution.
     let allow = allow(&["jellyfin.lan"]);
     assert!(
@@ -255,7 +266,11 @@ fn resolved_check_rejects_private_dns_answers() {
         fail: false,
     };
     assert_eq!(
-        assert_public_http_url_resolved("http://public-looking.example/x", &private_dns),
+        assert_public_http_url_resolved_with_allowlist(
+            "http://public-looking.example/x",
+            &private_dns,
+            &AllowList::empty()
+        ),
         Err(UrlSafetyError::BlockedIp("10.9.9.9".to_owned()))
     );
     let failing = FakeDns {
@@ -263,7 +278,11 @@ fn resolved_check_rejects_private_dns_answers() {
         fail: true,
     };
     assert!(matches!(
-        assert_public_http_url_resolved("http://example.com/", &failing),
+        assert_public_http_url_resolved_with_allowlist(
+            "http://example.com/",
+            &failing,
+            &AllowList::empty()
+        ),
         Err(UrlSafetyError::DnsLookupFailed(_))
     ));
     let empty = FakeDns {
@@ -271,7 +290,11 @@ fn resolved_check_rejects_private_dns_answers() {
         fail: false,
     };
     assert!(matches!(
-        assert_public_http_url_resolved("http://example.com/", &empty),
+        assert_public_http_url_resolved_with_allowlist(
+            "http://example.com/",
+            &empty,
+            &AllowList::empty()
+        ),
         Err(UrlSafetyError::DnsLookupFailed(_))
     ));
 }

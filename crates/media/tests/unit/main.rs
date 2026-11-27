@@ -15,3 +15,5 @@ mod sponsorblock;
 mod thumbnail;
 mod upstream;
 mod ytdlp;
+
+mod support;

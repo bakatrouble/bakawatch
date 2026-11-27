@@ -50,8 +50,8 @@ fn proxy_token_layer() -> KeyedRateLimitLayer<ProxyTokenExtractor> {
 }
 
 fn playlist_preview_layer(cookie: &str) -> KeyedRateLimitLayer<SessionUserExtractor> {
-    const PER_MINUTE: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_PER_MINUTE);
-    const BURST: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_BURST);
+    const PER_MINUTE: NonZeroU32 = nonzero(30);
+    const BURST: NonZeroU32 = nonzero(30);
     keyed_limit_nonzero(
         PER_MINUTE,
         BURST,
@@ -79,18 +79,6 @@ where
     S: tower::Service<Request<Body>, Response = Response, Error = Infallible>,
 {
     svc.oneshot(req).await.unwrap().status()
-}
-
-#[test]
-fn keyed_limit_rejects_zero_rate_or_burst() {
-    assert!(
-        keyed_limit(0, 10, ClientIpExtractor::new(), test_denial).is_none(),
-        "zero rate must not build"
-    );
-    assert!(
-        keyed_limit(10, 0, ClientIpExtractor::new(), test_denial).is_none(),
-        "zero burst must not build"
-    );
 }
 
 #[tokio::test]

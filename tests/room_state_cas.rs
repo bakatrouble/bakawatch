@@ -211,7 +211,7 @@ async fn revision_increments_on_every_successful_write() {
 #[tokio::test]
 async fn concurrent_play_and_playlist_title_both_survive() {
     use bakawatch_realtime::playlist::player_writeback::item_title;
-    use bakawatch_schema::shared::playlist::command::decode_playlist_command;
+    use bakawatch_schema::ws::ClientMessage;
 
     type LoadFut = Pin<Box<dyn Future<Output = Result<Option<RoomState>, RoomStoreError>> + Send>>;
     let fake = std::sync::Arc::new(Fake::default());
@@ -226,7 +226,7 @@ async fn concurrent_play_and_playlist_title_both_survive() {
     let ctx = playlist_ctx();
     // Sanity: `playlist:add:url` is not a decodable socket command; the queue
     // op is unchanged.
-    decode_playlist_command("playlist:add:url", &json!({"type": "playlist:add:url"}))
+    serde_json::from_value::<ClientMessage>(json!({"type": "playlist:add:url"}))
         .expect_err("retired socket command must not decode");
     // Winner: playlist:item:title commits first (revision 0 -> 1).
     let (after_add, ()) = room_state_update_with(

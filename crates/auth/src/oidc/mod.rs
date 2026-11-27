@@ -8,7 +8,7 @@
 //! the env-reading system matcher is never installed.
 //!
 //! This is a different builder from
-//! [`upstream_client`](bakawatch_media::upstream::upstream_client): the two
+//! [`build_upstream_client`](bakawatch_media::upstream::build_upstream_client): the two
 //! clients share no configuration or connection pool.
 //!
 

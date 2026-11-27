@@ -50,15 +50,6 @@ impl PlaybackOp {
             Self::SponsorUndo => "sponsorblock:undo",
         }
     }
-
-    /// Parse a wire message type.
-    #[must_use]
-    pub fn from_message_type(msg_type: &str) -> Option<Self> {
-        Self::ALL
-            .iter()
-            .find(|op| op.message_type() == msg_type)
-            .copied()
-    }
 }
 
 /// Handler failure: only `invalid_payload` (guests never get this far).
@@ -255,37 +246,4 @@ pub fn check_command(cmd: &PlaybackCommand) -> Result<(), PlaybackError> {
         PlaybackCommand::SponsorCancel(_) | PlaybackCommand::SponsorUndo(_) => {}
     }
     Ok(())
-}
-
-/// Decode one playback command from the flat envelope value (the message
-/// type plus its fields, as the handlers see them). Serde validates the
-/// shape; bounds are validated below. `Err` means nack `invalid_payload`.
-pub fn decode_command(
-    msg_type: &str,
-    envelope: &serde_json::Value,
-) -> Result<PlaybackCommand, PlaybackError> {
-    let op = PlaybackOp::from_message_type(msg_type).ok_or(PlaybackError::InvalidPayload)?;
-    let invalid = |_: serde_json::Error| PlaybackError::InvalidPayload;
-    let cmd = match op {
-        PlaybackOp::Play => {
-            PlaybackCommand::Play(serde_json::from_value(envelope.clone()).map_err(invalid)?)
-        }
-        PlaybackOp::Pause => {
-            PlaybackCommand::Pause(serde_json::from_value(envelope.clone()).map_err(invalid)?)
-        }
-        PlaybackOp::Seek => {
-            PlaybackCommand::Seek(serde_json::from_value(envelope.clone()).map_err(invalid)?)
-        }
-        PlaybackOp::Rate => {
-            PlaybackCommand::Rate(serde_json::from_value(envelope.clone()).map_err(invalid)?)
-        }
-        PlaybackOp::SponsorCancel => PlaybackCommand::SponsorCancel(
-            serde_json::from_value(envelope.clone()).map_err(invalid)?,
-        ),
-        PlaybackOp::SponsorUndo => {
-            PlaybackCommand::SponsorUndo(serde_json::from_value(envelope.clone()).map_err(invalid)?)
-        }
-    };
-    check_command(&cmd)?;
-    Ok(cmd)
 }

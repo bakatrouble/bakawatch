@@ -1,15 +1,15 @@
 //! Media-side egress HTTP client (egress via the in-process proxy).
 //!
 //! Every server-side media fetch (resolve, media proxy, HLS children, CORS
-//! probe, captions, playlist preview) goes through [`upstream_client`].
+//! probe, captions, playlist preview) goes through [`build_upstream_client`].
 //!
-//! Timeouts: [`upstream_client`] sets only a connect timeout (safe for every
-//! caller, including long media segment streams). Callers that buffer a
-//! small body — playlist and metadata fetches such as the CORS probe — use
-//! [`upstream_buffered_client`], which adds a 30 s total timeout on top.
-//! Streaming paths must NOT take the total timeout: it would cut long
-//! segments mid-transfer, so they use [`upstream_client`] and rely on their
-//! own read budgets instead.
+//! Timeouts: `build_upstream_client(UPSTREAM_CONNECT_TIMEOUT, None)` sets only
+//! a connect timeout (safe for every caller, including long media segment
+//! streams). Callers that buffer a small body — playlist and metadata fetches
+//! such as the CORS probe — use [`upstream_buffered_client`], which adds a 30 s
+//! total timeout on top. Streaming paths must NOT take the total timeout: it
+//! would cut long segments mid-transfer, so they build the connect-only client
+//! and rely on their own read budgets instead.
 //!
 //! Proxy handling is explicit, never ambient:
 //! - [`egress_client_builder`] first calls [`reqwest::ClientBuilder::no_proxy`],
@@ -63,16 +63,6 @@ pub fn build_upstream_client(
         builder = builder.timeout(total);
     }
     builder.build()
-}
-
-/// Build the shared media egress client.
-///
-/// Goes through the in-process egress when it is running (see module docs)
-/// and sets only a connect timeout; streaming callers manage their own read
-/// budgets. Takes no config argument: the egress endpoint is the process
-/// address recorded at startup.
-pub fn upstream_client() -> Result<reqwest::Client, reqwest::Error> {
-    build_upstream_client(UPSTREAM_CONNECT_TIMEOUT, None)
 }
 
 /// Build the buffered-body media egress client: the connect timeout plus a

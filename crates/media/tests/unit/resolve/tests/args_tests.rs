@@ -1,25 +1,15 @@
 use super::*;
 
 #[test]
-fn ladder_and_format_args_share_the_cap() {
+fn selection_args_share_the_ladder_cap() {
     assert_eq!(PLAYBACK_MAX_HEIGHT, 1080);
-    let args = bakawatch_media::resolve::ladder::ytdlp_format_args(
-        "https://example.com/v",
-        PLAYBACK_MAX_HEIGHT,
-    );
-    assert!(args.iter().any(|a| a.contains("height<=1080")));
-}
-
-#[test]
-fn selection_args_are_the_format_args_selection() {
     let selection = ytdlp_selection_args(PLAYBACK_MAX_HEIGHT);
-    let full = ytdlp_format_args("https://example.com/v", PLAYBACK_MAX_HEIGHT);
-    for flag in &selection {
-        assert!(full.contains(flag), "full dump args miss {flag}");
-    }
     assert!(selection.iter().any(|a| a.contains("height<=1080")));
     assert!(selection.iter().any(|a| a.contains("res:1080")));
     assert!(!selection.iter().any(|a| a.contains("1440")));
+    // The crate appends the dump flag and the URL, so the selection never
+    // carries them.
+    assert!(!selection.iter().any(|a| a == "--dump-single-json"));
 }
 
 #[tokio::test]

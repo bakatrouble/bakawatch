@@ -11,9 +11,7 @@ use std::sync::Mutex;
 
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
-use bakawatch_media::resolve::ladder::{
-    PLAYBACK_MAX_HEIGHT, ytdlp_format_args, ytdlp_selection_args,
-};
+use bakawatch_media::resolve::ladder::{PLAYBACK_MAX_HEIGHT, ytdlp_selection_args};
 use bakawatch_media::resolve::{ExtractFailure, Extractor, ResolveFailure, ResolveInput};
 use bakawatch_media::resolve::{resolve_media_source, shape_jellyfin_emby};
 use bakawatch_media::ytdlp::{FormatInfo, VideoInfo};

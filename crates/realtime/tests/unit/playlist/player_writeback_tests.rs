@@ -5,13 +5,13 @@
 
 use serde_json::json;
 
+use crate::support::decode_playlist;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::resolve::live::apply_sync_op;
 use bakawatch_schema::room::action_detail::{
     ActionLogDetail, PlaylistItemErrorDetail, StoredActionLogDetail,
 };
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState, create_room_state};
-use bakawatch_schema::shared::playlist::command::decode_playlist_command;
 use bakawatch_schema::ws::ClientMessage;
 
 const NOW: i64 = 1_700_000_000_000;
@@ -54,7 +54,7 @@ fn send(state: &mut RoomState, msg_type: &str, fields: serde_json::Value) {
         .as_object_mut()
         .expect("fields object")
         .insert("type".to_owned(), json!(msg_type));
-    let cmd = decode_playlist_command(msg_type, &envelope).expect("valid envelope");
+    let cmd = decode_playlist(msg_type, &envelope).expect("valid envelope");
     apply_sync_op(state, &cmd, &ctx(), true).expect("op applies");
 }
 

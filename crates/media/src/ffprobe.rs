@@ -69,16 +69,6 @@ pub enum DurationError {
     Probe(String),
 }
 
-/// True when the `ffprobe` binary runs (checked once per call; a missing
-/// binary is a plain probe failure, leaving the item unchanged).
-#[must_use]
-pub fn ffprobe_available() -> bool {
-    std::process::Command::new("ffprobe")
-        .arg("-version")
-        .output()
-        .is_ok_and(|out| out.status.success())
-}
-
 /// Container duration in seconds for the file at `target`, or why the probe
 /// failed. `target` is passed to ffprobe as-is: the duration policy
 /// ([`crate::duration`]) applies the SSRF gate and the sane-range check

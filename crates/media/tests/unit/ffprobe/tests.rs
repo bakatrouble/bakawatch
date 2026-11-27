@@ -9,8 +9,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use bakawatch_media::ffprobe::{attached_pic_index, ffprobe_available, probe_attached_pic};
+use bakawatch_media::ffprobe::{attached_pic_index, probe_attached_pic};
 use easy_ffprobe::FfProbe;
+
+use crate::support::ffprobe_available;
 
 static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 

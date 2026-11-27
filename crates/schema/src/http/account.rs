@@ -18,9 +18,6 @@ pub struct Credentials {
     pub password: String,
 }
 
-/// Login request body: the shared [`Credentials`].
-pub type LoginRequest = Credentials;
-
 /// Success body for register (`201`) and login (`200`).
 /// @openapi
 #[derive(Debug, Serialize, Deserialize)]

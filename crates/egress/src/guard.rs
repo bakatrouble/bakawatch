@@ -96,7 +96,7 @@ pub trait DnsLookup {
     fn lookup(&self, hostname: &str) -> Result<Vec<IpAddr>, DnsLookupError>;
 }
 
-/// Rejection reasons for [`assert_public_http_url`].
+/// Rejection reasons for [`assert_public_http_url_with_allowlist`].
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum UrlSafetyError {
     /// The input is not a parseable absolute URL.
@@ -290,11 +290,6 @@ pub fn assert_public_http_url_with_allowlist(
     Ok(url)
 }
 
-/// Sync check with no exemptions.
-pub fn assert_public_http_url(raw: &str) -> Result<Url, UrlSafetyError> {
-    assert_public_http_url_with_allowlist(raw, &AllowList::empty())
-}
-
 /// Sync check plus DNS re-resolution: rejects when any resolved address is
 /// blocked. Allowlisted hostnames skip re-resolution; allowlisted IPs/CIDRs
 /// exempt resolved addresses. The metadata address is never exempt.
@@ -329,12 +324,4 @@ fn assert_public_http_url_resolved_with_allowlist_impl(
         check_ip(address, allow)?;
     }
     Ok(url)
-}
-
-/// Resolved check with no exemptions.
-pub fn assert_public_http_url_resolved(
-    raw: &str,
-    lookup: &dyn DnsLookup,
-) -> Result<Url, UrlSafetyError> {
-    assert_public_http_url_resolved_with_allowlist(raw, lookup, &AllowList::empty())
 }

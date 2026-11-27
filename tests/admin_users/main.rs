@@ -29,7 +29,7 @@ use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_schema::audit::AuditAction;
-use bakawatch_schema::http::account::LoginRequest;
+use bakawatch_schema::http::account::Credentials;
 use bakawatch_store::Store;
 use bakawatch_store::accounts::RegisterOutcome;
 use bakawatch_store::repos::audit::AuditEntry;

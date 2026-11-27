@@ -9,15 +9,15 @@ fn pending_request_ids_are_unique_and_completable() {
     let (a, mut rx_a) = pending.begin("r", "m");
     let (b, _) = pending.begin("r", "m");
     assert_ne!(a, b);
-    assert_eq!(pending.pending_count(), 2);
     assert_eq!(pending.target(&a), Some(("r".to_owned(), "m".to_owned())));
+    assert!(pending.target(&b).is_some(), "second request stays parked");
     assert!(pending.complete(&a, Ok(vec![1, 2, 3])));
     assert_eq!(rx_a.try_recv(), Ok(Ok(vec![1, 2, 3])));
     // Unknown ids complete to false; completing twice fails the second.
     assert!(!pending.complete("nope", Ok(vec![])));
     assert_eq!(pending.target(&a), None);
     pending.cancel(&b);
-    assert_eq!(pending.pending_count(), 0);
+    assert_eq!(pending.target(&b), None, "cancel drops the parked request");
 }
 
 #[test]
@@ -41,10 +41,13 @@ fn provider_presence_counts_sockets_per_media() {
     table.mark_ready("r", "m", "owner", 1);
     table.mark_ready("r", "m", "owner", 2);
     assert!(table.is_online("r", "m"));
-    assert_eq!(table.owner_of("r", "m").as_deref(), Some("owner"));
     assert!(!table.mark_unready("r", "m", 1));
     assert!(table.is_online("r", "m"));
-    assert!(table.mark_unready("r", "m", 2));
+    // The last socket going away reports the owner the media was served by.
+    assert_eq!(
+        table.socket_gone(2),
+        vec![("r".to_owned(), "m".to_owned(), "owner".to_owned())]
+    );
     assert!(!table.is_online("r", "m"));
     // Unknown media unmarks to false, never panics.
     assert!(!table.mark_unready("r", "m", 9));

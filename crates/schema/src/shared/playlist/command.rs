@@ -159,31 +159,3 @@ pub enum PlaylistCommand {
     ItemDuration(PlaylistItemDurationMessage),
     ItemTitle(PlaylistItemTitleMessage),
 }
-
-/// Decode one playlist command from the flat envelope value (the message
-/// type plus its fields, as the handlers see them). Serde validates the
-/// shape; range checks stay on the typed structs at the call site. `Err` is
-/// the wire-shaped decode failure the caller maps to `invalid_payload`.
-pub fn decode_playlist_command(
-    msg_type: &str,
-    envelope: &serde_json::Value,
-) -> Result<PlaylistCommand, serde_json::Error> {
-    match msg_type {
-        "playlist:select" => serde_json::from_value(envelope.clone()).map(PlaylistCommand::Select),
-        "playlist:advance" => {
-            serde_json::from_value(envelope.clone()).map(PlaylistCommand::Advance)
-        }
-        "playlist:item:error" => {
-            serde_json::from_value(envelope.clone()).map(PlaylistCommand::ItemError)
-        }
-        "playlist:item:duration" => {
-            serde_json::from_value(envelope.clone()).map(PlaylistCommand::ItemDuration)
-        }
-        "playlist:item:title" => {
-            serde_json::from_value(envelope.clone()).map(PlaylistCommand::ItemTitle)
-        }
-        _ => Err(serde::de::Error::custom(format!(
-            "unknown playlist message type: {msg_type}"
-        ))),
-    }
-}

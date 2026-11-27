@@ -1,8 +1,6 @@
 //! [`ProxyHls`](bakawatch_media::proxy::hls::ProxyHls) tests: the live token repo,
 //! fake DNS, scripted playlists, no network.
 
-use std::time::Duration;
-
 use super::FakeDns;
 use super::token_repo;
 use bakawatch_egress::guard::AllowList;
@@ -265,22 +263,21 @@ async fn cache_hit_avoids_remint() {
         "HLS cache hit mints nothing even with a cold by-url index"
     );
 
-    // Zero TTL bypasses the cache; with the by-url index cold, every child
-    // is minted afresh under a new token.
-    let zero_ttl =
-        ProxyHls::new(store.clone(), FakeDns, AllowList::empty()).with_ttl(Duration::ZERO);
+    // A rewriter with an empty cache (a cache miss) and the by-url index
+    // still cold mints every child afresh under a new token.
+    let cold = rewriter(store.clone());
     let HlsRewriteOutcome::Rewritten {
         body: fresh_body, ..
-    } = rewrite(&zero_ttl, MEDIA, target).await
+    } = rewrite(&cold, MEDIA, target).await
     else {
-        panic!("zero-TTL rewrite still produces a body");
+        panic!("cold-cache rewrite still produces a body");
     };
     let old_tokens = proxy_tokens(&first_body);
     let fresh_tokens = proxy_tokens(&fresh_body);
-    assert_eq!(fresh_tokens.len(), 4, "zero TTL rewrites every child");
+    assert_eq!(fresh_tokens.len(), 4, "a cache miss rewrites every child");
     assert!(
         fresh_tokens.iter().all(|t| !old_tokens.contains(t)),
-        "zero TTL always re-mints"
+        "a cache miss always re-mints"
     );
 }
 

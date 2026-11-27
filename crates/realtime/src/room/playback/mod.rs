@@ -245,7 +245,7 @@ pub fn apply_rate(state: &mut RoomState, rate: f64, actor: &str, now_ms: i64, li
     );
 }
 
-/// Apply one decoded playback command. Infallible: [`decode_command`]
+/// Apply one decoded playback command. Infallible: [`playback_command_from_message`](bakawatch_schema::ws::client::playback_command_from_message)
 /// validated the shape and the ranges, so this only mutates. Returns `false`
 /// when the command changed nothing (a play or pause the room already is in);
 /// the caller then skips the room-wide fan-out.

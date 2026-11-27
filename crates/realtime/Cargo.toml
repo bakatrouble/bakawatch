@@ -31,6 +31,8 @@ yt-dlp.workspace = true
 # The engine's unit tests use the store's test helpers (the store dependency
 # builds without `cfg(test)`), so dev-dependencies enable them.
 bakawatch-store = { workspace = true, features = ["test-helpers"] }
+# The pending-chunk observer (`PendingChunks::pending_count`) is test-only.
+bakawatch-media = { workspace = true, features = ["test-helpers"] }
 criterion.workspace = true
 
 # Test helpers and doubles behind a `test-helpers` feature, so release builds

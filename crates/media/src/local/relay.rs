@@ -117,7 +117,9 @@ impl PendingChunks {
             .remove(request_id);
     }
 
-    /// In-flight request count. Tests use this to prove no request leaks.
+    /// In-flight request count. Integration tests use this to prove no
+    /// request leaks; release builds do not carry it.
+    #[cfg(feature = "test-helpers")]
     #[must_use]
     pub fn pending_count(&self) -> usize {
         self.inner
@@ -213,16 +215,6 @@ impl ProviderTable {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains_key(&(room_id.to_owned(), media_id.to_owned()))
-    }
-
-    /// Current owner of `media_id` in `room`, if any socket serves it.
-    #[must_use]
-    pub fn owner_of(&self, room_id: &str, media_id: &str) -> Option<String> {
-        self.inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .get(&(room_id.to_owned(), media_id.to_owned()))
-            .map(|entry| entry.owner_user_id.clone())
     }
 }
 

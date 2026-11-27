@@ -5,10 +5,14 @@ use bakawatch_realtime::identity::IdentityError;
 use bakawatch_realtime::identity::argon::{hash_join_password, verify_secret_async};
 use bakawatch_realtime::room::security::{RoomSecurityError, apply_join_password};
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::shared::{PlaybackCommand, PlaybackError, PlaylistCommand};
+use bakawatch_schema::ws::ClientMessage;
+use bakawatch_schema::ws::client::{playback_command_from_message, playlist_command_from_message};
 use bakawatch_store::Store;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
+use serde_json::Value;
 
 /// A fresh anonymous user secret: 32 random bytes, base64url without padding
 /// (43 ASCII characters).
@@ -48,4 +52,28 @@ pub fn set_join_password(
     let (hash, salt) = hash_join_password(password)?;
     apply_join_password(state, hash, salt, now_ms);
     Ok(())
+}
+
+/// Tag the flat envelope with `msg_type` (the routing key) and parse it into
+/// the typed union. A non-object envelope has no tag and fails to parse.
+fn client_message(msg_type: &str, envelope: &Value) -> Result<ClientMessage, serde_json::Error> {
+    let mut tagged = envelope.clone();
+    if let Some(object) = tagged.as_object_mut() {
+        object.insert("type".to_owned(), Value::String(msg_type.to_owned()));
+    }
+    serde_json::from_value(tagged)
+}
+
+/// Decode one playback command; `Err` is the `invalid_payload` nack.
+pub fn decode_playback(msg_type: &str, envelope: &Value) -> Result<PlaybackCommand, PlaybackError> {
+    let msg = client_message(msg_type, envelope).map_err(|_| PlaybackError::InvalidPayload)?;
+    playback_command_from_message(&msg)
+}
+
+/// Decode one playlist command; `Err` is the wire-shaped decode failure.
+pub fn decode_playlist(
+    msg_type: &str,
+    envelope: &Value,
+) -> Result<PlaylistCommand, serde_json::Error> {
+    playlist_command_from_message(&client_message(msg_type, envelope)?)
 }

@@ -2,11 +2,11 @@
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use crate::support::ffprobe_available;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::duration::{MAX_DURATION_SECS, checked_duration, probe_duration};
 use bakawatch_media::ffprobe::DurationError;
-use bakawatch_media::ffprobe::ffprobe_available;
 
 static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 
