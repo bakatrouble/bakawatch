@@ -28,22 +28,18 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex};
-use std::time::Duration;
 
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::{DnsLookup, assert_public_http_url_resolved_with_allowlist};
 
 pub mod keys;
 
+use crate::ffmpeg;
 use crate::ffprobe::probe_attached_pic;
 use keys::{is_valid_key, offset_secs};
 
 /// Width of the generated thumbnail image in px (height follows aspect).
 pub const THUMBNAIL_WIDTH: u32 = 320;
-/// Per-step ffmpeg budget, including process spawn and the image build.
-pub const GENERATION_TIMEOUT: Duration = Duration::from_secs(25);
-/// ffmpeg HTTP I/O timeout, in microseconds (`-timeout` takes µs).
-const FFMPEG_IO_TIMEOUT_USEC: &str = "10000000";
 /// Cache-Control for served thumbnails: keys are content-addressed.
 pub const THUMBNAIL_CACHE_CONTROL: &str = "public, max-age=31536000, immutable";
 
@@ -204,33 +200,8 @@ pub async fn generate_thumbnail(
     let tmp = out.with_extension("part.jpg");
     let scale = format!("scale={THUMBNAIL_WIDTH}:-1");
     if let Some(index) = probe_attached_pic(&checked).await {
-        let map = format!("0:{index}");
-        if ffmpeg_to_jpeg(
-            &[
-                "-hide_banner",
-                "-loglevel",
-                "error",
-                "-nostdin",
-                "-y",
-                "-timeout",
-                FFMPEG_IO_TIMEOUT_USEC,
-                "-i",
-                checked.as_str(),
-                "-map",
-                &map,
-                "-frames:v",
-                "1",
-                "-vf",
-                &scale,
-                "-q:v",
-                "4",
-                &tmp.to_string_lossy(),
-            ],
-            &tmp,
-        )
-        .await
-        .is_ok()
-        {
+        let args = ffmpeg::cover_art_args(checked.as_str(), index, &scale, &tmp.to_string_lossy());
+        if ffmpeg::run_to_jpeg(&args, &tmp).await.is_ok() {
             publish(&tmp, out).await?;
             return Ok(ThumbnailSource::CoverArt);
         }
@@ -238,73 +209,12 @@ pub async fn generate_thumbnail(
         // rather than leaving the item without a thumbnail.
     }
     let offset = offset_secs(duration_secs).to_string();
-    // `0:V` selects real video streams only, so a detected-but-broken
-    // attached picture can never shadow the frame fallback.
-    ffmpeg_to_jpeg(
-        &[
-            "-hide_banner",
-            "-loglevel",
-            "error",
-            "-nostdin",
-            "-y",
-            "-ss",
-            &offset,
-            "-timeout",
-            FFMPEG_IO_TIMEOUT_USEC,
-            "-i",
-            checked.as_str(),
-            "-map",
-            "0:V",
-            "-frames:v",
-            "1",
-            "-vf",
-            &scale,
-            "-q:v",
-            "4",
-            &tmp.to_string_lossy(),
-        ],
-        &tmp,
-    )
-    .await?;
+    let args = ffmpeg::frame_args(checked.as_str(), &offset, &scale, &tmp.to_string_lossy());
+    ffmpeg::run_to_jpeg(&args, &tmp)
+        .await
+        .map_err(GenerateError::Ffmpeg)?;
     publish(&tmp, out).await?;
     Ok(ThumbnailSource::Frame)
-}
-
-/// Run ffmpeg with `args`, expecting a single JPEG at `tmp`. Validates the
-/// SOI marker and removes `tmp` on failure; any failure (spawn, timeout,
-/// exit status, non-JPEG) is a [`GenerateError`]. When this process started
-/// the egress, `-http_proxy` goes first so ffmpeg's HTTP reads of the input
-/// are routed through it (ffmpeg applies input options to the next `-i`).
-async fn ffmpeg_to_jpeg(args: &[&str], tmp: &Path) -> Result<(), GenerateError> {
-    let mut command = tokio::process::Command::new("ffmpeg");
-    if let Some(proxy) = bakawatch_egress::endpoint::proxy_url() {
-        command.args(["-http_proxy", proxy.as_str()]);
-    }
-    let mut child = command
-        .args(args)
-        .spawn()
-        .map_err(|e| GenerateError::Ffmpeg(format!("ffmpeg unavailable: {e}")))?;
-    let status = tokio::time::timeout(GENERATION_TIMEOUT, child.wait())
-        .await
-        .map_err(|_| {
-            let _ = child.start_kill();
-            GenerateError::Ffmpeg("ffmpeg timed out".to_owned())
-        })?
-        .map_err(|e| GenerateError::Ffmpeg(format!("ffmpeg wait failed: {e}")))?;
-    if !status.success() {
-        let _ = tokio::fs::remove_file(tmp).await;
-        return Err(GenerateError::Ffmpeg(format!(
-            "ffmpeg exited with {status}"
-        )));
-    }
-    let bytes = tokio::fs::read(tmp)
-        .await
-        .map_err(|e| GenerateError::Ffmpeg(format!("image unreadable: {e}")))?;
-    if bytes.len() < 2 || bytes[0] != 0xFF || bytes[1] != 0xD8 {
-        let _ = tokio::fs::remove_file(tmp).await;
-        return Err(GenerateError::Ffmpeg("ffmpeg produced no JPEG".to_owned()));
-    }
-    Ok(())
 }
 
 /// Publish a validated staged image into the cache.

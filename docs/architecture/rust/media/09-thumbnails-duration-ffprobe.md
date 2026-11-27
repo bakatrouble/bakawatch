@@ -33,8 +33,8 @@ and YouTube/Vimeo brands are never given to ffmpeg/ffprobe.
 | Item | Value / Shape | Purpose |
 | --- | --- | --- |
 | `THUMBNAIL_WIDTH` | `320` | Output width; height follows aspect |
-| `GENERATION_TIMEOUT` | `25 s` | Per-step ffmpeg budget including spawn and image build |
-| `FFMPEG_IO_TIMEOUT_USEC` (private) | `"10000000"` | ffmpeg `-timeout` in µs (10 s) |
+| `ffmpeg::GENERATION_TIMEOUT` | `25 s` | Per-run ffmpeg budget including spawn and image build (module `crate::ffmpeg`) |
+| `ffmpeg::IO_TIMEOUT_USEC` (private) | `"10000000"` | ffmpeg `-timeout` in µs (10 s) |
 | `THUMBNAIL_CACHE_CONTROL` | `public, max-age=31536000, immutable` | Keys are content-addressed |
 | `GenerateError` | `enum { Blocked(String), Ffmpeg(String) }` | `Blocked` fires before any process spawns |
 | `ThumbnailSource` | `enum { CoverArt, Frame }` | Logs/tests only; key, route and payload are identical |
@@ -54,7 +54,7 @@ and YouTube/Vimeo brands are never given to ffmpeg/ffprobe.
 | `ThumbnailCache::release` | `(&self, key)` | Releases the slot (also on guard drop) | lock | none |
 | `GenerationGuard::drop` | `drop(&mut self)` | Releases the slot | lock | none |
 | `generate_thumbnail` | `async (fetch_url, duration_secs: Option<f64>, out: &Path, allow, dns) -> Result<ThumbnailSource, GenerateError>` | See below | **SSRF DNS**, fs writes, **ffprobe and ffmpeg subprocesses** | `Blocked`, `Ffmpeg` |
-| `ffmpeg_to_jpeg` (private) | `async (args: &[&str], tmp: &Path) -> Result<(), GenerateError>` | Runs ffmpeg (with `-http_proxy <egress>` first when the endpoint is installed, so HTTP input reads use the guard), waits under `GENERATION_TIMEOUT`, kills on timeout (`start_kill`), requires a JPEG SOI (`0xFF 0xD8`), removes `tmp` on failure | **subprocess**, timer, fs | `Ffmpeg` |
+| `ffmpeg::run_to_jpeg` | `async (args: &[String], tmp: &Path) -> Result<(), String>` (argument builders: `ffmpeg::cover_art_args`, `ffmpeg::frame_args`) | Runs ffmpeg (with `-http_proxy <egress>` first when the endpoint is installed, so HTTP input reads use the guard), waits under `GENERATION_TIMEOUT`, kills on timeout (`start_kill`), requires a JPEG SOI (`0xFF 0xD8`), removes `tmp` on failure | **subprocess**, timer, fs | `Ffmpeg` |
 | `publish` (private) | `async (tmp, out) -> Result<(), GenerateError>` | Renames the staged file into the cache | fs rename | `Ffmpeg("cache publish failed: …")` |
 
 `generate_thumbnail` order:

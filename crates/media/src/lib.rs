@@ -41,6 +41,7 @@
 
 pub mod config;
 pub mod duration;
+pub mod ffmpeg;
 pub mod ffprobe;
 pub mod local;
 pub mod model;
