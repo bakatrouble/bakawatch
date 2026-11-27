@@ -28,7 +28,9 @@ use yt_dlp::model::chapter::Chapter;
 
 use super::error::YtDlpError;
 use super::gate::with_slot;
-use super::metrics::{MetricsHook, YtDlpMetrics};
+use bakawatch_schema::http::system::YtDlpMetrics;
+
+use super::metrics::MetricsHook;
 
 /// Settings for [`YtDlp`]: the small config struct
 /// [`MediaArgs::ytdlp_config`](crate::config::MediaArgs::ytdlp_config) fills
@@ -273,5 +275,13 @@ impl YtDlp {
     #[must_use]
     pub fn statistics(&self) -> &yt_dlp::stats::StatisticsTracker {
         self.downloader.statistics()
+    }
+
+    /// The crate statistics snapshot for `/api/health`, as the crate's own
+    /// serde JSON. The shape is the crate's `GlobalSnapshot`, not ours.
+    pub async fn statistics_json(&self) -> serde_json::Value {
+        // A plain derived `Serialize` with string keys cannot fail here; a
+        // null would mean the crate changed its snapshot shape.
+        serde_json::to_value(self.statistics().snapshot().await).unwrap_or_default()
     }
 }

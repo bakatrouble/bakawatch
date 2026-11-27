@@ -17,17 +17,20 @@ normalizer, so a `503` keeps its JSON body).
   - `ok`: boolean, true when Valkey answered;
   - `valkey`: `"up"` or `"down"`;
   - `draining`: the hub's shutdown flag;
-  - `ytDlp.metrics` (`YtDlpMetricsBody`, camelCase): `videoFetched`, `videoFetchFailed`,
+  - `ytDlp.metrics` (`YtDlpMetrics`, camelCase): `videoFetched`, `videoFetchFailed`,
     `formatsSelected`, `postprocessStarted`, `postprocessCompleted`, `postprocessFailed`;
-  - `ytDlp.statistics`: the yt-dlp crate's `statistics().snapshot()` as JSON, or `null` when
-    no handle is attached;
+  - `ytDlp.statistics`: the yt-dlp crate's own `GlobalSnapshot` serde JSON
+    (`downloads`, `fetches`, `post_processing`, `playlists`, `active_count`,
+    `active_downloads`, `recent_downloads`; `Duration` as `{secs, nanos}`), or
+    `null` when no handle is attached. The shape belongs to the crate, so the
+    schema documents it as a free-form object;
   - `rateLimit.limits.{proxy_ip, proxy_token, media_check, playlist_preview}.rejected` —
     the 429 counters; all four keys are always present.
 - Handler chain: `crates/api/src/routes/health.rs:health` over `HealthState::live(store, hub,
   ytdlp)` with `.with_rate_metrics(rate_metrics)` (`crates/api/src/app.rs`):
   `ping_valkey` → `Store::is_healthy` (Valkey ping through the throttle repo handle);
   `is_draining` → `RoomHub::is_draining` (the watch channel);
-  `ytdlp_metrics` → `YtDlp::metrics`; `ytdlp_statistics` → `YtDlp::statistics().snapshot()`;
+  `ytdlp_metrics` → `YtDlp::metrics`; `ytdlp_statistics` → `YtDlp::statistics_json()` (the crate snapshot as its own serde JSON);
   `rate_limit` → `RateLimitMetrics::snapshot`.
 - Store: one Valkey ping. No fan-out, no background work.
 - Consumers: container/load-balancer probes. The web app does not call it.

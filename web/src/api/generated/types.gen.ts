@@ -414,11 +414,11 @@ export type HealthResponse = {
  */
 export type HealthYtDlp = {
     /**
-     * Hook-counter snapshot with camelCase keys.
+     * Hook-counter snapshot.
      */
-    metrics: YtDlpMetricsBody;
+    metrics: YtDlpMetrics;
     /**
-     * Crate statistics snapshot, or `null` with no handle attached.
+     * The yt-dlp crate's own `GlobalSnapshot` serialization, or `null` with no handle attached. Its shape belongs to the crate, not to this schema, so it stays a free-form object here.
      */
     statistics: unknown;
 };
@@ -1376,9 +1376,9 @@ export type ViewerMediaPreference = {
 };
 
 /**
- * `YtDlpMetrics` with camelCase keys for the health body. (The metrics struct itself keeps snake_case; the rename lives here so the T16-owned module is untouched.)
+ * yt-dlp hook counters: `ytDlp.metrics`. Counts since process start.
  */
-export type YtDlpMetricsBody = {
+export type YtDlpMetrics = {
     /**
      * `VideoFetched` events seen since process start.
      */

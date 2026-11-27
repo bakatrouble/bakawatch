@@ -134,8 +134,8 @@ wires it yet, per the doc comment).
 
 | Type | Endpoint | Wire shape | Notes |
 | --- | --- | --- | --- |
-| `YtDlpMetricsBody` | inside health | `{videoFetched, videoFetchFailed, formatsSelected, postprocessStarted, postprocessCompleted, postprocessFailed}` (camelCase) | Hook counters since process start |
-| `HealthYtDlp` | inside health | `{metrics, statistics}` | `statistics` is an arbitrary JSON value, `null` when no yt-dlp handle is attached |
+| `YtDlpMetrics` | inside health | `{videoFetched, videoFetchFailed, formatsSelected, postprocessStarted, postprocessCompleted, postprocessFailed}` (camelCase) | Hook counters since process start; lives here (not in media) so the health body can reference it |
+| `HealthYtDlp` | inside health | `{metrics, statistics}` | `statistics` is the yt-dlp crate's own `GlobalSnapshot` serde JSON (a free-form object, keys and shape owned by the crate), `null` when no yt-dlp handle is attached |
 | `HealthResponse` | `GET /api/health` | `{ok, valkey, draining, ytDlp, rateLimit}` | `ok` true when the process is up and Valkey answers `PING`; `valkey` is `"up"`/`"down"`; the route also returns 503 with the same body when Valkey is down |
 | `ReadyResponse` | `GET /api/ready` | `{ok, ready, draining, valkey}` | `ready` equals `ok` |
 

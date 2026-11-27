@@ -1,4 +1,5 @@
 use bakawatch_media::ytdlp::metrics::*;
+use bakawatch_schema::http::system::YtDlpMetrics;
 
 use yt_dlp::events::{DownloadEvent, EventHook};
 

@@ -2326,10 +2326,13 @@ components:
       type: object
       properties:
         metrics:
-          $ref: "#/components/schemas/YtDlpMetricsBody"
-          description: Hook-counter snapshot with camelCase keys.
+          $ref: "#/components/schemas/YtDlpMetrics"
+          description: Hook-counter snapshot.
         statistics:
-          description: Crate statistics snapshot, or `null` with no handle attached.
+          description: >-
+            The yt-dlp crate's own `GlobalSnapshot` serialization, or `null` with no handle
+            attached. Its shape belongs to the crate, not to this schema, so it stays a
+            free-form object here.
       required:
       - metrics
       - statistics
@@ -3460,7 +3463,7 @@ components:
           type: integer
           format: int64
       description: "One viewer's choice for one playlist item: rendition (`streamId`), caption track (`textTrackId`, `null` disables captions explicitly) and audio track (`audioTrackId`)."
-    YtDlpMetricsBody:
+    YtDlpMetrics:
       type: object
       properties:
         videoFetched:
@@ -3500,4 +3503,4 @@ components:
       - postprocessStarted
       - postprocessCompleted
       - postprocessFailed
-      description: "`YtDlpMetrics` with camelCase keys for the health body. (The metrics struct itself keeps snake_case; the rename lives here so the T16-owned module is untouched.)"
+      description: "yt-dlp hook counters: `ytDlp.metrics`. Counts since process start."

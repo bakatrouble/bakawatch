@@ -19,17 +19,16 @@ Modules: `routes/health.rs`, `local.rs`, `local_gate.rs`, `local_range.rs`,
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
 | `PingFuture` | `type = Pin<Box<dyn Future<Output = bool> + Send + 'static>>` (private) | Boxed Valkey ping. | — |
-| `StatisticsFuture` | `type = Pin<Box<dyn Future<Output = Value> + Send + 'static>>` (private) | Boxed yt-dlp statistics snapshot. | — |
+| `StatisticsFuture` | `type = Pin<Box<dyn Future<Output = Option<Value>> + Send + 'static>>` (private) | Boxed yt-dlp statistics snapshot (the crate's serde JSON); `None` with no handle. | — |
 | `HealthState` | `#[derive(Clone)] pub struct` | Five `Arc<dyn Fn ...>` closures: ping Valkey, drain flag, yt-dlp metrics, yt-dlp statistics, rate-limit snapshot. `Debug` is implemented manually (`finish_non_exhaustive`). | — |
-| `HealthState::live` | `pub fn live(store: &Store, hub: &RoomHub, ytdlp: Option<&YtDlp>) -> Self` | Production state: `Store::is_healthy` ping, `RoomHub::is_draining`, yt-dlp hook counters and `statistics().snapshot()`, an all-zero rate-limit snapshot until `with_rate_metrics`. A missing handle reads as zeroed metrics and `null` statistics. | No I/O at build time; the closures do I/O per request. |
+| `HealthState::live` | `pub fn live(store: &Store, hub: &RoomHub, ytdlp: Option<&YtDlp>) -> Self` | Production state: `Store::is_healthy` ping, `RoomHub::is_draining`, yt-dlp hook counters and `YtDlp::statistics_json()`, an all-zero rate-limit snapshot until `with_rate_metrics`. A missing handle reads as zeroed metrics and `null` statistics. | No I/O at build time; the closures do I/O per request. |
 | `HealthState::with_rate_metrics` | `pub fn with_rate_metrics(self, metrics: RateLimitMetrics) -> Self` | Replaces the rate-limit snapshot closure with the shared counters. | None. |
-| `HealthState::fake` | `pub fn fake(valkey_up: bool, draining: bool, metrics: YtDlpMetrics, statistics: Value) -> Self` | Canned values for tests. | None. |
+| `HealthState::fake` | `pub fn fake(valkey_up: bool, draining: bool, metrics: YtDlpMetrics, statistics: Option<Value>) -> Self` | Canned values for tests (`None` is the no-handle shape). | None. |
 | `HealthState::valkey_up` | `async fn valkey_up(&self) -> bool` (private) | Runs the ping closure. | One Valkey `PING`. |
 | `HealthState::draining` | `fn draining(&self) -> bool` (private) | Reads the drain closure. | None. |
 | `HealthState::metrics` | `fn metrics(&self) -> YtDlpMetrics` (private) | Reads the hook counters. | None. |
-| `HealthState::statistics` | `async fn statistics(&self) -> Value` (private) | Awaits the statistics closure. | Reads the yt-dlp statistics tracker. |
+| `HealthState::statistics` | `async fn statistics(&self) -> Option<Value>` (private) | Awaits the statistics closure. | Reads the yt-dlp statistics tracker. |
 | `HealthState::rate_limit` | `fn rate_limit(&self) -> RateLimitSnapshot` (private) | Reads the rejection counters. | None. |
-| `metrics_body` | `fn metrics_body(YtDlpMetrics) -> YtDlpMetricsBody` (private) | Renames to camelCase for the body. | None. |
 | `health` | `pub async fn health(State(state): State<HealthState>) -> (StatusCode, Json<HealthResponse>)` | `GET /api/health`: `200` when Valkey answers, `503` otherwise; body `{ok, valkey, draining, ytDlp:{metrics,statistics}, rateLimit}` in both cases. | One Valkey ping, statistics read. |
 | `ready` | `pub async fn ready(State(state): State<HealthState>) -> (StatusCode, Json<ReadyResponse>)` | `GET /api/ready`: `200` when not draining and Valkey up, else `503`; body `{ok, ready, draining, valkey}`. | One Valkey ping. |
 | `router` | `pub fn router(state: HealthState) -> Router` | `/health` GET, `/ready` GET. | None. |

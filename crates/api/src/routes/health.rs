@@ -2,12 +2,12 @@
 //!
 //! * `/api/health`: liveness. 200 when the process is up and Valkey answers
 //!   `PING`, 503 when Valkey is down (the body still carries the metrics).
-//!   Shape (all field names camelCase):
-//!   `{ok, valkey, draining, ytDlp: {metrics, statistics}, rateLimit: {limits}}`.
-//!   `ytDlp.metrics` is our hook-counter snapshot
-//!   ([`YtDlpMetrics`], `hooks`); `ytDlp.statistics` is the crate
-//!   `statistics` tracker's `snapshot()`, or `null`
-//!   when no yt-dlp handle is attached.
+//!   Shape: `{ok, valkey, draining, ytDlp: {metrics, statistics}, rateLimit: {limits}}`,
+//!   camelCase keys except the `rateLimit.limits` names.
+//!   `ytDlp.metrics` is our hook-counter snapshot ([`YtDlpMetrics`]);
+//!   `ytDlp.statistics` is the crate `statistics` tracker's own snapshot
+//!   JSON (its `GlobalSnapshot` serde shape), or `null` when no yt-dlp
+//!   handle is attached.
 //! * `/api/ready`: readiness. 503 while draining or when the Valkey `PING`
 //!   fails, else 200. Shape: `{ok, ready, draining, valkey: "up" | "down"}`.
 //!
@@ -29,23 +29,23 @@ use bakawatch_schema::http::HealthYtDlp;
 use bakawatch_schema::http::RateLimitSnapshot;
 use bakawatch_schema::http::ReadyResponse;
 use bakawatch_schema::http::ValkeyStatus;
-use bakawatch_schema::http::YtDlpMetricsBody;
+use bakawatch_schema::http::system::YtDlpMetrics;
+use serde_json::Value;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
 use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
-use serde_json::Value;
 
-use bakawatch_media::ytdlp::{YtDlp, YtDlpMetrics};
+use bakawatch_media::ytdlp::YtDlp;
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
 
 /// Boxed Valkey ping future (owned data only, so handlers stay `'static`).
 type PingFuture = Pin<Box<dyn Future<Output = bool> + Send + 'static>>;
-/// Boxed yt-dlp statistics future (owned data only).
-type StatisticsFuture = Pin<Box<dyn Future<Output = Value> + Send + 'static>>;
+/// Boxed yt-dlp statistics future (owned data only). `None` with no handle.
+type StatisticsFuture = Pin<Box<dyn Future<Output = Option<Value>> + Send + 'static>>;
 
 /// Shared health-probe state: Valkey ping, drain flag, yt-dlp metrics, and
 /// the rate-limit rejection snapshot. Clone shares the underlying closures
@@ -86,9 +86,8 @@ impl HealthState {
             let handle = stats_ytdlp.clone();
             Box::pin(async move {
                 match handle {
-                    Some(ref handle) => serde_json::to_value(handle.statistics().snapshot().await)
-                        .unwrap_or(Value::Null),
-                    None => Value::Null,
+                    Some(handle) => Some(handle.statistics_json().await),
+                    None => None,
                 }
             }) as StatisticsFuture
         });
@@ -118,9 +117,14 @@ impl HealthState {
     }
 
     /// Test state: canned Valkey/drain results, caller-supplied metrics and
-    /// statistics JSON.
+    /// statistics (`None` for the no-handle shape).
     #[must_use]
-    pub fn fake(valkey_up: bool, draining: bool, metrics: YtDlpMetrics, statistics: Value) -> Self {
+    pub fn fake(
+        valkey_up: bool,
+        draining: bool,
+        metrics: YtDlpMetrics,
+        statistics: Option<Value>,
+    ) -> Self {
         let ping_valkey = Arc::new(move || Box::pin(async move { valkey_up }) as PingFuture);
         let is_draining = Arc::new(move || draining);
         let ytdlp_metrics = Arc::new(move || metrics);
@@ -151,7 +155,7 @@ impl HealthState {
         (self.ytdlp_metrics)()
     }
 
-    async fn statistics(&self) -> Value {
+    async fn statistics(&self) -> Option<Value> {
         (self.ytdlp_statistics)().await
     }
 
@@ -163,20 +167,6 @@ impl HealthState {
 impl std::fmt::Debug for HealthState {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("HealthState").finish_non_exhaustive()
-    }
-}
-
-/// `YtDlpMetrics` with camelCase keys for the health body. (The metrics
-/// struct itself keeps snake_case; the rename lives here so the T16-owned
-/// module is untouched.)
-fn metrics_body(metrics: YtDlpMetrics) -> YtDlpMetricsBody {
-    YtDlpMetricsBody {
-        video_fetched: metrics.video_fetched,
-        video_fetch_failed: metrics.video_fetch_failed,
-        formats_selected: metrics.formats_selected,
-        postprocess_started: metrics.postprocess_started,
-        postprocess_completed: metrics.postprocess_completed,
-        postprocess_failed: metrics.postprocess_failed,
     }
 }
 
@@ -196,7 +186,7 @@ pub async fn health(State(state): State<HealthState>) -> (StatusCode, Json<Healt
         valkey: ValkeyStatus::of(up),
         draining: state.draining(),
         ytdlp: HealthYtDlp {
-            metrics: metrics_body(state.metrics()),
+            metrics: state.metrics(),
             statistics: state.statistics().await,
         },
         rate_limit: state.rate_limit(),

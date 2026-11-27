@@ -13,7 +13,7 @@
 //!   crate's own keys already live under `yt-dlp:*`, separate from the app
 //!   `room:`/`media:`/`user:` keys;
 //! * registering a [`metrics::MetricsHook`] plus the crate `statistics`
-//!   tracker, exposed for `/api/health`.
+//!   tracker, exposed for `/api/health` (the tracker's own snapshot JSON).
 //!
 //! What this module deliberately does NOT do:
 //!
@@ -45,7 +45,7 @@ pub use lock::{
     LockError, extract_failover_wait_ms, heartbeat_interval, lock_heartbeat_ttl_secs,
     with_extract_lock,
 };
-pub use metrics::{HookCounters, MetricsHook, YtDlpMetrics};
+pub use metrics::{HookCounters, MetricsHook};
 pub use neg_cache::{GuardedExtractError, fetch_with_neg_cache};
 pub use reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,

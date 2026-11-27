@@ -44,8 +44,8 @@ async fn spawn(state: WsState) -> SocketAddr {
     let health = HealthState::fake(
         true,
         false,
-        bakawatch_media::ytdlp::YtDlpMetrics::default(),
-        serde_json::Value::Null,
+        bakawatch_schema::http::system::YtDlpMetrics::default(),
+        None,
     );
     let app = axum::Router::new()
         .nest("/api", bakawatch_api::routes::health::router(health))

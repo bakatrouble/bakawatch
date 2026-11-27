@@ -112,7 +112,7 @@ Shared: `AnonymousIdentity` (`http/mod.rs`).
 | `LimitRejections` | response block | `GET /api/health` | [06](06-http-dtos.md) |
 | `RateLimitLimits` | response block | `GET /api/health` | [06](06-http-dtos.md) |
 | `RateLimitSnapshot` | response block | `GET /api/health` | [06](06-http-dtos.md) |
-| `YtDlpMetricsBody` | response block | `GET /api/health` | [06](06-http-dtos.md) |
+| `YtDlpMetrics` | response block | `GET /api/health` | [06](06-http-dtos.md) |
 | `HealthYtDlp` | response block | `GET /api/health` | [06](06-http-dtos.md) |
 | `HealthResponse` | response | `GET /api/health` (`200` up, `503` Valkey down) | [06](06-http-dtos.md) |
 | `ReadyResponse` | response | `GET /api/ready` | [06](06-http-dtos.md) |

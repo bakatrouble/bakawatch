@@ -6,15 +6,10 @@ use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
 use bakawatch_api::routes::HealthState;
-use bakawatch_media::ytdlp::YtDlpMetrics;
+use bakawatch_schema::http::system::YtDlpMetrics;
 
 pub(crate) fn app() -> axum::Router {
-    let state = HealthState::fake(
-        false,
-        false,
-        YtDlpMetrics::default(),
-        serde_json::Value::Null,
-    );
+    let state = HealthState::fake(false, false, YtDlpMetrics::default(), None);
     axum::Router::new().nest(
         "/api",
         bakawatch_api::routes::health::router(state).merge(bakawatch::openapi::router()),
@@ -171,7 +166,7 @@ pub(crate) const EXPECTED_PATHS: &[&str] = &[
 /// out on `AdminRoomRow.ownerKind` instead of a component. New: the real
 /// problem body (`ProblemBody`), the typed admin-rooms page
 /// (`AdminRoomsResponse`), the typed health and readiness reports
-/// (`HealthResponse`, `HealthYtDlp`, `YtDlpMetricsBody`, `ReadyResponse`),
+/// (`HealthResponse`, `HealthYtDlp`, `YtDlpMetrics`, `ReadyResponse`),
 /// and the named `{ok: true}` bodies (`LogoutResponse`, `UnlinkResponse`,
 /// `DeleteAccountResponse`). Shared structs across WS and REST:
 /// `Credentials` covers register/login, `DisplayNameBody` covers the
@@ -187,7 +182,7 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "RateLimitSnapshot",
     "RateLimitLimits",
     "LimitRejections",
-    "YtDlpMetricsBody",
+    "YtDlpMetrics",
     "ReadyResponse",
     "ValkeyStatus",
     "LoginMethod",

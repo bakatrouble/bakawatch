@@ -11,12 +11,14 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use serde_json::{Value, json};
 use tower::ServiceExt;
 
 use bakawatch_api::routes::HealthState;
 use bakawatch_api::routes::health::router;
-use bakawatch_media::ytdlp::{YtDlp, YtDlpConfig, YtDlpMetrics};
+use bakawatch_media::ytdlp::{YtDlp, YtDlpConfig};
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
+use bakawatch_schema::http::system::YtDlpMetrics;
 
 fn fake_metrics() -> YtDlpMetrics {
     YtDlpMetrics {
@@ -29,15 +31,25 @@ fn fake_metrics() -> YtDlpMetrics {
     }
 }
 
-fn fake_stats() -> serde_json::Value {
-    serde_json::json!({ "fetches": { "attempted": 8 } })
+/// Crate-shaped `GlobalSnapshot` JSON (`Duration` is `{secs, nanos}`,
+/// keys are the crate's snake_case names).
+fn fake_stats() -> Value {
+    json!({
+        "downloads": {"attempted": 3, "completed": 2, "total_duration": {"secs": 9, "nanos": 0}},
+        "fetches": {"attempted": 8, "succeeded": 7},
+        "post_processing": {"attempted": 0},
+        "playlists": {"playlists_fetched": 1},
+        "active_count": 0,
+        "active_downloads": [],
+        "recent_downloads": [],
+    })
 }
 
 fn state_up() -> HealthState {
-    HealthState::fake(true, false, fake_metrics(), fake_stats())
+    HealthState::fake(true, false, fake_metrics(), Some(fake_stats()))
 }
 
-async fn get(app: axum::Router, uri: &str) -> (StatusCode, serde_json::Value) {
+async fn get(app: axum::Router, uri: &str) -> (StatusCode, Value) {
     let response = app
         .oneshot(Request::builder().uri(uri).body(Body::empty()).unwrap())
         .await
@@ -57,12 +69,12 @@ async fn health_body_shape_with_fake_metrics_and_fake_ping() {
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(value["ok"], serde_json::json!(true));
-    assert_eq!(value["valkey"], serde_json::json!("up"));
-    assert_eq!(value["draining"], serde_json::json!(false));
+    assert_eq!(value["ok"], json!(true));
+    assert_eq!(value["valkey"], json!("up"));
+    assert_eq!(value["draining"], json!(false));
     assert_eq!(
         value["ytDlp"]["metrics"],
-        serde_json::json!({
+        json!({
             "videoFetched": 7,
             "videoFetchFailed": 1,
             "formatsSelected": 5,
@@ -83,7 +95,7 @@ async fn health_reports_zeroed_rate_limits_by_default() {
     .await;
     assert_eq!(
         value["rateLimit"],
-        serde_json::json!({
+        json!({
             "limits": {
                 "proxy_ip": { "rejected": 0 },
                 "proxy_token": { "rejected": 0 },
@@ -113,7 +125,7 @@ async fn health_reports_shared_rate_limit_rejections() {
 }
 
 #[tokio::test]
-async fn live_ytdlp_handle_reports_non_null_statistics() {
+async fn live_ytdlp_handle_reports_the_crate_statistics_json() {
     // Needs a yt-dlp binary; skip (do not fail) where none is installed.
     let cfg = YtDlpConfig {
         ytdlp_bin: std::path::PathBuf::from("yt-dlp"),
@@ -140,62 +152,57 @@ async fn live_ytdlp_handle_reports_non_null_statistics() {
         "/api/health",
     )
     .await;
+    let statistics = &value["ytDlp"]["statistics"];
     assert!(
-        value["ytDlp"]["statistics"].is_object(),
-        "live handle must report a statistics object, got: {}",
-        value["ytDlp"]["statistics"]
+        statistics.is_object(),
+        "live handle must report a statistics object, got: {statistics}"
+    );
+    assert_eq!(statistics["active_count"], json!(0));
+    assert!(
+        statistics["downloads"].is_object() && statistics["playlists"].is_object(),
+        "statistics must carry the crate's sections, got: {statistics}"
     );
 }
 
 #[tokio::test]
 async fn health_reports_503_when_valkey_down() {
-    let state = HealthState::fake(
-        false,
-        false,
-        YtDlpMetrics::default(),
-        serde_json::Value::Null,
-    );
+    let state = HealthState::fake(false, false, YtDlpMetrics::default(), None);
     let (status, value) = get(
         axum::Router::new().nest("/api", router(state)),
         "/api/health",
     )
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(value["ok"], serde_json::json!(false));
-    assert_eq!(value["valkey"], serde_json::json!("down"));
+    assert_eq!(value["ok"], json!(false));
+    assert_eq!(value["valkey"], json!("down"));
 }
 
 #[tokio::test]
 async fn ready_reports_503_while_draining() {
-    let state = HealthState::fake(true, true, YtDlpMetrics::default(), serde_json::Value::Null);
+    let state = HealthState::fake(true, true, YtDlpMetrics::default(), None);
     let (status, value) = get(
         axum::Router::new().nest("/api", router(state)),
         "/api/ready",
     )
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(value["ok"], serde_json::json!(false));
-    assert_eq!(value["ready"], serde_json::json!(false));
-    assert_eq!(value["draining"], serde_json::json!(true));
-    assert_eq!(value["valkey"], serde_json::json!("up"));
+    assert_eq!(value["ok"], json!(false));
+    assert_eq!(value["ready"], json!(false));
+    assert_eq!(value["draining"], json!(true));
+    assert_eq!(value["valkey"], json!("up"));
 }
 
 #[tokio::test]
 async fn ready_reports_503_when_valkey_down() {
-    let state = HealthState::fake(
-        false,
-        false,
-        YtDlpMetrics::default(),
-        serde_json::Value::Null,
-    );
+    let state = HealthState::fake(false, false, YtDlpMetrics::default(), None);
     let (status, value) = get(
         axum::Router::new().nest("/api", router(state)),
         "/api/ready",
     )
     .await;
     assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
-    assert_eq!(value["ready"], serde_json::json!(false));
-    assert_eq!(value["valkey"], serde_json::json!("down"));
+    assert_eq!(value["ready"], json!(false));
+    assert_eq!(value["valkey"], json!("down"));
 }
 
 #[tokio::test]
@@ -208,7 +215,7 @@ async fn ready_reports_200_when_all_good() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         value,
-        serde_json::json!({ "ok": true, "ready": true, "draining": false, "valkey": "up" })
+        json!({ "ok": true, "ready": true, "draining": false, "valkey": "up" })
     );
 }
 
@@ -223,13 +230,14 @@ async fn live_valkey_probes_are_200() {
     )
     .await;
     assert_eq!(health_status, StatusCode::OK);
-    assert_eq!(health["ok"], serde_json::json!(true));
-    assert_eq!(health["valkey"], serde_json::json!("up"));
+    assert_eq!(health["ok"], json!(true));
+    assert_eq!(health["valkey"], json!("up"));
+    assert_eq!(health["ytDlp"]["statistics"], Value::Null);
     let (ready_status, ready) = get(
         axum::Router::new().nest("/api", router(state)),
         "/api/ready",
     )
     .await;
     assert_eq!(ready_status, StatusCode::OK);
-    assert_eq!(ready["ready"], serde_json::json!(true));
+    assert_eq!(ready["ready"], json!(true));
 }

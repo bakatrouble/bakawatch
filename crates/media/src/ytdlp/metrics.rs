@@ -6,14 +6,15 @@
 //!   (`VideoFetched`, `FormatSelected`, `PostProcess*`). Registered
 //!   on the `Downloader` at build time.
 //! * the crate `statistics` tracker (auto-subscribed to the event bus by
-//!   `DownloaderBuilder::build`), read via `Downloader::statistics()`.
-//!   [`YtDlpMetrics`] carries our hook counters; callers pair it with the
-//!   crate tracker's `snapshot()` for totals and rates.
+//!   `DownloaderBuilder::build`), read via `Downloader::statistics()` and
+//!   copied into the health body by [`super::statistics`].
+//!   [`YtDlpMetrics`] (the wire type, defined in `bakawatch_schema`) carries
+//!   our hook counters.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use serde::Serialize;
+use bakawatch_schema::http::system::YtDlpMetrics;
 use yt_dlp::events::{DownloadEvent, EventFilter, EventHook, HookResult};
 
 /// Atomically updated counters, shared between the hook and readers.
@@ -40,24 +41,6 @@ impl HookCounters {
             postprocess_failed: load(&self.postprocess_failed),
         }
     }
-}
-
-/// Point-in-time metrics for `/api/health`. Serializable so the health
-/// handler can embed it directly.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
-pub struct YtDlpMetrics {
-    /// `VideoFetched` events seen since process start.
-    pub video_fetched: u64,
-    /// `VideoFetchFailed` events seen since process start.
-    pub video_fetch_failed: u64,
-    /// `FormatSelected` events seen since process start.
-    pub formats_selected: u64,
-    /// `PostProcessStarted` events seen since process start.
-    pub postprocess_started: u64,
-    /// `PostProcessCompleted` events seen since process start.
-    pub postprocess_completed: u64,
-    /// `PostProcessFailed` events seen since process start.
-    pub postprocess_failed: u64,
 }
 
 /// Crate hook that feeds [`HookCounters`]. Clone shares the counters.

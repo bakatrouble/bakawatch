@@ -37,7 +37,7 @@ pub use heartbeat::HeartbeatGuard;
 pub use lease::{ResolveLease, encode_pending_member, parse_pending_member};
 pub use lock::{LockError, extract_failover_wait_ms, heartbeat_interval,
     lock_heartbeat_ttl_secs, with_extract_lock};
-pub use metrics::{HookCounters, MetricsHook, YtDlpMetrics};
+pub use metrics::{HookCounters, MetricsHook};
 pub use neg_cache::{GuardedExtractError, fetch_with_neg_cache};
 pub use reclaim::{ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves,
     spawn_reclaim_task, spawn_reclaim_task_with_shutdown};
@@ -92,6 +92,7 @@ No I/O in the conversion.
 | `fetch_playlist` | `async (&self, url) -> Result<yt_dlp::model::playlist::Playlist, YtDlpError>` | Clone, clear the custom args (the shared handle carries `--no-playlist`), `with_slot` around `fetch_playlist_infos`; the crate runs `--flat-playlist` itself | subprocess, network, cache, permit, timer | as above |
 | `metrics` | `(&self) -> YtDlpMetrics` | Hook counters | none | none |
 | `statistics` | `(&self) -> &yt_dlp::stats::StatisticsTracker` | Crate statistics tracker (totals, rates, bounded history) | none | none |
+| `statistics_json` | `async (&self) -> serde_json::Value` | The crate snapshot serialized as the crate's own serde JSON for `/api/health` | none | none |
 
 ## `ytdlp/format_info.rs`
 
@@ -228,7 +229,6 @@ holder. Re-exports `RESOLVE_ABANDONED`, `ReclaimDecision`, `ReclaimOutcome`,
 | Item | Shape | Purpose |
 | --- | --- | --- |
 | `HookCounters` | six `AtomicU64` (`video_fetched`, `video_fetch_failed`, `formats_selected`, `postprocess_started`, `postprocess_completed`, `postprocess_failed`), `Debug, Default` | Shared counters |
-| `YtDlpMetrics` | the same six `u64` fields, `Serialize`, `Copy` | Point-in-time snapshot for `/api/health` |
 | `MetricsHook` | `{ counters: Arc<HookCounters> }`, `Clone` | Crate `EventHook`; clones share counters |
 
 | Method | Signature | Purpose |

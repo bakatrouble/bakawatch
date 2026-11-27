@@ -80,13 +80,11 @@ pub struct RateLimitSnapshot {
 }
 
 // Health and readiness bodies for `GET /api/health` and `GET /api/ready`.
-/// `YtDlpMetrics` with camelCase keys for the health body. (The metrics
-/// struct itself keeps snake_case; the rename lives here so the T16-owned
-/// module is untouched.)
+/// yt-dlp hook counters: `ytDlp.metrics`. Counts since process start.
 /// @openapi
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct YtDlpMetricsBody {
+pub struct YtDlpMetrics {
     /// `VideoFetched` events seen since process start.
     pub video_fetched: u64,
     /// `VideoFetchFailed` events seen since process start.
@@ -106,10 +104,12 @@ pub struct YtDlpMetricsBody {
 /// @openapi
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct HealthYtDlp {
-    /// Hook-counter snapshot with camelCase keys.
-    pub metrics: YtDlpMetricsBody,
-    /// Crate statistics snapshot, or `null` with no handle attached.
-    pub statistics: Value,
+    /// Hook-counter snapshot.
+    pub metrics: YtDlpMetrics,
+    /// The yt-dlp crate's own `GlobalSnapshot` serialization, or `null`
+    /// with no handle attached. Its shape belongs to the crate, not to this
+    /// schema, so it stays a free-form object here.
+    pub statistics: Option<Value>,
 }
 
 /// `GET /api/health` response body.
