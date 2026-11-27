@@ -74,7 +74,7 @@ pub async fn finish_resolve(
         return Ok(None);
     }
     let allow = live::allowlist(serve);
-    let outcome = Box::pin(live::run_resolver(serve, &allow, url, name)).await;
+    let outcome = Box::pin(live::run_resolver(store, serve, &allow, url, name)).await;
     let now = now_ms();
     // Same mint-then-apply step as the WebSocket and first-play paths: relay
     // plans get same-origin proxy URLs before the item is stored.

@@ -25,6 +25,7 @@ use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakawatch_media::resolve::{ResolveInput, resolve_media_source};
 use bakawatch_media::sponsorblock::enrich_resolved;
+use bakawatch_media::ytdlp::locked::{LockedExtractor, VideoCacheReader};
 use bakawatch_media::ytdlp::{YtDlp, YtDlpConfig};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaylistCommand;
@@ -136,13 +137,15 @@ pub fn apply_sync_op(
 ///
 /// `pub` (not `pub(crate)`) so the API REST playlist path can run the
 /// same resolver for add/retry follow-ups; the engine owns the signature.
+/// Extracts run under the URL's cluster-wide lock ([`LockedExtractor`]).
 pub async fn run_resolver(
+    store: &Store,
     serve: &WsConfig,
     allow: &AllowList,
     url: &str,
     name: Option<&str>,
 ) -> Result<ResolvedMedia, ResolveFailure> {
-    resolve_with(&serve.ytdlp, serve, allow, url, name).await
+    resolve_with(store, &serve.ytdlp, serve, allow, url, name).await
 }
 
 /// [`run_resolver`] with the shared yt-dlp cache bypassed: the extract hits
@@ -153,6 +156,7 @@ pub async fn run_resolver(
 ///
 /// The same failures as [`run_resolver`].
 pub async fn run_resolver_uncached(
+    store: &Store,
     serve: &WsConfig,
     allow: &AllowList,
     url: &str,
@@ -160,10 +164,11 @@ pub async fn run_resolver_uncached(
 ) -> Result<ResolvedMedia, ResolveFailure> {
     let mut ytdlp = serve.ytdlp.clone();
     ytdlp.valkey_url = None;
-    resolve_with(&ytdlp, serve, allow, url, name).await
+    resolve_with(store, &ytdlp, serve, allow, url, name).await
 }
 
 async fn resolve_with(
+    store: &Store,
     ytdlp: &YtDlpConfig,
     serve: &WsConfig,
     allow: &AllowList,
@@ -177,12 +182,17 @@ async fn resolve_with(
     );
     match Box::pin(YtDlp::build(ytdlp)).await {
         Ok(extractor) => {
+            let cache = match ytdlp.valkey_url.as_deref() {
+                Some(valkey_url) => VideoCacheReader::connect(valkey_url).await,
+                None => None,
+            };
+            let locked = LockedExtractor::new(&extractor, store, ytdlp.timeout_ms, cache.as_ref());
             let mut resolved = resolve_media_source(ResolveInput {
                 url,
                 name,
                 allow,
                 dns: &dns,
-                extractor: &extractor,
+                extractor: &locked,
                 cors: &cors,
                 jellyfin: &serve.jellyfin,
             })
@@ -271,7 +281,14 @@ pub async fn finish_playlist_resolve(
         &SystemDns,
         &target,
         |url: String, name: Option<String>| async move {
-            Box::pin(run_resolver(serve, &resolve_allow, &url, name.as_deref())).await
+            Box::pin(run_resolver(
+                store,
+                serve,
+                &resolve_allow,
+                &url,
+                name.as_deref(),
+            ))
+            .await
         },
     )
     .await;

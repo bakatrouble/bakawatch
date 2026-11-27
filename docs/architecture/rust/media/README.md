@@ -85,6 +85,7 @@ crates/media/src/
     ├── gate.rs                semaphore + timeout
     ├── heartbeat.rs           lock/lease TTL renewal
     ├── lock.rs                single-flight extract lock
+    ├── locked.rs              lock-wired Extractor + crate-cache reader
     ├── neg_cache.rs           60 s negative cache
     ├── lease.rs               resolve lease
     ├── reclaim.rs             abandoned-lease reclaim pass

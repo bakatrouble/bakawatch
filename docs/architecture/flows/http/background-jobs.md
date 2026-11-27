@@ -30,7 +30,8 @@ synchronously, `import_preview` enqueues one job per remaining `is_lazy_remote()
    - take the resolve lease `media:ytdlp:resolve-lease:{room}:{item}` with `SET NX`
      (`store.leases.try_acquire`), the single-flight guard; the loser skips;
    - run the resolver closure (`run_resolver`), mint every URL (`finalize_resolve`), apply
-     the outcome, save, release the lease; the lease is tracked in
+     the outcome, save, release the lease; the extract itself runs under the URL lock
+     `media:ytdlp:lock:{sha256(url)}`; the lease is tracked in
      `media:ytdlp:pending-resolves` so a crash is reclaimed (section 4);
 3. the saved room is published as `room:snapshot`; an error event goes to the actor alone
    (`FanoutEvent::room_target`) when the actor is known, otherwise to the room;
@@ -100,7 +101,8 @@ Thumbnail:
 - The refresh runs in a spawned task, so the `409` returns immediately:
   1. load the room state; find the item and its `source_url`; skip when gone/empty;
   2. re-resolve with `run_resolver_uncached` (the yt-dlp Valkey cache is bypassed, because a
-     cached extract returns the same expired URLs);
+     cached extract returns the same expired URLs); extracts still take the URL lock, but
+     waiters have no cache hit to fall back on;
   3. re-load the room and skip when the item's `source_url` changed meanwhile;
   4. mint every URL (`mint_resolved`) and apply `apply_resolved`; save with
      the fenced CAS write;

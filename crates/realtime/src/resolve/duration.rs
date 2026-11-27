@@ -31,10 +31,6 @@ use bakawatch_media::duration::probe_duration;
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 
-/// Extra key carrying the probed duration, shared with the client
-/// write-back and the resolver stamp.
-pub const DURATION_SECONDS_EXTRA: &str = "durationSeconds";
-
 /// One pending probe: the room/item to stamp, the source URL (staleness
 /// check before stamping), and the direct upstream playable ffprobe reads.
 #[derive(Clone, Debug)]

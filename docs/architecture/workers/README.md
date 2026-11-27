@@ -152,7 +152,7 @@ flowchart LR
 | Item | File | Note |
 |------|------|------|
 | `spawn_reclaim_task` (no shutdown variant) | `crates/media/src/ytdlp/reclaim.rs` | the binary uses `spawn_reclaim_task_with_shutdown` |
-| `ResolveLease`, `HeartbeatGuard`, `with_extract_lock` | `crates/media/src/ytdlp/{lease,heartbeat,lock}.rs` | exported; the live resolve path takes the lease with `try_acquire` directly and starts no heartbeat (`crates/realtime/src/resolve/first_play.rs`) |
+| `ResolveLease` | `crates/media/src/ytdlp/lease.rs` | exported; the live resolve path takes the lease with `try_acquire` directly and starts no heartbeat (`crates/realtime/src/resolve/first_play.rs`) |
 
 ## Library-owned background work
 

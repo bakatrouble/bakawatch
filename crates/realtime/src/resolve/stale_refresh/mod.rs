@@ -76,6 +76,7 @@ pub trait StaleResolve: Clone + Send + Sync + std::fmt::Debug {
 pub struct LiveStaleResolve {
     serve: WsConfig,
     allow: AllowList,
+    store: Store,
 }
 
 impl StaleResolve for LiveStaleResolve {
@@ -85,6 +86,7 @@ impl StaleResolve for LiveStaleResolve {
         name: Option<String>,
     ) -> Result<ResolvedMedia, ResolveFailure> {
         Box::pin(run_resolver_uncached(
+            &self.store,
             &self.serve,
             &self.allow,
             &url,
@@ -190,6 +192,7 @@ impl StaleRefresh<bakawatch_egress::dns::SystemDns, LiveStaleResolve, SystemStal
             resolve: LiveStaleResolve {
                 serve: serve.clone(),
                 allow: allowlist(serve),
+                store: store.clone(),
             },
         })
     }

@@ -53,9 +53,9 @@ The queue is generic; this crate uses `ResolveQueue<crate::hub::playlist::Resolv
 | `SyncOutcome` | `enum { Done, Resolve { item_id, url, name: Option<String> } }` | Whether a resolve must run after the sync op. |
 | `allowlist` | `fn allowlist(serve: &WsConfig) -> AllowList` | `AllowList::from_entries(&serve.proxy_allow_private_hosts)`; a malformed config falls back to empty (fail-closed). |
 | `apply_sync_op` | `fn apply_sync_op(state: &mut RoomState, cmd: &PlaylistCommand, ctx: &PlaylistCtx<'_>, can_mutate: bool) -> Result<SyncOutcome, PlaylistCmdError>` | `Select` → `SelectLocked`. `Advance` → `playlist::advance::advance`; `Noop` → `Done`; `Advanced` returns `Resolve` when the new head `is_lazy_remote()` (imported items and add-url rows resolve on first play), else `Done`. `ItemError` → `player_writeback::item_error`. `ItemDuration` takes the first of `durationSeconds`, `durationMs`, `duration` (no unit conversion) else `BadPayload`. `ItemTitle` → `item_title`. |
-| `run_resolver` | `async fn run_resolver(serve, allow: &AllowList, url: &str, name: Option<&str>) -> Result<ResolvedMedia, ResolveFailure>` | `resolve_with` using `serve.ytdlp` (shared cache enabled). |
-| `run_resolver_uncached` | `async fn run_resolver_uncached(serve, allow, url, name) -> Result<ResolvedMedia, ResolveFailure>` | Clones the yt-dlp config with `valkey_url = None`, so the extract hits YouTube instead of the video cache. Used by stale refresh. |
-| `resolve_with` (private) | `async fn resolve_with(ytdlp: &YtDlpConfig, serve, allow, url, name) -> Result<ResolvedMedia, ResolveFailure>` | Builds `CorsProbe` with `ReqwestTransport::with_upstream` (failure → `MetadataFailed("resolver unavailable: ...")`), builds `YtDlp`, calls `resolve_media_source` with `{url, name, allow, dns: SystemDns, extractor, cors, jellyfin}`, then `enrich_resolved(..., serve.sponsorblock_base_url)`. |
+| `run_resolver` | `async fn run_resolver(store: &Store, serve, allow: &AllowList, url: &str, name: Option<&str>) -> Result<ResolvedMedia, ResolveFailure>` | `resolve_with` using `serve.ytdlp` (shared cache enabled). Every yt-dlp extract runs under the URL's cluster-wide lock. |
+| `run_resolver_uncached` | `async fn run_resolver_uncached(store: &Store, serve, allow, url, name) -> Result<ResolvedMedia, ResolveFailure>` | Clones the yt-dlp config with `valkey_url = None`, so the extract hits YouTube instead of the video cache. Used by stale refresh. |
+| `resolve_with` (private) | `async fn resolve_with(store: &Store, ytdlp: &YtDlpConfig, serve, allow, url, name) -> Result<ResolvedMedia, ResolveFailure>` | Builds `CorsProbe` with `ReqwestTransport::with_upstream` (failure → `MetadataFailed("resolver unavailable: ...")`), builds `YtDlp`, opens the crate-cache reader when `valkey_url` is set, wraps the extractor in `LockedExtractor` (sha256 URL lock; waiters read the shared cache), calls `resolve_media_source` with `{url, name, allow, dns: SystemDns, extractor, cors, jellyfin}`, then `enrich_resolved(..., serve.sponsorblock_base_url)`. |
 | `begin_playlist_live` | `async fn begin_playlist_live(backend: &RoomBackend, serve, cmd: &PlaylistCommand, room_id, actor_id: Option<&str>, now_ms, can_mutate: bool) -> Result<(RoomState, SyncOutcome), Value>` | CAS update through `RoomBackend::update_room` with `apply_sync_op`. `debug!` with redacted room and revision. `Mutate(e)` → `e.event()`, `NotFound` → `room_not_found` event, other → `internal` event. |
 | `finish_playlist_resolve` | `async fn finish_playlist_resolve(store, serve, room_id, actor_id: Option<&str>, item_id) -> (Vec<ServerMessage>, Option<DurationJob>, Option<ThumbnailJob>)` | Single-flight through `first_play::resolve_item_once` with a closure calling `run_resolver`. `Applied(saved)` → `([snapshot], duration_job_for(...), thumbnail_job_for(...))`; `Skipped` → `([], None, None)`; `Failed` → `([room:error internal], None, None)`. The jobs run in the background at the caller (`hub::playlist`). |
 
@@ -118,7 +118,6 @@ a no-op.
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
-| `DURATION_SECONDS_EXTRA` | `pub const &str = "durationSeconds"` | Extra key. |
 | `DurationJob` | `struct { room_id, item_id, source_url, fetch_url }` | One pending probe; `source_url` is the staleness check, `fetch_url` what ffprobe reads. |
 | `known_duration_secs` | `fn known_duration_secs(&PlaylistItem) -> Option<f64>` | `item_duration_ms / 1000`. |
 | `duration_job_for` | `fn duration_job_for(&RoomState, room_id, item_id) -> Option<DurationJob>` | The decision above. |
@@ -190,7 +189,7 @@ always runs in a spawned task.
 | `StaleClock` | `trait { fn now_ms(&self) -> u64 }`, `Clone + Send + Sync + Debug` | Injectable clock. |
 | `SystemStaleClock` | `struct` (`Default`) | Production clock via `room::state::now_ms`. |
 | `StaleResolve` | `trait { fn resolve(&self, url: String, name: Option<String>) -> impl Future<Output = Result<ResolvedMedia, ResolveFailure>> + Send }`, `Clone + Send + Sync + Debug` | Injectable resolver. |
-| `LiveStaleResolve` | `struct { serve: WsConfig, allow: AllowList }` | Production resolver: `run_resolver_uncached` (boxed). |
+| `LiveStaleResolve` | `struct { serve: WsConfig, allow: AllowList, store: Store }` | Production resolver: `run_resolver_uncached` (boxed) under the URL lock, without cache hits. |
 | `StaleRefreshTarget<D, V, C>` | `struct { store, dns, fanout, allow, youtube_iframe_default, playlist_limit, action_log_limit, clock, resolve }` | Constructor wiring, kept under the argument-count lint. |
 | `StaleRefresh<D, V, C>` | `struct { target, last_refresh_ms: Arc<Mutex<HashMap<(String, String), u64>>> }` | The hook. |
 | `StaleRefresh::new` | `fn new(target) -> Self` | Build. |

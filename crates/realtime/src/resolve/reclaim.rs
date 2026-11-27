@@ -142,6 +142,7 @@ pub async fn handle_abandoned_resolve_live(
         target,
         |url: String, name: Option<String>| async move {
             Box::pin(run_resolver(
+                store,
                 serve,
                 &allowlist(serve),
                 &url,

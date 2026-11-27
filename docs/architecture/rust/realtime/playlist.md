@@ -40,7 +40,6 @@ path gates in `dispatch::router`, the REST path authorizes in
 | `RESOLVE_FAILED_CODE` | `"resolve_failed"` | Resolver failure. |
 | `ITEM_NOT_FOUND_CODE` | `"item_not_found"` | Unknown item id. |
 | `SELECT_LOCKED_CODE` | `"selection_locked"` | `playlist:select` is not a click-to-play op. |
-| `PLAYLIST_MESSAGE_TYPES` | `[&str; 5]`: `playlist:select`, `playlist:advance`, `playlist:item:error`, `playlist:item:duration`, `playlist:item:title` | Types still registered on the socket. |
 
 ### Types
 
@@ -64,10 +63,10 @@ path gates in `dispatch::router`, the REST path authorizes in
 | `remove` | `fn remove(state, item_id, ctx) -> Result<(), PlaylistCmdError>` | `NotFound`. Removing the head resets the timeline; any other removal leaves playback alone. Logs `playlist.remove` `{itemId}`. |
 | `retry_reset` | `fn retry_reset(state, item_id, ctx) -> Result<(), PlaylistCmdError>` | Sets `resolving`, clears `ingestError` and `error`; logs `playlist.retry`. |
 
-Note: `PLAYLIST_MESSAGE_TYPES` says "handled by T12"; the user-driven add,
-add-local, reorder, remove, retry and import now run over REST
-(`playlist::rest`). Only select/advance and the player write-backs remain on
-the socket.
+Note: the user-driven add, add-local, reorder, remove, retry and import run
+over REST (`playlist::rest`). Only select/advance and the player write-backs
+remain on the socket; the router registers those message types by literal in
+`HandlerId::for_message_type`.
 
 ---
 

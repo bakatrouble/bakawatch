@@ -20,11 +20,10 @@
 //! * no auto-install, no `update_downloader` (pinned `YTDLP_BIN`);
 //! * no ladder selection (T19) and no caption shaping (N03);
 //!   [`runner::VideoInfo`] only carries the fields those need;
-//! * single-flight extract locks ([`lock`]), the 60 s negative failure
+//! * no room or lease policy: the single-flight extract lock ([`lock`]) is
+//!   wired into the live pipeline by [`locked`]; the 60 s negative failure
 //!   cache ([`neg_cache`]), resolve leases ([`lease`]), and the reclaim
-//!   pass ([`reclaim`]) for `media:ytdlp:lock:{hash}` /
-//!   `media:ytdlp:resolve-lease:{room}:{item}` /
-//!   `media:ytdlp:pending-resolves` / `media:ytdlp:neg:{hash}`.
+//!   pass ([`reclaim`]) are separate modules.
 
 pub mod error;
 pub mod format_info;
@@ -32,6 +31,7 @@ pub mod gate;
 pub mod heartbeat;
 pub mod lease;
 pub mod lock;
+pub mod locked;
 pub mod metrics;
 pub mod neg_cache;
 pub mod reclaim;

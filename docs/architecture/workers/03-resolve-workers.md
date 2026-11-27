@@ -138,7 +138,8 @@ Key facts:
   TTL of twice the lease TTL, using the `TRACK_SCRIPT` Lua (SADD + EXPIRE).
 - The resolver is `run_resolver` → `resolve_with`: builds a `YtDlp` (which opens
   the crate's `cache-redis` backend against `VALKEY_URL`), runs
-  `resolve_media_source` through the egress proxy, then `enrich_resolved`
+  `resolve_media_source` through the egress proxy with the extract wrapped in
+  `LockedExtractor` (the URL's single-flight lock), then `enrich_resolved`
   against SponsorBlock.
 - The lease is released and the member untracked after the save attempt, on
   both the success and the failure path, before `ResolveOnce` is returned.

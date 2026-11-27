@@ -10,10 +10,7 @@ Re-verified on `master b43a6079` after the typing refactor (typed REST bodies, t
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `with_extract_lock` | function | crates/media/src/ytdlp/lock.rs:119 | a | only a re-export at `ytdlp/mod.rs:46` and a doc reference at `lock.rs:72`; live resolves take the per-item lease `media:ytdlp:resolve-lease:{room}:{item}` in `resolve/first_play.rs:108` instead | remove, or wire into the extractor |
-| `PLAYLIST_MESSAGE_TYPES` | const | crates/realtime/src/playlist/cmd.rs:76 | a | only its definition; the five types are registered by literal in the router's `HandlerId::for_message_type` (`dispatch/router/mod.rs:75`) and parsed through `schema::ws::ClientMessage` | wire it into the router, or remove |
 | `ResolveLease::begin` | method | crates/media/src/ytdlp/lease.rs:69 | a | no caller anywhere; only a doc link at `lease.rs:32`, and tests call `begin_with` | remove |
-| `DURATION_SECONDS_EXTRA` | const | crates/realtime/src/resolve/duration.rs:36 | a | only its definition; the record carries the typed `PlaylistItem::duration_seconds` (serde key `durationSeconds`) read by `known_duration_ms`, and the literal appears only in `m20261126_000001_room_columns.rs:719` and tests | remove, or use it where the literal survives |
 
 ## Rust — class (b): referenced only by tests, benches or test helpers
 
@@ -74,8 +71,6 @@ Re-verified on `master b43a6079` after the typing refactor (typed REST bodies, t
 | --- | --- | --- | --- | --- | --- |
 | `MediaCacheRepo::read_failure` | method | crates/store/src/repos/media.rs:149 | c | only test-only `fetch_with_neg_cache` (`crates/media/src/ytdlp/neg_cache.rs:51`) and tests call it | remove with the negative-cache feature |
 | `MediaCacheRepo::write_failure` | method | crates/store/src/repos/media.rs:153 | c | only test-only `fetch_with_neg_cache` (`crates/media/src/ytdlp/neg_cache.rs:62`) and tests call it | remove with the negative-cache feature |
-| `HeartbeatGuard` | struct | crates/media/src/ytdlp/heartbeat.rs:13 | c | used by the test-only `ResolveLease` and `with_extract_lock_impl`; tests also start it directly | remove with the single-flight lock and lease, or wire them |
-| `with_extract_lock_impl` | function | crates/media/src/ytdlp/lock.rs:78 | c | only `with_extract_lock` (re-export only) and tests call it | remove with the single-flight lock, or wire it |
 | `ytdlp_neg` | key builder | crates/store/src/valkey/keys.rs:164 | c | only `MediaCacheRepo::read_failure`/`write_failure` use it; those are reached only from test-only `fetch_with_neg_cache` | remove with the negative-cache feature, or wire it into the live extractor |
 | `PlaybackOp::from_message_type` | method | crates/schema/src/shared/playback/command.rs:56 | c | only `decode_command` (test-only) and tests call it | remove with `decode_command`, or wire it |
 | `run_concurrent_renames` | function | crates/store/src/contract.rs:77 | c | only test-only `run_storage_contract` (`contract.rs:93`) and `crates/store/tests/unit/sql/tests.rs:154` call it | keep with the test contract, or remove |
@@ -234,7 +229,7 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 | --- | --- | --- |
 | Ownership succession | `record_ownership_transfer` (the reason-carrying log helper), the `ownership.transferred` action-log label in web | `transfer_ownership_on_prune` is wired (SYNC-299): the owner's departure queues the room in `room:pending-prunes`, and the prune pass moves ownership. The prune entry has no `reason` field, so `record_ownership_transfer` has no production caller (tests only). Ownership transfer still has no UI. |
 | P2P local media | `local-media:webrtc:signal` forwarding, its rate bucket and schema (`SignalType::Ice`/`Hangup`) | No `RTCPeerConnection` in web; local shares always go through the WS relay. |
-| yt-dlp single-flight lock and negative cache | `with_extract_lock`, `HeartbeatGuard`, `fetch_with_neg_cache`, `media:ytdlp:neg:*`, `ResolveLease::begin`/`finish` | Production resolves use only the store's per-item lease (`first_play`); `ResolveLease` has no production caller. The same URL can be extracted concurrently by several rooms or items, and a failing URL is re-extracted on every retry. The lease heartbeat is SYNC-287. |
+| yt-dlp negative cache | `fetch_with_neg_cache`, `MediaCacheRepo::read_failure`/`write_failure`, `media:ytdlp:neg:*` | The single-flight extract lock is wired (`LockedExtractor` in `resolve/live.rs`); the 60 s failure cache is not, so a failing URL is re-extracted on every retry. |
 | AirPlay button | `airplaySupported` probe, `airplay-enter`/`airplay-exit` icons (`SkinTopControls.vue`, `SkinIcon.ts`) | No button is rendered. |
 | Narrow settings menu | `SkinControlBar.vue:128` passes `tiny`; `SkinSettingsMenu` declares `compact`/`tiny` | `tiny` only hides the whole settings trigger and popover (`v-if="!tiny"`, below 240 px); there is no tiny layout. `compact` has a layout (`settingsMenuLayout.ts`). |
 
@@ -242,9 +237,9 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 
 | Area | Class a (unused anywhere) | Class b (tests only) | Class c (unused-code-only / internal-only) |
 | --- | --- | --- | --- |
-| Rust | 4 | 48 | 7 |
+| Rust | 1 | 48 | 5 |
 | Web exported symbols | 0 | 69 | 0 |
-| **Total** | **4** | **117** | **7** |
+| **Total** | **1** | **117** | **5** |
 
 Separate from the class counts: 8 Valkey key rows (9 key patterns) have no production writer/reader, and 4 WebSocket rows are missing on one side.
 
@@ -254,5 +249,4 @@ Separate from the class counts: 8 Valkey key rows (9 key patterns) have no produ
 - `SignalType::Ice` / `SignalType::Hangup`: no Rust construction outside tests, but they are wire enums deserialized from client/server JSON; they are live as schema, not dead code.
 - `THUMBNAIL_WIDTH`: ripgrep of stripped code shows no reference, but `format!("scale={THUMBNAIL_WIDTH}:-1")` uses inline capture at `crates/media/src/thumbnail/mod.rs:215`; it is live.
 - `opt_string_lenient`, `opt_finite_lenient`, `opt_opt_string`, `opt_bool_lenient`: appear unused to identifier analysis but are named by `#[serde(deserialize_with = "...")]`; live.
-- `PLAYLIST_MESSAGE_TYPES`: dead today, but it looks intended as the single list for router registration; a reviewer may prefer wiring it up over deleting it.
 - `presenceCount` / `presenceLines` are returned by `useRoomFeed` but unused; they may be intended for a future presence badge.

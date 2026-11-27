@@ -66,21 +66,6 @@ impl PlaylistCmdError {
     }
 }
 
-/// C2S message types handled by T12, registered in the dispatch
-/// [`Router`](crate::dispatch::router::Router). `playlist:select` stays
-/// registered so senders get `selection_locked`, not `invalid_payload`;
-/// `playlist:advance` is the only playing-item switch.
-/// The user-driven mutations (add url, add local, reorder, remove,
-/// retry, import) moved to REST; only the player write-backs and the
-/// select/advance queue ops stay on the socket.
-pub const PLAYLIST_MESSAGE_TYPES: [&str; 5] = [
-    "playlist:select",
-    "playlist:advance",
-    "playlist:item:error",
-    "playlist:item:duration",
-    "playlist:item:title",
-];
-
 /// Mutation context: actor, clock, configured limits.
 pub struct PlaylistCtx<'a> {
     pub actor_id: Option<&'a str>,
