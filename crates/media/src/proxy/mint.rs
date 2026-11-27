@@ -1,6 +1,6 @@
 //! SSRF-gated, deduped proxy-token mint (T20).
 //!
-//! The payload and the helpers live in [`bakawatch_store::tokens`], the
+//! The payload and the helpers live in [`bakawatch_store::repos::tokens`], the
 //! token repo is reached through the store handle, and the SSRF gate lives
 //! in [`bakawatch_egress::guard`]. Tests exercise these functions against
 //! the live Valkey backend.

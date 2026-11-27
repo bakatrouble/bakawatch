@@ -1,8 +1,7 @@
 //! OIDC identity rows: the `(provider, subject)` links and the atomic claim.
 //! The find-or-create flow lives here too.
 //!
-//! [`SqlStore`](crate::sql::SqlStore) holds the SQL; the
-//! [`IdentitiesRepo`](crate::repos::IdentitiesRepo) repo forwards to it. The
+//! [`SqlStore`] holds the SQL; the [`IdentitiesRepo`] repo forwards to it. The
 //! find-or-create flow and its username rules live here too: they only
 //! orchestrate the claim methods above.
 
@@ -220,7 +219,7 @@ pub struct IdentitiesRepo {
 
 impl IdentitiesRepo {
     /// Find the account linked to `(provider, sub)` or create it. See
-    /// [`find_or_create_account`](crate::repos::identities::find_or_create_account).
+    /// [`find_or_create_account`].
     ///
     /// # Errors
     ///

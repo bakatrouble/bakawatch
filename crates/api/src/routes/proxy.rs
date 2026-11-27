@@ -1,7 +1,7 @@
 //! Production wiring for `GET`/`HEAD /api/media/proxy/{token}` (T20).
 //!
-//! Builds the concrete [`ProxyState`](crate::media::proxy::ProxyState) over
-//! the Valkey [`Store`](crate::storage::valkey::Store): token backend, room check,
+//! Builds the concrete [`ProxyState`](bakawatch_media::proxy::ProxyState) over
+//! the Valkey [`Store`](bakawatch_store::Store): token backend, room check,
 //! no-op stale hook, HLS rewrite, system DNS, and a
 //! manual-redirect transport. Rate layers (IP 2400/min, token 1200/min) are
 //! installed by the injected closure passed to

@@ -52,7 +52,7 @@ impl SlugError {
 
 /// Trim + lowercase a custom slug candidate, then enforce length, charset,
 /// and the reserved list. Pure check lives in
-/// [`bakawatch_store::slugs`]; this maps the failure to [`SlugError::Invalid`].
+/// [`bakawatch_store::repos::rooms`]; this maps the failure to [`SlugError::Invalid`].
 pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
     bakawatch_store::repos::rooms::normalize_custom_slug(raw).map_err(|_| SlugError::Invalid)
 }

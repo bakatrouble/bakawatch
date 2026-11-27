@@ -11,7 +11,7 @@
 //! `run_admin_create`) and passes it to every metadata state; the choice
 //! of SQL over Valkey lives in that one construction site. Per-entity SQL
 //! helpers (the room loader, the row conversions, the room writer) live in
-//! [`helpers`]; the behaviour suite every backend runs lives in `contract`.
+//! `helpers`; the behaviour suite every backend runs lives in `contract`.
 //!
 
 #[cfg(any(test, feature = "test-helpers"))]

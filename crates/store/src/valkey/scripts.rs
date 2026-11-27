@@ -1,9 +1,9 @@
 //! Lua scripts for named atomic store operations.
 //!
 //! Every Lua script lives here exactly once, byte-identical. The functions
-//! that run them live in [`ops`](super::ops); key layout stays in
-//! [`keys`](super::keys), so no other crate holds connections, key formats,
-//! or script text.
+//! that run them live in `store/ops.rs` and the `store/*` method modules; key
+//! layout stays in `keys.rs`, so no other crate holds connections, key
+//! formats, or script text.
 
 /// Atomically removes the id from `room:index` and from its owner's
 /// `user:{uid}:rooms` set (owner parsed from the stored state JSON), then
@@ -34,8 +34,8 @@ pub const PENDING_PRUNE_ZREM_SCRIPT: &str = r"return redis.call('ZREM', KEYS[1],
 /// as its score. A second owner departure moves the deadline.
 pub const PENDING_PRUNE_ADD_SCRIPT: &str = r"return redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])";
 
-/// Room ids whose prune deadline is at or before ARGV[1], oldest first, at
-/// most ARGV[2] of them.
+/// Room ids whose prune deadline is at or before `ARGV[1]`, oldest first, at
+/// most `ARGV[2]` of them.
 pub const PENDING_PRUNE_DUE_SCRIPT: &str =
     r"return redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])";
 

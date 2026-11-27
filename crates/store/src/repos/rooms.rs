@@ -1,7 +1,7 @@
 //! Durable room registry rows: find or list a room, rename it, remove it, and
 //! list sweeper candidates. Rows are written by the claim path (`LiveRoomsRepo::claim_record`).
 //!
-//! The SQL registry ([`SqlStore`](crate::sql::SqlStore)) is the only
+//! The SQL registry ([`SqlStore`]) is the only
 //! implementation. A row holds the durable half of the record plus the
 //! extracted columns the owner listing and sweep filter need; reads merge
 //! the live half from the `room:{id}:state` Valkey key. The slug claim and
@@ -33,7 +33,7 @@ pub struct RoomRegistration<'a> {
     /// Optional display name; `None` falls back to the slug.
     pub display_name: Option<&'a str>,
     /// Clock reading in unix millis: the creation time, and the playback clock
-    /// the fresh record starts on ([`create_room_state`]).
+    /// the fresh record starts on (`create_room_state`).
     pub now_ms: i64,
 }
 

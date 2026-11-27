@@ -1,8 +1,8 @@
 //! The live room record repo: the engine's room state. The durable half is
 //! in SQL, the ephemeral half and the resolved items are in Valkey. This
 //! module owns the reads, the publish, and the identity hashes; the fenced
-//! commit is in [`cas`], the slug claim and rename in [`slug`], and the
-//! delete sweeps in [`sweep`]. The record's error and CAS outcome types
+//! commit is in `cas`, the slug claim and rename in `slug`, and the
+//! delete sweeps in `sweep`. The record's error and CAS outcome types
 //! ([`RoomStoreError`], [`CasOutcome`], [`LockedUpdate`]) and the publish
 //! payload encoder ([`publish`]) sit here with the repo.
 

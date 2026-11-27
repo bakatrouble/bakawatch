@@ -1,8 +1,8 @@
 //! Named atomic store operations.
 //!
-//! Every scripted write runs through a named [`Store`](crate::valkey::Store)
+//! Every scripted write runs through a named [`Store`]
 //! method. Callers pass domain values (slugs, ids, JSON); key layout stays
-//! in [`keys`](crate::valkey::keys) and script text stays in
+//! in [`keys`] and script text stays in
 //! [`scripts`](crate::valkey::scripts), so no other crate holds connections, key
 //! formats, or script text.
 

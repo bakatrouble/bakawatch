@@ -4,7 +4,7 @@
 //! concurrent commands over one connection and reconnects automatically —
 //! that is why no external pool crate is used.
 //!
-//! String and HASH command families live in [`strings`] and [`hash`].
+//! String and HASH command families live in `strings` and `hash`.
 
 use std::time::Duration;
 
@@ -58,7 +58,7 @@ impl StoreError {
     }
 
     /// Client-side failure with a detail string (e.g. a serialization
-    /// error message). Same centralization as [`client_msg`](Self::client_msg).
+    /// error message). Same centralization as `client_msg`.
     pub fn client_detail(code: &'static str, detail: impl Into<String>) -> Self {
         Self::Redis(redis::RedisError::from((
             redis::ErrorKind::Client,

@@ -1,7 +1,7 @@
 //! Media proxy (T20).
 //!
 //! Token mint + 7 d sliding-TTL store ([`mint`], backed by
-//! [`bakawatch_store::tokens`]), production transport ([`transport`]),
+//! [`bakawatch_store::repos::tokens`]), production transport ([`transport`]),
 //! allowlisted response headers
 //! ([`headers`]), and the `GET`/`HEAD /api/media/proxy/{token}` handler
 //! ([`handler`]).
