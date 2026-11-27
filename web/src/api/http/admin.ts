@@ -66,7 +66,8 @@ export interface AdminRoomRow {
     ownerId: string;
     ownerKind: string;
     participantCount: number;
-    createdAt: number;
+    createdAt: string;
+    updatedAt: string;
 }
 
 // GET /api/admin/rooms?limit=&offset= (max 200 per page). Pages through

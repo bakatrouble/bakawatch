@@ -56,10 +56,10 @@ export interface RoomDetail extends RoomSummary {
 }
 
 // One linked OIDC identity of an account, with its link time (unix seconds).
-// The wire is a number; the list shows it as a local date.
+// The wire is an RFC 3339 instant; the list shows it as a local date.
 export interface AdminIdentityLink {
     provider: string;
-    linkedAt: number;
+    linkedAt: string;
 }
 
 export interface AdminUser {

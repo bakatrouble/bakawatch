@@ -713,8 +713,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
         } | null);
       };
     };
-    /** Server clock (ms) of the room's last update. */
-    updatedAt: number;
+    /** When the room was last updated. */
+    updatedAt: string;
     /** Server wall clock (ms) when the event was published. */
     serverWallNowMs: number;
     /** The room instance id: a frame of another instance is never applied. */
@@ -735,7 +735,7 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
       /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
       role: ("owner" | "moderator" | "guest");
       username?: (string | null);
-      connectedAt: number;
+      connectedAt: string;
       /** Presence write-back flattened onto [`Participant`](super::state::Participant): the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`, `updatedAt`) plus the per-item `preferences` map. All serde defaults so pre-existing records parse unchanged. */
       presence: {
         paused?: boolean;
@@ -784,7 +784,7 @@ export type RoomAdmissionChangedMessage = { readonly type: "room:admission:chang
     /** The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included. */
     security: {
       joinPasswordEnabled: boolean;
-      joinPasswordUpdatedAt?: (number | null);
+      joinPasswordUpdatedAt?: (string | null);
       admissionVersion: number;
       /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
       defaultJoinRole: ("owner" | "moderator" | "guest");
@@ -1083,13 +1083,13 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
         /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
         role: ("owner" | "moderator" | "guest");
         username?: (string | null);
-        /** Join time in unix millis; decides prune succession order. */
-        connectedAt: number;
+        /** Join time; decides prune succession order. */
+        connectedAt: string;
       });
     };
     /** Action log, newest first. */
     actionLog: ({
-      at: number;
+      at: string;
       roomId: string;
       actorUserId?: (string | null);
       actorUsername?: (string | null);
@@ -1100,7 +1100,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     /** The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included. */
     roomSecurity: {
       joinPasswordEnabled: boolean;
-      joinPasswordUpdatedAt?: (number | null);
+      joinPasswordUpdatedAt?: (string | null);
       admissionVersion: number;
       /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
       defaultJoinRole: ("owner" | "moderator" | "guest");
@@ -1120,8 +1120,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     };
     /** Custom-slug rooms are permanent; random-slug rooms are swept. */
     permanent: boolean;
-    /** Server clock (ms) of the room's last update. */
-    updatedAt: number;
+    /** When the room was last updated. */
+    updatedAt: string;
     /** Room generation. */
     generation: number;
   };

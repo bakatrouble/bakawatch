@@ -5,7 +5,7 @@ import { currentlyPlaying, partitionRooms } from './myRooms';
 function row(roomId: string, permanent: boolean, name: string | null): MyRoomRow {
     return {
         roomId,
-        createdAt: 0,
+        createdAt: '1970-01-01T00:00:00Z',
         hasPassword: false,
         defaultJoinRole: 'guest',
         permanent,

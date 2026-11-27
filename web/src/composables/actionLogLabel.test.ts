@@ -5,7 +5,7 @@ import type { ActionLogEntry } from './actionLogParse';
 function entry(action: string, payload: unknown = {}): ActionLogEntry {
     return {
         id: 'r:1:0',
-        at: 1,
+        at: '2023-11-14T22:13:20Z',
         roomId: 'r',
         actorUserId: null,
         actorUsername: null,

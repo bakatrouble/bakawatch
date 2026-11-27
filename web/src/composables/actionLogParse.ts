@@ -2,10 +2,12 @@
 // into an entry, plus the time label. Kept free of Vue and stores so the room
 // store can parse every room:snapshot without an import cycle.
 import type { WireMessage } from '../realtime/ws';
+import { formatInstantClock, parseInstant } from '../utils/instant';
 
 export interface ActionLogEntry {
     id: string;
-    at: number;
+    // The RFC 3339 instant the entry was recorded.
+    at: string;
     roomId: string;
     actorUserId: string | null;
     actorUsername: string | null;
@@ -22,10 +24,6 @@ function asString(value: unknown): string | null {
     return typeof value === 'string' ? value : null;
 }
 
-function asFiniteNumber(value: unknown): number | null {
-    return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
 // One snapshot actionLog row, tolerant of missing optionals. The server
 // (actionlog.rs) sends no id, so the client synthesizes one from the
 // room, timestamp, and position in the received (newest-first) order.
@@ -39,8 +37,8 @@ export function parseActionLogEntry(
         return null;
     }
     const action = asString(record.action);
-    const at = asFiniteNumber(record.at);
-    if (!action || at === null) {
+    const at = asString(record.at);
+    if (!action || at === null || parseInstant(at) === null) {
         return null;
     }
     const roomId = asString(record.roomId) ?? roomIdFallback;
@@ -75,8 +73,6 @@ export function parseActionLog(frame: WireMessage): ActionLogEntry[] {
 }
 
 // HH:MM:SS in the local timezone for one log row.
-export function formatLogTime(at: number): string {
-    const date = new Date(at);
-    const pad = (n: number): string => n.toString().padStart(2, '0');
-    return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+export function formatLogTime(at: string): string {
+    return formatInstantClock(at);
 }

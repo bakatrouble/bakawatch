@@ -7,10 +7,10 @@ export type ClientOptions = {
 /**
  * `room:snapshot` view of one log entry (the `actionLog` field).
  *
- * Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
+ * Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`. `at` is the RFC 3339 instant the entry was recorded.
  */
 export type ActionLogSnapshotEntry = {
-    at: number;
+    at: string;
     roomId: string;
     actorUserId?: string | null;
     actorUsername?: string | null;
@@ -90,13 +90,13 @@ export type AdminIdentityLink = {
      */
     provider: string;
     /**
-     * Unix seconds when the identity was linked.
+     * When the identity was linked.
      */
-    linkedAt: number;
+    linkedAt: string;
 };
 
 /**
- * One row of `GET /api/admin/rooms`: the room record projected to the list shape.
+ * One row of `GET /api/admin/rooms`: the room record projected to the list shape. Times are RFC 3339 instants.
  */
 export type AdminRoomRow = {
     id: string;
@@ -107,11 +107,14 @@ export type AdminRoomRow = {
      */
     ownerKind: 'user' | 'anonymous';
     participantCount: number;
-    createdAt: number;
     /**
-     * Unix millis of the room's last durable write.
+     * When the room was created.
      */
-    updatedAt: number;
+    createdAt: string;
+    /**
+     * When the room was last written durably.
+     */
+    updatedAt: string;
 };
 
 /**
@@ -157,9 +160,9 @@ export type AdminUserRow = {
      */
     identities: Array<AdminIdentityLink>;
     /**
-     * Unix seconds at creation.
+     * When the account was created.
      */
-    createdAt: number;
+    createdAt: string;
 };
 
 /**
@@ -600,9 +603,9 @@ export type MyRoomRow = {
      */
     displayName?: string;
     /**
-     * `ownerUpdatedAt` in unix millis.
+     * The room's `ownerUpdatedAt`: when its current owner took the room.
      */
-    createdAt: number;
+    createdAt: string;
     /**
      * Whether a join password is set.
      */
@@ -642,9 +645,9 @@ export type Participant = PresenceFields & {
     role: Role;
     username?: string | null;
     /**
-     * Join time in unix millis; decides prune succession order.
+     * Join time; decides prune succession order.
      */
-    connectedAt: number;
+    connectedAt: string;
 };
 
 /**
@@ -1047,7 +1050,7 @@ export type Role = 'owner' | 'moderator' | 'guest';
  */
 export type RoomSecurityPublic = {
     joinPasswordEnabled: boolean;
-    joinPasswordUpdatedAt?: number | null;
+    joinPasswordUpdatedAt?: string | null;
     admissionVersion: number;
     defaultJoinRole: Role;
 };
@@ -1139,9 +1142,9 @@ export type RoomSnapshotPayload = {
      */
     permanent: boolean;
     /**
-     * Server clock (ms) of the room's last update.
+     * When the room was last updated.
      */
-    updatedAt: number;
+    updatedAt: string;
     /**
      * Room generation.
      */
@@ -1566,9 +1569,9 @@ export type RoomSnapshotPayloadWritable = {
      */
     permanent: boolean;
     /**
-     * Server clock (ms) of the room's last update.
+     * When the room was last updated.
      */
-    updatedAt: number;
+    updatedAt: string;
     /**
      * Room generation.
      */

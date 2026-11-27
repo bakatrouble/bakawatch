@@ -117,3 +117,29 @@ describe('createRoom', () => {
         }
     });
 });
+
+describe('listMyRooms', () => {
+    it('accepts the RFC 3339 createdAt and drops a numeric one', async () => {
+        const { listMyRooms } = await import('./rooms');
+        const row = (createdAt: unknown) => ({
+            roomId: 'room-1',
+            createdAt,
+            hasPassword: false,
+            defaultJoinRole: 'guest',
+            permanent: true,
+            currentItem: null,
+            viewerCount: 1,
+        });
+        const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+            new Response(
+                JSON.stringify({
+                    rooms: [row('2023-11-14T22:13:20.123Z'), row(1_700_000_000_123)],
+                }),
+                { status: 200 },
+            ),
+        );
+        const rooms = await listMyRooms();
+        expect(rooms.map((room) => room.createdAt)).toEqual(['2023-11-14T22:13:20.123Z']);
+        fetchMock.mockRestore();
+    });
+});

@@ -44,7 +44,7 @@ export interface MyRoomRow {
     // Optional display name (null when unset); the header helper
     // falls back to the slug.
     displayName?: string | null;
-    createdAt: number;
+    createdAt: string;
     hasPassword: boolean;
     defaultJoinRole: string;
     // Custom-slug rooms are permanent; random-slug rooms without it
@@ -108,7 +108,7 @@ function isMyRoomRow(row: unknown): row is MyRoomRow {
     const currentItem = (row as { currentItem?: unknown }).currentItem;
     return (
         'createdAt' in row &&
-        typeof (row as { createdAt: unknown }).createdAt === 'number' &&
+        typeof (row as { createdAt: unknown }).createdAt === 'string' &&
         'hasPassword' in row &&
         typeof (row as { hasPassword: unknown }).hasPassword === 'boolean' &&
         'defaultJoinRole' in row &&

@@ -14,6 +14,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
         RoomSecurityController,
         YoutubeIframeOverride,
     } from '../../composables/useRoomSecurity';
+    import { formatInstantLocal } from '../../utils/instant';
     import RoomSponsorBlockSettings from './RoomSponsorBlockSettings.vue';
 
     const props = withDefaults(
@@ -123,11 +124,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
     }
 
     function formatUpdatedAt(value: string | null): string {
-        if (!value) {
-            return 'never';
-        }
-        const time = new Date(value).getTime();
-        return Number.isNaN(time) ? value : new Date(time).toLocaleString();
+        return value ? formatInstantLocal(value) : 'never';
     }
 </script>
 

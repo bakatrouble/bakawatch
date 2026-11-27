@@ -6,6 +6,7 @@
     import type { AdminUser } from '../../api';
     import { useUpdateUserMutation } from '../../api/mutations';
     import { useAdminUsersQuery } from '../../api/queries';
+    import { formatInstantDate } from '../../utils/instant';
 
     const usersQuery = useAdminUsersQuery();
     const updateUserMutation = useUpdateUserMutation();
@@ -46,9 +47,9 @@
         { label: 'admin', value: 'admin' },
     ];
 
-    // `linkedAt` is unix seconds; show the local date.
-    function linkedAtLabel(linkedAt: number): string {
-        return new Date(linkedAt * 1000).toLocaleDateString();
+    // `linkedAt` is an RFC 3339 instant; show its local date.
+    function linkedAtLabel(linkedAt: string): string {
+        return formatInstantDate(linkedAt);
     }
 
     function onRoleSelect(user: AdminUser, value: unknown): void {
