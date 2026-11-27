@@ -66,7 +66,7 @@ const JF_MOVIE_STREAMS = [
     },
 ];
 
-// Subtitles of the two playable episodes (SYNC-268): a default English track
+// Subtitles of the two playable episodes: a default English track
 // and a Spanish one, both served as WebVTT.
 const JF_EPISODE_SUBTITLES = [
     {

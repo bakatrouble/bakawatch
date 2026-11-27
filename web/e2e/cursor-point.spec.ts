@@ -1,4 +1,4 @@
-// Shared pointer (`cursor:point`, SYNC-270): holding the activation over the
+// Shared pointer (`cursor:point`): holding the activation over the
 // picture shows a named marker to every other viewer at the same relative
 // spot; release removes it. The activation and the sharing switch are device
 // preferences in Settings and persist. Checks read the DOM and the frames

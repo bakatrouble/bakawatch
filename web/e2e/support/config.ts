@@ -38,7 +38,7 @@ export const MEDIA = {
 };
 
 /** Passwords are above the server's 12-character minimum. */
-// The fake Jellyfin the fixture host serves under /jellyfin/ (SYNC-247). The
+// The fake Jellyfin the fixture host serves under /jellyfin/. The
 // debug server reads the same base and key from MEDIA__JELLYFIN_* in
 // playwright.config.ts; the fixture server checks the key.
 export const JELLYFIN = {

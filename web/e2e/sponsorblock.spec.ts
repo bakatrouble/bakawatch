@@ -1,4 +1,4 @@
-// SponsorBlock on the room seekbar and in Room settings (SYNC-259). The fixture
+// SponsorBlock on the room seekbar and in Room settings. The fixture
 // clip is not a YouTube item, so the resolver never fetches segments: the room
 // socket is relayed and every ready playlist item gets the two segments the
 // resolver would have stamped. The room settings, the snapshot, and the skin

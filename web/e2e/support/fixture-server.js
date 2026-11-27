@@ -26,9 +26,9 @@ const CLIPS = {
     'long.webm': { seconds: 15, file: 'long.webm', size: '320x180' },
     // 21:9 in a 16:9 stage: the letterbox ambient glow test.
     'wide.webm': { seconds: 15, file: 'wide.webm', size: '840x360' },
-    // Large enough that a seek misses the 256 KiB block cache (SYNC-261).
+    // Large enough that a seek misses the 256 KiB block cache.
     'big.webm': { seconds: 60, file: 'big.webm', size: '640x360', bitrate: '2M' },
-    // MP4 written without faststart: moov at the end of the file (SYNC-261).
+    // MP4 written without faststart: moov at the end of the file.
     'tail.mp4': { seconds: 60, file: 'tail.mp4', size: '640x360', bitrate: '2M', mp4: true },
 };
 // Extensionless alias -> CLIPS key. The yt-dlp generic-extractor fixtures
@@ -183,7 +183,7 @@ const server = createServer(async (req, res) => {
         return;
     }
     // Bytes the browser cannot decode: the URL resolves as a direct file, then
-    // the player fails on it (SYNC-300).
+    // the player fails on it.
     if (pathname === '/no-cors/broken.webm') {
         res.writeHead(200, { 'content-type': 'video/webm' }).end('not a media stream');
         return;

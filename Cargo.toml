@@ -116,7 +116,7 @@ flate2.workspace = true
 
 [dev-dependencies]
 bakawatch-schema.workspace = true
-# SYNC-223: integration tests use test helpers from these crates, so the
+# Integration tests use test helpers from these crates, so the
 # `test-helpers` feature is enabled here (never in [dependencies], so
 # release builds never contain the helpers or doubles).
 bakawatch-store = { workspace = true, features = ["test-helpers"] }
@@ -136,7 +136,7 @@ hmac.workspace = true
 name = "e2e"
 path = "tests/e2e/main.rs"
 
-# SYNC-195 hygiene: no `unsafe` anywhere, and no panicking/debug helpers in
+# Hygiene: no `unsafe` anywhere, and no panicking/debug helpers in
 # non-test code. `unwrap_used`/`expect_used` are enabled only after the
 # unwrap triage (item 3), so the build stays green. Test code (`#[cfg(test)]`
 # unit tests via `lib.rs`, integration tests via per-file allows) is exempt:

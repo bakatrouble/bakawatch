@@ -49,7 +49,7 @@ proxy_allow_private_hosts = []
 # [[media.jellyfin]]
 # base_url = "https://jellyfin.example"
 # api_key = ""
-# SponsorBlock API base for YouTube items (SYNC-259): segments on the room
+# SponsorBlock API base for YouTube items: segments on the room
 # seekbar and server-side skips. The public API is the default; set an empty
 # value to fetch nothing.
 # sponsorblock_base_url = "https://sponsor.ajay.app"

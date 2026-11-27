@@ -110,7 +110,7 @@ test('an HLS item that loads already muted by device preference still unmutes', 
     // mute) is applied directly to the HLS path's inner <video>, bypassing
     // the <hlsjs-video> wrapper the skin's own mute button acts on; the
     // wrapper's "muted" attribute must still reflect reality, or toggling it
-    // back is a no-op (SYNC-284).
+    // back is a no-op.
     await page.goto('/');
     await page.evaluate(() => {
         window.localStorage.setItem('bakawatch.playerMuted', 'true');

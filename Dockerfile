@@ -67,8 +67,8 @@ FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0
 ARG YTDLP_VERSION=2026.10.26
 # nodejs (apk provides v24 LTS, checked 24.22.3): yt-dlp JS runtime for YouTube
 # (old app passes --js-runtimes node); tini as PID 1; ca-certificates for TLS;
-# ffmpeg (ships ffprobe): server-side thumbnails (SYNC-147) and the duration
-# probe (SYNC-152).
+# ffmpeg (ships ffprobe): server-side thumbnails and the duration
+# probe.
 RUN apk add --no-cache ca-certificates nodejs tini ffmpeg
 # Pinned yt-dlp standalone musl binary, verified against the release SHA2-256SUMS.
 # Build fails on checksum mismatch.

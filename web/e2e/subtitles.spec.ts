@@ -1,4 +1,4 @@
-// Subtitle state (SYNC-268): turning captions off keeps them off through
+// Subtitle state: turning captions off keeps them off through
 // play/pause, seeks and a reload, and a chosen language carries to the next
 // item. The fixture Jellyfin episodes carry a default English subtitle track
 // and a Spanish one (see support/fixture-server.js).

@@ -158,7 +158,7 @@ test('an imported entry behind the head resolves in the background, without bein
 
     // The head resolves on import (it plays next); never skip onto the
     // second row, so the only way it can resolve is the paced background
-    // queue (SYNC-281) the import now also feeds.
+    // queue the import now also feeds.
     await expect(playlistRows(page).first().locator('.playlist-row-status')).toHaveCount(0, {
         timeout: TIMEOUTS.resolve,
     });

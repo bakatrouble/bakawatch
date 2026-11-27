@@ -9,7 +9,7 @@
 
 Steps: cargo check, the test suite (scripts/test-suite.py), fmt, clippy with
 default and no-default features, cargo deny (advisories, licenses, sources,
-bans), cargo machete, the layout check, the generated-docs comparison against
+bans), cargo machete, the layout check, the task-id check (no SYNC-nnn), the generated-docs comparison against
 HEAD, then the web checks (biome + eslint, vue-tsc, vitest) and the Playwright
 suite (scripts/web-e2e.py).
 
@@ -229,6 +229,8 @@ def main() -> int:
         failed.append("machete")
     if step("layout", sys.executable, ["-I", str(SCRIPTS / "check-layout.py")]):
         failed.append("layout")
+    if step("task ids", sys.executable, ["-I", str(SCRIPTS / "check-task-ids.py")]):
+        failed.append("task ids")
 
     openapi = "same" if docs_same("openapi.yaml") else "DIFF"
     asyncapi = "same" if docs_same("asyncapi.yaml") else "DIFF"

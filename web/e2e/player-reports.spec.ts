@@ -12,7 +12,7 @@ import {
     togglePlayback,
 } from './support/helpers';
 
-// Player write-backs (SYNC-300): the owner's player reports a failed load and
+// Player write-backs: the owner's player reports a failed load and
 // a missing duration to the room.
 
 test('a player that cannot load the current item marks it failed for the room', async ({
@@ -33,7 +33,7 @@ test('a player that cannot load the current item marks it failed for the room', 
     // The viewer, who cannot retry, sees the item failed with the player's error.
     await expect(playlistRows(viewerPage).nth(0)).toContainText('code 4');
     // The viewer's own presence heartbeat carries the same failed state; it must
-    // never be nacked (SYNC-300 finding).
+    // never be nacked (finding).
     expect(await viewerFrames.filter((frame) => frame.includes('invalid_payload'))).toEqual([]);
 });
 

@@ -21,3 +21,8 @@ repos:
         entry: python3 -I scripts/check-layout.py
         pass_filenames: false
         files: \.rs$|layout-baseline\.txt$
+      - id: task-ids
+        name: no task ids (SYNC-nnn)
+        language: system
+        entry: python3 -I scripts/check-task-ids.py
+        types: [text]

@@ -1,4 +1,4 @@
-// YouTube-style chapters on the room seekbar (SYNC-260). The fixture host has no
+// YouTube-style chapters on the room seekbar. The fixture host has no
 // chapter metadata, so the room socket is relayed and every ready playlist item
 // gets the chapters the resolver would have stamped. Everything else is the real
 // server, the real resolve of the local clip and the real skin.
