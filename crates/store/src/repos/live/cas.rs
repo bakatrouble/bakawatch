@@ -47,7 +47,7 @@ use std::collections::{HashMap, HashSet};
 #[cfg(any(test, feature = "test-helpers"))]
 use std::future::Future;
 
-use bakawatch_schema::room::split::{DurableRoom, EphemeralRoom, merge};
+use bakawatch_schema::room::split::{DurableRoom, EphemeralRoom};
 use bakawatch_schema::room::{DurableItem, ResolvedItem, RoomState};
 use sea_orm::DatabaseTransaction;
 
@@ -233,7 +233,7 @@ impl LiveRoomsRepo {
         } else {
             loaded.record.clone()
         };
-        let saved = merge(saved_durable, ephemeral.clone(), &parts.resolved);
+        let saved = RoomState::merge(saved_durable, ephemeral.clone(), &parts.resolved);
         Ok(Planned::Write(Box::new(CommitPlan {
             loaded,
             durable: durable_changed.then_some(parts.durable),

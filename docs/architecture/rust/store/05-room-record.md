@@ -63,7 +63,7 @@ and `""` otherwise, everything else empty.
 `actionLog`, `participants` (`username`, `connectedAt`, `presence` per user),
 `updatedAt`, `revision`.
 
-`merge(durable, ephemeral, resolved)` rules:
+`RoomState::merge(durable, ephemeral, resolved)` rules:
 
 * Every `durable.roles` entry becomes a participant with that role; username,
   `connectedAt` and presence come from the ephemeral half when present,
@@ -86,7 +86,7 @@ graph TD
   DUR --> SQL[("rooms + room_roles + playlist_items + chapter and segment rows")]
   EPH --> VK[("Valkey room:id:state")]
   RES --> VKR[("Valkey room:id:resolved:item")]
-  SQL -->|SqlStore::load_rooms batched| MERGE["merge()"]
+  SQL -->|SqlStore::load_rooms batched| MERGE["RoomState::merge()"]
   VK -->|MGET| MERGE
   VKR -->|MGET| MERGE
   MERGE --> OUT["RoomState, revision = ephemeral revision"]
@@ -317,7 +317,7 @@ TTL), `Busy` (the lock stayed busy for the whole wait).
    half and the prior resolved values with one more script under the same token
    (`restore_live`), then returns the error. If the restore is refused or fails,
    it is logged and Valkey stays ahead of SQL (see the edge below).
-9. `merge(durable, ephemeral, resolved)`, publish, `Applied(saved)`.
+9. `RoomState::merge(durable, ephemeral, resolved)`, publish, `Applied(saved)`.
 
 ### Ordering guarantees and the open edges
 

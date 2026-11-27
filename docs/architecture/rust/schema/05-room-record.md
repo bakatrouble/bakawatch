@@ -230,7 +230,7 @@ no participants, `updatedAt: now`, `revision: 0`.
 ResolvedItem> }`. Roles are projected out of participants; presence stays in
 the ephemeral half.
 
-`merge(DurableRoom, EphemeralRoom, &HashMap<String, ResolvedItem>) -> RoomState`:
+`RoomState::merge(DurableRoom, EphemeralRoom, &HashMap<String, ResolvedItem>)`:
 
 * every stored role becomes a participant; presence comes from the live row
   when present;

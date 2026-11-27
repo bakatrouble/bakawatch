@@ -10,9 +10,11 @@ use serde::{Deserialize, Deserializer, Serialize};
 use time::OffsetDateTime;
 
 use super::action_detail::ActionLogDetail;
+use super::items::ResolvedItem;
 use super::playback::Playback;
 use super::playlist::PlaylistItem;
 use super::presence::PresenceFields;
+use super::split::{DurableRoom, EphemeralRoom};
 use super::sponsor::SponsorBlockSettings;
 use crate::instant::from_unix_millis;
 
@@ -301,6 +303,78 @@ pub struct RoomState {
     /// every `bakawatch_realtime::room::store::room_state_update` write.
     #[serde(default)]
     pub revision: u64,
+}
+
+impl RoomState {
+    /// Merge the halves into the working record. Presence rows without a
+    /// stored role are guests; the durable half is the source of truth for
+    /// everything it holds. An item without a resolved entry reads as pending.
+    #[must_use]
+    pub fn merge<S: std::hash::BuildHasher>(
+        durable: DurableRoom,
+        ephemeral: EphemeralRoom,
+        resolved: &HashMap<String, ResolvedItem, S>,
+    ) -> Self {
+        let mut participants =
+            HashMap::with_capacity(ephemeral.participants.len().max(durable.roles.len()));
+        for (uid, role) in &durable.roles {
+            let transient = ephemeral.participants.get(uid);
+            participants.insert(
+                uid.clone(),
+                Participant {
+                    role: *role,
+                    username: transient.and_then(|live| live.username.clone()),
+                    connected_at: transient
+                        .map_or(OffsetDateTime::UNIX_EPOCH, |live| live.connected_at),
+                    presence: transient
+                        .map_or_else(PresenceFields::default, |live| live.presence.clone()),
+                },
+            );
+        }
+        for (uid, live) in &ephemeral.participants {
+            participants
+                .entry(uid.clone())
+                .or_insert_with(|| Participant {
+                    role: Role::Guest,
+                    username: live.username.clone(),
+                    connected_at: live.connected_at,
+                    presence: live.presence.clone(),
+                });
+        }
+        let playlist = durable
+            .playlist
+            .into_iter()
+            .map(|item| {
+                let plan = resolved
+                    .get(&item.id)
+                    .cloned()
+                    .unwrap_or_else(|| ResolvedItem::pending(item.source_kind));
+                item.merge(&plan)
+            })
+            .collect();
+        Self {
+            room_id: durable.room_id,
+            owner_id: durable.owner_id,
+            owner_kind: durable.owner_kind,
+            owner_updated_at: durable.owner_updated_at,
+            creator: durable.creator,
+            youtube_iframe: durable.youtube_iframe,
+            sponsor_block: durable.sponsor_block,
+            display_name: durable.display_name,
+            permanent: durable.permanent,
+            empty_since: durable.empty_since,
+            playlist,
+            playback: ephemeral.playback,
+            participants,
+            action_log: ephemeral.action_log,
+            room_security: durable.room_security,
+            updated_at: durable.updated_at.max(ephemeral.updated_at),
+            generation: ephemeral.generation,
+            revision: ephemeral.revision,
+            created_at: durable.created_at,
+            instance_id: durable.instance_id,
+        }
+    }
 }
 
 impl RoomState {

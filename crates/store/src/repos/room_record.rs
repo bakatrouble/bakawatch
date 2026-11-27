@@ -9,7 +9,7 @@
 
 use std::collections::HashMap;
 
-use bakawatch_schema::room::split::{EphemeralRoom, merge};
+use bakawatch_schema::room::split::EphemeralRoom;
 use bakawatch_schema::room::{ItemSourceKind, ResolvedItem, RoomState};
 
 use crate::sql::SqlStoreError;
@@ -32,7 +32,7 @@ pub(crate) async fn load_states(
             .into_iter()
             .map(|row| {
                 let now = row.record.updated_at;
-                merge(row.record, EphemeralRoom::empty(now), &HashMap::new())
+                RoomState::merge(row.record, EphemeralRoom::empty(now), &HashMap::new())
             })
             .collect());
     };
@@ -66,7 +66,7 @@ pub(crate) async fn load_states(
             }
         }
         let ephemeral = ephemeral.unwrap_or_else(|| EphemeralRoom::empty(row.record.updated_at));
-        out.push(merge(row.record, ephemeral, &resolved));
+        out.push(RoomState::merge(row.record, ephemeral, &resolved));
     }
     Ok(out)
 }

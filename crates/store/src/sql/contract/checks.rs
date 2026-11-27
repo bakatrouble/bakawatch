@@ -7,7 +7,6 @@ use std::collections::BTreeMap;
 
 use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::split::merge;
 use bakawatch_schema::room::{
     OwnerKind, RoomState, SponsorBlockSettings, SponsorMode, create_room_state,
 };
@@ -62,7 +61,11 @@ impl SqlStore {
         if !self.insert_durable(&parts.durable).await? {
             return Ok(None);
         }
-        Ok(Some(merge(parts.durable, parts.ephemeral, &parts.resolved)))
+        Ok(Some(RoomState::merge(
+            parts.durable,
+            parts.ephemeral,
+            &parts.resolved,
+        )))
     }
 
     /// Accounts: create, case-insensitive duplicate, find. Returns the new uid.

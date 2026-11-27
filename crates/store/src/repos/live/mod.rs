@@ -141,7 +141,8 @@ impl LiveRoomsRepo {
                     .await?;
             }
         }
-        let saved = bakawatch_schema::room::split::merge(parts.durable, ephemeral, &parts.resolved);
+        let saved =
+            bakawatch_schema::room::RoomState::merge(parts.durable, ephemeral, &parts.resolved);
         self.publish(&saved).await;
         Ok(())
     }
