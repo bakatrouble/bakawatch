@@ -1,6 +1,7 @@
 # Room record and its value types
 
-Files: `crates/schema/src/room/mod.rs`, `room/state.rs`, `room/split.rs`,
+Files: `crates/schema/src/room/mod.rs`, `room/state.rs`, `room/participant.rs`,
+`room/security_record.rs`, `room/actionlog.rs` (`ActionLogEntry`), `room/split.rs`,
 `room/playback.rs`, `room/presence.rs`, `room/sponsor.rs`,
 `room/action_detail.rs`, `room/actionlog.rs`, `room/caller.rs`.
 
@@ -40,7 +41,12 @@ are never included.
 `impl From<&RoomState> for RoomSecurityPublic` copies the four public fields
 out of `RoomState::room_security`; callers write `RoomSecurityPublic::from(state)`.
 
-## `room/state.rs`
+## `room/state.rs` (`RoomState`, `OwnerKind`, `Role`)
+
+The participant types moved to `room/participant.rs`, `RoomSecurity` to
+`room/security_record.rs`, and `ActionLogEntry` to `room/actionlog.rs`; the
+sections below describe them under their former heading.
+
 
 ### `OwnerKind`
 

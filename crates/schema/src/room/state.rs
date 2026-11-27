@@ -6,14 +6,16 @@
 
 use std::collections::HashMap;
 
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
-use super::action_detail::ActionLogDetail;
+use super::actionlog::ActionLogEntry;
 use super::items::ResolvedItem;
+use super::participant::{Creator, Participant};
 use super::playback::Playback;
 use super::playlist::PlaylistItem;
 use super::presence::PresenceFields;
+use super::security_record::RoomSecurity;
 use super::split::{DurableRoom, EphemeralRoom};
 use super::sponsor::SponsorBlockSettings;
 use crate::instant::from_unix_millis;
@@ -60,180 +62,6 @@ pub enum Role {
     Moderator,
     #[default]
     Guest,
-}
-
-/// Audit record of who created the room (stable across ownership transfers).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Creator {
-    pub id: String,
-    pub kind: OwnerKind,
-}
-
-/// Buffering wait: the room is held paused while a moderator or owner stalls.
-/// Set only while `paused` is true; cleared on resume, play, or pause.
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PlaybackWait {
-    /// Server clock (ms) when the room started waiting.
-    pub since_ms: i64,
-    /// User ids the room is waiting for right now, sorted.
-    pub viewers: Vec<String>,
-    /// User ids whose stall hit the cap during this wait, sorted.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub capped: Vec<String>,
-}
-
-/// Notice that a wait ended with viewers still stalled past the cap.
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct StallNotice {
-    /// User ids the room stopped waiting for.
-    pub user_ids: Vec<String>,
-    /// Server clock (ms) when the wait ended.
-    pub at_ms: i64,
-}
-
-/// One entry in the room's `participants` map (keyed by user id).
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Participant {
-    pub role: Role,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub username: Option<String>,
-    /// Join time; decides prune succession order.
-    #[serde(with = "time::serde::rfc3339")]
-    pub connected_at: OffsetDateTime,
-    /// Presence write-back, flattened so snapshots keep the flat participant shape.
-    #[serde(default, flatten)]
-    pub presence: PresenceFields,
-}
-
-impl Participant {
-    #[must_use]
-    pub fn new(role: Role, connected_at: OffsetDateTime) -> Self {
-        Self {
-            role,
-            username: None,
-            connected_at,
-            presence: PresenceFields::default(),
-        }
-    }
-}
-
-/// One action-log entry (no chat; filters only).
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ActionLogEntry {
-    pub action: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub actor_id: Option<String>,
-    /// When the entry was recorded.
-    #[serde(with = "time::serde::rfc3339")]
-    pub at: OffsetDateTime,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub detail: Option<ActionLogDetail>,
-}
-
-impl ActionLogEntry {
-    /// An entry without a detail (a code this version does not model).
-    #[must_use]
-    pub fn new(action: &str, actor_id: Option<&str>, at: OffsetDateTime) -> Self {
-        Self {
-            action: action.to_owned(),
-            actor_id: actor_id.map(str::to_owned),
-            at,
-            detail: None,
-        }
-    }
-
-    /// An entry for one recorded action: the action code comes from the
-    /// detail, so the two can never disagree.
-    #[must_use]
-    pub fn with_detail(
-        detail: ActionLogDetail,
-        actor_id: Option<&str>,
-        at: OffsetDateTime,
-    ) -> Self {
-        Self {
-            action: detail.action().to_owned(),
-            actor_id: actor_id.map(str::to_owned),
-            at,
-            detail: Some(detail),
-        }
-    }
-}
-
-impl<'de> Deserialize<'de> for ActionLogEntry {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Raw {
-            action: String,
-            #[serde(default)]
-            actor_id: Option<String>,
-            #[serde(with = "time::serde::rfc3339")]
-            at: OffsetDateTime,
-            #[serde(default)]
-            detail: Option<serde_json::Value>,
-        }
-
-        let raw = Raw::deserialize(deserializer)?;
-        let detail = match raw.detail {
-            None => None,
-            Some(value) => Some(ActionLogDetail::decode(&raw.action, value).ok_or_else(|| {
-                serde::de::Error::custom(format!("detail does not match action {}", raw.action))
-            })?),
-        };
-        Ok(Self {
-            action: raw.action,
-            actor_id: raw.actor_id,
-            at: raw.at,
-            detail,
-        })
-    }
-}
-
-/// Public room-security block: secrets persist server-side, never reach clients.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RoomSecurity {
-    pub join_password_enabled: bool,
-    #[serde(
-        with = "time::serde::rfc3339::option",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub join_password_updated_at: Option<OffsetDateTime>,
-    pub admission_version: u64,
-    pub default_join_role: Role,
-    /// PHC-format argon2id hash of the join password. Server-side only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub join_password_hash: Option<String>,
-    /// B64 salt the PHC hash was computed with (also embedded in the PHC
-    /// string; stored separately for audit convenience). Server-side only.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub join_password_salt: Option<String>,
-}
-
-impl Default for RoomSecurity {
-    fn default() -> Self {
-        Self {
-            join_password_enabled: false,
-            join_password_updated_at: None,
-            admission_version: 1,
-            default_join_role: Role::Guest,
-            join_password_hash: None,
-            join_password_salt: None,
-        }
-    }
 }
 
 /// The persisted room record (`room:{id}:state`, no TTL).

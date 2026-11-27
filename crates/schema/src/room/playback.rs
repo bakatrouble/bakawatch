@@ -6,9 +6,9 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
+use super::participant::{PlaybackWait, StallNotice};
 use super::presence::{CursorPointer, SeekPreview};
 use super::sponsor::SponsorPlayback;
-use super::state::{PlaybackWait, StallNotice};
 
 /// Playback anchor block of the room state.
 /// @openapi

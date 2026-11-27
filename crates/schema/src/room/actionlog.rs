@@ -5,7 +5,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use time::OffsetDateTime;
 
 use super::action_detail::ActionLogDetail;
-use super::state::{ActionLogEntry, RoomState};
+use super::state::RoomState;
 
 /// Read a room's action log, dropping every entry whose detail does not
 /// match its action code: a code this version does not record, or a detail
@@ -81,5 +81,82 @@ impl From<&RoomState> for Vec<ActionLogSnapshotEntry> {
             .into_iter()
             .map(|entry| ActionLogSnapshotEntry::of(state, entry))
             .collect()
+    }
+}
+
+/// One action-log entry (no chat; filters only).
+/// @openapi
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ActionLogEntry {
+    pub action: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_id: Option<String>,
+    /// When the entry was recorded.
+    #[serde(with = "time::serde::rfc3339")]
+    pub at: OffsetDateTime,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<ActionLogDetail>,
+}
+
+impl ActionLogEntry {
+    /// An entry without a detail (a code this version does not model).
+    #[must_use]
+    pub fn new(action: &str, actor_id: Option<&str>, at: OffsetDateTime) -> Self {
+        Self {
+            action: action.to_owned(),
+            actor_id: actor_id.map(str::to_owned),
+            at,
+            detail: None,
+        }
+    }
+
+    /// An entry for one recorded action: the action code comes from the
+    /// detail, so the two can never disagree.
+    #[must_use]
+    pub fn with_detail(
+        detail: ActionLogDetail,
+        actor_id: Option<&str>,
+        at: OffsetDateTime,
+    ) -> Self {
+        Self {
+            action: detail.action().to_owned(),
+            actor_id: actor_id.map(str::to_owned),
+            at,
+            detail: Some(detail),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ActionLogEntry {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Raw {
+            action: String,
+            #[serde(default)]
+            actor_id: Option<String>,
+            #[serde(with = "time::serde::rfc3339")]
+            at: OffsetDateTime,
+            #[serde(default)]
+            detail: Option<serde_json::Value>,
+        }
+
+        let raw = Raw::deserialize(deserializer)?;
+        let detail = match raw.detail {
+            None => None,
+            Some(value) => Some(ActionLogDetail::decode(&raw.action, value).ok_or_else(|| {
+                serde::de::Error::custom(format!("detail does not match action {}", raw.action))
+            })?),
+        };
+        Ok(Self {
+            action: raw.action,
+            actor_id: raw.actor_id,
+            at: raw.at,
+            detail,
+        })
     }
 }
