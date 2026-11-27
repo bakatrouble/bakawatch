@@ -287,30 +287,47 @@ TTL), `Busy` (the lock stayed busy for the whole wait).
    the keys of removed items.
 5. `durable_changed = !same_durable(loaded, next)`. Nothing durable, no item key,
    and the ephemeral half unchanged: `Applied(next)` with no write.
-6. If the durable half changed: `commit_durable` (one transaction, fenced on
-   `rooms.revision` as read in step 2). A lost fence is `Conflict` (nothing
-   written yet).
+6. If the durable half changed: `begin_room_commit` opens one write transaction
+   (`BEGIN IMMEDIATE` on SQLite, plain `BEGIN` on Postgres), and
+   `update_durable_in` writes the durable row inside it, fenced on
+   `rooms.revision` as read in step 2. A lost fence rolls back: `Conflict`.
 7. `ephemeral_commit(token, fence = stored.map(|_| expected), ephemeral with
    revision expected + 1, items)`: one Valkey script that checks the token first,
-   then the fence, then writes the state and item keys. `FenceMismatch` or
-   `LockLost` after step 6 is an **error**, not `Conflict`: the durable half is
-   already written, and a retry would replay the operation on top of it.
-   Without a durable write, the same results are `Conflict`.
-8. `merge(durable, ephemeral, resolved)`, publish, `Applied(saved)`.
+   then the fence, then writes the state and item keys. A refusal (`LockLost`,
+   `FenceMismatch`) rolls the transaction back: `Conflict`, nothing written on
+   either side. A Valkey error rolls back and is an error. A commit with no
+   durable change has no transaction and writes no SQL.
+8. `COMMIT`. A failure here, after the script applied, restores the prior live
+   half and the prior resolved values with one more script under the same token
+   (`restore_live`), then returns the error. If the restore is refused or fails,
+   it is logged and Valkey stays ahead of SQL (see the edge below).
+9. `merge(durable, ephemeral, resolved)`, publish, `Applied(saved)`.
 
-### Ordering guarantees and the one open window
+### Ordering guarantees and the open edges
 
 - Two commits on one room never interleave (the lock). A stale holder cannot
-  write Valkey state (the script's token check), and its durable CAS compares the
-  row revision it read, so it cannot overwrite a durable commit that landed after.
+  write Valkey state (the script's token check), and its durable write is fenced
+  on the row revision it read, so it cannot overwrite a durable commit that
+  landed after.
+- The SQL write and the script share one transaction, so a holder that stalls
+  past the lock TTL after the script still commits its durable half: the
+  transaction, not the lock, holds the change open. Its `COMMIT` does not depend
+  on the lock. A writer that takes the lock in the meantime blocks on the SQL
+  write lock (or the row lock), then fails its own fence on `rooms.revision`.
 - A read that straddles a commit is retried (`get_state` re-reads the fence
   after the row), so a caller cannot build its write on a torn read.
-- **Open:** a holder that stops running for longer than the TTL after step 6 and
-  before step 7 leaves the durable change without its Valkey half. The script
-  refuses, the caller gets an error, and nothing repairs the state: the durable
-  change stands without its resolved keys or action-log entry. The residual is a
-  process stall longer than 5 s in that window. Widening the TTL or adding a
-  repair journal is a lead decision.
+- **Window, by design:** between step 7 and step 8 a reader merges the new live
+  half with the old durable row. The window lasts as long as the transaction is
+  open (milliseconds, or longer if the holder stalls). A reader that needs the
+  two halves to agree must read after the commit returns.
+- **Remaining edge:** a `COMMIT` that errors after the script applied. The
+  restore in step 8 puts the live half back when it can. When the restore is
+  refused or fails, Valkey stays ahead of SQL. The next commit reads the old
+  durable row, so it cannot repair this. The orphan resolved keys stay until the
+  room is removed, and the caller already has the error. The restore covers the
+  common case (a connection lost at `COMMIT` with Valkey up). A lead decision
+  would add a repair journal if the two stores' failures need to be covered
+  together.
 
 ### Contention and the retry budget
 

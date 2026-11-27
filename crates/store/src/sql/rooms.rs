@@ -7,7 +7,7 @@
 //! present (see [`crate::repos::room_record`]).
 
 use sea_orm::entity::prelude::*;
-use sea_orm::{Condition, Set};
+use sea_orm::{Condition, DatabaseTransaction, Set};
 
 use super::entities::room;
 use super::instants;
@@ -68,28 +68,23 @@ impl SqlStore {
         }
     }
 
-    /// Commit a durable record fenced on `loaded`'s revision. `Ok(false)` when
-    /// another writer moved the row first; nothing is written then.
-    pub(crate) async fn commit_durable(
+    /// Open the write transaction one room commit spans. The caller writes
+    /// the durable half with [`Self::update_durable_in`], runs the Valkey
+    /// script, and commits or rolls back (see `repos::live::cas`).
+    pub(crate) async fn begin_room_commit(&self) -> Result<DatabaseTransaction, SqlStoreError> {
+        Ok(begin_write(&self.db).await?)
+    }
+
+    /// Write the durable half inside `txn`, fenced on `loaded`'s revision.
+    /// `Ok(false)` when another writer moved the row first; nothing is written
+    /// then.
+    pub(crate) async fn update_durable_in(
         &self,
+        txn: &DatabaseTransaction,
         loaded: &DurableRow,
         next: &DurableRoom,
     ) -> Result<bool, SqlStoreError> {
-        let txn = begin_write(&self.db).await?;
-        match update_room(&txn, loaded, next).await {
-            Ok(true) => {
-                txn.commit().await?;
-                Ok(true)
-            }
-            Ok(false) => {
-                txn.rollback().await?;
-                Ok(false)
-            }
-            Err(err) => {
-                txn.rollback().await?;
-                Err(err)
-            }
-        }
+        update_room(txn, loaded, next).await
     }
 
     pub(crate) async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, SqlStoreError> {
