@@ -1,8 +1,6 @@
 # Server-to-client messages
 
-Files: `crates/schema/src/ws/server.rs`,
-`crates/schema/src/ws/server.rs`,
-`crates/schema/src/ws/server.rs`.
+Files: `crates/schema/src/ws/server.rs`.
 
 `ServerMessage` is serialize-only: the inner structs own the `type` field, so a
 tagged round-trip would erase it on decode. Emitters build a variant through a
