@@ -8,7 +8,7 @@ Modules: `crates/auth/src/session/mod.rs`, `session/store.rs`,
 | --- | --- |
 | `session/mod.rs` | `tower_sessions` (plus `Arc`/`SessionStore` only for the test helper) |
 | `session/store.rs` | `async_trait`, `serde`, `time`, `tower_sessions`, `crate::session::SESSION_TTL_DAYS`, `bakawatch_store::{Store, valkey::{USER_SESSIONS_TTL_SECS, keys}, store::ops scripts}` |
-| `session/accounts.rs` | `futures_util::future::BoxFuture`, `tower_sessions`, `bakawatch_schema::room::caller`, `bakawatch_store::Store`, `crate::{accounts::presence_name, caller}` |
+| `session/accounts.rs` | `futures_util::future::BoxFuture`, `tower_sessions`, `bakawatch_schema::room::caller`, `bakawatch_store::Store`, `crate::{account::display::presence_name, caller}` |
 | `admin/mod.rs` | `tower_sessions`, `bakawatch_schema::account::AccountView`, `bakawatch_store::{Store, sql::SqlStoreError}`, `bakawatch_telemetry::redact`, `crate::{caller::login_methods, session::session_user}` |
 | `admin/create.rs` | `crate::local`, `bakawatch_schema::account::AccountView`, `bakawatch_store::{Store, cli_admin}`, `serde_json`, `rpassword` |
 | `config.rs` | `serde` |

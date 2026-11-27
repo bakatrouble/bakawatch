@@ -187,7 +187,7 @@ confirm; all three validated client-side, confirm must match.
 the fields and shows `Password changed.` / `Password added.`, then `fetchMe`.
 
 **Backend chain.** `crates/api/src/routes/account_routes.rs:change_password`
-(403 when local auth is disabled) → `crates/auth/src/account.rs:
+(403 when local auth is disabled) → `crates/auth/src/account/mod.rs:
 change_password`: session required (`401`); when the account already has a
 password the current one must verify (`400 current_password_required`, `403
 invalid_current_password`); new password ≥ effective minimum; store the new
@@ -217,7 +217,7 @@ returned value, shows `Display name saved.` / `Display name cleared.`, then
 `fetchMe`.
 
 **Backend chain.** `crates/api/src/routes/account_display.rs` →
-`crates/auth/src/account.rs:set_display_name`: session required; trimmed; at
+`crates/auth/src/account/mod.rs:set_display_name`: session required; trimmed; at
 most 64 chars and no control characters (`invalid_display_name`); `null`
 clears. The username stays fixed.
 
@@ -246,7 +246,7 @@ the dialog lists (`Owned rooms: a, b. Delete or transfer them first.`) and
 keeps the confirmation open.
 
 **Backend chain.** `crates/api/src/routes/account_delete.rs:delete_account` →
-`crates/auth/src/account.rs:delete_account`:
+`crates/auth/src/account/mod.rs:delete_account`:
 
 1. resolve the account (`401` when anonymous);
 2. `rooms.list_owned_rooms(uid)` — non-empty → `400 owned_rooms` with the

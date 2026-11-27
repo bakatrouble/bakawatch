@@ -178,7 +178,7 @@ sequenceDiagram
   password is set, plus `["oidc"]` when the identities list contains `oidc`.
   Problem: `500 internal_error`.
 - Chain: `crates/api/src/routes/me.rs:me` → `bakawatch_auth::account::me_view`
-  (`crates/auth/src/account.rs`), which reads the session account and, when present,
+  (`crates/auth/src/account/mod.rs`), which reads the session account and, when present,
   `store.identities.load_identities(uid)` (SQL).
 - Store: SQL account row and identity links (read only).
 - Web: `web/src/api/http/account.ts:getMe` (adapts to the app's `MeResponse`) →
@@ -202,7 +202,7 @@ Add a password (OIDC-only account) or change it (local account).
 Handler chain:
 
 1. `crates/api/src/routes/account_routes.rs:change_password` → `account::change_password`.
-2. `crates/auth/src/account.rs:change_password`: session account; `verify_current_password`
+2. `crates/auth/src/account/mod.rs:change_password`: session account; `verify_current_password`
    (skipped when the account has no password, otherwise reads the hash and verifies argon2id);
    length check against `effective_password_min`; hash off-thread;
    `store.accounts.set_password_hash`.
@@ -249,7 +249,7 @@ sequenceDiagram
   Problems: `400 invalid_display_name`, `401 unauthenticated`, `500 internal_error`.
 - Chain: `crates/api/src/routes/account_display.rs:set_display_name` →
   `account::set_display_name` → `validate_account_display_name`
-  (`crates/auth/src/accounts.rs`: trim, blank clears, max 64 chars, no control characters) →
+  (`crates/auth/src/account/display.rs`: trim, blank clears, max 64 chars, no control characters) →
   `store.accounts.set_display_name` (SQL).
 - Side effect on presence: `presence_name(display_name, username)` is what
   `SessionAccounts::resolve` reports for `presence:batch`; a socket's presence name changes
@@ -271,7 +271,7 @@ Handler chain:
 
 1. `crates/api/src/routes/account_delete.rs:delete_account` (optional JSON body defaulting to
    no confirmations) → `account::delete_account`.
-2. `crates/auth/src/account.rs:delete_account`: session account;
+2. `crates/auth/src/account/mod.rs:delete_account`: session account;
    `store.rooms.list_owned_rooms(uid)`; a non-empty result returns
    `OwnedRooms(sorted room ids)` before any confirmation check.
 3. `authorize_delete`: an account with a password must send the current password; an account

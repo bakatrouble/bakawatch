@@ -12,7 +12,7 @@ store of its own beyond the `tower-sessions` adapter; the HTTP layer is
 
 | File | Contents |
 | --- | --- |
-| [01-accounts-caller.md](01-accounts-caller.md) | `accounts.rs` (display-name rules), `account.rs` (change password, delete account, display name, `me_view`), `caller.rs` (session → `Caller`) |
+| [01-accounts-caller.md](01-accounts-caller.md) | `account/` (`mod.rs`: change password, delete account, display name, `me_view`; `display.rs`: display-name rules), `account` (change password, delete account, display name, `me_view`), `caller.rs` (session → `Caller`) |
 | [02-local.md](02-local.md) | `local/mod.rs` (username/password rules, argon2id), `local/flow.rs` (register/login/logout), `local/hash_async.rs` (off-thread hashing), `throttle.rs` (store-backed login throttle) |
 | [03-oidc.md](03-oidc.md) | `oidc/mod.rs` (no-proxy client), `flow.rs`, `provider.rs`, `link.rs`, `complete.rs`; OIDC login and link sequence diagrams |
 | [04-session-admin.md](04-session-admin.md) | `session/mod.rs`, `session/store.rs`, `session/accounts.rs`, `admin/mod.rs`, `admin/create.rs`, `config.rs`, `test_helpers.rs`; session and password sequence diagrams |
@@ -22,7 +22,7 @@ store of its own beyond the `tower-sessions` adapter; the HTTP layer is
 ```mermaid
 flowchart TD
     lib["lib.rs"] --> account["account.rs"]
-    lib --> accounts["accounts.rs"]
+    account --> display["account/display.rs"]
     lib --> admin["admin/mod.rs"]
     lib --> caller["caller.rs"]
     lib --> config["config.rs"]
@@ -76,7 +76,7 @@ Module declarations only: `account`, `accounts`, `admin`, `caller`, `config`,
 | `SESSION_TTL_DAYS` | `session/mod.rs` | `30` |
 | `SESSION_USER_KEY` | `session/mod.rs` | `"uid"` |
 | `PASSWORD_MIN_LEN_FLOOR` | `local/mod.rs` | `8` |
-| `MAX_ACCOUNT_DISPLAY_NAME_LEN` | `accounts.rs` | `64` |
+| `MAX_ACCOUNT_DISPLAY_NAME_LEN` | `account/display.rs` | `64` |
 | `AUDIT_ACTOR_CLI` | `admin/create.rs` | `"cli"` |
 | `AUDIT_ACTION_CREATE` / `AUDIT_ACTION_PROMOTE` | `admin/create.rs` | `"admin.create"` / `"admin.promote"` |
 

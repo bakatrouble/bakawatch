@@ -173,7 +173,7 @@ the same durable insert transaction (`insert_durable`).
 
 Call sites observed: `rename_room` in `crates/realtime/src/room/settings/mod.rs`;
 `sweep_candidates` in `crates/realtime/src/room/lifecycle/sweep.rs`;
-`list_owned_rooms` in `crates/auth/src/account.rs` and
+`list_owned_rooms` in `crates/auth/src/account/mod.rs` and
 `crates/realtime/src/listing/owned_rooms.rs`.
 
 Room creation writes the registry row through `LiveRoomsRepo::claim_slug`

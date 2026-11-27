@@ -1,14 +1,14 @@
 # Accounts, account operations and caller resolution
 
-Modules: `crates/auth/src/accounts.rs`, `account.rs`, `caller.rs`.
+Modules: `crates/auth/src/account/display.rs`, `account.rs`, `caller.rs`.
 
 | Module | Dependencies |
 | --- | --- |
-| `accounts.rs` | none (pure) |
-| `account.rs` | `tower_sessions` (`Session`, `SessionStore`, `Id`), `bakawatch_schema::account::AccountView`, `bakawatch_store::Store`, `bakawatch_telemetry::redact`, `crate::accounts`, `crate::caller`, `crate::local`, `crate::local::hash_async` |
+| `account/display.rs` | none (pure) |
+| `account/mod.rs` | `tower_sessions` (`Session`, `SessionStore`, `Id`), `bakawatch_schema::account::AccountView`, `bakawatch_store::Store`, `bakawatch_telemetry::redact`, `crate::account::display`, `crate::caller`, `crate::local`, `crate::local::hash_async` |
 | `caller.rs` | `tower_sessions`, `crate::session::session_user`, `bakawatch_schema::{account::AccountView, room::caller}`, `bakawatch_store::{Store, sql::SqlStoreError}` |
 
-## `accounts.rs` — display-name rules
+## `account/display.rs` — display-name rules
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |

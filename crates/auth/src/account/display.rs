@@ -1,8 +1,8 @@
-//! Account persistence over the SQL `accounts` row and its
-//! `username_lower` unique index.
+//! Display-name rules for accounts and the presence name built from them.
 //!
-//! The name claim is one `INSERT`; the unique index makes the first claim
-//! win and rejects a duplicate — including a case variation.
+//! Pure: the trim/clear/length/control-character rules and the presence
+//! fallback. The account operations in [`super`] and the socket's session
+//! resolver ([`crate::session::accounts`]) call these.
 
 /// Maximum account display-name length in characters.
 pub const MAX_ACCOUNT_DISPLAY_NAME_LEN: usize = 64;

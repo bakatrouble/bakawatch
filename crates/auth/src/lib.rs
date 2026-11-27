@@ -8,7 +8,6 @@
 //! stay in `bakawatch-api` (`session` module).
 
 pub mod account;
-pub mod accounts;
 pub mod admin;
 pub mod caller;
 pub mod config;

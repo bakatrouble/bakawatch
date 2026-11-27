@@ -6,7 +6,7 @@ use bakawatch_store::Store;
 use futures_util::future::BoxFuture;
 use tower_sessions::Session;
 
-use crate::accounts::presence_name;
+use crate::account::display::presence_name;
 use crate::caller::{account_caller, session_account};
 
 /// The account a session resolves to, as a socket uses it.

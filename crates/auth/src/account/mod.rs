@@ -9,7 +9,9 @@ use bakawatch_schema::room::caller::SiteRole;
 use bakawatch_store::Store;
 use bakawatch_telemetry::redact::redact;
 
-use crate::accounts::{AccountDisplayNameError, validate_account_display_name};
+pub mod display;
+use self::display::{AccountDisplayNameError, validate_account_display_name};
+
 use crate::caller::{login_methods, session_account};
 use crate::local::effective_password_min;
 use crate::local::hash_async::{hash_account_password_async, verify_account_password_async};

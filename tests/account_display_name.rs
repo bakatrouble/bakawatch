@@ -23,7 +23,7 @@ use bakawatch_api::routes::account_routes::{PasswordState, router};
 use bakawatch_api::routes::auth::AuthConfig;
 use bakawatch_api::routes::me::{MeConfig, MeState};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
-use bakawatch_auth::accounts::{presence_name, validate_account_display_name};
+use bakawatch_auth::account::display::{presence_name, validate_account_display_name};
 use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_store::Store;
