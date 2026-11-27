@@ -1,4 +1,3 @@
-use axum::Json;
 use axum::http::StatusCode;
 use serde_json::Value;
 
@@ -60,25 +59,42 @@ fn reducer_errors_map_to_ws_nack_codes() {
     );
 }
 
-#[test]
-fn malformed_bodies_decode_to_invalid_payload() {
-    fn is_invalid<T>(result: &Result<T, PlaylistRestError>) -> bool {
-        matches!(result, Err(PlaylistRestError::InvalidPayload))
-    }
+/// Run the playlist body extractor over one JSON body. `Err` is the status
+/// of the rejection response.
+fn extract<T>(body: &str) -> Result<T, StatusCode>
+where
+    T: serde::de::DeserializeOwned + 'static,
+{
+    use axum::extract::FromRequest as _;
+    let request = axum::http::Request::builder()
+        .header("content-type", "application/json")
+        .body(axum::body::Body::from(body.to_owned()))
+        .expect("request");
+    tokio::runtime::Builder::new_current_thread()
+        .build()
+        .expect("runtime")
+        .block_on(PlaylistBody::<T>::from_request(request, &()))
+        .map(|body| body.0)
+        .map_err(|response| response.status())
+}
 
-    assert!(is_invalid::<AddUrlRequest>(&decode_body(Some(Json(
-        serde_json::json!({"url": 42})
-    )))));
-    assert!(
-        is_invalid::<MoveRequest>(&decode_body(Some(Json(serde_json::json!({"toIndex": -1}))))),
+#[test]
+fn malformed_bodies_are_rejected_as_invalid_payload() {
+    assert_eq!(
+        extract::<AddUrlRequest>(r#"{"url": 42}"#).err(),
+        Some(StatusCode::BAD_REQUEST)
+    );
+    assert_eq!(
+        extract::<MoveRequest>(r#"{"toIndex": -1}"#).err(),
+        Some(StatusCode::BAD_REQUEST),
         "negative index is not a u64"
     );
-    assert!(
-        is_invalid::<ImportRequest>(&decode_body(Some(Json(
-            serde_json::json!({"previewId": "p"})
-        )))),
+    assert_eq!(
+        extract::<ImportRequest>(r#"{"previewId": "p"}"#).err(),
+        Some(StatusCode::BAD_REQUEST),
         "entryIds is required"
     );
+    assert!(extract::<MoveRequest>(r#"{"toIndex": 3}"#).is_ok());
 }
 
 #[test]

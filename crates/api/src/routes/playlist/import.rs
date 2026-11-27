@@ -10,10 +10,9 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use serde_json::Value;
 use tower_sessions::Session;
 
-use super::{PlaylistState, decode_body, error_response};
+use super::{PlaylistBody, PlaylistState, error_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_realtime::playlist::import::outcome_view;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
@@ -43,14 +42,11 @@ pub async fn import_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path(room_id): Path<String>,
-    body: Option<Json<Value>>,
+    body: PlaylistBody<ImportRequest>,
 ) -> Response {
-    let req: ImportRequest = match decode_body(body) {
-        Ok(req) => req,
-        Err(error) => return error_response(error),
-    };
+    let req: ImportRequest = body.0;
     // Range check on the decoded body: the preview id is non-empty and no
-    // entry id is empty. Shape violations already failed in `decode_body`.
+    // entry id is empty. Shape violations already failed in the body extractor.
     let Some((preview_id, entry_ids)) =
         bakawatch_realtime::playlist::import::parse_import_payload(&req.preview_id, req.entry_ids)
     else {

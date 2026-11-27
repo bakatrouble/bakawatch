@@ -18,13 +18,14 @@
 
 use axum::{
     Json, Router,
+    extract::{FromRequest, Request, rejection::JsonRejection},
     http::StatusCode,
-    response::Response,
+    response::{IntoResponse, Response},
     routing::{delete, post},
 };
-use serde_json::Value;
+use serde::de::DeserializeOwned;
 
-use crate::routes::http_problem::problem_response;
+use crate::routes::http_problem::{normalize_error_response, problem_response};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
@@ -102,22 +103,36 @@ pub fn error_response(error: PlaylistRestError) -> Response {
     }
 }
 
-/// Decode a JSON body through a DTO: shape violations are `invalid_payload`,
-/// exactly like the WS struct decode was.
+/// A JSON request body decoded into `T`, with the playlist wire answers:
 ///
-/// The body is taken as `Option<Json<Value>>` on purpose. A typed
-/// `Option<Json<T>>` would hand a shape error to axum's `JsonRejection`,
-/// which the problem normalizer answers with a status-derived code, not
-/// `invalid_payload`. Decoding the value here keeps that code.
-pub fn decode_body<T>(body: Option<Json<Value>>) -> Result<T, PlaylistRestError>
+/// - no body (no `Content-Type`) and a body that does not decode into `T`
+///   (shape or range) are `invalid_payload`, the same as the WS struct
+///   decode was;
+/// - a body that is not JSON, and a wrong `Content-Type`, keep axum's own
+///   rejection, answered through the problem layer (`bad_request`,
+///   `unsupported_media_type`).
+///
+/// `Option<Json<T>>` gives the missing-body case; its rejections are the
+/// other two classes, so this type only maps `JsonDataError` (the shape
+/// class) onto `invalid_payload`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlaylistBody<T>(pub T);
+
+impl<S, T> FromRequest<S> for PlaylistBody<T>
 where
-    T: serde::de::DeserializeOwned,
+    S: Send + Sync,
+    T: DeserializeOwned,
 {
-    match body {
-        Some(Json(value)) => {
-            serde_json::from_value(value).map_err(|_| PlaylistRestError::InvalidPayload)
+    type Rejection = Response;
+
+    async fn from_request(req: Request, state: &S) -> Result<Self, Self::Rejection> {
+        match Option::<Json<T>>::from_request(req, state).await {
+            Ok(Some(Json(value))) => Ok(Self(value)),
+            Ok(None) | Err(JsonRejection::JsonDataError(_)) => {
+                Err(error_response(PlaylistRestError::InvalidPayload))
+            }
+            Err(rejection) => Err(normalize_error_response(rejection.into_response())),
         }
-        None => Err(PlaylistRestError::InvalidPayload),
     }
 }
 

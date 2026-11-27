@@ -10,10 +10,9 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use serde_json::Value;
 use tower_sessions::Session;
 
-use super::{PlaylistState, decode_body, error_response, playlist_response};
+use super::{PlaylistBody, PlaylistState, error_response, playlist_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, remove, reorder, retry_reset};
 use bakawatch_realtime::playlist::rest::mutation::{FollowUp, RestIdentity, RestMutation, mutate};
@@ -39,12 +38,9 @@ pub async fn remove_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
-    body: Option<Json<Value>>,
+    body: PlaylistBody<PlaylistAuthBody>,
 ) -> Response {
-    let req: PlaylistAuthBody = match decode_body(body) {
-        Ok(req) => req,
-        Err(error) => return error_response(error),
-    };
+    let req: PlaylistAuthBody = body.0;
     let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
@@ -88,12 +84,9 @@ pub async fn retry_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
-    body: Option<Json<Value>>,
+    body: PlaylistBody<PlaylistAuthBody>,
 ) -> Response {
-    let req: PlaylistAuthBody = match decode_body(body) {
-        Ok(req) => req,
-        Err(error) => return error_response(error),
-    };
+    let req: PlaylistAuthBody = body.0;
     let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
@@ -151,12 +144,9 @@ pub async fn move_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
-    body: Option<Json<Value>>,
+    body: PlaylistBody<MoveRequest>,
 ) -> Response {
-    let req: MoveRequest = match decode_body(body) {
-        Ok(req) => req,
-        Err(error) => return error_response(error),
-    };
+    let req: MoveRequest = body.0;
     let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),

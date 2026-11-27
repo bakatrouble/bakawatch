@@ -14,7 +14,7 @@ use axum::{
 use serde_json::Value;
 use tower_sessions::Session;
 
-use super::{PlaylistState, decode_body, error_response};
+use super::{PlaylistBody, PlaylistState, error_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::resolve::jellyfin::normalize_pasted;
@@ -49,12 +49,9 @@ pub async fn add_url_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path(room_id): Path<String>,
-    body: Option<Json<Value>>,
+    body: PlaylistBody<AddUrlRequest>,
 ) -> Response {
-    let req: AddUrlRequest = match decode_body(body) {
-        Ok(req) => req,
-        Err(error) => return error_response(error),
-    };
+    let req: AddUrlRequest = body.0;
     let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
@@ -132,12 +129,9 @@ pub async fn add_local_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path(room_id): Path<String>,
-    body: Option<Json<Value>>,
+    body: PlaylistBody<AddLocalRequest>,
 ) -> Response {
-    let req: AddLocalRequest = match decode_body(body) {
-        Ok(req) => req,
-        Err(error) => return error_response(error),
-    };
+    let req: AddLocalRequest = body.0;
     let params = AddLocalParams {
         local_media_id: req.local_media_id.clone(),
         name: req.name.clone(),
