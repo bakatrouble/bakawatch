@@ -39,7 +39,7 @@ use bakawatch_api::routes::oidc_routes::{OidcState, router as oidc_router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::oidc::flow::OidcConfig;
 
-use bakawatch_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp, spawn_idp};
+use bakawatch_auth::test_helpers::{CLIENT_ID, CLIENT_SECRET, FakeIdp};
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
 
@@ -178,7 +178,7 @@ async fn full_login_creates_account_links_identity_and_starts_session() {
     let idp = FakeIdp::default();
     idp.inner.lock().unwrap().sub = "sub-1".to_owned();
     idp.inner.lock().unwrap().preferred_username = Some("Carol".to_owned());
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     let sessions = MemoryStore::default();
@@ -234,7 +234,7 @@ async fn taken_username_gets_collision_suffix() {
     let idp = FakeIdp::default();
     idp.inner.lock().unwrap().sub = "sub-9".to_owned();
     idp.inner.lock().unwrap().preferred_username = Some("Bob".to_owned());
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     // A local "Bob" already owns the name (created directly on the store).
@@ -252,7 +252,7 @@ async fn disabled_account_cannot_use_oidc_callback() {
     let idp = FakeIdp::default();
     idp.inner.lock().unwrap().sub = "sub-7".to_owned();
     idp.inner.lock().unwrap().preferred_username = Some("Dave".to_owned());
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     let sessions = MemoryStore::default();
@@ -272,7 +272,7 @@ async fn disabled_account_cannot_use_oidc_callback() {
 async fn forged_state_is_rejected() {
     let idp = FakeIdp::default();
     idp.inner.lock().unwrap().sub = "sub-5".to_owned();
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     let sessions = MemoryStore::default();

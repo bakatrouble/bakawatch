@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakawatch_auth::test_helpers::{FakeIdp, spawn_idp};
+use bakawatch_auth::test_helpers::FakeIdp;
 use bakawatch_store::test_helpers::live_store;
 
 use super::common::{http_json, link_flow, oidc_config, oidc_login, register, test_app};
@@ -14,7 +14,7 @@ use super::common::{http_json, link_flow, oidc_config, oidc_login, register, tes
 async fn unlink_refused_as_last_login_method() {
     let idp = FakeIdp::default();
     idp.inner.lock().unwrap().sub = "oidc-only-sub".to_owned();
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     let sessions = MemoryStore::default();
@@ -47,7 +47,7 @@ async fn unlink_refused_as_last_login_method() {
 async fn unlink_allowed_when_a_local_password_exists() {
     let idp = FakeIdp::default();
     idp.inner.lock().unwrap().sub = "linked-sub".to_owned();
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     let sessions = MemoryStore::default();
@@ -109,7 +109,7 @@ async fn unlink_allowed_when_a_local_password_exists() {
 #[tokio::test]
 async fn unlink_body_provider_and_unknown_provider() {
     let idp = FakeIdp::default();
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     let sessions = MemoryStore::default();

@@ -18,8 +18,7 @@ use super::RoomHub;
 use super::rooms::TickerClaim;
 use crate::dispatch::{control_event, s2c::presence_entries};
 use crate::dispatch::{presence_batch_event, should_emit_presence_batch};
-use bakawatch_schema::room::rules::playback::sponsor::{evaluate_skip, sponsor_pending};
-use bakawatch_schema::room::rules::playback::wait::{evaluate_wait, wait_pending};
+
 use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
@@ -67,10 +66,10 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
                 last_generation = Some(cached.generation);
                 baselined = true;
             }
-            if wait_pending(&cached) {
+            if cached.wait_pending() {
                 state.tick_buffering_wait(&room, &cached).await;
             }
-            if sponsor_pending(&cached) {
+            if cached.sponsor_pending() {
                 state.tick_sponsor(&room, &cached).await;
             }
             let now = now_ms();
@@ -103,13 +102,13 @@ impl RoomHub {
     async fn tick_buffering_wait(&self, room: &str, cached: &RoomState) {
         let limit = self.serve_config().room_action_log_limit;
         let mut probe = cached.clone();
-        if !evaluate_wait(&mut probe, now_ms(), limit) {
+        if !probe.evaluate_wait(now_ms(), limit) {
             return;
         }
         let saved = self
             .backend()
             .update_room(room, |live| {
-                Ok::<bool, Infallible>(evaluate_wait(live, now_ms(), limit))
+                Ok::<bool, Infallible>(live.evaluate_wait(now_ms(), limit))
             })
             .await;
         if saved.is_err() {
@@ -125,13 +124,13 @@ impl RoomHub {
     async fn tick_sponsor(&self, room: &str, cached: &RoomState) {
         let limit = self.serve_config().room_action_log_limit;
         let mut probe = cached.clone();
-        if !evaluate_skip(&mut probe, now_ms(), limit) {
+        if !probe.evaluate_skip(now_ms(), limit) {
             return;
         }
         let saved = self
             .backend()
             .update_room(room, |live| {
-                Ok::<bool, Infallible>(evaluate_skip(live, now_ms(), limit))
+                Ok::<bool, Infallible>(live.evaluate_skip(now_ms(), limit))
             })
             .await;
         if saved.is_err() {

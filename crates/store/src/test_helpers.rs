@@ -294,26 +294,6 @@ pub async fn live_valkey() -> LiveValkey {
     }
 }
 
-/// A SQL metadata store on a fresh in-memory SQLite database, paired with the
-/// live Valkey `valkey`. Each call gets its own database (shared-cache name),
-/// so tests never see each other's rows.
-///
-/// # Panics
-///
-/// Panics when the database cannot be opened or migrated.
-pub async fn live_sql(valkey: &Store) -> SqlStore {
-    use std::sync::atomic::{AtomicU64, Ordering};
-    static COUNTER: AtomicU64 = AtomicU64::new(0);
-    let n = COUNTER.fetch_add(1, Ordering::SeqCst);
-    let url = format!(
-        "sqlite:file:bakawatch-test-{}-{n}?mode=memory&cache=shared",
-        std::process::id()
-    );
-    SqlStore::connect(&url, valkey.clone())
-        .await
-        .expect("connect in-memory SQLite")
-}
-
 /// The full repo handle on a fresh live Valkey keyspace and an in-memory SQL
 /// database: what the realtime and ws tests run against instead of fakes.
 ///
@@ -322,24 +302,47 @@ pub async fn live_sql(valkey: &Store) -> SqlStore {
 /// Panics when `VALKEY_TEST_URL` is unset or a backend is unreachable.
 pub async fn live_store() -> crate::Store {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     crate::Store::from_parts(valkey.store, sql)
 }
 
-/// Make the room's identity write fail for real: a plain string at
-/// `room:{room_id}:identity` turns the identity HASH write into a Valkey
-/// `WRONGTYPE` error, with no fake in the path.
-///
-/// # Errors
-///
-/// A Valkey failure while planting the key.
-pub async fn plant_identity_wrong_type(
-    store: &crate::Store,
-    room_id: &str,
-) -> Result<(), crate::valkey::StoreError> {
-    store
-        .live
-        .cache
-        .set(&crate::valkey::keys::room_identity(room_id), "not-a-hash")
-        .await
+impl Store {
+    /// A SQL metadata store on a fresh in-memory SQLite database, paired with the
+    /// live Valkey `valkey`. Each call gets its own database (shared-cache name),
+    /// so tests never see each other's rows.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the database cannot be opened or migrated.
+    pub async fn live_sql(&self) -> SqlStore {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static COUNTER: AtomicU64 = AtomicU64::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::SeqCst);
+        let url = format!(
+            "sqlite:file:bakawatch-test-{}-{n}?mode=memory&cache=shared",
+            std::process::id()
+        );
+        SqlStore::connect(&url, self.clone())
+            .await
+            .expect("connect in-memory SQLite")
+    }
+}
+
+impl crate::Store {
+    /// Make the room's identity write fail for real: a plain string at
+    /// `room:{room_id}:identity` turns the identity HASH write into a Valkey
+    /// `WRONGTYPE` error, with no fake in the path.
+    ///
+    /// # Errors
+    ///
+    /// A Valkey failure while planting the key.
+    pub async fn plant_identity_wrong_type(
+        &self,
+        room_id: &str,
+    ) -> Result<(), crate::valkey::StoreError> {
+        self.live
+            .cache
+            .set(&crate::valkey::keys::room_identity(room_id), "not-a-hash")
+            .await
+    }
 }

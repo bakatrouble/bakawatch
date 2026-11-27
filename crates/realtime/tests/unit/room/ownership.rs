@@ -4,31 +4,26 @@ use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::action_detail::TransferReason;
 use bakawatch_schema::room::rules::ownership::*;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{Participant, create_room_state};
 
 fn rigged_state() -> RoomState {
     let mut s = create_room_state("r1", "owner", OwnerKind::User, 1000);
-    add_participant(
-        &mut s,
+    s.add_participant(
         "owner",
         Participant::new(Role::Owner, from_unix_millis(10)),
         1001,
     );
-    add_participant(
-        &mut s,
+    s.add_participant(
         "late-mod",
         Participant::new(Role::Moderator, from_unix_millis(30)),
         1002,
     );
-    add_participant(
-        &mut s,
+    s.add_participant(
         "early-mod",
         Participant::new(Role::Moderator, from_unix_millis(20)),
         1003,
     );
-    add_participant(
-        &mut s,
+    s.add_participant(
         "early-guest",
         Participant::new(Role::Guest, from_unix_millis(5)),
         1004,
@@ -39,7 +34,7 @@ fn rigged_state() -> RoomState {
 #[test]
 fn prune_prefers_earliest_moderator_over_earlier_guest() {
     let s = rigged_state();
-    assert_eq!(prune_successor(&s).as_deref(), Some("early-mod"));
+    assert_eq!(s.prune_successor().as_deref(), Some("early-mod"));
 }
 
 #[test]
@@ -47,28 +42,26 @@ fn prune_falls_back_to_earliest_guest() {
     let mut s = rigged_state();
     s.participants.remove("early-mod");
     s.participants.remove("late-mod");
-    assert_eq!(prune_successor(&s).as_deref(), Some("early-guest"));
+    assert_eq!(s.prune_successor().as_deref(), Some("early-guest"));
 }
 
 #[test]
 fn prune_returns_none_without_candidates() {
     let mut s = create_room_state("r1", "owner", OwnerKind::User, 1000);
-    assert_eq!(prune_successor(&s), None);
-    add_participant(
-        &mut s,
+    assert_eq!(s.prune_successor(), None);
+    s.add_participant(
         "owner",
         Participant::new(Role::Owner, from_unix_millis(10)),
         1001,
     );
-    assert_eq!(prune_successor(&s), None);
+    assert_eq!(s.prune_successor(), None);
 }
 
 #[test]
 fn transfer_rewrites_owner_and_logs_in_one_update() {
     let mut s = rigged_state();
     let log_len = s.action_log.len();
-    transfer_ownership(
-        &mut s,
+    s.transfer_ownership(
         "early-mod",
         OwnerKind::Anonymous,
         TransferReason::Prune,

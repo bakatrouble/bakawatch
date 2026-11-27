@@ -104,7 +104,6 @@ async fn wrong_secret_and_missing_pair_are_denied() {
 #[tokio::test]
 async fn denials_carry_the_shared_gate_rule() {
     use bakawatch_realtime::dispatch::join::SessionKind;
-    use bakawatch_schema::room::rules::gate::can_mutate;
 
     // The helper decides through the shared gate function, not a copy:
     // whatever `can_mutate` says for the derived role is the answer.
@@ -124,7 +123,7 @@ async fn denials_carry_the_shared_gate_rule() {
         .await
         .expect("mutator allowed");
         assert_eq!(access.role, role);
-        assert!(can_mutate(SessionKind::Room, access.role));
+        assert!((SessionKind::Room).can_mutate(access.role));
     }
     let deny = authorize_playlist_mutation(&rooms, async { Ok(None) }, &state, None, None)
         .await

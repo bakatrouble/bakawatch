@@ -15,7 +15,6 @@ use bakawatch_ws::inbound::SocketState;
 use crate::common::{drain, envelope, nack_code, owner_sock, test_state};
 use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 use bakawatch_schema::shared::RoomControlPayload;
 use bakawatch_schema::ws::ServerMessage;
@@ -41,8 +40,7 @@ fn loner_sock() -> SocketState {
 /// One owner-held room with a moderator and two playlist items.
 async fn seed_room(state: &WsState) {
     let mut room = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-    add_participant(
-        &mut room,
+    room.add_participant(
         "owner-1",
         Participant::new(
             Role::Owner,
@@ -50,8 +48,7 @@ async fn seed_room(state: &WsState) {
         ),
         100,
     );
-    add_participant(
-        &mut room,
+    room.add_participant(
         "mod-1",
         Participant::new(
             Role::Moderator,

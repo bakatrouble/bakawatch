@@ -68,52 +68,6 @@ struct EpisodeDto {
     image_tags: HashMap<String, String>,
 }
 
-/// Enumerate the episodes of a series or season link, in playlist order.
-///
-/// `Ok(None)` when the linked item is neither a Series nor a Season; the
-/// caller then treats the link as a single item.
-///
-/// # Errors
-///
-/// Lookup and transport failures as [`ResolveFailure`], with fixed wording
-/// (no message carries the key).
-pub async fn collection_entries(
-    link: &JellyfinLink<'_>,
-) -> Result<Option<Vec<CollectionEntry>>, ResolveFailure> {
-    let item = link.server.fetch_item(&link.item_id).await?;
-    let (series, season) = match item.kind.as_str() {
-        "Series" => (link.item_id.clone(), None),
-        "Season" => (item.series_of()?, Some(link.item_id.clone())),
-        _ => return Ok(None),
-    };
-    let mut pairs = Vec::new();
-    if let Some(season) = season.as_deref() {
-        pairs.push(("SeasonId", season));
-    }
-    let listing: EpisodesDto =
-        get_json(link.server, &format!("Shows/{series}/Episodes"), &pairs).await?;
-    let mut episodes = listing.items;
-    episodes.sort_by_key(|episode| order_key(season.is_none(), episode));
-    Ok(Some(
-        episodes
-            .iter()
-            .filter(|episode| valid_item_id(&episode.id).is_some())
-            .map(|episode| link.server.entry(episode))
-            .collect(),
-    ))
-}
-
-/// Whether `link` names a series or season. The item fetch is the only
-/// network call; the add path uses it to route a collection to preview.
-///
-/// # Errors
-///
-/// As [`collection_entries`].
-pub async fn is_collection(link: &JellyfinLink<'_>) -> Result<bool, ResolveFailure> {
-    let item = link.server.fetch_item(&link.item_id).await?;
-    Ok(matches!(item.kind.as_str(), "Series" | "Season"))
-}
-
 /// Sort key: specials (season 0) after the other seasons for a series only;
 /// then season and episode number, unknown numbers last.
 fn order_key(is_series: bool, episode: &EpisodeDto) -> (bool, i64, i64) {
@@ -175,5 +129,53 @@ impl JellyfinServer {
             unavailable,
             thumbnail_source,
         }
+    }
+}
+
+impl JellyfinLink<'_> {
+    /// Enumerate the episodes of a series or season link, in playlist order.
+    ///
+    /// `Ok(None)` when the linked item is neither a Series nor a Season; the
+    /// caller then treats the link as a single item.
+    ///
+    /// # Errors
+    ///
+    /// Lookup and transport failures as [`ResolveFailure`], with fixed wording
+    /// (no message carries the key).
+    pub async fn collection_entries(&self) -> Result<Option<Vec<CollectionEntry>>, ResolveFailure> {
+        let item = self.server.fetch_item(&self.item_id).await?;
+        let (series, season) = match item.kind.as_str() {
+            "Series" => (self.item_id.clone(), None),
+            "Season" => (item.series_of()?, Some(self.item_id.clone())),
+            _ => return Ok(None),
+        };
+        let mut pairs = Vec::new();
+        if let Some(season) = season.as_deref() {
+            pairs.push(("SeasonId", season));
+        }
+        let listing: EpisodesDto =
+            get_json(self.server, &format!("Shows/{series}/Episodes"), &pairs).await?;
+        let mut episodes = listing.items;
+        episodes.sort_by_key(|episode| order_key(season.is_none(), episode));
+        Ok(Some(
+            episodes
+                .iter()
+                .filter(|episode| valid_item_id(&episode.id).is_some())
+                .map(|episode| self.server.entry(episode))
+                .collect(),
+        ))
+    }
+}
+
+impl JellyfinLink<'_> {
+    /// Whether `link` names a series or season. The item fetch is the only
+    /// network call; the add path uses it to route a collection to preview.
+    ///
+    /// # Errors
+    ///
+    /// As [`collection_entries`].
+    pub async fn is_collection(&self) -> Result<bool, ResolveFailure> {
+        let item = self.server.fetch_item(&self.item_id).await?;
+        Ok(matches!(item.kind.as_str(), "Series" | "Season"))
     }
 }

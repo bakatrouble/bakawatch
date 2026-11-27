@@ -7,13 +7,13 @@ use bakawatch_store::Store;
 use bakawatch_store::repos::admin::AUDIT_ADMIN_MAX_ENTRIES;
 use bakawatch_store::repos::audit::AuditEntry;
 use bakawatch_store::sql::entities::audit;
-use bakawatch_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::test_helpers::live_valkey;
 use sea_orm::{EntityTrait, Set};
 
 #[tokio::test]
 async fn audit_trim_keeps_the_newest_rows() {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     trim_keeps_the_newest(&valkey.store, sql).await;
 }
 

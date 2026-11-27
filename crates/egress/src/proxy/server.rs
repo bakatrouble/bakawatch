@@ -100,7 +100,7 @@ async fn handle(
 
     let target = match guard_target(&host, policy.dns.as_ref(), &policy.config.allow) {
         Ok(target) => target,
-        Err(err) => return Ok(refusal_for(&err)),
+        Err(err) => return Ok(err.refusal_for()),
     };
 
     Ok(tunnel(request, policy.as_ref(), &target, port).await)
@@ -227,21 +227,6 @@ fn established() -> Response<ProxyBody> {
         .unwrap_or_else(|_| Response::new(full(Bytes::new())))
 }
 
-/// A refusal for a guard error: blocked names/addresses are 403, a failed
-/// lookup or literal parse is 400/502.
-#[must_use]
-pub fn refusal_for(err: &UrlSafetyError) -> Response<ProxyBody> {
-    match err {
-        UrlSafetyError::BlockedHostname(_) | UrlSafetyError::BlockedIp(_) => {
-            refuse(StatusCode::FORBIDDEN, &err.to_string())
-        }
-        UrlSafetyError::DnsLookupFailed(_) => refuse(StatusCode::BAD_GATEWAY, &err.to_string()),
-        UrlSafetyError::InvalidUrl | UrlSafetyError::UnsupportedScheme => {
-            refuse(StatusCode::BAD_REQUEST, &err.to_string())
-        }
-    }
-}
-
 /// Plain-text refusal, connection closed afterwards.
 pub fn refuse(status: StatusCode, message: &str) -> Response<ProxyBody> {
     Response::builder()
@@ -249,4 +234,23 @@ pub fn refuse(status: StatusCode, message: &str) -> Response<ProxyBody> {
         .header(http::header::CONNECTION, "close")
         .body(full(Bytes::from(format!("{message}\n"))))
         .unwrap_or_else(|_| Response::new(full(Bytes::new())))
+}
+
+impl UrlSafetyError {
+    /// A refusal for a guard error: blocked names/addresses are 403, a failed
+    /// lookup or literal parse is 400/502.
+    #[must_use]
+    pub fn refusal_for(&self) -> Response<ProxyBody> {
+        match self {
+            UrlSafetyError::BlockedHostname(_) | UrlSafetyError::BlockedIp(_) => {
+                refuse(StatusCode::FORBIDDEN, &self.to_string())
+            }
+            UrlSafetyError::DnsLookupFailed(_) => {
+                refuse(StatusCode::BAD_GATEWAY, &self.to_string())
+            }
+            UrlSafetyError::InvalidUrl | UrlSafetyError::UnsupportedScheme => {
+                refuse(StatusCode::BAD_REQUEST, &self.to_string())
+            }
+        }
+    }
 }

@@ -16,7 +16,6 @@ use bakawatch_schema::room::action_detail::{
     ActionLogDetail, PlaylistAddDetail, PlaylistItemDetail, PlaylistReorderDetail,
     PlaylistResolveDetail, ResolveStatus,
 };
-use bakawatch_schema::room::rules::actionlog::append_with_limit;
 use bakawatch_schema::room::rules::gate::UNAUTHORIZED_CODE;
 use bakawatch_schema::room::{ActionLogEntry, PlaylistItem, RoomState};
 use bakawatch_schema::ws::ServerMessage;
@@ -71,8 +70,7 @@ pub struct PlaylistCtx<'a> {
 /// moves the live revision. Shared with [`crate::playlist::advance`].
 pub(crate) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, detail: ActionLogDetail) {
     state.updated_at = from_unix_millis(ctx.now_ms);
-    append_with_limit(
-        state,
+    state.append_with_limit(
         ActionLogEntry::with_detail(detail, ctx.actor_id, from_unix_millis(ctx.now_ms)),
         ctx.action_log_limit,
     );

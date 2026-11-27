@@ -15,7 +15,7 @@ use crate::room::SeekPreview;
 
 mod cursor;
 
-pub use cursor::{CURSOR_POINT_TTL_MS, apply_cursor_point};
+pub use cursor::CURSOR_POINT_TTL_MS;
 
 /// Per-viewer per-item preference cap (oldest `updatedAt` evicted first).
 pub const MAX_VIEWER_PREFERENCES: usize = 50;
@@ -40,165 +40,6 @@ fn bounded_id(raw: &str) -> Result<String, PresenceError> {
     Ok(trimmed.to_owned())
 }
 
-/// Apply `participant:update {paused?, loading?, error?, currentTimeMs?}`
-/// from its decoded [`ParticipantUpdateMessage`]. Provided fields patch;
-/// `error: null`/`""` clears. `currentTimeMs` must be finite and `>= 0`.
-pub fn apply_participant_update(
-    state: &mut RoomState,
-    user_id: &str,
-    msg: &ParticipantUpdateMessage,
-    now_ms: i64,
-) -> Result<(), PresenceError> {
-    let participant = state
-        .participants
-        .get_mut(user_id)
-        .ok_or(PresenceError::InvalidPayload)?;
-    if let Some(paused) = msg.paused {
-        participant.presence.paused = paused;
-    }
-    if let Some(loading) = msg.loading {
-        // A stall is timed from the heartbeat that first reports it; a repeated
-        // `loading: true` keeps the original start.
-        if !loading {
-            participant.presence.loading_since_ms = 0;
-        } else if !participant.presence.loading {
-            participant.presence.loading_since_ms = now_ms;
-        }
-        participant.presence.loading = loading;
-    }
-    if let Some(current) = msg.current_time_ms {
-        if !current.is_finite() || current < 0.0 {
-            return Err(PresenceError::InvalidPayload);
-        }
-        participant.presence.current_time_ms = current;
-    }
-    if let Some(error) = &msg.error {
-        match error {
-            None => participant.presence.error = None,
-            Some(text) => {
-                let trimmed = text.trim();
-                if trimmed.len() > MAX_ERROR_LEN {
-                    return Err(PresenceError::InvalidPayload);
-                }
-                participant.presence.error = (!trimmed.is_empty()).then(|| trimmed.to_owned());
-            }
-        }
-    }
-    participant.presence.updated_at = now_ms;
-    state.updated_at = from_unix_millis(now_ms);
-    Ok(())
-}
-
-/// Apply `seek:preview {active, targetMs?}` from its decoded
-/// [`SeekPreviewMessage`]: `active: true` sets `playback.seekPreview`
-/// (requires finite `targetMs` in `0..=1 day`); `active: false` clears it.
-/// The playback anchor never moves.
-pub fn apply_seek_preview(
-    state: &mut RoomState,
-    user_id: &str,
-    msg: &SeekPreviewMessage,
-    now_ms: i64,
-) -> Result<(), PresenceError> {
-    if !state.participants.contains_key(user_id) {
-        return Err(PresenceError::InvalidPayload);
-    }
-    if !msg.active {
-        state.playback.seek_preview = None;
-        state.updated_at = from_unix_millis(now_ms);
-        return Ok(());
-    }
-    let target = msg.target_ms.ok_or(PresenceError::InvalidPayload)?;
-    if !target.is_finite() || target < 0.0 || target > MAX_POSITION_MS {
-        return Err(PresenceError::InvalidPayload);
-    }
-    state.playback.seek_preview = Some(SeekPreview {
-        user_id: user_id.to_owned(),
-        target_ms: target,
-        active: true,
-        updated_at: now_ms,
-    });
-    state.updated_at = from_unix_millis(now_ms);
-    Ok(())
-}
-
-/// Apply `viewer:media:preferences {itemId, streamId?, textTrackId?}` from
-/// its decoded [`ViewerMediaPreferencesMessage`] to the sender's per-item
-/// map (at least one of the two keys required; `null` clears that key).
-/// `itemId` must exist in the playlist. Keeps at most
-/// [`MAX_VIEWER_PREFERENCES`] items, evicting the oldest `updatedAt` first.
-pub fn apply_viewer_preferences(
-    state: &mut RoomState,
-    user_id: &str,
-    msg: &ViewerMediaPreferencesMessage,
-    now_ms: i64,
-) -> Result<(), PresenceError> {
-    let item_id = msg
-        .item_id
-        .as_deref()
-        .map(bounded_id)
-        .ok_or(PresenceError::InvalidPayload)??;
-    if !state.playlist.iter().any(|item| item.id == item_id) {
-        return Err(PresenceError::InvalidPayload);
-    }
-    let stream = msg
-        .stream_id
-        .as_ref()
-        .map(|opt| opt.as_deref().map(bounded_id).transpose())
-        .transpose()?;
-    let track = msg
-        .text_track_id
-        .as_ref()
-        .map(|opt| opt.as_deref().map(bounded_id).transpose())
-        .transpose()?;
-    let audio = msg
-        .audio_track_id
-        .as_ref()
-        .map(|opt| opt.as_deref().map(bounded_id).transpose())
-        .transpose()?;
-    if stream.is_none() && track.is_none() && audio.is_none() {
-        return Err(PresenceError::InvalidPayload);
-    }
-    let participant = state
-        .participants
-        .get_mut(user_id)
-        .ok_or(PresenceError::InvalidPayload)?;
-    // Strictly increasing per viewer: writes within one millisecond must not
-    // tie, or the eviction below could drop the newest entry.
-    let newest = participant
-        .presence
-        .preferences
-        .values()
-        .map(|pref| pref.updated_at)
-        .max()
-        .unwrap_or(0);
-    let stamp = now_ms.max(newest.saturating_add(1));
-    let entry = participant.presence.preferences.entry(item_id).or_default();
-    if let Some(stream) = stream {
-        entry.stream_id = stream;
-    }
-    if let Some(track) = track {
-        entry.text_track_id = track;
-    }
-    if let Some(audio) = audio {
-        entry.audio_track_id = audio;
-    }
-    entry.updated_at = stamp;
-    let preferences = &mut participant.presence.preferences;
-    while preferences.len() > MAX_VIEWER_PREFERENCES {
-        let oldest = preferences
-            .iter()
-            .min_by_key(|(_, pref)| pref.updated_at)
-            .map(|(id, _)| id.clone());
-        if let Some(id) = oldest {
-            preferences.remove(&id);
-        } else {
-            break;
-        }
-    }
-    state.updated_at = from_unix_millis(now_ms);
-    Ok(())
-}
-
 /// One `presence:batch` entry: identity plus the nested presence heartbeat.
 /// Built from the typed [`PresenceEntry`], so the wire matches the AsyncAPI schema.
 #[must_use]
@@ -211,4 +52,169 @@ pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<PresenceEntry>
         connected_at: participant.connected_at,
         presence: participant.presence.clone(),
     })
+}
+
+impl RoomState {
+    /// Apply `participant:update {paused?, loading?, error?, currentTimeMs?}`
+    /// from its decoded [`ParticipantUpdateMessage`]. Provided fields patch;
+    /// `error: null`/`""` clears. `currentTimeMs` must be finite and `>= 0`.
+    pub fn apply_participant_update(
+        &mut self,
+        user_id: &str,
+        msg: &ParticipantUpdateMessage,
+        now_ms: i64,
+    ) -> Result<(), PresenceError> {
+        let participant = self
+            .participants
+            .get_mut(user_id)
+            .ok_or(PresenceError::InvalidPayload)?;
+        if let Some(paused) = msg.paused {
+            participant.presence.paused = paused;
+        }
+        if let Some(loading) = msg.loading {
+            // A stall is timed from the heartbeat that first reports it; a repeated
+            // `loading: true` keeps the original start.
+            if !loading {
+                participant.presence.loading_since_ms = 0;
+            } else if !participant.presence.loading {
+                participant.presence.loading_since_ms = now_ms;
+            }
+            participant.presence.loading = loading;
+        }
+        if let Some(current) = msg.current_time_ms {
+            if !current.is_finite() || current < 0.0 {
+                return Err(PresenceError::InvalidPayload);
+            }
+            participant.presence.current_time_ms = current;
+        }
+        if let Some(error) = &msg.error {
+            match error {
+                None => participant.presence.error = None,
+                Some(text) => {
+                    let trimmed = text.trim();
+                    if trimmed.len() > MAX_ERROR_LEN {
+                        return Err(PresenceError::InvalidPayload);
+                    }
+                    participant.presence.error = (!trimmed.is_empty()).then(|| trimmed.to_owned());
+                }
+            }
+        }
+        participant.presence.updated_at = now_ms;
+        self.updated_at = from_unix_millis(now_ms);
+        Ok(())
+    }
+}
+
+impl RoomState {
+    /// Apply `seek:preview {active, targetMs?}` from its decoded
+    /// [`SeekPreviewMessage`]: `active: true` sets `playback.seekPreview`
+    /// (requires finite `targetMs` in `0..=1 day`); `active: false` clears it.
+    /// The playback anchor never moves.
+    pub fn apply_seek_preview(
+        &mut self,
+        user_id: &str,
+        msg: &SeekPreviewMessage,
+        now_ms: i64,
+    ) -> Result<(), PresenceError> {
+        if !self.participants.contains_key(user_id) {
+            return Err(PresenceError::InvalidPayload);
+        }
+        if !msg.active {
+            self.playback.seek_preview = None;
+            self.updated_at = from_unix_millis(now_ms);
+            return Ok(());
+        }
+        let target = msg.target_ms.ok_or(PresenceError::InvalidPayload)?;
+        if !target.is_finite() || target < 0.0 || target > MAX_POSITION_MS {
+            return Err(PresenceError::InvalidPayload);
+        }
+        self.playback.seek_preview = Some(SeekPreview {
+            user_id: user_id.to_owned(),
+            target_ms: target,
+            active: true,
+            updated_at: now_ms,
+        });
+        self.updated_at = from_unix_millis(now_ms);
+        Ok(())
+    }
+}
+
+impl RoomState {
+    /// Apply `viewer:media:preferences {itemId, streamId?, textTrackId?}` from
+    /// its decoded [`ViewerMediaPreferencesMessage`] to the sender's per-item
+    /// map (at least one of the two keys required; `null` clears that key).
+    /// `itemId` must exist in the playlist. Keeps at most
+    /// [`MAX_VIEWER_PREFERENCES`] items, evicting the oldest `updatedAt` first.
+    pub fn apply_viewer_preferences(
+        &mut self,
+        user_id: &str,
+        msg: &ViewerMediaPreferencesMessage,
+        now_ms: i64,
+    ) -> Result<(), PresenceError> {
+        let item_id = msg
+            .item_id
+            .as_deref()
+            .map(bounded_id)
+            .ok_or(PresenceError::InvalidPayload)??;
+        if !self.playlist.iter().any(|item| item.id == item_id) {
+            return Err(PresenceError::InvalidPayload);
+        }
+        let stream = msg
+            .stream_id
+            .as_ref()
+            .map(|opt| opt.as_deref().map(bounded_id).transpose())
+            .transpose()?;
+        let track = msg
+            .text_track_id
+            .as_ref()
+            .map(|opt| opt.as_deref().map(bounded_id).transpose())
+            .transpose()?;
+        let audio = msg
+            .audio_track_id
+            .as_ref()
+            .map(|opt| opt.as_deref().map(bounded_id).transpose())
+            .transpose()?;
+        if stream.is_none() && track.is_none() && audio.is_none() {
+            return Err(PresenceError::InvalidPayload);
+        }
+        let participant = self
+            .participants
+            .get_mut(user_id)
+            .ok_or(PresenceError::InvalidPayload)?;
+        // Strictly increasing per viewer: writes within one millisecond must not
+        // tie, or the eviction below could drop the newest entry.
+        let newest = participant
+            .presence
+            .preferences
+            .values()
+            .map(|pref| pref.updated_at)
+            .max()
+            .unwrap_or(0);
+        let stamp = now_ms.max(newest.saturating_add(1));
+        let entry = participant.presence.preferences.entry(item_id).or_default();
+        if let Some(stream) = stream {
+            entry.stream_id = stream;
+        }
+        if let Some(track) = track {
+            entry.text_track_id = track;
+        }
+        if let Some(audio) = audio {
+            entry.audio_track_id = audio;
+        }
+        entry.updated_at = stamp;
+        let preferences = &mut participant.presence.preferences;
+        while preferences.len() > MAX_VIEWER_PREFERENCES {
+            let oldest = preferences
+                .iter()
+                .min_by_key(|(_, pref)| pref.updated_at)
+                .map(|(id, _)| id.clone());
+            if let Some(id) = oldest {
+                preferences.remove(&id);
+            } else {
+                break;
+            }
+        }
+        self.updated_at = from_unix_millis(now_ms);
+        Ok(())
+    }
 }

@@ -55,29 +55,6 @@ struct JoinRequest {
     msg: RoomJoinMessage,
 }
 
-/// local-media: mint the viewer capability for the joining identity and attach it to
-/// the direct `session:capabilities` event.
-async fn attach_viewer_token(
-    state: &WsState,
-    account: Option<&Caller>,
-    msg: &RoomJoinMessage,
-    reply: &mut JoinReply,
-) {
-    let Some(room) = reply.room_id.as_deref() else {
-        return;
-    };
-    let join_user = account
-        .map(|caller| caller.user_id().to_owned())
-        .or_else(|| msg.user_id.clone());
-    let Some(user) = join_user else {
-        return;
-    };
-    state
-        .hub()
-        .attach_viewer_token(room, &user, &mut reply.direct)
-        .await;
-}
-
 /// Log a rejected join with the reason carried by the direct reply.
 fn log_join_rejection(direct: &[ServerMessage]) {
     let reason = direct.iter().find_map(|event| match event {
@@ -138,7 +115,8 @@ impl WsState {
             )
             .await;
         let mut reply = split_join_events(events);
-        attach_viewer_token(self, account.as_ref(), &msg, &mut reply).await;
+        self.attach_viewer_token(account.as_ref(), &msg, &mut reply)
+            .await;
         // The gate context is read off the direct reply before it is handed to
         // the socket (sending consumes the messages).
         let Some(room_id) = reply.room_id.clone() else {
@@ -211,5 +189,29 @@ impl SocketState {
         self.user_id = account
             .map(|caller| caller.user_id().to_owned())
             .or_else(|| msg.user_id.clone());
+    }
+}
+
+impl WsState {
+    /// local-media: mint the viewer capability for the joining identity and attach it to
+    /// the direct `session:capabilities` event.
+    async fn attach_viewer_token(
+        &self,
+        account: Option<&Caller>,
+        msg: &RoomJoinMessage,
+        reply: &mut JoinReply,
+    ) {
+        let Some(room) = reply.room_id.as_deref() else {
+            return;
+        };
+        let join_user = account
+            .map(|caller| caller.user_id().to_owned())
+            .or_else(|| msg.user_id.clone());
+        let Some(user) = join_user else {
+            return;
+        };
+        self.hub()
+            .attach_viewer_token(room, &user, &mut reply.direct)
+            .await;
     }
 }

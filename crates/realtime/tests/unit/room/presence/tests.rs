@@ -10,7 +10,6 @@ use serde_json::{Value, json};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::rules::presence::*;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 use bakawatch_schema::shared::playback::MAX_POSITION_MS;
 use bakawatch_schema::shared::{
@@ -19,8 +18,7 @@ use bakawatch_schema::shared::{
 
 fn room() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-    add_participant(
-        &mut state,
+    state.add_participant(
         "owner-1",
         Participant::new(Role::Owner, from_unix_millis(100)),
         100,
@@ -64,19 +62,25 @@ fn decode_preferences(fields: Value) -> Result<ViewerMediaPreferencesMessage, Pr
 fn presence_patch_updates_only_provided_fields() {
     let mut state = room();
     let msg = decode_participant(json!({"paused": true})).unwrap();
-    apply_participant_update(&mut state, "owner-1", &msg, 200).unwrap();
+    state
+        .apply_participant_update("owner-1", &msg, 200)
+        .unwrap();
     let presence = &state.participants["owner-1"].presence;
     assert!(presence.paused);
     assert!(!presence.loading);
     assert_eq!(presence.updated_at, 200);
     let msg = decode_participant(json!({"currentTimeMs": 12.5, "error": "boom"})).unwrap();
-    apply_participant_update(&mut state, "owner-1", &msg, 300).unwrap();
+    state
+        .apply_participant_update("owner-1", &msg, 300)
+        .unwrap();
     let presence = &state.participants["owner-1"].presence;
     assert!(presence.paused, "unmentioned fields persist");
     assert_eq!(presence.current_time_ms, 12.5);
     assert_eq!(presence.error.as_deref(), Some("boom"));
     let msg = decode_participant(json!({"error": null})).unwrap();
-    apply_participant_update(&mut state, "owner-1", &msg, 400).unwrap();
+    state
+        .apply_participant_update("owner-1", &msg, 400)
+        .unwrap();
     assert_eq!(state.participants["owner-1"].presence.error, None);
 }
 
@@ -89,12 +93,12 @@ fn presence_rejects_bad_numbers_and_strangers() {
         json!({"error": 42}),
     ] {
         let result = decode_participant(fields)
-            .and_then(|msg| apply_participant_update(&mut state, "owner-1", &msg, 200));
+            .and_then(|msg| state.apply_participant_update("owner-1", &msg, 200));
         assert_eq!(result, Err(PresenceError::InvalidPayload));
     }
     let msg = decode_participant(json!({"paused": true})).unwrap();
     assert_eq!(
-        apply_participant_update(&mut state, "ghost", &msg, 200),
+        state.apply_participant_update("ghost", &msg, 200),
         Err(PresenceError::InvalidPayload)
     );
 }
@@ -117,7 +121,7 @@ fn presence_typed_decoding_rejects_bad_envelopes() {
         json!({"type": "participant:update", "error": "x".repeat(MAX_ERROR_LEN + 1)}),
     ] {
         let result = decode_participant(bad.clone())
-            .and_then(|msg| apply_participant_update(&mut room(), "owner-1", &msg, 200));
+            .and_then(|msg| (room()).apply_participant_update("owner-1", &msg, 200));
         assert_eq!(result, Err(PresenceError::InvalidPayload), "reject {bad}");
     }
 }
@@ -128,7 +132,7 @@ fn seek_preview_bounds_and_clear() {
     let anchor = state.playback.timeline_anchor_ms;
     let msg = decode_seek(json!({"active": true})).unwrap();
     assert_eq!(
-        apply_seek_preview(&mut state, "owner-1", &msg, 200),
+        state.apply_seek_preview("owner-1", &msg, 200),
         Err(PresenceError::InvalidPayload),
         "active without targetMs rejects"
     );
@@ -137,12 +141,12 @@ fn seek_preview_bounds_and_clear() {
         json!({"active": true, "targetMs": MAX_POSITION_MS + 1.0}),
         json!({}),
     ] {
-        let result = decode_seek(fields)
-            .and_then(|msg| apply_seek_preview(&mut state, "owner-1", &msg, 200));
+        let result =
+            decode_seek(fields).and_then(|msg| state.apply_seek_preview("owner-1", &msg, 200));
         assert_eq!(result, Err(PresenceError::InvalidPayload));
     }
     let msg = decode_seek(json!({"active": true, "targetMs": 5000.0})).unwrap();
-    apply_seek_preview(&mut state, "owner-1", &msg, 200).unwrap();
+    state.apply_seek_preview("owner-1", &msg, 200).unwrap();
     let preview = state.playback.seek_preview.as_ref().expect("set");
     assert_eq!(preview.user_id, "owner-1");
     assert_eq!(preview.target_ms, 5000.0);
@@ -151,7 +155,7 @@ fn seek_preview_bounds_and_clear() {
         "anchor never moves"
     );
     let msg = decode_seek(json!({"active": false})).unwrap();
-    apply_seek_preview(&mut state, "owner-1", &msg, 300).unwrap();
+    state.apply_seek_preview("owner-1", &msg, 300).unwrap();
     assert_eq!(state.playback.seek_preview, None);
 }
 
@@ -174,7 +178,7 @@ fn seek_preview_typed_decoding_rejects_bad_envelopes() {
         json!({"type": "seek:preview", "active": true, "targetMs": "soon"}),
     ] {
         let result = decode_seek(bad.clone())
-            .and_then(|msg| apply_seek_preview(&mut room(), "owner-1", &msg, 200));
+            .and_then(|msg| (room()).apply_seek_preview("owner-1", &msg, 200));
         assert_eq!(result, Err(PresenceError::InvalidPayload), "reject {bad}");
     }
 }
@@ -195,7 +199,9 @@ fn viewer_preferences_bound_oldest_first() {
     for (tick, index) in (0..=MAX_VIEWER_PREFERENCES).enumerate() {
         let msg = decode_preferences(json!({"itemId": format!("item-{index}"), "streamId": "s1"}))
             .unwrap();
-        apply_viewer_preferences(&mut state, "owner-1", &msg, 1000 + tick as i64).unwrap();
+        state
+            .apply_viewer_preferences("owner-1", &msg, 1000 + tick as i64)
+            .unwrap();
     }
     let preferences = &state.participants["owner-1"].presence.preferences;
     assert_eq!(preferences.len(), MAX_VIEWER_PREFERENCES);
@@ -203,12 +209,12 @@ fn viewer_preferences_bound_oldest_first() {
     assert!(preferences.contains_key(&format!("item-{MAX_VIEWER_PREFERENCES}")));
     let msg = decode_preferences(json!({"itemId": "missing", "streamId": "s1"})).unwrap();
     assert_eq!(
-        apply_viewer_preferences(&mut state, "owner-1", &msg, 9999),
+        state.apply_viewer_preferences("owner-1", &msg, 9999),
         Err(PresenceError::InvalidPayload)
     );
     let msg = decode_preferences(json!({"itemId": "item-1"})).unwrap();
     assert_eq!(
-        apply_viewer_preferences(&mut state, "owner-1", &msg, 9999),
+        state.apply_viewer_preferences("owner-1", &msg, 9999),
         Err(PresenceError::InvalidPayload),
         "neither streamId nor textTrackId rejects"
     );
@@ -218,19 +224,25 @@ fn viewer_preferences_bound_oldest_first() {
 fn viewer_audio_track_choice_is_stored_per_item_and_clears() {
     let mut state = room();
     let msg = decode_preferences(json!({"itemId": "item-1", "audioTrackId": "2"})).unwrap();
-    apply_viewer_preferences(&mut state, "owner-1", &msg, 1000).unwrap();
+    state
+        .apply_viewer_preferences("owner-1", &msg, 1000)
+        .unwrap();
     let pref = &state.participants["owner-1"].presence.preferences["item-1"];
     assert_eq!(pref.audio_track_id.as_deref(), Some("2"));
     assert_eq!(pref.stream_id, None, "absent keys do not change");
 
     // A text-track write leaves the audio choice in place.
     let msg = decode_preferences(json!({"itemId": "item-1", "textTrackId": "en-1"})).unwrap();
-    apply_viewer_preferences(&mut state, "owner-1", &msg, 1001).unwrap();
+    state
+        .apply_viewer_preferences("owner-1", &msg, 1001)
+        .unwrap();
     let pref = &state.participants["owner-1"].presence.preferences["item-1"];
     assert_eq!(pref.audio_track_id.as_deref(), Some("2"));
 
     let msg = decode_preferences(json!({"itemId": "item-1", "audioTrackId": null})).unwrap();
-    apply_viewer_preferences(&mut state, "owner-1", &msg, 1002).unwrap();
+    state
+        .apply_viewer_preferences("owner-1", &msg, 1002)
+        .unwrap();
     let pref = &state.participants["owner-1"].presence.preferences["item-1"];
     assert_eq!(pref.audio_track_id, None);
     assert_eq!(pref.text_track_id.as_deref(), Some("en-1"));
@@ -250,7 +262,9 @@ fn viewer_preferences_typed_decoding_rejects_bad_envelopes() {
     // Explicit null clears the key afterwards.
     let mut state = room();
     let msg = decode_preferences(json!({"itemId": "item-1", "streamId": "s1"})).unwrap();
-    apply_viewer_preferences(&mut state, "owner-1", &msg, 1000).unwrap();
+    state
+        .apply_viewer_preferences("owner-1", &msg, 1000)
+        .unwrap();
     assert_eq!(
         state.participants["owner-1"].presence.preferences["item-1"]
             .stream_id
@@ -258,7 +272,9 @@ fn viewer_preferences_typed_decoding_rejects_bad_envelopes() {
         Some("s1")
     );
     let msg = decode_preferences(json!({"itemId": "item-1", "streamId": null})).unwrap();
-    apply_viewer_preferences(&mut state, "owner-1", &msg, 1001).unwrap();
+    state
+        .apply_viewer_preferences("owner-1", &msg, 1001)
+        .unwrap();
     assert_eq!(
         state.participants["owner-1"].presence.preferences["item-1"].stream_id,
         None
@@ -271,7 +287,7 @@ fn viewer_preferences_typed_decoding_rejects_bad_envelopes() {
         json!({"type": "viewer:media:preferences", "itemId": "item-1", "streamId": 7}),
     ] {
         let result = decode_preferences(bad.clone())
-            .and_then(|msg| apply_viewer_preferences(&mut room(), "owner-1", &msg, 200));
+            .and_then(|msg| (room()).apply_viewer_preferences("owner-1", &msg, 200));
         assert_eq!(result, Err(PresenceError::InvalidPayload), "reject {bad}");
     }
 }

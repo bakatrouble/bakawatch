@@ -6,7 +6,6 @@ use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 
 use bakawatch_schema::room::action_detail::ActionLogDetail;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{Participant, Role};
 
 use super::common::*;
@@ -82,8 +81,7 @@ async fn moderator_cannot_kick_a_moderator_or_the_owner() {
     let f = fixture().await;
     let second_mod = register(&f.sessions, &f.store, "Mod2").await;
     let mut state = read_room(&f.store, "room-1").await;
-    add_participant(
-        &mut state,
+    state.add_participant(
         &second_mod.1,
         Participant::new(Role::Moderator, from_unix_millis(1)),
         1,

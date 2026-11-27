@@ -9,7 +9,6 @@ use serde_json::{Value, json};
 
 use crate::support::decode_playback;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::playback::apply_command;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::PlaybackError;
 
@@ -28,7 +27,7 @@ fn run_seek(state: &mut RoomState, fields: Value, now: i64) -> Result<(), Playba
         .expect("fields object")
         .insert("type".to_owned(), Value::String("playback:seek".to_owned()));
     let cmd = decode_playback("playback:seek", &envelope)?;
-    apply_command(state, &cmd, "owner-1", now, 500);
+    state.apply_command(&cmd, "owner-1", now, 500);
     Ok(())
 }
 

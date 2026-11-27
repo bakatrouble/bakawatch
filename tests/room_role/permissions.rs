@@ -8,7 +8,6 @@ use tower_sessions::MemoryStore;
 
 use bakawatch_realtime::identity::hash_secret;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 use bakawatch_store::test_helpers::live_store;
 
@@ -23,8 +22,7 @@ async fn non_owner_sessions_cannot_change_roles() {
     let (guest_cookie, guest_uid) = register(&sessions, &store, "Guest").await;
 
     let mut state = owner_room_with_guest(&owner_uid, &guest_uid);
-    add_participant(
-        &mut state,
+    state.add_participant(
         &mod_uid,
         Participant::new(Role::Moderator, from_unix_millis(1)),
         1,
@@ -68,14 +66,12 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
     let store = live_store().await;
 
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
-    add_participant(
-        &mut state,
+    state.add_participant(
         "anon-1",
         Participant::new(Role::Owner, from_unix_millis(1)),
         1,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         "anon-2",
         Participant::new(Role::Guest, from_unix_millis(1)),
         1,

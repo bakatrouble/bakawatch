@@ -3,8 +3,8 @@ use std::future::Future;
 use crate::room::moderation::{ActorError, resolve_actor};
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_schema::room::rules::actionlog::{append_with_limit, participant_role_entry};
-use bakawatch_schema::room::rules::security::{ParticipantRoleError, set_participant_role};
+use bakawatch_schema::room::rules::actionlog::participant_role_entry;
+use bakawatch_schema::room::rules::security::ParticipantRoleError;
 use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
@@ -96,9 +96,8 @@ where
     }
     let now = now_ms();
     let (next, ()) = room_state_update(store, attempt.room_id, |state: &mut RoomState| {
-        set_participant_role(state, target, attempt.role, now)?;
-        append_with_limit(
-            state,
+        state.set_participant_role(target, attempt.role, now)?;
+        state.append_with_limit(
             participant_role_entry(actor.user_id(), target, attempt.role, now),
             attempt.action_log_limit,
         );

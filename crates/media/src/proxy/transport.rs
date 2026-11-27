@@ -187,16 +187,6 @@ pub(crate) fn header_value<'a>(headers: &'a [(String, String)], name: &str) -> O
         .map(|(_, value)| value.as_str())
 }
 
-/// Log a failed initial upstream fetch.
-fn log_upstream_fetch_failed(e: &UpstreamError) {
-    tracing::warn!(error = %e, "media proxy upstream fetch failed");
-}
-
-/// Log a failed redirect fetch.
-fn log_redirect_fetch_failed(e: &UpstreamError) {
-    tracing::warn!(error = %e, "media proxy redirect fetch failed");
-}
-
 /// The request for `target` carrying the token's forwarded headers.
 fn upstream_request(
     payload: &ProxyPayload,
@@ -260,7 +250,7 @@ pub(crate) async fn fetch_media<T: UpstreamTransport, D: DnsLookup>(
     let mut response = match upstream.fetch(request).await {
         Ok(response) => response,
         Err(e) => {
-            log_upstream_fetch_failed(&e);
+            e.log_upstream_fetch_failed();
             return Err(FetchFailure::Upstream);
         }
     };
@@ -274,10 +264,24 @@ pub(crate) async fn fetch_media<T: UpstreamTransport, D: DnsLookup>(
         response = match upstream.fetch(follow).await {
             Ok(response) => response,
             Err(e) => {
-                log_redirect_fetch_failed(&e);
+                e.log_redirect_fetch_failed();
                 return Err(FetchFailure::Upstream);
             }
         };
     }
     Ok(FetchedMedia { response, target })
+}
+
+impl UpstreamError {
+    /// Log a failed initial upstream fetch.
+    fn log_upstream_fetch_failed(&self) {
+        tracing::warn!(error = %self, "media proxy upstream fetch failed");
+    }
+}
+
+impl UpstreamError {
+    /// Log a failed redirect fetch.
+    fn log_redirect_fetch_failed(&self) {
+        tracing::warn!(error = %self, "media proxy redirect fetch failed");
+    }
 }

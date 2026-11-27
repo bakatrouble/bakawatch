@@ -10,7 +10,6 @@ use tokio::sync::mpsc;
 use crate::common::{drain, envelope, nack_code, owner_sock, test_state};
 use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 use bakawatch_schema::shared::RoomControlPayload;
 use bakawatch_schema::ws::ServerMessage;
@@ -29,8 +28,7 @@ fn guest_sock() -> SocketState {
 /// One room with an owner and a guest, no playlist.
 async fn seed_room(state: &WsState) {
     let mut room = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-    add_participant(
-        &mut room,
+    room.add_participant(
         "owner-1",
         Participant::new(
             Role::Owner,
@@ -38,8 +36,7 @@ async fn seed_room(state: &WsState) {
         ),
         100,
     );
-    add_participant(
-        &mut room,
+    room.add_participant(
         "guest-1",
         Participant::new(
             Role::Guest,

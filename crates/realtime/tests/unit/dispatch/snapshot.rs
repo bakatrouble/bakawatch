@@ -72,8 +72,7 @@ fn snapshot_carries_item_author_when_stamped() {
 fn snapshot_action_log_is_newest_first() {
     let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
     for i in 0..3 {
-        bakawatch_schema::room::rules::state::append_action_log(
-            &mut s,
+        s.append_action_log(
             ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
             500,
         );
@@ -88,14 +87,13 @@ fn snapshot_action_log_is_newest_first() {
 
 #[test]
 fn snapshot_carries_effective_youtube_iframe() {
-    use bakawatch_schema::room::rules::security::set_youtube_iframe;
     let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
     // No override: the server default shines through.
     let snap = snapshot(&s, true);
     assert!(snap.youtube_iframe);
     assert!(snap.youtube_iframe_override.is_none());
     // An override wins over the default either way.
-    set_youtube_iframe(&mut s, Some(false), 101);
+    s.set_youtube_iframe(Some(false), 101);
     let snap = snapshot(&s, true);
     assert!(!snap.youtube_iframe);
     assert_eq!(snap.youtube_iframe_override, Some(false));

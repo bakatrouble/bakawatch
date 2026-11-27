@@ -30,20 +30,9 @@ use crate::hub::fanout::{FANOUT_CAPACITY, Fanout};
 use crate::resolve::queue::ResolveQueue;
 
 use backend::RoomBackend;
-use playlist::{ResolveJob, run_resolve_job};
+use playlist::ResolveJob;
 use room_cache::RoomCache;
 use rooms::RoomRegistry;
-
-/// Test default: [`WsConfig::test_config`] (anonymous creation allowed,
-/// Valkey URL present so validation would pass). Production always
-/// overrides this via [`RoomHub::with_serve_config`].
-/// Start the process-wide resolve worker paced by the configured delay.
-fn spawn_resolve_queue(serve: &WsConfig) -> ResolveQueue<ResolveJob> {
-    ResolveQueue::spawn(
-        std::time::Duration::from_millis(serve.resolve_queue_delay_ms),
-        run_resolve_job,
-    )
-}
 
 /// Shared engine state for every socket, cloned into each socket task.
 #[derive(Clone, Debug)]
@@ -72,7 +61,7 @@ impl RoomHub {
         Self {
             fanout: Fanout::new(FANOUT_CAPACITY),
             backend,
-            resolve_queue: spawn_resolve_queue(&serve),
+            resolve_queue: serve.spawn_resolve_queue(),
             serve,
             registry: RoomRegistry::default(),
             room_cache: RoomCache::default(),
@@ -95,7 +84,7 @@ impl RoomHub {
     /// worker stops once its queue handle is dropped.
     #[must_use]
     pub fn with_serve_config(mut self, serve: WsConfig) -> Self {
-        self.resolve_queue = spawn_resolve_queue(&serve);
+        self.resolve_queue = serve.spawn_resolve_queue();
         self.serve = serve;
         self
     }
@@ -203,5 +192,18 @@ impl RoomHub {
                 self.backend.note_room_quiet(room, now).await;
             }
         }
+    }
+}
+
+impl WsConfig {
+    /// Test default: [`WsConfig::test_config`] (anonymous creation allowed,
+    /// Valkey URL present so validation would pass). Production always
+    /// overrides this via [`RoomHub::with_serve_config`].
+    /// Start the process-wide resolve worker paced by the configured delay.
+    fn spawn_resolve_queue(&self) -> ResolveQueue<ResolveJob> {
+        ResolveQueue::spawn(
+            std::time::Duration::from_millis(self.resolve_queue_delay_ms),
+            ResolveJob::run_resolve_job,
+        )
     }
 }

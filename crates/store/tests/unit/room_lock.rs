@@ -12,7 +12,7 @@ use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState, create_room_sta
 use bakawatch_store::Store;
 use bakawatch_store::repos::live::{CasOutcome, LockedUpdate};
 use bakawatch_store::sql::SqlStore;
-use bakawatch_store::test_helpers::{LiveValkey, live_sql, live_valkey, valkey_test_url};
+use bakawatch_store::test_helpers::{LiveValkey, live_valkey, valkey_test_url};
 use bakawatch_store::valkey::keys;
 
 const NOW: i64 = 1_700_000_000_000;
@@ -36,7 +36,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 async fn fixture(valkey: &LiveValkey, slug: &str) -> Store {
-    let sql: SqlStore = live_sql(&valkey.store).await;
+    let sql: SqlStore = valkey.store.live_sql().await;
     let store = Store::from_parts(valkey.store.clone(), sql);
     store
         .live

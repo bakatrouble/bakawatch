@@ -3,7 +3,6 @@
 use super::*;
 
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
-use bakawatch_media::resolve::jellyfin::resolve_link;
 
 fn failure_text(result: Result<ResolvedMedia, ResolveFailure>) -> ResolveFailure {
     match result {
@@ -18,26 +17,26 @@ async fn upstream_failures_map_to_clear_messages() {
     let good = jf(&base, KEY);
     let wrong_key = jf(&base, "WRONG-KEY-zzz");
 
-    let missing = failure_text(resolve_link(&link(&good, MISSING)).await);
+    let missing = failure_text((link(&good, MISSING)).resolve_link().await);
     assert!(matches!(&missing, ResolveFailure::MetadataFailed(m) if m.contains("not found")));
 
-    let rejected = failure_text(resolve_link(&link(&wrong_key, EP)).await);
+    let rejected = failure_text((link(&wrong_key, EP)).resolve_link().await);
     assert!(
         matches!(&rejected, ResolveFailure::MetadataFailed(m) if m.contains("API key")),
         "{rejected:?}"
     );
 
-    let series = failure_text(resolve_link(&link(&good, SERIES)).await);
+    let series = failure_text((link(&good, SERIES)).resolve_link().await);
     assert!(matches!(&series, ResolveFailure::MetadataFailed(m) if m.contains("playlist")));
 
-    let book = failure_text(resolve_link(&link(&good, BOOK)).await);
+    let book = failure_text((link(&good, BOOK)).resolve_link().await);
     assert!(
         matches!(&book, ResolveFailure::MetadataFailed(m) if m == "unsupported Jellyfin item type: Book"),
         "{book:?}"
     );
 
     let unreachable = jf("http://127.0.0.1:1", KEY);
-    let down = failure_text(resolve_link(&link(&unreachable, EP)).await);
+    let down = failure_text((link(&unreachable, EP)).resolve_link().await);
     assert!(
         matches!(down, ResolveFailure::SourceUnreachable(_)),
         "{down:?}"

@@ -8,7 +8,6 @@ use tower_sessions::MemoryStore;
 
 use bakawatch_realtime::identity::hash_secret;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 use bakawatch_store::test_helpers::live_store;
 
@@ -19,20 +18,17 @@ async fn anonymous_moderator_kicks_with_a_verified_pair() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
     let mut state = create_room_state("room-1", "anon-owner", OwnerKind::Anonymous, 1);
-    add_participant(
-        &mut state,
+    state.add_participant(
         "anon-owner",
         Participant::new(Role::Owner, from_unix_millis(1)),
         1,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         "anon-mod",
         Participant::new(Role::Moderator, from_unix_millis(1)),
         1,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         "anon-guest",
         Participant::new(Role::Guest, from_unix_millis(1)),
         1,

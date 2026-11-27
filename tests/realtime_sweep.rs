@@ -17,12 +17,11 @@ use bakawatch_realtime::room::lifecycle::sweep::{
 };
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::rooms::generate_random_slug;
 use bakawatch_store::repos::rooms::is_permanent;
-use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
+use bakawatch_store::test_helpers::{Kv, live_valkey};
 use bakawatch_store::valkey::keys;
 
 const T0: i64 = 1_700_000_000_000;
@@ -32,7 +31,7 @@ const HOUR_MS: i64 = 60 * 60 * 1000;
 /// the one check no repo reads: the owner's `user:{uid}:rooms` set.
 async fn fixture() -> (Store, Kv) {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     (Store::from_parts(valkey.store, sql), valkey.kv)
 }
 
@@ -83,8 +82,7 @@ async fn sweepable_table() {
     assert!(sweepable(&temp, T0 + TEMP_ROOM_EMPTY_TTL_MS));
 
     // Joined users keep a temporary room.
-    add_participant(
-        &mut temp,
+    temp.add_participant(
         "u1",
         Participant::new(Role::Guest, from_unix_millis(T0)),
         T0,
@@ -155,8 +153,7 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
 async fn temporary_room_with_users_is_kept() {
     let (store, _kv) = fixture().await;
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
-    add_participant(
-        &mut temp,
+    temp.add_participant(
         "u1",
         Participant::new(Role::Owner, from_unix_millis(T0)),
         T0 + 1,
@@ -265,8 +262,7 @@ async fn stale_registry_row_with_live_user_is_kept() {
     snap.empty_since = Some(from_unix_millis(T0));
     put_room(&store, &snap).await;
     let mut current = snap.clone();
-    add_participant(
-        &mut current,
+    current.add_participant(
         "u1",
         Participant::new(Role::Owner, from_unix_millis(T0 + HOUR_MS)),
         T0 + HOUR_MS,

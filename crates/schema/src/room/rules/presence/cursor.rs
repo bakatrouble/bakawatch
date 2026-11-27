@@ -14,42 +14,6 @@ use super::PresenceError;
 /// A pointer not refreshed within this many ms is dropped.
 pub const CURSOR_POINT_TTL_MS: i64 = 3_000;
 
-/// Apply `cursor:point {active, x?, y?}` from its decoded
-/// [`CursorPointMessage`]. `active: true` sets the sender's marker (both
-/// `x` and `y` finite and in `0..=1`); `active: false` clears only the
-/// sender's marker. Either way the stale pointers of other viewers are
-/// pruned. A non-participant sender is rejected.
-pub fn apply_cursor_point(
-    state: &mut RoomState,
-    user_id: &str,
-    msg: &CursorPointMessage,
-    now_ms: i64,
-) -> Result<(), PresenceError> {
-    if !state.participants.contains_key(user_id) {
-        return Err(PresenceError::InvalidPayload);
-    }
-    let pointers = &mut state.playback.pointers;
-    if msg.active {
-        let (x, y) = match (msg.x, msg.y) {
-            (Some(x), Some(y)) if in_unit_range(x) && in_unit_range(y) => (x, y),
-            _ => return Err(PresenceError::InvalidPayload),
-        };
-        pointers.insert(
-            user_id.to_owned(),
-            CursorPointer {
-                x,
-                y,
-                updated_at: now_ms,
-            },
-        );
-    } else {
-        pointers.remove(user_id);
-    }
-    prune_stale(pointers, now_ms);
-    state.updated_at = from_unix_millis(now_ms);
-    Ok(())
-}
-
 /// Drop every pointer older than [`CURSOR_POINT_TTL_MS`] at `now_ms`.
 fn prune_stale(pointers: &mut HashMap<String, CursorPointer>, now_ms: i64) {
     pointers.retain(|_, pointer| now_ms.saturating_sub(pointer.updated_at) <= CURSOR_POINT_TTL_MS);
@@ -57,4 +21,42 @@ fn prune_stale(pointers: &mut HashMap<String, CursorPointer>, now_ms: i64) {
 
 fn in_unit_range(value: f64) -> bool {
     value.is_finite() && (0.0..=1.0).contains(&value)
+}
+
+impl RoomState {
+    /// Apply `cursor:point {active, x?, y?}` from its decoded
+    /// [`CursorPointMessage`]. `active: true` sets the sender's marker (both
+    /// `x` and `y` finite and in `0..=1`); `active: false` clears only the
+    /// sender's marker. Either way the stale pointers of other viewers are
+    /// pruned. A non-participant sender is rejected.
+    pub fn apply_cursor_point(
+        &mut self,
+        user_id: &str,
+        msg: &CursorPointMessage,
+        now_ms: i64,
+    ) -> Result<(), PresenceError> {
+        if !self.participants.contains_key(user_id) {
+            return Err(PresenceError::InvalidPayload);
+        }
+        let pointers = &mut self.playback.pointers;
+        if msg.active {
+            let (x, y) = match (msg.x, msg.y) {
+                (Some(x), Some(y)) if in_unit_range(x) && in_unit_range(y) => (x, y),
+                _ => return Err(PresenceError::InvalidPayload),
+            };
+            pointers.insert(
+                user_id.to_owned(),
+                CursorPointer {
+                    x,
+                    y,
+                    updated_at: now_ms,
+                },
+            );
+        } else {
+            pointers.remove(user_id);
+        }
+        prune_stale(pointers, now_ms);
+        self.updated_at = from_unix_millis(now_ms);
+        Ok(())
+    }
 }

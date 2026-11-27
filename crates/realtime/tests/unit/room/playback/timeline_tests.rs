@@ -9,7 +9,7 @@ use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, PlaylistCtx, remove, r
 use bakawatch_realtime::resolve::live::SyncOutcome;
 use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaylistAdvanceDetail};
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::playback::{apply_pause, projected_ms};
+
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::shared::AdvanceReason;
 use bakawatch_schema::shared::PlaybackOp;
@@ -93,9 +93,9 @@ fn projection_clamped_at_known_duration() {
     state.playback.timeline_anchor_ms = 0;
     state.playback.server_now_ms = NOW - 600_000;
 
-    assert_eq!(projected_ms(&state, NOW), 10_000.0);
+    assert_eq!(state.projected_ms(NOW), 10_000.0);
 
-    apply_pause(&mut state, None, "owner-1", NOW, 500);
+    state.apply_pause(None, "owner-1", NOW, 500);
     assert!(state.playback.paused);
     assert_eq!(state.playback.timeline_anchor_ms, 10_000);
 }
@@ -110,9 +110,9 @@ fn projection_uncapped_without_duration() {
     state.playback.timeline_anchor_ms = 0;
     state.playback.server_now_ms = NOW - 600_000;
 
-    assert_eq!(projected_ms(&state, NOW), 600_000.0);
+    assert_eq!(state.projected_ms(NOW), 600_000.0);
 
-    apply_pause(&mut state, None, "owner-1", NOW, 500);
+    state.apply_pause(None, "owner-1", NOW, 500);
     assert_eq!(state.playback.timeline_anchor_ms, 600_000);
 }
 

@@ -61,9 +61,7 @@ impl WsState {
             .backend()
             .update_room(room, |room_state| {
                 let cmd = PlaybackCommand::try_from(msg).map_err(|_| "invalid_payload")?;
-                Ok::<bool, &'static str>(playback::apply_command(
-                    room_state, &cmd, actor, now, limit,
-                ))
+                Ok::<bool, &'static str>(room_state.apply_command(&cmd, actor, now, limit))
             })
             .await;
         match updated {

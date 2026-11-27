@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use axum::Router;
-use bakawatch_api::app::{build_api_router, surface};
+
 use bakawatch_api::config::ApiConfig;
 use bakawatch_api::routes::http_problem::with_problem_layer;
 use bakawatch_api::session::session_layer;
@@ -43,8 +43,7 @@ pub fn build_app(
         auth: config.auth.clone(),
         media: config.media.clone(),
     };
-    let api = build_api_router(
-        &api_config,
+    let api = api_config.build_api_router(
         ws_config,
         store,
         ytdlp,
@@ -58,7 +57,7 @@ pub fn build_app(
         .with_account_resolver(Arc::new(SessionAccounts::new(store.clone())));
     let ws = bakawatch_ws::router(ws_state)
         .layer(session_layer(store, config.api.public_domain.as_deref()));
-    let mut app = surface(&config.api, api.merge(ws));
+    let mut app = config.api.surface(api.merge(ws));
     // OTLP browser proxy: same-origin POST `/api/otlp/v1/*` to the
     // collector. Mounted only when the endpoint is set; otherwise 404.
     // Merged after the origin guard, so it stays unguarded like before.

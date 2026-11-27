@@ -13,7 +13,6 @@ use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::accounts::RegisterOutcome;
@@ -137,26 +136,22 @@ pub(crate) async fn fixture() -> Fixture {
     let other_guest = register(&sessions, &store, "Other").await;
 
     let mut state = create_room_state("room-1", &owner.1, OwnerKind::User, 1);
-    add_participant(
-        &mut state,
+    state.add_participant(
         &owner.1,
         Participant::new(Role::Owner, from_unix_millis(1)),
         1,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         &moderator.1,
         Participant::new(Role::Moderator, from_unix_millis(1)),
         1,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         &guest.1,
         Participant::new(Role::Guest, from_unix_millis(1)),
         1,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         &other_guest.1,
         Participant::new(Role::Guest, from_unix_millis(1)),
         1,

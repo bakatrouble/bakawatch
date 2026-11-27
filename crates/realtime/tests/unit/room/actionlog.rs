@@ -7,7 +7,7 @@ use bakawatch_schema::room::action_detail::{
     PlaylistResolveDetail, ResolveStatus, TransferReason,
 };
 use bakawatch_schema::room::rules::actionlog::*;
-use bakawatch_schema::room::rules::ownership::{OWNERSHIP_TRANSFERRED_ACTION, transfer_ownership};
+use bakawatch_schema::room::rules::ownership::OWNERSHIP_TRANSFERRED_ACTION;
 use bakawatch_schema::room::{
     ActionLogEntry, ActionLogSnapshotEntry, Participant, Role, RoomState, create_room_state,
 };
@@ -26,8 +26,7 @@ fn bound_enforced_at_configured_limit() {
     let mut s = rigged_state();
     let limit = action_log_limit(500);
     for i in 0..505 {
-        append_with_limit(
-            &mut s,
+        s.append_with_limit(
             ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
             500,
         );
@@ -48,8 +47,7 @@ fn limit_edge_cases_one_and_thousand() {
 
     let mut s = rigged_state();
     for i in 0..3 {
-        append_with_limit(
-            &mut s,
+        s.append_with_limit(
             ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
             1,
         );
@@ -62,8 +60,7 @@ fn limit_edge_cases_one_and_thousand() {
 fn newest_first_ordering() {
     let mut s = rigged_state();
     for i in 0..3 {
-        append_with_limit(
-            &mut s,
+        s.append_with_limit(
             ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
             500,
         );
@@ -89,7 +86,7 @@ fn transfer_entry_carries_old_new_and_reason() {
         TransferReason::JoinMissing,
     ] {
         let mut s = rigged_state();
-        transfer_ownership(&mut s, "mod-1", OwnerKind::User, reason, 2000, 500);
+        s.transfer_ownership("mod-1", OwnerKind::User, reason, 2000, 500);
         let entry = s.action_log.last().expect("transfer entry");
         assert_eq!(entry.action, OWNERSHIP_TRANSFERRED_ACTION);
         assert_eq!(
@@ -306,14 +303,7 @@ fn unknown_action_entry_is_dropped() {
 #[test]
 fn snapshot_json_is_camel_case() {
     let mut s = rigged_state();
-    transfer_ownership(
-        &mut s,
-        "mod-1",
-        OwnerKind::User,
-        TransferReason::Prune,
-        2000,
-        500,
-    );
+    s.transfer_ownership("mod-1", OwnerKind::User, TransferReason::Prune, 2000, 500);
     let snap = Vec::<ActionLogSnapshotEntry>::from(&s);
     let json = serde_json::to_string(&snap).expect("serialize snapshot log");
     for name in [

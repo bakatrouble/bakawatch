@@ -57,22 +57,19 @@ fn deleted_event_shape() {
 #[test]
 fn presence_entries_keep_join_order() {
     use bakawatch_schema::room::Participant;
-    use bakawatch_schema::room::rules::state::add_participant;
+
     let mut state = sample_state();
-    add_participant(
-        &mut state,
+    state.add_participant(
         "u-late",
         Participant::new(Role::Guest, from_unix_millis(30)),
         30,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         "u-early",
         Participant::new(Role::Guest, from_unix_millis(10)),
         10,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         "u-mid",
         Participant::new(Role::Guest, from_unix_millis(20)),
         20,
@@ -85,10 +82,9 @@ fn presence_entries_keep_join_order() {
 #[test]
 fn presence_entries_list_participants() {
     use bakawatch_schema::room::Participant;
-    use bakawatch_schema::room::rules::state::add_participant;
+
     let mut state = sample_state();
-    add_participant(
-        &mut state,
+    state.add_participant(
         "u1",
         Participant::new(Role::Guest, from_unix_millis(10)),
         10,

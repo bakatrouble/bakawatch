@@ -19,7 +19,7 @@ mod checks;
 
 use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
 use bakawatch_schema::room::Role;
-use bakawatch_schema::room::rules::gate::{self, UNAUTHORIZED_CODE};
+use bakawatch_schema::room::rules::gate::UNAUTHORIZED_CODE;
 use bakawatch_schema::shared::PlaybackOp;
 use bakawatch_schema::shared::SessionKind;
 use bakawatch_schema::ws::{MessageKind, ServerMessage};
@@ -176,7 +176,7 @@ impl<C: Clock> Router<C> {
                 return RouteOutcome::Reply(vec![error_event(RATE_LIMITED_CODE, Some(retry_ms))]);
             }
         }
-        if !gate::authorize(session_kind, role, msg_type) {
+        if !session_kind.authorize(role, msg_type) {
             return RouteOutcome::Reply(vec![error_event(UNAUTHORIZED_CODE, None)]);
         }
         match HandlerId::for_message_type(msg_type) {

@@ -109,18 +109,20 @@ pub fn hs256_jwt(secret: &str, claims: &Value) -> String {
     format!("{signing_input}.{}", b64(&mac.finalize().into_bytes()))
 }
 
-/// Spawn the fake IdP on 127.0.0.1:0; returns its issuer base URL.
-pub async fn spawn_idp(idp: FakeIdp) -> String {
-    let app = axum::Router::new()
-        .route("/.well-known/openid-configuration", get(discovery))
-        .route("/jwks", get(jwks))
-        .route("/token", post(token))
-        .with_state(idp.clone());
-    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let base = format!("http://{}", listener.local_addr().unwrap());
-    idp.inner.lock().unwrap().issuer.clone_from(&base);
-    tokio::spawn(async move {
-        axum::serve(listener, app).await.unwrap();
-    });
-    base
+impl FakeIdp {
+    /// Spawn the fake IdP on 127.0.0.1:0; returns its issuer base URL.
+    pub async fn spawn_idp(self) -> String {
+        let app = axum::Router::new()
+            .route("/.well-known/openid-configuration", get(discovery))
+            .route("/jwks", get(jwks))
+            .route("/token", post(token))
+            .with_state(self.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        self.inner.lock().unwrap().issuer.clone_from(&base);
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+        base
+    }
 }

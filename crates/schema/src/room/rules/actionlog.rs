@@ -15,8 +15,6 @@ use crate::room::action_detail::{
 };
 use crate::room::{ActionLogEntry, Role, RoomState};
 
-use crate::room::rules::state::append_action_log;
-
 /// Convert the configured `ROOM_ACTION_LOG_LIMIT` value into the `usize`
 /// bound the append helpers take.
 ///
@@ -26,11 +24,6 @@ use crate::room::rules::state::append_action_log;
 #[must_use]
 pub fn action_log_limit(configured_limit: u32) -> usize {
     configured_limit.clamp(1, 1000) as usize
-}
-
-/// Append an entry using the configured limit value directly.
-pub fn append_with_limit(state: &mut RoomState, entry: ActionLogEntry, configured_limit: u32) {
-    append_action_log(state, entry, action_log_limit(configured_limit));
 }
 
 /// Detail for an ownership transfer: old id, new id, reason.
@@ -86,4 +79,11 @@ pub fn participant_role_entry(
         Some(actor_id),
         from_unix_millis(at),
     )
+}
+
+impl RoomState {
+    /// Append an entry using the configured limit value directly.
+    pub fn append_with_limit(&mut self, entry: ActionLogEntry, configured_limit: u32) {
+        self.append_action_log(entry, action_log_limit(configured_limit));
+    }
 }

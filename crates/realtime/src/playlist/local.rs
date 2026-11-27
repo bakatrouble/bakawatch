@@ -186,8 +186,7 @@ pub fn add_local(
         ..Default::default()
     });
     state.updated_at = from_unix_millis(ctx.now_ms);
-    bakawatch_schema::room::rules::actionlog::append_with_limit(
-        state,
+    state.append_with_limit(
         ActionLogEntry::with_detail(
             ActionLogDetail::PlaylistAdd(PlaylistAddDetail {
                 item_id: id.clone(),

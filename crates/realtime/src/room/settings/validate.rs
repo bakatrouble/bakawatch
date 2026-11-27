@@ -5,9 +5,6 @@ use crate::identity::argon::hash_join_password;
 use crate::room::settings::sponsor::set_sponsor_block;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::rules::display_name::set_display_name;
-use bakawatch_schema::room::rules::security::{
-    apply_join_password, clear_join_password, set_default_role, set_youtube_iframe,
-};
 use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{OwnerKind, Role, RoomState, SponsorBlockPatch};
 
@@ -116,29 +113,6 @@ pub fn authorize_and_validate(
 /// `Some(Some((phc, salt)))` sets the password, `Some(None)` clears it.
 pub type JoinChange = Option<Option<(String, Option<String>)>>;
 
-/// Hash the join password off-thread, before any room write. The argon2 work
-/// holds no room state, so the write that follows stays synchronous.
-///
-/// # Errors
-/// [`SettingsRefusal::InvalidPayload`] for an empty or unhashable password.
-pub async fn hash_join_change(patch: &ValidatedPatch) -> Result<JoinChange, SettingsRefusal> {
-    match &patch.join_password {
-        None => Ok(None),
-        Some(None) => Ok(Some(None)),
-        Some(Some(password)) => {
-            if password.is_empty() {
-                return Err(SettingsRefusal::InvalidPayload);
-            }
-            let owned = password.clone();
-            let hashed = crate::identity::argon::blocking(move || hash_join_password(&owned))
-                .await
-                .map_err(|_| SettingsRefusal::InvalidPayload)?
-                .map_err(|_| SettingsRefusal::InvalidPayload)?;
-            Ok(Some(Some(hashed)))
-        }
-    }
-}
-
 /// Apply the validated patch to a room record, with the join-password hash
 /// already computed by [`hash_join_change`]. Synchronous, so it can run
 /// inside a fenced room write. The pure validators run first
@@ -155,16 +129,18 @@ pub fn apply_patch_with(
     let now = now_ms();
     match join {
         None => {}
-        Some(None) => clear_join_password(state, now),
+        Some(None) => state.clear_join_password(now),
         Some(Some((hash, salt))) => {
-            apply_join_password(state, hash.clone(), salt.clone(), now);
+            state.apply_join_password(hash.clone(), salt.clone(), now);
         }
     }
     if let Some(Some(role)) = patch.default_role {
-        set_default_role(state, role, now).map_err(|_| SettingsRefusal::InvalidPayload)?;
+        state
+            .set_default_role(role, now)
+            .map_err(|_| SettingsRefusal::InvalidPayload)?;
     }
     if let Some(enabled) = patch.youtube_iframe {
-        set_youtube_iframe(state, enabled, now);
+        state.set_youtube_iframe(enabled, now);
     }
     if let Some(name) = patch.display_name.as_ref() {
         set_display_name(state, name.as_deref(), now)
@@ -174,4 +150,29 @@ pub fn apply_patch_with(
         set_sponsor_block(state, sponsor, now)?;
     }
     Ok(())
+}
+
+impl ValidatedPatch {
+    /// Hash the join password off-thread, before any room write. The argon2 work
+    /// holds no room state, so the write that follows stays synchronous.
+    ///
+    /// # Errors
+    /// [`SettingsRefusal::InvalidPayload`] for an empty or unhashable password.
+    pub async fn hash_join_change(&self) -> Result<JoinChange, SettingsRefusal> {
+        match &self.join_password {
+            None => Ok(None),
+            Some(None) => Ok(Some(None)),
+            Some(Some(password)) => {
+                if password.is_empty() {
+                    return Err(SettingsRefusal::InvalidPayload);
+                }
+                let owned = password.clone();
+                let hashed = crate::identity::argon::blocking(move || hash_join_password(&owned))
+                    .await
+                    .map_err(|_| SettingsRefusal::InvalidPayload)?
+                    .map_err(|_| SettingsRefusal::InvalidPayload)?;
+                Ok(Some(Some(hashed)))
+            }
+        }
+    }
 }

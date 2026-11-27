@@ -27,34 +27,6 @@ pub struct ResolveJob {
     pub item_id: String,
 }
 
-/// Worker side of a queued resolve: run it, then fan out what it produced.
-/// The saved snapshot goes to the room, a `room:error` goes to the actor
-/// alone, and the duration and thumbnail probes run in the background.
-pub async fn run_resolve_job(job: ResolveJob) {
-    let ResolveJob {
-        store,
-        fanout,
-        serve,
-        room,
-        actor,
-        item_id,
-    } = job;
-    let (final_events, duration_job, thumbnail_job) = Box::pin(live::finish_playlist_resolve(
-        &store,
-        &serve,
-        &room,
-        actor.as_deref(),
-        &item_id,
-    ))
-    .await;
-    if duration_job.is_some() || thumbnail_job.is_some() {
-        spawn_background_jobs(&store, &fanout, &serve, &room, duration_job, thumbnail_job);
-    }
-    for event in final_events {
-        fanout.publish(room_event(&room, actor.as_deref(), event));
-    }
-}
-
 /// Route one resolve outcome: `room:error` to the actor when there is one,
 /// every other event to the room.
 fn room_event(room: &str, actor: Option<&str>, event: ServerMessage) -> FanoutEvent {
@@ -144,5 +116,35 @@ impl RoomHub {
             });
         }
         Vec::new()
+    }
+}
+
+impl ResolveJob {
+    /// Worker side of a queued resolve: run it, then fan out what it produced.
+    /// The saved snapshot goes to the room, a `room:error` goes to the actor
+    /// alone, and the duration and thumbnail probes run in the background.
+    pub async fn run_resolve_job(self) {
+        let ResolveJob {
+            store,
+            fanout,
+            serve,
+            room,
+            actor,
+            item_id,
+        } = self;
+        let (final_events, duration_job, thumbnail_job) = Box::pin(live::finish_playlist_resolve(
+            &store,
+            &serve,
+            &room,
+            actor.as_deref(),
+            &item_id,
+        ))
+        .await;
+        if duration_job.is_some() || thumbnail_job.is_some() {
+            spawn_background_jobs(&store, &fanout, &serve, &room, duration_job, thumbnail_job);
+        }
+        for event in final_events {
+            fanout.publish(room_event(&room, actor.as_deref(), event));
+        }
     }
 }

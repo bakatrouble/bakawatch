@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakawatch_auth::test_helpers::{FakeIdp, spawn_idp};
+use bakawatch_auth::test_helpers::FakeIdp;
 use bakawatch_store::test_helpers::live_store;
 
 use super::common::{http_get, http_json, link_flow, oidc_config, register, test_app};
@@ -15,7 +15,7 @@ async fn link_attaches_identity_without_changing_the_account() {
     let idp = FakeIdp::default();
     idp.inner.lock().unwrap().sub = "link-sub-1".to_owned();
     idp.inner.lock().unwrap().preferred_username = Some("SomeoneElse".to_owned());
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     let sessions = MemoryStore::default();
@@ -71,7 +71,7 @@ async fn link_attaches_identity_without_changing_the_account() {
 async fn link_conflict_is_409_for_a_second_account() {
     let idp = FakeIdp::default();
     idp.inner.lock().unwrap().sub = "shared-sub".to_owned();
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     let sessions = MemoryStore::default();
@@ -108,7 +108,7 @@ async fn link_conflict_is_409_for_a_second_account() {
 #[tokio::test]
 async fn link_and_unlink_require_a_session() {
     let idp = FakeIdp::default();
-    let issuer = spawn_idp(idp.clone()).await;
+    let issuer = (idp.clone()).spawn_idp().await;
 
     let store = live_store().await;
     let sessions = MemoryStore::default();

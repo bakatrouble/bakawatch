@@ -11,7 +11,6 @@ use bakawatch_api::routes::rooms::{RoomsState, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 use bakawatch_store::Store;
 use bakawatch_store::repos::accounts::RegisterOutcome;
@@ -116,8 +115,7 @@ pub(crate) async fn patch(
 
 pub(crate) fn owner_room(owner_uid: &str) -> bakawatch_schema::room::RoomState {
     let mut state = create_room_state("room-1", owner_uid, OwnerKind::User, 1);
-    add_participant(
-        &mut state,
+    state.add_participant(
         owner_uid,
         Participant::new(Role::Owner, bakawatch_schema::instant::from_unix_millis(1)),
         1,

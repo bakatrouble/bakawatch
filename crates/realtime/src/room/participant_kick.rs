@@ -18,8 +18,8 @@ use crate::room::lifecycle::delete::check_owner;
 use crate::room::moderation::{ActorError, resolve_actor};
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_schema::room::rules::actionlog::{append_with_limit, participant_kick_entry};
-use bakawatch_schema::room::rules::state::{now_ms, remove_participant};
+use bakawatch_schema::room::rules::actionlog::participant_kick_entry;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::Store;
@@ -115,9 +115,8 @@ where
 
     let now = now_ms();
     let (next, ()) = room_state_update(store, attempt.room_id, |state: &mut RoomState| {
-        remove_participant(state, target, now);
-        append_with_limit(
-            state,
+        state.remove_participant(target, now);
+        state.append_with_limit(
             participant_kick_entry(actor.user_id(), target, target_role, now),
             attempt.action_log_limit,
         );

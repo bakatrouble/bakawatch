@@ -1,7 +1,6 @@
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 
 #[tokio::test]
@@ -9,8 +8,7 @@ async fn publish_carries_snapshot_and_admission() {
     let hub = RoomHub::new(bakawatch_store::test_helpers::live_store().await);
     let mut rx = hub.subscribe();
     let mut saved = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-    add_participant(
-        &mut saved,
+    saved.add_participant(
         "owner-1",
         Participant::new(Role::Owner, from_unix_millis(100)),
         100,

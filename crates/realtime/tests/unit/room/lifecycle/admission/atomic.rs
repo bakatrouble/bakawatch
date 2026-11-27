@@ -6,7 +6,7 @@ use bakawatch_realtime::room::lifecycle::slugs;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::{OwnerKind, RoomState, create_room_state};
 use bakawatch_store::Store;
-use bakawatch_store::test_helpers::{live_store, plant_identity_wrong_type};
+use bakawatch_store::test_helpers::live_store;
 
 fn test_config() -> bakawatch_realtime::config::WsConfig {
     let mut config = bakawatch_realtime::config::WsConfig::test_config();
@@ -80,9 +80,7 @@ async fn assert_no_residue(store: &Store, slug: &str) {
 async fn identity_failure_after_claim_releases_the_claim() {
     let store = live_store().await;
     let slug = unique_slug("atomic-identity");
-    plant_identity_wrong_type(&store, &slug)
-        .await
-        .expect("plant");
+    store.plant_identity_wrong_type(&slug).await.expect("plant");
     let claimed = slugs::claim_custom_slug(
         &store,
         &slug,

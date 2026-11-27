@@ -23,7 +23,6 @@ use axum::extract::ConnectInfo;
 use http::{Method, Request, StatusCode};
 use tower::ServiceExt as _;
 
-use bakawatch_api::app::{build_api_router, surface};
 use bakawatch_api::config::{ApiArgs, ApiConfig};
 use bakawatch_api::ws_config::ws_config;
 use bakawatch_auth::config::AuthArgs;
@@ -73,17 +72,17 @@ async fn app(trusted: &[&str]) -> (Router, Store) {
         auth,
         media,
     };
-    let api = build_api_router(
-        &config,
-        &ws,
-        &store,
-        None,
-        &hub,
-        &RateLimitMetrics::new(),
-        Router::new(),
-    )
-    .expect("router builds");
-    (surface(&api_args, api), store)
+    let api = config
+        .build_api_router(
+            &ws,
+            &store,
+            None,
+            &hub,
+            &RateLimitMetrics::new(),
+            Router::new(),
+        )
+        .expect("router builds");
+    (api_args.surface(api), store)
 }
 
 /// One request from socket peer `peer`, optionally with `X-Forwarded-For`.

@@ -19,13 +19,13 @@
 use std::time::Duration;
 
 use bakawatch_media::ytdlp::lock::with_extract_lock_impl;
-use bakawatch_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::test_helpers::live_valkey;
 use bakawatch_store::valkey::StoreError;
 
 #[tokio::test]
 async fn release_failure_still_returns_work() {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     let store = bakawatch_store::Store::from_parts(valkey.store.clone(), sql);
     let lock_key = "media:ytdlp:lock:abc";
     let kv = valkey.kv.clone();

@@ -3,8 +3,7 @@
 //! generation bump and one action-log entry, whoever sends it.
 
 use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::rules::playback::{apply_pause, apply_play};
-use bakawatch_schema::room::rules::state::add_participant;
+
 use bakawatch_schema::room::{
     OwnerKind, Participant, PlaylistItem, Role, RoomState, create_room_state,
 };
@@ -15,14 +14,12 @@ const LIMIT: u32 = 500;
 /// A playing room with one owner and one moderator, anchored at 10 s.
 fn room(paused: bool) -> RoomState {
     let mut state = create_room_state("room-1", "owner", OwnerKind::User, NOW);
-    add_participant(
-        &mut state,
+    state.add_participant(
         "owner",
         Participant::new(Role::Owner, from_unix_millis(NOW)),
         NOW,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         "mod",
         Participant::new(Role::Moderator, from_unix_millis(NOW)),
         NOW,
@@ -49,7 +46,7 @@ fn logged(state: &RoomState) -> Vec<String> {
 fn play_while_playing_changes_nothing() {
     let mut state = room(false);
     let before = state.clone();
-    assert!(!apply_play(&mut state, None, "owner", NOW + 500, LIMIT));
+    assert!(!state.apply_play(None, "owner", NOW + 500, LIMIT));
     assert_eq!(state, before);
 }
 
@@ -57,7 +54,7 @@ fn play_while_playing_changes_nothing() {
 fn pause_while_paused_changes_nothing() {
     let mut state = room(true);
     let before = state.clone();
-    assert!(!apply_pause(&mut state, None, "owner", NOW + 500, LIMIT));
+    assert!(!state.apply_pause(None, "owner", NOW + 500, LIMIT));
     assert_eq!(state, before);
 }
 
@@ -65,7 +62,7 @@ fn pause_while_paused_changes_nothing() {
 fn no_op_keeps_the_anchor_while_the_projection_runs() {
     let mut state = room(false);
     let base = state.clone();
-    assert!(!apply_play(&mut state, None, "owner", NOW + 500, LIMIT));
+    assert!(!state.apply_play(None, "owner", NOW + 500, LIMIT));
     assert_eq!(state.playback.timeline_anchor_ms, 10_000);
     assert_eq!(state.playback.server_now_ms, NOW);
     assert_eq!(state.generation, base.generation);
@@ -76,9 +73,9 @@ fn no_op_keeps_the_anchor_while_the_projection_runs() {
 fn same_actor_repeat_is_one_entry() {
     let mut state = room(false);
     let base = state.clone();
-    assert!(apply_pause(&mut state, None, "owner", NOW + 100, LIMIT));
+    assert!(state.apply_pause(None, "owner", NOW + 100, LIMIT));
     let after_first = state.clone();
-    assert!(!apply_pause(&mut state, None, "owner", NOW + 200, LIMIT));
+    assert!(!state.apply_pause(None, "owner", NOW + 200, LIMIT));
     assert_eq!(state, after_first);
     assert_eq!(logged(&state), vec!["playback:pause"]);
     assert_eq!(state.generation, base.generation + 1);
@@ -88,9 +85,9 @@ fn same_actor_repeat_is_one_entry() {
 fn play_pause_play_inside_the_window_is_one_entry_per_transition() {
     let mut state = room(false);
     let base = state.clone();
-    assert!(apply_pause(&mut state, None, "owner", NOW + 100, LIMIT));
-    assert!(apply_play(&mut state, None, "mod", NOW + 200, LIMIT));
-    assert!(apply_pause(&mut state, None, "owner", NOW + 300, LIMIT));
+    assert!(state.apply_pause(None, "owner", NOW + 100, LIMIT));
+    assert!(state.apply_play(None, "mod", NOW + 200, LIMIT));
+    assert!(state.apply_pause(None, "owner", NOW + 300, LIMIT));
     assert_eq!(
         logged(&state),
         vec!["playback:pause", "playback:unpause", "playback:pause"]
@@ -103,10 +100,10 @@ fn play_pause_play_inside_the_window_is_one_entry_per_transition() {
 fn opposite_commands_from_two_actors_are_last_write_wins() {
     let mut state = room(false);
     let base = state.clone();
-    assert!(apply_pause(&mut state, None, "owner", NOW + 100, LIMIT));
-    assert!(!apply_pause(&mut state, None, "mod", NOW + 120, LIMIT));
-    assert!(apply_play(&mut state, None, "mod", NOW + 150, LIMIT));
-    assert!(!apply_play(&mut state, None, "owner", NOW + 160, LIMIT));
+    assert!(state.apply_pause(None, "owner", NOW + 100, LIMIT));
+    assert!(!state.apply_pause(None, "mod", NOW + 120, LIMIT));
+    assert!(state.apply_play(None, "mod", NOW + 150, LIMIT));
+    assert!(!state.apply_play(None, "owner", NOW + 160, LIMIT));
     assert_eq!(logged(&state), vec!["playback:pause", "playback:unpause"]);
     assert_eq!(state.generation, base.generation + 2);
     assert!(!state.playback.paused);

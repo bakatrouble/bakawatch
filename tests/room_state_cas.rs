@@ -30,7 +30,6 @@ use bakawatch_realtime::room::store::{
 };
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::playback::apply_play;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState};
 use bakawatch_schema::shared::PlaybackError;
 use bakawatch_store::repos::live::CasOutcome;
@@ -256,7 +255,7 @@ async fn concurrent_play_and_playlist_title_both_survive() {
         },
         |rev, next| fake.cas(rev, next),
         |state: &mut RoomState| {
-            apply_play(state, None, "u1", 1002, 500);
+            state.apply_play(None, "u1", 1002, 500);
             Ok::<(), PlaybackError>(())
         },
     )

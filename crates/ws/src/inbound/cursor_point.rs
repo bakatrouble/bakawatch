@@ -14,7 +14,7 @@ use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_realtime::room::store::RoomStateUpdateError;
 use bakawatch_schema::room::rules::playback::control_event;
-use bakawatch_schema::room::rules::presence::{PresenceError, apply_cursor_point};
+use bakawatch_schema::room::rules::presence::PresenceError;
 use bakawatch_schema::room::rules::state::now_ms;
 
 async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> bool {
@@ -48,7 +48,8 @@ impl WsState {
         let updated = self
             .backend()
             .update_room(&room, |room_state| {
-                apply_cursor_point(room_state, &actor, msg, now)
+                room_state
+                    .apply_cursor_point(&actor, msg, now)
                     .map_err(|_| PresenceError::InvalidPayload)
             })
             .await;

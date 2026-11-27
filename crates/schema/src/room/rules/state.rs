@@ -19,42 +19,39 @@ pub fn now_ms() -> i64 {
         .map_or(0, |d| d.as_millis().min(i64::MAX as u128) as i64)
 }
 
-/// Insert or replace a participant. Never touches owner fields. Someone
-/// joined, so the room is not empty (joining clears `empty_since`).
-pub fn add_participant(
-    state: &mut RoomState,
-    user_id: &str,
-    participant: Participant,
-    now_ms: i64,
-) {
-    state.participants.insert(user_id.to_owned(), participant);
-    state.empty_since = None;
-    state.updated_at = from_unix_millis(now_ms);
-}
-
-/// Remove a participant. The persisted owner is left unchanged: ownership moves only via transfer.
-/// When the last participant leaves, the room becomes empty (leaving stamps `empty_since`).
-pub fn remove_participant(
-    state: &mut RoomState,
-    user_id: &str,
-    now_ms: i64,
-) -> Option<Participant> {
-    let removed = state.participants.remove(user_id);
-    state.playback.pointers.remove(user_id);
-    if removed.is_some() {
-        if state.participants.is_empty() {
-            state.empty_since = Some(from_unix_millis(now_ms));
-        }
-        state.updated_at = from_unix_millis(now_ms);
+impl RoomState {
+    /// Insert or replace a participant. Never touches owner fields. Someone
+    /// joined, so the room is not empty (joining clears `empty_since`).
+    pub fn add_participant(&mut self, user_id: &str, participant: Participant, now_ms: i64) {
+        self.participants.insert(user_id.to_owned(), participant);
+        self.empty_since = None;
+        self.updated_at = from_unix_millis(now_ms);
     }
-    removed
 }
 
-/// Push an action-log entry, dropping the oldest beyond `limit` (`0` keeps the log empty).
-pub fn append_action_log(state: &mut RoomState, entry: ActionLogEntry, limit: usize) {
-    state.action_log.push(entry);
-    let excess = state.action_log.len().saturating_sub(limit);
-    if excess > 0 {
-        state.action_log.drain(..excess);
+impl RoomState {
+    /// Remove a participant. The persisted owner is left unchanged: ownership moves only via transfer.
+    /// When the last participant leaves, the room becomes empty (leaving stamps `empty_since`).
+    pub fn remove_participant(&mut self, user_id: &str, now_ms: i64) -> Option<Participant> {
+        let removed = self.participants.remove(user_id);
+        self.playback.pointers.remove(user_id);
+        if removed.is_some() {
+            if self.participants.is_empty() {
+                self.empty_since = Some(from_unix_millis(now_ms));
+            }
+            self.updated_at = from_unix_millis(now_ms);
+        }
+        removed
+    }
+}
+
+impl RoomState {
+    /// Push an action-log entry, dropping the oldest beyond `limit` (`0` keeps the log empty).
+    pub fn append_action_log(&mut self, entry: ActionLogEntry, limit: usize) {
+        self.action_log.push(entry);
+        let excess = self.action_log.len().saturating_sub(limit);
+        if excess > 0 {
+            self.action_log.drain(..excess);
+        }
     }
 }

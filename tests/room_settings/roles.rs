@@ -5,7 +5,6 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{Participant, Role};
 
 use super::helpers::*;
@@ -52,8 +51,7 @@ async fn moderator_may_only_change_the_display_name() {
     let (mod_cookie, mod_uid) = register(&sessions, &store, "Mod").await;
 
     let mut state = owner_room(&owner_uid);
-    add_participant(
-        &mut state,
+    state.add_participant(
         &mod_uid,
         Participant::new(
             Role::Moderator,

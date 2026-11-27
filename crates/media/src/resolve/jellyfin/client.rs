@@ -77,85 +77,6 @@ struct MediaSourceDto {
     media_streams: Vec<MediaStreamDto>,
 }
 
-/// Resolve one classified link to its relay plan.
-///
-/// `source_url` is the key-free item page link. The master URL and the
-/// thumbnail URL keep the key: the caller mints them before anything is
-/// stored or returned.
-///
-/// # Errors
-///
-/// Item not found (404), key rejected (401/403), unsupported item type,
-/// unreachable server, or an unexpected body. No message carries the key.
-pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, ResolveFailure> {
-    let item = link.server.fetch_item(&link.item_id).await?;
-    let audio = match item.kind.as_str() {
-        "Movie" | "Episode" | "Video" => false,
-        "Audio" => true,
-        "Series" | "Season" => {
-            return Err(ResolveFailure::MetadataFailed(
-                "Jellyfin series and season links import as a playlist, not a single item"
-                    .to_owned(),
-            ));
-        }
-        other => {
-            return Err(ResolveFailure::MetadataFailed(format!(
-                "unsupported Jellyfin item type: {other}"
-            )));
-        }
-    };
-    let source = item.media_sources.first();
-    let media_source_id = source.map_or_else(|| link.item_id.clone(), |source| source.id.clone());
-    let master = link
-        .server
-        .playable_master_url(&link.item_id, &media_source_id, audio)?;
-    let tracks = if audio {
-        SourceTracks::default()
-    } else {
-        let streams = source.map_or(&[][..], |source| source.media_streams.as_slice());
-        link.server
-            .source_tracks(&link.item_id, &media_source_id, streams)?
-    };
-    let thumbnail_url = if item.image_tags.contains_key("Primary") {
-        Some(
-            link.server
-                .keyed_url(&format!("Items/{}/Images/Primary", link.item_id), &[])?,
-        )
-    } else {
-        None
-    };
-    let master_text = master.to_string();
-    Ok(ResolvedMedia {
-        source_url: link.server.item_page_url(&link.item_id),
-        playable_url: master_text.clone(),
-        title: item.display_title(),
-        author: None,
-        duration_secs: item
-            .run_time_ticks
-            .filter(|ticks| *ticks > 0)
-            .and_then(|ticks| u64::try_from(ticks / TICKS_PER_SECOND).ok()),
-        playback_mode: PlaybackMode::Relay,
-        source_kind: SourceKind::Direct,
-        streams: vec![MediaStream {
-            id: "default".to_owned(),
-            src: master_text,
-            height: None,
-            label: "Transcoded".to_owned(),
-            codecs: None,
-            adaptive: true,
-        }],
-        default_stream_id: Some("default".to_owned()),
-        text_tracks: tracks.text,
-        audio_tracks: tracks.audio,
-        is_live: false,
-        paired_hls: None,
-        thumbnail_url: thumbnail_url.map(|url| url.to_string()),
-        unavailable_text_tracks: tracks.unavailable,
-        chapters: Vec::new(),
-        sponsor_segments: Vec::new(),
-    })
-}
-
 /// `GET <base>/<path>?<pairs…>&ApiKey=<key>`, decoded as JSON. Status and
 /// transport failures map to fixed wording (see [`unreachable_text`]).
 pub(super) async fn get_json<T: DeserializeOwned>(
@@ -334,5 +255,87 @@ impl JellyfinServer {
             return self.keyed_url(&format!("Audio/{item_id}/master.m3u8"), &pairs);
         }
         self.video_master_url(item_id, media_source_id, None)
+    }
+}
+
+impl JellyfinLink<'_> {
+    /// Resolve one classified link to its relay plan.
+    ///
+    /// `source_url` is the key-free item page link. The master URL and the
+    /// thumbnail URL keep the key: the caller mints them before anything is
+    /// stored or returned.
+    ///
+    /// # Errors
+    ///
+    /// Item not found (404), key rejected (401/403), unsupported item type,
+    /// unreachable server, or an unexpected body. No message carries the key.
+    pub async fn resolve_link(&self) -> Result<ResolvedMedia, ResolveFailure> {
+        let item = self.server.fetch_item(&self.item_id).await?;
+        let audio = match item.kind.as_str() {
+            "Movie" | "Episode" | "Video" => false,
+            "Audio" => true,
+            "Series" | "Season" => {
+                return Err(ResolveFailure::MetadataFailed(
+                    "Jellyfin series and season links import as a playlist, not a single item"
+                        .to_owned(),
+                ));
+            }
+            other => {
+                return Err(ResolveFailure::MetadataFailed(format!(
+                    "unsupported Jellyfin item type: {other}"
+                )));
+            }
+        };
+        let source = item.media_sources.first();
+        let media_source_id =
+            source.map_or_else(|| self.item_id.clone(), |source| source.id.clone());
+        let master = self
+            .server
+            .playable_master_url(&self.item_id, &media_source_id, audio)?;
+        let tracks = if audio {
+            SourceTracks::default()
+        } else {
+            let streams = source.map_or(&[][..], |source| source.media_streams.as_slice());
+            self.server
+                .source_tracks(&self.item_id, &media_source_id, streams)?
+        };
+        let thumbnail_url = if item.image_tags.contains_key("Primary") {
+            Some(
+                self.server
+                    .keyed_url(&format!("Items/{}/Images/Primary", self.item_id), &[])?,
+            )
+        } else {
+            None
+        };
+        let master_text = master.to_string();
+        Ok(ResolvedMedia {
+            source_url: self.server.item_page_url(&self.item_id),
+            playable_url: master_text.clone(),
+            title: item.display_title(),
+            author: None,
+            duration_secs: item
+                .run_time_ticks
+                .filter(|ticks| *ticks > 0)
+                .and_then(|ticks| u64::try_from(ticks / TICKS_PER_SECOND).ok()),
+            playback_mode: PlaybackMode::Relay,
+            source_kind: SourceKind::Direct,
+            streams: vec![MediaStream {
+                id: "default".to_owned(),
+                src: master_text,
+                height: None,
+                label: "Transcoded".to_owned(),
+                codecs: None,
+                adaptive: true,
+            }],
+            default_stream_id: Some("default".to_owned()),
+            text_tracks: tracks.text,
+            audio_tracks: tracks.audio,
+            is_live: false,
+            paired_hls: None,
+            thumbnail_url: thumbnail_url.map(|url| url.to_string()),
+            unavailable_text_tracks: tracks.unavailable,
+            chapters: Vec::new(),
+            sponsor_segments: Vec::new(),
+        })
     }
 }

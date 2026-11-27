@@ -97,7 +97,7 @@ async fn join_password_wrappers_match_sync_set_and_verify() {
         "same false as sync"
     );
     let mut unset = create_room_state("room-2", "owner-1", OwnerKind::User, 100);
-    bakawatch_schema::room::rules::security::clear_join_password(&mut unset, 300);
+    unset.clear_join_password(300);
     assert_eq!(
         verify_join_password_async(&unset, "s3cret-pw").await,
         Ok(false),

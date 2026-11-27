@@ -27,7 +27,7 @@ use bakawatch_schema::room::action_detail::{
     ActionLogDetail, PlaybackPauseDetail, PlaybackSeekDetail,
 };
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::playback::{apply_command, control_event};
+use bakawatch_schema::room::rules::playback::control_event;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::{PlaybackCommand, PlaybackError, RoomControlPayload};
 use bakawatch_schema::ws::ClientMessage;
@@ -65,7 +65,7 @@ fn run(
         .expect("fields object")
         .insert("type".to_owned(), Value::String(msg_type.to_owned()));
     let cmd: PlaybackCommand = decode_playback(msg_type, &envelope)?;
-    apply_command(state, &cmd, actor, now, 500);
+    state.apply_command(&cmd, actor, now, 500);
     Ok(())
 }
 

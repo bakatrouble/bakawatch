@@ -12,7 +12,6 @@
 
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, reset_timeline, touch};
 use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaylistAdvanceDetail};
-use bakawatch_schema::room::rules::playback::projected_ms;
 use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_schema::shared::AdvanceReason;
 
@@ -87,7 +86,7 @@ pub fn advance(
             .and_then(PlaylistItem::known_duration_ms)
         {
             Some(duration_ms) => {
-                if projected_ms(state, ctx.now_ms) < (duration_ms - ENDED_TOLERANCE_MS) as f64 {
+                if state.projected_ms(ctx.now_ms) < (duration_ms - ENDED_TOLERANCE_MS) as f64 {
                     return Err(PlaylistCmdError::Unauthorized);
                 }
             }

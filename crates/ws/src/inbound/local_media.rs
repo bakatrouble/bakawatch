@@ -7,7 +7,7 @@ use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_realtime::hub::local_media::ReadyMeta;
-use bakawatch_schema::room::rules::gate::{self, UNAUTHORIZED_CODE};
+use bakawatch_schema::room::rules::gate::UNAUTHORIZED_CODE;
 
 // Run a C2S `local-media:chunk`: route the provider's answer to the
 // parked `local-media:read` request. Late or unknown `requestId`s are
@@ -39,7 +39,7 @@ impl WsState {
         sock: &mut SocketState,
         msg: &bakawatch_schema::ws::LocalMediaChunkMessage,
     ) -> bool {
-        if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
+        if !sock.session_kind.authorize(sock.role, "local-media:chunk") {
             return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
         }
         let events = (self.hub()).accept_chunk_json(
@@ -59,7 +59,7 @@ impl WsState {
         sock: &mut SocketState,
         frame: &[u8],
     ) -> bool {
-        if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
+        if !sock.session_kind.authorize(sock.role, "local-media:chunk") {
             return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
         }
         (self.hub()).accept_chunk_frame(sock.id, frame);
@@ -78,7 +78,7 @@ impl WsState {
         sock: &mut SocketState,
         msg: &bakawatch_schema::ws::LocalMediaReadyMessage,
     ) -> bool {
-        if !gate::authorize(sock.session_kind, sock.role, "local-media:ready") {
+        if !sock.session_kind.authorize(sock.role, "local-media:ready") {
             return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
         }
         let media_id = msg.local_media_id.trim().to_owned();

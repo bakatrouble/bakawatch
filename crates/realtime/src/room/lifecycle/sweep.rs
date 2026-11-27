@@ -139,30 +139,6 @@ async fn sweep_candidate(
     }
 }
 
-/// Counts only at info: no room names or slugs (see module docs).
-fn log_sweep(outcome: SweepOutcome) {
-    if outcome.deleted > 0 {
-        log_sweep_deleted(outcome);
-    } else {
-        log_sweep_empty(outcome);
-    }
-}
-
-fn log_sweep_deleted(outcome: SweepOutcome) {
-    tracing::info!(
-        checked = outcome.checked,
-        deleted = outcome.deleted,
-        "temporary room sweep deleted rooms"
-    );
-}
-
-fn log_sweep_empty(outcome: SweepOutcome) {
-    tracing::debug!(
-        checked = outcome.checked,
-        "temporary room sweep: nothing to delete"
-    );
-}
-
 /// One sweep pass at `now_ms`: read candidates from `registry`, recheck each
 /// against live Valkey `store`, and delete through [`remove_room_data`]
 /// plus the registry row. Rooms still live on sockets (`is_live`), rooms
@@ -189,7 +165,7 @@ pub async fn sweep_once(
             outcome.deleted += 1;
         }
     }
-    log_sweep(outcome);
+    outcome.log_sweep();
     Ok(outcome)
 }
 
@@ -224,4 +200,34 @@ where
             }
         }
     })
+}
+
+impl SweepOutcome {
+    /// Counts only at info: no room names or slugs (see module docs).
+    fn log_sweep(self) {
+        if self.deleted > 0 {
+            self.log_sweep_deleted();
+        } else {
+            self.log_sweep_empty();
+        }
+    }
+}
+
+impl SweepOutcome {
+    fn log_sweep_deleted(self) {
+        tracing::info!(
+            checked = self.checked,
+            deleted = self.deleted,
+            "temporary room sweep deleted rooms"
+        );
+    }
+}
+
+impl SweepOutcome {
+    fn log_sweep_empty(self) {
+        tracing::debug!(
+            checked = self.checked,
+            "temporary room sweep: nothing to delete"
+        );
+    }
 }

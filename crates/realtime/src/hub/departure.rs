@@ -12,7 +12,7 @@ use crate::dispatch::presence_batch_event;
 use crate::dispatch::s2c::presence_entries;
 use crate::room::lifecycle::prune::schedule_owner_prune;
 use bakawatch_schema::room::RoomState;
-use bakawatch_schema::room::rules::state::{now_ms, remove_participant};
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::FanoutEvent;
 
 impl RoomHub {
@@ -58,7 +58,7 @@ impl RoomHub {
         let outcome = self
             .backend
             .update_room(room, |state| {
-                Ok::<bool, Infallible>(remove_participant(state, user, now).is_some())
+                Ok::<bool, Infallible>(state.remove_participant(user, now).is_some())
             })
             .await;
         match outcome {

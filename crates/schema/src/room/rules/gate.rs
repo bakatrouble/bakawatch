@@ -24,49 +24,6 @@ pub enum OpClass {
     Mutate,
 }
 
-/// Whether `role` may send general mutations on a `session_kind` session.
-/// The session kind never matters: `player` and `control` carry no token and
-/// `embed` follows the `room` rule — only the identity's room role decides.
-#[must_use]
-pub fn can_mutate(_session_kind: SessionKind, role: Role) -> bool {
-    matches!(role, Role::Owner | Role::Moderator)
-}
-
-/// Whether `role` may send `playlist:advance` with `reason`.
-///
-/// The router cannot gate `playlist:advance` by role: `skip` needs the
-/// mutation permission while `ended` must reach the server from every
-/// joined member (each viewer's player reports end-of-media, including
-/// guests on the room/player/embed surfaces, and the server dedupes by
-/// item id). So the type is never role-gated in [`OpClass::for_message_type`], and this
-/// coarse predicate runs in the transport
-/// (`bakawatch_ws::inbound`) before dispatching to either backend — it is
-/// not the whole `ended` rule. The advance op itself additionally requires
-/// the room's own projection to have reached the item's known duration
-/// (minus tolerance), and only accepts an `ended` report for an unknown
-/// duration from a member with the mutation permission; anything else nacks
-/// `unauthorized` without changing state. Unknown reasons are rejected,
-/// never allowed.
-#[must_use]
-pub fn authorize_advance(role: Role, reason: &str) -> bool {
-    match reason {
-        "skip" => can_mutate(SessionKind::Room, role),
-        "ended" => true,
-        _ => false,
-    }
-}
-
-/// Whether (`session_kind`, `role`) may send `msg_type`. Non-mutating and
-/// unknown types are never gated here (`true`; unknown types still nack with
-/// `invalid_payload` in the router).
-#[must_use]
-pub fn authorize(session_kind: SessionKind, role: Role, msg_type: &str) -> bool {
-    match OpClass::for_message_type(msg_type) {
-        None => true,
-        Some(OpClass::Mutate) => can_mutate(session_kind, role),
-    }
-}
-
 impl OpClass {
     /// Classify a C2S message type. Returns `None` for `room:join` and for
     /// unknown types, which the router nacks with `invalid_payload` as today.
@@ -101,6 +58,55 @@ impl OpClass {
             | "local-media:chunk"
             | "local-media:ready" => Some(OpClass::Mutate),
             _ => None,
+        }
+    }
+}
+
+impl SessionKind {
+    /// Whether `role` may send general mutations on a `session_kind` session.
+    /// The session kind never matters: `player` and `control` carry no token and
+    /// `embed` follows the `room` rule — only the identity's room role decides.
+    #[must_use]
+    pub fn can_mutate(self, role: Role) -> bool {
+        matches!(role, Role::Owner | Role::Moderator)
+    }
+}
+
+impl Role {
+    /// Whether `role` may send `playlist:advance` with `reason`.
+    ///
+    /// The router cannot gate `playlist:advance` by role: `skip` needs the
+    /// mutation permission while `ended` must reach the server from every
+    /// joined member (each viewer's player reports end-of-media, including
+    /// guests on the room/player/embed surfaces, and the server dedupes by
+    /// item id). So the type is never role-gated in [`OpClass::for_message_type`], and this
+    /// coarse predicate runs in the transport
+    /// (`bakawatch_ws::inbound`) before dispatching to either backend — it is
+    /// not the whole `ended` rule. The advance op itself additionally requires
+    /// the room's own projection to have reached the item's known duration
+    /// (minus tolerance), and only accepts an `ended` report for an unknown
+    /// duration from a member with the mutation permission; anything else nacks
+    /// `unauthorized` without changing state. Unknown reasons are rejected,
+    /// never allowed.
+    #[must_use]
+    pub fn authorize_advance(self, reason: &str) -> bool {
+        match reason {
+            "skip" => (SessionKind::Room).can_mutate(self),
+            "ended" => true,
+            _ => false,
+        }
+    }
+}
+
+impl SessionKind {
+    /// Whether (`session_kind`, `role`) may send `msg_type`. Non-mutating and
+    /// unknown types are never gated here (`true`; unknown types still nack with
+    /// `invalid_payload` in the router).
+    #[must_use]
+    pub fn authorize(self, role: Role, msg_type: &str) -> bool {
+        match OpClass::for_message_type(msg_type) {
+            None => true,
+            Some(OpClass::Mutate) => self.can_mutate(role),
         }
     }
 }

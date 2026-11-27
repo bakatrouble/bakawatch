@@ -21,7 +21,7 @@ pub mod sponsor;
 pub mod validate;
 
 use crate::room::store::{RoomStateUpdateError, room_state_update};
-use validate::{apply_patch_with, authorize_and_validate, hash_join_change};
+use validate::{apply_patch_with, authorize_and_validate};
 
 /// Settings to change. Absent fields stay unchanged; the tri-state fields
 /// use `Some(None)` for an explicit null (clear).
@@ -137,7 +137,7 @@ where
     // The password hash is computed before the write; the fenced write below
     // applies the patch to the record it re-reads, so a concurrent edit to
     // another field is kept.
-    let join = hash_join_change(&patch).await?;
+    let join = patch.hash_join_change().await?;
     let (written, ()) = room_state_update(store, attempt.room_id, |state: &mut RoomState| {
         apply_patch_with(state, &patch, &join)
     })

@@ -1,7 +1,4 @@
 use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::rules::state::{
-    add_participant, append_action_log, remove_participant,
-};
 use bakawatch_schema::room::{
     ActionLogEntry, OwnerKind, Participant, PlaylistItem, PresenceFields, Role, RoomState,
     create_room_state,
@@ -50,8 +47,7 @@ fn youtube_iframe_effective_prefers_override() {
 fn action_log_is_bounded_oldest_first() {
     let mut s = sample_state();
     for i in 0..5 {
-        append_action_log(
-            &mut s,
+        s.append_action_log(
             ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
             3,
         );
@@ -63,27 +59,25 @@ fn action_log_is_bounded_oldest_first() {
 #[test]
 fn add_remove_participant_leaves_owner_alone() {
     let mut s = sample_state();
-    add_participant(
-        &mut s,
+    s.add_participant(
         "owner-1",
         Participant::new(Role::Owner, from_unix_millis(10)),
         11,
     );
     assert_eq!(s.empty_since, None, "join clears the empty age");
-    add_participant(
-        &mut s,
+    s.add_participant(
         "guest-1",
         Participant::new(Role::Guest, from_unix_millis(12)),
         13,
     );
     assert_eq!(s.participants.len(), 2);
-    let removed = remove_participant(&mut s, "owner-1", 14);
+    let removed = s.remove_participant("owner-1", 14);
     assert_eq!(removed.map(|p| p.role), Some(Role::Owner));
     assert_eq!(s.owner_id, "owner-1", "presence must not move ownership");
     assert_eq!(s.empty_since, None, "one member left: still not empty");
-    assert_eq!(remove_participant(&mut s, "nobody", 15), None);
+    assert_eq!(s.remove_participant("nobody", 15), None);
     assert_eq!(s.empty_since, None, "miss changes nothing");
-    remove_participant(&mut s, "guest-1", 16);
+    s.remove_participant("guest-1", 16);
     assert_eq!(
         s.empty_since,
         Some(from_unix_millis(16)),
@@ -108,8 +102,7 @@ fn custom_slug_is_permanent_regardless_of_flag() {
 fn json_round_trip_uses_camel_case_names() {
     let mut s = sample_state();
     s.owner_kind = OwnerKind::Anonymous;
-    add_participant(
-        &mut s,
+    s.add_participant(
         "u1",
         Participant {
             role: Role::Moderator,
@@ -119,8 +112,7 @@ fn json_round_trip_uses_camel_case_names() {
         },
         43,
     );
-    append_action_log(
-        &mut s,
+    s.append_action_log(
         ActionLogEntry::new("room.created", Some("u1"), from_unix_millis(44)),
         500,
     );

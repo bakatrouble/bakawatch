@@ -26,7 +26,7 @@ pub async fn names_collection(raw: &str, servers: &[JellyfinServer]) -> bool {
     let Some(link) = jellyfin::classify(raw, servers) else {
         return false;
     };
-    jellyfin::is_collection(&link).await.unwrap_or(false)
+    link.is_collection().await.unwrap_or(false)
 }
 
 /// Enumerate a configured Jellyfin link into raw preview entries.
@@ -38,7 +38,8 @@ pub async fn names_collection(raw: &str, servers: &[JellyfinServer]) -> bool {
 pub async fn collection_raw_entries(
     link: &JellyfinLink<'_>,
 ) -> Result<Vec<RawEntry>, PreviewError> {
-    let entries = jellyfin::collection_entries(link)
+    let entries = link
+        .collection_entries()
         .await
         .map_err(|err| PreviewError::FetchFailed(err.to_string()))?
         .ok_or(PreviewError::NotAPlaylist)?;

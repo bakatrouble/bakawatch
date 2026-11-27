@@ -1,6 +1,5 @@
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, create_room_state};
 use bakawatch_schema::ws::ServerMessage;
 use std::time::Duration;
@@ -10,14 +9,12 @@ async fn departure_drops_the_row_keeps_owner_and_announces_the_batch() {
     let room = "departure-1";
     let hub = RoomHub::new(bakawatch_store::test_helpers::live_store().await);
     let mut record = create_room_state(room, "owner-1", OwnerKind::User, 1_700_000_000_000);
-    add_participant(
-        &mut record,
+    record.add_participant(
         "owner-1",
         Participant::new(Role::Owner, from_unix_millis(10)),
         1,
     );
-    add_participant(
-        &mut record,
+    record.add_participant(
         "guest-1",
         Participant::new(Role::Guest, from_unix_millis(20)),
         2,
@@ -91,14 +88,12 @@ async fn a_departure_keeps_the_row_when_the_user_rejoined_first() {
     let room = "departure-rejoin";
     let hub = RoomHub::new(bakawatch_store::test_helpers::live_store().await);
     let mut record = create_room_state(room, "owner-1", OwnerKind::User, 1_700_000_000_000);
-    add_participant(
-        &mut record,
+    record.add_participant(
         "owner-1",
         Participant::new(Role::Owner, from_unix_millis(10)),
         1,
     );
-    add_participant(
-        &mut record,
+    record.add_participant(
         "guest-1",
         Participant::new(Role::Guest, from_unix_millis(20)),
         2,

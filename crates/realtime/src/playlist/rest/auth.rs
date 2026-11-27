@@ -4,7 +4,6 @@ use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
 
 use crate::dispatch::join::SessionKind;
-use bakawatch_schema::room::rules::gate::can_mutate;
 use bakawatch_store::Store;
 
 use super::PlaylistRestError;
@@ -102,7 +101,7 @@ where
                 participant.role
             })
     };
-    if !can_mutate(SessionKind::Room, role) {
+    if !(SessionKind::Room).can_mutate(role) {
         return Err(AuthDeny::denied(
             "owner or moderator role required for playlist mutations",
         ));

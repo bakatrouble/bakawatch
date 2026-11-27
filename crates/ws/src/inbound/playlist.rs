@@ -3,7 +3,7 @@ use tokio::sync::mpsc;
 use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
-use bakawatch_schema::room::rules::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
+use bakawatch_schema::room::rules::gate::UNAUTHORIZED_CODE;
 use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::PlaylistCommand;
 use bakawatch_schema::ws::ClientMessage;
@@ -57,14 +57,14 @@ impl WsState {
         // `invalid_payload`, like the earlier op check did. This check sits before
         // both backends: the single choke point.
         if let PlaylistCommand::Advance(msg) = &cmd
-            && !authorize_advance(sock.role, msg.reason.as_str())
+            && !sock.role.authorize_advance(msg.reason.as_str())
         {
             return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
         }
         // The sender's mutation permission, enforced by the advance op for
         // `skip` and for uncorroborated `ended` reports. Threaded
         // into both backends so Fake and Live reject identically.
-        let can_mutate = can_mutate(sock.session_kind, sock.role);
+        let can_mutate = sock.session_kind.can_mutate(sock.role);
         let direct = self
             .run_playlist_command(serve, &cmd, &room, actor_opt, now, can_mutate)
             .await;

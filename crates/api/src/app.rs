@@ -29,116 +29,119 @@ async fn api_not_found() -> axum::response::Response {
     problem_for_status(StatusCode::NOT_FOUND)
 }
 
-/// The session-gated mounts, merged into one router. The session layer
-/// wraps only this group.
-fn auth_group(
-    api: &ApiArgs,
-    auth_args: &AuthArgs,
-    client_ip: &ClientIpExtractor,
-    ws_config: &WsConfig,
-    store: &Store,
-    hub: &RoomHub,
-) -> Router {
-    let auth_state =
-        auth::AuthState::new(store.clone(), auth_args.into()).with_client_ip(client_ip.clone());
-    let me_state = me::MeState::new(store.clone(), auth_args.into());
-    let my_rooms_state = my_rooms::MyRoomsState::new(store.clone());
-    let password_state = account_routes::PasswordState::new(
-        store.clone(),
-        ValkeySessionStore::new(store.clone()),
-        auth_args.into(),
-    );
-    let oidc_state = oidc_routes::OidcState::new(
-        store.clone(),
-        bakawatch_auth::oidc::flow::OidcConfig::from(auth_args),
-    );
-    let room_create_state = room_create::RoomCreateState::new(store.clone(), ws_config.clone());
-    let rooms_state = rooms::RoomsState::new(store.clone()).with_hub(hub.clone());
-    let playlist_state =
-        playlist::PlaylistState::new(store.clone(), ws_config.clone()).with_hub(hub.clone());
-    let admin_state = admin::AdminState::new(store.clone());
-    Router::new()
-        .merge(auth::router(auth_state))
-        .merge(me::router(me_state))
-        .merge(my_rooms::router(my_rooms_state))
-        .merge(account_routes::router(password_state))
-        .merge(oidc_routes::router(oidc_state))
-        .merge(room_create::router(room_create_state, client_ip.clone()))
-        .merge(rooms::router(rooms_state))
-        .merge(playlist::router(playlist_state))
-        .merge(admin::router(admin_state.clone()))
-        .merge(admin_rooms::router(admin_state))
-        .layer(session_layer(store, api.public_domain.as_deref()))
+impl ApiArgs {
+    /// The session-gated mounts, merged into one router. The session layer
+    /// wraps only this group.
+    fn auth_group(
+        &self,
+        auth_args: &AuthArgs,
+        client_ip: &ClientIpExtractor,
+        ws_config: &WsConfig,
+        store: &Store,
+        hub: &RoomHub,
+    ) -> Router {
+        let auth_state =
+            auth::AuthState::new(store.clone(), auth_args.into()).with_client_ip(client_ip.clone());
+        let me_state = me::MeState::new(store.clone(), auth_args.into());
+        let my_rooms_state = my_rooms::MyRoomsState::new(store.clone());
+        let password_state = account_routes::PasswordState::new(
+            store.clone(),
+            ValkeySessionStore::new(store.clone()),
+            auth_args.into(),
+        );
+        let oidc_state = oidc_routes::OidcState::new(
+            store.clone(),
+            bakawatch_auth::oidc::flow::OidcConfig::from(auth_args),
+        );
+        let room_create_state = room_create::RoomCreateState::new(store.clone(), ws_config.clone());
+        let rooms_state = rooms::RoomsState::new(store.clone()).with_hub(hub.clone());
+        let playlist_state =
+            playlist::PlaylistState::new(store.clone(), ws_config.clone()).with_hub(hub.clone());
+        let admin_state = admin::AdminState::new(store.clone());
+        Router::new()
+            .merge(auth::router(auth_state))
+            .merge(me::router(me_state))
+            .merge(my_rooms::router(my_rooms_state))
+            .merge(account_routes::router(password_state))
+            .merge(oidc_routes::router(oidc_state))
+            .merge(room_create::router(room_create_state, client_ip.clone()))
+            .merge(rooms::router(rooms_state))
+            .merge(playlist::router(playlist_state))
+            .merge(admin::router(admin_state.clone()))
+            .merge(admin_rooms::router(admin_state))
+            .layer(session_layer(store, self.public_domain.as_deref()))
+    }
 }
 
-/// Build the `/api` router: every REST route under the nest, with its own
-/// 404 fallback. `docs` is the document router the binary owns
-/// (`bakawatch::openapi::router`), merged into the nest. The caller wraps the
-/// result with [`surface`] together with the WS route.
-///
-/// # Errors
-///
-/// A media proxy or media check that cannot be built from the config.
-pub fn build_api_router(
-    config: &ApiConfig,
-    ws_config: &WsConfig,
-    store: &Store,
-    ytdlp: Option<bakawatch_media::ytdlp::YtDlp>,
-    hub: &RoomHub,
-    rate_metrics: &RateLimitMetrics,
-    docs: Router,
-) -> Result<Router, String> {
-    let client_ip = config.api.client_ip()?;
-    let health_state = health::HealthState::live(store, hub, ytdlp.as_ref())
-        .with_rate_metrics(rate_metrics.clone());
-    let fanout = hub.fanout().clone();
-    let proxy = proxy::router_with_metrics(
-        store,
-        &config.media,
-        ws_config,
-        &fanout,
-        rate_metrics.clone(),
-        client_ip.clone(),
-    )
-    .map_err(|err| format!("media proxy disabled: {err}"))?;
-    let mut api = health::router(health_state)
-        .merge(docs)
-        .merge(proxy)
-        .merge(thumbnails::router())
-        .merge(local::router());
-    if let Some(handle) = ytdlp {
-        let check = media_check::production_router_with_metrics(
-            &config.media,
-            handle,
+impl ApiConfig {
+    /// Build the `/api` router: every REST route under the nest, with its own
+    /// 404 fallback. `docs` is the document router the binary owns
+    /// (`bakawatch::openapi::router`), merged into the nest. The caller wraps the
+    /// result with [`surface`] together with the WS route.
+    ///
+    /// # Errors
+    ///
+    /// A media proxy or media check that cannot be built from the config.
+    pub fn build_api_router(
+        &self,
+        ws_config: &WsConfig,
+        store: &Store,
+        ytdlp: Option<bakawatch_media::ytdlp::YtDlp>,
+        hub: &RoomHub,
+        rate_metrics: &RateLimitMetrics,
+        docs: Router,
+    ) -> Result<Router, String> {
+        let client_ip = self.api.client_ip()?;
+        let health_state = health::HealthState::live(store, hub, ytdlp.as_ref())
+            .with_rate_metrics(rate_metrics.clone());
+        let fanout = hub.fanout().clone();
+        let proxy = proxy::router_with_metrics(
+            store,
+            &self.media,
+            ws_config,
+            &fanout,
             rate_metrics.clone(),
             client_ip.clone(),
         )
-        .map_err(|err| format!("media check disabled: {err}"))?;
-        api = api.merge(check);
+        .map_err(|err| format!("media proxy disabled: {err}"))?;
+        let mut api = health::router(health_state)
+            .merge(docs)
+            .merge(proxy)
+            .merge(thumbnails::router())
+            .merge(local::router());
+        if let Some(handle) = ytdlp {
+            let check = media_check::production_router_with_metrics(
+                &self.media,
+                handle,
+                rate_metrics.clone(),
+                client_ip.clone(),
+            )
+            .map_err(|err| format!("media check disabled: {err}"))?;
+            api = api.merge(check);
+        }
+        if let Some(local_range) = local_range::live_range_service(hub, client_ip.clone()) {
+            api = api.merge(local_range::router(local_range));
+        }
+        api = api.merge(
+            self.api
+                .auth_group(&self.auth, &client_ip, ws_config, store, hub),
+        );
+        api = api.fallback(api_not_found);
+        Ok(Router::new().nest("/api", api))
     }
-    if let Some(local_range) = local_range::live_range_service(hub, client_ip.clone()) {
-        api = api.merge(local_range::router(local_range));
-    }
-    api = api.merge(auth_group(
-        &config.api,
-        &config.auth,
-        &client_ip,
-        ws_config,
-        store,
-        hub,
-    ));
-    api = api.fallback(api_not_found);
-    Ok(Router::new().nest("/api", api))
 }
 
-/// The API surface: `router` (the `/api` nest and the WS route) wrapped in
-/// the origin guard. The RFC 9457 normalizer is not applied here: the binary
-/// applies it once to the whole served router (`bakawatch::app::build_app`),
-/// so the merged OTLP and SPA routes get the problem body too.
-pub fn surface(api: &ApiArgs, router: Router) -> Router {
-    let origin_guard = origin_guard::OriginGuard::from_public_domain(api.public_domain.as_deref());
-    router.layer(axum::middleware::from_fn_with_state(
-        origin_guard,
-        origin_guard::guard_middleware,
-    ))
+impl ApiArgs {
+    /// The API surface: `router` (the `/api` nest and the WS route) wrapped in
+    /// the origin guard. The RFC 9457 normalizer is not applied here: the binary
+    /// applies it once to the whole served router (`bakawatch::app::build_app`),
+    /// so the merged OTLP and SPA routes get the problem body too.
+    pub fn surface(&self, router: Router) -> Router {
+        let origin_guard =
+            origin_guard::OriginGuard::from_public_domain(self.public_domain.as_deref());
+        router.layer(axum::middleware::from_fn_with_state(
+            origin_guard,
+            origin_guard::guard_middleware,
+        ))
+    }
 }

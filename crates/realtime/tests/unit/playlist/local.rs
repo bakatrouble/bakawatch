@@ -172,9 +172,9 @@ fn add_local_left_the_socket_but_keeps_its_gate() {
     // it, and the REST path reuses the same mutation permission through
     // `authorize_playlist_mutation` (covered in tests/playlist_rest.rs).
     assert_eq!(gate::OpClass::for_message_type("playlist:add:local"), None);
-    assert!(gate::can_mutate(SessionKind::Room, Role::Owner));
-    assert!(gate::can_mutate(SessionKind::Room, Role::Moderator));
-    assert!(!gate::can_mutate(SessionKind::Room, Role::Guest));
+    assert!((SessionKind::Room).can_mutate(Role::Owner));
+    assert!((SessionKind::Room).can_mutate(Role::Moderator));
+    assert!(!(SessionKind::Room).can_mutate(Role::Guest));
 }
 
 #[test]

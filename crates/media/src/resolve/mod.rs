@@ -52,7 +52,7 @@ async fn resolve_jellyfin(
 ) -> Option<Result<ResolvedMedia, ResolveFailure>> {
     if let Some(link) = jellyfin::classify(url, servers) {
         tracing::debug!(branch = "jellyfin", kind = ?link.kind, "media resolve");
-        return Some(jellyfin::resolve_link(&link).await);
+        return Some(link.resolve_link().await);
     }
     jellyfin::carries_server_key(url, servers).then(|| {
         Err(ResolveFailure::MetadataFailed(
@@ -80,15 +80,6 @@ pub trait Extractor {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtractFailure(pub String);
 
-/// Log a successful extract with its format count.
-fn log_extract_ok(info: &VideoInfo) {
-    tracing::debug!(
-        outcome = "ok",
-        formats = info.formats.len(),
-        "ytdlp extract"
-    );
-}
-
 /// Log a failed extract.
 fn log_extract_failed() {
     tracing::debug!(outcome = "failed", "ytdlp extract");
@@ -106,7 +97,7 @@ impl Extractor for YtDlp {
             .await
             .map_err(|e| ExtractFailure(e.to_string()));
         if let Ok(info) = &outcome {
-            log_extract_ok(info);
+            info.log_extract_ok();
         } else {
             log_extract_failed();
         }
@@ -181,41 +172,6 @@ struct Playback {
     mode: PlaybackMode,
 }
 
-/// Assemble the extracted response from its metadata and chosen playback.
-fn assembled_media(
-    info: &VideoInfo,
-    playback: Playback,
-    paired: Option<PairedHls>,
-    source_url: &str,
-    title_fallback: String,
-) -> ResolvedMedia {
-    let duration_secs = info.duration_secs.and_then(|d| u64::try_from(d).ok());
-    let title = if info.title.trim().is_empty() {
-        title_fallback
-    } else {
-        info.title.clone()
-    };
-    ResolvedMedia {
-        source_url: source_url.to_owned(),
-        playable_url: playback.url,
-        title,
-        duration_secs,
-        author: info.author.clone(),
-        playback_mode: playback.mode,
-        source_kind: SourceKind::Extracted,
-        streams: playback.streams,
-        default_stream_id: playback.default_stream_id,
-        text_tracks: captions::build_text_tracks(&info.subtitles, info.language.as_deref()),
-        audio_tracks: audio_tracks::build_audio_tracks(&info.formats, info.language.as_deref()),
-        is_live: info.is_live,
-        paired_hls: paired,
-        thumbnail_url: None,
-        unavailable_text_tracks: Vec::new(),
-        chapters: chapters::build_chapters(&info.chapters, duration_secs),
-        sponsor_segments: Vec::new(),
-    }
-}
-
 /// Run the pipeline (network only via injected dependencies).
 pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
     input: ResolveInput<'_, E, T>,
@@ -248,13 +204,7 @@ pub async fn resolve_media_source<E: Extractor, T: ProbeTransport>(
         paired,
     } = input.extract_streams(&shaped).await?;
     let playback = input.choose_playback(selected, paired.as_ref()).await?;
-    Ok(assembled_media(
-        &info,
-        playback,
-        paired,
-        input.url,
-        title_fallback,
-    ))
+    Ok(info.assembled_media(playback, paired, input.url, title_fallback))
 }
 
 impl<E: Extractor, T: ProbeTransport> ResolveInput<'_, E, T> {
@@ -356,5 +306,53 @@ impl<E: Extractor, T: ProbeTransport> ResolveInput<'_, E, T> {
             default_stream_id,
             mode,
         })
+    }
+}
+
+impl VideoInfo {
+    /// Log a successful extract with its format count.
+    fn log_extract_ok(&self) {
+        tracing::debug!(
+            outcome = "ok",
+            formats = self.formats.len(),
+            "ytdlp extract"
+        );
+    }
+}
+
+impl VideoInfo {
+    /// Assemble the extracted response from its metadata and chosen playback.
+    fn assembled_media(
+        &self,
+        playback: Playback,
+        paired: Option<PairedHls>,
+        source_url: &str,
+        title_fallback: String,
+    ) -> ResolvedMedia {
+        let duration_secs = self.duration_secs.and_then(|d| u64::try_from(d).ok());
+        let title = if self.title.trim().is_empty() {
+            title_fallback
+        } else {
+            self.title.clone()
+        };
+        ResolvedMedia {
+            source_url: source_url.to_owned(),
+            playable_url: playback.url,
+            title,
+            duration_secs,
+            author: self.author.clone(),
+            playback_mode: playback.mode,
+            source_kind: SourceKind::Extracted,
+            streams: playback.streams,
+            default_stream_id: playback.default_stream_id,
+            text_tracks: captions::build_text_tracks(&self.subtitles, self.language.as_deref()),
+            audio_tracks: audio_tracks::build_audio_tracks(&self.formats, self.language.as_deref()),
+            is_live: self.is_live,
+            paired_hls: paired,
+            thumbnail_url: None,
+            unavailable_text_tracks: Vec::new(),
+            chapters: chapters::build_chapters(&self.chapters, duration_secs),
+            sponsor_segments: Vec::new(),
+        }
     }
 }

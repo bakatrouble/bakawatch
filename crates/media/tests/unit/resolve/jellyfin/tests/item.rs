@@ -3,7 +3,6 @@
 use super::*;
 
 use bakawatch_media::model::ResolvedMedia;
-use bakawatch_media::resolve::jellyfin::resolve_link;
 use bakawatch_schema::shared::PlaybackMode;
 use url::Url;
 
@@ -11,7 +10,7 @@ use url::Url;
 async fn episode_resolves_to_a_relay_plan_with_no_key_in_source_url() {
     let base = serve().await;
     let server = jf(&base, KEY);
-    let media: ResolvedMedia = resolve_link(&link(&server, EP)).await.expect("resolves");
+    let media: ResolvedMedia = (link(&server, EP)).resolve_link().await.expect("resolves");
     assert_eq!(media.title, "Show S01E02 – Pilot");
     assert_eq!(media.duration_secs, Some(1200));
     assert_eq!(media.playback_mode, PlaybackMode::Relay);
@@ -39,7 +38,8 @@ async fn episode_resolves_to_a_relay_plan_with_no_key_in_source_url() {
 async fn item_tracks_come_from_the_first_media_source() {
     let base = serve().await;
     let server = jf(&base, KEY);
-    let media = resolve_link(&link(&server, TRACKS))
+    let media = (link(&server, TRACKS))
+        .resolve_link()
         .await
         .expect("resolves");
     let audio: Vec<(&str, bool)> = media
@@ -66,7 +66,8 @@ async fn item_tracks_come_from_the_first_media_source() {
     assert_session_id_shape(&picked);
     assert_ne!(picked, other, "different audio index, different session");
     assert_ne!(picked, base, "explicit pick differs from default audio");
-    let again = resolve_link(&link(&server, TRACKS))
+    let again = (link(&server, TRACKS))
+        .resolve_link()
         .await
         .expect("resolves again");
     assert_eq!(
@@ -94,7 +95,10 @@ async fn item_tracks_come_from_the_first_media_source() {
 async fn multi_version_item_uses_its_first_media_source() {
     let base = serve().await;
     let server = jf(&base, KEY);
-    let media = resolve_link(&link(&server, MULTI)).await.expect("resolves");
+    let media = (link(&server, MULTI))
+        .resolve_link()
+        .await
+        .expect("resolves");
     let master = Url::parse(&media.playable_url).expect("master url");
     assert_eq!(param(&master, "MediaSourceId").as_deref(), Some("v1"));
     assert_eq!(media.duration_secs, None, "zero ticks mean no duration");
@@ -116,12 +120,18 @@ fn assert_session_id_shape(session: &str) {
 async fn audio_item_master_carries_a_stable_play_session() {
     let base = serve().await;
     let server = jf(&base, KEY);
-    let first = resolve_link(&link(&server, SONG)).await.expect("resolves");
+    let first = (link(&server, SONG))
+        .resolve_link()
+        .await
+        .expect("resolves");
     let url = Url::parse(&first.playable_url).expect("audio master");
     assert_eq!(url.path(), format!("/Audio/{SONG}/master.m3u8"));
     let session = param(&url, "PlaySessionId").expect("PlaySessionId");
     assert_session_id_shape(&session);
-    let again = resolve_link(&link(&server, SONG)).await.expect("resolves");
+    let again = (link(&server, SONG))
+        .resolve_link()
+        .await
+        .expect("resolves");
     assert_eq!(
         param(
             &Url::parse(&again.playable_url).expect("url"),

@@ -201,14 +201,12 @@ async fn row_shape_matches_the_contract() {
         OwnerKind::Anonymous,
         1_700_000_000_111,
     );
-    bakawatch_schema::room::rules::state::add_participant(
-        &mut saved,
+    saved.add_participant(
         "owner-9",
         Participant::new(Role::Owner, from_unix_millis(1_700_000_000_112)),
         1_700_000_000_112,
     );
-    bakawatch_schema::room::rules::state::add_participant(
-        &mut saved,
+    saved.add_participant(
         "guest-1",
         Participant::new(Role::Guest, from_unix_millis(1_700_000_000_113)),
         1_700_000_000_113,

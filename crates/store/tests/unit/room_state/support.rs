@@ -5,7 +5,7 @@ use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState, create_room_sta
 use bakawatch_store::Store;
 use bakawatch_store::repos::live::CasOutcome;
 use bakawatch_store::sql::SqlStore;
-use bakawatch_store::test_helpers::{LiveValkey, live_sql};
+use bakawatch_store::test_helpers::LiveValkey;
 use sea_orm::{ConnectionTrait, Statement};
 
 pub(super) const NOW: i64 = 1_700_000_000_000;
@@ -88,7 +88,7 @@ pub(super) async fn fixture(valkey: &LiveValkey, url: Option<&str>) -> (Store, S
         Some(url) => SqlStore::connect(url, valkey.store.clone())
             .await
             .expect("connect"),
-        None => live_sql(&valkey.store).await,
+        None => valkey.store.live_sql().await,
     };
     (Store::from_parts(valkey.store.clone(), sql.clone()), sql)
 }

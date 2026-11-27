@@ -1,14 +1,13 @@
 use bakawatch_api::routes::rooms::settings_patch::*;
 use bakawatch_realtime::room::settings::SettingsRefusal as SettingsError;
 use bakawatch_realtime::room::settings::validate::{
-    ValidatedPatch, apply_patch_with, authorize_and_validate, hash_join_change,
+    ValidatedPatch, apply_patch_with, authorize_and_validate,
 };
 use bakawatch_schema::http::RoomSettingsPatch;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::rules::display_name::set_display_name;
-use bakawatch_schema::room::rules::security::{set_default_role, set_youtube_iframe};
-use bakawatch_schema::room::rules::state::add_participant;
+
 use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 
@@ -21,8 +20,7 @@ fn owner_actor() -> Caller {
 
 fn sample_state() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-    add_participant(
-        &mut state,
+    state.add_participant(
         "owner-1",
         Participant::new(
             Role::Owner,
@@ -30,8 +28,7 @@ fn sample_state() -> RoomState {
         ),
         100,
     );
-    add_participant(
-        &mut state,
+    state.add_participant(
         "mod-1",
         Participant::new(
             Role::Moderator,
@@ -244,10 +241,12 @@ fn apply_patch_blocking(
     );
     let now = now_ms();
     if let Some(Some(role)) = patch.default_role {
-        set_default_role(state, role, now).map_err(|_| SettingsError::InvalidPayload)?;
+        state
+            .set_default_role(role, now)
+            .map_err(|_| SettingsError::InvalidPayload)?;
     }
     if let Some(enabled) = patch.youtube_iframe {
-        set_youtube_iframe(state, enabled, now);
+        state.set_youtube_iframe(enabled, now);
     }
     if let Some(name) = patch.display_name.as_ref() {
         set_display_name(state, name.as_deref(), now).map_err(|_| SettingsError::InvalidPayload)?;
@@ -274,7 +273,7 @@ async fn apply_is_all_or_nothing() {
     .expect("shapes validate");
     let mut stored = saved.clone();
     let mut next = saved.clone();
-    let join = hash_join_change(&validated).await.expect("hashes");
+    let join = validated.hash_join_change().await.expect("hashes");
     if apply_patch_with(&mut next, &validated, &join).is_ok() {
         stored = next;
     }
@@ -295,7 +294,7 @@ async fn apply_is_all_or_nothing() {
     .expect("valid patch validates");
     let version = saved.room_security.admission_version;
     let mut next = saved.clone();
-    let join = hash_join_change(&validated).await.expect("hashes");
+    let join = validated.hash_join_change().await.expect("hashes");
     apply_patch_with(&mut next, &validated, &join).expect("applies");
     assert!(next.room_security.join_password_enabled);
     assert_eq!(next.room_security.default_join_role, Role::Moderator);

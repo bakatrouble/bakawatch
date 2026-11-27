@@ -19,7 +19,7 @@ use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::accounts::{RegisterOutcome, new_uid};
 use bakawatch_store::repos::identities::NewOidcAccount;
-use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
+use bakawatch_store::test_helpers::{Kv, live_valkey};
 use bakawatch_store::valkey::keys;
 
 /// Write a room's state and its Valkey index entries the way the claim path
@@ -54,7 +54,7 @@ async fn owner_listed(store: &Store, uid: &str, room_id: &str) -> bool {
 /// keyspace for the sets no repo reads (owner sets, stale index members).
 async fn stores() -> (Store, Kv) {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     (Store::from_parts(valkey.store, sql), valkey.kv)
 }
 

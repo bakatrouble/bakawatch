@@ -7,12 +7,12 @@ use bakawatch_store::Store;
 use bakawatch_store::repos::audit::AuditEntry;
 use bakawatch_store::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 use bakawatch_store::sql::SqlStore;
-use bakawatch_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::test_helpers::live_valkey;
 
 #[tokio::test]
 async fn instants_round_trip_on_sqlite() {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     instants_round_trip(&valkey.store, sql).await;
 }
 

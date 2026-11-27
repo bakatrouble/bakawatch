@@ -7,7 +7,7 @@ use std::net::IpAddr;
 
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_store::Store;
-use bakawatch_store::test_helpers::{LiveValkey, live_sql, live_valkey};
+use bakawatch_store::test_helpers::{LiveValkey, live_valkey};
 
 pub mod hls;
 pub mod mint;
@@ -16,7 +16,7 @@ pub mod mint;
 /// store on it.
 async fn token_repo() -> (LiveValkey, Store) {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     let store = Store::from_parts(valkey.store.clone(), sql);
     (valkey, store)
 }

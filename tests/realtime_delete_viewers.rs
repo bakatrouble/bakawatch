@@ -18,14 +18,14 @@ use bakawatch_realtime::room::lifecycle::delete::{DeleteOutcome, delete_room};
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::{OwnerKind, RoomState, create_room_state};
 use bakawatch_store::Store;
-use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
+use bakawatch_store::test_helpers::{Kv, live_valkey};
 use bakawatch_store::valkey::keys;
 
 /// A store on a fresh keyspace, plus the raw handle on the same keyspace for
 /// the viewer index set no repo reads.
 async fn fixture() -> (Store, Kv) {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     (Store::from_parts(valkey.store, sql), valkey.kv)
 }
 

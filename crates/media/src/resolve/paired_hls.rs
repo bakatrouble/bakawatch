@@ -38,33 +38,6 @@ fn is_safe_playlist_url(url: &str) -> bool {
     !url.bytes().any(|b| b == b'"' || b == b'\r' || b == b'\n')
 }
 
-fn to_video_rung(format: &FormatInfo, cap_height: u32) -> Option<PairedVideo> {
-    let url = format.url.as_deref()?;
-    if !format.is_hls_format() || !is_safe_playlist_url(url) {
-        return None;
-    }
-    // Video-only: no usable audio codec (explicit `none` arrives as `None`).
-    if !is_missing_codec(format.audio_codec.as_deref()) {
-        return None;
-    }
-    let vcodec = format.video_codec.as_deref()?;
-    if !vcodec.to_ascii_lowercase().starts_with("avc1.") {
-        return None;
-    }
-    let height = format.height?;
-    if height == 0 || height > cap_height {
-        return None;
-    }
-    Some(PairedVideo {
-        id: format.format_id.clone(),
-        src: url.to_owned(),
-        height,
-        width: format.width,
-        bandwidth: 1,
-        codec: vcodec.to_owned(),
-    })
-}
-
 /// Pick one H.264 rung per height plus every AAC audio rendition, default
 /// (original-language, else first) first. `video_language` is the extract's
 /// original language (`Video::language`). Returns `None` unless both video
@@ -79,7 +52,7 @@ pub fn pick_paired_hls(
         std::collections::BTreeMap::default();
 
     for format in formats {
-        if let Some(rung) = to_video_rung(format, cap_height) {
+        if let Some(rung) = format.to_video_rung(cap_height) {
             // Highest bitrate wins per height; bitrate is unavailable on
             // `FormatInfo`, so the first (yt-dlp-preferred) rung wins.
             by_height.entry(rung.height).or_insert(rung);
@@ -188,5 +161,34 @@ impl Selectable {
         streams.push(auto);
         streams.extend(self.streams);
         (anchor, streams, Some("auto".to_owned()))
+    }
+}
+
+impl FormatInfo {
+    fn to_video_rung(&self, cap_height: u32) -> Option<PairedVideo> {
+        let url = self.url.as_deref()?;
+        if !self.is_hls_format() || !is_safe_playlist_url(url) {
+            return None;
+        }
+        // Video-only: no usable audio codec (explicit `none` arrives as `None`).
+        if !is_missing_codec(self.audio_codec.as_deref()) {
+            return None;
+        }
+        let vcodec = self.video_codec.as_deref()?;
+        if !vcodec.to_ascii_lowercase().starts_with("avc1.") {
+            return None;
+        }
+        let height = self.height?;
+        if height == 0 || height > cap_height {
+            return None;
+        }
+        Some(PairedVideo {
+            id: self.format_id.clone(),
+            src: url.to_owned(),
+            height,
+            width: self.width,
+            bandwidth: 1,
+            codec: vcodec.to_owned(),
+        })
     }
 }

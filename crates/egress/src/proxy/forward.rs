@@ -26,7 +26,7 @@ use crate::config::UpstreamProxy;
 use crate::guard::UrlSafetyError;
 use crate::target::{GuardedTarget, guard_target};
 
-use super::server::{Policy, ProxyBody, connect_pinned, refusal_for, refuse};
+use super::server::{Policy, ProxyBody, connect_pinned, refuse};
 
 /// Hop-by-hop and proxy-only headers that must not reach the origin.
 const STRIPPED_HEADERS: &[&str] = &[
@@ -56,7 +56,7 @@ pub async fn handle(request: Request<Incoming>, policy: &Policy) -> Response<Pro
 
     let target = match guard_target(&host, policy.dns.as_ref(), &policy.config.allow) {
         Ok(target) => target,
-        Err(err) => return refusal_for(&err),
+        Err(err) => return err.refusal_for(),
     };
 
     if let Some(upstream) = policy.chain_upstream(&target.host, port) {
@@ -114,7 +114,7 @@ async fn forward_direct(
 
     let outgoing = match origin_form(request, authority) {
         Ok(outgoing) => outgoing,
-        Err(err) => return refusal_for(&err),
+        Err(err) => return err.refusal_for(),
     };
     match sender.send_request(outgoing).await {
         Ok(response) => {

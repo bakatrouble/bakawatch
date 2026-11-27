@@ -27,7 +27,7 @@ use bakawatch_media::ytdlp::reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
     spawn_reclaim_task_with_shutdown,
 };
-use bakawatch_store::test_helpers::{LiveValkey, live_sql, live_valkey};
+use bakawatch_store::test_helpers::{LiveValkey, live_valkey};
 use bakawatch_store::valkey::keys;
 
 /// A live `Store` on a fresh keyspace, paired with the raw command handle on
@@ -35,7 +35,7 @@ use bakawatch_store::valkey::keys;
 /// it, since a renewal shows up as the TTL going back up to the full value.
 async fn live_repos() -> (bakawatch_store::Store, LiveValkey) {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     (
         bakawatch_store::Store::from_parts(valkey.store.clone(), sql),
         valkey,

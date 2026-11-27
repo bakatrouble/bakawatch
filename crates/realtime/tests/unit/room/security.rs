@@ -11,9 +11,8 @@ fn sample_state() -> RoomState {
 }
 
 fn set_test_password(s: &mut RoomState, now_ms: i64) {
-    apply_join_password(
-        s,
-        "$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$aGFzaA".to_owned(),
+    s.apply_join_password(
+        "$argon2id$v=19$m=19456, t=2, p=1$c2FsdA$aGFzaA".to_owned(),
         Some("c2FsdA".to_owned()),
         now_ms,
     );
@@ -23,7 +22,7 @@ fn set_test_password(s: &mut RoomState, now_ms: i64) {
 fn clear_disables_password_and_drops_secrets() {
     let mut s = sample_state();
     set_test_password(&mut s, 100);
-    clear_join_password(&mut s, 200);
+    s.clear_join_password(200);
     assert!(!s.room_security.join_password_enabled);
     assert_eq!(s.room_security.join_password_hash, None);
     assert_eq!(s.room_security.join_password_salt, None);
@@ -33,12 +32,12 @@ fn clear_disables_password_and_drops_secrets() {
 fn youtube_iframe_set_and_clear() {
     let mut s = sample_state();
     assert_eq!(s.youtube_iframe, None);
-    set_youtube_iframe(&mut s, Some(true), 100);
+    s.set_youtube_iframe(Some(true), 100);
     assert_eq!(s.youtube_iframe, Some(true));
     assert_eq!(s.updated_at, from_unix_millis(100));
-    set_youtube_iframe(&mut s, Some(false), 200);
+    s.set_youtube_iframe(Some(false), 200);
     assert_eq!(s.youtube_iframe, Some(false));
-    set_youtube_iframe(&mut s, None, 300);
+    s.set_youtube_iframe(None, 300);
     assert_eq!(s.youtube_iframe, None);
     assert_eq!(s.updated_at, from_unix_millis(300));
 }
@@ -47,7 +46,7 @@ fn youtube_iframe_set_and_clear() {
 fn youtube_iframe_leaves_admission_alone() {
     let mut s = sample_state();
     let version = s.room_security.admission_version;
-    set_youtube_iframe(&mut s, Some(true), 100);
+    s.set_youtube_iframe(Some(true), 100);
     assert_eq!(s.room_security.admission_version, version);
 }
 
@@ -78,12 +77,13 @@ fn public_view_contains_no_hash_or_salt() {
 fn default_role_accepts_guest_and_moderator_but_rejects_owner() {
     let mut s = sample_state();
     assert_eq!(s.room_security.default_join_role, Role::Guest);
-    set_default_role(&mut s, Role::Moderator, 100).expect("moderator ok");
+    s.set_default_role(Role::Moderator, 100)
+        .expect("moderator ok");
     assert_eq!(s.room_security.default_join_role, Role::Moderator);
-    set_default_role(&mut s, Role::Guest, 101).expect("guest ok");
+    s.set_default_role(Role::Guest, 101).expect("guest ok");
     assert_eq!(s.room_security.default_join_role, Role::Guest);
     assert_eq!(
-        set_default_role(&mut s, Role::Owner, 102),
+        s.set_default_role(Role::Owner, 102),
         Err(RoomSecurityError::InvalidDefaultRole)
     );
     assert_eq!(s.room_security.default_join_role, Role::Guest);
@@ -95,9 +95,9 @@ fn admission_version_increments_on_every_change() {
     let v0 = s.room_security.admission_version;
     set_test_password(&mut s, 100);
     assert_eq!(s.room_security.admission_version, v0 + 1);
-    set_default_role(&mut s, Role::Moderator, 101).expect("role");
+    s.set_default_role(Role::Moderator, 101).expect("role");
     assert_eq!(s.room_security.admission_version, v0 + 2);
-    clear_join_password(&mut s, 102);
+    s.clear_join_password(102);
     assert_eq!(s.room_security.admission_version, v0 + 3);
 }
 
@@ -115,7 +115,7 @@ fn join_password_updated_at_changes_on_set_and_clear() {
         s.room_security.join_password_updated_at,
         Some(from_unix_millis(200))
     );
-    clear_join_password(&mut s, 300);
+    s.clear_join_password(300);
     assert_eq!(
         s.room_security.join_password_updated_at,
         Some(from_unix_millis(300))
@@ -125,41 +125,40 @@ fn join_password_updated_at_changes_on_set_and_clear() {
 #[test]
 fn participant_role_update_guest_to_moderator() {
     use bakawatch_schema::room::Participant;
-    use bakawatch_schema::room::rules::state::add_participant;
+
     let mut s = sample_state();
-    add_participant(
-        &mut s,
+    s.add_participant(
         "owner-1",
         Participant::new(Role::Owner, from_unix_millis(10)),
         11,
     );
-    add_participant(
-        &mut s,
+    s.add_participant(
         "guest-1",
         Participant::new(Role::Guest, from_unix_millis(12)),
         13,
     );
-    set_participant_role(&mut s, "guest-1", Role::Moderator, 200).expect("promote");
+    s.set_participant_role("guest-1", Role::Moderator, 200)
+        .expect("promote");
     assert_eq!(s.participants["guest-1"].role, Role::Moderator);
     assert_eq!(s.updated_at, from_unix_millis(200));
     assert_eq!(s.owner_id, "owner-1", "owner fields untouched");
-    set_participant_role(&mut s, "guest-1", Role::Guest, 201).expect("demote");
+    s.set_participant_role("guest-1", Role::Guest, 201)
+        .expect("demote");
     assert_eq!(s.participants["guest-1"].role, Role::Guest);
 }
 
 #[test]
 fn participant_role_update_rejects_owner_self_demotion() {
     use bakawatch_schema::room::Participant;
-    use bakawatch_schema::room::rules::state::add_participant;
+
     let mut s = sample_state();
-    add_participant(
-        &mut s,
+    s.add_participant(
         "owner-1",
         Participant::new(Role::Owner, from_unix_millis(10)),
         11,
     );
     assert_eq!(
-        set_participant_role(&mut s, "owner-1", Role::Guest, 200),
+        s.set_participant_role("owner-1", Role::Guest, 200),
         Err(ParticipantRoleError::CannotChangeOwner)
     );
     assert_eq!(s.participants["owner-1"].role, Role::Owner);
@@ -168,16 +167,15 @@ fn participant_role_update_rejects_owner_self_demotion() {
 #[test]
 fn participant_role_update_rejects_unknown_participant() {
     use bakawatch_schema::room::Participant;
-    use bakawatch_schema::room::rules::state::add_participant;
+
     let mut s = sample_state();
-    add_participant(
-        &mut s,
+    s.add_participant(
         "owner-1",
         Participant::new(Role::Owner, from_unix_millis(10)),
         11,
     );
     assert_eq!(
-        set_participant_role(&mut s, "nobody", Role::Moderator, 200),
+        s.set_participant_role("nobody", Role::Moderator, 200),
         Err(ParticipantRoleError::UnknownParticipant)
     );
 }

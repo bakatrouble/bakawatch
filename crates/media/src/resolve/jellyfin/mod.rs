@@ -15,8 +15,7 @@ pub mod language;
 
 pub mod tracks;
 
-pub use client::resolve_link;
-pub use collection::{CollectionEntry, collection_entries, is_collection};
+pub use collection::CollectionEntry;
 
 use url::Url;
 

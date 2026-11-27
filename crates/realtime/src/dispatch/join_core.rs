@@ -11,7 +11,6 @@ use bakawatch_schema::instant::from_unix_millis;
 use super::join::{JoinPayload, JoinReject, PasswordCheck, capabilities_event, control_event};
 use super::snapshot::build_snapshot_message;
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{Participant, Role, RoomState};
 use bakawatch_schema::ws::ServerMessage;
 
@@ -68,7 +67,7 @@ pub fn apply_join(
     };
     let mut participant = Participant::new(role, from_unix_millis(now_ms));
     participant.username = join_username(state, caller, payload.username.as_deref());
-    add_participant(state, caller.user_id(), participant, now_ms);
+    state.add_participant(caller.user_id(), participant, now_ms);
     Ok(role)
 }
 

@@ -91,7 +91,7 @@ pub async fn set_join_password_async(
     let (hash, salt) = blocking(move || hash_join_password(&owned))
         .await
         .map_err(|error| room_security_join_error(&error))??;
-    bakawatch_schema::room::rules::security::apply_join_password(state, hash, salt, now_ms);
+    state.apply_join_password(hash, salt, now_ms);
     Ok(())
 }
 

@@ -17,7 +17,7 @@ use tower_sessions::MemoryStore;
 use bakawatch_auth::oidc::flow::{PendingLogin, save_pending, take_pending};
 use bakawatch_auth::session::test_session;
 use bakawatch_store::repos::identities::{FindOrCreateOutcome, derive_username, suffixed};
-use bakawatch_store::test_helpers::{live_sql, live_valkey};
+use bakawatch_store::test_helpers::live_valkey;
 
 #[tokio::test]
 async fn username_prefers_preferred_username() {
@@ -55,7 +55,7 @@ async fn pending_roundtrip_is_one_time() {
 #[tokio::test]
 async fn find_creates_then_finds_without_email() {
     let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = valkey.store.live_sql().await;
     let created = store
         .find_or_create_account(Some("Alice"), "sub-1")
         .await
@@ -86,7 +86,7 @@ async fn find_creates_then_finds_without_email() {
 #[tokio::test]
 async fn find_or_create_suffixes_taken_names() {
     let valkey = live_valkey().await;
-    let store = live_sql(&valkey.store).await;
+    let store = valkey.store.live_sql().await;
     let first = store
         .find_or_create_account(Some("Bob"), "sub-1")
         .await

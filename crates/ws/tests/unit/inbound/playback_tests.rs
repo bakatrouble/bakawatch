@@ -11,7 +11,6 @@ use bakawatch_ws::inbound::SocketState;
 
 use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 use bakawatch_ws::WsState;
 
@@ -27,8 +26,7 @@ fn owner_sock() -> SocketState {
 /// One owner-held, playing room with one playlist item (rooms start paused).
 async fn seed_room(state: &WsState) {
     let mut room = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-    add_participant(
-        &mut room,
+    room.add_participant(
         "owner-1",
         Participant::new(
             Role::Owner,

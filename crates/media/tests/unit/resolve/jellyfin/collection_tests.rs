@@ -14,9 +14,7 @@ use serde_json::{Value, json};
 
 use bakawatch_media::config::{JellyfinApiKey, JellyfinServer};
 use bakawatch_media::resolve::jellyfin::collection::VIRTUAL_EPISODE_REASON;
-use bakawatch_media::resolve::jellyfin::{
-    JellyfinLink, LinkKind, collection_entries, is_collection,
-};
+use bakawatch_media::resolve::jellyfin::{JellyfinLink, LinkKind};
 
 const KEY: &str = "KEY-collection-789";
 const SERIES: &str = "00000000000000000000000000000100";
@@ -148,7 +146,8 @@ fn titles(entries: &[bakawatch_media::resolve::jellyfin::CollectionEntry]) -> Ve
 async fn series_lists_every_season_in_order_with_specials_last() {
     let base = serve().await;
     let server = server(&base);
-    let entries = collection_entries(&link(&server, SERIES))
+    let entries = (link(&server, SERIES))
+        .collection_entries()
         .await
         .expect("lists")
         .expect("a series is a collection");
@@ -168,7 +167,8 @@ async fn series_lists_every_season_in_order_with_specials_last() {
 async fn season_lists_only_its_episodes_in_plain_order() {
     let base = serve().await;
     let server = server(&base);
-    let entries = collection_entries(&link(&server, SEASON_1))
+    let entries = (link(&server, SEASON_1))
+        .collection_entries()
         .await
         .expect("lists")
         .expect("a season is a collection");
@@ -177,7 +177,8 @@ async fn season_lists_only_its_episodes_in_plain_order() {
         ["S01E01 – Pilot", "S01E02 – Second", "S01E03 – Missing"]
     );
     // A season 0 link lists its own specials, not the series' tail.
-    let specials = collection_entries(&link(&server, SEASON_0))
+    let specials = (link(&server, SEASON_0))
+        .collection_entries()
         .await
         .expect("lists")
         .expect("a season is a collection");
@@ -188,7 +189,8 @@ async fn season_lists_only_its_episodes_in_plain_order() {
 async fn entries_link_to_key_free_item_pages_with_duration_and_thumbnail() {
     let base = serve().await;
     let server = server(&base);
-    let entries = collection_entries(&link(&server, SEASON_1))
+    let entries = (link(&server, SEASON_1))
+        .collection_entries()
         .await
         .expect("lists")
         .expect("collection");
@@ -208,7 +210,8 @@ async fn entries_link_to_key_free_item_pages_with_duration_and_thumbnail() {
 async fn virtual_episodes_stay_listed_as_unavailable() {
     let base = serve().await;
     let server = server(&base);
-    let entries = collection_entries(&link(&server, SEASON_1))
+    let entries = (link(&server, SEASON_1))
+        .collection_entries()
         .await
         .expect("lists")
         .expect("collection");
@@ -224,12 +227,15 @@ async fn a_single_item_is_not_a_collection() {
     let base = serve().await;
     let server = server(&base);
     assert_eq!(
-        collection_entries(&link(&server, MOVIE)).await.expect("ok"),
+        (link(&server, MOVIE))
+            .collection_entries()
+            .await
+            .expect("ok"),
         None
     );
-    assert!(!is_collection(&link(&server, MOVIE)).await.expect("ok"));
-    assert!(is_collection(&link(&server, SERIES)).await.expect("ok"));
-    assert!(is_collection(&link(&server, SEASON_2)).await.expect("ok"));
+    assert!(!(link(&server, MOVIE)).is_collection().await.expect("ok"));
+    assert!((link(&server, SERIES)).is_collection().await.expect("ok"));
+    assert!((link(&server, SEASON_2)).is_collection().await.expect("ok"));
 }
 
 #[tokio::test]
@@ -239,7 +245,8 @@ async fn a_rejected_key_is_reported_without_the_key() {
         base_url: base,
         api_key: JellyfinApiKey::new("wrong-key"),
     };
-    let err = collection_entries(&link(&wrong, SERIES))
+    let err = (link(&wrong, SERIES))
+        .collection_entries()
         .await
         .expect_err("rejected");
     let text = err.to_string();

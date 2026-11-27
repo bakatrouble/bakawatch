@@ -48,14 +48,14 @@ use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::shared::playlist::PreviewRecord;
 use bakawatch_store::Store;
 use bakawatch_store::repos::media::LocalMediaMeta;
-use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
+use bakawatch_store::test_helpers::{Kv, live_valkey};
 use bakawatch_store::valkey::keys;
 
 /// A store on a fresh keyspace, plus the raw handle on the same keyspace for
 /// the index sets no repo reads (owner sets, room media and preview indexes).
 async fn fixture() -> (Store, Kv) {
     let valkey = live_valkey().await;
-    let sql = live_sql(&valkey.store).await;
+    let sql = valkey.store.live_sql().await;
     (Store::from_parts(valkey.store, sql), valkey.kv)
 }
 
