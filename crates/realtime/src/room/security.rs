@@ -12,7 +12,7 @@
 //! authorized request. These functions mutate the room state unconditionally.
 //!
 //! Clients never see the hash or salt: send them
-//! [`RoomSecurityPublic`] from [`public_projection`], which carries exactly
+//! [`RoomSecurityPublic`] from `RoomSecurityPublic::from(&RoomState)`, which carries exactly
 //! `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion,
 //! defaultJoinRole}`.
 //!

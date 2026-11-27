@@ -4,7 +4,7 @@ use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::room::public_projection;
+use bakawatch_schema::shared::room::security::RoomSecurityPublic;
 
 fn sample_state() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)
@@ -52,10 +52,10 @@ fn youtube_iframe_leaves_admission_alone() {
 }
 
 #[test]
-fn public_projection_contains_no_hash_or_salt() {
+fn public_view_contains_no_hash_or_salt() {
     let mut s = sample_state();
     set_test_password(&mut s, 100);
-    let public = public_projection(&s);
+    let public = RoomSecurityPublic::from(&s);
     let json = serde_json::to_string(&public).expect("serialize projection");
     for name in [
         "joinPasswordEnabled",

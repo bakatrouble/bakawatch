@@ -214,7 +214,7 @@ top-level `roomId`). Documented reasons: `password_required`,
 `invalid_password`, `room_not_found`, `invalid_payload`, `rate_limited`,
 `identity_mismatch`.
 
-`AdmissionChangedPayload`: `{ roomId, security: RoomSecurityPublic,
+`AdmissionChangedPayload`: `{ roomId, security: RoomSecurityPublic` (in `shared/room/security.rs`),
 revision }` (the live revision of the commit).
 
 `AdmissionChangedMessage` — `room:admission:changed`: `{ type, roomId, payload }`.

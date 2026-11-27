@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::room::RoomState;
-use crate::room::{RoomSecurityPublic, public_projection};
+use crate::shared::room::security::RoomSecurityPublic;
 
 /// `room:join:rejected` payload: the reject reason plus the room id (null
 /// when no room was resolved).
@@ -99,7 +99,7 @@ impl AdmissionChangedMessage {
             room_id: state.room_id.clone(),
             payload: AdmissionChangedPayload {
                 room_id: state.room_id.clone(),
-                security: public_projection(state),
+                security: RoomSecurityPublic::from(state),
                 revision: state.revision,
             },
         }

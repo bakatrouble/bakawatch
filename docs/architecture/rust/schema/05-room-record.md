@@ -25,9 +25,10 @@ name it through `bakawatch_schema::room::action_detail` (the enum, the
 per-action detail structs, `TransferReason`, `WaitEndReason`, `ResolveStatus`,
 and `StoredActionLogDetail`).
 
-### `RoomSecurityPublic`
+### `RoomSecurityPublic` (moved to `shared/room/security.rs`)
 
-The client-facing security view: exactly `{joinPasswordEnabled,
+The client-facing security view, shared by the WS snapshot, the admission
+notice and the HTTP snapshot: exactly `{joinPasswordEnabled,
 joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt
 are never included.
 
@@ -38,8 +39,8 @@ are never included.
 | `admission_version` | `admissionVersion` | `u64` |
 | `default_join_role` | `defaultJoinRole` | `Role` |
 
-`public_projection(&RoomState) -> RoomSecurityPublic` copies the four public
-fields out of `RoomState::room_security`.
+`impl From<&RoomState> for RoomSecurityPublic` copies the four public fields
+out of `RoomState::room_security`; callers write `RoomSecurityPublic::from(state)`.
 
 ## `room/state.rs`
 

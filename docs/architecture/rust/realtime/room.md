@@ -170,7 +170,7 @@ Side effects: none.
 
 Purpose: mutations of `RoomState::room_security` and of participant roles. No
 authorization here; callers verify first (REST handlers, WS dispatch). Clients
-never see the hash or salt (`public_projection` in schema).
+never see the hash or salt (`RoomSecurityPublic::from`, schema's `shared::room::security`).
 
 Depends on: `bakawatch_schema::room::{Role, RoomState}`, `thiserror`.
 

@@ -14,7 +14,7 @@ use crate::room::PresenceFields;
 use crate::room::SponsorMode;
 use crate::room::{ActionLogSnapshotEntry, action_log_newest_first};
 use crate::room::{Participant, Playback, PlaylistItem, Role, RoomState, youtube_iframe_effective};
-use crate::room::{RoomSecurityPublic, public_projection};
+use crate::shared::room::security::RoomSecurityPublic;
 
 /// Shared playback position: the anchor block plus the playlist index.
 /// Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two
@@ -148,7 +148,7 @@ pub fn snapshot_payload(
         state: RoomStateView::of(state),
         participants: state.participants.clone(),
         action_log: action_log_newest_first(state),
-        room_security: public_projection(state),
+        room_security: RoomSecurityPublic::from(state),
         youtube_iframe: youtube_iframe_effective(state, youtube_iframe_default),
         youtube_iframe_override: state.youtube_iframe,
         sponsor_block: sponsor_block_view(state),

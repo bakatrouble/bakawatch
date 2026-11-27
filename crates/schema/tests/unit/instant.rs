@@ -3,7 +3,8 @@
 
 use bakawatch_schema::http::AdminIdentityLink;
 use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::{ActionLogEntry, Participant, Role, RoomSecurityPublic};
+use bakawatch_schema::room::{ActionLogEntry, Participant, Role};
+use bakawatch_schema::shared::room::security::RoomSecurityPublic;
 use time::OffsetDateTime;
 
 /// 2023-11-14T22:13:20.123Z

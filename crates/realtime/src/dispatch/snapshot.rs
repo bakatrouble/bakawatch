@@ -2,7 +2,7 @@
 //!
 //! The snapshot serializes the room state through a public projection: the
 //! room-security block goes through
-//! [`bakawatch_schema::room::public_projection`] so
+//! [`bakawatch_schema::shared::room::security::RoomSecurityPublic`]'s `From` impl so
 //! `joinPasswordHash` / `joinPasswordSalt` never leave the server, and the
 //! action log uses the T13 newest-first helper
 //! ([`bakawatch_schema::room::action_log_newest_first`]).
