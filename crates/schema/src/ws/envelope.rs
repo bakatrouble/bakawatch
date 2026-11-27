@@ -4,47 +4,6 @@
 //! lenient decoders shared by the C2S structs. Pure serde with no transport
 //! dependency.
 
-/// Lenient optional string: anything that is not a string reads as absent.
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "serde `deserialize_with` requires a `Result` return."
-)]
-pub(crate) fn opt_string_lenient<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Ok(
-        <Option<String> as serde::Deserialize>::deserialize(deserializer)
-            .ok()
-            .flatten(),
-    )
-}
-
-/// Lenient optional finite number: anything that is not a JSON number reads
-/// as absent.
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "serde `deserialize_with` requires a `Result` return."
-)]
-pub(crate) fn opt_finite_lenient<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Ok(<Option<f64> as serde::Deserialize>::deserialize(deserializer).unwrap_or(None))
-}
-
-/// Lenient optional bool: anything that is not a bool reads as absent.
-#[allow(
-    clippy::unnecessary_wraps,
-    reason = "serde `deserialize_with` requires a `Result` return."
-)]
-pub(crate) fn opt_bool_lenient<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Ok(<Option<bool> as serde::Deserialize>::deserialize(deserializer).unwrap_or(None))
-}
-
 /// Shared inbound envelope for every client message.
 ///
 /// The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields
@@ -64,7 +23,7 @@ pub struct Envelope {
     /// falls back to the socket's joined room when absent.
     #[serde(
         default,
-        deserialize_with = "opt_string_lenient",
+        deserialize_with = "crate::lenient::opt_lenient",
         skip_serializing_if = "Option::is_none"
     )]
     pub room_id: Option<String>,

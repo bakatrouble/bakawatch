@@ -58,8 +58,7 @@ RoomStoreError}}`, `bakawatch_schema::room`, `crate::room::ownership`
 | Item | Shape | Notes |
 | --- | --- | --- |
 | `ROOM_STATE_CAS_MAX_ATTEMPTS` | `pub const usize = 8` | Conflict budget; exhaustion maps to the transient `internal` nack. |
-| `StatePublishEnvelope` (private) | `struct { revision: u64, state: Option<RoomState> }`, `Deserialize` | Typed envelope `{"revision": N, "state": {...} | null}`. `state` uses `deserialize_lenient_room_state`. |
-| `deserialize_lenient_room_state` (private) | `fn<'de, D>(D) -> Result<Option<RoomState>, D::Error>` | `null`/missing → `None`; valid state → `Some`; corrupt/wrong type → `None` instead of failing the envelope. |
+| `StatePublishEnvelope` (private) | `struct { revision: u64, state: Option<RoomState> }`, `Deserialize` | Typed envelope `{"revision": N, "state": {...} | null}`. `state` uses the shared `bakawatch_schema::lenient::opt_lenient`. |
 | `RoomStateUpdateError<E>` | `enum { NotFound, Conflict, Store(#[from] RoomStoreError), Mutate(E), Unavailable }` | `Display`: `room not found`, `room state write conflict`, transparent store, `room state mutation refused the write`, `room backend unavailable`. |
 | `ConflictCount` (private) | `struct { span: tracing::Span, conflicts: usize }` | Counts lost races, records `attempts` on the `room.cas` span, logs `debug!` per retry, `warn!` on exhaustion. |
 | `StoreOwnerKindResolver<'a>` | `struct { store: &'a Store }` | `OwnerKindResolver` over the accounts schema. |

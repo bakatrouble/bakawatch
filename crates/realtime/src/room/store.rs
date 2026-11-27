@@ -10,7 +10,7 @@
 
 use std::future::Future;
 
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 use serde_json::Value;
 use thiserror::Error;
 
@@ -34,19 +34,8 @@ pub const ROOM_STATE_CAS_MAX_ATTEMPTS: usize = 8;
 #[derive(Debug, Deserialize)]
 struct StatePublishEnvelope {
     revision: u64,
-    #[serde(default, deserialize_with = "deserialize_lenient_room_state")]
+    #[serde(default, deserialize_with = "bakawatch_schema::lenient::opt_lenient")]
     state: Option<RoomState>,
-}
-
-/// `state` that tolerates corrupt payloads: `null`/missing is `None`, a
-/// valid [`RoomState`] is `Some`, and anything else (wrong type, corrupt
-/// object) is `None` instead of failing the whole envelope.
-fn deserialize_lenient_room_state<'de, D>(deserializer: D) -> Result<Option<RoomState>, D::Error>
-where
-    D: Deserializer<'de>,
-{
-    let raw = Option::<Value>::deserialize(deserializer)?;
-    Ok(raw.and_then(|v| serde_json::from_value(v).ok()))
 }
 
 /// Decode a room-state pub/sub payload: the envelope revision plus the inline

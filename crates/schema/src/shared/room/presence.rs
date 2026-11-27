@@ -9,7 +9,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ws::Envelope;
-use crate::ws::envelope::opt_finite_lenient;
 
 /// Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,
 /// `error`, `currentTimeMs`; all optional, provided fields patch).
@@ -74,7 +73,7 @@ pub struct SeekPreviewMessage {
     /// handler which never validated the clearing path).
     #[serde(
         default,
-        deserialize_with = "opt_finite_lenient",
+        deserialize_with = "crate::lenient::opt_lenient",
         skip_serializing_if = "Option::is_none"
     )]
     pub target_ms: Option<f64>,
@@ -157,14 +156,14 @@ pub struct CursorPointMessage {
     /// Horizontal position in the picture rect, `0..=1`. Required when `active`.
     #[serde(
         default,
-        deserialize_with = "opt_finite_lenient",
+        deserialize_with = "crate::lenient::opt_lenient",
         skip_serializing_if = "Option::is_none"
     )]
     pub x: Option<f64>,
     /// Vertical position in the picture rect, `0..=1`. Required when `active`.
     #[serde(
         default,
-        deserialize_with = "opt_finite_lenient",
+        deserialize_with = "crate::lenient::opt_lenient",
         skip_serializing_if = "Option::is_none"
     )]
     pub y: Option<f64>,

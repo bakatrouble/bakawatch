@@ -28,7 +28,7 @@ Wire shape (camelCase):
 | Field | JSON | Optional | Notes |
 | --- | --- | --- | --- |
 | `request_id` | `requestId` | yes, omitted when `None` | Client-supplied dedupe id |
-| `room_id` | `roomId` | yes, omitted when `None` | Room slug the message targets; lenient decode (`opt_string_lenient`), so a wrongly typed value reads as absent and the socket's joined room applies |
+| `room_id` | `roomId` | yes, omitted when `None` | Room slug the message targets; lenient decode (`lenient::opt_lenient`), so a wrongly typed value reads as absent and the socket's joined room applies |
 | `source_user_id` | `sourceUserId` | yes, omitted when `None` | Sender identity when present |
 
 Methods:
@@ -40,10 +40,8 @@ Methods:
 
 | Function | Rule |
 | --- | --- |
-| `opt_string_lenient` | Anything that is not a string reads as absent |
-| `opt_finite_lenient` | Anything that is not a JSON number reads as absent |
+| `lenient::opt_lenient` | Generic: anything that is not the field's type (string, number, bool, room state) reads as absent; used by `roomId`, `playback` and presence numbers and flags |
 | (moved) | The three-state decoder is now `crate::tri_state::opt_opt`, shared with the HTTP PATCH body (`crates/schema/src/tri_state.rs`) |
-| `opt_bool_lenient` | Anything that is not a bool reads as absent |
 
 These exist so one malformed optional field never fails the whole envelope.
 They are `pub(crate)`: only this crate may use them.

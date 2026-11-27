@@ -7,7 +7,6 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ws::Envelope;
-use crate::ws::envelope::opt_bool_lenient;
 
 /// Position cap (ms): one day. Larger is rejected.
 pub const MAX_POSITION_MS: f64 = 86_400_000.0;
@@ -118,7 +117,7 @@ pub struct PlaybackSeekMessage {
     /// shape reads as absent.
     #[serde(
         default,
-        deserialize_with = "opt_bool_lenient",
+        deserialize_with = "crate::lenient::opt_lenient",
         skip_serializing_if = "Option::is_none"
     )]
     pub in_progress: Option<bool>,

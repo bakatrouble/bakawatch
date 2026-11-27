@@ -36,7 +36,7 @@ record's `expiry_date`, giving a sliding ~30-day expiry.
 | `backend_error` | `fn backend_error<E: Display>(err: E) -> session_store::Error` (private) | Wraps any error as `Error::Backend(string)`. | None. |
 | `session_key` | `pub fn session_key(id: &Id) -> String` | Valkey key of one session record (`bakawatch_store::valkey::keys::session_record`). | None. |
 | `SessionUid` | `#[derive(Debug, Deserialize, Default)] struct` (private) | Typed view `{uid: Option<String>}` with a lenient deserializer. | — |
-| `deserialize_optional_uid_lenient` | `fn deserialize_optional_uid_lenient<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>` (private) | JSON string → `Some`, everything else → `None`, never an error. | None. |
+| `uid` field | `#[serde(default, deserialize_with = "bakawatch_schema::lenient::opt_lenient")]` | JSON string → `Some`, everything else → `None`, never an error (the shared `lenient::opt_lenient`). | None. |
 | `record_uid` | `pub fn record_uid(record: &Record) -> Option<&str>` | The `uid` inside a record's data when it is a string; a non-string degrades to anonymous. | None. |
 | `record_ttl_secs` | `pub fn record_ttl_secs(record: &Record) -> u64` | Remaining lifetime, clamped to `[1, (SESSION_TTL_DAYS+1)*24*3600]` so clock skew cannot create an immortal key. | None. |
 | `ValkeySessionStore` | `#[derive(Debug, Clone)] pub struct` | Wraps `Store`. | — |

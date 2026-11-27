@@ -43,20 +43,12 @@ pub fn session_key(id: &Id) -> String {
 /// the previous `as_str` read.
 #[derive(Debug, Deserialize, Default)]
 struct SessionUid {
-    #[serde(default, deserialize_with = "deserialize_optional_uid_lenient")]
+    #[serde(default, deserialize_with = "bakawatch_schema::lenient::opt_lenient")]
     uid: Option<String>,
 }
 
 /// `Some(string)` for JSON strings, `None` for everything else — never an
 /// error, so a non-string `uid` degrades to anonymous instead of failing.
-fn deserialize_optional_uid_lenient<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    let raw = Option::<serde_json::Value>::deserialize(deserializer)?;
-    Ok(raw.and_then(|v| v.as_str().map(str::to_owned)))
-}
-
 /// The logged-in uid carried inside a session record, if any.
 #[must_use]
 pub fn record_uid(record: &Record) -> Option<&str> {
