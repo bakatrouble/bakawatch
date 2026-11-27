@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-    hashId,
     logBufferEvent,
     logPlayerTransition,
     logPreferenceSend,
@@ -28,7 +27,7 @@ describe('buffer telemetry', () => {
     it('buffer events hash the playlist item id and never send it raw', () => {
         logBufferEvent('item-9', 'breathlessly-affable-adjutant');
         const attrs = lastAttributes();
-        expect(attrs['item.id-hash']).toBe(hashId('item-9'));
+        expect(attrs['item.id-hash']).toBe('b7522078');
         expect(attrs).not.toHaveProperty('playlist.item-id');
         expect(JSON.stringify(attrs)).not.toContain('item-9');
         expect(attrs['room.id']).toBe('breathlessly-affable-adjutant');
@@ -77,7 +76,17 @@ describe('room slug telemetry', () => {
     it('item ids stay FNV-1a hashes under item.id-hash', () => {
         logPreferenceSend('item-9', 'streamId');
         const attrs = lastAttributes();
-        expect(attrs['item.id-hash']).toBe(hashId('item-9'));
+        expect(attrs['item.id-hash']).toBe('b7522078');
         expect(JSON.stringify(attrs)).not.toContain('item-9');
+    });
+
+    it('item id hashes are stable for one id and differ between ids', () => {
+        logBufferEvent('item-9');
+        const first = lastAttributes()['item.id-hash'];
+        logBufferEvent('item-9');
+        expect(lastAttributes()['item.id-hash']).toBe(first);
+        logBufferEvent('item-10');
+        expect(lastAttributes()['item.id-hash']).toBe('ce353070');
+        expect(first).not.toBe('ce353070');
     });
 });

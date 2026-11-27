@@ -22,7 +22,10 @@ const mock = vi.hoisted(() => {
             this.isOpen = false;
         }
 
-        send(): void {}
+        // Record every frame the socket writes (room:join included).
+        send(message: unknown): void {
+            mock.sent.push(message);
+        }
 
         onBinary(): () => void {
             return () => {};
@@ -55,7 +58,7 @@ const mock = vi.hoisted(() => {
             }
         }
     }
-    const mock = { created: [] as MockClient[], MockClient };
+    const mock = { created: [] as MockClient[], sent: [] as unknown[], MockClient };
     return mock;
 });
 
@@ -87,6 +90,7 @@ describe('RoomSocket reconnect', () => {
     beforeEach(() => {
         vi.useFakeTimers();
         mock.created.length = 0;
+        mock.sent.length = 0;
         socket = null;
     });
 
@@ -150,5 +154,73 @@ describe('RoomSocket reconnect', () => {
         mock.created[1]?.drop();
         await vi.advanceTimersByTimeAsync(2_000);
         expect(mock.created).toHaveLength(3);
+    });
+
+    describe('room:join frame built from connect()', () => {
+        // The room:join frames the socket has written, in order.
+        function joinFrames(): Record<string, unknown>[] {
+            return mock.sent.filter(
+                (frame): frame is Record<string, unknown> =>
+                    typeof frame === 'object' &&
+                    frame !== null &&
+                    (frame as { type?: unknown }).type === 'room:join',
+            );
+        }
+
+        async function connectAndJoin(join: Parameters<RoomSocket['connect']>[0]) {
+            socket = new RoomSocket();
+            socket.connect(join);
+            await flush();
+            return joinFrames();
+        }
+
+        it('trims the room id and defaults the session kind to room', async () => {
+            const [frame] = await connectAndJoin({ roomId: '  room-a  ' });
+            expect(frame).toMatchObject({
+                type: 'room:join',
+                roomId: 'room-a',
+                sessionKind: 'room',
+            });
+            expect(typeof frame?.requestId).toBe('string');
+        });
+
+        it('forwards an explicit session kind', async () => {
+            const [frame] = await connectAndJoin({ roomId: 'room-a', sessionKind: 'player' });
+            expect(frame?.sessionKind).toBe('player');
+        });
+
+        it('sends the identity pair and username when present', async () => {
+            const [frame] = await connectAndJoin({
+                roomId: 'room-a',
+                userId: 'u1',
+                userSecret: 's1',
+                username: 'Ana',
+            });
+            expect(frame).toMatchObject({ userId: 'u1', userSecret: 's1', username: 'Ana' });
+        });
+
+        it('omits the identity pair unless both halves are present', async () => {
+            const [frame] = await connectAndJoin({ roomId: 'room-a', userId: 'u1' });
+            expect(frame).not.toHaveProperty('userId');
+            expect(frame).not.toHaveProperty('userSecret');
+            expect(frame).not.toHaveProperty('username');
+        });
+
+        it('sends the join password only when it is non-empty', async () => {
+            const [empty] = await connectAndJoin({ roomId: 'room-a', joinPassword: '' });
+            expect(empty).not.toHaveProperty('joinPassword');
+
+            mock.sent.length = 0;
+            socket?.close();
+            const [withPassword] = await connectAndJoin({ roomId: 'room-a', joinPassword: 'pw' });
+            expect(withPassword?.joinPassword).toBe('pw');
+        });
+
+        it('never sends an initialMediaUrl field, even when the caller passes one', async () => {
+            const withExtra = { roomId: 'room-1', initialMediaUrl: 'https://example.com/a.mp4' };
+            const [frame] = await connectAndJoin(withExtra);
+            expect(frame?.roomId).toBe('room-1');
+            expect(frame).not.toHaveProperty('initialMediaUrl');
+        });
     });
 });

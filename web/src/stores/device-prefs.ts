@@ -7,9 +7,9 @@ import { defineStore } from 'pinia';
 import { computed } from 'vue';
 
 const MOBILE_ROOM_LAYOUT_KEY = 'bakawatch.mobileRoomLayout';
-export const PLAYER_VOLUME_KEY = 'bakawatch.playerVolume';
-export const PLAYER_MUTED_KEY = 'bakawatch.playerMuted';
-export const AMBIENT_LIGHT_KEY = 'bakawatch.ambientLight';
+const PLAYER_VOLUME_KEY = 'bakawatch.playerVolume';
+const PLAYER_MUTED_KEY = 'bakawatch.playerMuted';
+const AMBIENT_LIGHT_KEY = 'bakawatch.ambientLight';
 const SUBTITLES_ENABLED_KEY = 'bakawatch.subtitlesEnabled';
 const SUBTITLE_LANGUAGE_KEY = 'bakawatch.subtitleLanguage';
 const POINTER_ACTIVATION_KEY = 'bakawatch.pointerActivation';
@@ -20,17 +20,17 @@ const POINTER_SHARING_KEY = 'bakawatch.pointerSharing';
 // 'panel': the sidebar slides in from the right and pushes the video.
 export type MobileRoomLayout = 'sheet' | 'panel';
 
-export const DEFAULT_MOBILE_ROOM_LAYOUT: MobileRoomLayout = 'sheet';
+const DEFAULT_MOBILE_ROOM_LAYOUT: MobileRoomLayout = 'sheet';
 
 /** Any stored value other than 'panel' (absent, corrupt) reads as the default. */
-export function parseMobileRoomLayout(stored: string | null): MobileRoomLayout {
+function parseMobileRoomLayout(stored: string | null): MobileRoomLayout {
     return stored === 'panel' ? 'panel' : DEFAULT_MOBILE_ROOM_LAYOUT;
 }
 
 const DEFAULT_PLAYER_VOLUME = 1;
 
 /** A stored volume in 0..1; anything else (absent, corrupt, out of range) is full volume. */
-export function parsePlayerVolume(stored: string | null): number {
+function parsePlayerVolume(stored: string | null): number {
     if (stored === null || stored.trim() === '') {
         return DEFAULT_PLAYER_VOLUME;
     }
@@ -39,14 +39,14 @@ export function parsePlayerVolume(stored: string | null): number {
 }
 
 /** Only the exact stored 'true' is muted; anything else (absent, corrupt) is not muted. */
-export function parsePlayerMuted(stored: string | null): boolean {
+function parsePlayerMuted(stored: string | null): boolean {
     return stored === 'true';
 }
 
-export const DEFAULT_AMBIENT_LIGHT = true;
+const DEFAULT_AMBIENT_LIGHT = true;
 
 /** Only the stored 'off' turns the glow off; anything else (absent, corrupt) keeps it on. */
-export function parseAmbientLight(stored: string | null): boolean {
+function parseAmbientLight(stored: string | null): boolean {
     return stored !== 'off';
 }
 
@@ -57,12 +57,12 @@ type SubtitleEnabled = 'on' | 'off';
 const MAX_SUBTITLE_LANGUAGE_CHARS = 64;
 
 /** 'on'/'off'; absent or corrupt reads as no stored choice. */
-export function parseSubtitleEnabled(stored: string | null): SubtitleEnabled | null {
+function parseSubtitleEnabled(stored: string | null): SubtitleEnabled | null {
     return stored === 'on' || stored === 'off' ? stored : null;
 }
 
 /** A trimmed BCP-47 tag or track label; absent, empty or corrupt reads as null. */
-export function parseSubtitleLanguage(stored: string | null): string | null {
+function parseSubtitleLanguage(stored: string | null): string | null {
     if (stored === null) {
         return null;
     }
@@ -83,18 +83,18 @@ const DEFAULT_POINTER_KEY = 'KeyP';
 const MAX_POINTER_KEY_CHARS = 32;
 
 /** 'middle'/'key' read as themselves; absent or corrupt reads as the right button. */
-export function parsePointerActivation(stored: string | null): PointerActivation {
+function parsePointerActivation(stored: string | null): PointerActivation {
     return stored === 'middle' || stored === 'key' ? stored : DEFAULT_POINTER_ACTIVATION;
 }
 
 /** A KeyboardEvent.code string; absent, empty or corrupt reads as the default key. */
-export function parsePointerKey(stored: string | null): string {
+function parsePointerKey(stored: string | null): string {
     const value = stored?.trim() ?? '';
     return value === '' || value.length > MAX_POINTER_KEY_CHARS ? DEFAULT_POINTER_KEY : value;
 }
 
 /** Only the stored 'off' turns sharing off; anything else (absent, corrupt) keeps it on. */
-export function parsePointerSharing(stored: string | null): boolean {
+function parsePointerSharing(stored: string | null): boolean {
     return stored !== 'off';
 }
 

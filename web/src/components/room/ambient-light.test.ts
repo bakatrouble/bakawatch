@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-    AMBIENT_SAMPLE_INTERVAL_MS,
-    brightestChannel,
     canReadSource,
     frameHasLight,
     readFramePixels,
@@ -10,6 +8,7 @@ import {
 } from './ambient-light';
 
 const PAGE = 'http://127.0.0.1:4321';
+const SAMPLE_FRAME_BYTES = 16 * 9 * 4;
 
 describe('shouldSampleFrame', () => {
     const running = { enabled: true, visible: true, paused: false, readable: true };
@@ -30,9 +29,9 @@ describe('shouldSampleFrame', () => {
 });
 
 describe('sampleDue', () => {
-    it('throttles playing frames to the sampling interval', () => {
-        expect(sampleDue(AMBIENT_SAMPLE_INTERVAL_MS - 1, false, true)).toBe(false);
-        expect(sampleDue(AMBIENT_SAMPLE_INTERVAL_MS, false, true)).toBe(true);
+    it('throttles playing frames to a 200 ms sampling interval', () => {
+        expect(sampleDue(199, false, true)).toBe(false);
+        expect(sampleDue(200, false, true)).toBe(true);
         expect(sampleDue(5000, false, false)).toBe(true);
     });
 
@@ -69,19 +68,29 @@ describe('canReadSource', () => {
 
 describe('frameHasLight', () => {
     it('treats an all-black frame as no glow', () => {
-        expect(brightestChannel(new Uint8ClampedArray(16 * 9 * 4))).toBe(0);
-        expect(frameHasLight(new Uint8ClampedArray(16 * 9 * 4))).toBe(false);
+        expect(frameHasLight(new Uint8ClampedArray(SAMPLE_FRAME_BYTES))).toBe(false);
     });
 
     it('finds light in any channel of the frame', () => {
         const pixels = new Uint8ClampedArray(4 * 4);
         pixels[6] = 200;
-        expect(brightestChannel(pixels)).toBe(200);
         expect(frameHasLight(pixels)).toBe(true);
     });
 
+    it('glows only when the brightest channel reaches 8', () => {
+        const dim = new Uint8ClampedArray(4 * 4);
+        dim[0] = 7;
+        dim[5] = 7;
+        expect(frameHasLight(dim)).toBe(false);
+
+        const lit = new Uint8ClampedArray(4 * 4);
+        lit[0] = 7;
+        lit[10] = 8;
+        expect(frameHasLight(lit)).toBe(true);
+    });
+
     it('has no light without pixels', () => {
-        expect(brightestChannel(new Uint8ClampedArray(0))).toBe(0);
+        expect(frameHasLight(new Uint8ClampedArray(0))).toBe(false);
     });
 });
 
