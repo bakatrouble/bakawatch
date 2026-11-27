@@ -94,26 +94,6 @@ pub fn parse_import_payload(
     Some((preview_id.to_owned(), entry_ids))
 }
 
-/// `Value` entry point for the import payload: decodes `{previewId,
-/// entryIds}` (plus an ignored `type` envelope key when present) so unknown
-/// shapes nack `invalid_payload` exactly as before.
-#[must_use]
-pub fn parse_import_payload_value(payload: &Value) -> Option<(String, Vec<String>)> {
-    #[derive(serde::Deserialize)]
-    #[serde(rename_all = "camelCase")]
-    struct ImportPayload {
-        #[serde(default)]
-        preview_id: Option<String>,
-        #[serde(default)]
-        entry_ids: Option<Vec<String>>,
-    }
-    let message: ImportPayload = serde_json::from_value(payload.clone()).ok()?;
-    parse_import_payload(
-        message.preview_id.as_deref().unwrap_or_default(),
-        message.entry_ids?,
-    )
-}
-
 /// Room/caller binding check: the record must belong to this room and this
 /// caller. `Err` is the `unauthorized` event, which reveals nothing about
 /// the record itself.

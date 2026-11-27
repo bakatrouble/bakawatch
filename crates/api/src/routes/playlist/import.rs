@@ -49,15 +49,10 @@ pub async fn import_handler(
         Ok(req) => req,
         Err(error) => return error_response(error),
     };
-    // Validate through the same parser the socket used (preview id
-    // non-empty, entry ids an array of strings): the envelope `type` is
-    // filled in here because REST has no wire type.
+    // Range check on the decoded body: the preview id is non-empty and no
+    // entry id is empty. Shape violations already failed in `decode_body`.
     let Some((preview_id, entry_ids)) =
-        bakawatch_realtime::playlist::import::parse_import_payload_value(&serde_json::json!({
-            "type": "playlist:import",
-            "previewId": req.preview_id,
-            "entryIds": req.entry_ids,
-        }))
+        bakawatch_realtime::playlist::import::parse_import_payload(&req.preview_id, req.entry_ids)
     else {
         return error_response(PlaylistRestError::InvalidPayload);
     };

@@ -104,6 +104,11 @@ pub fn error_response(error: PlaylistRestError) -> Response {
 
 /// Decode a JSON body through a DTO: shape violations are `invalid_payload`,
 /// exactly like the WS struct decode was.
+///
+/// The body is taken as `Option<Json<Value>>` on purpose. A typed
+/// `Option<Json<T>>` would hand a shape error to axum's `JsonRejection`,
+/// which the problem normalizer answers with a status-derived code, not
+/// `invalid_payload`. Decoding the value here keeps that code.
 pub fn decode_body<T>(body: Option<Json<Value>>) -> Result<T, PlaylistRestError>
 where
     T: serde::de::DeserializeOwned,

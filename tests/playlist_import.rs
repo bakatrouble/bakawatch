@@ -24,8 +24,8 @@ use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::playlist::import::{
     AddedItem, DUPLICATE_REASON, EntryIssue, PREVIEW_NOT_FOUND_CODE, UNKNOWN_ENTRY_REASON,
-    authorize_import, import_entries, invalid_payload_event, outcome_view,
-    parse_import_payload_value, preview_not_found_event,
+    authorize_import, import_entries, invalid_payload_event, outcome_view, parse_import_payload,
+    preview_not_found_event,
 };
 use bakawatch_realtime::playlist::preview::save_preview;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
@@ -345,29 +345,46 @@ async fn saved_preview_loads_for_import() {
 
 #[tokio::test]
 async fn import_payload_parsing_rejects_bad_shapes() {
-    let (preview_id, entry_ids) = parse_import_payload_value(
-        &serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": ["entry-0", "entry-1"]}),
-    )
-    .expect("valid payload parses");
+    use bakawatch_schema::http::ImportRequest;
+
+    // Shape: the REST body decodes into the typed request (serde rejects
+    // missing or mistyped fields before the range check runs).
+    let req: ImportRequest = serde_json::from_value(serde_json::json!({
+        "previewId": "p1",
+        "entryIds": ["entry-0", "entry-1"],
+    }))
+    .expect("valid body decodes");
+    let (preview_id, entry_ids) =
+        parse_import_payload(&req.preview_id, req.entry_ids).expect("valid payload parses");
     assert_eq!(preview_id, "p1");
     assert_eq!(entry_ids, vec!["entry-0", "entry-1"]);
     // Empty entry list is a valid no-op import.
-    let (_, entry_ids) = parse_import_payload_value(
-        &serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": []}),
-    )
-    .expect("empty list parses");
+    let req: ImportRequest = serde_json::from_value(serde_json::json!({
+        "previewId": "p1",
+        "entryIds": [],
+    }))
+    .expect("empty list decodes");
+    let (_, entry_ids) =
+        parse_import_payload(&req.preview_id, req.entry_ids).expect("empty list parses");
     assert_eq!(entry_ids, [] as [String; 0]);
     for bad in [
-        serde_json::json!({"type": "playlist:import"}),
-        serde_json::json!({"type": "playlist:import", "previewId": "", "entryIds": []}),
-        serde_json::json!({"type": "playlist:import", "previewId": "p1"}),
-        serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": "entry-0"}),
-        serde_json::json!({"type": "playlist:import", "previewId": "p1", "entryIds": ["entry-0", 7]}),
+        serde_json::json!({}),
+        serde_json::json!({"previewId": "p1"}),
+        serde_json::json!({"previewId": "p1", "entryIds": "entry-0"}),
+        serde_json::json!({"previewId": "p1", "entryIds": ["entry-0", 7]}),
     ] {
-        assert!(parse_import_payload_value(&bad).is_none(), "reject {bad}");
-        assert_eq!(
-            invalid_payload_event()["payload"]["code"],
-            "invalid_payload"
+        assert!(
+            serde_json::from_value::<ImportRequest>(bad.clone()).is_err(),
+            "reject {bad}"
         );
     }
+    // Range: an empty (or blank) preview id and an empty entry id are
+    // refused by the parser, which the REST handler maps to invalid_payload.
+    assert!(parse_import_payload("", Vec::new()).is_none());
+    assert!(parse_import_payload("  ", Vec::new()).is_none());
+    assert!(parse_import_payload("p1", vec![String::new()]).is_none());
+    assert_eq!(
+        invalid_payload_event()["payload"]["code"],
+        "invalid_payload"
+    );
 }

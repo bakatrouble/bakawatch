@@ -12,14 +12,13 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use serde_json::json;
 use tower_sessions::Session;
 
 use super::admin::{err, internal_error};
 use bakawatch_auth::caller;
 use bakawatch_realtime::listing::owned_rooms::{RoomCard, owned_room_cards};
 use bakawatch_schema::http::rooms::MY_ROOMS_MAX;
-use bakawatch_schema::http::{CurrentItem, MyRoomRow};
+use bakawatch_schema::http::{CurrentItem, MyRoomRow, MyRoomsResponse};
 use bakawatch_store::Store;
 
 /// Handler state: the connected store.
@@ -62,8 +61,8 @@ pub async fn list_my_rooms(State(state): State<MyRoomsState>, session: Session) 
     let Some(cards) = owned_room_cards(&state.store, &account.uid, MY_ROOMS_MAX).await else {
         return internal_error();
     };
-    let rows: Vec<MyRoomRow> = cards.into_iter().map(row_of).collect();
-    (StatusCode::OK, Json(json!({ "rooms": rows }))).into_response()
+    let rooms: Vec<MyRoomRow> = cards.into_iter().map(row_of).collect();
+    (StatusCode::OK, Json(MyRoomsResponse { rooms })).into_response()
 }
 
 /// The response row for one owned room card.

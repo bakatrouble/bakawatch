@@ -9,10 +9,10 @@ use axum::{
     response::{IntoResponse, Response},
     routing::get,
 };
-use serde_json::json;
 
 use super::admin::{AdminState, internal_error, require_admin};
 use bakawatch_schema::http::AdminRoomRow;
+use bakawatch_schema::http::AdminRoomsResponse;
 use bakawatch_schema::http::ListQuery;
 use bakawatch_schema::http::admin::ADMIN_LIST_MAX_LIMIT;
 
@@ -56,11 +56,11 @@ pub async fn list_rooms(
             updated_at: room.updated_at,
         })
         .collect();
-    (
-        StatusCode::OK,
-        Json(json!({ "rooms": rooms, "total": page.total })),
-    )
-        .into_response()
+    let body = AdminRoomsResponse {
+        rooms,
+        total: page.total,
+    };
+    (StatusCode::OK, Json(body)).into_response()
 }
 
 /// Route for `GET /api/admin/rooms`, mounted under the session layer.
