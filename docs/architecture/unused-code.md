@@ -10,10 +10,10 @@ Re-verified on `master b43a6079` after the typing refactor (typed REST bodies, t
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `with_extract_lock` | function | crates/media/src/ytdlp/lock.rs:119 | a | only a re-export at `ytdlp/mod.rs:46` and a doc reference at `lock.rs:72`; no call site in code | remove, or wire into the live extractor |
-| `PLAYLIST_MESSAGE_TYPES` | const | crates/realtime/src/playlist/cmd.rs:76 | a | only its definition; the router registers message types separately | wire it into router registration, or remove |
+| `with_extract_lock` | function | crates/media/src/ytdlp/lock.rs:119 | a | only a re-export at `ytdlp/mod.rs:46` and a doc reference at `lock.rs:72`; live resolves take the per-item lease `media:ytdlp:resolve-lease:{room}:{item}` in `resolve/first_play.rs:108` instead | remove, or wire into the extractor |
+| `PLAYLIST_MESSAGE_TYPES` | const | crates/realtime/src/playlist/cmd.rs:76 | a | only its definition; the five types are registered by literal in the router's `HandlerId::for_message_type` (`dispatch/router/mod.rs:75`) and parsed through `schema::ws::ClientMessage` | wire it into the router, or remove |
 | `ResolveLease::begin` | method | crates/media/src/ytdlp/lease.rs:69 | a | no caller anywhere; only a doc link at `lease.rs:32`, and tests call `begin_with` | remove |
-| `DURATION_SECONDS_EXTRA` | const | crates/realtime/src/resolve/duration.rs:36 | a | only its definition; the write-back and resolver use the `durationSeconds` literal directly | wire the constant into the write-back, or remove |
+| `DURATION_SECONDS_EXTRA` | const | crates/realtime/src/resolve/duration.rs:36 | a | only its definition; the record carries the typed `PlaylistItem::duration_seconds` (serde key `durationSeconds`) read by `known_duration_ms`, and the literal appears only in `m20261126_000001_room_columns.rs:719` and tests | remove, or use it where the literal survives |
 
 ## Rust — class (b): referenced only by tests, benches or test helpers
 
@@ -432,7 +432,6 @@ Separate from the class counts: 8 Valkey key rows (9 key patterns) have no produ
 - `THUMBNAIL_WIDTH`: ripgrep of stripped code shows no reference, but `format!("scale={THUMBNAIL_WIDTH}:-1")` uses inline capture at `crates/media/src/thumbnail/mod.rs:215`; it is live.
 - `opt_string_lenient`, `opt_finite_lenient`, `opt_opt_string`, `opt_bool_lenient`: appear unused to identifier analysis but are named by `#[serde(deserialize_with = "...")]`; live.
 - `PLAYLIST_MESSAGE_TYPES`: dead today, but it looks intended as the single list for router registration; a reviewer may prefer wiring it up over deleting it.
-- `DURATION_SECONDS_EXTRA`: dead as an identifier, but its string value `durationSeconds` is written and read directly in the resolver, write-back and tests; wiring the constant in would make the decoupling disappear, so it may be deliberate.
 - Web class (c) export rows are mostly type aliases, option interfaces and helpers used inside their module. Removing the `export` keyword is safe, but some may be intentional API documentation; they are not dead code.
 - 1 barrel-only API type (`MediaCheckApiResponse`) is exported from `web/src/api/index.ts` (and `web/src/api/http/index.ts`) but never imported. It may be kept for external consumers of the web package; the package is private, so the inventory treats it as dead.
 - `presenceCount` / `presenceLines` are returned by `useRoomFeed` but unused; they may be intended for a future presence badge.
