@@ -4,7 +4,7 @@ Verified inventory of code with no production consumer, grouped by crate and web
 
 Method: every `pub`/`pub(crate)` item in `crates/*/src`, `src/`, `tests/` and `benches/` was extracted and each name was searched with ripgrep over the workspace (excluding `target/`, `.git/`, `web/node_modules/`, generated web code). References were classified as production code, test/bench code, import/re-export, comment, or string. Class (a) means no reference anywhere; (b) means referenced only by tests, benches or test helpers; (c) means referenced only from other unused code (web: the export is used only inside its defining module). Items that oas-forge consumes from doc comments, serde consumes from string attributes, or `format!` captures were treated as live and are listed under Uncertain.
 
-Re-verified on `master b43a6079` after the typing refactor (typed REST bodies, typed action-log details, typed WS outbound fan-out, SeaORM entity conversions, generated web types): every remaining row was checked again with ripgrep. File:line values are current. Rows whose item was removed, or now has a production caller, were dropped. Classes were recomputed from the current reference counts. Web rows were checked against `web/src` and `web/e2e` (generated code excluded; barrel re-exports count as no use).
+Re-verified on `master 387b37be` after the typing refactor, the unused-key cleanup and the web outer-behaviour test pass: every remaining row was checked again with ripgrep. File:line values are current. Rows whose item was removed, or now has a production caller, were dropped. Classes were recomputed from the current reference counts. Web rows were checked against `web/src` and `web/e2e` (generated code excluded; barrel re-exports count as no use).
 
 ## Rust — class (a): no reference anywhere
 
@@ -79,100 +79,9 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `formatPosition` | function | web/src/composables/actionLogLabel.ts:8 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `humanizeCode` | function | web/src/composables/actionLogLabel.ts:24 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `ActionPayloadMap` | interface | web/src/composables/actionLogParse.ts:28 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the typed action map is deliberately tested; otherwise stop exporting |
 | `KnownAction` | type | web/src/composables/actionLogParse.ts:53 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the typed action map is deliberately tested; otherwise stop exporting |
 | `UnknownActionLogEntry` | interface | web/src/composables/actionLogParse.ts:101 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the typed action map is deliberately tested; otherwise stop exporting |
-| `SHEET_CLOSE_FRACTION` | const | web/src/composables/useBottomSheet.ts:17 | b | exported and used inside the module; only `useBottomSheet.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SHEET_FLICK_PX_PER_MS` | const | web/src/composables/useBottomSheet.ts:19 | b | exported and used inside the module; only `useBottomSheet.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `shouldCloseSheet` | function | web/src/composables/useBottomSheet.ts:33 | b | exported and used inside the module; only `useBottomSheet.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `shouldOpenSheet` | function | web/src/composables/useBottomSheet.ts:42 | b | exported and used inside the module; only `useBottomSheet.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `WAIT_TOAST_ID` | const | web/src/composables/useBufferingWaitToast.ts:11 | b | exported and used inside the module; only `useBufferingWaitToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `CONNECTION_TOAST_ID` | const | web/src/composables/useConnectionToast.ts:8 | b | exported and used inside the module; only `useConnectionToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `FIRST_CONNECT_NOTICE_MS` | const | web/src/composables/useConnectionToast.ts:10 | b | exported and used inside the module; only `useConnectionToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `decideSourceRetry` | function | web/src/composables/useLocalSourceRetry.ts:12 | b | exported and used inside the module; only `useLocalSourceRetry.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `PRESENCE_HEARTBEAT_MS` | const | web/src/composables/usePresenceReporter.ts:15 | b | exported and used inside the module; only `usePresenceReporter.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `IDLE_PRESENCE` | const | web/src/composables/usePresenceReporter.ts:21 | b | exported and used inside the module; only `usePresenceReporter.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `describeRoomErrorToast` | function | web/src/composables/useRoomErrorToast.ts:21 | b | exported and used inside the module; only `useRoomErrorToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `PROGRESS_TOAST_ICON` | const | web/src/composables/useRoomToast.ts:11 | b | exported and used inside the module; only `useRoomToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SIDEBAR_STORAGE_KEY` | const | web/src/composables/useSidebarCollapsed.ts:6 | b | exported and used inside the module; only `useSidebarCollapsed.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `serializeSidebarState` | function | web/src/composables/useSidebarCollapsed.ts:10 | b | exported and used inside the module; only `useSidebarCollapsed.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `resolveSidebarCollapsed` | function | web/src/composables/useSidebarCollapsed.ts:19 | b | exported and used inside the module; only `useSidebarCollapsed.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SPONSOR_SKIPPING_TOAST_ID` | const | web/src/composables/useSponsorBlockToasts.ts:11 | b | exported and used inside the module; only `useSponsorBlockToasts.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SPONSOR_SKIPPED_TOAST_ID` | const | web/src/composables/useSponsorBlockToasts.ts:12 | b | exported and used inside the module; only `useSponsorBlockToasts.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SPONSOR_SKIPPED_TOAST_MS` | const | web/src/composables/useSponsorBlockToasts.ts:14 | b | exported and used inside the module; only `useSponsorBlockToasts.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-
-### Components and component helpers (`web/src/components`)
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `SETTINGS_MENU_COMPACT_CLASS` | const | web/src/components/player/skin/settingsMenuLayout.ts:4 | b | exported and used inside the module; only `settingsMenuLayout.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `availableRateOptions` | function | web/src/components/player/youtube/youtube-media-state.ts:272 | b | exported and used inside the module; only `youtube-media-state.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `AMBIENT_SAMPLE_INTERVAL_MS` | const | web/src/components/room/ambient-light.ts:11 | b | exported and used inside the module; only `ambient-light.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `brightestChannel` | function | web/src/components/room/ambient-light.ts:75 | b | exported and used inside the module; only `ambient-light.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-
-### Player modules (`web/src/player`)
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `isAutoEntry` | function | web/src/player/auto-tracks.ts:56 | b | exported and used inside the module; only `auto-tracks.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `STALL_NOTICE_MS` | const | web/src/player/buffering-wait.ts:9 | b | exported and used inside the module; only `buffering-wait.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `CURSOR_POINT_TTL_MS` | const | web/src/player/cursor-point.ts:8 | b | exported and used inside the module; only `cursor-point.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `DRIFT_THRESHOLD_SEC` | const | web/src/player/playback-sync.ts:11 | b | exported and used inside the module; only `playback-sync.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `CATCH_UP_MAX_SEC` | const | web/src/player/playback-sync.ts:14 | b | exported and used inside the module; only `playback-sync.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `formatClock` | function | web/src/player/sponsorblock.ts:197 | b | exported and used inside the module; only `sponsorblock.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SubtitleStyle` | interface | web/src/player/subtitle-style.ts:10 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SUBTITLE_STYLE_KEY` | const | web/src/player/subtitle-style.ts:23 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `DEFAULT_SUBTITLE_STYLE` | const | web/src/player/subtitle-style.ts:25 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parseSubtitleStyle` | function | web/src/player/subtitle-style.ts:49 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `serializeSubtitleStyle` | function | web/src/player/subtitle-style.ts:76 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `loadSubtitleStyle` | function | web/src/player/subtitle-style.ts:100 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `saveSubtitleStyle` | function | web/src/player/subtitle-style.ts:112 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `toRoomWait` | function | web/src/player/sync.ts:119 | b | exported and used inside the module; only `sync.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `toStallNotice` | function | web/src/player/sync.ts:128 | b | exported and used inside the module; only `sync.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parseTime` | function | web/src/player/vtt-words.ts:30 | b | exported and used inside the module; only `vtt-words.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `decodeEntities` | function | web/src/player/vtt-words.ts:39 | b | exported and used inside the module; only `vtt-words.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `qualityLabelFor` | function | web/src/player/youtube-api.ts:261 | b | exported and used inside the module; only `youtube-quality.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `sortQualityIds` | function | web/src/player/youtube-api.ts:283 | b | exported and used inside the module; only `youtube-quality.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `isYouTubeUrl` | function | web/src/player/youtube.ts:33 | b | exported and used inside the module; only `youtube.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `isYouTubeBuffering` | function | web/src/player/youtube.ts:86 | b | exported and used inside the module; only `youtube.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `hasKnownDuration` | function | web/src/player/item-reports.ts:21 | b | exported and used inside the module; only `item-reports.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `clampRoomRate` | function | web/src/player/room-speed.ts:7 | b | exported and used inside the module; only `room-speed.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-
-### Realtime (`web/src/realtime`)
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `RoomJoinInput` | interface | web/src/realtime/ws.ts:25 | b | exported and used inside the module; only `roomJoinInput.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-
-### Stores and device preferences (`web/src/stores`)
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `PLAYER_VOLUME_KEY` | const | web/src/stores/device-prefs.ts:10 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `PLAYER_MUTED_KEY` | const | web/src/stores/device-prefs.ts:11 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `AMBIENT_LIGHT_KEY` | const | web/src/stores/device-prefs.ts:12 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `DEFAULT_MOBILE_ROOM_LAYOUT` | const | web/src/stores/device-prefs.ts:23 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parseMobileRoomLayout` | function | web/src/stores/device-prefs.ts:26 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parsePlayerVolume` | function | web/src/stores/device-prefs.ts:33 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parsePlayerMuted` | function | web/src/stores/device-prefs.ts:42 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `DEFAULT_AMBIENT_LIGHT` | const | web/src/stores/device-prefs.ts:46 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parseAmbientLight` | function | web/src/stores/device-prefs.ts:49 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parseSubtitleEnabled` | function | web/src/stores/device-prefs.ts:60 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parseSubtitleLanguage` | function | web/src/stores/device-prefs.ts:65 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parsePointerActivation` | function | web/src/stores/device-prefs.ts:86 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parsePointerKey` | function | web/src/stores/device-prefs.ts:91 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `parsePointerSharing` | function | web/src/stores/device-prefs.ts:97 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-
-### Telemetry (`web/src/telemetry`)
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `hashId` | function | web/src/telemetry/events.ts:13 | b | exported and used inside the module; only `events.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `REDACTED` | const | web/src/telemetry/redact.ts:15 | b | exported and used inside the module; only `redact.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `isSensitiveKey` | function | web/src/telemetry/redact.ts:26 | b | exported and used inside the module; only `redact.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `redactAttributeValue` | function | web/src/telemetry/redact.ts:54 | b | exported and used inside the module; only `redact.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 
 ## Web — components, store state and actions
 
@@ -217,11 +126,11 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 
 | Area | Class a (unused anywhere) | Class b (tests only) | Class c (unused-code-only / internal-only) |
 | --- | --- | --- | --- |
-| Rust | 1 | 48 | 5 |
-| Web exported symbols | 0 | 69 | 0 |
-| **Total** | **1** | **117** | **5** |
+| Rust | 1 | 47 | 2 |
+| Web exported symbols | 0 | 3 | 0 |
+| **Total** | **1** | **50** | **2** |
 
-Separate from the class counts: 8 Valkey key rows (9 key patterns) have no production writer/reader, and 4 WebSocket rows are missing on one side.
+Separate from the class counts: 4 WebSocket rows are missing on one side.
 
 ## Uncertain items
 
