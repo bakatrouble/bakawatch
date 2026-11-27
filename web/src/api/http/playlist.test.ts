@@ -64,6 +64,37 @@ describe('addPlaylistUrl failures', () => {
         expect(error.message).toBe('only http and https URLs are allowed');
     });
 
+    it.each([
+        ['422 unprocessable_entity', 422, 'unprocessable_entity', 'Unprocessable Entity'],
+        ['415 unsupported_media_type', 415, 'unsupported_media_type', 'Unsupported Media Type'],
+        ['400 bad_request', 400, 'bad_request', 'Bad Request'],
+        ['400 invalid_payload', 400, 'invalid_payload', 'Bad Request'],
+    ])(
+        'answers a malformed body (%s) with the refused-request sentence',
+        async (_, status, code, title) => {
+            const type = `bakawatch:problem:${code}`;
+            addUrlMock.mockResolvedValueOnce({
+                data: undefined,
+                error: { type, title, status },
+                response: new Response(JSON.stringify({ type, title, status }), { status }),
+            });
+            const error = await rejectionOf(addPlaylistUrl('room-1', 'https://example.com/a.mp4'));
+            expect(error.code).toBe('playlist-malformed');
+            expect(error.message).toBe('Queue failed: the server did not accept the request.');
+        },
+    );
+
+    it('keeps the title and status for a problem with no malformed body', async () => {
+        const type = 'bakawatch:problem:room_not_found';
+        addUrlMock.mockResolvedValueOnce({
+            data: undefined,
+            error: { type, title: 'Not Found', status: 404 },
+            response: new Response('{}', { status: 404 }),
+        });
+        const error = await rejectionOf(addPlaylistUrl('room-1', 'https://example.com/a.mp4'));
+        expect(error.code).toBe('not-found');
+    });
+
     it('reports an unreachable server as a network error', async () => {
         addUrlMock.mockResolvedValueOnce({
             data: undefined,

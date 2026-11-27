@@ -46,10 +46,9 @@
         { label: 'admin', value: 'admin' },
     ];
 
-    // `linkedAt` is unix seconds as stored; show the local date.
-    function linkedAtLabel(linkedAt: string): string {
-        const seconds = Number(linkedAt);
-        return Number.isFinite(seconds) ? new Date(seconds * 1000).toLocaleDateString() : linkedAt;
+    // `linkedAt` is unix seconds; show the local date.
+    function linkedAtLabel(linkedAt: number): string {
+        return new Date(linkedAt * 1000).toLocaleDateString();
     }
 
     function onRoleSelect(user: AdminUser, value: unknown): void {

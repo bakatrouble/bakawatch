@@ -7,20 +7,10 @@ import {
     listUsers as listUsersSdk,
     patchUser as patchUserSdk,
 } from '../generated';
+import type { AdminUserRow } from '../generated/types.gen';
 import { type AdminUser, ApiError } from '../types';
 import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 import { networkError } from './shared';
-
-// GET /api/admin/users row (AdminUserRow in src/routes/admin.rs).
-export interface AdminApiUser {
-    id: string;
-    username: string;
-    siteRole: string;
-    disabled: boolean;
-    loginMethods: string[];
-    identities: { provider: string; linkedAt: string }[];
-    createdAt: string;
-}
 
 // PATCH /api/admin/users/{uid} body (PatchUser in src/routes/admin.rs).
 export interface UpdateUserPatch {
@@ -44,8 +34,8 @@ export async function listUsers(limit = 50, offset = 0): Promise<AdminUser[]> {
 }
 
 // PATCH /api/admin/users/{uid}: an admin cannot disable or demote
-// themselves (400 self_action_forbidden); other bad roles are
-// 400 invalid_site_role.
+// themselves (400 self_action_forbidden). A site role other than user or
+// admin is refused by the body decoder (422); the role picker never sends one.
 export async function updateUser(uid: string, patch: UpdateUserPatch): Promise<AdminUser> {
     const startedAt = Date.now();
     const result = await patchUserSdk({ path: { uid }, body: patch });
@@ -65,9 +55,6 @@ export async function updateUser(uid: string, patch: UpdateUserPatch): Promise<A
             'self-action-forbidden',
             'An admin cannot disable or demote themselves.',
         );
-    }
-    if (status === 400 && problem.type === PROBLEM_TYPE.invalidSiteRole) {
-        throw new ApiError('invalid-role', 'Site role must be "user" or "admin".');
     }
     throw adminError(status, body, 'Update failed.');
 }
@@ -121,11 +108,11 @@ export async function listAllRooms(): Promise<AdminRoomRow[]> {
     return all;
 }
 
-function toAdminUser(data: AdminApiUser): AdminUser {
+function toAdminUser(data: AdminUserRow): AdminUser {
     return {
         uid: data.id,
         username: data.username,
-        role: data.siteRole === 'admin' ? 'admin' : 'user',
+        role: data.siteRole,
         disabled: data.disabled,
         loginMethods: [...data.loginMethods],
         identities: data.identities.map((link) => ({ ...link })),

@@ -71,6 +71,10 @@ describe('updateParticipantRole', () => {
         await expect(codeOf(updateParticipantRole('room-1', 'guest-1', 'guest'))).resolves.toBe(
             'invalid-payload',
         );
+        fail(422, 'bakawatch:problem:unprocessable_entity');
+        await expect(codeOf(updateParticipantRole('room-1', 'guest-1', 'guest'))).resolves.toBe(
+            'invalid-payload',
+        );
         fail(403, 'bakawatch:problem:unauthorized');
         await expect(codeOf(updateParticipantRole('room-1', 'guest-1', 'guest'))).resolves.toBe(
             'not-allowed',

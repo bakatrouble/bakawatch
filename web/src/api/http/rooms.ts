@@ -20,7 +20,7 @@ import {
     updateParticipantRole as updateParticipantRoleSdk,
 } from '../generated';
 import { ApiError } from '../types';
-import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
+import { isMalformedBody, PROBLEM_TYPE, problemFrom, problemText } from './problem';
 import { API_BASE, networkError } from './shared';
 
 export type {
@@ -278,7 +278,7 @@ export async function updateParticipantRole(
     if (status === 403) {
         throw new ApiError('not-allowed', 'You are not allowed to change this role.');
     }
-    if (status === 400) {
+    if (status === 400 || isMalformedBody(status, problem)) {
         throw new ApiError('invalid-payload', problemText(problem, 'Invalid role value.'));
     }
     throw new ApiError('role-failed', problemText(problem, `Role change failed (HTTP ${status}).`));
@@ -331,7 +331,7 @@ export async function patchRoomSettings(
     if (status === 403) {
         throw new ApiError('not-allowed', 'You are not allowed to change these settings.');
     }
-    if (status === 400) {
+    if (status === 400 || isMalformedBody(status, problem)) {
         throw new ApiError('invalid-payload', problemText(problem, 'Invalid settings value.'));
     }
     throw new ApiError(
@@ -374,7 +374,7 @@ export async function kickParticipant(
     if (status === 403) {
         throw new ApiError('not-allowed', 'You are not allowed to remove this participant.');
     }
-    if (status === 400) {
+    if (status === 400 || isMalformedBody(status, problem)) {
         throw new ApiError(
             'invalid-payload',
             problemText(problem, 'Could not remove this participant.'),

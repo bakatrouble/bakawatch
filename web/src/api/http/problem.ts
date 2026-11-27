@@ -17,7 +17,6 @@ export const PROBLEM_TYPE = {
     invalidCurrentPassword: 'bakawatch:problem:invalid_current_password',
     invalidDisplayName: 'bakawatch:problem:invalid_display_name',
     invalidPayload: 'bakawatch:problem:invalid_payload',
-    invalidSiteRole: 'bakawatch:problem:invalid_site_role',
     invalidUsername: 'bakawatch:problem:invalid_username',
     lastLoginMethod: 'bakawatch:problem:last_login_method',
     ownedRooms: 'bakawatch:problem:owned_rooms',
@@ -96,6 +95,20 @@ export function problemText(problem: ProblemError, fallback: string): string {
         return problem.detail;
     }
     return `${problem.title || 'Request failed'} (${problem.status})`;
+}
+
+// The server refused the request body itself, before the handler ran: a body
+// that is not JSON (400 bad_request), a body that does not fit the request
+// (422 unprocessable_entity), a body without a JSON content type (415), or
+// a handler's invalid_payload. Sending the same body again gives the same
+// answer, so this is not something the user fixes by retrying.
+export function isMalformedBody(status: number, problem: ProblemError): boolean {
+    return (
+        problem.type === PROBLEM_TYPE.invalidPayload ||
+        status === 415 ||
+        status === 422 ||
+        (status === 400 && problem.code === 'bad_request')
+    );
 }
 
 function decodeCode(encoded: string): string {

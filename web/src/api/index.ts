@@ -40,7 +40,6 @@ export const api = {
 };
 
 export type {
-    AdminApiUser,
     AdminRoomRow,
     AuthApiUser,
     AuthCredentials,

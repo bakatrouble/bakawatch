@@ -229,8 +229,9 @@ export const me = <ThrowOnError extends boolean = false>(options?: Options<MeDat
 /**
  * Probe a media URL for playability.
  *
- * `{url}` in, verdict shape out. Malformed bodies are 400 with
- * `invalid_url`/`invalid_json` problems; resolver failures are 200 with
+ * `{url}` in, verdict shape out. A body that is not the `{url}` JSON
+ * object is refused by the `Json` extractor (axum's 400, 415 or 422
+ * problem); a missing or unusable URL is 400 `invalid_url`. Resolver failures are 200 with
  * `playable: false` (SSRF denials included: a failure, not a 500).
  * The route is mounted only when yt-dlp was available at startup; without
  * it the path is not mounted and the `/api` fallback answers 404.

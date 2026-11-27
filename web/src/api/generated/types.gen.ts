@@ -90,9 +90,9 @@ export type AdminIdentityLink = {
      */
     provider: string;
     /**
-     * Unix seconds when the identity was linked, as stored.
+     * Unix seconds when the identity was linked.
      */
-    linkedAt: string;
+    linkedAt: number;
 };
 
 /**
@@ -143,7 +143,7 @@ export type AdminUserRow = {
     /**
      * Site role (`user` or `admin`).
      */
-    siteRole: string;
+    siteRole: 'user' | 'admin';
     /**
      * Disabled accounts cannot log in.
      */
@@ -151,15 +151,15 @@ export type AdminUserRow = {
     /**
      * Login methods (`local`, `oidc`).
      */
-    loginMethods: Array<string>;
+    loginMethods: Array<LoginMethod>;
     /**
      * Linked OIDC identities, one per link, with the time each was linked.
      */
     identities: Array<AdminIdentityLink>;
     /**
-     * Unix seconds at creation, as stored.
+     * Unix seconds at creation.
      */
-    createdAt: string;
+    createdAt: number;
 };
 
 /**
@@ -231,7 +231,7 @@ export type AuthUser = {
     /**
      * Site role (`user` here; `admin` is set elsewhere).
      */
-    siteRole: string;
+    siteRole: 'user' | 'admin';
 };
 
 /**
@@ -392,9 +392,9 @@ export type HealthResponse = {
      */
     ok: boolean;
     /**
-     * `"up"` or `"down"`.
+     * Valkey reachability.
      */
-    valkey: string;
+    valkey: ValkeyStatus;
     /**
      * Whether the server is draining.
      */
@@ -485,6 +485,11 @@ export type LimitRejections = {
 };
 
 /**
+ * Whether a local password or a linked OIDC identity can log the account in.
+ */
+export type LoginMethod = 'local' | 'oidc';
+
+/**
  * Success body for `POST /api/auth/logout`.
  */
 export type LogoutResponse = {
@@ -505,7 +510,7 @@ export type MeResponse = {
     /**
      * Login methods on the account (`["local"]`, `["oidc"]`, both, or `[]` for an OIDC-only user whose link predates the identities SET).
      */
-    loginMethods: Array<string>;
+    loginMethods: Array<LoginMethod>;
     /**
      * `ALLOW_ANONYMOUS` for anonymous callers, `true` when logged in.
      */
@@ -535,7 +540,7 @@ export type MeUser = {
     /**
      * Site role (`user` or `admin`).
      */
-    siteRole: string;
+    siteRole: 'user' | 'admin';
 };
 
 /**
@@ -609,7 +614,7 @@ export type MyRoomRow = {
     /**
      * Role newcomers join with (`guest` or `moderator`).
      */
-    defaultJoinRole: string;
+    defaultJoinRole: Role;
     /**
      * Current playlist item; null when nothing is queued.
      */
@@ -685,9 +690,9 @@ export type PasswordRequest = {
  */
 export type PatchUser = {
     /**
-     * `user` or `admin`; anything else is `400 invalid_site_role`.
+     * `user` or `admin`; any other value is refused as an unprocessable body.
      */
-    siteRole?: string | null;
+    siteRole?: 'user' | 'admin' | null;
     /**
      * `true` disables (revoking every session), `false` re-enables.
      */
@@ -1027,9 +1032,9 @@ export type ReadyResponse = {
      */
     draining: boolean;
     /**
-     * `"up"` or `"down"`.
+     * Valkey reachability.
      */
-    valkey: string;
+    valkey: ValkeyStatus;
 };
 
 /**
@@ -1354,6 +1359,11 @@ export type UnlinkResponse = {
      */
     ok: boolean;
 };
+
+/**
+ * Valkey reachability as the health and readiness answers report it.
+ */
+export type ValkeyStatus = 'up' | 'down';
 
 /**
  * One viewer's choice for one playlist item: rendition (`streamId`), caption track (`textTrackId`, `null` disables captions explicitly) and audio track (`audioTrackId`).
@@ -1800,7 +1810,7 @@ export type PatchUserData = {
 
 export type PatchUserErrors = {
     /**
-     * Bad site role or self demote/disable
+     * self_action_forbidden: an admin cannot disable or demote themselves
      */
     400: ProblemBody;
     /**
@@ -1815,6 +1825,10 @@ export type PatchUserErrors = {
      * Unknown account
      */
     404: ProblemBody;
+    /**
+     * Body is not a valid PatchUser (siteRole other than user or admin, or a wrong type)
+     */
+    422: ProblemBody;
     /**
      * Authentication backend unavailable
      */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
+import { isMalformedBody, PROBLEM_TYPE, problemFrom, problemText } from './problem';
 
 function response(status: number): Response {
     return new Response(null, { status });
@@ -89,5 +89,28 @@ describe('problemText', () => {
     it('uses the fallback only when the body is not a problem', () => {
         const problem = problemFrom(response(500), { error: 'internal_error' });
         expect(problemText(problem, 'Delete failed (HTTP 500).')).toBe('Delete failed (HTTP 500).');
+    });
+});
+
+describe('isMalformedBody', () => {
+    const problemOf = (status: number, code: string): ReturnType<typeof problemFrom> =>
+        problemFrom(response(status), {
+            type: `bakawatch:problem:${code}`,
+            title: 'x',
+            status,
+        });
+
+    it.each([
+        [400, 'bad_request'],
+        [415, 'unsupported_media_type'],
+        [422, 'unprocessable_entity'],
+        [400, 'invalid_payload'],
+    ])('reads %i %s as a malformed body', (status, code) => {
+        expect(isMalformedBody(status, problemOf(status, code))).toBe(true);
+    });
+
+    it('leaves handler refusals with their own codes alone', () => {
+        expect(isMalformedBody(400, problemOf(400, 'ssrf_blocked'))).toBe(false);
+        expect(isMalformedBody(404, problemOf(404, 'room_not_found'))).toBe(false);
     });
 });

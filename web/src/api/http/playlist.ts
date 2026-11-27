@@ -23,7 +23,7 @@ import type {
     PlaylistStateResponse,
 } from '../generated/types.gen';
 import { ApiError } from '../types';
-import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
+import { isMalformedBody, PROBLEM_TYPE, problemFrom, problemText } from './problem';
 import { networkError } from './shared';
 
 type SdkResult<T> = {
@@ -96,6 +96,12 @@ function throwPlaylistError(
         throw new ApiError(
             'playlist-preview-required',
             'This link names a series or season. Its episodes import as a playlist preview.',
+        );
+    }
+    if (isMalformedBody(status, problem)) {
+        throw new ApiError(
+            'playlist-malformed',
+            `${action}: the server did not accept the request.`,
         );
     }
     throw new ApiError('playlist-failed', problemText(problem, `${action} (HTTP ${status}).`));
