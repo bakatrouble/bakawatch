@@ -14,9 +14,7 @@ pub mod split;
 pub mod sponsor;
 pub mod state;
 
-pub use actionlog::{
-    ActionLogSnapshotEntry, action_log_newest_first, persisted_newest_first, snapshot_entry,
-};
+pub use actionlog::ActionLogSnapshotEntry;
 pub use caller::{Caller, SiteRole};
 pub use items::{DurableItem, ResolvedItem};
 pub use media::{AudioTrack, MediaStream, TextTrack, TrackKind};

@@ -10,9 +10,9 @@ use std::collections::{BTreeMap, HashMap};
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
+use crate::room::ActionLogSnapshotEntry;
 use crate::room::PresenceFields;
 use crate::room::SponsorMode;
-use crate::room::{ActionLogSnapshotEntry, action_log_newest_first};
 use crate::room::{Participant, Playback, PlaylistItem, Role, RoomState, youtube_iframe_effective};
 use crate::shared::room::security::RoomSecurityPublic;
 
@@ -147,7 +147,7 @@ pub fn snapshot_payload(
         display_name: state.display_name.clone(),
         state: RoomStateView::of(state),
         participants: state.participants.clone(),
-        action_log: action_log_newest_first(state),
+        action_log: state.action_log_snapshot(),
         room_security: RoomSecurityPublic::from(state),
         youtube_iframe: youtube_iframe_effective(state, youtube_iframe_default),
         youtube_iframe_override: state.youtube_iframe,

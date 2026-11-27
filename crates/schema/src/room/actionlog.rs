@@ -65,37 +65,41 @@ impl<'de> Deserialize<'de> for ActionLogSnapshotEntry {
     }
 }
 
-/// Project one persisted entry into its snapshot view.
-///
-/// The payload is the entry's typed detail; `actor_username` resolves through
-/// the room's participants when the actor still has a username set.
-#[must_use]
-pub fn snapshot_entry(state: &RoomState, entry: &ActionLogEntry) -> ActionLogSnapshotEntry {
-    let actor_username = entry
-        .actor_id
-        .as_deref()
-        .and_then(|id| state.participants.get(id).and_then(|p| p.username.clone()));
-    ActionLogSnapshotEntry {
-        at: entry.at,
-        room_id: state.room_id.clone(),
-        actor_user_id: entry.actor_id.clone(),
-        actor_username,
-        action: entry.action.clone(),
-        payload: entry.detail.clone(),
+impl ActionLogSnapshotEntry {
+    /// Project one persisted entry into its snapshot view.
+    ///
+    /// The payload is the entry's typed detail; `actor_username` resolves
+    /// through the room's participants when the actor still has a username set.
+    #[must_use]
+    pub fn of(state: &RoomState, entry: &ActionLogEntry) -> Self {
+        let actor_username = entry
+            .actor_id
+            .as_deref()
+            .and_then(|id| state.participants.get(id).and_then(|p| p.username.clone()));
+        Self {
+            at: entry.at,
+            room_id: state.room_id.clone(),
+            actor_user_id: entry.actor_id.clone(),
+            actor_username,
+            action: entry.action.clone(),
+            payload: entry.detail.clone(),
+        }
     }
 }
 
-/// Persisted entries, newest first (reverse of append order).
-#[must_use]
-pub fn persisted_newest_first(state: &RoomState) -> Vec<&ActionLogEntry> {
-    state.action_log.iter().rev().collect()
-}
+impl RoomState {
+    /// Persisted entries, newest first (reverse of append order).
+    #[must_use]
+    pub fn persisted_action_log_newest_first(&self) -> Vec<&ActionLogEntry> {
+        self.action_log.iter().rev().collect()
+    }
 
-/// Snapshot `actionLog` for `room:snapshot`: newest entry first.
-#[must_use]
-pub fn action_log_newest_first(state: &RoomState) -> Vec<ActionLogSnapshotEntry> {
-    persisted_newest_first(state)
-        .into_iter()
-        .map(|entry| snapshot_entry(state, entry))
-        .collect()
+    /// Snapshot `actionLog` for `room:snapshot`: newest entry first.
+    #[must_use]
+    pub fn action_log_snapshot(&self) -> Vec<ActionLogSnapshotEntry> {
+        self.persisted_action_log_newest_first()
+            .into_iter()
+            .map(|entry| ActionLogSnapshotEntry::of(self, entry))
+            .collect()
+    }
 }

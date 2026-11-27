@@ -10,8 +10,7 @@ persistence lives in `bakawatch-store`.
 
 ## `room/mod.rs`
 
-Re-exports: `ActionLogSnapshotEntry`, `action_log_newest_first`,
-`persisted_newest_first`, `snapshot_entry`, `Caller`, `SiteRole`, `Playback`,
+Re-exports: `ActionLogSnapshotEntry`, `Caller`, `SiteRole`, `Playback`,
 `CursorPointer`, `PresenceFields`, `SeekPreview`, `ViewerMediaPreference`,
 `DurableRoom`, `EphemeralRoom`, `PendingSkip`, `SKIP_GRACE_MS`,
 `SPONSOR_CATEGORIES`, `SkipRecord`, `SponsorBlockPatch`,
@@ -376,7 +375,7 @@ the generated OpenAPI components, so the wire schema lists the known shapes.
 | `action` | `action` | |
 | `payload` | `payload` | optional; the entry's `StoredActionLogDetail` |
 
-`snapshot_entry(state, entry)` copies the entry's detail into `payload` and
+`ActionLogSnapshotEntry::of(state, entry)` copies the entry's detail into `payload` and
 resolves `actor_username` from the room's participants when the actor still
 has a username set. There is no projection of the payload: no
 `{"value": detail}` wrapper for non-objects and no `error` lift — the error
@@ -384,8 +383,9 @@ text, where an action has one, lives in the typed payload
 (`playlist.resolve.error`, `playlist.item_error.error`), and the web list reads
 it from there.
 
-`persisted_newest_first(state)` reverses append order;
-`action_log_newest_first(state)` maps it through `snapshot_entry`.
+`RoomState::persisted_action_log_newest_first()` reverses append order;
+`RoomState::action_log_snapshot()` maps it through `ActionLogSnapshotEntry::of`.
+Both methods sit in `room/actionlog.rs` beside the snapshot type.
 
 ## Caller (`room/caller.rs`)
 
