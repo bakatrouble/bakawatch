@@ -383,9 +383,9 @@ text, where an action has one, lives in the typed payload
 (`playlist.resolve.error`, `playlist.item_error.error`), and the web list reads
 it from there.
 
-`Vec<&ActionLogEntry>::from(&RoomState)` reverses append order;
+`RoomState::persisted_action_log()` reverses append order (`room/state.rs`);
 `Vec<ActionLogSnapshotEntry>::from(&RoomState)` maps it through
-`ActionLogSnapshotEntry::of`. Both `From` impls sit in `room/actionlog.rs` beside
+`ActionLogSnapshotEntry::of`. The `From` impl sits in `room/actionlog.rs` beside
 the snapshot type.
 
 ## Caller (`room/caller.rs`)

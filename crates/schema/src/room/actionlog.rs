@@ -87,17 +87,11 @@ impl ActionLogSnapshotEntry {
     }
 }
 
-impl<'a> From<&'a RoomState> for Vec<&'a ActionLogEntry> {
-    /// Persisted entries, newest first (reverse of append order).
-    fn from(state: &'a RoomState) -> Self {
-        state.action_log.iter().rev().collect()
-    }
-}
-
 impl From<&RoomState> for Vec<ActionLogSnapshotEntry> {
     /// Snapshot `actionLog` for `room:snapshot`: newest entry first.
     fn from(state: &RoomState) -> Self {
-        Vec::<&ActionLogEntry>::from(state)
+        state
+            .persisted_action_log()
             .into_iter()
             .map(|entry| ActionLogSnapshotEntry::of(state, entry))
             .collect()

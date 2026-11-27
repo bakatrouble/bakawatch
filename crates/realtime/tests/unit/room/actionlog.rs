@@ -68,7 +68,8 @@ fn newest_first_ordering() {
             500,
         );
     }
-    let newest: Vec<&str> = Vec::<&ActionLogEntry>::from(&s)
+    let newest: Vec<&str> = s
+        .persisted_action_log()
         .iter()
         .map(|e| e.action.as_str())
         .collect();

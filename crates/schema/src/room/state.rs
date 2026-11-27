@@ -301,6 +301,14 @@ pub struct RoomState {
     pub revision: u64,
 }
 
+impl RoomState {
+    /// Persisted action-log entries, newest first (reverse of append order).
+    #[must_use]
+    pub fn persisted_action_log(&self) -> Vec<&ActionLogEntry> {
+        self.action_log.iter().rev().collect()
+    }
+}
+
 /// Effective YouTube IFrame playback for a room: the per-room
 /// override wins when set, otherwise the `YOUTUBE_IFRAME_DEFAULT` server
 /// setting applies.
