@@ -143,26 +143,6 @@ fn is_success_status(status: u16) -> bool {
     matches!(status, 200 | 206 | 304)
 }
 
-/// Classify one probe response. `None` means "try the other verb".
-fn classify(response: Option<&ProbeResponse>) -> Option<Verdict> {
-    let response = response?;
-    if matches!(response.status, 405 | 501) {
-        return None;
-    }
-    if is_unreachable_status(response.status) {
-        return Some(Verdict::Unreachable);
-    }
-    if !is_success_status(response.status) {
-        return None;
-    }
-    if acao_allows_browser_playback(response.allow_origin.as_deref()) {
-        return Some(Verdict::Allowed);
-    }
-    // Success without ACAO: HEAD is inconclusive (many CDNs attach CORS on
-    // GET only); GET without ACAO is blocked.
-    None
-}
-
 /// CORS prober with a process-local verdict cache.
 pub struct CorsProbe<T: ProbeTransport> {
     transport: T,
@@ -219,7 +199,7 @@ impl<T: ProbeTransport> CorsProbe<T> {
 
     async fn probe_fresh(&self, url: &str) -> Verdict {
         let head = self.transport.fetch(ProbeMethod::Head, url).await;
-        if let Some(verdict) = classify(head.as_ref()) {
+        if let Some(verdict) = Verdict::classify(head.as_ref()) {
             return verdict;
         }
         let head_ok = head.as_ref().is_some_and(|r| is_success_status(r.status));
@@ -232,7 +212,7 @@ impl<T: ProbeTransport> CorsProbe<T> {
                 Verdict::Unreachable
             };
         };
-        if let Some(verdict) = classify(Some(&get)) {
+        if let Some(verdict) = Verdict::classify(Some(&get)) {
             return verdict;
         }
         if is_success_status(get.status) {
@@ -243,5 +223,27 @@ impl<T: ProbeTransport> CorsProbe<T> {
         } else {
             Verdict::Unreachable
         }
+    }
+}
+
+impl Verdict {
+    /// Classify one probe response. `None` means "try the other verb".
+    pub(super) fn classify(response: Option<&ProbeResponse>) -> Option<Self> {
+        let response = response?;
+        if matches!(response.status, 405 | 501) {
+            return None;
+        }
+        if is_unreachable_status(response.status) {
+            return Some(Verdict::Unreachable);
+        }
+        if !is_success_status(response.status) {
+            return None;
+        }
+        if acao_allows_browser_playback(response.allow_origin.as_deref()) {
+            return Some(Verdict::Allowed);
+        }
+        // Success without ACAO: HEAD is inconclusive (many CDNs attach CORS on
+        // GET only); GET without ACAO is blocked.
+        None
     }
 }

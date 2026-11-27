@@ -37,10 +37,6 @@ use rooms::RoomRegistry;
 /// Test default: [`WsConfig::test_config`] (anonymous creation allowed,
 /// Valkey URL present so validation would pass). Production always
 /// overrides this via [`RoomHub::with_serve_config`].
-fn default_serve_config() -> WsConfig {
-    WsConfig::test_config()
-}
-
 /// Start the process-wide resolve worker paced by the configured delay.
 fn spawn_resolve_queue(serve: &WsConfig) -> ResolveQueue<ResolveJob> {
     ResolveQueue::spawn(
@@ -72,7 +68,7 @@ impl RoomHub {
     #[must_use]
     pub fn new(store: Store) -> Self {
         let backend = RoomBackend::new(store);
-        let serve = default_serve_config();
+        let serve = WsConfig::test_config();
         Self {
             fanout: Fanout::new(FANOUT_CAPACITY),
             backend,
