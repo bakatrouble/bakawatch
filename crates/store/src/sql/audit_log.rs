@@ -9,17 +9,21 @@ use sea_orm::entity::prelude::*;
 use sea_orm::{DatabaseConnection, QueryOrder, QuerySelect, Set};
 
 use super::entities::audit;
-use super::{SqlStore, SqlStoreError};
+use super::{SqlStore, SqlStoreError, instants};
+use crate::repos::audit::AuditEntry;
 
-/// Insert one JSON entry and trim the table to the newest
+/// Insert one entry and trim the table to the newest
 /// [`AUDIT_ADMIN_MAX_ENTRIES`](crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES)
 /// rows. Shared by the audit log and the admin writers.
 pub(crate) async fn append_entry(
     db: &DatabaseConnection,
-    entry_json: &str,
+    entry: &AuditEntry,
 ) -> Result<(), SqlStoreError> {
     let row = audit::ActiveModel {
-        entry: Set(entry_json.to_owned()),
+        actor: Set(entry.actor.clone()),
+        action: Set(entry.action),
+        target: Set(entry.target.clone()),
+        occurred_at: Set(instants::from_secs(entry.time_secs)?),
         ..Default::default()
     };
     audit::Entity::insert(row).exec(db).await?;
@@ -32,15 +36,15 @@ pub(crate) async fn append_entry(
 }
 
 impl SqlStore {
-    pub(crate) async fn append_audit(&self, entry_json: &str) -> Result<(), SqlStoreError> {
-        append_entry(&self.db, entry_json).await
+    pub(crate) async fn append_audit(&self, entry: &AuditEntry) -> Result<(), SqlStoreError> {
+        append_entry(&self.db, entry).await
     }
 
     pub(crate) async fn list_audit(
         &self,
         offset: usize,
         limit: usize,
-    ) -> Result<Vec<String>, SqlStoreError> {
+    ) -> Result<Vec<AuditEntry>, SqlStoreError> {
         Ok(audit::Entity::find()
             .order_by_asc(audit::Column::Id)
             .offset(offset as u64)
@@ -48,7 +52,12 @@ impl SqlStore {
             .all(&self.db)
             .await?
             .into_iter()
-            .map(|row| row.entry)
+            .map(|row| AuditEntry {
+                actor: row.actor,
+                action: row.action,
+                target: row.target,
+                time_secs: instants::to_secs(row.occurred_at),
+            })
             .collect())
     }
 }

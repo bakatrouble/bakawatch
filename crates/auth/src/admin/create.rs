@@ -5,17 +5,15 @@
 
 use crate::local::{effective_password_min, hash_password, validate_username};
 use bakawatch_schema::account::AccountView;
+use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::room::SiteRole;
 use bakawatch_store::Store;
 use bakawatch_store::cli_admin::CreateResult;
+use bakawatch_store::repos::audit::AuditEntry;
 
 /// Actor recorded in audit entries: the local shell user,
 /// recorded as `"cli"`.
 pub const AUDIT_ACTOR_CLI: &str = "cli";
-/// Audit action for a fresh account.
-pub const AUDIT_ACTION_CREATE: &str = "admin.create";
-/// Audit action for promoting an existing account (password untouched).
-pub const AUDIT_ACTION_PROMOTE: &str = "admin.promote";
 
 /// Password source for [`ensure_admin`]: [`TerminalTwicePrompt`] in
 /// production, one stdin line for automation ([`read_password_stdin`]),
@@ -63,19 +61,15 @@ impl AdminError {
     }
 }
 
-/// One audit JSON entry: actor, action, target, time.
-/// Built with `json!` + `Display`: `Value::to_string` is infallible, so
-/// auditing never panics on serialization. Field order matches the
-/// established entry layout.
+/// One audit entry: the CLI actor, the action, the target, and the time.
 #[must_use]
-pub fn audit_entry(action: &str, target: &str, now_secs: u64) -> String {
-    serde_json::json!({
-        "actor": AUDIT_ACTOR_CLI,
-        "action": action,
-        "target": target,
-        "time": now_secs,
-    })
-    .to_string()
+pub fn audit_entry(action: AuditAction, target: &str, now_secs: u64) -> AuditEntry {
+    AuditEntry {
+        actor: AUDIT_ACTOR_CLI.to_owned(),
+        action,
+        target: target.to_owned(),
+        time_secs: i64::try_from(now_secs).unwrap_or(i64::MAX),
+    }
 }
 
 /// Current Unix time in seconds, for audit entries.
@@ -105,7 +99,7 @@ pub async fn ensure_admin<P: PasswordReader>(
             .set_site_role(&found.uid, SiteRole::Admin)
             .await
             .map_err(|err| AdminError::Store(format!("role update failed: {err:?}")))?;
-        append_audit(store, AUDIT_ACTION_PROMOTE, username).await?;
+        append_audit(store, AuditAction::Promote, username).await?;
         return Ok(AdminOutcome::Promoted);
     }
     let password = reader.read_password()?;
@@ -124,7 +118,7 @@ pub async fn ensure_admin<P: PasswordReader>(
         .map_err(|err| AdminError::Store(format!("account create failed: {err:?}")))?
     {
         CreateResult::Created { .. } => {
-            append_audit(store, AUDIT_ACTION_CREATE, username).await?;
+            append_audit(store, AuditAction::Create, username).await?;
             Ok(AdminOutcome::Created)
         }
         // Lost a concurrent claim: promote the winner instead.
@@ -137,7 +131,7 @@ pub async fn ensure_admin<P: PasswordReader>(
                 .set_site_role(&found.uid, SiteRole::Admin)
                 .await
                 .map_err(|err| AdminError::Store(format!("role update failed: {err:?}")))?;
-            append_audit(store, AUDIT_ACTION_PROMOTE, username).await?;
+            append_audit(store, AuditAction::Promote, username).await?;
             Ok(AdminOutcome::Promoted)
         }
     }
@@ -180,7 +174,11 @@ async fn lookup(store: &Store, username: &str) -> Result<Option<AccountView>, Ad
         .map_err(|err| AdminError::Store(format!("account lookup failed: {err:?}")))
 }
 
-async fn append_audit(store: &Store, action: &str, username: &str) -> Result<(), AdminError> {
+async fn append_audit(
+    store: &Store,
+    action: AuditAction,
+    username: &str,
+) -> Result<(), AdminError> {
     let entry = audit_entry(action, username, now_secs());
     store
         .admin

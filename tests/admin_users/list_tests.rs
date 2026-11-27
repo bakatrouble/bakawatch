@@ -109,12 +109,11 @@ async fn promote_and_demote_roundtrip_with_audit() {
     assert_eq!(body["siteRole"], serde_json::json!("user"));
     let audit = audit_entries(&backend).await;
     assert_eq!(audit.len(), 2);
-    for (entry, action) in audit.iter().zip(["admin.set_role", "admin.set_role"]) {
-        let entry: serde_json::Value = serde_json::from_str(entry).unwrap();
-        assert_eq!(entry["actor"], serde_json::json!(admin_uid));
-        assert_eq!(entry["action"], serde_json::json!(action));
-        assert_eq!(entry["target"], serde_json::json!(target));
-        assert!(entry["time"].as_u64().is_some());
+    for entry in &audit {
+        assert_eq!(entry.actor, admin_uid);
+        assert_eq!(entry.action, AuditAction::SetRole);
+        assert_eq!(entry.target, target);
+        assert!(entry.time_secs > 0);
     }
 }
 
@@ -133,10 +132,7 @@ async fn invalid_site_role_is_400_without_audit() {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], serde_json::json!("invalid_site_role"));
-    assert_eq!(
-        audit_entries(&backend).await,
-        [] as [std::string::String; 0]
-    );
+    assert!(audit_entries(&backend).await.is_empty());
     let row = backend
         .accounts
         .find_by_uid(&target)
@@ -160,8 +156,5 @@ async fn unknown_uid_is_404() {
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body["error"], serde_json::json!("user_not_found"));
-    assert_eq!(
-        audit_entries(&backend).await,
-        [] as [std::string::String; 0]
-    );
+    assert!(audit_entries(&backend).await.is_empty());
 }

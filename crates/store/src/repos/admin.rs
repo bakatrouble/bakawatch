@@ -9,6 +9,7 @@ use bakawatch_schema::room::SiteRole;
 use super::room_record::load_states;
 use crate::cli_admin::CreateResult;
 use crate::repos::accounts::{RegisterOutcome, StoredAccount};
+use crate::repos::audit::AuditEntry;
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 use crate::sql::{SqlStore, SqlStoreError};
 
@@ -212,8 +213,8 @@ impl AdminRepo {
     /// # Errors
     ///
     /// A SQL failure.
-    pub async fn append_audit(&self, entry_json: &str) -> Result<(), SqlStoreError> {
-        self.sql.append_audit(entry_json).await
+    pub async fn append_audit(&self, entry: &AuditEntry) -> Result<(), SqlStoreError> {
+        self.sql.append_audit(entry).await
     }
 
     /// One page of audit entries, oldest first.
@@ -225,7 +226,7 @@ impl AdminRepo {
         &self,
         offset: usize,
         limit: usize,
-    ) -> Result<Vec<String>, SqlStoreError> {
+    ) -> Result<Vec<AuditEntry>, SqlStoreError> {
         self.sql.list_audit(offset, limit).await
     }
 

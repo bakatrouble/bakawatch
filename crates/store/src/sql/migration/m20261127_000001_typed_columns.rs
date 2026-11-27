@@ -1,5 +1,6 @@
 //! `m20261127_000001_typed_columns`: the timestamp columns written by the
-//! earlier migrations become `timestamp with time zone` columns.
+//! earlier migrations become `timestamp with time zone` columns, and the
+//! audit entry (opaque JSON text) becomes typed columns.
 //!
 //! The room times (`rooms.created_at`, `rooms.updated_at`,
 //! `rooms.empty_since_ms`) and the account and identity times
@@ -19,10 +20,20 @@
 //!
 //! The index on `rooms.empty_since_ms` is dropped before its column and
 //! recreated on the new column.
+//!
+//! Audit entries. `audits.entry` is JSON written by this code: `actor`,
+//! `action`, `target`, and `time` (unix seconds). Each entry becomes four
+//! columns (`actor`, `action`, `target`, `occurred_at`), and `entry` is
+//! dropped. An entry that does not parse, or whose action is not one of the
+//! [`AuditAction`](bakawatch_schema::audit::AuditAction) set, cannot be held in
+//! the typed columns; it is dropped with a warning, the same as a row the
+//! typed reader would refuse. The action set is frozen here (the list the
+//! code wrote), not read from the live enum.
 
 use sea_orm::Value as SqlValue;
 use sea_orm_migration::prelude::*;
 use sea_query::{Expr, Query};
+use serde::Deserialize;
 use time::OffsetDateTime;
 
 pub(super) struct Migration;
@@ -58,6 +69,17 @@ enum Accounts {
 }
 
 #[derive(DeriveIden)]
+enum Audits {
+    Table,
+    Id,
+    Entry,
+    Actor,
+    Action,
+    Target,
+    OccurredAt,
+}
+
+#[derive(DeriveIden)]
 enum Identities {
     Table,
     Provider,
@@ -75,7 +97,8 @@ impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
         convert_rooms(manager).await?;
         convert_accounts(manager).await?;
-        convert_identities(manager).await
+        convert_identities(manager).await?;
+        convert_audits(manager).await
     }
 }
 
@@ -296,4 +319,129 @@ async fn convert_identities(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
         Identities::CreatedAt,
     )
     .await
+}
+
+/// Frozen: one audit entry as the code wrote it (`entry` JSON).
+#[derive(Deserialize)]
+struct OldAudit {
+    actor: String,
+    action: String,
+    target: String,
+    time: i64,
+}
+
+/// Frozen: the action strings the code wrote into `audits.entry`.
+fn known_action(action: &str) -> bool {
+    matches!(
+        action,
+        "admin.create"
+            | "admin.promote"
+            | "admin.set_role"
+            | "admin.disable"
+            | "admin.enable"
+            | "room.delete"
+    )
+}
+
+/// The typed columns of one entry, or `None` when it cannot be represented.
+fn audit_columns(entry: &str) -> Option<(OldAudit, OffsetDateTime)> {
+    let old: OldAudit = serde_json::from_str(entry).ok()?;
+    if !known_action(&old.action) {
+        return None;
+    }
+    let at = OffsetDateTime::from_unix_timestamp(old.time).ok()?;
+    Some((old, at))
+}
+
+/// `audits`: the entry columns, filled row by row, then `entry` dropped.
+/// Empty-string and epoch defaults keep the columns `NOT NULL` on both
+/// backends; every row that survives is overwritten.
+async fn convert_audits(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
+    add_audit_columns(manager).await?;
+    let db = manager.get_connection();
+    let select = Query::select()
+        .columns([Audits::Id, Audits::Entry])
+        .from(Audits::Table)
+        .order_by(Audits::Id, Order::Asc)
+        .to_owned();
+    for row in db.query_all(&select).await? {
+        let id: i64 = row.try_get("", "id")?;
+        let entry: String = row.try_get("", "entry")?;
+        convert_audit_row(db, id, &entry).await?;
+    }
+    manager
+        .alter_table(
+            Table::alter()
+                .table(Audits::Table)
+                .drop_column(Audits::Entry)
+                .to_owned(),
+        )
+        .await
+}
+
+/// The four typed columns, one `ADD COLUMN` each (SQLite takes one per ALTER).
+async fn add_audit_columns(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
+    let mut occurred = ColumnDef::new(Audits::OccurredAt);
+    occurred
+        .timestamp_with_time_zone()
+        .not_null()
+        .default(EPOCH_TEXT);
+    let columns = [
+        ColumnDef::new(Audits::Actor)
+            .text()
+            .not_null()
+            .default("")
+            .to_owned(),
+        ColumnDef::new(Audits::Action)
+            .text()
+            .not_null()
+            .default("")
+            .to_owned(),
+        ColumnDef::new(Audits::Target)
+            .text()
+            .not_null()
+            .default("")
+            .to_owned(),
+        occurred.clone(),
+    ];
+    for column in columns {
+        manager
+            .alter_table(
+                Table::alter()
+                    .table(Audits::Table)
+                    .add_column(column)
+                    .to_owned(),
+            )
+            .await?;
+    }
+    Ok(())
+}
+
+/// One row: its typed columns when the entry fits them, else the row goes.
+async fn convert_audit_row(db: &impl ConnectionTrait, id: i64, entry: &str) -> Result<(), DbErr> {
+    let Some((old, at)) = audit_columns(entry) else {
+        tracing::warn!(
+            id,
+            "migration: audit entry does not fit the typed columns; dropped"
+        );
+        let delete = Query::delete()
+            .from_table(Audits::Table)
+            .and_where(Expr::col(Audits::Id).eq(id))
+            .to_owned();
+        return db.execute(&delete).await.map(|_| ());
+    };
+    let update = Query::update()
+        .table(Audits::Table)
+        .values([
+            (Audits::Actor, old.actor.into()),
+            (Audits::Action, old.action.into()),
+            (Audits::Target, old.target.into()),
+            (
+                Audits::OccurredAt,
+                SqlValue::TimeDateTimeWithTimeZone(Some(at)).into(),
+            ),
+        ])
+        .and_where(Expr::col(Audits::Id).eq(id))
+        .to_owned();
+    db.execute(&update).await.map(|_| ())
 }

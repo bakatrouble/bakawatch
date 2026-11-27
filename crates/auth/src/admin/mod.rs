@@ -7,7 +7,9 @@ pub mod create;
 use tower_sessions::Session;
 
 use bakawatch_schema::account::AccountView;
+use bakawatch_schema::audit::AuditAction;
 use bakawatch_store::Store;
+use bakawatch_store::repos::audit::AuditEntry;
 use bakawatch_store::sql::SqlStoreError;
 
 use crate::caller::{login_methods, site_role_from_str};
@@ -191,7 +193,7 @@ async fn apply_site_role(
         .set_site_role(&target.uid, site_role_from_str(role))
         .await
         .map_err(|_| UpdateError::Internal)?;
-    append(store, actor, "admin.set_role", &target.uid).await?;
+    append(store, actor, AuditAction::SetRole, &target.uid).await?;
     tracing::info!(action = "admin.set_role", actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
     Ok(())
 }
@@ -211,15 +213,15 @@ async fn apply_disabled(
         .await
         .map_err(|_| UpdateError::Internal)?;
     let action = if disabled {
-        "admin.disable"
+        AuditAction::Disable
     } else {
-        "admin.enable"
+        AuditAction::Enable
     };
     append(store, actor, action, &target.uid).await?;
     if disabled {
         revoke_all_sessions(store, &target.uid).await?;
     }
-    tracing::info!(action = action, actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
+    tracing::info!(action = action.as_str(), actor = %bakawatch_telemetry::redact::redact("userId", actor), target = %bakawatch_telemetry::redact::redact("userId", &target.uid), "admin action");
     Ok(())
 }
 
@@ -247,7 +249,12 @@ async fn user_view(store: &Store, account: &AccountView) -> Result<UserView, Upd
     })
 }
 
-async fn append(store: &Store, actor: &str, action: &str, target: &str) -> Result<(), UpdateError> {
+async fn append(
+    store: &Store,
+    actor: &str,
+    action: AuditAction,
+    target: &str,
+) -> Result<(), UpdateError> {
     store
         .admin
         .append_audit(&audit_entry(actor, action, target))
@@ -255,16 +262,15 @@ async fn append(store: &Store, actor: &str, action: &str, target: &str) -> Resul
         .map_err(|_| UpdateError::Internal)
 }
 
-/// One audit-trail line for an admin action.
+/// One audit entry for an admin action, stamped now.
 #[must_use]
-pub fn audit_entry(actor: &str, action: &str, target: &str) -> String {
-    serde_json::json!({
-        "actor": actor,
-        "action": action,
-        "target": target,
-        "time": bakawatch_store::cli_admin::now_secs(),
-    })
-    .to_string()
+pub fn audit_entry(actor: &str, action: AuditAction, target: &str) -> AuditEntry {
+    AuditEntry {
+        actor: actor.to_owned(),
+        action,
+        target: target.to_owned(),
+        time_secs: i64::try_from(bakawatch_store::cli_admin::now_secs()).unwrap_or(i64::MAX),
+    }
 }
 
 /// Revoke every live session of `uid` in one store step (the session

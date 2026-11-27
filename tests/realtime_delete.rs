@@ -14,6 +14,7 @@
 use bakawatch_realtime::room::lifecycle::delete::{
     DeleteError, DeleteOutcome, confirm_matches, delete_audit_entry, delete_room,
 };
+use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
@@ -34,13 +35,12 @@ async fn error_codes_cover_http_and_ws() {
 }
 
 #[tokio::test]
-async fn audit_entry_shape_matches_admin_list() {
-    let entry: serde_json::Value =
-        serde_json::from_str(&delete_audit_entry("admin-1", "my-room", 7)).expect("json");
-    assert_eq!(entry["actor"], "admin-1");
-    assert_eq!(entry["action"], "room.delete");
-    assert_eq!(entry["target"], "my-room");
-    assert_eq!(entry["time"], 7);
+async fn audit_entry_carries_the_room_delete_fields() {
+    let entry = delete_audit_entry("admin-1", "my-room", 7);
+    assert_eq!(entry.actor, "admin-1");
+    assert_eq!(entry.action, AuditAction::RoomDelete);
+    assert_eq!(entry.target, "my-room");
+    assert_eq!(entry.time_secs, 7);
 }
 
 use bakawatch_realtime::playlist::preview::{PreviewRecord, save_preview};

@@ -9,10 +9,12 @@
 //!   participants, presence, the action log, the join-password record).
 //! * [`http`]: the HTTP request and response DTOs.
 //! * [`account`]: the account view the store hands to the crates above it.
+//! * [`audit`]: the admin audit actions.
 //!
 //! Pure serde types with no transport.
 
 pub mod account;
+pub mod audit;
 pub mod http;
 pub mod room;
 pub mod shared;

@@ -224,10 +224,13 @@ async fn admin_deletes_and_writes_audit() {
     // production), not the room store.
     let audit = audit_entries(&store).await;
     assert_eq!(audit.len(), 1);
-    let entry: Value = serde_json::from_str(&audit[0]).expect("audit json");
-    assert_eq!(entry["actor"], admin_uid);
-    assert_eq!(entry["action"], "room.delete");
-    assert_eq!(entry["target"], "my-room");
+    let entry = &audit[0];
+    assert_eq!(entry.actor, admin_uid);
+    assert_eq!(
+        entry.action,
+        bakawatch_schema::audit::AuditAction::RoomDelete
+    );
+    assert_eq!(entry.target, "my-room");
 }
 
 #[tokio::test]
@@ -371,6 +374,6 @@ async fn room_keys_are_gone_after_owner_delete() {
 }
 
 /// Audit entries, as the admin API reads them.
-async fn audit_entries(store: &Store) -> Vec<String> {
+async fn audit_entries(store: &Store) -> Vec<bakawatch_store::repos::audit::AuditEntry> {
     store.audit.list_audit(0, 1000).await.expect("list audit")
 }

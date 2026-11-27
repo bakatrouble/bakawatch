@@ -6,9 +6,11 @@ use std::collections::BTreeMap;
 
 use super::{RoomRegistration, contract::fail};
 use crate::repos::accounts::RegisterOutcome;
+use crate::repos::audit::AuditEntry;
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
 use crate::slugs::normalize_custom_slug;
 use crate::sql::{SqlStore, SqlStoreError};
+use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::room::split::{merge, split};
 use bakawatch_schema::room::{
     OwnerKind, RoomState, SponsorBlockSettings, SponsorMode, create_room_state,
@@ -137,10 +139,17 @@ pub(super) async fn check_remove(repo: &SqlStore, uid: &str) -> Result<(), Strin
     Ok(())
 }
 
-/// Audit: append and page.
+/// Audit: append and page. Entries come back typed, oldest first, with the
+/// time in unix seconds.
 pub(super) async fn check_audit(repo: &SqlStore) -> Result<(), String> {
+    let entry = |n: i64| AuditEntry {
+        actor: "cli".to_owned(),
+        action: AuditAction::Create,
+        target: format!("entry-{n}"),
+        time_secs: 1_700_000_000 + n,
+    };
     for n in 1..=3 {
-        repo.append_audit(&format!(r#"{{"n":{n}}}"#))
+        repo.append_audit(&entry(n))
             .await
             .map_err(|e| fail("audit_append", format!("{e:?}")))?;
     }
@@ -148,14 +157,14 @@ pub(super) async fn check_audit(repo: &SqlStore) -> Result<(), String> {
         .list_audit(0, 10)
         .await
         .map_err(|e| fail("audit_list", format!("{e:?}")))?;
-    if page.len() < 3 || !page.contains(&r#"{"n":1}"#.to_owned()) {
+    if page.len() < 3 || !page.contains(&entry(1)) {
         return Err(fail("audit_list", format!("unexpected page: {page:?}")));
     }
     let middle = repo
         .list_audit(1, 1)
         .await
         .map_err(|e| fail("audit_page", format!("{e:?}")))?;
-    if middle != [r#"{"n":2}"#.to_owned()] {
+    if middle != [entry(2)] {
         return Err(fail("audit_page", format!("unexpected slice: {middle:?}")));
     }
     let past_end = repo

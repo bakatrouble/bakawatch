@@ -8,12 +8,14 @@
 use bakawatch_store::test_helpers::{postgres_test_base_url, sqlite_test_url};
 use sea_orm::DbBackend;
 
+use audit::{check_audits, seed_audits};
 use fixtures::seed;
 use merged_read::check_merged_read;
 use rooms::{check_children, check_room_columns};
 use schema::check_schema_and_identities;
 use timestamps::{check_empty_index, check_timestamp_columns};
 
+mod audit;
 mod fixtures;
 mod merged_read;
 mod queries;
@@ -29,6 +31,14 @@ async fn migrate_from_seeded(url: &str) {
         .expect("pre-room-columns schema");
     seed(&before).await;
     drop(before);
+    // The schema before the typed-columns migration: the audit JSON is still
+    // `audits.entry`.
+    // `steps` counts pending migrations: one more is the room-columns step.
+    let mid = bakawatch_store::sql::migrate_steps(url, Some(1))
+        .await
+        .expect("pre-typed-columns schema");
+    seed_audits(&mid).await;
+    drop(mid);
     bakawatch_store::sql::migrate_steps(url, None)
         .await
         .expect("migration to head");
@@ -44,6 +54,7 @@ async fn check_migrated(url: &str, backend: DbBackend) {
     check_schema_and_identities(&db, backend).await;
     check_timestamp_columns(&db, backend).await;
     check_empty_index(&db, backend).await;
+    check_audits(&db, backend).await;
     check_merged_read(url).await;
 }
 

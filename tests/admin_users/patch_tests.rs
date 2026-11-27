@@ -28,10 +28,7 @@ async fn self_demote_and_self_disable_are_400() {
         .unwrap();
     assert_eq!(row.site_role, "admin");
     assert!(!row.disabled);
-    assert_eq!(
-        audit_entries(&backend).await,
-        [] as [std::string::String; 0]
-    );
+    assert!(audit_entries(&backend).await.is_empty());
 }
 
 #[tokio::test]
@@ -58,7 +55,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
     }
     assert_eq!(
         backend.accounts.live_session_ids(&uid).await.unwrap(),
-        [] as [std::string::String; 0]
+        [] as [std::string::String; 0],
     );
     drop((cookie, cookie2));
     // A later login is refused with 403 (A01 behavior, verified here).
@@ -94,9 +91,9 @@ async fn disable_revokes_sessions_and_login_is_refused() {
     // The audit entry records the disable.
     let audit = audit_entries(&backend).await;
     assert_eq!(audit.len(), 1);
-    let entry: serde_json::Value = serde_json::from_str(&audit[0]).unwrap();
-    assert_eq!(entry["action"], serde_json::json!("admin.disable"));
-    assert_eq!(entry["target"], serde_json::json!(uid));
+    let entry = &audit[0];
+    assert_eq!(entry.action, AuditAction::Disable);
+    assert_eq!(entry.target, uid);
 }
 
 #[tokio::test]
@@ -117,10 +114,10 @@ async fn enable_clears_disabled_with_audit() {
     assert_eq!(body["disabled"], serde_json::json!(false));
     let audit = audit_entries(&backend).await;
     assert_eq!(audit.len(), 1);
-    let entry: serde_json::Value = serde_json::from_str(&audit[0]).unwrap();
-    assert_eq!(entry["actor"], serde_json::json!(admin_uid));
-    assert_eq!(entry["action"], serde_json::json!("admin.enable"));
-    assert_eq!(entry["target"], serde_json::json!(uid));
+    let entry = &audit[0];
+    assert_eq!(entry.actor, admin_uid);
+    assert_eq!(entry.action, AuditAction::Enable);
+    assert_eq!(entry.target, uid);
 }
 
 #[tokio::test]
@@ -138,10 +135,7 @@ async fn no_op_patch_writes_no_audit() {
     .await;
     assert_eq!(status, StatusCode::OK, "{body}");
     assert_eq!(body["siteRole"], serde_json::json!("user"));
-    assert_eq!(
-        audit_entries(&backend).await,
-        [] as [std::string::String; 0]
-    );
+    assert!(audit_entries(&backend).await.is_empty());
 }
 
 /// Live-store full cycle (list + patch + audit).

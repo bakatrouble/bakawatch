@@ -28,9 +28,11 @@ use bakawatch_api::routes::auth::{AuthConfig, AuthState, ClientIp, login};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_auth::session::{login_session, test_session};
+use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::http::account::LoginRequest;
 use bakawatch_store::Store;
 use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::audit::AuditEntry;
 
 /// A fresh live store: the admin backend.
 async fn fresh() -> Store {
@@ -51,7 +53,7 @@ async fn register_user(backend: &Store, username: &str, password_hash: &str) -> 
 }
 
 /// Audit entries, as the admin API reads them.
-async fn audit_entries(backend: &Store) -> Vec<String> {
+async fn audit_entries(backend: &Store) -> Vec<AuditEntry> {
     backend.admin.list_audit(0, 1000).await.expect("list audit")
 }
 

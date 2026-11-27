@@ -25,7 +25,9 @@ use bakawatch_auth::admin::create::{
     AUDIT_ACTOR_CLI, AdminError, AdminOutcome, audit_entry, ensure_admin,
 };
 use bakawatch_auth::local::{hash_password, verify_password};
+use bakawatch_schema::audit::AuditAction;
 use bakawatch_store::Store;
+use bakawatch_store::repos::audit::AuditEntry;
 use bakawatch_store::test_helpers::live_store;
 
 /// Canned [`PasswordReader`](bakawatch_auth::admin::create::PasswordReader) for tests.
@@ -88,14 +90,13 @@ fn text(out: &std::process::Output) -> String {
     )
 }
 
-/// Parse one audit JSON entry into its (actor, action, target) fields.
-fn audit_fields(entry: &str) -> (String, String, String, u64) {
-    let v: serde_json::Value = serde_json::from_str(entry).expect("audit entry is JSON");
+/// One audit entry as (actor, action text, target, time in unix seconds).
+fn audit_fields(entry: &AuditEntry) -> (String, String, String, i64) {
     (
-        v["actor"].as_str().unwrap().to_owned(),
-        v["action"].as_str().unwrap().to_owned(),
-        v["target"].as_str().unwrap().to_owned(),
-        v["time"].as_u64().expect("time is a unix timestamp"),
+        entry.actor.clone(),
+        entry.action.as_str().to_owned(),
+        entry.target.clone(),
+        entry.time_secs,
     )
 }
 
@@ -164,7 +165,7 @@ async fn short_password_is_rejected_and_stores_nothing() {
     assert_eq!(err.exit_code(), 2);
     assert!(err.message().contains("at least 12"), "{}", err.message());
     assert_eq!(store.admin.find_by_name("Carol").await.unwrap(), None);
-    assert_eq!(audit_entries(&store).await, [] as [std::string::String; 0]);
+    assert!(audit_entries(&store).await.is_empty());
 }
 
 #[tokio::test]
@@ -196,7 +197,7 @@ async fn invalid_username_is_usage_error_before_any_prompt() {
             .expect_err("bad username must fail");
         assert_eq!(err.exit_code(), 2, "input: {bad:?}");
     }
-    assert_eq!(audit_entries(&store).await, [] as [std::string::String; 0]);
+    assert!(audit_entries(&store).await.is_empty());
 }
 
 #[tokio::test]
@@ -218,13 +219,13 @@ async fn prompt_failure_maps_to_its_exit_code() {
         .await
         .expect_err("unreadable input must fail");
     assert_eq!(err.exit_code(), 1);
-    assert_eq!(audit_entries(&store).await, [] as [std::string::String; 0]);
+    assert!(audit_entries(&store).await.is_empty());
 }
 
 #[tokio::test]
 async fn audit_entry_carries_actor_action_target_time() {
     let (actor, action, target, time) =
-        audit_fields(&audit_entry("admin.create", "erin", 1_700_000_000));
+        audit_fields(&audit_entry(AuditAction::Create, "erin", 1_700_000_000));
     assert_eq!(
         (actor.as_str(), action.as_str(), target.as_str(), time),
         (AUDIT_ACTOR_CLI, "admin.create", "erin", 1_700_000_000)
@@ -363,6 +364,6 @@ async fn live_valkey_admin_create_binary() {
 }
 
 /// Audit entries, newest first, as the admin API reads them.
-async fn audit_entries(store: &Store) -> Vec<String> {
+async fn audit_entries(store: &Store) -> Vec<AuditEntry> {
     store.admin.list_audit(0, 1000).await.expect("list audit")
 }

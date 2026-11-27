@@ -24,12 +24,12 @@ pub mod request;
 
 use std::fmt::Debug;
 
-use serde_json::json;
-
 use crate::identity::stored_identity_matches;
+use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
+use bakawatch_store::repos::audit::AuditEntry;
 use bakawatch_store::valkey::keys;
 
 /// Outcome of [`delete_room`].
@@ -82,17 +82,15 @@ pub fn is_site_admin(actor: &Caller) -> bool {
     )
 }
 
-/// One audit JSON entry for an admin deleting someone else's room.
-/// Same shape as the A06 entries (`actor`/`action`/`target`/`time`).
+/// One audit entry for an admin deleting someone else's room.
 #[must_use]
-pub fn delete_audit_entry(actor: &str, room_id: &str, now_secs: u64) -> String {
-    json!({
-        "actor": actor,
-        "action": "room.delete",
-        "target": room_id,
-        "time": now_secs,
-    })
-    .to_string()
+pub fn delete_audit_entry(actor: &str, room_id: &str, now_secs: u64) -> AuditEntry {
+    AuditEntry {
+        actor: actor.to_owned(),
+        action: AuditAction::RoomDelete,
+        target: room_id.to_owned(),
+        time_secs: i64::try_from(now_secs).unwrap_or(i64::MAX),
+    }
 }
 
 /// Whether `actor` owns `state`: id match, plus the secret check for
