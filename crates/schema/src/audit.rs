@@ -9,41 +9,45 @@ use serde::Serialize;
 #[cfg(feature = "sea-orm")]
 use sea_orm::{DeriveActiveEnum, EnumIter};
 
-/// One admin action in the audit log.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
-#[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
-#[cfg_attr(
-    feature = "sea-orm",
-    sea_orm(
-        rs_type = "String",
-        db_type = "String(sea_orm::sea_query::StringLen::None)"
-    )
-)]
-pub enum AuditAction {
+/// Declares [`AuditAction`] from one table: each variant and its dotted wire
+/// name. The serde rename and the SeaORM string value both come from the
+/// name, so the two cannot drift apart.
+macro_rules! audit_actions {
+    ($( $(#[$doc:meta])* $variant:ident = $wire:literal, )*) => {
+        /// One admin action in the audit log.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+        #[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
+        #[cfg_attr(
+            feature = "sea-orm",
+            sea_orm(
+                rs_type = "String",
+                db_type = "String(sea_orm::sea_query::StringLen::None)"
+            )
+        )]
+        pub enum AuditAction {
+            $(
+                $(#[$doc])*
+                #[serde(rename = $wire)]
+                #[cfg_attr(feature = "sea-orm", sea_orm(string_value = $wire))]
+                $variant,
+            )*
+        }
+    };
+}
+
+audit_actions! {
     /// The `admin create` command made a new account an admin.
-    #[serde(rename = "admin.create")]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "admin.create"))]
-    Create,
+    Create = "admin.create",
     /// The `admin create` command promoted an existing account.
-    #[serde(rename = "admin.promote")]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "admin.promote"))]
-    Promote,
+    Promote = "admin.promote",
     /// An admin changed an account's site role.
-    #[serde(rename = "admin.set_role")]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "admin.set_role"))]
-    SetRole,
+    SetRole = "admin.set_role",
     /// An admin disabled an account.
-    #[serde(rename = "admin.disable")]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "admin.disable"))]
-    Disable,
+    Disable = "admin.disable",
     /// An admin re-enabled an account.
-    #[serde(rename = "admin.enable")]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "admin.enable"))]
-    Enable,
+    Enable = "admin.enable",
     /// An admin deleted a room they do not own.
-    #[serde(rename = "room.delete")]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "room.delete"))]
-    RoomDelete,
+    RoomDelete = "room.delete",
 }
 
 crate::variant_name::variant_str!(AuditAction);
