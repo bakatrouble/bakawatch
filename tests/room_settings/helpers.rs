@@ -116,6 +116,11 @@ pub(crate) async fn patch(
 
 pub(crate) fn owner_room(owner_uid: &str) -> bakawatch_schema::room::RoomState {
     let mut state = create_room_state("room-1", owner_uid, OwnerKind::User, 1);
-    add_participant(&mut state, owner_uid, Participant::new(Role::Owner, 1), 1);
+    add_participant(
+        &mut state,
+        owner_uid,
+        Participant::new(Role::Owner, bakawatch_schema::instant::from_unix_millis(1)),
+        1,
+    );
     state
 }

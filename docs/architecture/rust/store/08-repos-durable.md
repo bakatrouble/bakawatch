@@ -29,14 +29,14 @@ pub struct AccountsRepo {
 | `password_hash` | `String` | argon2id PHC string; empty for OIDC-only |
 | `site_role` | `String` | `user` or `admin` |
 | `disabled` | `bool` | Disabled accounts cannot log in |
-| `created_at` | `String` | Unix seconds as a string |
+| `created_at` | `OffsetDateTime` | The account's creation instant |
 
 `StoredAccount::into_view(self) -> AccountView` drops the hash and sets
 `has_password = !password_hash.is_empty()`. `AccountView` is defined in
 `crates/schema/src/account.rs` and is not serde-serialisable.
 
 `NewAccount<'a>` (all borrowed): `uid`, `username`, `password_hash`,
-`created_at`. Callers pass the username as typed; the store derives the
+`created_at` (the instant; the writers stamp `OffsetDateTime::now_utc()`). Callers pass the username as typed; the store derives the
 lowercase claim itself.
 
 `ClaimOutcome`: `Created`, `NameTaken`, `UidCollision`.
@@ -47,7 +47,6 @@ lowercase claim itself.
 | --- | --- |
 | `username_lower(username) -> String` | `username.to_lowercase()`; the stored `username_lower` and the lookup key |
 | `new_uid() -> String` | 16 random bytes (`rand::rng().fill_bytes`), base64url without padding (22 chars) |
-| `utc_now_secs() -> String` | Unix seconds as a string; `map_or_default` so a clock error gives `""` |
 
 ### `register_account(store, username, password_hash) -> Result<RegisterOutcome, SqlStoreError>`
 
@@ -194,7 +193,7 @@ pub struct AuditRepo { pub(crate) sql: SqlStore }
 | `list_audit(offset, limit)` | Oldest-first page of `AuditEntry` values |
 
 `AuditEntry` (`repos/audit.rs`) holds the actor, the `AuditAction` (from
-`bakawatch-schema`), the target, and the time in unix seconds. The writers in
+`bakawatch-schema`), the target, and `occurred_at`, the instant it happened. The writers in
 the auth and realtime crates build it; the store stores it in the typed
 columns of `audits` (see [06-sql-schema.md](06-sql-schema.md)). The Valkey list
 key `audit:admin` is unused.

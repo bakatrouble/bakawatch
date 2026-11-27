@@ -1,4 +1,5 @@
 use bakawatch_realtime::room::security::*;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
@@ -34,12 +35,12 @@ fn youtube_iframe_set_and_clear() {
     assert_eq!(s.youtube_iframe, None);
     set_youtube_iframe(&mut s, Some(true), 100);
     assert_eq!(s.youtube_iframe, Some(true));
-    assert_eq!(s.updated_at, 100);
+    assert_eq!(s.updated_at, from_unix_millis(100));
     set_youtube_iframe(&mut s, Some(false), 200);
     assert_eq!(s.youtube_iframe, Some(false));
     set_youtube_iframe(&mut s, None, 300);
     assert_eq!(s.youtube_iframe, None);
-    assert_eq!(s.updated_at, 300);
+    assert_eq!(s.updated_at, from_unix_millis(300));
 }
 
 #[test]
@@ -105,11 +106,20 @@ fn join_password_updated_at_changes_on_set_and_clear() {
     let mut s = sample_state();
     assert_eq!(s.room_security.join_password_updated_at, None);
     set_test_password(&mut s, 100);
-    assert_eq!(s.room_security.join_password_updated_at, Some(100));
+    assert_eq!(
+        s.room_security.join_password_updated_at,
+        Some(from_unix_millis(100))
+    );
     set_test_password(&mut s, 200);
-    assert_eq!(s.room_security.join_password_updated_at, Some(200));
+    assert_eq!(
+        s.room_security.join_password_updated_at,
+        Some(from_unix_millis(200))
+    );
     clear_join_password(&mut s, 300);
-    assert_eq!(s.room_security.join_password_updated_at, Some(300));
+    assert_eq!(
+        s.room_security.join_password_updated_at,
+        Some(from_unix_millis(300))
+    );
 }
 
 #[test]
@@ -117,11 +127,21 @@ fn participant_role_update_guest_to_moderator() {
     use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
     let mut s = sample_state();
-    add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
-    add_participant(&mut s, "guest-1", Participant::new(Role::Guest, 12), 13);
+    add_participant(
+        &mut s,
+        "owner-1",
+        Participant::new(Role::Owner, from_unix_millis(10)),
+        11,
+    );
+    add_participant(
+        &mut s,
+        "guest-1",
+        Participant::new(Role::Guest, from_unix_millis(12)),
+        13,
+    );
     set_participant_role(&mut s, "guest-1", Role::Moderator, 200).expect("promote");
     assert_eq!(s.participants["guest-1"].role, Role::Moderator);
-    assert_eq!(s.updated_at, 200);
+    assert_eq!(s.updated_at, from_unix_millis(200));
     assert_eq!(s.owner_id, "owner-1", "owner fields untouched");
     set_participant_role(&mut s, "guest-1", Role::Guest, 201).expect("demote");
     assert_eq!(s.participants["guest-1"].role, Role::Guest);
@@ -132,7 +152,12 @@ fn participant_role_update_rejects_owner_self_demotion() {
     use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
     let mut s = sample_state();
-    add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
+    add_participant(
+        &mut s,
+        "owner-1",
+        Participant::new(Role::Owner, from_unix_millis(10)),
+        11,
+    );
     assert_eq!(
         set_participant_role(&mut s, "owner-1", Role::Guest, 200),
         Err(ParticipantRoleError::CannotChangeOwner)
@@ -145,7 +170,12 @@ fn participant_role_update_rejects_unknown_participant() {
     use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
     let mut s = sample_state();
-    add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
+    add_participant(
+        &mut s,
+        "owner-1",
+        Participant::new(Role::Owner, from_unix_millis(10)),
+        11,
+    );
     assert_eq!(
         set_participant_role(&mut s, "nobody", Role::Moderator, 200),
         Err(ParticipantRoleError::UnknownParticipant)

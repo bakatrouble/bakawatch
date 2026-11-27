@@ -1,4 +1,5 @@
 use bakawatch_realtime::dispatch::snapshot::*;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{ActionLogEntry, OwnerKind};
 
@@ -70,7 +71,7 @@ fn snapshot_action_log_is_newest_first() {
     for i in 0..3 {
         bakawatch_realtime::room::state::append_action_log(
             &mut s,
-            ActionLogEntry::new(&format!("e{i}"), None, i),
+            ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
             500,
         );
     }

@@ -26,6 +26,7 @@ use bakawatch_auth::admin::create::{
 };
 use bakawatch_auth::local::{hash_password, verify_password};
 use bakawatch_schema::audit::AuditAction;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_store::Store;
 use bakawatch_store::repos::audit::AuditEntry;
 use bakawatch_store::test_helpers::live_store;
@@ -90,13 +91,13 @@ fn text(out: &std::process::Output) -> String {
     )
 }
 
-/// One audit entry as (actor, action text, target, time in unix seconds).
-fn audit_fields(entry: &AuditEntry) -> (String, String, String, i64) {
+/// One audit entry as (actor, action text, target, instant).
+fn audit_fields(entry: &AuditEntry) -> (String, String, String, time::OffsetDateTime) {
     (
         entry.actor.clone(),
         entry.action.as_str().to_owned(),
         entry.target.clone(),
-        entry.time_secs,
+        entry.occurred_at,
     )
 }
 
@@ -126,7 +127,7 @@ async fn existing_account_is_promoted_and_keeps_password() {
         (actor.as_str(), action.as_str(), target.as_str()),
         (AUDIT_ACTOR_CLI, "admin.promote", "ALICE")
     );
-    assert!(time > 0);
+    assert!(time > time::OffsetDateTime::UNIX_EPOCH);
 }
 
 #[tokio::test]
@@ -224,11 +225,19 @@ async fn prompt_failure_maps_to_its_exit_code() {
 
 #[tokio::test]
 async fn audit_entry_carries_actor_action_target_time() {
-    let (actor, action, target, time) =
-        audit_fields(&audit_entry(AuditAction::Create, "erin", 1_700_000_000));
+    let (actor, action, target, time) = audit_fields(&audit_entry(
+        AuditAction::Create,
+        "erin",
+        from_unix_millis(1_700_000_000_000),
+    ));
     assert_eq!(
         (actor.as_str(), action.as_str(), target.as_str(), time),
-        (AUDIT_ACTOR_CLI, "admin.create", "erin", 1_700_000_000)
+        (
+            AUDIT_ACTOR_CLI,
+            "admin.create",
+            "erin",
+            from_unix_millis(1_700_000_000_000)
+        )
     );
 }
 

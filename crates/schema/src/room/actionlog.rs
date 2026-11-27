@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
+use time::OffsetDateTime;
 
 use super::state::{ActionLogEntry, RoomState};
 
@@ -10,12 +11,13 @@ use super::state::{ActionLogEntry, RoomState};
 ///
 /// Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`,
 /// `actorUserId`, `actorUsername?`, `action`, `payload` (always an object),
-/// `error?`.
+/// `error?`. `at` is the RFC 3339 instant the entry was recorded.
 /// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionLogSnapshotEntry {
-    pub at: i64,
+    #[serde(with = "time::serde::rfc3339")]
+    pub at: OffsetDateTime,
     pub room_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor_user_id: Option<String>,

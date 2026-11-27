@@ -1,4 +1,5 @@
 use bakawatch_realtime::room::display_name::*;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
@@ -13,13 +14,13 @@ fn set_trims_and_clears_on_blank() {
     assert_eq!(s.display_name, None);
     set_display_name(&mut s, Some("  Cozy Movie Night  "), 100).expect("set");
     assert_eq!(s.display_name.as_deref(), Some("Cozy Movie Night"));
-    assert_eq!(s.updated_at, 100);
+    assert_eq!(s.updated_at, from_unix_millis(100));
     // Blank (or missing) clears back to the slug.
     set_display_name(&mut s, Some("   "), 200).expect("clear");
     assert_eq!(s.display_name, None);
     set_display_name(&mut s, None, 300).expect("clear");
     assert_eq!(s.display_name, None);
-    assert_eq!(s.updated_at, 300);
+    assert_eq!(s.updated_at, from_unix_millis(300));
 }
 
 #[test]

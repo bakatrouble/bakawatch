@@ -38,7 +38,7 @@ From `crates/schema/src/room/split.rs` and `items.rs`:
 
 **`DurableRoom` (SQL)**: `roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`,
 `creator`, `youtubeIframe`, `sponsorBlock` (one native JSON column), `displayName`,
-`permanent`, `emptySinceMs`, `playlist` (`Vec<DurableItem>`), `roles` (map
+`permanent`, `emptySince`, `playlist` (`Vec<DurableItem>`), `roles` (map
 `uid → Role`), `roomSecurity` (join-password record, admission version,
 default join role), `instanceId` (the room instance uuid), `createdAt`,
 `updatedAt`. The SQL fence `revision` is a column of the row, not a field of
@@ -70,7 +70,7 @@ and `""` otherwise, everything else empty.
 * Each durable item merges with `resolved[item.id]`, or with
   `ResolvedItem::pending` when the map has no entry.
 * `updatedAt` is `max(durable.updatedAt, ephemeral.updatedAt)`.
-* `generation` and `revision` come from the ephemeral half; `emptySinceMs` and
+* `generation` and `revision` come from the ephemeral half; `emptySince` and
   `createdAt` from the durable half.
 
 `split(state)` is the inverse: it projects the durable scalars and items, the
@@ -107,8 +107,8 @@ Rows become records in `sql/room_rows.rs`: `room_model(record, revision)`,
 `role_models`, `item_model(slug, position, item)`, `chapter_models`,
 `segment_models` go in; `record_from_rows(room, children)` comes out. The
 entity row types hold the typed columns (the schema's enums, the date-time
-columns, and the `SponsorBlockJson` JSON value); this module converts the
-domain record's millis through `sql/instants.rs`. A row that does not decode after the query (a
+columns, and the `SponsorBlockJson` JSON value); the timestamps are the same
+`OffsetDateTime` on both sides, so this module moves them unchanged. A row that does not decode after the query (a
 negative count) is `SqlStoreError::Corrupt`, never a silent default; a fixed-set
 text column outside its enum fails the row query itself.
 

@@ -55,7 +55,10 @@ async fn moderator_may_only_change_the_display_name() {
     add_participant(
         &mut state,
         &mod_uid,
-        Participant::new(Role::Moderator, 1),
+        Participant::new(
+            Role::Moderator,
+            bakawatch_schema::instant::from_unix_millis(1),
+        ),
         1,
     );
     put_room(&store, &state).await;

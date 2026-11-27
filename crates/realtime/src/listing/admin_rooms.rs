@@ -3,6 +3,7 @@
 
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_store::Store;
+use time::OffsetDateTime;
 
 /// One room in the admin listing.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -15,10 +16,10 @@ pub struct RoomSummary {
     pub owner_kind: OwnerKind,
     /// Participants in the room now.
     pub participant_count: usize,
-    /// Owner stamp time (ms).
-    pub created_at: i64,
-    /// Unix millis of the last durable write.
-    pub updated_at: i64,
+    /// When the room was created.
+    pub created_at: OffsetDateTime,
+    /// When the room was last written durably.
+    pub updated_at: OffsetDateTime,
 }
 
 /// One page of the admin room listing.

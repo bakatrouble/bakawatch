@@ -99,7 +99,7 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
     );
     assert_eq!(opt_text("display_name").as_deref(), Some("Lounge"));
     assert!(room.try_get::<bool>("", "permanent").expect("permanent"));
-    assert_eq!(opt_at("empty_since_ms"), None);
+    assert_eq!(opt_at("empty_since"), None);
     assert!(
         room.try_get::<bool>("", "join_password_enabled")
             .expect("pw enabled")
@@ -125,7 +125,7 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
         "anonymous"
     );
     assert_eq!(
-        bare.try_get::<Option<OffsetDateTime>>("", "empty_since_ms")
+        bare.try_get::<Option<OffsetDateTime>>("", "empty_since")
             .expect("empty"),
         Some(millis(1_700_000_400_000))
     );

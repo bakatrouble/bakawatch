@@ -107,7 +107,7 @@ Key builders live in `crates/store/src/valkey/keys.rs`; the table was rebuilt fr
 Every column of the SQL schema now has a reader or a writer that matters. The
 room columns are read by the row conversion (`sql/room_rows.rs::record_from_rows`)
 or by a query predicate (`owner_id` and `owner_kind` by `list_owned_rooms`,
-`empty_since_ms` by `sweep_candidates`, `revision` by the commit fence in
+`empty_since` by `sweep_candidates`, `revision` by the commit fence in
 `update_room`). `created_at` and `updated_at` of `rooms` are read by the admin
 room list (`createdAt`, `updatedAt`). `identities.created_at` is read by
 `load_identity_links` for the admin user list. The table this section held (the

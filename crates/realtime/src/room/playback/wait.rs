@@ -13,6 +13,7 @@
 //! Pure over [`RoomState`]; the room ticker evaluates it on its cadence and
 //! persists the result with a compare-and-set write.
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 
 use super::{bump, reanchor};
@@ -229,7 +230,7 @@ fn record(
         ActionLogEntry {
             action: action.to_owned(),
             actor_id: actor.map(str::to_owned),
-            at: now_ms,
+            at: from_unix_millis(now_ms),
             detail: Some(detail),
         },
         limit,

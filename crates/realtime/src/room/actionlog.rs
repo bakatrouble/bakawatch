@@ -16,6 +16,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
+use bakawatch_schema::instant::from_unix_millis;
+
 use crate::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
 use crate::room::state::append_action_log;
 use bakawatch_schema::room::{ActionLogEntry, Role, RoomState};
@@ -82,7 +84,7 @@ pub fn participant_action_entry(
     role: Role,
     at: i64,
 ) -> ActionLogEntry {
-    let mut entry = ActionLogEntry::new(action, Some(actor_id), at);
+    let mut entry = ActionLogEntry::new(action, Some(actor_id), from_unix_millis(at));
     entry.detail = Some(json!({ "targetId": target_id, "role": role }));
     entry
 }
@@ -98,7 +100,7 @@ pub fn transfer_entry_with_reason(
     ActionLogEntry {
         action: OWNERSHIP_TRANSFERRED_ACTION.to_owned(),
         actor_id: Some(new_owner_id.to_owned()),
-        at,
+        at: from_unix_millis(at),
         detail: Some(transfer_payload(old_owner_id, new_owner_id, reason)),
     }
 }

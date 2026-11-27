@@ -122,8 +122,9 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 | `list_rooms` | `pub async fn list_rooms(State(state): State<AdminState>, session: Session, Query(query): Query<ListQuery>) -> Response` | `200 {"rooms": [AdminRoomRow], "total"}` from `bakawatch_realtime::listing::admin_rooms::list_rooms`, sorted by slug, limit clamped to 200. Index ids without a state are skipped by the engine with a warning. | Reads the SQL registry and room states. Errors 401/403/500. |
 | `router` | `pub fn router(state: AdminState) -> Router` | `/admin/rooms` GET. | None. |
 
-`created_at` in the row is the room's `ownerUpdatedAt` in unix millis (doc
-comment); the handler maps the engine field unchanged.
+`createdAt`/`updatedAt` in the row are the room's `created_at`/`updated_at`
+instants (`ownerUpdatedAt` semantics for the former); the handler maps the
+engine fields unchanged.
 
 ## `routes/oidc_routes.rs` — login and callback
 

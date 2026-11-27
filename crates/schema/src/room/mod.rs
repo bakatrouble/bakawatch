@@ -46,8 +46,12 @@ pub use state::{
 #[serde(rename_all = "camelCase")]
 pub struct RoomSecurityPublic {
     pub join_password_enabled: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub join_password_updated_at: Option<i64>,
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub join_password_updated_at: Option<time::OffsetDateTime>,
     pub admission_version: u64,
     pub default_join_role: Role,
 }

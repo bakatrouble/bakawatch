@@ -27,8 +27,8 @@ All three are inside the session layer and carry no rate-limit layer.
   `ADMIN_LIST_MAX_LIMIT` = 200 (`crates/schema/src/http/admin.rs`).
 - **Response**: `200` with a JSON array of `AdminUserRow {id, username, siteRole, disabled,
   loginMethods, identities, createdAt}`. `identities` lists each linked OIDC identity
-  as `{provider, linkedAt}`, `linkedAt` being the link time from `identities.created_at`
-  (unix seconds, as stored), oldest first. Problems: `401 unauthenticated`, `403 forbidden`, `500
+  as `{provider, linkedAt}`, `linkedAt` being the link instant from `identities.created_at`
+  (RFC 3339), oldest first. Problems: `401 unauthenticated`, `403 forbidden`, `500
   internal_error`.
 - Handler chain: `crates/api/src/routes/admin.rs:list_users` → `require_admin` →
   `bakawatch_auth::admin::list_users`:
@@ -119,8 +119,8 @@ sequenceDiagram
   1. `store.admin.list_room_states()` — every durable room row merged with its live half;
   2. sort by `room_id`, `total` = count, slice by offset/limit;
   3. each row: id, owner id/kind, `participantCount` = live `participants.len()`,
-     `createdAt` = the room's `created_at` column (unix millis, the creation time), and
-     `updatedAt` = the room's `updated_at` (unix millis, the last durable write).
+     `createdAt` = the room's `created_at` column (an RFC 3339 instant, the creation time), and
+     `updatedAt` = the room's `updated_at` (an RFC 3339 instant, the last durable write).
 - Rows that do not decode (a bad enum text, a negative count) are skipped with a
   warning, as in the sweep; a missing live state reads as the empty live half
   (`load_states`, `crates/store/src/repos/room_record.rs`). A store error fails the page
@@ -136,8 +136,8 @@ sequenceDiagram
 - **Auth**: session; no live account → `401 unauthenticated`.
 - **Response**: `200 {rooms: MyRoomRow[]}`. Row fields (camelCase):
   `roomId`, `displayName` (omitted when unset, because the struct uses
-  `skip_serializing_if = "Option::is_none"`), `createdAt` (= `owner_updated_at`, unix
-  millis), `hasPassword`, `permanent`, `defaultJoinRole`, `currentItem` (`null`, or
+  `skip_serializing_if = "Option::is_none"`), `createdAt` (= `owner_updated_at`, an RFC 3339
+  instant), `hasPassword`, `permanent`, `defaultJoinRole`, `currentItem` (`null`, or
   `{name, thumbnailUrl}`), `viewerCount`. Problems: `401 unauthenticated`, `500
   internal_error`.
 - Handler chain: `crates/api/src/routes/my_rooms.rs:list_my_rooms`:

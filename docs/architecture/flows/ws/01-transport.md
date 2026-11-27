@@ -262,7 +262,7 @@ reads until the peer's close reply, so the frame is not lost to a TCP RST.
 3. `note_participants_left` — for each such pair, remove the participant row
    and fan out a fresh `presence:batch` immediately
    (`crates/realtime/src/hub/departure.rs`).
-4. `note_rooms_quiet` — stamp `emptySinceMs` on rooms that are now empty
+4. `note_rooms_quiet` — stamp `emptySince` on rooms that are now empty
    (`RoomHub::note_rooms_quiet`).
 5. Send the close frame to the writer, drop `out_tx`, await the writer, and
    complete the closing handshake when the exit wants a reply.

@@ -2,6 +2,7 @@
 //! [`super::contract`] to keep both files under the 400-line cap). Each
 //! check runs one phase in order; failures name the check.
 
+use bakawatch_schema::instant::from_unix_millis;
 use std::collections::BTreeMap;
 
 use super::{RoomRegistration, contract::fail};
@@ -140,13 +141,13 @@ pub(super) async fn check_remove(repo: &SqlStore, uid: &str) -> Result<(), Strin
 }
 
 /// Audit: append and page. Entries come back typed, oldest first, with the
-/// time in unix seconds.
+/// same instant.
 pub(super) async fn check_audit(repo: &SqlStore) -> Result<(), String> {
     let entry = |n: i64| AuditEntry {
         actor: "cli".to_owned(),
         action: AuditAction::Create,
         target: format!("entry-{n}"),
-        time_secs: 1_700_000_000 + n,
+        occurred_at: from_unix_millis((1_700_000_000 + n) * 1_000),
     };
     for n in 1..=3 {
         repo.append_audit(&entry(n))
@@ -193,7 +194,7 @@ pub(super) async fn check_sweep(repo: &SqlStore, uid: &str) -> Result<(), String
     .await
     .map_err(|e| fail("room_register_temp", format!("{e:?}")))?;
     let mut candidates: Vec<String> = repo
-        .sweep_candidates(2_000)
+        .sweep_candidates(from_unix_millis(2_000))
         .await
         .map_err(|e| fail("room_sweep", format!("{e:?}")))?
         .into_iter()

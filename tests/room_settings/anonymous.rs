@@ -18,7 +18,12 @@ async fn anonymous_owner_keeps_password_and_display_name_but_not_slug() {
     let store = live_store().await;
 
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
-    add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
+    add_participant(
+        &mut state,
+        "anon-1",
+        Participant::new(Role::Owner, bakawatch_schema::instant::from_unix_millis(1)),
+        1,
+    );
     put_room(&store, &state).await;
     store
         .live
@@ -58,7 +63,12 @@ async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
     let store = live_store().await;
 
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
-    add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
+    add_participant(
+        &mut state,
+        "anon-1",
+        Participant::new(Role::Owner, bakawatch_schema::instant::from_unix_millis(1)),
+        1,
+    );
     put_room(&store, &state).await;
     store
         .live
@@ -92,8 +102,21 @@ async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
     let store = live_store().await;
 
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
-    add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
-    add_participant(&mut state, "mod-1", Participant::new(Role::Moderator, 1), 1);
+    add_participant(
+        &mut state,
+        "anon-1",
+        Participant::new(Role::Owner, bakawatch_schema::instant::from_unix_millis(1)),
+        1,
+    );
+    add_participant(
+        &mut state,
+        "mod-1",
+        Participant::new(
+            Role::Moderator,
+            bakawatch_schema::instant::from_unix_millis(1),
+        ),
+        1,
+    );
     put_room(&store, &state).await;
     store
         .live
@@ -126,8 +149,21 @@ async fn anonymous_correct_pairs_still_succeed() {
     let store = live_store().await;
 
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
-    add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
-    add_participant(&mut state, "mod-1", Participant::new(Role::Moderator, 1), 1);
+    add_participant(
+        &mut state,
+        "anon-1",
+        Participant::new(Role::Owner, bakawatch_schema::instant::from_unix_millis(1)),
+        1,
+    );
+    add_participant(
+        &mut state,
+        "mod-1",
+        Participant::new(
+            Role::Moderator,
+            bakawatch_schema::instant::from_unix_millis(1),
+        ),
+        1,
+    );
     put_room(&store, &state).await;
     store
         .live

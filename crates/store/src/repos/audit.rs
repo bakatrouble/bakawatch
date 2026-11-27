@@ -4,9 +4,8 @@ use bakawatch_schema::audit::AuditAction;
 
 use crate::sql::{SqlStore, SqlStoreError};
 
-/// One audit entry: who did what to which target, and when (unix seconds).
-/// The writer and the reader use this type; the columns hold the same values
-/// (the time as a date-time).
+/// One audit entry: who did what to which target, and when. The writer and the
+/// reader use this type; the `audits` row holds the same values.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AuditEntry {
     /// The acting account's id, or `cli` for the command-line tool.
@@ -15,8 +14,8 @@ pub struct AuditEntry {
     pub action: AuditAction,
     /// What it was done to: an account id or name, or a room id.
     pub target: String,
-    /// When it happened (unix seconds).
-    pub time_secs: i64,
+    /// When it happened.
+    pub occurred_at: time::OffsetDateTime,
 }
 
 /// Audit log repo, durable in SQL.

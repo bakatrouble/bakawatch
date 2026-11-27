@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 
 use crate::room::PresenceFields;
 use crate::room::SponsorMode;
@@ -104,8 +105,9 @@ pub struct RoomSnapshotPayload {
     pub sponsor_block: SponsorBlockView,
     /// Custom-slug rooms are permanent; random-slug rooms are swept.
     pub permanent: bool,
-    /// Server clock (ms) of the room's last update.
-    pub updated_at: i64,
+    /// When the room was last updated.
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
     /// Room generation.
     pub generation: u64,
 }
@@ -222,8 +224,9 @@ pub struct RoomPlaybackPayload {
     pub generation: u64,
     /// Shared playback anchor plus the current index.
     pub position: PlaybackPosition,
-    /// Server clock (ms) of the room's last update.
-    pub updated_at: i64,
+    /// When the room was last updated.
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
     /// Server wall clock (ms) when the event was published.
     pub server_wall_now_ms: i64,
     /// The room instance id: a frame of another instance is never applied.
@@ -322,7 +325,8 @@ pub struct PresenceEntry {
     pub user_id: String,
     pub role: Role,
     pub username: Option<String>,
-    pub connected_at: i64,
+    #[serde(with = "time::serde::rfc3339")]
+    pub connected_at: OffsetDateTime,
     /// Per-viewer heartbeat plus per-item preferences.
     pub presence: PresenceFields,
 }

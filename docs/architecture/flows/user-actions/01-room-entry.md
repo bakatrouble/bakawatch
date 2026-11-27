@@ -113,7 +113,7 @@ for `room:join`).
    before the CAS; the commit then applies the verdict only if the stored hash
    is unchanged → role = `owner` when `caller.user_id() == owner_id`, else
    `room_security.default_join_role` → `add_participant` (inserts the
-   participant, clears `empty_since_ms`).
+   participant, clears `empty_since`).
 5. `join_core::join_events` builds `[room:snapshot, session:capabilities,
    room:control]`.
 6. `split_join_events` sends `room:snapshot` and `session:capabilities`
@@ -459,11 +459,11 @@ reconnect timer, closes the WebSocket). Page-local feature subscriptions
 counted as online) → `registry.leave_all(socket)` returns departures (rooms
 where the user's last socket left) → `hub::departure.rs:note_participants_left`
 removes each participant row (`remove_participant`, which also drops that
-user's pointer and stamps `empty_since_ms` when the room empties) and fans
+user's pointer and stamps `empty_since` when the room empties) and fans
 out `presence:batch` immediately → `note_rooms_quiet` stamps
-`empty_since_ms` on rooms with no members left.
+`empty_since` on rooms with no members left.
 
-**Store writes.** `room:{id}:state` (participant removal, `empty_since_ms`).
+**Store writes.** `room:{id}:state` (participant removal, `empty_since`).
 
 **Resulting UI, others.** The departed viewer disappears from the viewers
 strip on the next `presence:batch` (immediate, not ticker-paced).

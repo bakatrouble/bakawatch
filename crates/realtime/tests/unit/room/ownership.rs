@@ -1,5 +1,6 @@
 use bakawatch_realtime::room::ownership::*;
 use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
@@ -7,23 +8,28 @@ use bakawatch_schema::room::{Participant, create_room_state};
 
 fn rigged_state() -> RoomState {
     let mut s = create_room_state("r1", "owner", OwnerKind::User, 1000);
-    add_participant(&mut s, "owner", Participant::new(Role::Owner, 10), 1001);
+    add_participant(
+        &mut s,
+        "owner",
+        Participant::new(Role::Owner, from_unix_millis(10)),
+        1001,
+    );
     add_participant(
         &mut s,
         "late-mod",
-        Participant::new(Role::Moderator, 30),
+        Participant::new(Role::Moderator, from_unix_millis(30)),
         1002,
     );
     add_participant(
         &mut s,
         "early-mod",
-        Participant::new(Role::Moderator, 20),
+        Participant::new(Role::Moderator, from_unix_millis(20)),
         1003,
     );
     add_participant(
         &mut s,
         "early-guest",
-        Participant::new(Role::Guest, 5),
+        Participant::new(Role::Guest, from_unix_millis(5)),
         1004,
     );
     s
@@ -47,7 +53,12 @@ fn prune_falls_back_to_earliest_guest() {
 fn prune_returns_none_without_candidates() {
     let mut s = create_room_state("r1", "owner", OwnerKind::User, 1000);
     assert_eq!(prune_successor(&s), None);
-    add_participant(&mut s, "owner", Participant::new(Role::Owner, 10), 1001);
+    add_participant(
+        &mut s,
+        "owner",
+        Participant::new(Role::Owner, from_unix_millis(10)),
+        1001,
+    );
     assert_eq!(prune_successor(&s), None);
 }
 
@@ -59,7 +70,7 @@ fn transfer_rewrites_owner_and_logs_in_one_update() {
 
     assert_eq!(s.owner_id, "early-mod");
     assert_eq!(s.owner_kind, OwnerKind::Anonymous);
-    assert_eq!(s.owner_updated_at, 2000);
+    assert_eq!(s.owner_updated_at, from_unix_millis(2000));
     assert_eq!(s.creator.id, "owner", "creator is audit, not owner");
     assert_eq!(s.participants["early-mod"].role, Role::Owner);
     assert_eq!(s.participants["late-mod"].role, Role::Moderator);

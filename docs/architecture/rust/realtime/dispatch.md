@@ -72,7 +72,7 @@ The shells do identity and persistence, then call these.
 | Item | Signature | Behaviour |
 | --- | --- | --- |
 | `join_username` | `fn join_username(state: &RoomState, caller: &Caller, requested: Option<&str>) -> Option<String>` | Explicit username wins. An anonymous caller with none keeps the name it already has in this room, else gets a random petname slug. Accounts without a username get `None`. |
-| `apply_join` | `fn apply_join(state: &mut RoomState, caller: &Caller, payload: &JoinPayload, now_ms: i64) -> Result<Role, JoinReject>` | Password gate first (`Err` leaves the state untouched). Role: owner by id match, else `default_join_role`. Builds a participant (`Participant::new(role, now)`, username above) and `add_participant` (clears `empty_since_ms`). Returns the role. |
+| `apply_join` | `fn apply_join(state: &mut RoomState, caller: &Caller, payload: &JoinPayload, now_ms: i64) -> Result<Role, JoinReject>` | Password gate first (`Err` leaves the state untouched). Role: owner by id match, else `default_join_role`. Builds a participant (`Participant::new(role, now)`, username above) and `add_participant` (clears `empty_since`). Returns the role. |
 | `join_events` | `fn join_events(state, room_id, caller, role, youtube_iframe_default) -> Vec<Value>` | The three success events: snapshot, capabilities, control. |
 
 ---

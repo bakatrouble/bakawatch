@@ -18,6 +18,7 @@
 //!
 //! [`RoomSecurity`]: bakawatch_schema::room::RoomSecurity
 
+use bakawatch_schema::instant::from_unix_millis;
 use thiserror::Error;
 
 use bakawatch_schema::room::{Role, RoomState};
@@ -63,7 +64,7 @@ pub fn apply_join_password(
     security.join_password_salt = salt;
     security.join_password_hash = Some(phc_hash);
     security.join_password_enabled = true;
-    security.join_password_updated_at = Some(now_ms);
+    security.join_password_updated_at = Some(from_unix_millis(now_ms));
     bump_admission(state, now_ms);
 }
 
@@ -75,7 +76,7 @@ pub fn clear_join_password(state: &mut RoomState, now_ms: i64) {
     security.join_password_hash = None;
     security.join_password_salt = None;
     security.join_password_enabled = false;
-    security.join_password_updated_at = Some(now_ms);
+    security.join_password_updated_at = Some(from_unix_millis(now_ms));
     bump_admission(state, now_ms);
 }
 
@@ -120,7 +121,7 @@ pub fn set_participant_role(
         return Err(ParticipantRoleError::CannotChangeOwner);
     }
     entry.role = role;
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
     Ok(())
 }
 
@@ -131,7 +132,7 @@ pub fn set_participant_role(
 /// fan out `room:snapshot` so clients learn the effective value.
 pub fn set_youtube_iframe(state: &mut RoomState, enabled: Option<bool>, now_ms: i64) {
     state.youtube_iframe = enabled;
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
 }
 
 /// Bump `admissionVersion` and touch the room's `updated_at`.
@@ -140,5 +141,5 @@ pub fn set_youtube_iframe(state: &mut RoomState, enabled: Option<bool>, now_ms: 
 /// (`identity::argon`) can reuse it; conceptually crate-internal to the domain.
 pub fn bump_admission(state: &mut RoomState, now_ms: i64) {
     state.room_security.admission_version = state.room_security.admission_version.saturating_add(1);
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
 }

@@ -15,6 +15,7 @@ use bakawatch_realtime::room::lifecycle::sweep::{
     DEFAULT_SWEEP_INTERVAL_SECS, SweepOutcome, TEMP_ROOM_EMPTY_TTL_MS, sweep_once, sweepable,
 };
 use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 use bakawatch_store::Store;
@@ -76,12 +77,17 @@ async fn sweepable_table() {
     // Temporary + empty for exactly 24 h: sweepable (boundary inclusive).
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     assert!(!is_permanent(&temp), "random slug rooms are temporary");
-    temp.empty_since_ms = Some(T0);
+    temp.empty_since = Some(from_unix_millis(T0));
     assert!(!sweepable(&temp, T0 + TEMP_ROOM_EMPTY_TTL_MS - 1));
     assert!(sweepable(&temp, T0 + TEMP_ROOM_EMPTY_TTL_MS));
 
     // Joined users keep a temporary room.
-    add_participant(&mut temp, "u1", Participant::new(Role::Guest, T0), T0);
+    add_participant(
+        &mut temp,
+        "u1",
+        Participant::new(Role::Guest, from_unix_millis(T0)),
+        T0,
+    );
     assert!(!sweepable(&temp, T0 + 25 * HOUR_MS));
 
     // Permanent rooms are never sweepable, even empty for 25 h.
@@ -98,7 +104,7 @@ async fn sweepable_table() {
 
     // Unknown empty age: keep.
     let mut unknown = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
-    unknown.empty_since_ms = None;
+    unknown.empty_since = None;
     assert!(!sweepable(&unknown, T0 + 25 * HOUR_MS));
 }
 
@@ -106,7 +112,7 @@ async fn sweepable_table() {
 async fn empty_temporary_room_kept_until_24h_then_deleted() {
     let (store, kv) = fixture().await;
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
-    temp.empty_since_ms = Some(T0);
+    temp.empty_since = Some(from_unix_millis(T0));
     put_room(&store, &temp).await;
     let room = temp.room_id.clone();
 
@@ -148,7 +154,12 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
 async fn temporary_room_with_users_is_kept() {
     let (store, _kv) = fixture().await;
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
-    add_participant(&mut temp, "u1", Participant::new(Role::Owner, T0), T0 + 1);
+    add_participant(
+        &mut temp,
+        "u1",
+        Participant::new(Role::Owner, from_unix_millis(T0)),
+        T0 + 1,
+    );
     put_room(&store, &temp).await;
 
     // The room has participants, so its empty age is cleared: it is not a
@@ -196,9 +207,9 @@ async fn permanent_room_never_swept_even_empty_25h() {
 async fn live_rooms_are_kept_and_passes_are_idempotent() {
     let (store, _kv) = fixture().await;
     let mut a = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
-    a.empty_since_ms = Some(T0);
+    a.empty_since = Some(from_unix_millis(T0));
     let mut b = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
-    b.empty_since_ms = Some(T0);
+    b.empty_since = Some(from_unix_millis(T0));
     put_room(&store, &a).await;
     put_room(&store, &b).await;
     let b_id = b.room_id.clone();
@@ -250,13 +261,13 @@ async fn stale_registry_row_with_live_user_is_kept() {
     let (store, _kv) = fixture().await;
     let slug = generate_random_slug();
     let mut snap = create_room_state(&slug, "u1", OwnerKind::User, T0);
-    snap.empty_since_ms = Some(T0);
+    snap.empty_since = Some(from_unix_millis(T0));
     put_room(&store, &snap).await;
     let mut current = snap.clone();
     add_participant(
         &mut current,
         "u1",
-        Participant::new(Role::Owner, T0 + HOUR_MS),
+        Participant::new(Role::Owner, from_unix_millis(T0 + HOUR_MS)),
         T0 + HOUR_MS,
     );
     put_room(&store, &current).await;
@@ -291,7 +302,7 @@ async fn room_without_live_record_is_swept_as_empty() {
     let (store, _kv) = fixture().await;
     let slug = generate_random_slug();
     let mut snap = create_room_state(&slug, "u1", OwnerKind::User, T0);
-    snap.empty_since_ms = Some(T0);
+    snap.empty_since = Some(from_unix_millis(T0));
     put_room(&store, &snap).await;
     bakawatch_realtime::room::lifecycle::delete::remove_room_data(&store, &slug, &snap)
         .await
@@ -317,19 +328,19 @@ async fn upgraded_room_is_not_swept_but_control_is() {
     let (store, _kv) = fixture().await;
     // An empty temporary room, old enough to sweep...
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
-    temp.empty_since_ms = Some(T0);
+    temp.empty_since = Some(from_unix_millis(T0));
     let old = temp.room_id.clone();
     put_room(&store, &temp).await;
     // ... plus one that stays temporary as the control.
     let mut control = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
-    control.empty_since_ms = Some(T0);
+    control.empty_since = Some(from_unix_millis(T0));
     let control_id = control.room_id.clone();
     put_room(&store, &control).await;
 
     // The slug upgrade moves the record and marks it permanent.
     let outcome = store
         .rooms
-        .rename_room(&old, "upgraded-room", T0 + 1)
+        .rename_room(&old, "upgraded-room", from_unix_millis(T0 + 1))
         .await
         .expect("rename");
     assert!(

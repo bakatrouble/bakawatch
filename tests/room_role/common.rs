@@ -3,6 +3,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::Value;
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
@@ -123,7 +124,17 @@ pub(crate) fn owner_room_with_guest(
     guest_uid: &str,
 ) -> bakawatch_schema::room::RoomState {
     let mut state = create_room_state("room-1", owner_uid, OwnerKind::User, 1);
-    add_participant(&mut state, owner_uid, Participant::new(Role::Owner, 1), 1);
-    add_participant(&mut state, guest_uid, Participant::new(Role::Guest, 1), 1);
+    add_participant(
+        &mut state,
+        owner_uid,
+        Participant::new(Role::Owner, from_unix_millis(1)),
+        1,
+    );
+    add_participant(
+        &mut state,
+        guest_uid,
+        Participant::new(Role::Guest, from_unix_millis(1)),
+        1,
+    );
     state
 }

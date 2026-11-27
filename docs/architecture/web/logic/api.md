@@ -231,7 +231,7 @@ Re-exports `ParticipantKickRequest`, `ParticipantRoleRequest`,
 | Symbol | Behaviour |
 | --- | --- |
 | `MyRoomCurrentItem` | `{name, thumbnailUrl?}` (name falls back to the source URL server-side). |
-| `MyRoomRow` | `{roomId, displayName?, createdAt, hasPassword, defaultJoinRole, permanent, currentItem: MyRoomCurrentItem \| null, viewerCount}`. |
+| `MyRoomRow` | `{roomId, displayName?, createdAt, hasPassword, defaultJoinRole, permanent, currentItem: MyRoomCurrentItem \| null, viewerCount}`; `createdAt` is an RFC 3339 string. |
 | `listMyRooms()` | Plain `fetch` to `<API_BASE>/api/me/rooms` with `credentials: 'same-origin'` (no generated operation exists). 401 → `not-logged-in`; other non-2xx → `rooms-failed`; a JSON parse error or a body without a `rooms` array → `rooms-failed`. Validates rows with `isMyRoomRow`, returns at most 200. Telemetry: `logApiFailure` on every failure path. |
 | `deleteRoom(id, confirm)` | `DELETE /api/rooms/{id}` with `{confirm, identity?}` (pair when present). 400 `confirm_mismatch` → `confirm-mismatch`; 401 `not-logged-in`; 403 `not-allowed`; 404 `not-found`; else `delete-failed`. |
 | `ParticipantRole` | `'moderator' \| 'guest'`. |
@@ -251,7 +251,7 @@ optional `displayName`), `isMyRoomCurrentItem(item)`.
 | `UpdateUserPatch` | `{siteRole?: 'user' \| 'admin'; disabled?: boolean}`. |
 | `listUsers(limit = 50, offset = 0)` | `GET /api/admin/users?limit&offset` (max 200) → `AdminUser[]` via `toAdminUser`. Errors through `adminError`. |
 | `updateUser(uid, patch)` | `PATCH /api/admin/users/{uid}` → `AdminUser`. 400 `self_action_forbidden` → `self-action-forbidden`; 400 `invalid_site_role` → `invalid-role`; else `adminError`. |
-| `AdminRoomRow` | `{id, slug, ownerId, ownerKind, participantCount, createdAt}`. |
+| `AdminRoomRow` | `{id, slug, ownerId, ownerKind, participantCount, createdAt, updatedAt}`, the times RFC 3339 strings. |
 | `listAllRooms()` | Pages `GET /api/admin/rooms?limit=200&offset` until `total` is reached (or a page is empty), concatenating rows. The 200 body is untyped `{rooms, total}`; a shape mismatch is reported as `admin-failed` at status 200. |
 
 Internal `toAdminUser(data)` maps `id → uid` and `siteRole === 'admin' →

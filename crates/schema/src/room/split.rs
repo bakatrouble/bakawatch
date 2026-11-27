@@ -16,6 +16,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 
 use crate::room::PresenceFields;
 use crate::room::items::{DurableItem, ResolvedItem};
@@ -28,27 +29,27 @@ pub struct DurableRoom {
     pub room_id: String,
     pub owner_id: String,
     pub owner_kind: crate::room::OwnerKind,
-    pub owner_updated_at: i64,
+    pub owner_updated_at: OffsetDateTime,
     pub creator: Creator,
     pub youtube_iframe: Option<bool>,
     /// SponsorBlock settings; `None` means the defaults.
     pub sponsor_block: Option<SponsorBlockSettings>,
     pub display_name: Option<String>,
     pub permanent: bool,
-    /// Unix millis when the room last became empty; `None` while occupied.
-    pub empty_since_ms: Option<i64>,
+    /// When the room last became empty; `None` while occupied.
+    pub empty_since: Option<OffsetDateTime>,
     /// Durable playlist items, in queue order.
     pub playlist: Vec<DurableItem>,
     /// Participant roles, kept apart from presence so a role survives a
     /// restart while the socket does not.
     pub roles: BTreeMap<String, Role>,
     pub room_security: RoomSecurity,
-    /// Unix millis of room creation.
-    pub created_at: i64,
+    /// When the room was created.
+    pub created_at: OffsetDateTime,
     /// The room instance id (see [`RoomState::instance_id`]).
     pub instance_id: uuid::Uuid,
-    /// Last durable write (unix millis).
-    pub updated_at: i64,
+    /// Last durable write.
+    pub updated_at: OffsetDateTime,
 }
 
 /// Ephemeral half: the Valkey live record.
@@ -60,8 +61,9 @@ pub struct EphemeralRoom {
     pub action_log: Vec<ActionLogEntry>,
     #[serde(default)]
     pub participants: HashMap<String, EphemeralParticipant>,
-    /// Last ephemeral write (unix millis) and its monotonic fencing counter.
-    pub updated_at: i64,
+    /// Last ephemeral write and its monotonic fencing counter.
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
     #[serde(default)]
     pub revision: u64,
 }
@@ -72,7 +74,8 @@ pub struct EphemeralRoom {
 pub struct EphemeralParticipant {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
-    pub connected_at: i64,
+    #[serde(with = "time::serde::rfc3339")]
+    pub connected_at: OffsetDateTime,
     pub presence: PresenceFields,
 }
 
@@ -88,13 +91,13 @@ pub struct SplitRoom {
 impl EphemeralRoom {
     /// An empty live record for a freshly created room.
     #[must_use]
-    pub fn empty(now_ms: i64) -> Self {
+    pub fn empty(now: OffsetDateTime) -> Self {
         Self {
             playback: Playback::default(),
             generation: 1,
             action_log: Vec::new(),
             participants: HashMap::new(),
-            updated_at: now_ms,
+            updated_at: now,
             revision: 0,
         }
     }
@@ -138,7 +141,7 @@ pub fn split(state: &RoomState) -> SplitRoom {
             sponsor_block: state.sponsor_block.clone(),
             display_name: state.display_name.clone(),
             permanent: state.permanent,
-            empty_since_ms: state.empty_since_ms,
+            empty_since: state.empty_since,
             playlist: state.playlist.iter().map(DurableItem::of).collect(),
             roles,
             room_security: state.room_security.clone(),
@@ -176,7 +179,8 @@ pub fn merge<S: std::hash::BuildHasher>(
             Participant {
                 role: *role,
                 username: transient.and_then(|live| live.username.clone()),
-                connected_at: transient.map_or(0, |live| live.connected_at),
+                connected_at: transient
+                    .map_or(OffsetDateTime::UNIX_EPOCH, |live| live.connected_at),
                 presence: transient
                     .map_or_else(PresenceFields::default, |live| live.presence.clone()),
             },
@@ -213,7 +217,7 @@ pub fn merge<S: std::hash::BuildHasher>(
         sponsor_block: durable.sponsor_block,
         display_name: durable.display_name,
         permanent: durable.permanent,
-        empty_since_ms: durable.empty_since_ms,
+        empty_since: durable.empty_since,
         playlist,
         playback: ephemeral.playback,
         participants,

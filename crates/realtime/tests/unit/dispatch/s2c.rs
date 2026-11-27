@@ -1,5 +1,6 @@
 use bakawatch_realtime::dispatch::s2c::*;
 use bakawatch_realtime::identity::argon::set_join_password;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
@@ -45,9 +46,24 @@ fn presence_entries_keep_join_order() {
     use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
     let mut state = sample_state();
-    add_participant(&mut state, "u-late", Participant::new(Role::Guest, 30), 30);
-    add_participant(&mut state, "u-early", Participant::new(Role::Guest, 10), 10);
-    add_participant(&mut state, "u-mid", Participant::new(Role::Guest, 20), 20);
+    add_participant(
+        &mut state,
+        "u-late",
+        Participant::new(Role::Guest, from_unix_millis(30)),
+        30,
+    );
+    add_participant(
+        &mut state,
+        "u-early",
+        Participant::new(Role::Guest, from_unix_millis(10)),
+        10,
+    );
+    add_participant(
+        &mut state,
+        "u-mid",
+        Participant::new(Role::Guest, from_unix_millis(20)),
+        20,
+    );
     let entries = presence_entries(&state);
     let ids: Vec<String> = entries.iter().map(|e| e.user_id.clone()).collect();
     assert_eq!(ids, ["u-early", "u-mid", "u-late"]);
@@ -58,7 +74,12 @@ fn presence_entries_list_participants() {
     use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
     let mut state = sample_state();
-    add_participant(&mut state, "u1", Participant::new(Role::Guest, 10), 10);
+    add_participant(
+        &mut state,
+        "u1",
+        Participant::new(Role::Guest, from_unix_millis(10)),
+        10,
+    );
     let entries = presence_entries(&state);
     assert_eq!(entries.len(), 1);
     assert_eq!(entries[0].user_id, "u1");

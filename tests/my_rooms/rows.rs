@@ -3,6 +3,7 @@
 //! the 200-row cap.
 
 use axum::http::StatusCode;
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 
 use bakawatch_schema::room::create_room_state;
@@ -43,7 +44,7 @@ async fn owner_sees_own_rooms_only() {
         body["rooms"],
         json!([{
             "roomId": "own-room",
-            "createdAt": 2000,
+            "createdAt": "1970-01-01T00:00:02Z",
             "hasPassword": true,
             "defaultJoinRole": "moderator",
             "permanent": true,
@@ -74,7 +75,7 @@ async fn rows_carry_display_name_when_set() {
             {
                 "roomId": "named-room",
                 "displayName": "Cozy Lounge",
-                "createdAt": 2000,
+                "createdAt": "1970-01-01T00:00:02Z",
                 "hasPassword": false,
                 "defaultJoinRole": "guest",
                 "permanent": true,
@@ -83,7 +84,7 @@ async fn rows_carry_display_name_when_set() {
             },
             {
                 "roomId": "plain-room",
-                "createdAt": 1000,
+                "createdAt": "1970-01-01T00:00:01Z",
                 "hasPassword": false,
                 "defaultJoinRole": "guest",
                 "permanent": true,
@@ -156,9 +157,10 @@ async fn rows_carry_current_item_and_viewer_count() {
         },
     ];
     for (user, role) in [("u-1", Role::Owner), ("u-2", Role::Guest)] {
-        state
-            .participants
-            .insert(user.to_owned(), Participant::new(role, 2000));
+        state.participants.insert(
+            user.to_owned(),
+            Participant::new(role, from_unix_millis(2000)),
+        );
     }
     put_room(&store, &state).await;
     put_room(

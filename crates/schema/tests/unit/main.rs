@@ -5,4 +5,5 @@
 )]
 
 mod http;
+mod instant;
 mod ws;

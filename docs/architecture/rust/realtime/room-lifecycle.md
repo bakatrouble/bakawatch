@@ -113,11 +113,10 @@ rejected. No keyspace SCAN is used.
 | `DeleteError` | `enum { NotFound, Forbidden, Store(String) }` | `code()` → `room_not_found`, `unauthorized`, `internal`. |
 | `confirm_matches` | `fn confirm_matches(state: &RoomState, confirm: &str) -> bool` | `state.room_id == confirm`; shared by HTTP and WS paths. |
 | `is_site_admin` | `fn is_site_admin(actor: &Caller) -> bool` | `Caller::Account { site_role: Admin, .. }` only. |
-| `delete_audit_entry` | `fn delete_audit_entry(actor: &str, room_id: &str, now_secs: u64) -> AuditEntry` | The entry `{actor, action: AuditAction::RoomDelete, target, time_secs}` for the SQL audit log. |
+| `delete_audit_entry` | `fn delete_audit_entry(actor: &str, room_id: &str, occurred_at: time::OffsetDateTime) -> AuditEntry` | The entry `{actor, action: AuditAction::RoomDelete, target, occurred_at}` for the SQL audit log. |
 | `check_owner` | `async fn check_owner(store, state, actor) -> Result<bool, DeleteError>` | Id match; account owners pass; anonymous owners verify against `store.live.identity_hash` (`Store` error on a read failure). Used by kick, role change, settings, delete. |
 | `delete_room` | `async fn delete_room(store, room_id, actor) -> Result<DeleteOutcome, DeleteError>` | Loads state (`NotFound`), checks owner or admin (`Forbidden`), `remove_room_data`, `store.rooms.remove_room`, and when an admin deletes someone else's room appends one audit entry. Logs `info!` with redacted room and actor (never the display name). |
 | `remove_room_data` | `async fn remove_room_data(store, room_id, state) -> Result<(), DeleteError>` | Builds the garbage list: state key, identity key, presence key; `take_room_media` → `local_media` + `local_media_blocks` keys per id; `take_room_previews` → `playlist_preview` keys per id; `delete_keys`. Then `store.media.viewer_delete_room`, `remove_from_index(room_id, owner_uid)` (owner uid only when `owner_kind == User`), `remove_from_pending`. No ownership check; used by the sweeper too. |
-| `now_secs` (private) | `fn now_secs() -> u64` | Audit timestamps, second resolution. |
 
 `take_room_media` / `take_room_previews` pop the per-room index sets, so a
 second call sees nothing.
@@ -140,7 +139,7 @@ Random-slug rooms are temporary: once empty for `TEMP_ROOM_EMPTY_TTL_MS`
 (24 h) they are deleted. Candidates come from the SQL registry
 (`sweep_candidates(cutoff)`), permanence is the guard; each candidate is
 rechecked against live Valkey (canonical): no participants and
-`empty_since_ms` past the cutoff. A stale registry row (live state gone) is
+`empty_since` past the cutoff. A stale registry row (live state gone) is
 removed from the registry and counts as kept. Socket liveness keeps a room.
 
 | Item | Shape / signature | Behaviour |
@@ -149,7 +148,7 @@ removed from the registry and counts as kept. Socket liveness keeps a room.
 | `DEFAULT_SWEEP_INTERVAL_SECS` | `pub const u64 = 600` | Default pass interval. |
 | `SweepOutcome` | `struct { checked: usize, deleted: usize }` (`Default, Copy`) | One pass. |
 | `SweepError` | `enum { Registry(SqlStoreError), Store(DeleteError) }` | The next tick retries. |
-| `sweepable` | `fn sweepable(state: &RoomState, now_ms: i64) -> bool` | Not permanent, no participants, and `empty_since_ms` at least 24 h old; a record without the stamp is kept. |
+| `sweepable` | `fn sweepable(state: &RoomState, now_ms: i64) -> bool` | Not permanent, no participants, and `empty_since` at least 24 h old; a record without the stamp is kept. |
 | `load_live_state` (private) | `async fn -> Result<Option<RoomState>, SweepError>` | `get_state`, mapping failures to `Store`. |
 | `drop_stale_row` (private) | `async fn(store, room_id) -> Result<bool, SweepError>` | `rooms.remove_room`; always `Ok(false)`. |
 | `delete_if_sweepable` (private) | `async fn(store, room_id, live, now_ms) -> Result<bool, SweepError>` | `remove_room_data` + `rooms.remove_room`; `debug!` `temporary room swept` (redacted). |
@@ -165,8 +164,8 @@ removed from the registry and counts as kept. Socket liveness keeps a room.
 ```mermaid
 stateDiagram-v2
   [*] --> Claimed: create_room wins the slug claim
-  Claimed --> Live: participant joins (empty_since_ms cleared)
-  Live --> Empty: last participant leaves (empty_since_ms stamped)
+  Claimed --> Live: participant joins (empty_since cleared)
+  Live --> Empty: last participant leaves (empty_since stamped)
   Empty --> Live: participant joins
   Empty --> Swept: temporary and empty >= 24 h and not live on sockets
   Live --> Deleted: owner or site admin delete + confirm

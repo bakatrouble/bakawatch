@@ -108,7 +108,7 @@ async fn login_methods_cover_local_and_oidc() {
         site_role: SiteRole::User,
         disabled: false,
         has_password: true,
-        created_at: 0,
+        created_at: time::OffsetDateTime::UNIX_EPOCH,
     };
     assert_eq!(login_methods(&local_only, &[]), [LoginMethod::Local]);
     let oidc_only = AccountView {

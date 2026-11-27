@@ -45,9 +45,9 @@ Both optional, so an absent `identity` object and `{}` behave the same.
 
 | Type | Endpoint | Wire shape | Notes |
 | --- | --- | --- | --- |
-| `AdminRoomRow` | `GET /api/admin/rooms` | `{id, slug, ownerId, ownerKind, participantCount, createdAt}` | `ownerKind` is lowercase `user`/`anonymous`; rows sorted by slug |
+| `AdminRoomRow` | `GET /api/admin/rooms` | `{id, slug, ownerId, ownerKind, participantCount, createdAt, updatedAt}` | `ownerKind` is lowercase `user`/`anonymous`; times are RFC 3339 instants; rows sorted by slug |
 | `AdminRoomsResponse` | same | `{rooms, total}` | `total` across all pages |
-| `AdminUserRow` | `GET /api/admin/users`, `PATCH /api/admin/users/{uid}` response | `{id, username, siteRole, disabled, loginMethods, createdAt}` | `createdAt` is the stored unix-seconds string |
+| `AdminUserRow` | `GET /api/admin/users`, `PATCH /api/admin/users/{uid}` response | `{id, username, siteRole, disabled, loginMethods, createdAt}` | `createdAt` is an RFC 3339 instant |
 | `ListQuery` | `GET /api/admin/users` (query) | `{limit, offset}` | `limit` default 50 (`ADMIN_LIST_DEFAULT_LIMIT`), max 200 (`ADMIN_LIST_MAX_LIMIT`), clamped by the route; `offset` default 0 |
 | `PatchUser` | `PATCH /api/admin/users/{uid}` | `{siteRole?, disabled?}` | `{}` is a no-op returning the current row; `siteRole` other than `user`/`admin` → `400 invalid_site_role`; `disabled: true` revokes every session |
 
@@ -72,7 +72,7 @@ Every mutating body nests `identity: AnonymousIdentity` (defaulted).
 | `CreateRoomRequest` | `POST /api/rooms` | `{roomId?, identity?}` | `roomId` is a custom slug (logged-in only); absent or blank takes a random slug |
 | `CreateRoomResponse` | `POST /api/rooms` (201) | `{roomId}` | The claimed slug; the client joins it over the socket |
 | `CurrentItem` | inside `MyRoomRow` | `{name, thumbnailUrl}` | `name` falls back to the source URL; `thumbnailUrl` null when no server thumbnail |
-| `MyRoomRow` | `GET /api/me/rooms` | `{roomId, displayName?, createdAt, hasPassword, permanent, defaultJoinRole, currentItem, viewerCount}` | `createdAt` is `ownerUpdatedAt` in unix millis; `displayName` omitted when unset; `permanent` is the effective value (`is_permanent`); `currentItem` null when nothing queued; `viewerCount` is the live participant count |
+| `MyRoomRow` | `GET /api/me/rooms` | `{roomId, displayName?, createdAt, hasPassword, permanent, defaultJoinRole, currentItem, viewerCount}` | `createdAt` is the owner stamp as an RFC 3339 instant; `displayName` omitted when unset; `permanent` is the effective value (`is_permanent`); `currentItem` null when nothing queued; `viewerCount` is the live participant count |
 | `MyRoomsResponse` | `GET /api/me/rooms` | `{rooms}` | Newest first, at most `MY_ROOMS_MAX = 200` |
 | `AddUrlRequest` | `POST /api/rooms/{id}/playlist/items` | `{url, name?, identity}` | URL is SSRF-gated; room playlist limit enforced; `name` defaults to the URL |
 | `AddLocalRequest` | `POST /api/rooms/{id}/playlist/items/local` | `{localMediaId, name, mimeType, sizeBytes, durationSeconds?, identity}` | Local file announced with `local-media:ready`; size `1..=MAX_SIZE_BYTES` (handler) |

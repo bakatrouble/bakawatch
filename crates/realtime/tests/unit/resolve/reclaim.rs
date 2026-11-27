@@ -1,3 +1,4 @@
+use bakawatch_schema::instant::from_unix_millis;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -290,7 +291,7 @@ async fn concurrent_write_during_resolve_survives_the_save() {
         "i1".to_owned(),
         |_url: String, _name: Option<String>| async move {
             bakawatch_realtime::room::store::room_state_update(&racer, "r1", |state| {
-                state.empty_since_ms = Some(42);
+                state.empty_since = Some(from_unix_millis(42));
                 Ok::<(), std::convert::Infallible>(())
             })
             .await
@@ -306,7 +307,11 @@ async fn concurrent_write_during_resolve_survives_the_save() {
         .await
         .expect("read")
         .expect("room saved");
-    assert_eq!(room.empty_since_ms, Some(42), "concurrent write was lost");
+    assert_eq!(
+        room.empty_since,
+        Some(from_unix_millis(42)),
+        "concurrent write was lost"
+    );
     assert_eq!(saved_item(&store).await.ingest_status, "ready");
 }
 
@@ -332,7 +337,7 @@ async fn first_play_concurrent_write_during_resolve_survives() {
         &target,
         |_url: String, _name: Option<String>| async move {
             bakawatch_realtime::room::store::room_state_update(&racer, "r1", |state| {
-                state.empty_since_ms = Some(42);
+                state.empty_since = Some(from_unix_millis(42));
                 Ok::<(), std::convert::Infallible>(())
             })
             .await
@@ -354,6 +359,10 @@ async fn first_play_concurrent_write_during_resolve_survives() {
         .await
         .expect("read")
         .expect("room saved");
-    assert_eq!(room.empty_since_ms, Some(42), "concurrent write was lost");
+    assert_eq!(
+        room.empty_since,
+        Some(from_unix_millis(42)),
+        "concurrent write was lost"
+    );
     assert_eq!(saved_item(&store).await.ingest_status, "ready");
 }

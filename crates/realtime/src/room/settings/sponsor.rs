@@ -2,6 +2,7 @@
 //! per-category modes. A patch names only what it changes; the rest keeps
 //! its value, or the default when the room has no settings yet.
 
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::{RoomState, SPONSOR_CATEGORIES, SponsorBlockPatch};
 
 use super::SettingsRefusal;
@@ -31,6 +32,6 @@ pub fn set_sponsor_block(
         next.categories.insert(category.clone(), *mode);
     }
     state.sponsor_block = Some(next);
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
     Ok(())
 }

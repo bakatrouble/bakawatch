@@ -1836,8 +1836,8 @@ components:
       type: object
       properties:
         at:
-          type: integer
-          format: int64
+          type: string
+          format: date-time
         roomId:
           type: string
         actorUserId:
@@ -1862,7 +1862,7 @@ components:
       description: |-
         `room:snapshot` view of one log entry (the `actionLog` field).
 
-        Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
+        Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`. `at` is the RFC 3339 instant the entry was recorded.
     AddLocalRequest:
       type: object
       properties:
@@ -1932,9 +1932,9 @@ components:
           type: string
           description: Identity provider id (the `provider` of the link).
         linkedAt:
-          type: integer
-          format: int64
-          description: Unix seconds when the identity was linked.
+          type: string
+          format: date-time
+          description: When the identity was linked.
       required:
       - provider
       - linkedAt
@@ -1962,12 +1962,13 @@ components:
           format: int64
           minimum: 0
         createdAt:
-          type: integer
-          format: int64
+          type: string
+          format: date-time
+          description: When the room was created.
         updatedAt:
-          type: integer
-          format: int64
-          description: Unix millis of the room's last durable write.
+          type: string
+          format: date-time
+          description: When the room was last written durably.
       required:
       - id
       - slug
@@ -1976,7 +1977,7 @@ components:
       - participantCount
       - createdAt
       - updatedAt
-      description: "One row of `GET /api/admin/rooms`: the room record projected to the list shape."
+      description: "One row of `GET /api/admin/rooms`: the room record projected to the list shape. Times are RFC 3339 instants."
     AdminRoomsResponse:
       type: object
       properties:
@@ -2023,9 +2024,9 @@ components:
             $ref: "#/components/schemas/AdminIdentityLink"
           description: Linked OIDC identities, one per link, with the time each was linked.
         createdAt:
-          type: integer
-          format: int64
-          description: Unix seconds at creation.
+          type: string
+          format: date-time
+          description: When the account was created.
       required:
       - id
       - username
@@ -2531,9 +2532,9 @@ components:
           type: string
           description: Optional display name; null when unset.
         createdAt:
-          type: integer
-          format: int64
-          description: "`ownerUpdatedAt` in unix millis."
+          type: string
+          format: date-time
+          description: "The room's `ownerUpdatedAt`: when its current owner took the room."
         hasPassword:
           type: boolean
           description: Whether a join password is set.
@@ -2583,9 +2584,9 @@ components:
           - string
           - "null"
         connectedAt:
-          type: integer
-          format: int64
-          description: Join time in unix millis; decides prune succession order.
+          type: string
+          format: date-time
+          description: Join time; decides prune succession order.
       required:
       - role
       - connectedAt
@@ -3062,9 +3063,9 @@ components:
           type: boolean
         joinPasswordUpdatedAt:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: date-time
         admissionVersion:
           type: integer
           format: int64
@@ -3158,9 +3159,9 @@ components:
           type: boolean
           description: Custom-slug rooms are permanent; random-slug rooms are swept.
         updatedAt:
-          type: integer
-          format: int64
-          description: Server clock (ms) of the room's last update.
+          type: string
+          format: date-time
+          description: When the room was last updated.
         generation:
           type: integer
           format: int64

@@ -34,9 +34,9 @@ Owns: nothing; operates on `&mut RoomState`. Depends on
 
 | Item | Signature | Behaviour / effects |
 | --- | --- | --- |
-| `now_ms` | `fn now_ms() -> i64` | Wall clock in unix millis; `0` when the clock is before the epoch; clamped to `i64::MAX`. Callers pass this value into the pure helpers. |
-| `add_participant` | `fn add_participant(state: &mut RoomState, user_id: &str, participant: Participant, now_ms: i64)` | Insert-or-replace a participant; clears `empty_since_ms` (joining means not empty); stamps `updated_at`. Never touches owner fields. |
-| `remove_participant` | `fn remove_participant(state: &mut RoomState, user_id: &str, now_ms: i64) -> Option<Participant>` | Removes the row and the user's playback pointer; when the last participant leaves, stamps `empty_since_ms = now`; stamps `updated_at` only when a row was removed. Owner fields unchanged. Returns the removed row. |
+| `now_ms` | `fn now_ms() -> i64` | Wall clock in unix millis; `0` when the clock is before the epoch; clamped to `i64::MAX`. Callers pass this value into the pure helpers, which keep playback and wait arithmetic in integer millis. A stamp on the record is the same reading as an instant, `bakawatch_schema::instant::from_unix_millis(now_ms)`. |
+| `add_participant` | `fn add_participant(state: &mut RoomState, user_id: &str, participant: Participant, now_ms: i64)` | Insert-or-replace a participant; clears `empty_since` (joining means not empty); stamps `updated_at`. Never touches owner fields. |
+| `remove_participant` | `fn remove_participant(state: &mut RoomState, user_id: &str, now_ms: i64) -> Option<Participant>` | Removes the row and the user's playback pointer; when the last participant leaves, stamps `empty_since = now`; stamps `updated_at` only when a row was removed. Owner fields unchanged. Returns the removed row. |
 | `append_action_log` | `fn append_action_log(state: &mut RoomState, entry: ActionLogEntry, limit: usize)` | Push then `drain(..excess)` so at most `limit` entries remain; `limit = 0` keeps the log empty. |
 
 ---

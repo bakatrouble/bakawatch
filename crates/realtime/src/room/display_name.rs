@@ -11,6 +11,7 @@
 //! into this module with an already authorized request. These functions
 //! mutate the room state unconditionally.
 
+use bakawatch_schema::instant::from_unix_millis;
 use thiserror::Error;
 
 use bakawatch_schema::room::RoomState;
@@ -52,6 +53,6 @@ pub fn set_display_name(
     } else {
         state.display_name = None;
     }
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
     Ok(())
 }

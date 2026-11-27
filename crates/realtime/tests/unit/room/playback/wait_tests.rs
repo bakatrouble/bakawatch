@@ -1,6 +1,7 @@
 //! Buffering wait: the room holds for a stalled moderator or owner, resumes
 //! when they recover, drops a stall at the cap, and yields to user intent.
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
 use bakawatch_realtime::room::playback::wait::{
@@ -20,14 +21,24 @@ const LIMIT: u32 = 500;
 /// A playing room (not paused) with an owner, a moderator, and a guest.
 fn playing_room() -> RoomState {
     let mut state = create_room_state("room-1", "owner", OwnerKind::User, NOW);
-    add_participant(&mut state, "owner", Participant::new(Role::Owner, NOW), NOW);
+    add_participant(
+        &mut state,
+        "owner",
+        Participant::new(Role::Owner, from_unix_millis(NOW)),
+        NOW,
+    );
     add_participant(
         &mut state,
         "mod",
-        Participant::new(Role::Moderator, NOW),
+        Participant::new(Role::Moderator, from_unix_millis(NOW)),
         NOW,
     );
-    add_participant(&mut state, "guest", Participant::new(Role::Guest, NOW), NOW);
+    add_participant(
+        &mut state,
+        "guest",
+        Participant::new(Role::Guest, from_unix_millis(NOW)),
+        NOW,
+    );
     state.playlist.push(PlaylistItem {
         id: "item-1".to_owned(),
         ..Default::default()

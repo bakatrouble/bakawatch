@@ -14,6 +14,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
@@ -125,7 +126,12 @@ async fn patch(
 
 fn owner_room(owner_uid: &str) -> bakawatch_schema::room::RoomState {
     let mut state = create_room_state("room-1", owner_uid, OwnerKind::User, 1);
-    add_participant(&mut state, owner_uid, Participant::new(Role::Owner, 1), 1);
+    add_participant(
+        &mut state,
+        owner_uid,
+        Participant::new(Role::Owner, from_unix_millis(1)),
+        1,
+    );
     state
 }
 
@@ -157,7 +163,12 @@ async fn slug_rename_moves_the_room_with_the_other_settings() {
 
     put_room(&store, &owner_room(&uid)).await;
     let mut taken = create_room_state("taken", &uid, OwnerKind::User, 1);
-    add_participant(&mut taken, &uid, Participant::new(Role::Owner, 1), 1);
+    add_participant(
+        &mut taken,
+        &uid,
+        Participant::new(Role::Owner, from_unix_millis(1)),
+        1,
+    );
     put_room(&store, &taken).await;
     let (status, body) = patch(
         app(store.clone(), &sessions),

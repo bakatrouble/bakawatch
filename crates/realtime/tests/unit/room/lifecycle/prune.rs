@@ -4,6 +4,7 @@ use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::room::lifecycle::prune::{OWNER_PRUNE_GRACE_MS, PruneOutcome, prune_once};
 use bakawatch_realtime::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
 use bakawatch_realtime::room::state::{add_participant, now_ms};
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState, create_room_state};
 use bakawatch_store::Store;
 
@@ -13,15 +14,25 @@ const LOG_LIMIT: u32 = 500;
 /// `others` is set. Anonymous owners resolve without an account row.
 async fn seed(store: &Store, room: &str, owner_kind: OwnerKind, others: bool) {
     let mut record = create_room_state(room, "owner-1", owner_kind, 1_700_000_000_000);
-    add_participant(&mut record, "owner-1", Participant::new(Role::Owner, 10), 1);
+    add_participant(
+        &mut record,
+        "owner-1",
+        Participant::new(Role::Owner, from_unix_millis(10)),
+        1,
+    );
     if others {
         add_participant(
             &mut record,
             "mod-1",
-            Participant::new(Role::Moderator, 20),
+            Participant::new(Role::Moderator, from_unix_millis(20)),
             2,
         );
-        add_participant(&mut record, "guest-1", Participant::new(Role::Guest, 30), 3);
+        add_participant(
+            &mut record,
+            "guest-1",
+            Participant::new(Role::Guest, from_unix_millis(30)),
+            3,
+        );
     }
     store.live.put_state(&record).await.expect("seed");
 }
@@ -153,7 +164,7 @@ async fn owner_back_before_grace_ends_keeps_owner() {
     add_participant(
         &mut rejoined,
         "owner-1",
-        Participant::new(Role::Owner, 40),
+        Participant::new(Role::Owner, from_unix_millis(40)),
         now_ms(),
     );
     store.live.put_state(&rejoined).await.expect("rejoin");

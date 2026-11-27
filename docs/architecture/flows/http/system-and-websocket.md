@@ -121,7 +121,7 @@ WS fan-out sources relevant to the HTTP routes: `room:snapshot`, `room:admission
 Invalidate/close behaviour: `room:deleted` closes the member sockets; a queue overflow closes
 with `1013`; drain closes with `1012`. On exit `close_socket`
 (`crates/ws/src/transport/close.rs`) drops the socket's memberships with
-`registry.leave_all(sock.id)`, and empty rooms get `empty_since_ms` stamped through
+`registry.leave_all(sock.id)`, and empty rooms get `empty_since` stamped through
 `RoomHub::note_rooms_quiet`.
 
 Web: `web/src/realtime/ws.ts` (channel path `/api/ws`, generated client at

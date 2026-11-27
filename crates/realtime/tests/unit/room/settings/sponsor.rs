@@ -1,3 +1,4 @@
+use bakawatch_schema::instant::from_unix_millis;
 use std::collections::BTreeMap;
 
 use bakawatch_realtime::room::settings::SettingsRefusal;
@@ -35,7 +36,7 @@ fn patch_sets_only_named_parts() {
     assert!(settings.enabled, "absent enabled keeps the default");
     assert_eq!(settings.mode(cat("sponsor")), SponsorMode::Show);
     assert_eq!(settings.mode(cat("selfpromo")), SponsorMode::Skip);
-    assert_eq!(state.updated_at, 200);
+    assert_eq!(state.updated_at, from_unix_millis(200));
 }
 
 #[test]
@@ -62,7 +63,7 @@ fn unknown_category_refuses_without_change() {
         Err(SettingsRefusal::InvalidPayload)
     );
     assert!(state.sponsor_block.is_none());
-    assert_eq!(state.updated_at, 100);
+    assert_eq!(state.updated_at, from_unix_millis(100));
 }
 
 /// The typed category named by its SponsorBlock id.

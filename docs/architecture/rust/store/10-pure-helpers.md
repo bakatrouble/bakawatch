@@ -64,7 +64,6 @@ depending on the realtime crate.
 | --- | --- |
 | `SITE_ROLE_ADMIN` | `"admin"` |
 | `AUDIT_ADMIN_MAX_ENTRIES` | `10_000` |
-| `now_secs()` | Unix seconds; `0` on a pre-epoch clock error |
 | `CreateResult` | `Created { uid }`, `NameTaken` |
 
 The `admin create` decision logic (`ensure_admin`) is documented as living in

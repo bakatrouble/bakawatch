@@ -3,6 +3,7 @@
 
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::Value;
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
@@ -136,18 +137,28 @@ pub(crate) async fn fixture() -> Fixture {
     let other_guest = register(&sessions, &store, "Other").await;
 
     let mut state = create_room_state("room-1", &owner.1, OwnerKind::User, 1);
-    add_participant(&mut state, &owner.1, Participant::new(Role::Owner, 1), 1);
+    add_participant(
+        &mut state,
+        &owner.1,
+        Participant::new(Role::Owner, from_unix_millis(1)),
+        1,
+    );
     add_participant(
         &mut state,
         &moderator.1,
-        Participant::new(Role::Moderator, 1),
+        Participant::new(Role::Moderator, from_unix_millis(1)),
         1,
     );
-    add_participant(&mut state, &guest.1, Participant::new(Role::Guest, 1), 1);
+    add_participant(
+        &mut state,
+        &guest.1,
+        Participant::new(Role::Guest, from_unix_millis(1)),
+        1,
+    );
     add_participant(
         &mut state,
         &other_guest.1,
-        Participant::new(Role::Guest, 1),
+        Participant::new(Role::Guest, from_unix_millis(1)),
         1,
     );
     put_room(&store, &state).await;

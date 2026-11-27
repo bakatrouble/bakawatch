@@ -84,12 +84,16 @@ pub fn is_site_admin(actor: &Caller) -> bool {
 
 /// One audit entry for an admin deleting someone else's room.
 #[must_use]
-pub fn delete_audit_entry(actor: &str, room_id: &str, now_secs: u64) -> AuditEntry {
+pub fn delete_audit_entry(
+    actor: &str,
+    room_id: &str,
+    occurred_at: time::OffsetDateTime,
+) -> AuditEntry {
     AuditEntry {
         actor: actor.to_owned(),
         action: AuditAction::RoomDelete,
         target: room_id.to_owned(),
-        time_secs: i64::try_from(now_secs).unwrap_or(i64::MAX),
+        occurred_at,
     }
 }
 
@@ -148,7 +152,7 @@ pub async fn delete_room(
         .await
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
     if admin && actor.user_id() != state.owner_id {
-        let entry = delete_audit_entry(actor.user_id(), room_id, now_secs());
+        let entry = delete_audit_entry(actor.user_id(), room_id, time::OffsetDateTime::now_utc());
         store
             .audit
             .append_audit(&entry)
@@ -236,13 +240,4 @@ pub async fn remove_room_data(
         .await
         .map_err(|err| store_err(&err))?;
     Ok(())
-}
-
-/// Current Unix time in seconds, for audit entries. Local copy of the
-/// `bakawatch_store::cli_admin::now_secs` helper, so the crate never imports
-/// the CLI layer; second resolution matches the A06 entries.
-fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
 }

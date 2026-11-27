@@ -1,4 +1,5 @@
 use bakawatch_realtime::room::state::{add_participant, append_action_log, remove_participant};
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::{
     ActionLogEntry, OwnerKind, Participant, PlaylistItem, PresenceFields, Role, RoomState,
     create_room_state, youtube_iframe_effective,
@@ -26,8 +27,8 @@ fn create_sets_owner_creator_and_counters() {
         "new rooms start temporary until claimed custom"
     );
     assert_eq!(
-        s.empty_since_ms,
-        Some(1_700_000_000_000),
+        s.empty_since,
+        Some(from_unix_millis(1_700_000_000_000)),
         "created with no participants: empty from the start"
     );
 }
@@ -47,7 +48,11 @@ fn youtube_iframe_effective_prefers_override() {
 fn action_log_is_bounded_oldest_first() {
     let mut s = sample_state();
     for i in 0..5 {
-        append_action_log(&mut s, ActionLogEntry::new(&format!("e{i}"), None, i), 3);
+        append_action_log(
+            &mut s,
+            ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
+            3,
+        );
     }
     let actions: Vec<&str> = s.action_log.iter().map(|e| e.action.as_str()).collect();
     assert_eq!(actions, vec!["e2", "e3", "e4"]);
@@ -56,20 +61,30 @@ fn action_log_is_bounded_oldest_first() {
 #[test]
 fn add_remove_participant_leaves_owner_alone() {
     let mut s = sample_state();
-    add_participant(&mut s, "owner-1", Participant::new(Role::Owner, 10), 11);
-    assert_eq!(s.empty_since_ms, None, "join clears the empty age");
-    add_participant(&mut s, "guest-1", Participant::new(Role::Guest, 12), 13);
+    add_participant(
+        &mut s,
+        "owner-1",
+        Participant::new(Role::Owner, from_unix_millis(10)),
+        11,
+    );
+    assert_eq!(s.empty_since, None, "join clears the empty age");
+    add_participant(
+        &mut s,
+        "guest-1",
+        Participant::new(Role::Guest, from_unix_millis(12)),
+        13,
+    );
     assert_eq!(s.participants.len(), 2);
     let removed = remove_participant(&mut s, "owner-1", 14);
     assert_eq!(removed.map(|p| p.role), Some(Role::Owner));
     assert_eq!(s.owner_id, "owner-1", "presence must not move ownership");
-    assert_eq!(s.empty_since_ms, None, "one member left: still not empty");
+    assert_eq!(s.empty_since, None, "one member left: still not empty");
     assert_eq!(remove_participant(&mut s, "nobody", 15), None);
-    assert_eq!(s.empty_since_ms, None, "miss changes nothing");
+    assert_eq!(s.empty_since, None, "miss changes nothing");
     remove_participant(&mut s, "guest-1", 16);
     assert_eq!(
-        s.empty_since_ms,
-        Some(16),
+        s.empty_since,
+        Some(from_unix_millis(16)),
         "last leave stamps the empty age"
     );
 }
@@ -97,26 +112,26 @@ fn json_round_trip_uses_camel_case_names() {
         Participant {
             role: Role::Moderator,
             username: Some("mo".to_owned()),
-            connected_at: 42,
+            connected_at: from_unix_millis(42),
             presence: PresenceFields::default(),
         },
         43,
     );
     append_action_log(
         &mut s,
-        ActionLogEntry::new("room.created", Some("u1"), 44),
+        ActionLogEntry::new("room.created", Some("u1"), from_unix_millis(44)),
         500,
     );
     // Secret material serializes only when present (server-side Valkey
     // JSON); populate it here so the name assertions below hold.
     s.room_security.join_password_enabled = true;
     s.youtube_iframe = Some(true);
-    s.room_security.join_password_updated_at = Some(45);
+    s.room_security.join_password_updated_at = Some(from_unix_millis(45));
     s.room_security.join_password_hash = Some("$argon2id$v=19$test".to_owned());
     s.room_security.join_password_salt = Some("dGVzdA".to_owned());
     s.display_name = Some("Lounge".to_owned());
     s.permanent = true;
-    s.empty_since_ms = Some(45);
+    s.empty_since = Some(from_unix_millis(45));
 
     let json = serde_json::to_string(&s).expect("serialize room state");
     for name in [
@@ -145,7 +160,7 @@ fn json_round_trip_uses_camel_case_names() {
         "youtubeIframe",
         "displayName",
         "permanent",
-        "emptySinceMs",
+        "emptySince",
         "updatedAt",
         "generation",
         "revision",

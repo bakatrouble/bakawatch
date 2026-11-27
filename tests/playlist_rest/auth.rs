@@ -2,6 +2,7 @@
 //! and guests, outsiders, and signed-in non-participants.
 
 use axum::http::StatusCode;
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
@@ -26,12 +27,14 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
         "owner-1",
         vec![item("item-0", "a"), item("item-1", "b")],
     );
-    state
-        .participants
-        .insert("mod-1".to_owned(), Participant::new(Role::Moderator, 1));
-    state
-        .participants
-        .insert("guest-1".to_owned(), Participant::new(Role::Guest, 1));
+    state.participants.insert(
+        "mod-1".to_owned(),
+        Participant::new(Role::Moderator, from_unix_millis(1)),
+    );
+    state.participants.insert(
+        "guest-1".to_owned(),
+        Participant::new(Role::Guest, from_unix_millis(1)),
+    );
     put_room(&store, &state).await;
     for (user, secret) in [("mod-1", "s-mod"), ("guest-1", "s-guest")] {
         store_identity(&store, "room-1", user, secret).await;
@@ -134,9 +137,10 @@ async fn signed_in_moderator_participant_allowed_stranger_denied() {
     let (_, stranger_cookie) = register(&sessions, &store, "Stranger").await;
 
     let mut state = room_with_items("room-1", &owner, vec![item("item-0", "a")]);
-    state
-        .participants
-        .insert(moderator.clone(), Participant::new(Role::Moderator, 1));
+    state.participants.insert(
+        moderator.clone(),
+        Participant::new(Role::Moderator, from_unix_millis(1)),
+    );
     put_room(&store, &state).await;
     let build = || app(store.clone(), &sessions, plain_hub(&store));
 

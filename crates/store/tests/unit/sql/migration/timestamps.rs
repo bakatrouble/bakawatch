@@ -15,7 +15,7 @@ pub(super) async fn check_timestamp_columns(db: &DatabaseConnection, backend: Db
             for (table, column) in [
                 ("rooms", "created_at"),
                 ("rooms", "updated_at"),
-                ("rooms", "empty_since_ms"),
+                ("rooms", "empty_since"),
                 ("rooms", "owner_updated_at"),
                 ("rooms", "join_password_updated_at"),
                 ("accounts", "created_at"),
@@ -104,7 +104,7 @@ pub(super) async fn check_empty_index(db: &DatabaseConnection, backend: DbBacken
                 .iter()
                 .map(|row| row.try_get("", "name").expect("name"))
                 .collect();
-            assert_eq!(names, ["empty_since_ms"], "index on the converted column");
+            assert_eq!(names, ["empty_since"], "index on the converted column");
         }
         DbBackend::Postgres => {
             let defs = query_all(
@@ -115,7 +115,7 @@ pub(super) async fn check_empty_index(db: &DatabaseConnection, backend: DbBacken
             .await;
             assert_eq!(defs.len(), 1, "index exists");
             let def: String = defs[0].try_get("", "def").expect("def");
-            assert!(def.contains("(empty_since_ms)"), "{def}");
+            assert!(def.contains("(empty_since)"), "{def}");
         }
         _ => {}
     }

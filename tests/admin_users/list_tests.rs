@@ -113,7 +113,7 @@ async fn promote_and_demote_roundtrip_with_audit() {
         assert_eq!(entry.actor, admin_uid);
         assert_eq!(entry.action, AuditAction::SetRole);
         assert_eq!(entry.target, target);
-        assert!(entry.time_secs > 0);
+        assert!(entry.occurred_at > time::OffsetDateTime::UNIX_EPOCH);
     }
 }
 

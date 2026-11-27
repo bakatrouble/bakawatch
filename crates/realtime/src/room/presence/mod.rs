@@ -5,6 +5,7 @@
 //! the WS buckets for `seek:preview` and `participant:update` run in the router. Every failure
 //! nacks `invalid_payload` (`room_not_found` for unknown rooms at the call site).
 
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PresenceEntry;
 use bakawatch_schema::shared::playback::command::MAX_POSITION_MS;
@@ -86,7 +87,7 @@ pub fn apply_participant_update(
         }
     }
     participant.presence.updated_at = now_ms;
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
     Ok(())
 }
 
@@ -105,7 +106,7 @@ pub fn apply_seek_preview(
     }
     if !msg.active {
         state.playback.seek_preview = None;
-        state.updated_at = now_ms;
+        state.updated_at = from_unix_millis(now_ms);
         return Ok(());
     }
     let target = msg.target_ms.ok_or(PresenceError::InvalidPayload)?;
@@ -118,7 +119,7 @@ pub fn apply_seek_preview(
         active: true,
         updated_at: now_ms,
     });
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
     Ok(())
 }
 
@@ -196,7 +197,7 @@ pub fn apply_viewer_preferences(
             break;
         }
     }
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
     Ok(())
 }
 

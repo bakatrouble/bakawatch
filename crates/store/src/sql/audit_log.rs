@@ -9,7 +9,7 @@ use sea_orm::entity::prelude::*;
 use sea_orm::{DatabaseConnection, QueryOrder, QuerySelect, Set};
 
 use super::entities::audit;
-use super::{SqlStore, SqlStoreError, instants};
+use super::{SqlStore, SqlStoreError};
 use crate::repos::audit::AuditEntry;
 
 /// Insert one entry and trim the table to the newest
@@ -23,7 +23,7 @@ pub(crate) async fn append_entry(
         actor: Set(entry.actor.clone()),
         action: Set(entry.action),
         target: Set(entry.target.clone()),
-        occurred_at: Set(instants::from_secs(entry.time_secs)?),
+        occurred_at: Set(entry.occurred_at),
         ..Default::default()
     };
     audit::Entity::insert(row).exec(db).await?;
@@ -56,7 +56,7 @@ impl SqlStore {
                 actor: row.actor,
                 action: row.action,
                 target: row.target,
-                time_secs: instants::to_secs(row.occurred_at),
+                occurred_at: row.occurred_at,
             })
             .collect())
     }

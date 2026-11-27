@@ -4,6 +4,7 @@
 
 use bakawatch_realtime::room::playback::{apply_pause, apply_play};
 use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::{
     OwnerKind, Participant, PlaylistItem, Role, RoomState, create_room_state,
 };
@@ -14,11 +15,16 @@ const LIMIT: u32 = 500;
 /// A playing room with one owner and one moderator, anchored at 10 s.
 fn room(paused: bool) -> RoomState {
     let mut state = create_room_state("room-1", "owner", OwnerKind::User, NOW);
-    add_participant(&mut state, "owner", Participant::new(Role::Owner, NOW), NOW);
+    add_participant(
+        &mut state,
+        "owner",
+        Participant::new(Role::Owner, from_unix_millis(NOW)),
+        NOW,
+    );
     add_participant(
         &mut state,
         "mod",
-        Participant::new(Role::Moderator, NOW),
+        Participant::new(Role::Moderator, from_unix_millis(NOW)),
         NOW,
     );
     state.playlist.push(PlaylistItem {

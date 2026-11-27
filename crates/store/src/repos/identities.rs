@@ -7,8 +7,9 @@
 //! orchestrate the claim methods above.
 
 use bakawatch_schema::account::AccountView;
+use time::OffsetDateTime;
 
-use super::accounts::{StoredAccount, new_uid, utc_now_secs};
+use super::accounts::{StoredAccount, new_uid};
 use crate::sql::{SqlStore, SqlStoreError};
 
 /// Provider label used in `user:identity:{provider}:{sub}`.
@@ -33,8 +34,8 @@ pub struct NewOidcAccount<'a> {
     pub uid: &'a str,
     /// Username derived from the ID token claims.
     pub username: &'a str,
-    /// Unix seconds at creation.
-    pub created_at: &'a str,
+    /// When the account is created.
+    pub created_at: OffsetDateTime,
 }
 
 /// Outcome of an atomic OIDC account claim.
@@ -160,7 +161,7 @@ pub async fn find_or_create_account(
             account: account.into_view(),
         });
     }
-    let created_at = utc_now_secs();
+    let created_at = OffsetDateTime::now_utc();
     let base = derive_username(preferred_username, sub);
     for attempt in 0..64u32 {
         let username = if attempt == 0 {
@@ -175,7 +176,7 @@ pub async fn find_or_create_account(
                 subject: sub,
                 uid: &uid,
                 username: &username,
-                created_at: &created_at,
+                created_at,
             })
             .await
             .map_err(FindOrCreateError::Store)?

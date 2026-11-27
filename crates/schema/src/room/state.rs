@@ -7,11 +7,13 @@
 use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 
 use super::playback::Playback;
 use super::playlist::PlaylistItem;
 use super::presence::PresenceFields;
 use super::sponsor::SponsorBlockSettings;
+use crate::instant::from_unix_millis;
 
 #[cfg(feature = "sea-orm")]
 use sea_orm::{DeriveActiveEnum, EnumIter};
@@ -101,8 +103,9 @@ pub struct Participant {
     pub role: Role,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
-    /// Join time in unix millis; decides prune succession order.
-    pub connected_at: i64,
+    /// Join time; decides prune succession order.
+    #[serde(with = "time::serde::rfc3339")]
+    pub connected_at: OffsetDateTime,
     /// Presence write-back, flattened so snapshots keep the flat participant shape.
     #[serde(default, flatten)]
     pub presence: PresenceFields,
@@ -110,7 +113,7 @@ pub struct Participant {
 
 impl Participant {
     #[must_use]
-    pub fn new(role: Role, connected_at: i64) -> Self {
+    pub fn new(role: Role, connected_at: OffsetDateTime) -> Self {
         Self {
             role,
             username: None,
@@ -128,15 +131,16 @@ pub struct ActionLogEntry {
     pub action: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub actor_id: Option<String>,
-    /// Unix millis when the entry was recorded.
-    pub at: i64,
+    /// When the entry was recorded.
+    #[serde(with = "time::serde::rfc3339")]
+    pub at: OffsetDateTime,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<serde_json::Value>,
 }
 
 impl ActionLogEntry {
     #[must_use]
-    pub fn new(action: &str, actor_id: Option<&str>, at: i64) -> Self {
+    pub fn new(action: &str, actor_id: Option<&str>, at: OffsetDateTime) -> Self {
         Self {
             action: action.to_owned(),
             actor_id: actor_id.map(str::to_owned),
@@ -151,8 +155,12 @@ impl ActionLogEntry {
 #[serde(rename_all = "camelCase")]
 pub struct RoomSecurity {
     pub join_password_enabled: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub join_password_updated_at: Option<i64>,
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub join_password_updated_at: Option<OffsetDateTime>,
     pub admission_version: u64,
     pub default_join_role: Role,
     /// PHC-format argon2id hash of the join password. Server-side only.
@@ -185,7 +193,9 @@ pub struct RoomState {
     /// Persisted owner; changed only via ownership transfer, never derived from presence.
     pub owner_id: String,
     pub owner_kind: OwnerKind,
-    pub owner_updated_at: i64,
+    /// When the owner last changed.
+    #[serde(with = "time::serde::rfc3339")]
+    pub owner_updated_at: OffsetDateTime,
     /// Who created the room (audit); stable across ownership transfers.
     pub creator: Creator,
     /// Per-room YouTube IFrame override: `Some(on/off)` pins the
@@ -210,25 +220,32 @@ pub struct RoomState {
     /// custom-slug records as permanent anyway.
     #[serde(default)]
     pub permanent: bool,
-    /// Unix millis when the room last became empty: set when the last
-    /// participant leaves (or at creation), cleared when someone joins.
-    /// Absent in stored records without the field (`serde(default)`
-    /// backfills `None`, which the sweeper treats as "unknown, keep").
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub empty_since_ms: Option<i64>,
+    /// When the room last became empty: set when the last participant leaves
+    /// (or at creation), cleared when someone joins. Absent in stored records
+    /// without the field (`serde(default)` backfills `None`, which the sweeper
+    /// treats as "unknown, keep").
+    #[serde(
+        with = "time::serde::rfc3339::option",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub empty_since: Option<OffsetDateTime>,
     pub playlist: Vec<PlaylistItem>,
     pub playback: Playback,
     pub participants: HashMap<String, Participant>,
     pub action_log: Vec<ActionLogEntry>,
     pub room_security: RoomSecurity,
-    /// Unix millis of room creation (never changes).
-    pub created_at: i64,
+    /// When the room was created (never changes).
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// The room instance: a random uuid set once when the room is created and
     /// kept across renames. A room deleted and created again under the same
     /// slug gets a new one. Nil only for a record built in memory without the
     /// creator (see [`create_room_state`]).
     pub instance_id: uuid::Uuid,
-    pub updated_at: i64,
+    /// When the record last changed.
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
     pub generation: u64,
     /// CAS fencing counter: `0` for records stored before fencing (`serde(default)` backfills); bumped on
     /// every `bakawatch_realtime::room::store::room_state_update` write.
@@ -244,7 +261,9 @@ pub fn youtube_iframe_effective(state: &RoomState, default: bool) -> bool {
     state.youtube_iframe.unwrap_or(default)
 }
 
-/// Build a fresh room state: the creator is also the first owner.
+/// Build a fresh room state: the creator is also the first owner. `now_ms` is
+/// the clock reading: the playback clock takes it as millis, the stamped
+/// instants take it as [`from_unix_millis`].
 #[must_use]
 pub fn create_room_state(
     room_id: &str,
@@ -252,11 +271,12 @@ pub fn create_room_state(
     owner_kind: OwnerKind,
     now_ms: i64,
 ) -> RoomState {
+    let now = from_unix_millis(now_ms);
     RoomState {
         room_id: room_id.to_owned(),
         owner_id: owner_id.to_owned(),
         owner_kind,
-        owner_updated_at: now_ms,
+        owner_updated_at: now,
         creator: Creator {
             id: owner_id.to_owned(),
             kind: owner_kind,
@@ -267,7 +287,7 @@ pub fn create_room_state(
         permanent: false,
         // Created with no participants: empty from the start.
         // The creator's join clears this through `add_participant`.
-        empty_since_ms: Some(now_ms),
+        empty_since: Some(now),
         playlist: Vec::new(),
         playback: Playback {
             server_now_ms: now_ms,
@@ -276,9 +296,9 @@ pub fn create_room_state(
         participants: HashMap::new(),
         action_log: Vec::new(),
         room_security: RoomSecurity::default(),
-        created_at: now_ms,
+        created_at: now,
         instance_id: uuid::Uuid::nil(),
-        updated_at: now_ms,
+        updated_at: now,
         generation: 1,
         revision: 0,
     }

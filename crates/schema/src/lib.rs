@@ -16,6 +16,7 @@
 pub mod account;
 pub mod audit;
 pub mod http;
+pub mod instant;
 pub mod room;
 pub mod shared;
 pub mod ws;

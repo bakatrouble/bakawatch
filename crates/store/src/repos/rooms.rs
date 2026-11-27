@@ -8,12 +8,13 @@
 //! the key families a rename relocates sit in [`crate::store`].
 
 use bakawatch_schema::room::{OwnerKind, RoomState};
+use time::OffsetDateTime;
 
 use crate::sql::{SqlStore, SqlStoreError};
 
 /// Inputs for one room row: the room slug, owner, permanence, and display
-/// name. `now_ms` stamps the fresh record (owner/creation time and the
-/// initial empty age). Used by the SQL contract checks.
+/// name. `now_ms` stamps the fresh record (owner/creation time and the initial
+/// empty age). Used by the SQL contract checks.
 #[derive(Debug, Clone, Copy)]
 pub struct RoomRegistration<'a> {
     /// Room slug (`room:{id}`); claimed atomically, first claim wins.
@@ -27,7 +28,8 @@ pub struct RoomRegistration<'a> {
     pub permanent: bool,
     /// Optional display name; `None` falls back to the slug.
     pub display_name: Option<&'a str>,
-    /// Creation time in unix millis.
+    /// Clock reading in unix millis: the creation time, and the playback clock
+    /// the fresh record starts on ([`create_room_state`]).
     pub now_ms: i64,
 }
 
@@ -89,21 +91,21 @@ impl RoomsRepo {
         &self,
         old_slug: &str,
         new_slug: &str,
-        now_ms: i64,
+        now: OffsetDateTime,
     ) -> Result<RenameOutcome, SqlStoreError> {
-        self.sql.rename_room(old_slug, new_slug, now_ms).await
+        self.sql.rename_room(old_slug, new_slug, now).await
     }
 
-    /// Rooms empty for at least `empty_older_than_ms`.
+    /// Rooms empty since at or before `cutoff` (the sweep's `now - TTL`).
     ///
     /// # Errors
     ///
     /// A SQL failure.
     pub async fn sweep_candidates(
         &self,
-        empty_older_than_ms: i64,
+        cutoff: OffsetDateTime,
     ) -> Result<Vec<RoomState>, SqlStoreError> {
-        self.sql.sweep_candidates(empty_older_than_ms).await
+        self.sql.sweep_candidates(cutoff).await
     }
 
     /// The live room state for `slug`.

@@ -286,7 +286,7 @@ Handler chain: `crates/api/src/routes/rooms/kick.rs:kick_participant` →
    participant row, else `TargetNotInRoom`;
 4. `may_kick`: owner may remove anyone; a moderator may remove guests only;
 5. `remove_participant` (also drops the target's playback pointer and stamps
-   `empty_since_ms` when the room becomes empty) and appends `participant.kick`
+   `empty_since` when the room becomes empty) and appends `participant.kick`
    (`{targetId, role}` = the removed role);
 6. the fenced CAS write;
 7. fan out, in this order: **targeted** `room:kicked` to the target user

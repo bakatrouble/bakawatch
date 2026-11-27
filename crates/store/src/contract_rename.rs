@@ -6,6 +6,7 @@ use super::RoomRegistration;
 use super::contract::fail;
 use crate::contract_checks::claim_room;
 use crate::sql::SqlStore;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 
 /// Rename section of [`super::contract::run_storage_contract`]: `uid`
@@ -39,7 +40,11 @@ pub async fn check_room_rename(repo: &SqlStore, uid: &str, other: &str) -> Resul
     .map_err(|e| fail("rename_register", format!("{e:?}")))?;
     // A taken slug (case-insensitive) refuses and changes nothing.
     match repo
-        .rename_room("rename-src", "Rename-Taken", 1_700_000_000_012)
+        .rename_room(
+            "rename-src",
+            "Rename-Taken",
+            from_unix_millis(1_700_000_000_012),
+        )
         .await
         .map_err(|e| fail("rename_taken", format!("{e:?}")))?
     {
@@ -64,7 +69,11 @@ pub async fn check_room_rename(repo: &SqlStore, uid: &str, other: &str) -> Resul
     }
     // An unknown source renames nothing.
     match repo
-        .rename_room("rename-missing", "rename-dst", 1_700_000_000_013)
+        .rename_room(
+            "rename-missing",
+            "rename-dst",
+            from_unix_millis(1_700_000_000_013),
+        )
         .await
         .map_err(|e| fail("rename_missing", format!("{e:?}")))?
     {
@@ -86,7 +95,11 @@ async fn check_rename_upgrade(repo: &SqlStore, uid: &str) -> Result<(), String> 
     // slug: the source name misses, the new one reads back, and the owner
     // list follows the move.
     match repo
-        .rename_room("rename-src", "rename-dst", 1_700_000_000_014)
+        .rename_room(
+            "rename-src",
+            "rename-dst",
+            from_unix_millis(1_700_000_000_014),
+        )
         .await
         .map_err(|e| fail("rename", format!("{e:?}")))?
     {
@@ -165,7 +178,7 @@ pub async fn check_concurrent_renames(
                 return Err(fail("concurrent_claim", format!("{src} was not claimed")));
             }
             match repo
-                .rename_room(&src, &dst, 1_700_000_000_101)
+                .rename_room(&src, &dst, from_unix_millis(1_700_000_000_101))
                 .await
                 .map_err(|e| fail("concurrent_rename", format!("{e:?}")))?
             {

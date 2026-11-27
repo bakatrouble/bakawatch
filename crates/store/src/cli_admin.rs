@@ -10,16 +10,6 @@ use bakawatch_schema::room::SiteRole;
 /// length so the audit log cannot grow without bound.
 pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
 
-/// Current Unix time in seconds, for audit entries. Shared by the `admin
-/// create` flow and the route-layer audit writer so both stamp the same
-/// clock.
-#[must_use]
-pub fn now_secs() -> u64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs())
-}
-
 /// Outcome of creating an admin account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CreateResult {

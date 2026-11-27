@@ -225,8 +225,8 @@ flowchart TD
 ```
 
 - `sweepable` is pure: not permanent (slug rule), no participants, and
-  `empty_since_ms` present with an age of at least
-  `TEMP_ROOM_EMPTY_TTL_MS` (24 h). A record without `empty_since_ms` is kept.
+  `empty_since` present with an age of at least
+  `TEMP_ROOM_EMPTY_TTL_MS` (24 h). A record without `empty_since` is kept.
 - The registry is SQL (`RoomsRepo`); the live recheck is Valkey, which is
   canonical. A room that gained a user after the registry write is kept.
 - `remove_room_data` (`crates/realtime/src/room/lifecycle/delete/mod.rs`)

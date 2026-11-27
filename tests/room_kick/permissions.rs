@@ -2,6 +2,7 @@
 //! callers without any identity.
 
 use axum::http::StatusCode;
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 
 use bakawatch_realtime::room::state::add_participant;
@@ -82,7 +83,7 @@ async fn moderator_cannot_kick_a_moderator_or_the_owner() {
     add_participant(
         &mut state,
         &second_mod.1,
-        Participant::new(Role::Moderator, 1),
+        Participant::new(Role::Moderator, from_unix_millis(1)),
         1,
     );
     put_room(&f.store, &state).await;

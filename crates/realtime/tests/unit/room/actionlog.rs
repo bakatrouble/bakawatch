@@ -1,5 +1,6 @@
 use bakawatch_realtime::room::actionlog::*;
 use bakawatch_realtime::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::ActionLogEntry;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
@@ -12,7 +13,7 @@ use serde_json::json;
 
 fn rigged_state() -> RoomState {
     let mut s = create_room_state("room-9", "owner-0", OwnerKind::User, 1000);
-    let mut mod_p = Participant::new(Role::Moderator, 10);
+    let mut mod_p = Participant::new(Role::Moderator, from_unix_millis(10));
     mod_p.username = Some("mod-name".to_owned());
     s.participants.insert("mod-1".to_owned(), mod_p);
     s
@@ -23,7 +24,11 @@ fn bound_enforced_at_configured_limit() {
     let mut s = rigged_state();
     let limit = action_log_limit(500);
     for i in 0..505 {
-        append_with_limit(&mut s, ActionLogEntry::new(&format!("e{i}"), None, i), 500);
+        append_with_limit(
+            &mut s,
+            ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
+            500,
+        );
     }
     assert_eq!(s.action_log.len(), limit);
     assert_eq!(s.action_log.first().expect("first").action, "e5");
@@ -41,7 +46,11 @@ fn limit_edge_cases_one_and_thousand() {
 
     let mut s = rigged_state();
     for i in 0..3 {
-        append_with_limit(&mut s, ActionLogEntry::new(&format!("e{i}"), None, i), 1);
+        append_with_limit(
+            &mut s,
+            ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
+            1,
+        );
     }
     assert_eq!(s.action_log.len(), 1);
     assert_eq!(s.action_log[0].action, "e2");
@@ -51,7 +60,11 @@ fn limit_edge_cases_one_and_thousand() {
 fn newest_first_ordering() {
     let mut s = rigged_state();
     for i in 0..3 {
-        append_with_limit(&mut s, ActionLogEntry::new(&format!("e{i}"), None, i), 500);
+        append_with_limit(
+            &mut s,
+            ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
+            500,
+        );
     }
     let newest: Vec<&str> = persisted_newest_first(&s)
         .iter()
@@ -99,7 +112,7 @@ fn snapshot_error_lifts_only_string_errors() {
     s.action_log.push(ActionLogEntry {
         action: "e-str".to_owned(),
         actor_id: None,
-        at: 1,
+        at: from_unix_millis(1),
         detail: Some(json!({"error": "boom", "code": 7})),
     });
     let snap = snapshot_entry(&s, s.action_log.last().expect("entry"));
@@ -123,7 +136,7 @@ fn snapshot_error_malformed_is_none() {
         s.action_log.push(ActionLogEntry {
             action: format!("e-{name}"),
             actor_id: None,
-            at: 1,
+            at: from_unix_millis(1),
             detail: Some(detail),
         });
         let snap = snapshot_entry(&s, s.action_log.last().expect("entry"));
@@ -139,7 +152,7 @@ fn snapshot_error_malformed_is_none() {
         s.action_log.push(ActionLogEntry {
             action: format!("e-{name}"),
             actor_id: None,
-            at: 1,
+            at: from_unix_millis(1),
             detail: Some(detail),
         });
         let snap = snapshot_entry(&s, s.action_log.last().expect("entry"));
@@ -171,7 +184,7 @@ fn snapshot_json_round_trip_is_camel_case() {
 
     // Optional fields omit cleanly: anonymous entry has no actor/error.
     let anon = ActionLogSnapshotEntry {
-        at: 1,
+        at: from_unix_millis(1),
         room_id: "r".to_owned(),
         actor_user_id: None,
         actor_username: None,

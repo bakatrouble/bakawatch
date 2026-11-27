@@ -80,7 +80,7 @@ and session cleanup is the caller's concern (the API's account-delete route).
 
 1. `find_by_id((provider, sub))`.
 2. Same `uid` → `AlreadyLinked`; other `uid` → `Conflict`.
-3. Absent → insert a row with `created_at = utc_now_secs()`.
+3. Absent → insert a row with `created_at = OffsetDateTime::now_utc()`.
 4. Unique violation (a concurrent attach) → re-read: same uid →
    `AlreadyLinked`, other uid → `Conflict`, vanished → `Linked`.
 
@@ -170,7 +170,7 @@ list changed.
 
 ### `sweep_candidates(empty_older_than_ms) -> Vec<RoomState>`
 
-`load_durable` with `empty_since_ms IS NOT NULL` and `empty_since_ms <=
+`load_durable` with `empty_since IS NOT NULL` and `empty_since <=
 cutoff + 1 s` (served by `idx_rooms_empty_since`); the rows whose exact
 millisecond value is `<= cutoff` are then kept and merged. The widened bound
 is the SQLite text-order caveat of [06-sql-schema.md](06-sql-schema.md#timestamps):
@@ -197,5 +197,4 @@ Constants in `cli_admin.rs`:
 | `AUDIT_ADMIN_MAX_ENTRIES` | `10_000` |
 | `SITE_ROLE_USER` (in `repos/accounts.rs`) | `"user"` |
 
-`now_secs() -> u64` returns Unix seconds (0 on a pre-epoch clock error).
 `CreateResult` is `Created { uid }` or `NameTaken`.

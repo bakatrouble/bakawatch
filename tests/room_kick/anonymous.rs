@@ -2,6 +2,7 @@
 //! pair instead of a session.
 
 use axum::http::StatusCode;
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
@@ -21,19 +22,19 @@ async fn anonymous_moderator_kicks_with_a_verified_pair() {
     add_participant(
         &mut state,
         "anon-owner",
-        Participant::new(Role::Owner, 1),
+        Participant::new(Role::Owner, from_unix_millis(1)),
         1,
     );
     add_participant(
         &mut state,
         "anon-mod",
-        Participant::new(Role::Moderator, 1),
+        Participant::new(Role::Moderator, from_unix_millis(1)),
         1,
     );
     add_participant(
         &mut state,
         "anon-guest",
-        Participant::new(Role::Guest, 1),
+        Participant::new(Role::Guest, from_unix_millis(1)),
         1,
     );
     put_room(&store, &state).await;

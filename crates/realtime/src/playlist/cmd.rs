@@ -6,6 +6,7 @@
 //! module first. Live store + T19 resolver wiring
 //! lives in [`crate::resolve::live`].
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
@@ -87,8 +88,8 @@ pub struct PlaylistCtx<'a> {
 /// Log one entry and stamp `updated_at`. The commit that stores the mutation
 /// moves the live revision. Shared with [`crate::playlist::advance`].
 pub(crate) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, action: &str, detail: Value) {
-    state.updated_at = ctx.now_ms;
-    let mut entry = ActionLogEntry::new(action, ctx.actor_id, ctx.now_ms);
+    state.updated_at = from_unix_millis(ctx.now_ms);
+    let mut entry = ActionLogEntry::new(action, ctx.actor_id, from_unix_millis(ctx.now_ms));
     entry.detail = Some(detail);
     append_with_limit(state, entry, ctx.action_log_limit);
 }
@@ -103,8 +104,8 @@ pub(crate) fn touch_resolver(
     action: &str,
     detail: Value,
 ) {
-    state.updated_at = ctx.now_ms;
-    let mut entry = ActionLogEntry::new(action, ctx.actor_id, ctx.now_ms);
+    state.updated_at = from_unix_millis(ctx.now_ms);
+    let mut entry = ActionLogEntry::new(action, ctx.actor_id, from_unix_millis(ctx.now_ms));
     entry.detail = Some(detail);
     append_with_limit(state, entry, ctx.action_log_limit);
 }

@@ -31,13 +31,19 @@ async fn seed_room(state: &WsState) {
     add_participant(
         &mut room,
         "owner-1",
-        Participant::new(Role::Owner, 100),
+        Participant::new(
+            Role::Owner,
+            bakawatch_schema::instant::from_unix_millis(100),
+        ),
         100,
     );
     add_participant(
         &mut room,
         "guest-1",
-        Participant::new(Role::Guest, 101),
+        Participant::new(
+            Role::Guest,
+            bakawatch_schema::instant::from_unix_millis(101),
+        ),
         101,
     );
     state

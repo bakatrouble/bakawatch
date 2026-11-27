@@ -196,12 +196,12 @@ without an import cycle.
 
 | Symbol | Purpose |
 | --- | --- |
-| `ActionLogEntry` | `{id, at, roomId, actorUserId, actorUsername, action, payload, error}`. |
-| `parseActionLogEntry(raw, roomIdFallback, index)` | Requires a non-empty string `action` and finite numeric `at`, else `null`. Synthesises `id = "<roomId>:<at>:<index>"` (the server sends no id). `payload` defaults to `{}`; optional strings stay `null`. |
+| `ActionLogEntry` | `{id, at, roomId, actorUserId, actorUsername, action, payload, error}`; `at` is the RFC 3339 string the server sends. |
+| `parseActionLogEntry(raw, roomIdFallback, index)` | Requires a non-empty string `action` and a string `at` that parses as an instant, else `null`. Synthesises `id = "<roomId>:<at>:<index>"` (the server sends no id). `payload` defaults to `{}`; optional strings stay `null`. |
 | `parseActionLog(frame)` | `[]` unless `frame.actionLog` is an array; parses each row in received order (newest first); `roomId` fallback is `frame.roomId` or `''`. |
-| `formatLogTime(at)` | `HH:MM:SS` in the local timezone, zero-padded. |
+| `formatLogTime(at)` | `HH:MM:SS` in the local timezone, zero-padded (`utils/instant`). |
 
-Internals: `asRecord`, `asString`, `asFiniteNumber`.
+Internals: `asRecord`, `asString`.
 
 ## `actionLogLabel.ts`
 

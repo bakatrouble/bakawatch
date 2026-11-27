@@ -1,6 +1,7 @@
 //! Admin schemas.
 
 use serde::{Deserialize, Serialize};
+use time::OffsetDateTime;
 
 use crate::account::LoginMethod;
 use crate::room::OwnerKind;
@@ -9,6 +10,7 @@ use crate::room::caller::SiteRole;
 // Admin room listing DTOs (`GET /api/admin/rooms`).
 
 /// One row of `GET /api/admin/rooms`: the room record projected to the list shape.
+/// Times are RFC 3339 instants.
 /// @openapi
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct AdminRoomRow {
@@ -24,11 +26,12 @@ pub struct AdminRoomRow {
     pub owner_kind: OwnerKind,
     #[serde(rename = "participantCount")]
     pub participant_count: usize,
-    #[serde(rename = "createdAt")]
-    pub created_at: i64,
-    /// Unix millis of the room's last durable write.
-    #[serde(rename = "updatedAt")]
-    pub updated_at: i64,
+    /// When the room was created.
+    #[serde(rename = "createdAt", with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
+    /// When the room was last written durably.
+    #[serde(rename = "updatedAt", with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
 }
 
 /// `GET /api/admin/rooms` response body.
@@ -67,9 +70,9 @@ pub struct AdminUserRow {
     pub login_methods: Vec<LoginMethod>,
     /// Linked OIDC identities, one per link, with the time each was linked.
     pub identities: Vec<AdminIdentityLink>,
-    /// Unix seconds at creation.
-    #[serde(rename = "createdAt")]
-    pub created_at: i64,
+    /// When the account was created.
+    #[serde(rename = "createdAt", with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
 }
 
 /// One linked OIDC identity of an account.
@@ -79,8 +82,9 @@ pub struct AdminUserRow {
 pub struct AdminIdentityLink {
     /// Identity provider id (the `provider` of the link).
     pub provider: String,
-    /// Unix seconds when the identity was linked.
-    pub linked_at: i64,
+    /// When the identity was linked.
+    #[serde(with = "time::serde::rfc3339")]
+    pub linked_at: OffsetDateTime,
 }
 
 /// `GET /api/admin/users` pagination (`limit` default 50, max 200).

@@ -2,6 +2,7 @@
 //! at all, and the anonymous browser-kept pair.
 
 use axum::http::StatusCode;
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
@@ -25,7 +26,7 @@ async fn non_owner_sessions_cannot_change_roles() {
     add_participant(
         &mut state,
         &mod_uid,
-        Participant::new(Role::Moderator, 1),
+        Participant::new(Role::Moderator, from_unix_millis(1)),
         1,
     );
     put_room(&store, &state).await;
@@ -67,8 +68,18 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
     let store = live_store().await;
 
     let mut state = create_room_state("room-1", "anon-1", OwnerKind::Anonymous, 1);
-    add_participant(&mut state, "anon-1", Participant::new(Role::Owner, 1), 1);
-    add_participant(&mut state, "anon-2", Participant::new(Role::Guest, 1), 1);
+    add_participant(
+        &mut state,
+        "anon-1",
+        Participant::new(Role::Owner, from_unix_millis(1)),
+        1,
+    );
+    add_participant(
+        &mut state,
+        "anon-2",
+        Participant::new(Role::Guest, from_unix_millis(1)),
+        1,
+    );
     put_room(&store, &state).await;
     store
         .live

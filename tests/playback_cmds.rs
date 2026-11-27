@@ -20,6 +20,7 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
 use bakawatch_realtime::room::playback::{apply_command, control_event};
@@ -70,7 +71,7 @@ fn pause_freezes_projected_playhead_and_logs() {
     assert_eq!(s.playback.timeline_anchor_ms, 3000);
     assert_eq!(s.playback.server_now_ms, 5000);
     assert_eq!(s.generation, 2);
-    assert_eq!(s.updated_at, 5000);
+    assert_eq!(s.updated_at, from_unix_millis(5000));
     let entry = s.action_log.last().expect("log entry");
     assert_eq!(
         (entry.action.as_str(), entry.actor_id.as_deref()),
@@ -304,7 +305,7 @@ fn control_event_carries_section_2_3_shape() {
         event["payload"]["position"].get("currentIndex").is_none(),
         "the position carries no index: the head is current"
     );
-    assert_eq!(event["payload"]["updatedAt"], 7000);
+    assert_eq!(event["payload"]["updatedAt"], "1970-01-01T00:00:07Z");
     assert_eq!(event["payload"]["serverWallNowMs"], 7001);
     assert_eq!(event["payload"]["position"]["playback"]["paused"], false);
 }

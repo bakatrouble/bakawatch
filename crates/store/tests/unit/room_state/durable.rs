@@ -1,34 +1,39 @@
 //! Durable-row contracts: `empty_since`, foreign keys, corrupt rows, update then removal.
 
 use super::support::{fixture, room_with};
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_store::room_state::CasOutcome;
 use bakawatch_store::sql::SqlStore;
 use bakawatch_store::test_helpers::LiveValkey;
 use sea_orm::{ConnectionTrait, Statement};
 
-/// The durable `empty_since_ms` column follows the room's empty mark.
+/// The durable `empty_since` column follows the room's empty mark.
 pub(super) async fn empty_since_is_durable(valkey: &LiveValkey, url: Option<&str>) {
     let (store, sql) = fixture(valkey, url).await;
     let slug = "empty-since";
     let mut state = room_with(slug, &[]);
-    state.empty_since_ms = Some(42);
+    state.empty_since = Some(from_unix_millis(42));
     store.live.put_state(&state).await.expect("seed");
     let column = sql
         .db()
         .query_one_raw(Statement::from_string(
             sql.db().get_database_backend(),
-            format!("SELECT empty_since_ms FROM rooms WHERE slug = '{slug}'"),
+            format!("SELECT empty_since FROM rooms WHERE slug = '{slug}'"),
         ))
         .await
         .expect("read")
         .expect("row");
     assert_eq!(
         column
-            .try_get::<Option<time::OffsetDateTime>>("", "empty_since_ms")
+            .try_get::<Option<time::OffsetDateTime>>("", "empty_since")
             .expect("col"),
-        Some(time::OffsetDateTime::from_unix_timestamp_nanos(42_000_000).expect("in range"))
+        Some(from_unix_millis(42))
     );
-    let candidates = store.rooms.sweep_candidates(100).await.expect("sweep");
+    let candidates = store
+        .rooms
+        .sweep_candidates(from_unix_millis(100))
+        .await
+        .expect("sweep");
     assert!(candidates.iter().any(|room| room.room_id == slug));
 }
 
@@ -63,13 +68,17 @@ pub(super) async fn corrupt_row_policy(valkey: &LiveValkey) {
     let (store, sql) = fixture(valkey, None).await;
     let slug = "corrupt-row";
     let mut state = room_with(slug, &[]);
-    state.empty_since_ms = Some(1);
+    state.empty_since = Some(from_unix_millis(1));
     store.live.put_state(&state).await.expect("seed");
     sql.db()
         .execute_unprepared("UPDATE rooms SET admission_version = -1 WHERE slug = 'corrupt-row'")
         .await
         .expect("corrupt the row");
-    let swept = store.rooms.sweep_candidates(100).await.expect("sweep");
+    let swept = store
+        .rooms
+        .sweep_candidates(from_unix_millis(100))
+        .await
+        .expect("sweep");
     assert!(
         swept.iter().all(|room| room.room_id != slug),
         "corrupt row swept"
@@ -132,16 +141,19 @@ pub(super) async fn durable_update_then_removal(valkey: &LiveValkey, url: Option
     }
 }
 
-/// Millisecond values round-trip through the date-time columns: the record
-/// reads back with the same millis, and the entity reads the same instant.
-pub(super) async fn millis_round_trip(valkey: &LiveValkey, url: Option<&str>) {
+/// Instants round-trip through the date-time columns exactly: the record reads
+/// back with the same instant (to the millisecond), and the entity reads the
+/// same instant from its column.
+pub(super) async fn instants_round_trip(valkey: &LiveValkey, url: Option<&str>) {
     use bakawatch_store::sql::entities::room;
     use sea_orm::EntityTrait;
     let (store, sql) = fixture(valkey, url).await;
-    let slug = "millis-round-trip";
+    let slug = "instants-round-trip";
+    let created = from_unix_millis(1_700_000_000_123);
+    let emptied = from_unix_millis(1_700_000_000_007);
     let mut state = room_with(slug, &[]);
-    state.created_at = 1_700_000_000_123;
-    state.empty_since_ms = Some(1_700_000_000_007);
+    state.created_at = created;
+    state.empty_since = Some(emptied);
     store.live.put_state(&state).await.expect("seed");
     let back = store
         .rooms
@@ -149,27 +161,15 @@ pub(super) async fn millis_round_trip(valkey: &LiveValkey, url: Option<&str>) {
         .await
         .expect("read")
         .expect("room");
-    assert_eq!(back.created_at, 1_700_000_000_123, "created_at in millis");
-    assert_eq!(
-        back.empty_since_ms,
-        Some(1_700_000_000_007),
-        "empty mark in millis"
-    );
+    assert_eq!(back.created_at, created, "created_at");
+    assert_eq!(back.empty_since, Some(emptied), "empty mark");
     let row = room::Entity::find_by_id(slug.to_owned())
         .one(sql.db())
         .await
         .expect("entity read")
         .expect("row");
-    assert_eq!(
-        row.created_at.unix_timestamp_nanos(),
-        1_700_000_000_123_000_000,
-        "the column holds the same instant"
-    );
-    assert_eq!(
-        row.empty_since_ms
-            .map(time::OffsetDateTime::unix_timestamp_nanos),
-        Some(1_700_000_000_007_000_000)
-    );
+    assert_eq!(row.created_at, created, "the column holds the same instant");
+    assert_eq!(row.empty_since, Some(emptied));
 }
 
 /// The sweep's cutoff is inclusive and exact to the millisecond, including
@@ -183,12 +183,12 @@ pub(super) async fn sweep_is_exact_at_subsecond_boundaries(valkey: &LiveValkey, 
         ("sweep-later", 10_500),
     ] {
         let mut state = room_with(slug, &[]);
-        state.empty_since_ms = Some(since);
+        state.empty_since = Some(from_unix_millis(since));
         store.live.put_state(&state).await.expect("seed");
     }
     let mut due: Vec<String> = store
         .rooms
-        .sweep_candidates(10_200)
+        .sweep_candidates(from_unix_millis(10_200))
         .await
         .expect("sweep")
         .into_iter()

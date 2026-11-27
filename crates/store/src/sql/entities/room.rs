@@ -23,7 +23,7 @@ pub struct Model {
     pub owner_id: String,
     /// `user` or `anonymous`.
     pub owner_kind: OwnerKind,
-    /// Unix millis of the last ownership change.
+    /// When the owner last changed.
     pub owner_updated_at: TimeDateTimeWithTimeZone,
     pub creator_id: String,
     /// `user` or `anonymous`.
@@ -34,10 +34,10 @@ pub struct Model {
     pub sponsor_block: Option<SponsorBlockJson>,
     pub display_name: Option<String>,
     pub permanent: bool,
-    /// Unix millis when the room last became empty; `NULL` while occupied.
-    pub empty_since_ms: Option<TimeDateTimeWithTimeZone>,
+    /// When the room last became empty; `NULL` while occupied.
+    pub empty_since: Option<TimeDateTimeWithTimeZone>,
     pub join_password_enabled: bool,
-    /// Unix millis of the last join-password change.
+    /// When the join password last changed.
     pub join_password_updated_at: Option<TimeDateTimeWithTimeZone>,
     /// PHC-format argon2id hash of the join password.
     pub join_password_hash: Option<String>,
@@ -47,11 +47,11 @@ pub struct Model {
     pub default_join_role: Role,
     /// Durable CAS fence, bumped on every durable write.
     pub revision: i64,
-    /// Unix millis of room creation.
+    /// When the room was created.
     pub created_at: TimeDateTimeWithTimeZone,
     /// The room instance id (a uuid, fixed at creation, kept across renames).
     pub instance_id: String,
-    /// Unix millis of the last durable write.
+    /// When the room was last written durably.
     pub updated_at: TimeDateTimeWithTimeZone,
 }
 

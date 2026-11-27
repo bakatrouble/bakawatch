@@ -2,8 +2,7 @@
 
 Files: `crates/store/src/sql/mod.rs`,
 `crates/store/src/sql/entities/{mod,account,identity,room,room_role,playlist_item,playlist_chapter,playlist_segment,audit,sponsor_block}.rs`,
-`crates/store/src/sql/instants.rs`,
-`crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns,m20261127_000001_typed_columns}.rs`,
+`crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns,m20261127_000001_typed_columns,m20261128_000001_rename_empty_since}.rs`,
 `crates/store/src/sql/{room_load,room_rows,room_write,rooms,txn,audit_log}.rs`.
 
 `SqlStore` holds the durable operations as crate-private inherent methods. The
@@ -136,6 +135,12 @@ Migration 4 (`m20261127_000001_typed_columns`), step by step:
    `entry` is then dropped. The audit table has no foreign keys pointing at it,
    and its `id` keeps the order, so no rebuild is needed.
 
+Migration 5 (`m20261128_000001_rename_empty_since`) renames
+`rooms.empty_since_ms` to `rooms.empty_since`: the column has held an instant
+since migration 4, and the `_ms` suffix named the integer it replaced. Rename
+only; the values are unchanged and the `idx_rooms_empty_since` index follows its
+column on both backends.
+
 Nothing is written to Valkey by the migrations. Every remote item reads as
 `resolving` and resolves again on its first play. A `local_file` item reads as
 `resolving` until its provider publishes `local-media:ready` again.
@@ -148,9 +153,9 @@ provided (`down` is the SeaORM default error).
 Column types: `string` (TEXT), `text`, `boolean`, `big_integer`, `double`,
 native JSON for `rooms.sponsor_block`, `timestamp with time zone` for every
 instant, and an autoincrement big-integer audit key. The instants are
-**date-times** on both backends. Timestamps the domain carries as numbers (the
-room record's millis) and as seconds (accounts, identities, audit) are
-converted in one module, `sql/instants.rs`; see the timestamp table below.
+**date-times** on both backends, and the domain carries the same
+`time::OffsetDateTime`, so the entities map straight through; see the timestamp
+section below.
 
 ### `accounts` (`sql/entities/account.rs`)
 
@@ -163,7 +168,7 @@ converted in one module, `sql/instants.rs`; see the timestamp table below.
 | `password_hash` | TEXT | not null; argon2id PHC, empty for OIDC-only rows |
 | `site_role` | TEXT | not null; `SiteRole` (`user` or `admin`) |
 | `disabled` | BOOLEAN | not null |
-| `created_at` | timestamp with time zone | not null; the account's creation instant (converted from seconds) |
+| `created_at` | timestamp with time zone | not null; the account's creation instant |
 
 ### `identities` (`sql/entities/identity.rs`)
 
@@ -188,7 +193,7 @@ converted in one module, `sql/instants.rs`; see the timestamp table below.
 | `sponsor_block` | JSONB (`jsonb`) on Postgres; `jsonb_text` (TEXT affinity) on SQLite | nullable; `SponsorBlockSettings` JSON, `NULL` means defaults |
 | `display_name` | TEXT | nullable |
 | `permanent` | BOOLEAN | not null |
-| `empty_since_ms` | timestamp with time zone | nullable; the empty mark; index `idx_rooms_empty_since` (the sweep filter) |
+| `empty_since` | timestamp with time zone | nullable; the empty mark; index `idx_rooms_empty_since` (the sweep filter) |
 | `join_password_enabled` | BOOLEAN | not null |
 | `join_password_updated_at` | timestamp with time zone | nullable |
 | `join_password_hash` | TEXT | nullable; PHC argon2id, server-side only |
@@ -242,7 +247,7 @@ converted in one module, `sql/instants.rs`; see the timestamp table below.
 | `actor` | TEXT | not null; the acting account's id, or `cli` |
 | `action` | TEXT | not null; `AuditAction` (`admin.create`, `admin.promote`, `admin.set_role`, `admin.disable`, `admin.enable`, `room.delete`) |
 | `target` | TEXT | not null; the account or room acted on |
-| `occurred_at` | timestamp with time zone | not null; the unix seconds of the entry, as an instant |
+| `occurred_at` | timestamp with time zone | not null; the instant the entry was recorded |
 
 `seaql_migrations` is SeaORM's bookkeeping table.
 
@@ -292,18 +297,19 @@ not stored and has no column.
 
 Every instant column is `TimeDateTimeWithTimeZone` (sea-orm's `with-time`
 type, which is `time::OffsetDateTime`; the workspace enables the feature on
-sea-orm). The conversions are in `sql/instants.rs`, the one place the store
-crosses between the domain's numbers and the columns:
+sea-orm). The domain types on the other side are `time::OffsetDateTime` too
+(room `owner_updated_at`, `created_at`, `updated_at`, `empty_since`,
+`join_password_updated_at`; account and identity `created_at`; audit
+`occurred_at`), so `room_rows.rs` and the account, identity, and audit writers
+map the values straight through with no conversion module.
 
-| Domain value | Column | Conversion |
-| --- | --- | --- |
-| room `ownerUpdatedAt`, `createdAt`, `updatedAt`, `emptySinceMs`, `joinPasswordUpdatedAt` (unix millis) | `rooms.*` timestamp with time zone | `from_millis` (exact: whole milliseconds), `to_millis` |
-| account `createdAt`, identity link time (unix seconds as text on the wire) | `accounts.created_at`, `identities.created_at` | `from_secs_text`, `to_secs` |
-| audit `time_secs` (unix seconds) | `audits.occurred_at` | `from_secs`, `to_secs` |
+The realtime engine reads its clock as unix milliseconds (its playback and wait
+arithmetic is integer millis) and converts a reading to an instant once, at the
+stamp, with `bakawatch_schema::instant::from_unix_millis`; that function is the
+one boundary between the integer protocol clock and the domain instant.
 
-Millisecond values round-trip on both backends: the migration and the
-room-state tests read the entities back and compare the nanosecond instant
-with the millis.
+Values round-trip on both backends: the migration, the room-state, and the
+instant-contract tests read the entities back and compare the instants.
 
 On Postgres the column is `timestamp with time zone` (`timestamptz`,
 microsecond precision). On SQLite sqlx stores an `OffsetDateTime` as RFC 3339
@@ -316,7 +322,7 @@ have a fixed width.
 only between different seconds. `…:10Z` sorts after `…:10.2Z`. Two places depend
 on this:
 
-* The sweep filter `empty_since_ms <= cutoff` runs as a prefilter on the
+* The sweep filter `empty_since <= cutoff` runs as a prefilter on the
   indexed column with the bound widened by one second; a bound one second
   past the cutoff lies in a later second than any due value, so the text order
   drops no due row. The exact millisecond check in Rust decides
@@ -351,7 +357,7 @@ the code wrote, and the migration above replaces it with typed columns.
 | `rooms.owner_id` → `accounts.uid` | none | Owner is an account for `owner_kind = user` but a browser id for `anonymous` (the FK would refuse every anonymous room). The "owned rooms block account deletion" rule stays in code (`list_owned_rooms` in the delete path) | Deliberately not added |
 | `rooms.creator_id` → `accounts.uid` | none | Same reason as `owner_id` | Deliberately not added |
 | `idx_rooms_owner (owner_id, owner_kind)` | index | Owner listing `WHERE owner_id = ? AND owner_kind = 'user'` (`list_owned_rooms`, account deletion guard). Replaces the single-column index | Added (replaces `idx_rooms_owner`) |
-| `idx_rooms_empty_since (empty_since_ms)` | index | Sweep candidates, prefiltered on the converted column (see the SQLite caveat above) | Kept; rebuilt on the timestamp column by migration 4 |
+| `idx_rooms_empty_since (empty_since)` | index | Sweep candidates, prefiltered on the indexed column (see the SQLite caveat above) | Kept; rebuilt on the timestamp column by migration 4, followed the rename in migration 5 |
 | `idx_identities_uid (uid)` | index | Identities per account (`load_identities`, `load_identity_links`, unlink) | Already present, kept |
 | `idx_playlist_items_position (slug, position)` | index | Loading a room's items in queue order (`ORDER BY position` for one slug or a batch) | Added |
 | `(slug, item_id)` / `(slug, item_id, ord)` primary keys | index (implicit) | Child lookups by item and the FK check; the prefix serves `WHERE slug IN (...)` loads too | Implicit, by the key choice |
@@ -382,7 +388,7 @@ failing an upgrade mid-transaction. On Postgres it is the plain `BEGIN`.
 ## Audit log (`sql/audit_log.rs`)
 
 `append_entry(db, entry: &AuditEntry)` inserts one row (the actor, the action,
-the target, and `occurred_at` from `time_secs`) and then trims to the newest
+the target, and `occurred_at` as the entry's instant) and then trims to the newest
 10 000 rows (`crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES`) with
 `DELETE FROM audits WHERE id NOT IN (SELECT id FROM audits ORDER BY id DESC LIMIT 10000)`.
 The cap is enforced after the insert, so the table can briefly hold one row
@@ -424,7 +430,7 @@ erDiagram
     string creator_kind
     jsonb sponsor_block
     boolean permanent
-    timestamp empty_since_ms
+    timestamp empty_since
     boolean join_password_enabled
     string join_password_hash
     bigint admission_version

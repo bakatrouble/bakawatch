@@ -155,13 +155,19 @@ async fn membership_reads_participants_and_stores_nothing() {
     add_participant(
         &mut room,
         "provider-1",
-        Participant::new(Role::Owner, 100),
+        Participant::new(
+            Role::Owner,
+            bakawatch_schema::instant::from_unix_millis(100),
+        ),
         100,
     );
     add_participant(
         &mut room,
         "viewer-1",
-        Participant::new(Role::Guest, 100),
+        Participant::new(
+            Role::Guest,
+            bakawatch_schema::instant::from_unix_millis(100),
+        ),
         100,
     );
     state

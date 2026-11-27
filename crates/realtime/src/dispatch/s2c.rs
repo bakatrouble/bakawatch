@@ -120,7 +120,10 @@ pub fn presence_entries(state: &RoomState) -> Vec<PresenceEntry> {
     let mut ids: Vec<&String> = state.participants.keys().collect();
     ids.sort_by_key(|id| {
         (
-            state.participants.get(*id).map_or(0, |p| p.connected_at),
+            state
+                .participants
+                .get(*id)
+                .map_or(time::OffsetDateTime::UNIX_EPOCH, |p| p.connected_at),
             id.as_str(),
         )
     });

@@ -9,7 +9,7 @@ Modules: `crates/auth/src/session/mod.rs`, `session/store.rs`,
 | `session/mod.rs` | `tower_sessions` (plus `Arc`/`SessionStore` only for the test helper) |
 | `session/store.rs` | `async_trait`, `serde`, `time`, `tower_sessions`, `crate::session::SESSION_TTL_DAYS`, `bakawatch_store::{Store, valkey::{USER_SESSIONS_TTL_SECS, keys}, store::ops scripts}` |
 | `session/accounts.rs` | `futures_util::future::BoxFuture`, `tower_sessions`, `bakawatch_schema::room::caller`, `bakawatch_store::Store`, `crate::{accounts::presence_name, caller}` |
-| `admin/mod.rs` | `tower_sessions`, `bakawatch_schema::account::AccountView`, `bakawatch_store::{Store, sql::SqlStoreError, cli_admin::now_secs}`, `bakawatch_telemetry::redact`, `crate::{caller::login_methods, session::session_user}` |
+| `admin/mod.rs` | `tower_sessions`, `bakawatch_schema::account::AccountView`, `bakawatch_store::{Store, sql::SqlStoreError}`, `bakawatch_telemetry::redact`, `crate::{caller::login_methods, session::session_user}` |
 | `admin/create.rs` | `crate::local`, `bakawatch_schema::account::AccountView`, `bakawatch_store::{Store, cli_admin}`, `serde_json`, `rpassword` |
 | `config.rs` | `serde` |
 | `test_helpers.rs` | `axum`, `base64`, `hmac`, `sha2`, `serde_json`, `tokio`, `std::sync::{Arc, Mutex}` |
@@ -77,7 +77,7 @@ record's `expiry_date`, giving a sliding ~30-day expiry.
 | `apply_disabled` | `async fn apply_disabled(store, actor, target, disabled) -> Result<(), UpdateError>` (private) | No-op when unchanged; writes the flag, appends `admin.disable`/`admin.enable`, and on disable revokes every session. | SQL write, audit entry, session revocation, log line. |
 | `user_view` | `async fn user_view(store, account) -> Result<UserView, UpdateError>` (private) | Loads identities and builds the view. | SQL read. |
 | `append` | `async fn append(store, actor, action, target) -> Result<(), UpdateError>` (private) | Appends one `audit:admin` entry. | Audit write. |
-| `audit_entry` | `pub fn audit_entry(actor: &str, action: AuditAction, target: &str) -> AuditEntry` | The entry `{actor, action, target, time_secs}` with `time_secs = now_secs()`. | None. |
+| `audit_entry` | `pub fn audit_entry(actor: &str, action: AuditAction, target: &str) -> AuditEntry` | The entry `{actor, action, target, occurred_at}` with `occurred_at = OffsetDateTime::now_utc()`. | None. |
 | `revoke_all_sessions` | `pub async fn revoke_all_sessions(store: &Store, uid: &str) -> Result<(), UpdateError>` | One store step (`revoke_sessions_fast`) deleting records and index entries; logs the revoked count. | Session deletion. |
 | `session_uid` | `pub async fn session_uid(session: &Session) -> Option<String>` | `session_user` re-export for callers that need the id only. | Session read. |
 
@@ -93,8 +93,7 @@ record's `expiry_date`, giving a sliding ~30-day expiry.
 | `AdminError` | `#[derive(Debug, Clone, PartialEq, Eq)] pub enum` | `Usage(String)` (exit 2), `Store(String)` (exit 1). | — |
 | `AdminError::exit_code` | `pub fn exit_code(&self) -> i32` | `Usage` → 2, `Store` → 1. | None. |
 | `AdminError::message` | `pub fn message(&self) -> &str` | One-line message; never contains the password. | None. |
-| `audit_entry` | `pub fn audit_entry(action: AuditAction, target: &str, now_secs: u64) -> AuditEntry` | The entry with `actor: "cli"`, `time_secs` from `now_secs`. | None. |
-| `now_secs` | `pub fn now_secs() -> u64` | Unix seconds from the store helper. | None. |
+| `audit_entry` | `pub fn audit_entry(action: AuditAction, target: &str, occurred_at: time::OffsetDateTime) -> AuditEntry` | The entry with `actor: "cli"` and the given instant. | None. |
 | `ensure_admin<P: PasswordReader>` | `pub async fn ensure_admin(store: &Store, reader: &P, username: &str, password_min_length: u32) -> Result<AdminOutcome, AdminError>` | Validates the username; an existing account is promoted (password untouched); otherwise reads the password, enforces the effective minimum, hashes with argon2id and creates an admin. A lost concurrent claim promotes the winner. Each path appends one audit entry. | SQL writes, audit entries, terminal/stdin read, argon2 hash. Usage errors before any store work only for the username. |
 | `TerminalTwicePrompt` | `pub struct` | Double no-echo prompt via `rpassword`. | Reads the terminal; mismatch → `Usage("passwords do not match")`; prompt failure → `Store`. |
 | `read_password_stdin` | `pub fn read_password_stdin() -> Result<String, AdminError>` | One line from stdin, trailing `\n`/`\r` stripped, no second prompt (automation). | Reads stdin; read failure → `Store`. |

@@ -4,6 +4,8 @@
 
 use std::future::Future;
 
+use bakawatch_schema::instant::from_unix_millis;
+
 use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState, SponsorBlockPatch};
@@ -177,7 +179,11 @@ async fn rename(
     new: &str,
 ) -> Result<RoomState, SettingsRefusal> {
     let now = now_ms();
-    match store.rooms.rename_room(room_id, new, now).await {
+    match store
+        .rooms
+        .rename_room(room_id, new, from_unix_millis(now))
+        .await
+    {
         Ok(RenameOutcome::Renamed(moved)) => {
             if let Some(hub) = hub {
                 // Sockets still joined to the old slug hear the move on the

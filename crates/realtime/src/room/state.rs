@@ -4,6 +4,7 @@
 //! via `serde(rename_all)`. Ownership transfer itself lives in
 //! [`crate::room::ownership`]; the helpers here never change owner fields.
 
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::{ActionLogEntry, Participant, RoomState};
 
 /// Current unix time in millis, passed explicitly into the pure helpers by their callers.
@@ -27,8 +28,8 @@ pub fn add_participant(
     now_ms: i64,
 ) {
     state.participants.insert(user_id.to_owned(), participant);
-    state.empty_since_ms = None;
-    state.updated_at = now_ms;
+    state.empty_since = None;
+    state.updated_at = from_unix_millis(now_ms);
 }
 
 /// Remove a participant. The persisted owner is left unchanged: ownership moves only via transfer.
@@ -42,9 +43,9 @@ pub fn remove_participant(
     state.playback.pointers.remove(user_id);
     if removed.is_some() {
         if state.participants.is_empty() {
-            state.empty_since_ms = Some(now_ms);
+            state.empty_since = Some(from_unix_millis(now_ms));
         }
-        state.updated_at = now_ms;
+        state.updated_at = from_unix_millis(now_ms);
     }
     removed
 }

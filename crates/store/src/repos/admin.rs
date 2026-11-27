@@ -13,14 +13,13 @@ use crate::repos::audit::AuditEntry;
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 use crate::sql::{SqlStore, SqlStoreError};
 
-/// One OIDC link of an account: the provider and the time it was linked
-/// (unix seconds, as stored).
+/// One OIDC link of an account: the provider and the time it was linked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IdentityLink {
     /// Identity provider id.
     pub provider: String,
-    /// Link time, unix seconds.
-    pub linked_at: i64,
+    /// Link time.
+    pub linked_at: time::OffsetDateTime,
 }
 use crate::valkey;
 use sea_orm::Condition;

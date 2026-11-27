@@ -1,5 +1,6 @@
 use bakawatch_realtime::dispatch::join::{JoinPayload, JoinReject, PasswordCheck};
 use bakawatch_realtime::dispatch::join_core::*;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::Caller;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::Participant;
@@ -50,7 +51,7 @@ fn guest_without_name_gets_petname_slug_shape() {
 #[test]
 fn guest_rejoin_keeps_existing_name() {
     let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-    let mut participant = Participant::new(Role::Guest, 0);
+    let mut participant = Participant::new(Role::Guest, from_unix_millis(0));
     participant.username = Some("kind-brave-otter".to_owned());
     state.participants.insert("u1".to_owned(), participant);
     assert_eq!(

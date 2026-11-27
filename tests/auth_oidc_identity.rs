@@ -32,7 +32,7 @@ async fn lookup_miss_then_claim_then_hit() {
             subject: "sub-1",
             uid: "u1",
             username: "Alice",
-            created_at: "0",
+            created_at: time::OffsetDateTime::UNIX_EPOCH,
         })
         .await
         .unwrap();
@@ -63,7 +63,7 @@ async fn name_taken_identity_taken_and_uid_collision() {
             subject,
             uid,
             username,
-            created_at: "0",
+            created_at: time::OffsetDateTime::UNIX_EPOCH,
         }
     }
     let store = live_store().await;

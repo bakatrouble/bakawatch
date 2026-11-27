@@ -16,7 +16,7 @@ async fn audit_append_is_capped_at_the_admin_limit() {
             actor: "cli".to_owned(),
             action: AuditAction::Create,
             target: format!("entry-{n}"),
-            time_secs: 1_700_000_000,
+            occurred_at: bakawatch_schema::instant::from_unix_millis(1_700_000_000_000),
         };
         store.admin.append_audit(&entry).await.unwrap();
     }

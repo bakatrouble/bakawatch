@@ -46,7 +46,7 @@ viewer capability, local relay), `crate::config`, `crate::dispatch`,
 | `shutdown_watcher` | `fn shutdown_watcher(&self) -> watch::Receiver<bool>` | Shared drain signal. |
 | `drain` | `fn drain(&self)` | Sends `true`: every socket closes with a close frame, new upgrades get 503 (transport side). |
 | `is_draining` | `fn is_draining(&self) -> bool` | Reads the flag. |
-| `note_rooms_quiet` | `async fn note_rooms_quiet(&self, sock_rooms: &HashSet<String>)` | Leave path: for each room the disconnecting socket had joined, when `registry.is_empty(room)`, stamps `empty_since_ms` through `backend.note_room_quiet`. |
+| `note_rooms_quiet` | `async fn note_rooms_quiet(&self, sock_rooms: &HashSet<String>)` | Leave path: for each room the disconnecting socket had joined, when `registry.is_empty(room)`, stamps `empty_since` through `backend.note_room_quiet`. |
 
 `hub/changes.rs`:
 
@@ -85,7 +85,7 @@ viewer capability, local relay), `crate::config`, `crate::dispatch`,
 | `RoomBackend::new`, `store` | | |
 | `handle_join` | `async fn handle_join(&self, payload: &Value, account: Option<Caller>, config: &WsConfig, now_ms: i64) -> Vec<Value>` | Delegates to `dispatch::store_join::handle_join_live`; a fresh claim also registers the room in the SQL registry. |
 | `load` | `async fn load(&self, room_id: &str) -> Option<RoomState>` | `get_state(...).ok().flatten()`; store errors read as absent (the ticker skips the tick). |
-| `note_room_quiet` | `async fn note_room_quiet(&self, room_id: &str, now_ms: i64)` | CAS write setting `empty_since_ms`; best-effort (a deleted room simply misses). |
+| `note_room_quiet` | `async fn note_room_quiet(&self, room_id: &str, now_ms: i64)` | CAS write setting `empty_since`; best-effort (a deleted room simply misses). |
 | `load_room` | `async fn load_room(&self, room_id) -> Result<Option<RoomState>, RoomLoadError>` | Distinct absent (`None`) vs failure. |
 | `update_room` | `async fn update_room<T, E>(&self, room_id, mutate) -> Result<(RoomState, T), RoomStateUpdateError<E>>` | `room_state_update`. |
 

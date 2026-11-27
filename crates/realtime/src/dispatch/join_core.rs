@@ -6,6 +6,7 @@
 //! identity check and the persistence, then calls these functions for the
 //! decisions and the events, so production and tests share one decision path.
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::Value;
 
 use super::join::{JoinPayload, JoinReject, PasswordCheck, capabilities_event, control_event};
@@ -65,7 +66,7 @@ pub fn apply_join(
     } else {
         state.room_security.default_join_role
     };
-    let mut participant = Participant::new(role, now_ms);
+    let mut participant = Participant::new(role, from_unix_millis(now_ms));
     participant.username = join_username(state, caller, payload.username.as_deref());
     add_participant(state, caller.user_id(), participant, now_ms);
     Ok(role)

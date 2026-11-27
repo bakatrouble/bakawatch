@@ -17,6 +17,7 @@
 //! [`spawn_sweep_task_with_shutdown`] runs it on a timer. [`sweepable`]
 //! judges one live state and stays unit-testable.
 
+use bakawatch_schema::instant::from_unix_millis;
 use std::collections::HashSet;
 use std::future::Future;
 use std::sync::Arc;
@@ -65,8 +66,10 @@ pub fn sweepable(state: &RoomState, now_ms: i64) -> bool {
     if !state.participants.is_empty() {
         return false;
     }
-    match state.empty_since_ms {
-        Some(since) => now_ms.saturating_sub(since) >= TEMP_ROOM_EMPTY_TTL_MS,
+    match state.empty_since {
+        Some(since) => {
+            from_unix_millis(now_ms) - since >= time::Duration::milliseconds(TEMP_ROOM_EMPTY_TTL_MS)
+        }
         // Unknown empty age (record without the field): keep.
         None => false,
     }
@@ -174,7 +177,7 @@ pub async fn sweep_once(
     now_ms: i64,
     is_live: &(dyn Fn(&str) -> bool + Send + Sync),
 ) -> Result<SweepOutcome, SweepError> {
-    let cutoff = now_ms.saturating_sub(TEMP_ROOM_EMPTY_TTL_MS);
+    let cutoff = from_unix_millis(now_ms) - time::Duration::milliseconds(TEMP_ROOM_EMPTY_TTL_MS);
     let candidates = store
         .rooms
         .sweep_candidates(cutoff)

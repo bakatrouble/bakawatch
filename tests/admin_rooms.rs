@@ -13,6 +13,7 @@
 
 use axum::extract::{Query, State};
 use axum::http::StatusCode;
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::Value;
 
 use bakawatch_api::routes::admin::AdminState;
@@ -203,13 +204,13 @@ async fn row_shape_matches_the_contract() {
     bakawatch_realtime::room::state::add_participant(
         &mut saved,
         "owner-9",
-        Participant::new(Role::Owner, 1_700_000_000_112),
+        Participant::new(Role::Owner, from_unix_millis(1_700_000_000_112)),
         1_700_000_000_112,
     );
     bakawatch_realtime::room::state::add_participant(
         &mut saved,
         "guest-1",
-        Participant::new(Role::Guest, 1_700_000_000_113),
+        Participant::new(Role::Guest, from_unix_millis(1_700_000_000_113)),
         1_700_000_000_113,
     );
     put_room(&store, &saved).await;
@@ -224,8 +225,8 @@ async fn row_shape_matches_the_contract() {
             "ownerId": "owner-9",
             "ownerKind": "anonymous",
             "participantCount": 2,
-            "createdAt": 1_700_000_000_111i64,
-            "updatedAt": saved.updated_at,
+            "createdAt": "2023-11-14T22:13:20.111Z",
+            "updatedAt": "2023-11-14T22:13:20.113Z",
         }])
     );
 }

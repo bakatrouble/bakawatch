@@ -9,6 +9,7 @@
 //! the item duration when known, `serverNowMs` never moves backwards, and
 //! every success bumps `generation` and logs.
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
 use crate::room::actionlog::append_with_limit;
@@ -56,7 +57,7 @@ pub(crate) fn item_duration_ms(item: &PlaylistItem) -> Option<i64> {
 /// Every success bumps `generation` and stamps `updated_at`.
 fn bump(state: &mut RoomState, now_ms: i64) {
     state.generation = state.generation.saturating_add(1);
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
 }
 
 fn log(
@@ -72,7 +73,7 @@ fn log(
         ActionLogEntry {
             action: action.to_owned(),
             actor_id: Some(actor_id.to_owned()),
-            at: now_ms,
+            at: from_unix_millis(now_ms),
             detail: Some(detail),
         },
         limit,

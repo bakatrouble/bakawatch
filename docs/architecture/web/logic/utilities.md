@@ -2,7 +2,7 @@
 
 Source files: `web/src/utils/roomTitle.ts`, `web/src/utils/mediaLink.ts`,
 `web/src/utils/stageWait.ts`, `web/src/utils/myRooms.ts`,
-`web/src/constants.ts`. All helpers here are pure functions with no side
+`web/src/utils/instant.ts`, `web/src/constants.ts`. All helpers here are pure functions with no side
 effects.
 
 ## `utils/roomTitle.ts`
@@ -44,6 +44,18 @@ State for the room stage while the current item has no playable source.
 | `currentlyPlaying(room)` | The "Currently playing" label: trimmed `room.currentItem?.name`, or `null` when absent/blank. The server already falls back to the item URL when the item has no name. |
 
 `MyRoomRow` comes from `web/src/api/http/rooms.ts` (see [api.md](api.md)).
+
+## `utils/instant.ts`
+
+Wall-clock instants on the wire are RFC 3339 strings. The display code parses
+them; there is no millisecond arithmetic on these fields.
+
+| Symbol | Purpose | Output |
+| --- | --- | --- |
+| `parseInstant(text)` | `Date.parse`, as a `Date`. | `Date \| null` when the text is not an instant. |
+| `formatInstantDate(text)` | The local date (admin identity link times). | Locale date, or the text as received. |
+| `formatInstantLocal(text)` | The local date and time (the join-password stamp). | Locale date-time, or the text as received. |
+| `formatInstantClock(text)` | `HH:MM:SS` in the local timezone (action-log rows). | Clock, or the text as received. |
 
 ## `constants.ts`
 

@@ -121,7 +121,7 @@ stalled past the cap.
 | --- | --- | --- |
 | `role` | `role` | `Role` |
 | `username` | `username` | Optional, omitted when `None` |
-| `connected_at` | `connectedAt` | Unix millis; decides prune succession order |
+| `connected_at` | `connectedAt` | RFC 3339 instant; decides prune succession order |
 | `presence` | flattened | `PresenceFields` at the same level as the participant fields |
 
 `Participant::new(role, connected_at)` sets `username: None` and default
@@ -129,9 +129,9 @@ presence.
 
 ### `ActionLogEntry`
 
-Persisted entry shape: `{ action, actorId?, at, detail? }`. `at` is unix
-millis; `detail` is an arbitrary JSON value. `new(action, actor_id, at)` leaves
-`detail` as `None`.
+Persisted entry shape: `{ action, actorId?, at, detail? }`. `at` is the
+RFC 3339 instant of the entry; `detail` is an arbitrary JSON value.
+`new(action, actor_id, at)` leaves `detail` as `None`.
 
 ### `RoomSecurity`
 
@@ -164,13 +164,13 @@ The working record. Storage splits it: see the split section below.
 | `sponsor_block` | `sponsorBlock` | Optional; `None` means defaults |
 | `display_name` | `displayName` | Optional; `None` falls back to the slug; never logged or shipped to telemetry |
 | `permanent` | `permanent` | default `false`; custom-slug rooms read as permanent via `is_permanent` regardless |
-| `empty_since_ms` | `emptySinceMs` | Optional; set when the room becomes empty or at creation, cleared on join. Durable (a SQL column the sweep filters on) |
+| `empty_since` | `emptySince` | Optional; set when the room becomes empty or at creation, cleared on join. Durable (a SQL column the sweep filters on) |
 | `playlist` | `playlist` | Merged `PlaylistItem`s (durable fields plus resolver output) |
 | `playback` | `playback` | |
 | `participants` | `participants` | `HashMap<userId, Participant>` |
 | `action_log` | `actionLog` | Append order (oldest first) |
 | `room_security` | `roomSecurity` | |
-| `created_at` | (not on the wire) | Unix millis of creation (durable, never changes) |
+| `created_at` | (not on the wire) | RFC 3339 instant of creation (durable, never changes) |
 | `instance_id` | `instanceId` | The room instance uuid; set at creation, kept across renames. `Uuid::nil()` only for a record built in memory without a creator |
 | `updated_at` | `updatedAt` | Last write, durable or ephemeral |
 | `generation` | `generation` | |
@@ -179,17 +179,19 @@ The working record. Storage splits it: see the split section below.
 `youtube_iframe_effective(state, default)` returns the override when set, else
 the server default.
 
-`create_room_state(room_id, owner_id, owner_kind, now_ms)`:
-`owner_updated_at = now_ms`, `created_at = now_ms`, creator = owner, all optional settings `None`,
-`permanent: false`, `empty_since_ms: Some(now_ms)`, empty playlist,
+`create_room_state(room_id, owner_id, owner_kind, now_ms)`: `now_ms` is the
+engine's integer clock; every stamped instant is
+`instant::from_unix_millis(now_ms)`.
+`owner_updated_at = now`, `created_at = now`, creator = owner, all optional settings `None`,
+`permanent: false`, `empty_since: Some(now)`, empty playlist,
 `playback.server_now_ms = now_ms`, no participants, empty action log, default
-security, `updated_at = now_ms`, `generation: 1`, `revision: 0`.
+security, `updated_at = now`, `generation: 1`, `revision: 0`.
 
 ## Durable, resolved, and ephemeral split (`room/split.rs`, `room/items.rs`)
 
 `DurableRoom` (SQL, see the store's [05-room-record.md](../store/05-room-record.md)):
 `roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`, `creator`, `youtubeIframe?`,
-`sponsorBlock?`, `displayName?`, `permanent`, `emptySinceMs?`, `playlist:
+`sponsorBlock?`, `displayName?`, `permanent`, `emptySince?`, `playlist:
 Vec<DurableItem>`, `roles: BTreeMap<String, Role>`, `roomSecurity`,
 `instanceId`, `createdAt`, `updatedAt`.
 
@@ -208,8 +210,8 @@ resolver fields).
 
 `EphemeralParticipant`: `username?`, `connectedAt`, `presence`.
 
-`EphemeralRoom::empty(now_ms)`: default playback, `generation: 1`, empty log,
-no participants, `updatedAt: now_ms`, `revision: 0`.
+`EphemeralRoom::empty(now)`: default playback, `generation: 1`, empty log,
+no participants, `updatedAt: now`, `revision: 0`.
 
 `split(&RoomState) -> SplitRoom { durable, ephemeral, resolved: HashMap<item id,
 ResolvedItem> }`. Roles are projected out of participants; presence stays in
@@ -224,7 +226,7 @@ the ephemeral half.
   `ResolvedItem::pending` when there is none;
 * `updatedAt = max(durable.updatedAt, ephemeral.updatedAt)`;
 * `generation` and `revision` come from the ephemeral half,
-  `emptySinceMs`, and `createdAt` from the durable half.
+  `emptySince`, and `createdAt` from the durable half.
 
 Schema-side producers and consumers: `bakawatch-store` (see
 `docs/architecture/rust/store/05-room-record.md`).
@@ -304,7 +306,7 @@ Vec<i64> (segment starts played through, omitted when empty), lastSkip?
 
 | Field | JSON | Notes |
 | --- | --- | --- |
-| `at` | `at` | Unix millis |
+| `at` | `at` | RFC 3339 instant |
 | `room_id` | `roomId` | |
 | `actor_user_id` | `actorUserId` | optional |
 | `actor_username` | `actorUsername` | optional; resolved from the room's participants |

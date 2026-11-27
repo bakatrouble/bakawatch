@@ -9,6 +9,7 @@
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::Rng as _;
+use time::OffsetDateTime;
 
 use bakawatch_schema::account::AccountView;
 use bakawatch_schema::room::SiteRole;
@@ -31,8 +32,8 @@ pub struct StoredAccount {
     pub site_role: SiteRole,
     /// Disabled accounts cannot log in (set by A07).
     pub disabled: bool,
-    /// Unix seconds at creation.
-    pub created_at: i64,
+    /// When the account was created.
+    pub created_at: OffsetDateTime,
 }
 
 impl StoredAccount {
@@ -61,8 +62,8 @@ pub struct NewAccount<'a> {
     pub username: &'a str,
     /// argon2id PHC string.
     pub password_hash: &'a str,
-    /// Unix seconds at creation.
-    pub created_at: &'a str,
+    /// When the account is created.
+    pub created_at: OffsetDateTime,
 }
 
 /// Outcome of an atomic name claim.
@@ -93,14 +94,6 @@ pub fn new_uid() -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// Current Unix time in seconds, as stored in `created_at`.
-#[must_use]
-pub fn utc_now_secs() -> String {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or_default(|d| d.as_secs().to_string())
-}
-
 /// Outcome of [`register_account`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RegisterOutcome {
@@ -121,7 +114,7 @@ pub async fn register_account(
     username: &str,
     password_hash: &str,
 ) -> Result<RegisterOutcome, SqlStoreError> {
-    let created_at = utc_now_secs();
+    let created_at = OffsetDateTime::now_utc();
     loop {
         let uid = new_uid();
         match store
@@ -129,7 +122,7 @@ pub async fn register_account(
                 uid: &uid,
                 username,
                 password_hash,
-                created_at: &created_at,
+                created_at,
             })
             .await?
         {

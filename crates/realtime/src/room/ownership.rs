@@ -6,6 +6,7 @@
 //! [`transfer_ownership`] rewrites the owner fields and appends the
 //! action-log entry in one mutation so callers persist a single record.
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 
 use crate::room::state::append_action_log;
@@ -29,8 +30,8 @@ pub fn transfer_ownership(
 ) {
     let previous_owner_id = std::mem::replace(&mut state.owner_id, new_owner_id.to_owned());
     state.owner_kind = new_owner_kind;
-    state.owner_updated_at = now_ms;
-    state.updated_at = now_ms;
+    state.owner_updated_at = from_unix_millis(now_ms);
+    state.updated_at = from_unix_millis(now_ms);
     state.generation = state.generation.saturating_add(1);
 
     if let Some(entry) = state.participants.get_mut(new_owner_id) {
@@ -42,7 +43,7 @@ pub fn transfer_ownership(
         ActionLogEntry {
             action: OWNERSHIP_TRANSFERRED_ACTION.to_owned(),
             actor_id: Some(new_owner_id.to_owned()),
-            at: now_ms,
+            at: from_unix_millis(now_ms),
             detail: Some(json!({
                 "previousOwnerId": previous_owner_id,
                 "newOwnerId": new_owner_id,

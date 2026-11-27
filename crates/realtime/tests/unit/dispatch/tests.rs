@@ -1,4 +1,5 @@
 use bakawatch_realtime::dispatch::*;
+use bakawatch_schema::instant::from_unix_millis;
 
 #[test]
 fn presence_cadence_with_fake_clock() {
@@ -23,7 +24,7 @@ fn presence_batch_envelope_shape() {
         user_id: "u1".to_owned(),
         role: Role::Guest,
         username: None,
-        connected_at: 10,
+        connected_at: from_unix_millis(10),
         presence: PresenceFields {
             paused: false,
             loading: false,

@@ -136,7 +136,7 @@ Every exit is written to the `oneshot` close channel:
    socket left.
 3. `note_participants_left` — drops those participant rows and publishes a
    `presence:batch` immediately instead of waiting for the ticker.
-4. `note_rooms_quiet` — stamps `empty_since_ms` on rooms with no members left.
+4. `note_rooms_quiet` — stamps `empty_since` on rooms with no members left.
 5. Sends the close frame through the oneshot, drops the queue sender, awaits
    the writer (which emits the frame), and, when `wait_for_reply`, reads until
    the peer's close or `CLOSE_HANDSHAKE_TIMEOUT` (2 s) expires.

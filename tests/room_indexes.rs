@@ -75,7 +75,7 @@ async fn account_list_comes_from_the_store() {
             subject: "sub-1",
             uid: &uid,
             username: "Moe",
-            created_at: "0",
+            created_at: time::OffsetDateTime::UNIX_EPOCH,
         })
         .await
         .unwrap();

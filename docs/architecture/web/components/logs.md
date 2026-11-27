@@ -30,8 +30,8 @@ Function:
 
 Template: `<ul class="log-list">` when there are entries, each `<li>` with:
 
-- `formatLogTime(entry.at)` — `HH:MM:SS` in the browser's local timezone, mono,
-  muted, `shrink-0`.
+- `formatLogTime(entry.at)` — `HH:MM:SS` in the browser's local timezone from
+  the entry's RFC 3339 instant, mono, muted, `shrink-0`.
 - actor label — truncated to at most 8 rem, `title` = full label.
 - `describeAction(entry)` — the English line, `title` = the raw action code.
 - `entry.error` in a second line, destructive colour, when present.

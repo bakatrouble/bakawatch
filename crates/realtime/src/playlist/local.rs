@@ -16,6 +16,7 @@
 //! collapse whitespace, reject `javascript:`/`data:`, cap 256). Deviations:
 //! no NFC normalization and a bidi-focused format table (see below).
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, next_item_id, touch_resolver};
@@ -178,9 +179,12 @@ pub fn add_local(
         local_size_bytes: Some(parsed.size_bytes),
         ..Default::default()
     });
-    state.updated_at = ctx.now_ms;
-    let mut entry =
-        bakawatch_schema::room::ActionLogEntry::new("playlist.add", ctx.actor_id, ctx.now_ms);
+    state.updated_at = from_unix_millis(ctx.now_ms);
+    let mut entry = bakawatch_schema::room::ActionLogEntry::new(
+        "playlist.add",
+        ctx.actor_id,
+        from_unix_millis(ctx.now_ms),
+    );
     entry.detail = Some(json!({"itemId": id, "localMediaId": parsed.local_media_id}));
     crate::room::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
     Ok(id)

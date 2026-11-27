@@ -1,5 +1,6 @@
 //! Fixtures and read helpers for the room-state contracts.
 
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakawatch_store::Store;
 use bakawatch_store::room_state::CasOutcome;
@@ -70,7 +71,7 @@ pub(super) async fn ready_clip(store: &Store, slug: &str, item_id: &str) {
     "direct".clone_into(&mut item.playback_mode);
     "https://cdn.example/clip.mp4".clone_into(&mut item.playable_url);
     item.is_live = Some(false);
-    next.updated_at = NOW + 5;
+    next.updated_at = from_unix_millis(NOW + 5);
     match store
         .live
         .cas_state(slug, current.revision, next)

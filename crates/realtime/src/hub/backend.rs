@@ -3,6 +3,7 @@
 //! The transport joins and reads rooms through [`RoomBackend`]. A store
 //! failure fails the operation closed; there is no in-memory stand-in.
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::Value;
 
 use crate::config::WsConfig;
@@ -65,7 +66,7 @@ impl RoomBackend {
     /// stamp through [`add_participant`](crate::room::state::add_participant).
     pub async fn note_room_quiet(&self, room_id: &str, now_ms: i64) {
         let _ = room_state_update(&self.store, room_id, |state| {
-            state.empty_since_ms = Some(now_ms);
+            state.empty_since = Some(from_unix_millis(now_ms));
             Ok::<(), std::convert::Infallible>(())
         })
         .await;

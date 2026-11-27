@@ -626,8 +626,8 @@ components:
       type: object
       properties:
         at:
-          type: integer
-          format: int64
+          type: string
+          format: date-time
         roomId:
           type: string
         actorUserId:
@@ -652,7 +652,7 @@ components:
       description: |-
         `room:snapshot` view of one log entry (the `actionLog` field).
 
-        Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`.
+        Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`. `at` is the RFC 3339 instant the entry was recorded.
     AdmissionChangedMessage:
       type: object
       properties:
@@ -1024,9 +1024,9 @@ components:
           - string
           - "null"
         connectedAt:
-          type: integer
-          format: int64
-          description: Join time in unix millis; decides prune succession order.
+          type: string
+          format: date-time
+          description: Join time; decides prune succession order.
       required:
       - role
       - connectedAt
@@ -1566,8 +1566,8 @@ components:
           - string
           - "null"
         connectedAt:
-          type: integer
-          format: int64
+          type: string
+          format: date-time
         presence:
           $ref: "#/components/schemas/PresenceFields"
           description: Per-viewer heartbeat plus per-item preferences.
@@ -1917,9 +1917,9 @@ components:
           $ref: "#/components/schemas/PlaybackPosition"
           description: Shared playback anchor plus the current index.
         updatedAt:
-          type: integer
-          format: int64
-          description: Server clock (ms) of the room's last update.
+          type: string
+          format: date-time
+          description: When the room was last updated.
         serverWallNowMs:
           type: integer
           format: int64
@@ -1976,9 +1976,9 @@ components:
           type: boolean
         joinPasswordUpdatedAt:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: date-time
         admissionVersion:
           type: integer
           format: int64
@@ -2056,9 +2056,9 @@ components:
           type: boolean
           description: Custom-slug rooms are permanent; random-slug rooms are swept.
         updatedAt:
-          type: integer
-          format: int64
-          description: Server clock (ms) of the room's last update.
+          type: string
+          format: date-time
+          description: When the room was last updated.
         generation:
           type: integer
           format: int64

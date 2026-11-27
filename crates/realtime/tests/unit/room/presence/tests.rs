@@ -4,6 +4,7 @@
 //! message struct — a shape violation is `invalid_payload` — and applies it.
 //! The last test in each family covers every decode failure of that family.
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
 use bakawatch_realtime::room::presence::*;
@@ -21,7 +22,7 @@ fn room() -> RoomState {
     add_participant(
         &mut state,
         "owner-1",
-        Participant::new(Role::Owner, 100),
+        Participant::new(Role::Owner, from_unix_millis(100)),
         100,
     );
     state.playlist.push(bakawatch_schema::room::PlaylistItem {

@@ -103,8 +103,9 @@ Functions:
 - `onYoutubeSelect(value: unknown): Promise<void>` — accepts `on`/`off`/`default`,
   updates the draft, sends `true` / `false` / `null`
   (`PATCH {youtubeIframe}`).
-- `formatUpdatedAt(value: string | null): string` — `'never'` for null; ISO
-  string converted to locale string, or the raw value when it does not parse.
+- `formatUpdatedAt(value: string | null): string` — `'never'` for null; the
+  RFC 3339 instant shown as a locale string through `utils/instant`
+  (`formatInstantLocal`), or the raw value when it does not parse.
 
 Template:
 

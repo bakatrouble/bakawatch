@@ -204,7 +204,7 @@ frames older than the newest it applied for the instance (see
 | `user_id` | `userId` | |
 | `role` | `role` | `Role` |
 | `username` | `username` | `Option`; serialized as `null` when unset |
-| `connected_at` | `connectedAt` | Unix millis |
+| `connected_at` | `connectedAt` | RFC 3339 instant |
 | `presence` | `presence` | Nested `PresenceFields` heartbeat plus per-item preferences |
 
 ### `PresenceBatchBody` / `PresenceBatchMessage`

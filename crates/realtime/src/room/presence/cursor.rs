@@ -3,6 +3,7 @@
 //! the anchor and never bumps the revision; unlike it, several viewers may
 //! hold a marker at once.
 
+use bakawatch_schema::instant::from_unix_millis;
 use std::collections::HashMap;
 
 use bakawatch_schema::room::{CursorPointer, RoomState};
@@ -45,7 +46,7 @@ pub fn apply_cursor_point(
         pointers.remove(user_id);
     }
     prune_stale(pointers, now_ms);
-    state.updated_at = now_ms;
+    state.updated_at = from_unix_millis(now_ms);
     Ok(())
 }
 

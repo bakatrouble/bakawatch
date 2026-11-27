@@ -109,7 +109,7 @@ sequenceDiagram
        `state.room_security.default_join_role`, `join_username` (explicit,
        else the participant's existing name, else a random petname for
        anonymous callers, else none), `add_participant` (inserts the row,
-       clears `emptySinceMs`, stamps `updatedAt`). The CAS write bumps
+       clears `emptySince`, stamps `updatedAt`). The CAS write bumps
        `revision` and publishes the room-state record.
      - Returns `join_core::join_events`: `room:snapshot`
        (`build_snapshot_value`), `session:capabilities`, `room:control`

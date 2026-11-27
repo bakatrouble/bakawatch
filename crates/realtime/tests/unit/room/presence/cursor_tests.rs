@@ -1,6 +1,7 @@
 //! `cursor:point` tests: typed decode, bounds, sender-only clear, TTL, and
 //! the no-revision-bump rule.
 
+use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
 use bakawatch_realtime::room::presence::*;
@@ -14,13 +15,13 @@ fn room() -> RoomState {
     add_participant(
         &mut state,
         "owner-1",
-        Participant::new(Role::Owner, 100),
+        Participant::new(Role::Owner, from_unix_millis(100)),
         100,
     );
     add_participant(
         &mut state,
         "guest-1",
-        Participant::new(Role::Guest, 100),
+        Participant::new(Role::Guest, from_unix_millis(100)),
         100,
     );
     state

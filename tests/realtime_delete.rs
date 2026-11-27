@@ -36,14 +36,15 @@ async fn error_codes_cover_http_and_ws() {
 
 #[tokio::test]
 async fn audit_entry_carries_the_room_delete_fields() {
-    let entry = delete_audit_entry("admin-1", "my-room", 7);
+    let entry = delete_audit_entry("admin-1", "my-room", from_unix_millis(7_000));
     assert_eq!(entry.actor, "admin-1");
     assert_eq!(entry.action, AuditAction::RoomDelete);
     assert_eq!(entry.target, "my-room");
-    assert_eq!(entry.time_secs, 7);
+    assert_eq!(entry.occurred_at, from_unix_millis(7_000));
 }
 
 use bakawatch_realtime::playlist::preview::save_preview;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 use bakawatch_store::Store;
 use bakawatch_store::media::LocalMediaMeta;

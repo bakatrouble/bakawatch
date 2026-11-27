@@ -22,8 +22,8 @@ pub struct RoomCard {
     pub room_id: String,
     /// Display name from the live state.
     pub display_name: Option<String>,
-    /// Owner stamp time (ms).
-    pub created_at: i64,
+    /// The owner stamp: when the current owner took the room.
+    pub created_at: time::OffsetDateTime,
     /// Whether a join password is set.
     pub has_password: bool,
     /// Whether the room is permanent.

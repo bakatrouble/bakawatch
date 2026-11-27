@@ -38,6 +38,6 @@ pub struct AccountView {
     pub disabled: bool,
     /// Whether a local password hash is set (false for OIDC-only users).
     pub has_password: bool,
-    /// Unix seconds at creation.
-    pub created_at: i64,
+    /// When the account was created.
+    pub created_at: time::OffsetDateTime,
 }

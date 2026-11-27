@@ -105,9 +105,9 @@ pub struct MyRoomRow {
         skip_serializing_if = "Option::is_none"
     )]
     pub display_name: Option<String>,
-    /// `ownerUpdatedAt` in unix millis.
-    #[serde(rename = "createdAt")]
-    pub created_at: i64,
+    /// The room's `ownerUpdatedAt`: when its current owner took the room.
+    #[serde(rename = "createdAt", with = "time::serde::rfc3339")]
+    pub created_at: time::OffsetDateTime,
     /// Whether a join password is set.
     #[serde(rename = "hasPassword")]
     pub has_password: bool,

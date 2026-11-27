@@ -1,6 +1,7 @@
 //! The merged read the server uses on a migrated room.
 
 use super::fixtures::LOCAL_UUID;
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::Role;
 use bakawatch_store::Store;
 use bakawatch_store::sql::SqlStore;
@@ -28,8 +29,8 @@ pub(super) async fn check_merged_read(url: &str) {
     assert_eq!(room.display_name.as_deref(), Some("Lounge"));
     assert!(room.permanent);
     assert_eq!(room.youtube_iframe, Some(true));
-    assert_eq!(room.created_at, 1_700_000_000_000);
-    assert_eq!(room.updated_at, 1_700_000_200_000);
+    assert_eq!(room.created_at, from_unix_millis(1_700_000_000_000));
+    assert_eq!(room.updated_at, from_unix_millis(1_700_000_200_000));
     assert_eq!(room.room_security.admission_version, 3);
     assert_eq!(room.room_security.default_join_role, Role::Moderator);
     assert_eq!(room.participants["u-mod"].role, Role::Moderator);

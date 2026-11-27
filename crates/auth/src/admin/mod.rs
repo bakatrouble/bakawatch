@@ -43,8 +43,8 @@ pub struct UserView {
     pub login_methods: Vec<LoginMethod>,
     /// Linked OIDC identities with their link times.
     pub identities: Vec<bakawatch_schema::http::AdminIdentityLink>,
-    /// Creation time, unix seconds.
-    pub created_at: i64,
+    /// When the account was created.
+    pub created_at: time::OffsetDateTime,
 }
 
 /// A requested change to one account. Absent fields stay unchanged.
@@ -260,7 +260,7 @@ pub fn audit_entry(actor: &str, action: AuditAction, target: &str) -> AuditEntry
         actor: actor.to_owned(),
         action,
         target: target.to_owned(),
-        time_secs: i64::try_from(bakawatch_store::cli_admin::now_secs()).unwrap_or(i64::MAX),
+        occurred_at: time::OffsetDateTime::now_utc(),
     }
 }
 

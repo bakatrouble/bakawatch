@@ -17,7 +17,6 @@ use bakawatch_schema::room::{
 use super::SqlStoreError;
 use super::entities::sponsor_block::SponsorBlockJson;
 use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
-use super::instants;
 
 /// Unsigned domain value to its signed column value (saturating: no room
 /// reaches the bound, and a wrapped value would be worse).
@@ -36,40 +35,30 @@ fn rust_int(value: i64, what: &str) -> Result<u64, SqlStoreError> {
 }
 
 /// The `rooms` row of a durable record at `revision`.
-pub(crate) fn room_model(
-    record: &DurableRoom,
-    revision: i64,
-) -> Result<room::Model, SqlStoreError> {
-    Ok(room::Model {
+pub(crate) fn room_model(record: &DurableRoom, revision: i64) -> room::Model {
+    room::Model {
         slug: record.room_id.clone(),
         owner_id: record.owner_id.clone(),
         owner_kind: record.owner_kind,
-        owner_updated_at: instants::from_millis(record.owner_updated_at)?,
+        owner_updated_at: record.owner_updated_at,
         creator_id: record.creator.id.clone(),
         creator_kind: record.creator.kind,
         youtube_iframe: record.youtube_iframe,
         sponsor_block: record.sponsor_block.clone().map(SponsorBlockJson::from),
         display_name: record.display_name.clone(),
         permanent: record.permanent,
-        empty_since_ms: record
-            .empty_since_ms
-            .map(instants::from_millis)
-            .transpose()?,
+        empty_since: record.empty_since,
         join_password_enabled: record.room_security.join_password_enabled,
-        join_password_updated_at: record
-            .room_security
-            .join_password_updated_at
-            .map(instants::from_millis)
-            .transpose()?,
+        join_password_updated_at: record.room_security.join_password_updated_at,
         join_password_hash: record.room_security.join_password_hash.clone(),
         join_password_salt: record.room_security.join_password_salt.clone(),
         admission_version: sql_int(record.room_security.admission_version),
         default_join_role: record.room_security.default_join_role,
         revision,
-        created_at: instants::from_millis(record.created_at)?,
+        created_at: record.created_at,
         instance_id: record.instance_id.to_string(),
-        updated_at: instants::from_millis(record.updated_at)?,
-    })
+        updated_at: record.updated_at,
+    }
 }
 
 /// The `room_roles` rows of a record.
@@ -213,7 +202,7 @@ pub(crate) fn record_from_rows(
         room_id: room.slug.clone(),
         owner_id: room.owner_id.clone(),
         owner_kind: room.owner_kind,
-        owner_updated_at: instants::to_millis(room.owner_updated_at),
+        owner_updated_at: room.owner_updated_at,
         creator: Creator {
             id: room.creator_id.clone(),
             kind: room.creator_kind,
@@ -222,20 +211,20 @@ pub(crate) fn record_from_rows(
         sponsor_block,
         display_name: room.display_name.clone(),
         permanent: room.permanent,
-        empty_since_ms: room.empty_since_ms.map(instants::to_millis),
+        empty_since: room.empty_since,
         playlist,
         roles,
         room_security: RoomSecurity {
             join_password_enabled: room.join_password_enabled,
-            join_password_updated_at: room.join_password_updated_at.map(instants::to_millis),
+            join_password_updated_at: room.join_password_updated_at,
             admission_version: rust_int(room.admission_version, "admission version")?,
             default_join_role: room.default_join_role,
             join_password_hash: room.join_password_hash.clone(),
             join_password_salt: room.join_password_salt.clone(),
         },
-        created_at: instants::to_millis(room.created_at),
+        created_at: room.created_at,
         instance_id: parse_instance_id(&room.instance_id)?,
-        updated_at: instants::to_millis(room.updated_at),
+        updated_at: room.updated_at,
     })
 }
 

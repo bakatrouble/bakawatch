@@ -10,6 +10,8 @@
 //! finished generation fans out with the next snapshot exactly like other
 //! playlist mutations. Any failure is a no-op: no thumbnail, no item error.
 
+use bakawatch_schema::instant::from_unix_millis;
+
 use crate::config::WsConfig;
 use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
@@ -100,7 +102,7 @@ pub fn apply_thumbnail_result(
         return false;
     }
     item.thumbnail_url = Some(thumbnail_url(key));
-    state.updated_at = now;
+    state.updated_at = from_unix_millis(now);
     true
 }
 

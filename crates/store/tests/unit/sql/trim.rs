@@ -68,7 +68,7 @@ async fn trim_keeps_the_newest(
         actor: "admin-1".to_owned(),
         action: AuditAction::RoomDelete,
         target: "last".to_owned(),
-        time_secs: 1_800_000_000,
+        occurred_at: bakawatch_schema::instant::from_unix_millis(1_800_000_000_000),
     };
     store.audit.append_audit(&newest).await.expect("append");
     let entries = store

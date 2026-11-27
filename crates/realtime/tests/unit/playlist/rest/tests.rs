@@ -1,6 +1,7 @@
 use bakawatch_realtime::identity::hash_secret;
 use bakawatch_realtime::playlist::rest::auth::{AuthDeny, authorize_playlist_mutation};
 use bakawatch_realtime::playlist::rest::mutation::{FollowUp, head_follow_up};
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
@@ -8,12 +9,14 @@ use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem};
 
 fn state_with_roles() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 1);
-    state
-        .participants
-        .insert("mod-1".to_owned(), Participant::new(Role::Moderator, 1));
-    state
-        .participants
-        .insert("guest-1".to_owned(), Participant::new(Role::Guest, 1));
+    state.participants.insert(
+        "mod-1".to_owned(),
+        Participant::new(Role::Moderator, from_unix_millis(1)),
+    );
+    state.participants.insert(
+        "guest-1".to_owned(),
+        Participant::new(Role::Guest, from_unix_millis(1)),
+    );
     state
 }
 

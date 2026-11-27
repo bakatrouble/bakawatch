@@ -63,19 +63,17 @@ impl AdminError {
 
 /// One audit entry: the CLI actor, the action, the target, and the time.
 #[must_use]
-pub fn audit_entry(action: AuditAction, target: &str, now_secs: u64) -> AuditEntry {
+pub fn audit_entry(
+    action: AuditAction,
+    target: &str,
+    occurred_at: time::OffsetDateTime,
+) -> AuditEntry {
     AuditEntry {
         actor: AUDIT_ACTOR_CLI.to_owned(),
         action,
         target: target.to_owned(),
-        time_secs: i64::try_from(now_secs).unwrap_or(i64::MAX),
+        occurred_at,
     }
-}
-
-/// Current Unix time in seconds, for audit entries.
-#[must_use]
-pub fn now_secs() -> u64 {
-    bakawatch_store::cli_admin::now_secs()
 }
 
 /// Promote `username` to admin, or create it as one.
@@ -179,7 +177,7 @@ async fn append_audit(
     action: AuditAction,
     username: &str,
 ) -> Result<(), AdminError> {
-    let entry = audit_entry(action, username, now_secs());
+    let entry = audit_entry(action, username, time::OffsetDateTime::now_utc());
     store
         .admin
         .append_audit(&entry)

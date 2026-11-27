@@ -15,6 +15,7 @@
 //! Pure over [`RoomState`]. The room ticker evaluates [`evaluate_skip`] on
 //! its cadence; cancel and undo arrive as playback commands.
 
+use bakawatch_schema::instant::from_unix_millis;
 use num_traits::ToPrimitive;
 use serde_json::{Value, json};
 
@@ -78,7 +79,7 @@ fn record(
         ActionLogEntry {
             action: action.to_owned(),
             actor_id: actor.map(str::to_owned),
-            at: now_ms,
+            at: from_unix_millis(now_ms),
             detail: Some(detail),
         },
         limit,

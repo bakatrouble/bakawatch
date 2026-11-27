@@ -135,7 +135,7 @@ fields without the password hash.
 | `site_role` | `String` | `user` or `admin` |
 | `disabled` | `bool` | Disabled accounts cannot log in |
 | `has_password` | `bool` | Replaces the PHC string; callers ask only "is a local password set?" |
-| `created_at` | `String` | Unix seconds as a string |
+| `created_at` | `OffsetDateTime` | The account's creation instant |
 
 The store keeps its own row struct (`StoredAccount`) and projects it into this
 view with `StoredAccount::into_view`.

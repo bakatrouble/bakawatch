@@ -1,6 +1,7 @@
 //! Item-level contracts: resolved keys, removal, rename, cascades.
 
 use super::support::{NOW, durable_counters, fixture, ready_clip, room_with};
+use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_store::repos::rooms::RenameOutcome;
 use bakawatch_store::room_state::CasOutcome;
 use bakawatch_store::test_helpers::LiveValkey;
@@ -132,7 +133,7 @@ pub(super) async fn rename_moves_item_keys(valkey: &LiveValkey, url: Option<&str
     ready_clip(&store, old, "a").await;
     match store
         .rooms
-        .rename_room(old, new, NOW + 9)
+        .rename_room(old, new, from_unix_millis(NOW + 9))
         .await
         .expect("rename")
     {

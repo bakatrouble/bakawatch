@@ -137,7 +137,7 @@ recovery path for the resolve leases that HTTP playlist adds and imports take.
 1. `store.rooms.sweep_candidates(now - 24 h)` — SQL registry rows that look empty long
    enough;
 2. for each, re-read the canonical live state and apply `sweepable`: not permanent, no
-   participants, `empty_since_ms` at least 24 h old;
+   participants, `empty_since` at least 24 h old;
 3. skip rooms that still have live sockets (`registry.live_rooms()` is injected per pass);
 4. delete with the same `remove_room_data` used by `DELETE /api/rooms/{id}`, then remove the
    registry row;

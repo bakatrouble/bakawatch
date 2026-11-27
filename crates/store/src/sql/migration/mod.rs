@@ -18,6 +18,7 @@ mod m20261119_000001_init;
 mod m20261120_000001_account_display_name;
 mod m20261126_000001_room_columns;
 mod m20261127_000001_typed_columns;
+mod m20261128_000001_rename_empty_since;
 
 use sea_orm_migration::prelude::*;
 
@@ -31,6 +32,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261120_000001_account_display_name::Migration),
             Box::new(m20261126_000001_room_columns::Migration),
             Box::new(m20261127_000001_typed_columns::Migration),
+            Box::new(m20261128_000001_rename_empty_since::Migration),
         ]
     }
 }
