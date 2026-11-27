@@ -101,12 +101,12 @@ fn reject_wire_codes_cover_section_2_3() {
         (JoinReject::IdentityMismatch, "identity_mismatch"),
     ] {
         assert_eq!(reject.reason(), code);
-        let ServerMessage::RoomJoinRejected(notice) = rejected_event(reject, None) else {
+        let ServerMessage::RoomJoinRejected(notice) = reject.rejected_event(None) else {
             panic!("expected room:join:rejected");
         };
         assert_eq!(notice.payload.reason, code);
         assert!(notice.payload.room_id.is_none());
-        let ServerMessage::RoomJoinRejected(notice) = rejected_event(reject, Some("r1")) else {
+        let ServerMessage::RoomJoinRejected(notice) = reject.rejected_event(Some("r1")) else {
             panic!("expected room:join:rejected");
         };
         assert_eq!(notice.payload.room_id.as_deref(), Some("r1"));

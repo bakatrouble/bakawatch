@@ -94,5 +94,5 @@ async fn fetch_raw(serve: &WsConfig, url: &str) -> Result<Vec<RawEntry>, Box<Ser
     };
     preview::fetch_flat_entries(&ytdlp, url)
         .await
-        .map_err(|err| Box::new(preview::fetch_error_event(&err)))
+        .map_err(|err| Box::new(preview::PreviewError::from(&err).event()))
 }

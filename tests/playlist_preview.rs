@@ -22,8 +22,8 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::ytdlp::YtDlpError;
 use bakawatch_realtime::playlist::preview::{
-    PREVIEW_TIMEOUT_CODE, PreviewError, RawEntry, build_preview_entries, fetch_error_event,
-    new_preview_id, preview_result_event, save_preview, validate_preview_url,
+    PREVIEW_TIMEOUT_CODE, PreviewError, RawEntry, build_preview_entries, new_preview_id,
+    preview_result_event, save_preview, validate_preview_url,
 };
 use bakawatch_realtime::playlist::rest::persist::load_import_preview;
 use bakawatch_schema::shared::playlist::preview::PreviewRecord;
@@ -216,12 +216,12 @@ async fn ssrf_rejection_carries_the_reason() {
 
 #[tokio::test]
 async fn enumeration_timeout_maps_to_timeout_reason() {
-    let event = fetch_error_event(&YtDlpError::Timeout { timeout_ms: 30_000 });
+    let event = PreviewError::from(&YtDlpError::Timeout { timeout_ms: 30_000 }).event();
     let error = room_error(&event);
     assert_eq!(error.code, PREVIEW_TIMEOUT_CODE);
     assert!(error.reason.is_some());
 
-    let event = fetch_error_event(&YtDlpError::Extract("nope".to_owned()));
+    let event = PreviewError::from(&YtDlpError::Extract("nope".to_owned())).event();
     let error = room_error(&event);
     assert_eq!(error.code, "resolve_failed");
     assert!(error.reason.as_deref().unwrap().contains("nope"));

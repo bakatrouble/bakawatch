@@ -72,6 +72,20 @@ pub enum JoinReject {
 }
 
 impl JoinReject {
+    // `room:join:rejected` S2C envelope.
+    //
+    /// @channel /api/ws
+    /// Receive a join rejection.
+    /// Wrong or missing password, a room that does not exist, or a refused join.
+    /// @tag room
+    /// @receive RoomJoinRejected: $RoomJoinRejectedMessage
+    /// @openapi message RoomJoinRejected
+    /// name: room:join:rejected
+    #[must_use]
+    pub fn rejected_event(self, room_id: Option<&str>) -> ServerMessage {
+        ServerMessage::join_rejected(self.reason(), room_id)
+    }
+
     /// Wire code for `room:join:rejected`.
     #[must_use]
     pub fn reason(self) -> &'static str {
@@ -138,20 +152,6 @@ pub(crate) async fn check_password(
         Err(JoinReject::PasswordRequired)
     };
     Ok(PasswordCheck { hash, verdict })
-}
-
-// `room:join:rejected` S2C envelope.
-//
-/// @channel /api/ws
-/// Receive a join rejection.
-/// Wrong or missing password, a room that does not exist, or a refused join.
-/// @tag room
-/// @receive RoomJoinRejected: $RoomJoinRejectedMessage
-/// @openapi message RoomJoinRejected
-/// name: room:join:rejected
-#[must_use]
-pub fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> ServerMessage {
-    ServerMessage::join_rejected(reason.reason(), room_id)
 }
 
 /// `session:capabilities` S2C envelope for the joined user.

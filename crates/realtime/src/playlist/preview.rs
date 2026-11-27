@@ -231,16 +231,6 @@ pub async fn fetch_flat_entries(ytdlp: &YtDlp, url: &str) -> Result<Vec<RawEntry
     Ok(playlist.entries.iter().map(RawEntry::from).collect())
 }
 
-/// Map an enumeration failure to its `room:error` (timeout gets the
-/// timeout code, everything else `resolve_failed` with the reason).
-#[must_use]
-pub fn fetch_error_event(err: &YtDlpError) -> ServerMessage {
-    match err {
-        YtDlpError::Timeout { .. } => PreviewError::Timeout.event(),
-        other => PreviewError::FetchFailed(other.to_string()).event(),
-    }
-}
-
 // `playlist:preview:result` event for a stored record.
 //
 /// @channel /api/ws
@@ -275,4 +265,15 @@ pub async fn save_preview(store: &Store, record: &PreviewRecord) -> Result<(), S
         .preview_put_indexed(record, bakawatch_store::valkey::PLAYLIST_PREVIEW_TTL_SECS)
         .await
         .map_err(|err| err.to_string())
+}
+
+impl From<&YtDlpError> for PreviewError {
+    /// Map an enumeration failure: timeout gets the timeout code, everything
+    /// else `resolve_failed` with the reason.
+    fn from(err: &YtDlpError) -> Self {
+        match err {
+            YtDlpError::Timeout { .. } => Self::Timeout,
+            other => Self::FetchFailed(other.to_string()),
+        }
+    }
 }

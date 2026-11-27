@@ -13,9 +13,7 @@
 use bakawatch_schema::ws::ServerMessage;
 use serde_json::Value;
 
-use super::join::{
-    JoinPayload, JoinReject, check_password, parse_join_payload, rejected_event, resolve_caller,
-};
+use super::join::{JoinPayload, JoinReject, check_password, parse_join_payload, resolve_caller};
 use super::join_core;
 use super::router::error_event;
 use crate::config::WsConfig;
@@ -84,7 +82,7 @@ pub async fn handle_join_live<C: Clock>(
     now_ms: i64,
 ) -> Vec<ServerMessage> {
     let Ok(parsed) = parse_join_payload(payload) else {
-        return vec![rejected_event(JoinReject::InvalidPayload, None)];
+        return vec![JoinReject::InvalidPayload.rejected_event(None)];
     };
     let requested = parsed
         .room_id
@@ -93,17 +91,17 @@ pub async fn handle_join_live<C: Clock>(
         .filter(|s| !s.is_empty());
     let caller = match resolve_caller(&parsed, account) {
         Ok(caller) => caller,
-        Err(reason) => return vec![rejected_event(reason, requested)],
+        Err(reason) => return vec![reason.rejected_event(requested)],
     };
     let Some(room_key) = requested else {
-        return vec![rejected_event(JoinReject::RoomNotFound, None)];
+        return vec![JoinReject::RoomNotFound.rejected_event(None)];
     };
     if !join_attempt_allowed(limits, room_key, caller.user_id()) {
-        return vec![rejected_event(JoinReject::RateLimited, Some(room_key))];
+        return vec![JoinReject::RateLimited.rejected_event(Some(room_key))];
     }
     match join_existing_room(store, room_key, &parsed, &caller, config, now_ms).await {
         Ok(Some(events)) => events,
-        Ok(None) => vec![rejected_event(JoinReject::RoomNotFound, Some(room_key))],
+        Ok(None) => vec![JoinReject::RoomNotFound.rejected_event(Some(room_key))],
         Err(()) => vec![internal_error()],
     }
 }
@@ -128,7 +126,7 @@ async fn join_room(
             Ok(Some(hash)) => match verify_secret_async(user_secret, &hash).await {
                 Ok(true) => {}
                 Ok(false) => {
-                    return vec![rejected_event(JoinReject::IdentityMismatch, Some(room_id))];
+                    return vec![JoinReject::IdentityMismatch.rejected_event(Some(room_id))];
                 }
                 Err(_) => return vec![internal_error()],
             },
@@ -160,7 +158,7 @@ async fn join_room(
         Ok(ok) => ok,
         // Gate rejections answer exactly like the async gate did.
         Err(RoomStateUpdateError::Mutate(reason)) => {
-            return vec![rejected_event(reason, Some(room_id))];
+            return vec![reason.rejected_event(Some(room_id))];
         }
         // Deleted between the existence check and now (or raced): fail closed
         // rather than joining a phantom room.
