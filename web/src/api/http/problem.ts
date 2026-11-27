@@ -29,7 +29,7 @@ export const PROBLEM_TYPE = {
     ssrfBlocked: 'bakawatch:problem:ssrf_blocked',
     slugTaken: 'bakawatch:problem:slug_taken',
     targetNotInRoom: 'bakawatch:problem:target_not_in_room',
-    cannotChangeOwner: 'bakawatch:problem:cannot_change_owner',
+    lastOwner: 'bakawatch:problem:last_owner',
     unauthorized: 'bakawatch:problem:unauthorized',
     unknownProvider: 'bakawatch:problem:unknown_provider',
     usernameTaken: 'bakawatch:problem:username_taken',

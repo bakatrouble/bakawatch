@@ -32,7 +32,7 @@ function emit(handlers: Map<string, Handler>, message: unknown): void {
 function snapshotResponse(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
         roomId: 'room-1',
-        ownerId: 'owner-1',
+        owners: ['owner-1'],
         displayName: null,
         playlist: [],
         playback: {},

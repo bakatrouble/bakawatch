@@ -60,8 +60,6 @@ export function describeAction(entry: ActionLogEntry): string {
             return entry.payload.reason === 'ended'
                 ? 'Finished; next item started'
                 : 'Skipped; next item started';
-        case 'ownership.transferred':
-            return 'Room ownership transferred';
         default:
             return humanizeCode(entry.action);
     }

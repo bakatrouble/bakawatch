@@ -269,8 +269,8 @@ export async function updateParticipantRole(
         Date.now() - startedAt,
     );
     const problem = problemFrom(result.response, result.error);
-    if (problem.type === PROBLEM_TYPE.cannotChangeOwner) {
-        throw new ApiError('cannot-change-owner', 'The owner role cannot be changed.');
+    if (problem.type === PROBLEM_TYPE.lastOwner) {
+        throw new ApiError('last-owner', 'The last owner cannot be demoted.');
     }
     if (status === 404) {
         throw new ApiError('not-found', 'Room or participant not found.');

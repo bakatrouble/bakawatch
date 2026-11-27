@@ -2,7 +2,6 @@
 // into an entry, plus the time label. Kept free of Vue and stores so the room
 // store can parse every room:snapshot without an import cycle.
 import type {
-    OwnershipTransferredDetail,
     ParticipantTargetDetail,
     PlaybackPauseDetail,
     PlaybackRateDetail,
@@ -26,7 +25,6 @@ import { formatInstantClock, parseInstant } from '../utils/instant';
 
 /** Wire payload of one action, keyed by the action code the entry stores. */
 export interface ActionPayloadMap {
-    'ownership.transferred': OwnershipTransferredDetail;
     'participant.kick': ParticipantTargetDetail;
     'participant.role': ParticipantTargetDetail;
     'playback:pause': PlaybackPauseDetail;
@@ -55,7 +53,6 @@ export type KnownAction = keyof ActionPayloadMap;
 // A record, not an array: the `Record<KnownAction, true>` type makes every
 // action in `ActionPayloadMap` a required key.
 const KNOWN_ACTIONS: Record<KnownAction, true> = {
-    'ownership.transferred': true,
     'participant.kick': true,
     'participant.role': true,
     'playback:pause': true,

@@ -63,9 +63,9 @@ describe('updateParticipantRole', () => {
     });
 
     it('maps problem codes to stable ApiError codes', async () => {
-        fail(400, 'bakawatch:problem:cannot_change_owner');
+        fail(400, 'bakawatch:problem:last_owner');
         await expect(codeOf(updateParticipantRole('room-1', 'owner-1', 'guest'))).resolves.toBe(
-            'cannot-change-owner',
+            'last-owner',
         );
         fail(400, 'bakawatch:problem:invalid_payload');
         await expect(codeOf(updateParticipantRole('room-1', 'guest-1', 'guest'))).resolves.toBe(

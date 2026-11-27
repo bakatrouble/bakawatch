@@ -9,7 +9,7 @@ export type ClientOptions = {
  *
  * Serialized untagged: the variant's struct *is* the `detail` object, and [`ActionLogDetail::action`] is the code the entry stores beside it.
  */
-export type ActionLogDetail = OwnershipTransferredDetail | ParticipantTargetDetail | PlaybackPauseDetail | PlaybackSeekDetail | PlaybackRateDetail | PlaybackSkipDetail | PlaybackSkipCancelledDetail | PlaybackSkipUndoneDetail | PlaybackWaitStartDetail | PlaybackWaitEndDetail | PlaylistAddDetail | PlaylistResolveDetail | PlaylistReorderDetail | PlaylistItemDetail | PlaylistAdvanceDetail | PlaylistItemErrorDetail | PlaylistItemDurationDetail | PlaylistItemTitleDetail;
+export type ActionLogDetail = ParticipantTargetDetail | PlaybackPauseDetail | PlaybackSeekDetail | PlaybackRateDetail | PlaybackSkipDetail | PlaybackSkipCancelledDetail | PlaybackSkipUndoneDetail | PlaybackWaitStartDetail | PlaybackWaitEndDetail | PlaylistAddDetail | PlaylistResolveDetail | PlaylistReorderDetail | PlaylistItemDetail | PlaylistAdvanceDetail | PlaylistItemErrorDetail | PlaylistItemDurationDetail | PlaylistItemTitleDetail;
 
 /**
  * `room:snapshot` view of one log entry (the `actionLog` field).
@@ -110,11 +110,10 @@ export type AdminIdentityLink = {
 export type AdminRoomRow = {
     id: string;
     slug: string;
-    ownerId: string;
     /**
-     * Owner kind (`user` or `anonymous`).
+     * User ids holding the owner role, sorted.
      */
-    ownerKind: OwnerKind;
+    owners: Array<string>;
     participantCount: number;
     /**
      * When the room was created.
@@ -650,20 +649,6 @@ export type MyRoomsResponse = {
      * Owned rooms, newest first, at most [`MY_ROOMS_MAX`].
      */
     rooms: Array<MyRoomRow>;
-};
-
-/**
- * Who owns a room: a logged-in user id, or an anonymous `userId` identity.
- */
-export type OwnerKind = 'user' | 'anonymous';
-
-/**
- * Ownership moved: the old and new owner ids, and why it moved. `reason` is absent on entries written before the reason was recorded.
- */
-export type OwnershipTransferredDetail = {
-    previousOwnerId: string;
-    newOwnerId: string;
-    reason?: TransferReason | null;
 };
 
 /**
@@ -1218,7 +1203,7 @@ export type ReadyResponse = {
 export type ResolveStatus = 'ready' | 'error';
 
 /**
- * Room role: owner/moderator may mutate, guest may not; security ops stay owner-only.
+ * Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field.
  */
 export type Role = 'owner' | 'moderator' | 'guest';
 
@@ -1277,9 +1262,9 @@ export type RoomSnapshotPayload = {
      */
     roomId: string;
     /**
-     * Persisted owner id.
+     * User ids holding the owner role, sorted.
      */
-    ownerId: string;
+    owners: Array<string>;
     /**
      * Display name, null when unset (falls back to the slug).
      */
@@ -1536,11 +1521,6 @@ export type TextTrack = {
 export type TrackKind = 'captions' | 'subtitles';
 
 /**
- * Why ownership transferred. Serialized camelCase (`joinMissing`).
- */
-export type TransferReason = 'prune' | 'cleanup' | 'joinMissing';
-
-/**
  * Success body for `DELETE /api/auth/oidc/link`.
  */
 export type UnlinkResponse = {
@@ -1719,9 +1699,9 @@ export type RoomSnapshotPayloadWritable = {
      */
     roomId: string;
     /**
-     * Persisted owner id.
+     * User ids holding the owner role, sorted.
      */
-    ownerId: string;
+    owners: Array<string>;
     /**
      * Display name, null when unset (falls back to the slug).
      */

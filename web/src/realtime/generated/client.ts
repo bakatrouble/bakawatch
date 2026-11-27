@@ -634,7 +634,7 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
     roomId: string;
     entries: ({
       userId: string;
-      /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+      /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
       role: ("owner" | "moderator" | "guest");
       username?: (string | null);
       connectedAt: string;
@@ -688,7 +688,7 @@ export type RoomAdmissionChangedMessage = { readonly type: "room:admission:chang
       joinPasswordEnabled: boolean;
       joinPasswordUpdatedAt?: (string | null);
       admissionVersion: number;
-      /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+      /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
       defaultJoinRole: ("owner" | "moderator" | "guest");
     };
     /** Live revision of the commit that changed the admission view. */
@@ -707,7 +707,7 @@ export type SessionCapabilitiesMessage = { readonly type: "session:capabilities"
     roomId: string;
     /** Joined user id. */
     userId: string;
-    /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+    /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
     role: ("owner" | "moderator" | "guest");
     /** Whether the user may mutate (false for guests). */
     canMutate: boolean;
@@ -767,8 +767,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
   payload: {
     /** Room the snapshot belongs to. */
     roomId: string;
-    /** Persisted owner id. */
-    ownerId: string;
+    /** User ids holding the owner role, sorted. */
+    owners: string[];
     /** Display name, null when unset (falls back to the slug). */
     displayName: (string | null);
     /** Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `instance_id` identifies the room instance: a frame of another instance (a room deleted and created again under the same slug) is never applied to this one. */
@@ -982,7 +982,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           };
         };
       } & {
-        /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+        /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
         role: ("owner" | "moderator" | "guest");
         username?: (string | null);
         /** Join time; decides prune succession order. */
@@ -1002,12 +1002,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
        * Serialized untagged: the variant's struct *is* the `detail` object, and [`ActionLogDetail::action`] is the code the entry stores beside it.
        */
       payload?: ({
-        previousOwnerId: string;
-        newOwnerId: string;
-        reason?: (("prune" | "cleanup" | "joinMissing") | null);
-      } | {
         targetId: string;
-        /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+        /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
         role: ("owner" | "moderator" | "guest");
       } | {
         atMs: number;
@@ -1078,7 +1074,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       joinPasswordEnabled: boolean;
       joinPasswordUpdatedAt?: (string | null);
       admissionVersion: number;
-      /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+      /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
       defaultJoinRole: ("owner" | "moderator" | "guest");
     };
     /** Effective YouTube IFrame value (room override over server default). */
