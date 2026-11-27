@@ -12,7 +12,7 @@
  * - values keyed `password`, `secret`, `token`, `joinPassword`, `userSecret`
  */
 
-export const REDACTED = '[REDACTED]';
+const REDACTED = '[REDACTED]';
 
 /** Attribute keys whose value must never leave the browser. */
 const SENSITIVE_KEY_PATTERN = /(password|secret|token|cookie|auth|session)/i;
@@ -23,7 +23,7 @@ const URL_QUERY_PATTERN = /(https?:\/\/[^\s?"'#]+)\?[^#'"\s]*/g;
 /** Matches a fragment left over after query stripping. */
 const URL_FRAGMENT_PATTERN = /(https?:\/\/[^\s?"'#]+)#[^\s"'\\]*/g;
 
-export function isSensitiveKey(key: string): boolean {
+function isSensitiveKey(key: string): boolean {
     return SENSITIVE_KEY_PATTERN.test(key);
 }
 
@@ -51,7 +51,7 @@ export function redactText(text: string): string {
     return text.replace(URL_QUERY_PATTERN, '$1').replace(URL_FRAGMENT_PATTERN, '$1');
 }
 
-export function redactAttributeValue(key: string, value: unknown): unknown {
+function redactAttributeValue(key: string, value: unknown): unknown {
     if (isSensitiveKey(key)) {
         return REDACTED;
     }

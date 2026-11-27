@@ -22,7 +22,7 @@ export interface WireMessage {
 
 export type SocketStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
-export interface RoomJoinInput {
+interface RoomJoinInput {
     // The room to join. A join never creates: a room that is not live is
     // refused with room_not_found (rooms come from POST /api/rooms).
     roomId: string;

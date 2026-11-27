@@ -8,7 +8,7 @@ export const AMBIENT_SAMPLE_WIDTH = 16;
 export const AMBIENT_SAMPLE_HEIGHT = 9;
 
 /** Sampling cadence while playing: ~5 fps. The glow never needs more. */
-export const AMBIENT_SAMPLE_INTERVAL_MS = 200;
+const AMBIENT_SAMPLE_INTERVAL_MS = 200;
 
 /** A frame whose brightest channel stays under this is black: it leaves no glow. */
 const AMBIENT_DARK_THRESHOLD = 8;
@@ -72,7 +72,7 @@ export function canReadSource(
 }
 
 /** The brightest channel in a sampled frame (0 for black or empty pixels). */
-export function brightestChannel(pixels: Uint8ClampedArray): number {
+function brightestChannel(pixels: Uint8ClampedArray): number {
     let brightest = 0;
     for (let index = 0; index < pixels.length; index += 4) {
         const red = pixels[index] ?? 0;

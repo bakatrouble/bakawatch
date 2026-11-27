@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import {
-    isSensitiveKey,
-    REDACTED,
-    redactAttributeValue,
-    redactText,
-    sanitizeAttributes,
-    stripQuery,
-} from './redact';
+import { redactText, sanitizeAttributes, stripQuery } from './redact';
+
+// The redaction marker every sensitive value is replaced with.
+const MASK = '[REDACTED]';
 
 describe('stripQuery', () => {
     it('removes the query string', () => {
@@ -32,33 +28,6 @@ describe('stripQuery', () => {
     });
 });
 
-describe('isSensitiveKey', () => {
-    it.each([
-        'password',
-        'joinPassword',
-        'secret',
-        'userSecret',
-        'token',
-        'cookie',
-        'auth',
-        'session',
-    ])('matches sensitive key %s', (key) => {
-        expect(isSensitiveKey(key)).toBe(true);
-    });
-
-    it('matches case-insensitively', () => {
-        expect(isSensitiveKey('JoinPassword')).toBe(true);
-        expect(isSensitiveKey('X-Auth-Token')).toBe(true);
-    });
-
-    it.each(['username', 'title', 'positionMs', 'playbackRate', 'roomId'])(
-        'does not match ordinary key %s',
-        (key) => {
-            expect(isSensitiveKey(key)).toBe(false);
-        },
-    );
-});
-
 describe('redactText', () => {
     it('strips the query from an embedded URL', () => {
         expect(redactText('GET https://cdn.example.com/a.m3u8?sig=abc failed')).toBe(
@@ -77,22 +46,55 @@ describe('redactText', () => {
     });
 });
 
-describe('redactAttributeValue and sanitizeAttributes', () => {
-    it('redacts values under sensitive keys', () => {
-        expect(redactAttributeValue('joinPassword', 'hunter2')).toBe(REDACTED);
-        expect(redactAttributeValue('token', 'abc')).toBe(REDACTED);
+// sanitizeAttributes is the redaction the telemetry log path applies to every
+// attribute (browser.ts), so the key rules and value rules are checked there.
+describe('sanitizeAttributes', () => {
+    it.each([
+        'password',
+        'joinPassword',
+        'secret',
+        'userSecret',
+        'token',
+        'cookie',
+        'auth',
+        'session',
+    ])('redacts the value under sensitive key %s', (key) => {
+        expect(sanitizeAttributes({ [key]: 'hunter2' })).toEqual({ [key]: MASK });
     });
+
+    it('matches sensitive keys case-insensitively and as substrings', () => {
+        expect(sanitizeAttributes({ JoinPassword: 'a', 'X-Auth-Token': 'b' })).toEqual({
+            JoinPassword: MASK,
+            'X-Auth-Token': MASK,
+        });
+    });
+
+    it('redacts a sensitive key whatever the value type', () => {
+        expect(sanitizeAttributes({ token: 12345, session: { id: 1 }, secret: false })).toEqual({
+            token: MASK,
+            session: MASK,
+            secret: MASK,
+        });
+    });
+
+    it.each(['username', 'title', 'positionMs', 'playbackRate', 'roomId'])(
+        'leaves the ordinary key %s alone',
+        (key) => {
+            expect(sanitizeAttributes({ [key]: 'value' })).toEqual({ [key]: 'value' });
+        },
+    );
 
     it('redacts query strings in ordinary string values', () => {
-        expect(redactAttributeValue('url', 'https://cdn.example.com/a.m3u8?sig=abc')).toBe(
-            'https://cdn.example.com/a.m3u8',
-        );
+        expect(sanitizeAttributes({ url: 'https://cdn.example.com/a.m3u8?sig=abc' })).toEqual({
+            url: 'https://cdn.example.com/a.m3u8',
+        });
     });
 
-    it('leaves ordinary values alone', () => {
-        expect(redactAttributeValue('roomId', 'room-1')).toBe('room-1');
-        expect(redactAttributeValue('positionMs', 12500)).toBe(12500);
-        expect(redactAttributeValue('paused', false)).toBe(false);
+    it('leaves non-string ordinary values alone', () => {
+        expect(sanitizeAttributes({ positionMs: 12500, paused: false })).toEqual({
+            positionMs: 12500,
+            paused: false,
+        });
     });
 
     it('sanitizes a whole attribute map', () => {
@@ -104,7 +106,7 @@ describe('redactAttributeValue and sanitizeAttributes', () => {
                 positionMs: 12500,
             }),
         ).toEqual({
-            joinPassword: REDACTED,
+            joinPassword: MASK,
             url: 'https://cdn.example.com/a.m3u8',
             roomId: 'room-1',
             positionMs: 12500,
