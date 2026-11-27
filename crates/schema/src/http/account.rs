@@ -28,7 +28,6 @@ pub struct AuthUser {
     /// Username as registered (case preserved).
     pub username: String,
     /// Site role (`user` here; `admin` is set elsewhere).
-    /// @openapi { type: string, enum: [user, admin] }
     pub site_role: SiteRole,
 }
 
@@ -90,7 +89,6 @@ pub struct MeUser {
     /// Optional display name (null when unset).
     pub display_name: Option<String>,
     /// Site role (`user` or `admin`).
-    /// @openapi { type: string, enum: [user, admin] }
     pub site_role: SiteRole,
 }
 

@@ -20,6 +20,7 @@ use crate::instant::from_unix_millis;
 use sea_orm::{DeriveActiveEnum, EnumIter};
 
 /// Who owns a room: a logged-in user id, or an anonymous `userId` identity.
+/// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
 #[cfg_attr(

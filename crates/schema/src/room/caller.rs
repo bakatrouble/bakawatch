@@ -13,6 +13,7 @@ use sea_orm::{DeriveActiveEnum, EnumIter};
 
 /// Site role of a logged-in caller. Stored as `user` or `admin` in
 /// `accounts.site_role`, and carried in the same lowercase text on the wire.
+/// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 #[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]

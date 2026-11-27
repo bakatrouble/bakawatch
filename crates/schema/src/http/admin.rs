@@ -18,10 +18,7 @@ pub struct AdminRoomRow {
     pub id: String,
     pub slug: String,
     pub owner_id: String,
-    /// Owner kind (`user` or `anonymous`). The enum lives in WS-owned
-    /// `realtime::state` and carries no HTTP annotation, so the schema is
-    /// written out here; it matches the lowercase wire values.
-    /// @openapi { type: string, enum: [user, anonymous] }
+    /// Owner kind (`user` or `anonymous`).
     pub owner_kind: OwnerKind,
     pub participant_count: usize,
     /// When the room was created.
@@ -59,7 +56,6 @@ pub struct AdminUserRow {
     /// Username as registered (case preserved).
     pub username: String,
     /// Site role (`user` or `admin`).
-    /// @openapi { type: string, enum: [user, admin] }
     pub site_role: SiteRole,
     /// Disabled accounts cannot log in.
     pub disabled: bool,
@@ -107,7 +103,6 @@ fn default_limit() -> u64 {
 #[serde(rename_all = "camelCase")]
 pub struct PatchUser {
     /// `user` or `admin`; any other value is refused as an unprocessable body.
-    /// @openapi { type: string, enum: [user, admin] }
     #[serde(default)]
     pub site_role: Option<SiteRole>,
     /// `true` disables (revoking every session), `false` re-enables.

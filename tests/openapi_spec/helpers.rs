@@ -273,6 +273,8 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "PlaybackWait",
     "PresenceFields",
     "Role",
+    "SiteRole",
+    "OwnerKind",
     "RoomSecurityPublic",
     "CursorPointer",
     "SeekPreview",

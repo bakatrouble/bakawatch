@@ -112,9 +112,9 @@ export type AdminRoomRow = {
     slug: string;
     ownerId: string;
     /**
-     * Owner kind (`user` or `anonymous`). The enum lives in WS-owned `realtime::state` and carries no HTTP annotation, so the schema is written out here; it matches the lowercase wire values.
+     * Owner kind (`user` or `anonymous`).
      */
-    ownerKind: 'user' | 'anonymous';
+    ownerKind: OwnerKind;
     participantCount: number;
     /**
      * When the room was created.
@@ -155,7 +155,7 @@ export type AdminUserRow = {
     /**
      * Site role (`user` or `admin`).
      */
-    siteRole: 'user' | 'admin';
+    siteRole: SiteRole;
     /**
      * Disabled accounts cannot log in.
      */
@@ -248,7 +248,7 @@ export type AuthUser = {
     /**
      * Site role (`user` here; `admin` is set elsewhere).
      */
-    siteRole: 'user' | 'admin';
+    siteRole: SiteRole;
 };
 
 /**
@@ -557,7 +557,7 @@ export type MeUser = {
     /**
      * Site role (`user` or `admin`).
      */
-    siteRole: 'user' | 'admin';
+    siteRole: SiteRole;
 };
 
 /**
@@ -653,6 +653,11 @@ export type MyRoomsResponse = {
 };
 
 /**
+ * Who owns a room: a logged-in user id, or an anonymous `userId` identity.
+ */
+export type OwnerKind = 'user' | 'anonymous';
+
+/**
  * Ownership moved: the old and new owner ids, and why it moved. `reason` is absent on entries written before the reason was recorded.
  */
 export type OwnershipTransferredDetail = {
@@ -726,7 +731,7 @@ export type PatchUser = {
     /**
      * `user` or `admin`; any other value is refused as an unprocessable body.
      */
-    siteRole?: 'user' | 'admin' | null;
+    siteRole?: SiteRole | null;
     /**
      * `true` disables (revoking every session), `false` re-enables.
      */
@@ -1354,6 +1359,11 @@ export type SeekPreview = {
     active: boolean;
     updatedAt: number;
 };
+
+/**
+ * Site role of a logged-in caller. Stored as `user` or `admin` in `accounts.site_role`, and carried in the same lowercase text on the wire.
+ */
+export type SiteRole = 'user' | 'admin';
 
 /**
  * The last automatic skip, kept so an owner or moderator can undo it.

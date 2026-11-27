@@ -1972,14 +1972,8 @@ components:
         ownerId:
           type: string
         ownerKind:
-          description: >-
-            Owner kind (`user` or `anonymous`). The enum lives in WS-owned
-            `realtime::state` and carries no HTTP annotation, so the schema is written out here; it matches
-            the lowercase wire values.
-          type: string
-          enum:
-          - user
-          - anonymous
+          $ref: "#/components/schemas/OwnerKind"
+          description: Owner kind (`user` or `anonymous`).
         participantCount:
           type: integer
           format: int64
@@ -2028,11 +2022,8 @@ components:
           type: string
           description: Username as registered (case preserved).
         siteRole:
+          $ref: "#/components/schemas/SiteRole"
           description: Site role (`user` or `admin`).
-          type: string
-          enum:
-          - user
-          - admin
         disabled:
           type: boolean
           description: Disabled accounts cannot log in.
@@ -2132,11 +2123,8 @@ components:
           type: string
           description: Username as registered (case preserved).
         siteRole:
+          $ref: "#/components/schemas/SiteRole"
           description: Site role (`user` here; `admin` is set elsewhere).
-          type: string
-          enum:
-          - user
-          - admin
       required:
       - uid
       - username
@@ -2492,11 +2480,8 @@ components:
           - "null"
           description: Optional display name (null when unset).
         siteRole:
+          $ref: "#/components/schemas/SiteRole"
           description: Site role (`user` or `admin`).
-          type: string
-          enum:
-          - user
-          - admin
       required:
       - id
       - username
@@ -2603,6 +2588,13 @@ components:
       required:
       - rooms
       description: "`GET /api/me/rooms` response body."
+    OwnerKind:
+      type: string
+      enum:
+      - user
+      - anonymous
+      default: user
+      description: "Who owns a room: a logged-in user id, or an anonymous `userId` identity."
     OwnershipTransferredDetail:
       type: object
       properties:
@@ -2687,14 +2679,10 @@ components:
       type: object
       properties:
         siteRole:
+          anyOf:
+          - $ref: "#/components/schemas/SiteRole"
+          - type: "null"
           description: "`user` or `admin`; any other value is refused as an unprocessable body."
-          type:
-          - string
-          - "null"
-          enum:
-          - user
-          - admin
-          - null
         disabled:
           type:
           - boolean
@@ -3541,6 +3529,15 @@ components:
       - active
       - updatedAt
       description: "Live seek-bar probe on [`Playback`](super::playback::Playback): set while dragging, cleared on release."
+    SiteRole:
+      type: string
+      enum:
+      - user
+      - admin
+      default: user
+      description: >-
+        Site role of a logged-in caller. Stored as `user` or `admin` in
+        `accounts.site_role`, and carried in the same lowercase text on the wire.
     SkipRecord:
       type: object
       properties:
