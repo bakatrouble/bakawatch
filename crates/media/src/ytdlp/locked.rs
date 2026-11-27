@@ -8,7 +8,7 @@
 //! two rooms or items asking for one URL from running yt-dlp at the same time.
 
 use bakawatch_store::Store;
-use bakawatch_store::tokens::url_sha256_hex;
+use bakawatch_store::repos::tokens::url_sha256_hex;
 use bakawatch_store::valkey::StoreError;
 
 use super::lock::{LockError, with_extract_lock};

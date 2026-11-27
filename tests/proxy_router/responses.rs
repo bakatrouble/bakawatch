@@ -4,7 +4,7 @@
 use axum::http::StatusCode;
 
 use bakawatch_media::proxy::UpstreamResponse;
-use bakawatch_store::tokens::MintMeta;
+use bakawatch_store::repos::tokens::MintMeta;
 
 use super::fakes::*;
 

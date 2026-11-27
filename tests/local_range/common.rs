@@ -18,7 +18,7 @@ use bakawatch_media::local::{relay::ProviderTable, viewer::issue_viewer_capabili
 use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
-use bakawatch_store::media::LocalMediaMeta;
+use bakawatch_store::repos::media::LocalMediaMeta;
 
 pub(crate) const ROOM: &str = "room-1";
 pub(crate) const MEDIA: &str = "m1";

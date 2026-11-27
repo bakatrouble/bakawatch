@@ -10,8 +10,8 @@ use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::shared::PlaybackMode;
-use bakawatch_store::leases::RESOLVE_ABANDONED;
-use bakawatch_store::leases::ReclaimDecision;
+use bakawatch_store::repos::leases::RESOLVE_ABANDONED;
+use bakawatch_store::repos::leases::ReclaimDecision;
 use std::time::Duration;
 
 fn serve_config() -> WsConfig {

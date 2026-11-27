@@ -12,11 +12,11 @@ use bakawatch_schema::room::{
     OwnerKind, RoomState, SponsorBlockSettings, SponsorMode, create_room_state,
 };
 
-use crate::RoomRegistration;
 use crate::repos::accounts::RegisterOutcome;
 use crate::repos::audit::AuditEntry;
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
-use crate::slugs::normalize_custom_slug;
+use crate::repos::rooms::RoomRegistration;
+use crate::repos::rooms::normalize_custom_slug;
 use crate::sql::{SqlStore, SqlStoreError};
 
 use super::fail;

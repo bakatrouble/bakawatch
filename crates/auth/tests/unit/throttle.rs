@@ -1,7 +1,8 @@
 use bakawatch_auth::throttle::*;
 
+use bakawatch_store::repos::throttles::LOGIN_MAX_FAILS_PER_USER;
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_store::throttle::{LOGIN_MAX_FAILS_PER_USER, login_throttle_keys};
+use bakawatch_store::valkey::keys::login_throttle_keys;
 
 #[test]
 fn login_username_key_is_case_insensitive() {

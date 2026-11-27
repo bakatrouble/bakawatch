@@ -152,7 +152,7 @@ sequenceDiagram
      record when the read fails);
   4. build the card: display name from the live state, `hasPassword` from
      `join_password_hash.is_some()`, `permanent` from
-     `bakawatch_store::slugs::is_permanent` (a custom slug is permanent), `defaultJoinRole`
+     `bakawatch_store::repos::rooms::is_permanent` (a custom slug is permanent), `defaultJoinRole`
      as its wire string (`guest` on any serialization failure), `currentItem` = playlist
      head with the name falling back to `source_url` and `thumbnailUrl` from the item's
      `thumbnail_url` field, `viewerCount` = `participants.len()`;

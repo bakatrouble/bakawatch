@@ -2,8 +2,8 @@
 
 use super::support::{NOW, durable_counters, fixture, ready_clip, room_with};
 use bakawatch_schema::instant::from_unix_millis;
+use bakawatch_store::repos::live::CasOutcome;
 use bakawatch_store::repos::rooms::RenameOutcome;
-use bakawatch_store::room_state::CasOutcome;
 use bakawatch_store::test_helpers::LiveValkey;
 use bakawatch_store::valkey::keys;
 use sea_orm::{ConnectionTrait, Statement};

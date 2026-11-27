@@ -72,7 +72,7 @@ revoke never needs a keyspace `SCAN`.
 
 ### Media-token family
 
-`MEDIA_PROXY_TTL_SECS` has one definition, in `crates/store/src/tokens.rs`,
+`MEDIA_PROXY_TTL_SECS` has one definition, in `crates/store/src/repos/tokens.rs`,
 re-exported by `valkey/conn/mod.rs`. Both `media:proxy:{token}` and
 `media:proxy:by-url:{hash}` are sliding: each successful use refreshes the
 TTL.

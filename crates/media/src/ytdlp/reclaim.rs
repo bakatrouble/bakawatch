@@ -15,7 +15,7 @@ use bakawatch_store::Store;
 use bakawatch_store::valkey::StoreError;
 use bakawatch_store::valkey::keys;
 
-pub use bakawatch_store::leases::{
+pub use bakawatch_store::repos::leases::{
     RESOLVE_ABANDONED, ReclaimDecision, ReclaimOutcome, reclaim_interval_ms,
 };
 

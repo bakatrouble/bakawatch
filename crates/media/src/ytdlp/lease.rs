@@ -6,4 +6,4 @@
 //! [`reclaim`](super::reclaim) pass can find leases abandoned by a crash.
 //! This module re-exports the pure member helpers.
 
-pub use bakawatch_store::leases::{encode_pending_member, parse_pending_member};
+pub use bakawatch_store::repos::leases::{encode_pending_member, parse_pending_member};

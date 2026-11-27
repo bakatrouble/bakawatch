@@ -49,7 +49,7 @@ the decoder for `room:{id}:state` pub/sub payloads. Reads through
 `LiveRoomsRepo::update_locked` (the read-modify-write runs under the room's commit
 lock; both halves are fenced, and it publishes on success).
 
-Depends on: `bakawatch_store::{Store, room_state::{CasOutcome,
+Depends on: `bakawatch_store::{Store, repos::live::{CasOutcome,
 RoomStoreError}}`, `bakawatch_schema::room`, `crate::room::ownership`
 (`OwnerKindResolver`), `serde`, `serde_json`, `thiserror`.
 

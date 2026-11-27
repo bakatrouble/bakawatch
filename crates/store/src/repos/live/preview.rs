@@ -16,7 +16,7 @@ impl LiveRoomsRepo {
         preview_id: &str,
     ) -> Result<Option<PreviewRecord>, StoreError> {
         match self.cache.get(&keys::playlist_preview(preview_id)).await? {
-            Some(raw) => crate::json_codec::decode(&raw, "playlist preview").map(Some),
+            Some(raw) => crate::valkey::json_codec::decode(&raw, "playlist preview").map(Some),
             None => Ok(None),
         }
     }

@@ -27,7 +27,7 @@ use crate::room::lifecycle::delete::{DeleteError, remove_room_data};
 use crate::room::state::now_ms;
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
-use bakawatch_store::slugs::is_permanent;
+use bakawatch_store::repos::rooms::is_permanent;
 use bakawatch_store::sql::SqlStoreError;
 
 /// Empty age after which a temporary room is swept: 24 h.

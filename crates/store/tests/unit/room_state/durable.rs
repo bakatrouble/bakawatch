@@ -2,7 +2,7 @@
 
 use super::support::{fixture, room_with};
 use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_store::room_state::CasOutcome;
+use bakawatch_store::repos::live::CasOutcome;
 use bakawatch_store::sql::SqlStore;
 use bakawatch_store::test_helpers::LiveValkey;
 use sea_orm::{ConnectionTrait, Statement};

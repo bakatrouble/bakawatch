@@ -32,7 +32,7 @@ use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::ytdlp::HeartbeatGuard;
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
-use bakawatch_store::leases::{
+use bakawatch_store::repos::leases::{
     encode_pending_member, fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs,
 };
 use bakawatch_store::valkey::keys;

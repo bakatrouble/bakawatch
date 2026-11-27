@@ -5,7 +5,7 @@ use bakawatch_realtime::room::store::decode_state_message;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_store::publish::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
+use bakawatch_store::repos::live::publish::{STATE_PUBLISH_MAX_BYTES, state_publish_payload};
 use std::time::Duration;
 
 fn sample(room: &str, revision: u64) -> RoomState {

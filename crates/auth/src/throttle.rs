@@ -12,10 +12,11 @@
 //! caller must deny: an unreadable store cannot enforce quotas (fail-closed).
 
 use bakawatch_store::Store;
-use bakawatch_store::throttle::{
-    LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER, login_throttle_keys,
+use bakawatch_store::repos::throttles::{
+    LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER,
 };
 use bakawatch_store::valkey::StoreError;
+use bakawatch_store::valkey::keys::login_throttle_keys;
 
 /// Outcome of [`check_login_throttle`]. On `Err` the caller must deny:
 /// an unreadable store means quotas cannot be enforced (fail-closed).

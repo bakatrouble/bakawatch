@@ -15,7 +15,7 @@ Depends on: `bakawatch_egress::guard` (SSRF), `bakawatch_media::resolve::jellyfi
 (`classify`, `is_collection`, `collection_entries`, `normalize_pasted`),
 `bakawatch_media::ytdlp::YtDlp`, `bakawatch_media::proxy::mint::mint_or_reuse`,
 `bakawatch_store::Store` (`preview_put_indexed`) and
-`bakawatch_store::tokens`, `bakawatch_schema::shared`,
+`bakawatch_store::repos::tokens`, `bakawatch_schema::shared`,
 `crate::dispatch::router` (`error_event`, `error_event_with_reason`),
 `crate::playlist::cmd::{RESOLVE_FAILED_CODE, SSRF_BLOCKED_CODE}`.
 

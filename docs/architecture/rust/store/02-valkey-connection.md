@@ -24,7 +24,7 @@ TTL constants defined here:
 | --- | --- | --- |
 | `VIEWER_CAPABILITY_TTL_SECS` | `3600` | `viewer:{room}:{user}` |
 | `PLAYLIST_PREVIEW_TTL_SECS` | `900` | `playlist:preview:{id}` |
-| `MEDIA_PROXY_TTL_SECS` | `7 * 24 * 3600` (re-export of `crate::tokens::MEDIA_PROXY_TTL_SECS`) | `media:proxy:*` |
+| `MEDIA_PROXY_TTL_SECS` | `7 * 24 * 3600` (`crate::valkey`, next to `USER_SESSIONS_TTL_SECS`) | `media:proxy:*` |
 | `LOCAL_BLOCK_TTL_SECS` | `3600` | `media:local:block:{id}:{start}` |
 | `YTDLP_LOCK_MIN_TTL_SECS` | `10` | `media:ytdlp:lock:*` |
 | `YTDLP_LOCK_MAX_TTL_SECS` | `30` | `media:ytdlp:lock:*` |

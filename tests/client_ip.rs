@@ -35,8 +35,8 @@ use bakawatch_realtime::config::RealtimeArgs;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
 use bakawatch_store::config::StoreArgs;
-use bakawatch_store::media::LocalMediaMeta;
-use bakawatch_store::throttle::LOGIN_MAX_FAILS_PER_IP;
+use bakawatch_store::repos::media::LocalMediaMeta;
+use bakawatch_store::repos::throttles::LOGIN_MAX_FAILS_PER_IP;
 
 const PROXY: &str = "10.0.0.2";
 const TRUSTED: &str = "10.0.0.0/8";

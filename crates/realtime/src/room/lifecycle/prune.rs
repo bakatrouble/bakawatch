@@ -23,7 +23,7 @@ use crate::room::ownership::{OwnerKindResolver, transfer_ownership_on_prune};
 use crate::room::state::now_ms;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
-use bakawatch_store::room_state::CasOutcome;
+use bakawatch_store::repos::live::CasOutcome;
 use bakawatch_store::sql::SqlStoreError;
 
 /// Grace between the owner leaving and the succession: 60 s.

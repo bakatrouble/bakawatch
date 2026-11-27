@@ -5,7 +5,7 @@ Sources: `crates/schema/src/ws/client/media.rs`,
 `crates/realtime/src/hub/local_media.rs`,
 `crates/realtime/src/playlist/local.rs`,
 `crates/media/src/local/{relay,viewer,serve}.rs`,
-`crates/store/src/media.rs`,
+`crates/store/src/repos/media.rs`,
 `web/src/composables/useLocalShare.ts`.
 
 Three message types for provider-held local files. None of them has a

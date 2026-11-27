@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakawatch_store::Store;
-use bakawatch_store::room_state::{CasOutcome, LockedUpdate};
+use bakawatch_store::repos::live::{CasOutcome, LockedUpdate};
 use bakawatch_store::sql::SqlStore;
 use bakawatch_store::test_helpers::{LiveValkey, live_sql, live_valkey, valkey_test_url};
 use bakawatch_store::valkey::keys;

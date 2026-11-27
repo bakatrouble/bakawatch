@@ -26,7 +26,7 @@ pub struct RoomBackend {
 pub enum RoomLoadError {
     /// The store read failed.
     #[error(transparent)]
-    Store(#[from] bakawatch_store::room_state::RoomStoreError),
+    Store(#[from] bakawatch_store::repos::live::RoomStoreError),
 }
 
 impl RoomBackend {

@@ -3,7 +3,7 @@
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakawatch_store::Store;
-use bakawatch_store::room_state::CasOutcome;
+use bakawatch_store::repos::live::CasOutcome;
 use bakawatch_store::sql::SqlStore;
 use bakawatch_store::test_helpers::{LiveValkey, live_sql};
 use sea_orm::{ConnectionTrait, Statement};

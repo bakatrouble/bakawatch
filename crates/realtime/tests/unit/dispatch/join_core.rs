@@ -44,7 +44,10 @@ fn explicit_username_is_kept() {
 fn guest_without_name_gets_petname_slug_shape() {
     let state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
     let name = join_username(&state, &anon("u1"), None).expect("guest name");
-    assert!(bakawatch_store::slugs::is_valid_slug(&name), "{name}");
+    assert!(
+        bakawatch_store::repos::rooms::is_valid_slug(&name),
+        "{name}"
+    );
     assert!(name.chars().count() <= 64);
 }
 
@@ -103,7 +106,10 @@ fn guest_without_name_gets_a_petname_on_the_live_and_fake_paths_alike() {
         .username
         .clone()
         .expect("generated name");
-    assert!(bakawatch_store::slugs::is_valid_slug(&name), "{name}");
+    assert!(
+        bakawatch_store::repos::rooms::is_valid_slug(&name),
+        "{name}"
+    );
 }
 
 #[test]

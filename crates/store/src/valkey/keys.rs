@@ -176,3 +176,13 @@ pub fn user_sessions(uid: &str) -> String {
 pub fn session_record(id: &str) -> String {
     format!("session:{id}")
 }
+
+/// The `auth:fail:*` keys for one login attempt. The username is lowercased
+/// so throttling stays case-insensitive.
+#[must_use]
+pub fn login_throttle_keys(client_ip: &str, username: &str) -> (String, String) {
+    (
+        auth_fail_ip(client_ip),
+        auth_fail_user(&username.to_lowercase()),
+    )
+}

@@ -1,9 +1,11 @@
 //! Repository modules: the storage seams handlers program against.
 //!
 //! One module per repo, re-exported below as concrete structs with inherent
-//! methods (no traits). Backend impls live with their backends
-//! ([`valkey`](crate::valkey), [`sql`](crate::sql)); the repos that compose
-//! both halves sit here next to `room_record`.
+//! methods (no traits). Each module also owns its area's record types, pure
+//! helpers and constants, so no helper bucket sits at the crate root.
+//! Backend impls live with their backends ([`valkey`](crate::valkey),
+//! [`sql`](crate::sql)); the repos that compose both halves sit here next to
+//! `room_record`.
 
 pub mod accounts;
 pub mod admin;

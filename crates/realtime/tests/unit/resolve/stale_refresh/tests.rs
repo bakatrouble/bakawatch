@@ -24,7 +24,7 @@ use bakawatch_egress::guard::DnsLookup;
 use bakawatch_media::model::ResolveFailure;
 use bakawatch_media::model::ResolvedMedia;
 use bakawatch_store::Store;
-use bakawatch_store::tokens::{ProxyPayload, StaleRefreshHook};
+use bakawatch_store::repos::tokens::{ProxyPayload, StaleRefreshHook};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, Default)]
@@ -197,7 +197,7 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
     let playable = saved_playable(&f.store).await;
     assert_ne!(playable, "/api/media/proxy/old-token");
     assert!(
-        playable.starts_with(bakawatch_store::tokens::PROXY_PATH_PREFIX),
+        playable.starts_with(bakawatch_store::repos::tokens::PROXY_PATH_PREFIX),
         "same-origin proxy playable: {playable}"
     );
     assert_eq!(event.message_type(), "room:snapshot");
@@ -309,7 +309,7 @@ async fn refreshed_token_is_served() {
         .expect("fanout live");
     let playable = saved_playable(&f.store).await;
     let token = playable
-        .strip_prefix(bakawatch_store::tokens::PROXY_PATH_PREFIX)
+        .strip_prefix(bakawatch_store::repos::tokens::PROXY_PATH_PREFIX)
         .expect("same-origin proxy playable");
     // The proxy handler loads this key: present means the token is served.
     let payload = f

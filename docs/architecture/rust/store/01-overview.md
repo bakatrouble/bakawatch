@@ -8,30 +8,22 @@ only here; the methods are in [04-valkey-scripts.md](04-valkey-scripts.md)).
 
 | Module | Visibility | Purpose |
 | --- | --- | --- |
-| `cli_admin` | pub | Audit bound and the `admin create` outcome |
 | `config` | pub | `StoreArgs` settings |
-| `leases` | pub | Lock/lease TTL helpers, tokens, reclaim types |
-| `media` | pub | Local media meta, viewer capability, error types |
-| `publish` | pub | Room-state pub/sub payload encoder and size cap |
-| `repos` | pub | Concrete repositories (`accounts`, `identities`, `rooms`, `audit`, `admin`, `throttles`, `live`, `leases`, `tokens`, `media`, `sessions`) |
-| `room_state` | pub | `RoomStoreError`, `CasOutcome`, `LockedUpdate` |
-| `slugs` | pub | Pure slug validation, generation, permanence |
+| `repos` | pub | One module per repo (`accounts`, `identities`, `rooms`, `audit`, `admin`, `throttles`, `live`, `leases`, `tokens`, `media`, `sessions`); each also holds its area's record types, pure helpers and constants |
 | `sql` | pub | `SqlStore`, entities, migrations, and (test-only) the `contract` behaviour suite |
 | `store` | pub | The `Store` handle and the inherent `Store` method modules |
 | `test_helpers` | cfg(test) / feature `test-helpers` | Live Valkey and SQL fixtures for tests |
-| `throttle` | pub | Login-throttle constants, `ThrottleSnapshot`, key builder |
-| `tokens` | pub | Proxy payloads, token and URL-hash helpers, TTL constant |
-| `valkey` | pub | Valkey `Store`, keys, scripts, timeouts |
+| `valkey` | pub | Valkey `Store`, keys, scripts, json codec, timeouts |
 
-Re-exports at the crate root:
+There is no helper bucket at the crate root: a helper lives with the repo it
+serves (`repos::rooms::normalize_custom_slug`, `repos::throttles::ThrottleSnapshot`,
+`repos::live::publish::state_publish_payload`, `repos::admin::CreateResult`)
+or with the backend that runs it (`valkey::keys`, `valkey::scripts`).
+
+The only crate-root re-export is the `Store` handle:
 
 ```rust
-pub use cli_admin::CreateResult;
-pub use repos::rooms::{RenameOutcome, RoomRegistration};
-pub use repos::{accounts, identities, rooms};   // modules, not just types
-pub use room_state::{CasOutcome, RoomStoreError};
 pub use store::Store;
-pub use throttle::ThrottleSnapshot;
 ```
 
 `lib.rs` documentation says the crate holds all I/O (Valkey commands, SQL
@@ -139,12 +131,12 @@ in this file validates cross-field rules.
 | --- | --- | --- |
 | `StoreError` | `valkey/conn/mod.rs` | `InvalidScheme`, `Redis(redis::RedisError)`, `Timeout { op, timeout_ms }` |
 | `SqlStoreError` | `sql/mod.rs` | `Db(sea_orm::DbErr)`, `Valkey(StoreError)`, `Json(serde_json::Error)`, `Config(String)`, `Unavailable(&'static str)` |
-| `RoomStoreError` | `room_state.rs` | `Store(StoreError)`, `Json(serde_json::Error)` |
-| `CasOutcome` | `room_state.rs` | `Applied(RoomState)`, `Conflict(Option<RoomState>)`, `Missing` |
-| `MetaError`, `ViewerError`, `BlockError`, `RoomCheckError` | `media.rs` | One `Unavailable`/`Store(String)` variant each |
-| `TokenStoreError` | `tokens.rs` | `Unavailable(String)` |
-| `LockError<BE, WE>` | `leases.rs` | `Timeout`, `Backend(BE)`, `Work(WE)` |
-| `SlugNormalizeError` | `slugs.rs` | `Invalid` |
+| `RoomStoreError` | `repos/live/mod.rs` | `Store(StoreError)`, `Json(serde_json::Error)` |
+| `CasOutcome` | `repos/live/mod.rs` | `Applied(RoomState)`, `Conflict(Option<RoomState>)`, `Missing` |
+| `MetaError`, `ViewerError`, `BlockError`, `RoomCheckError` | `repos/media.rs` | One `Unavailable`/`Store(String)` variant each |
+| `TokenStoreError` | `repos/tokens.rs` | `Unavailable(String)` |
+| `LockError<BE, WE>` | `repos/leases.rs` | `Timeout`, `Backend(BE)`, `Work(WE)` |
+| `SlugNormalizeError` | `repos/rooms.rs` | `Invalid` |
 
 Conversions:
 

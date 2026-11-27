@@ -97,7 +97,7 @@ async fn rows_carry_display_name_when_set() {
 
 #[tokio::test]
 async fn rows_carry_permanent() {
-    use bakawatch_store::slugs::generate_random_slug;
+    use bakawatch_store::repos::rooms::generate_random_slug;
     let store = stores().await;
     let (session, uid) = account_in(&store, "Alice").await;
     // Custom slug: permanent even without the flag (migration rule).

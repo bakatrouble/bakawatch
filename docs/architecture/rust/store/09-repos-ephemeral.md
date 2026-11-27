@@ -3,8 +3,8 @@
 Files: `crates/store/src/repos/leases.rs`, `repos/media.rs`, `repos/sessions.rs`,
 `repos/throttles.rs`, `repos/tokens.rs`, and the `Store` methods in
 `crates/store/src/store/leases.rs`, `store/password.rs`, `store/throttle.rs`,
-`store/tokens.rs`, `store/admin.rs`; types in `leases.rs`, `media.rs`,
-`throttle.rs`, `tokens.rs`. The Lua all lives in `valkey/scripts.rs`.
+`store/tokens.rs`, `store/admin.rs`. Each repo module also holds its record
+types and pure helpers; the Lua all lives in `valkey/scripts.rs`.
 
 ## `LeasesRepo` (`repos/leases.rs`)
 
@@ -53,7 +53,7 @@ redis.call("EXPIRE", KEYS[1], ARGV[2])
 return 1
 ```
 
-### Pure helpers (`leases.rs`)
+### Pure helpers (in `repos/leases.rs`)
 
 | Item | Value / behaviour |
 | --- | --- |
@@ -108,7 +108,7 @@ entry missing if the second command fails, and the sweep walks the index only.
 | `viewer_delete_room(room_id)` | `VIEWER_SWEEP_SCRIPT` | `()`; the swept count is discarded |
 | `viewer_bind(room_id, user_id, token_hash, client_ip, ttl_secs)` | `VIEWER_BIND_SCRIPT` | `true` only when the script returned code `1` |
 
-### Media types (`src/media.rs`)
+### Media types (in `repos/media.rs`)
 
 `LocalMediaMeta` (`camelCase`):
 
@@ -204,7 +204,7 @@ return {n1, n2}
 
 Negative counts are clamped to 0; negative TTLs map to `None`.
 
-### Throttle types (`src/throttle.rs`)
+### Throttle types (in `repos/throttles.rs`)
 
 | Item | Value |
 | --- | --- |
@@ -235,7 +235,7 @@ pub struct TokensRepo { pub(crate) cache: valkey::Store }
 → `TokenStoreError::Unavailable`). `From<StoreError> for TokenStoreError` maps
 every backend failure to `Unavailable(err.to_string())`.
 
-### Token types (`src/tokens.rs`)
+### Token types (in `repos/tokens.rs`)
 
 | Item | Value / behaviour |
 | --- | --- |

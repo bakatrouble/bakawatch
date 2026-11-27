@@ -1,4 +1,4 @@
-use bakawatch_store::leases::*;
+use bakawatch_store::repos::leases::*;
 
 #[test]
 fn pending_member_round_trip() {

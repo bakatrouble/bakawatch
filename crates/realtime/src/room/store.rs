@@ -17,7 +17,7 @@ use thiserror::Error;
 use crate::room::ownership::OwnerKindResolver;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
-use bakawatch_store::room_state::{CasOutcome, LockedUpdate, RoomStoreError};
+use bakawatch_store::repos::live::{CasOutcome, LockedUpdate, RoomStoreError};
 
 /// Compare-and-set attempts before [`room_state_update`] gives up: the
 /// caller maps the exhaustion to the existing transient `internal` nack —

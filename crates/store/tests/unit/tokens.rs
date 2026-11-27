@@ -1,4 +1,4 @@
-use bakawatch_store::tokens::*;
+use bakawatch_store::repos::tokens::*;
 
 #[test]
 fn generated_tokens_are_url_safe_and_unique() {

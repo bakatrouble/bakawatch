@@ -156,7 +156,7 @@ async fn live_valkey_create_room_custom_slug_race() {
     let random = create_room(&store, &anon(), None, &config)
         .await
         .expect("random create");
-    assert!(bakawatch_store::slugs::is_valid_slug(&random));
+    assert!(bakawatch_store::repos::rooms::is_valid_slug(&random));
     let random_state = store
         .live
         .get_state(&random)

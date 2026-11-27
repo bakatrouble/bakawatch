@@ -4,8 +4,8 @@
 use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_store::Store;
-use bakawatch_store::identities::{ClaimOidcOutcome, NewOidcAccount};
 use bakawatch_store::repos::audit::AuditEntry;
+use bakawatch_store::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 use bakawatch_store::sql::SqlStore;
 use bakawatch_store::test_helpers::{live_sql, live_valkey};
 
@@ -41,7 +41,7 @@ async fn instants_round_trip_on_postgres() {
 async fn instants_round_trip(valkey: &bakawatch_store::valkey::Store, sql: SqlStore) {
     let store = Store::from_parts(valkey.clone(), sql);
     let linked = from_unix_millis(1_700_000_000_000);
-    let uid = bakawatch_store::accounts::new_uid();
+    let uid = bakawatch_store::repos::accounts::new_uid();
     let outcome = store
         .admin
         .claim_oidc_account(NewOidcAccount {

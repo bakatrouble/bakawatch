@@ -14,7 +14,7 @@ use bakawatch_media::config::JellyfinServer;
 use bakawatch_media::proxy::mint::mint_or_reuse;
 use bakawatch_media::resolve::jellyfin::{self, CollectionEntry, JellyfinLink};
 use bakawatch_store::Store;
-use bakawatch_store::tokens::{MintMeta, proxy_url};
+use bakawatch_store::repos::tokens::{MintMeta, proxy_url};
 
 use crate::playlist::preview::{PreviewError, RawEntry};
 use bakawatch_schema::shared::playlist::preview::PreviewEntry;

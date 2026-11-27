@@ -7,7 +7,7 @@ Files: `crates/media/src/thumbnail/mod.rs`, `thumbnail/keys.rs`,
 | File | Owns | Depends on |
 | --- | --- | --- |
 | `thumbnail/mod.rs` | disk cache, single-flight guard, ffmpeg generation | `bakawatch_egress::guard`, `bakawatch_egress::endpoint::proxy_url`, `crate::ffprobe::probe_attached_pic`, `thumbnail::keys`, `tokio::fs`, `tokio::process`, `std::sync::LazyLock/Mutex` |
-| `thumbnail/keys.rs` | cache key, served URL, key validation, frame offset | `bakawatch_store::tokens::url_sha256_hex` |
+| `thumbnail/keys.rs` | cache key, served URL, key validation, frame offset | `bakawatch_store::repos::tokens::url_sha256_hex` |
 | `ffprobe.rs` | every ffprobe read | `easy-ffprobe`, `url`, `tokio::time`, `bakawatch_egress::endpoint::proxy_url` |
 | `duration.rs` | duration acceptance policy | `bakawatch_egress::guard`, `crate::ffprobe::{probe_duration, DurationError}` |
 | `sponsorblock.rs` | segment fetch, video-id parsing, `enrich_resolved` | `bakawatch_schema::room::{SPONSOR_CATEGORIES, SponsorSegment}`, `serde`, `serde_json`, `url`, `crate::model::ResolvedMedia`, `crate::upstream::upstream_buffered_client`, `tokio::time`, `reqwest` |

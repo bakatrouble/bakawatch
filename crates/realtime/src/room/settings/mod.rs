@@ -10,8 +10,8 @@ use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState, SponsorBlockPatch};
 use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_store::RenameOutcome;
 use bakawatch_store::Store;
+use bakawatch_store::repos::rooms::RenameOutcome;
 
 use crate::dispatch::s2c::room_renamed_event;
 use crate::hub::RoomHub;

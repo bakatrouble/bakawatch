@@ -10,7 +10,7 @@ Files: `crates/media/src/local/mod.rs`, `blocks.rs`, `range.rs`, `viewer.rs`,
 | `range.rs` | `Range` parsing, `Content-Range` text | none |
 | `viewer.rs` | viewer capability token mint/hash/validate | `base64`, `rand`, `sha2`, `bakawatch_store` (`Store`, `media::{ViewerCapability, ViewerError}`, `valkey::VIEWER_CAPABILITY_TTL_SECS`) |
 | `relay.rs` | pending chunk table, provider presence, chunk wire parsing | `base64`, `rand`, `serde_json`, `tokio::sync::oneshot`, `std::collections` |
-| `serve.rs` | `RangeService`, the read gate, block assembly | `std::net::IpAddr`, `std::time::Duration`, `bakawatch_schema::shared::FanoutEvent`, `tokio::sync::broadcast`, `range`, `relay`, `viewer`, `bakawatch_store::media::LocalMediaMeta` |
+| `serve.rs` | `RangeService`, the read gate, block assembly | `std::net::IpAddr`, `std::time::Duration`, `bakawatch_schema::shared::FanoutEvent`, `tokio::sync::broadcast`, `range`, `relay`, `viewer`, `bakawatch_store::repos::media::LocalMediaMeta` |
 
 The provider browser holds the `File`; the server never sees uploads
 (`POST /api/media/local` stays 410). Viewers fetch byte ranges through

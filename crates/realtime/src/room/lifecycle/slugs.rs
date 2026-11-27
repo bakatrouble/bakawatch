@@ -15,7 +15,7 @@ use thiserror::Error;
 
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
-use bakawatch_store::slugs::{generate_random_slug, is_valid_slug};
+use bakawatch_store::repos::rooms::{generate_random_slug, is_valid_slug};
 use bakawatch_store::valkey::StoreError;
 
 /// Random-claim attempts before giving up.
@@ -54,7 +54,7 @@ impl SlugError {
 /// and the reserved list. Pure check lives in
 /// [`bakawatch_store::slugs`]; this maps the failure to [`SlugError::Invalid`].
 pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
-    bakawatch_store::slugs::normalize_custom_slug(raw).map_err(|_| SlugError::Invalid)
+    bakawatch_store::repos::rooms::normalize_custom_slug(raw).map_err(|_| SlugError::Invalid)
 }
 
 /// Run the store slug claim: `true` when this caller won the slug.

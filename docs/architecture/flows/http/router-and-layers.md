@@ -199,7 +199,7 @@ built).
 
 Login throttling is not a layer: `crates/auth/src/throttle.rs` reads and records
 `auth:fail:ip:{ip}` and `auth:fail:user:{lowercase name}` counters with a fixed 900-second
-window, at most 10 failures per IP and 5 per username (`bakawatch_store::throttle`). The
+window, at most 10 failures per IP and 5 per username (`bakawatch_store::repos::throttles`). The
 counter is consulted before any account lookup and a store error denies.
 
 `/api/health` reports the four 429 counters (`rateLimit.limits.{proxy_ip,proxy_token,

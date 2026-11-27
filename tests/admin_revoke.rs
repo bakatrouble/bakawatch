@@ -17,7 +17,7 @@ use tower_sessions::SessionStore as _;
 
 use bakawatch_auth::admin::revoke_all_sessions;
 use bakawatch_auth::session::store::ValkeySessionStore;
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
 fn owned_record(uid: &str) -> tower_sessions::session::Record {

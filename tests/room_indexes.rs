@@ -17,8 +17,8 @@ use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::{RegisterOutcome, new_uid};
-use bakawatch_store::identities::NewOidcAccount;
+use bakawatch_store::repos::accounts::{RegisterOutcome, new_uid};
+use bakawatch_store::repos::identities::NewOidcAccount;
 use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakawatch_store::valkey::keys;
 

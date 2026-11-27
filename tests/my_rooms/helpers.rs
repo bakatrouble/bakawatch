@@ -7,7 +7,7 @@ use tower_sessions::{MemoryStore, Session};
 
 use bakawatch_api::routes::my_rooms::{MyRoomsState, list_my_rooms};
 use bakawatch_auth::session::{login_session, test_session};
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;

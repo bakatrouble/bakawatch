@@ -16,7 +16,7 @@ use tower_sessions::MemoryStore;
 
 use bakawatch_auth::oidc::flow::{PendingLogin, save_pending, take_pending};
 use bakawatch_auth::session::test_session;
-use bakawatch_store::identities::{
+use bakawatch_store::repos::identities::{
     FindOrCreateOutcome, derive_username, find_or_create_account, suffixed,
 };
 use bakawatch_store::test_helpers::{live_sql, live_valkey};

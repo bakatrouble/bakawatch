@@ -65,7 +65,7 @@ impl SessionsRepo {
         key: &str,
     ) -> Result<Option<T>, StoreError> {
         match self.cache.get(key).await? {
-            Some(raw) => crate::json_codec::decode(&raw, "session record").map(Some),
+            Some(raw) => crate::valkey::json_codec::decode(&raw, "session record").map(Some),
             None => Ok(None),
         }
     }

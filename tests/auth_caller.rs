@@ -19,7 +19,7 @@ use bakawatch_schema::account::AccountView;
 use bakawatch_schema::account::LoginMethod;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
 async fn stored(store: &Store, username: &str, hash: &str) -> AccountView {

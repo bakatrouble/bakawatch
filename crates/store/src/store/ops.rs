@@ -9,7 +9,7 @@
 use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 use serde::Serialize;
 
-use crate::media::{LocalMediaMeta, ViewerCapability};
+use crate::repos::media::{LocalMediaMeta, ViewerCapability};
 use crate::valkey::Store;
 use crate::valkey::keys;
 pub use crate::valkey::scripts::{
@@ -148,7 +148,7 @@ impl Store {
         record: &PreviewRecord,
         ttl_secs: u64,
     ) -> Result<(), crate::valkey::StoreError> {
-        let json = crate::json_codec::encode(record, "playlist preview")?;
+        let json = crate::valkey::json_codec::encode(record, "playlist preview")?;
         let key = keys::playlist_preview(&record.preview_id);
         let index_key = keys::playlist_room_previews(&record.room_id);
         self.eval::<i64>(
@@ -170,7 +170,7 @@ impl Store {
         &self,
         meta: &LocalMediaMeta,
     ) -> Result<(), crate::valkey::StoreError> {
-        let json = crate::json_codec::encode(meta, "local media meta")?;
+        let json = crate::valkey::json_codec::encode(meta, "local media meta")?;
         let meta_key = keys::local_media(&meta.id);
         let ids_key = keys::local_media_room_ids(&meta.room_id);
         self.eval::<i64>(
@@ -226,7 +226,7 @@ impl Store {
         cap: &ViewerCapability,
         ttl_secs: u64,
     ) -> Result<(), crate::valkey::StoreError> {
-        let json = crate::json_codec::encode(cap, "viewer capability")?;
+        let json = crate::valkey::json_codec::encode(cap, "viewer capability")?;
         let ttl = ttl_secs.to_string();
         self.eval::<i64>(
             VIEWER_PUT_SCRIPT,
@@ -305,7 +305,7 @@ impl Store {
         sid: &str,
         index_ttl_secs: u64,
     ) -> Result<bool, crate::valkey::StoreError> {
-        let json = crate::json_codec::encode(record, "session record")?;
+        let json = crate::valkey::json_codec::encode(record, "session record")?;
         let claimed: i64 = self
             .eval(
                 SESSION_WRITE_SCRIPT,
@@ -333,7 +333,7 @@ impl Store {
         sid: &str,
         index_ttl_secs: u64,
     ) -> Result<(), crate::valkey::StoreError> {
-        let json = crate::json_codec::encode(record, "session record")?;
+        let json = crate::valkey::json_codec::encode(record, "session record")?;
         self.eval::<i64>(
             SESSION_SAVE_SCRIPT,
             &[key, index_key],

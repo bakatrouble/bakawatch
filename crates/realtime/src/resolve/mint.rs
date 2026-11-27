@@ -34,8 +34,8 @@ use bakawatch_media::proxy::mint::{
 use bakawatch_schema::room::{AudioTrack, TextTrack};
 use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_store::Store;
-use bakawatch_store::leases::ReclaimDecision;
-use bakawatch_store::tokens::{MintMeta, proxy_url};
+use bakawatch_store::repos::leases::ReclaimDecision;
+use bakawatch_store::repos::tokens::{MintMeta, proxy_url};
 
 /// Who a proxy token is minted for, plus the SSRF gate inputs. Bundles the
 /// mint call sites so no function grows past the argument-count lint.

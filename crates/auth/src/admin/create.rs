@@ -8,7 +8,7 @@ use bakawatch_schema::account::AccountView;
 use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::room::SiteRole;
 use bakawatch_store::Store;
-use bakawatch_store::cli_admin::CreateResult;
+use bakawatch_store::repos::admin::CreateResult;
 use bakawatch_store::repos::audit::AuditEntry;
 
 /// Actor recorded in audit entries: the local shell user,

@@ -33,7 +33,7 @@ pub fn join_username(
             .participants
             .get(user_id)
             .and_then(|existing| existing.username.clone())
-            .or_else(|| Some(bakawatch_store::slugs::generate_random_slug())),
+            .or_else(|| Some(bakawatch_store::repos::rooms::generate_random_slug())),
         Caller::Account { .. } => None,
     }
 }

@@ -2,8 +2,8 @@ use bakawatch_realtime::room::store::*;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_store::publish::state_publish_payload;
-use bakawatch_store::room_state::CasOutcome;
+use bakawatch_store::repos::live::CasOutcome;
+use bakawatch_store::repos::live::publish::state_publish_payload;
 use bakawatch_store::valkey::keys;
 
 #[test]

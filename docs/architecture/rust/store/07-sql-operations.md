@@ -2,7 +2,7 @@
 
 Files: `crates/store/src/sql/helpers/accounts.rs`,
 `crates/store/src/sql/helpers/identities.rs`, `crates/store/src/sql/helpers/rooms.rs`,
-`crates/store/src/sql/helpers/audit_log.rs`, `crates/store/src/cli_admin.rs`.
+`crates/store/src/sql/helpers/audit_log.rs`, `crates/store/src/repos/admin.rs`.
 
 All methods here are `impl SqlStore` and `pub(crate)` unless marked otherwise.
 They return `Result<_, SqlStoreError>`.

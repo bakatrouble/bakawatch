@@ -2,14 +2,15 @@
 //! in SQL, the ephemeral half and the resolved items are in Valkey. This
 //! module owns the reads, the publish, and the identity hashes; the fenced
 //! commit is in [`cas`], the slug claim and rename in [`slug`], and the
-//! delete sweeps in [`sweep`].
+//! delete sweeps in [`sweep`]. The record's error and CAS outcome types
+//! ([`RoomStoreError`], [`CasOutcome`], [`LockedUpdate`]) and the publish
+//! payload encoder ([`publish`]) sit here with the repo.
 
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::split::{EphemeralRoom, split};
+use thiserror::Error;
 
-use crate::media::RoomCheckError;
-use crate::room_state::{CasOutcome, RoomStoreError};
-
+use crate::repos::media::RoomCheckError;
 use crate::repos::room_record::{ephemeral_load, ephemeral_put, load_states};
 use crate::sql::SqlStore;
 use crate::valkey::{self, StoreError, keys};
@@ -17,6 +18,7 @@ use crate::valkey::{self, StoreError, keys};
 mod cas;
 mod lock;
 mod preview;
+pub mod publish;
 mod slug;
 mod sweep;
 
@@ -145,7 +147,7 @@ impl LiveRoomsRepo {
 
     /// Best-effort publish of the merged snapshot on the room channel.
     pub async fn publish(&self, state: &RoomState) {
-        let payload = crate::publish::state_publish_payload(state);
+        let payload = crate::repos::live::publish::state_publish_payload(state);
         if let Err(err) = self
             .cache
             .publish(&keys::room_state(&state.room_id), &payload)
@@ -208,5 +210,66 @@ impl LiveRoomsRepo {
             .await
             .map_err(RoomCheckError::from)?
             .is_some())
+    }
+}
+
+/// Errors from room-record persistence.
+#[derive(Debug, Error)]
+pub enum RoomStoreError {
+    /// The underlying Valkey command failed.
+    #[error(transparent)]
+    Store(#[from] crate::valkey::StoreError),
+    /// The stored JSON did not serialize or parse.
+    #[error(transparent)]
+    Json(#[from] serde_json::Error),
+}
+
+impl From<crate::sql::SqlStoreError> for RoomStoreError {
+    fn from(err: crate::sql::SqlStoreError) -> Self {
+        match err {
+            crate::sql::SqlStoreError::Valkey(err) => Self::Store(err),
+            crate::sql::SqlStoreError::Json(err) => Self::Json(err),
+            other => Self::Store(crate::valkey::StoreError::client_detail(
+                "room record",
+                other.to_string(),
+            )),
+        }
+    }
+}
+
+/// Outcome of a room-record compare-and-set.
+#[derive(Debug)]
+pub enum CasOutcome {
+    /// The expected revision matched; carries the stored record back.
+    Applied(RoomState),
+    /// Another writer won; carries the current record when it parses.
+    Conflict(Option<RoomState>),
+    /// The durable row is absent (deleted between the read and the CAS).
+    Missing,
+}
+
+/// Outcome of [`LiveRoomsRepo::update_locked`](crate::repos::LiveRoomsRepo::update_locked):
+/// the mutation ran against the record read under the room's commit lock.
+#[derive(Debug)]
+pub enum LockedUpdate<T, E> {
+    /// Stored (or unchanged): the saved record and the mutation's value.
+    Applied(Box<bakawatch_schema::room::RoomState>, T),
+    /// The room has no durable row.
+    NotFound,
+    /// The mutation refused the write; nothing was stored.
+    Refused(E),
+    /// The fence or the lock moved before the commit (only when a holder's
+    /// lock expired). Nothing was stored; the caller may run the mutation again.
+    Conflict,
+    /// The room's commit lock stayed busy for the whole wait. Nothing was stored.
+    Busy,
+}
+
+impl From<RoomStoreError> for crate::sql::SqlStoreError {
+    fn from(err: RoomStoreError) -> Self {
+        match err {
+            RoomStoreError::Store(err) => Self::Valkey(err),
+            RoomStoreError::Json(err) => Self::Json(err),
+        }
     }
 }

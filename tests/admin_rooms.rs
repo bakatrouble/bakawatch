@@ -24,7 +24,7 @@ use bakawatch_schema::http::ListQuery;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
 /// Persist a room the way the claim path does: state JSON and the room index.

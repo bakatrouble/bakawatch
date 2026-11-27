@@ -7,11 +7,11 @@ Files: `crates/media/src/upstream.rs`, `crates/media/src/proxy/mod.rs`,
 | --- | --- | --- |
 | `upstream.rs` | shared reqwest clients over the in-process egress | `reqwest`, `bakawatch_egress::endpoint::proxy_url` |
 | `proxy/mod.rs` | module inventory, re-exports | its submodules |
-| `handler.rs` | `ProxyState`, `ProxyError`, `serve_proxy`, the per-request flow | `axum` (`Body`, `HeaderMap`, `StatusCode`, `Response`), `headers`, `hooks`, `transport`, `bakawatch_egress::guard`, `bakawatch_store` (`Store`, `tokens::{ProxyPayload, url_sha256_hex, synthetic_body_has_raw_uri}`, `valkey::conn::MEDIA_PROXY_TTL_SECS`) |
+| `handler.rs` | `ProxyState`, `ProxyError`, `serve_proxy`, the per-request flow | `axum` (`Body`, `HeaderMap`, `StatusCode`, `Response`), `headers`, `hooks`, `transport`, `bakawatch_egress::guard`, `bakawatch_store` (`Store`, `tokens::{ProxyPayload, url_sha256_hex, synthetic_body_has_raw_uri}`, `valkey::MEDIA_PROXY_TTL_SECS`) |
 | `routes.rs` | axum route + injected rate-limit/error seams | `axum` (`Path`, `Method`, `HeaderMap`, `Router`), `handler`, `hooks`, `transport`, `bakawatch_egress::guard::DnsLookup` |
-| `hooks.rs` | `HlsRewriteOutcome`, `HlsRewrite` trait; stale-hook re-exports | `bakawatch_store::tokens` |
+| `hooks.rs` | `HlsRewriteOutcome`, `HlsRewrite` trait; stale-hook re-exports | `bakawatch_store::repos::tokens` |
 | `headers.rs` | allowlisted response headers, UA default, HLS hint | `axum::http::{HeaderMap, HeaderValue}` |
-| `transport.rs` | `UpstreamTransport`, `ReqwestUpstream`, manual redirect fetch | `reqwest`, `url`, `thiserror`, `bakawatch_store::tokens::ProxyPayload`, `bakawatch_egress::guard`, `bakawatch_telemetry::redact`, `super::headers`, `crate::upstream::egress_client_builder` |
+| `transport.rs` | `UpstreamTransport`, `ReqwestUpstream`, manual redirect fetch | `reqwest`, `url`, `thiserror`, `bakawatch_store::repos::tokens::ProxyPayload`, `bakawatch_egress::guard`, `bakawatch_telemetry::redact`, `super::headers`, `crate::upstream::egress_client_builder` |
 
 See [06-proxy-hls-and-mint.md](06-proxy-hls-and-mint.md) for token mint and the
 HLS rewrite path.
@@ -167,7 +167,7 @@ No side effects at construction besides moving state; no errors returned.
 | --- | --- | --- |
 | `HlsRewriteOutcome` | `enum { Passthrough, Rewritten { body: Vec<u8>, content_type: String } }` | Result of the rewrite hook |
 | `trait HlsRewrite` | `Clone + Send + Sync`; `fn rewrite_playlist(&self, body: Vec<u8>, content_type: String, target_url: String, payload: ProxyPayload) -> impl Future<Output = HlsRewriteOutcome> + Send` | T21 seam; production impl `ProxyHls`, tests inject fakes |
-| `StaleRefreshHook`, `NoopStaleRefresh` | re-exported from `bakawatch_store::tokens` | Stale-upstream signal; default only records the signal |
+| `StaleRefreshHook`, `NoopStaleRefresh` | re-exported from `bakawatch_store::repos::tokens` | Stale-upstream signal; default only records the signal |
 
 No I/O in this file (payload type only).
 

@@ -5,9 +5,9 @@
 //! [`HlsRewrite`] rewrites HLS playlists; the production impl is
 //! [`ProxyHls`](super::hls::ProxyHls).
 
-use bakawatch_store::tokens::ProxyPayload;
+use bakawatch_store::repos::tokens::ProxyPayload;
 
-pub use bakawatch_store::tokens::{NoopStaleRefresh, StaleRefreshHook};
+pub use bakawatch_store::repos::tokens::{NoopStaleRefresh, StaleRefreshHook};
 
 /// Outcome of the T21 HLS rewrite hook.
 #[derive(Debug, Clone, PartialEq, Eq)]

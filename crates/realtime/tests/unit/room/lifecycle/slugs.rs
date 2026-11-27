@@ -1,5 +1,5 @@
 use bakawatch_realtime::room::lifecycle::slugs::*;
-use bakawatch_store::slugs::{RESERVED_SLUGS, is_valid_slug};
+use bakawatch_store::repos::rooms::{RESERVED_SLUGS, is_valid_slug};
 
 #[test]
 fn validation_table() {

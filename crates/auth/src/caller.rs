@@ -41,7 +41,7 @@ pub fn login_methods(account: &AccountView, identities: &[String]) -> Vec<LoginM
     }
     if identities
         .iter()
-        .any(|member| member == bakawatch_store::identities::OIDC_IDENTITY_MEMBER)
+        .any(|member| member == bakawatch_store::repos::identities::OIDC_IDENTITY_MEMBER)
     {
         methods.push(LoginMethod::Oidc);
     }

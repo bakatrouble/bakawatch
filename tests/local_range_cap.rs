@@ -27,7 +27,7 @@ use bakawatch_media::local::serve::RangeService;
 use bakawatch_media::local::{BLOCK_BYTES, MAX_SINGLE_READ_BYTES, viewer::issue_viewer_capability};
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::Store;
-use bakawatch_store::media::LocalMediaMeta;
+use bakawatch_store::repos::media::LocalMediaMeta;
 
 const SIZE: usize = 600_000;
 

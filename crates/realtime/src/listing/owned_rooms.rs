@@ -2,7 +2,7 @@
 
 use bakawatch_schema::room::{OwnerKind, Role, RoomState};
 use bakawatch_store::Store;
-use bakawatch_store::slugs::is_permanent;
+use bakawatch_store::repos::rooms::is_permanent;
 
 use crate::resolve::thumbnail::item_thumbnail_url;
 

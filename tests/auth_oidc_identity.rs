@@ -11,7 +11,7 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-use bakawatch_store::identities::{ClaimOidcOutcome, NewOidcAccount};
+use bakawatch_store::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 use bakawatch_store::test_helpers::live_store;
 
 #[tokio::test]

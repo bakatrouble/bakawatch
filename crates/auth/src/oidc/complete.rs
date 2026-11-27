@@ -8,7 +8,7 @@ use openidconnect::{AuthenticationFlow, CsrfToken, Nonce, PkceCodeChallenge};
 use tower_sessions::Session;
 
 use bakawatch_store::Store;
-use bakawatch_store::identities::{
+use bakawatch_store::repos::identities::{
     FindOrCreateError, FindOrCreateOutcome, LinkOutcome, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER,
     UnlinkOutcome,
 };

@@ -1,4 +1,4 @@
-use bakawatch_store::slugs::*;
+use bakawatch_store::repos::rooms::*;
 
 #[test]
 fn random_slug_charset() {

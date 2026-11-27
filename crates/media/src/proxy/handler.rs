@@ -22,9 +22,9 @@ use super::transport::{FetchFailure, FetchedMedia, UpstreamTransport, fetch_medi
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::DnsLookup;
 use bakawatch_store::Store;
-use bakawatch_store::tokens::ProxyPayload;
-use bakawatch_store::tokens::url_sha256_hex;
-use bakawatch_store::valkey::conn::MEDIA_PROXY_TTL_SECS;
+use bakawatch_store::repos::tokens::ProxyPayload;
+use bakawatch_store::repos::tokens::url_sha256_hex;
+use bakawatch_store::valkey::MEDIA_PROXY_TTL_SECS;
 
 /// Proxy failure the API crate maps to an HTTP error: a bare status for
 /// `HEAD`, an RFC 9457 problem response for `GET`. Carrying the rendering
@@ -165,7 +165,7 @@ async fn slide_ttls<D, T, K, H>(
 /// fetched. Fails closed: a body that still carries a raw upstream URI is
 /// never served (S09 guard against mint-layer regressions).
 fn serve_synthetic_playlist(body: &str, head_only: bool) -> Result<Response, ProxyError> {
-    if bakawatch_store::tokens::synthetic_body_has_raw_uri(body) {
+    if bakawatch_store::repos::tokens::synthetic_body_has_raw_uri(body) {
         tracing::warn!("media proxy refused synthetic body with raw URI");
         return error(
             StatusCode::INTERNAL_SERVER_ERROR,

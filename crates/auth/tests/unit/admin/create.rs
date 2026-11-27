@@ -1,5 +1,5 @@
 use bakawatch_schema::audit::AuditAction;
-use bakawatch_store::cli_admin::AUDIT_ADMIN_MAX_ENTRIES;
+use bakawatch_store::repos::admin::AUDIT_ADMIN_MAX_ENTRIES;
 use bakawatch_store::repos::audit::AuditEntry;
 use bakawatch_store::test_helpers::live_store;
 

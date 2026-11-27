@@ -22,8 +22,6 @@ pub const VIEWER_CAPABILITY_TTL_SECS: u64 = 3600;
 /// TTL for `playlist:preview:{id}` keys (15 min).
 pub const PLAYLIST_PREVIEW_TTL_SECS: u64 = 900;
 /// Sliding TTL for `media:proxy:*` keys (7 d).
-/// Single source of truth lives in [`crate::tokens`].
-pub use crate::tokens::MEDIA_PROXY_TTL_SECS;
 /// TTL for `media:local:block:*` entries (1 h).
 pub const LOCAL_BLOCK_TTL_SECS: u64 = 3600;
 /// Heartbeat window for `media:ytdlp:lock:*` keys (10–30 s).

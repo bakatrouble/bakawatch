@@ -14,7 +14,7 @@ Files: `crates/media/src/ytdlp/mod.rs`, `runner.rs`, `format_info.rs`,
 | `heartbeat.rs` | `HeartbeatGuard` | `bakawatch_store::Store`, `tokio` |
 | `lock.rs` | extract-level single flight | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `heartbeat` |
 | `locked.rs` | live `Extractor` wrapper | `lock`, `runner::VideoInfo`, `bakawatch_store` (`Store`, `tokens::url_sha256_hex`, `valkey::StoreError`), `resolve::{Extractor, ExtractFailure}` |
-| `lease.rs` | resolve-lease member helpers and SET scripts | `bakawatch_store::leases` (`TRACK_SCRIPT`, `UNTRACK_SCRIPT`, `encode_pending_member`, `parse_pending_member`) |
+| `lease.rs` | resolve-lease member helpers | `bakawatch_store::repos::leases` (`encode_pending_member`, `parse_pending_member`); the SET scripts are run by `LeasesRepo::track_pending` / `untrack_pending` |
 | `reclaim.rs` | abandoned-lease reclaim pass and spawners | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `tokio` |
 | `metrics.rs` | hook counters and snapshot | `yt_dlp::events` (`DownloadEvent`, `EventFilter`, `EventHook`, `HookResult`), `serde`, atomics |
 
@@ -141,9 +141,10 @@ timer until dropped.
 
 Cluster-wide single-flight extract lock at `media:ytdlp:lock:{hash}`.
 
-Re-exported from `bakawatch_store::leases`: `LOCK_WAIT_POLL`, `LockError`,
+Re-exported from `bakawatch_store::repos::leases`: `LOCK_WAIT_POLL`, `LockError`,
 `extract_failover_wait_ms`, `fresh_lock_token`, `heartbeat_interval`,
-`lock_heartbeat_ttl_secs`, `RELEASE_SCRIPT`, `RENEW_SCRIPT`.
+`lock_heartbeat_ttl_secs`. The lock scripts stay in the store, which runs them
+through `LeasesRepo::renew` / `release`.
 
 | Function | Signature | Purpose | Side effects | Errors |
 | --- | --- | --- | --- | --- |
@@ -200,9 +201,8 @@ Resolve lease for one playlist item: `media:ytdlp:resolve-lease:{room}:{item}`,
 plus a member `room\titem` in the `media:ytdlp:pending-resolves` SET so the
 reclaim pass can find crashed holders. The live resolve path takes the lease
 through `LeasesRepo` (`try_acquire`/`write_lease`, `HeartbeatGuard`); this
-module re-exports the pure member helpers and the SET scripts
-(`TRACK_SCRIPT`, `UNTRACK_SCRIPT`, `encode_pending_member`,
-`parse_pending_member`).
+module re-exports the pure member helpers (`encode_pending_member`,
+`parse_pending_member`). The SET scripts run inside `LeasesRepo`.
 
 The reclaim index lives twice as long as one lease; the lease key itself is the
 liveness signal.

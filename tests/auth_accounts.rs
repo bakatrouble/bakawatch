@@ -12,7 +12,7 @@
 // errors everywhere (see `Cargo.toml [lints]`).
 
 use bakawatch_schema::room::SiteRole;
-use bakawatch_store::accounts::{RegisterOutcome, new_uid};
+use bakawatch_store::repos::accounts::{RegisterOutcome, new_uid};
 use bakawatch_store::test_helpers::live_store;
 
 #[tokio::test]

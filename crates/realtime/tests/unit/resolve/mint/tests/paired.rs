@@ -3,7 +3,7 @@
 
 use super::*;
 use bakawatch_egress::guard::AllowList;
-use bakawatch_store::tokens::PROXY_PATH_PREFIX;
+use bakawatch_store::repos::tokens::PROXY_PATH_PREFIX;
 
 fn public_video(id: &str, height: u32, src: &str) -> PairedVideo {
     PairedVideo {

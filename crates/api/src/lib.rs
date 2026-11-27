@@ -11,7 +11,7 @@
 //! * [`session`]: the session cookie layer and the Valkey session store.
 //! * [`routes`]: the REST handlers plus the served OpenAPI document.
 //! * [`bakawatch_auth::throttle`]: the store-backed login throttle (evaluate,
-//!   check and record helpers over the `bakawatch_store::throttle` seam,
+//!   check and record helpers over the store's throttle repo and key builder,
 //!   applied by `bakawatch_auth::local::flow`).
 //! * [`ratelimit_layers`]: the HTTP governor layers (denial-to-problem
 //!   mapping plus the named per-route constructors) over

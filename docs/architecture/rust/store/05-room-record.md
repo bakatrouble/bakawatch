@@ -1,9 +1,9 @@
 # The room record: durable, resolved, ephemeral, and the CAS
 
-Files: `crates/store/src/room_state.rs`,
-`crates/store/src/repos/room_record.rs`, `crates/store/src/repos/live/mod.rs`,
+Files: `crates/store/src/repos/live/mod.rs`,
+`crates/store/src/repos/room_record.rs`,
 `crates/store/src/repos/live/cas.rs`, `crates/store/src/repos/live/slug.rs`,
-`crates/store/src/repos/live/sweep.rs`, `crates/store/src/publish.rs`,
+`crates/store/src/repos/live/sweep.rs`, `crates/store/src/repos/live/publish.rs`,
 `crates/store/src/sql/helpers/room_load.rs`,
 `crates/store/src/sql/helpers/room_rows.rs`,
 `crates/store/src/sql/helpers/room_write.rs`,

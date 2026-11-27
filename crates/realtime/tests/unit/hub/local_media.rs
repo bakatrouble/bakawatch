@@ -5,7 +5,7 @@ use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::hub::local_media::{self, ReadyMeta};
 use bakawatch_schema::room::{OwnerKind, create_room_state};
 use bakawatch_schema::ws::ServerMessage;
-use bakawatch_store::media::LocalMediaMeta;
+use bakawatch_store::repos::media::LocalMediaMeta;
 
 const OWNER_SOCKET: u64 = 1;
 const GUEST_SOCKET: u64 = 2;

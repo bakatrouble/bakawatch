@@ -6,7 +6,7 @@ use tokio::sync::broadcast;
 use bakawatch_media::local::serve::{RangeRefusal, RangeService, serve};
 use bakawatch_media::local::{PendingChunks, ProviderTable, issue_viewer_capability};
 use bakawatch_store::Store;
-use bakawatch_store::media::LocalMediaMeta;
+use bakawatch_store::repos::media::LocalMediaMeta;
 
 const VIEWER: &str = "viewer";
 const OWNER: &str = "owner";

@@ -86,7 +86,7 @@ always within the custom charset.
 | --- | --- | --- |
 | `CLAIM_MAX_ATTEMPTS` | `pub const usize = 8` | Random-claim attempts. |
 | `SlugError` | `enum { Invalid, Taken, RetriesExhausted, Store(StoreError), Room(RoomStoreError) }` | `reason()` → `slug_invalid`, `slug_taken` (Taken/RetriesExhausted), `internal` (store/room). |
-| `normalize_custom_slug` | `fn normalize_custom_slug(raw: &str) -> Result<String, SlugError>` | Delegates to `bakawatch_store::slugs::normalize_custom_slug`; failure maps to `Invalid`. |
+| `normalize_custom_slug` | `fn normalize_custom_slug(raw: &str) -> Result<String, SlugError>` | Delegates to `bakawatch_store::repos::rooms::normalize_custom_slug`; failure maps to `Invalid`. |
 | `claim` (private) | `async fn claim(store, slug, state_json) -> Result<bool, SlugError>` | `store.live.claim_slug` (`claim_record`). The SQL row insert is the exclusive claim; then `SET room:{id}:state` and `SADD room:index`. A failure after the row is written calls `release_claim`, so the slug is free again. |
 | `claim_custom_slug` | `async fn claim_custom_slug(store, raw, state_json) -> Result<String, SlugError>` | Normalize then claim; `Taken` on a loss. |
 | `claim_random_slug` | `async fn claim_random_slug(store, make_state: impl Fn(&str) -> Result<String, RoomStoreError>) -> Result<String, SlugError>` | Up to 8 candidates: generate, `is_valid_slug` (defensive), serialize (`Room` error surfaces), claim. `RetriesExhausted` after the loop. |

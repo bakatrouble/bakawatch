@@ -20,8 +20,8 @@ use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 use bakawatch_store::Store;
-use bakawatch_store::slugs::generate_random_slug;
-use bakawatch_store::slugs::is_permanent;
+use bakawatch_store::repos::rooms::generate_random_slug;
+use bakawatch_store::repos::rooms::is_permanent;
 use bakawatch_store::test_helpers::{Kv, live_sql, live_valkey};
 use bakawatch_store::valkey::keys;
 
@@ -324,7 +324,7 @@ async fn room_without_live_record_is_swept_as_empty() {
 
 #[tokio::test]
 async fn upgraded_room_is_not_swept_but_control_is() {
-    use bakawatch_store::RenameOutcome;
+    use bakawatch_store::repos::rooms::RenameOutcome;
 
     let (store, _kv) = fixture().await;
     // An empty temporary room, old enough to sweep...

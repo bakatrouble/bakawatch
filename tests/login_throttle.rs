@@ -15,10 +15,11 @@
 use bakawatch_auth::throttle::{
     check_login_throttle, evaluate_login_throttle, record_login_failure,
 };
-use bakawatch_store::test_helpers::live_store;
-use bakawatch_store::throttle::{
-    LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER, login_throttle_keys,
+use bakawatch_store::repos::throttles::{
+    LOGIN_FAIL_WINDOW_SECS, LOGIN_MAX_FAILS_PER_IP, LOGIN_MAX_FAILS_PER_USER,
 };
+use bakawatch_store::test_helpers::live_store;
+use bakawatch_store::valkey::keys::login_throttle_keys;
 
 #[tokio::test]
 async fn login_allows_below_cap_and_denies_at_cap() {

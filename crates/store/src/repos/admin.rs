@@ -5,13 +5,14 @@
 use bakawatch_schema::account::AccountView;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::SiteRole;
+use sea_orm::Condition;
 
 use super::room_record::load_states;
-use crate::cli_admin::CreateResult;
 use crate::repos::accounts::{RegisterOutcome, StoredAccount};
 use crate::repos::audit::AuditEntry;
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 use crate::sql::{SqlStore, SqlStoreError};
+use crate::valkey;
 
 /// One OIDC link of an account: the provider and the time it was linked.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,8 +22,6 @@ pub struct IdentityLink {
     /// Link time.
     pub linked_at: time::OffsetDateTime,
 }
-use crate::valkey;
-use sea_orm::Condition;
 
 /// Admin repo: accounts and the admin view over sessions and rooms.
 #[derive(Clone, Debug)]
@@ -267,4 +266,20 @@ impl AdminRepo {
         let rows = self.sql.load_durable(Condition::all()).await?;
         load_states(Some(&self.cache), rows).await
     }
+}
+
+/// Maximum audit-log entries: the SQL append trims the table to this
+/// length so the audit log cannot grow without bound.
+pub const AUDIT_ADMIN_MAX_ENTRIES: usize = 10_000;
+
+/// Outcome of creating an admin account.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CreateResult {
+    /// Name claim, user row, and identities entry written; carries the uid.
+    Created {
+        /// The claimed uid.
+        uid: String,
+    },
+    /// The name was claimed concurrently; the caller re-reads and promotes.
+    NameTaken,
 }

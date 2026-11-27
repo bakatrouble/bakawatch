@@ -33,8 +33,8 @@ use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState};
 use bakawatch_schema::shared::PlaybackError;
-use bakawatch_store::room_state::CasOutcome;
-use bakawatch_store::room_state::RoomStoreError;
+use bakawatch_store::repos::live::CasOutcome;
+use bakawatch_store::repos::live::RoomStoreError;
 
 /// In-memory room map with [`cas`](Fake::cas) semantics: store only on a
 /// revision match. `inject` holds external writes that run inside the next

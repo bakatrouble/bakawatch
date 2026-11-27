@@ -129,7 +129,7 @@ Key facts:
   (`SET NX` + TTL), renewed while the resolve runs by a
   `bakawatch_media::ytdlp::HeartbeatGuard` (tick = `heartbeat_interval(ttl)`).
   The TTL is `lock_heartbeat_ttl_secs(ytdlp_timeout_ms)`
-  (`crates/store/src/leases.rs`): `ceil(timeout_ms/2000)+5`, clamped to 10–30 s.
+  (`crates/store/src/repos/leases.rs`): `ceil(timeout_ms/2000)+5`, clamped to 10–30 s.
   The guard is dropped before the lease is released, so a resolve that outlives
   the TTL keeps the key alive and the reclaim pass (see
   [04](04-reclaim-and-sweep.md)) does not see the member as abandoned. A crash

@@ -2,7 +2,7 @@
 //!
 //! Appends are `INSERT`s ordered by the autoincrement id (oldest-first,
 //! like the Valkey `RPUSH` list); the same
-//! [`AUDIT_ADMIN_MAX_ENTRIES`](crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES)
+//! [`AUDIT_ADMIN_MAX_ENTRIES`](crate::repos::admin::AUDIT_ADMIN_MAX_ENTRIES)
 //! cap as the Valkey trim script drops the oldest rows past the cap.
 
 use sea_orm::entity::prelude::*;
@@ -14,14 +14,14 @@ use crate::sql::{SqlStore, SqlStoreError};
 
 impl SqlStore {
     /// Append one entry and trim the table to the newest
-    /// [`AUDIT_ADMIN_MAX_ENTRIES`](crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES)
+    /// [`AUDIT_ADMIN_MAX_ENTRIES`](crate::repos::admin::AUDIT_ADMIN_MAX_ENTRIES)
     /// rows.
     pub(crate) async fn append_audit(&self, entry: &AuditEntry) -> Result<(), SqlStoreError> {
         let row = audit::ActiveModel::from(entry);
         audit::Entity::insert(row).exec(&self.db).await?;
         let trim = format!(
             "DELETE FROM audits WHERE id NOT IN (SELECT id FROM audits ORDER BY id DESC LIMIT {})",
-            crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES
+            crate::repos::admin::AUDIT_ADMIN_MAX_ENTRIES
         );
         self.db.execute_unprepared(&trim).await?;
         Ok(())

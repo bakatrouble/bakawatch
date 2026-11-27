@@ -47,7 +47,10 @@ async fn account_random_slug_creates_a_temporary_room() {
     let (uid, cookie) = h::register(&e2e, &username).await;
 
     let room = h::create_room(&e2e, &cookie, None).await;
-    assert!(bakawatch_store::slugs::is_valid_slug(&room), "slug {room}");
+    assert!(
+        bakawatch_store::repos::rooms::is_valid_slug(&room),
+        "slug {room}"
+    );
     let stored = e2e
         .store
         .rooms
@@ -65,7 +68,10 @@ async fn anonymous_random_slug_creates_and_custom_slug_is_refused() {
     let tag = h::unique_tag();
 
     let room = h::create_room_anon(&e2e, &format!("anon-{tag}"), "anon-secret").await;
-    assert!(bakawatch_store::slugs::is_valid_slug(&room), "slug {room}");
+    assert!(
+        bakawatch_store::repos::rooms::is_valid_slug(&room),
+        "slug {room}"
+    );
 
     let wanted = format!("nope-{tag}");
     let (status, body) = h::post_create_room(

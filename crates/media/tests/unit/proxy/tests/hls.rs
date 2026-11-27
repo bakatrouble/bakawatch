@@ -7,7 +7,7 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_media::proxy::hls::ProxyHls;
 use bakawatch_media::proxy::hooks::{HlsRewrite, HlsRewriteOutcome};
 use bakawatch_store::Store;
-use bakawatch_store::tokens::{ProxyPayload, url_sha256_hex};
+use bakawatch_store::repos::tokens::{ProxyPayload, url_sha256_hex};
 use bakawatch_store::valkey::keys;
 
 fn rewriter(store: Store) -> ProxyHls<FakeDns> {

@@ -24,7 +24,7 @@ use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
-use bakawatch_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
+use bakawatch_store::repos::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 
 /// Reclaim tick from `YTDLP_TIMEOUT_MS` (same port as N02).
 #[must_use]

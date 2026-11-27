@@ -13,7 +13,7 @@ and temporary rooms that stayed empty.
 
 ## Derived timings
 
-`crates/store/src/leases.rs`:
+`crates/store/src/repos/leases.rs`:
 
 ```text
 lock_heartbeat_ttl_secs(ms) = clamp(ceil(ms / 2000) + 5, 10, 30)

@@ -55,7 +55,7 @@ impl bakawatch_auth::admin::create::PasswordReader for FakePasswordReader {
 
 /// Seed an account row (stands in for A01 registration). Returns the uid.
 async fn seed(store: &Store, username: &str, password_hash: &str, role: &str) -> String {
-    use bakawatch_store::accounts::RegisterOutcome;
+    use bakawatch_store::repos::accounts::RegisterOutcome;
     let uid = match store
         .accounts
         .create_account(username, password_hash)

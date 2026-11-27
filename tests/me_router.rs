@@ -23,7 +23,7 @@ use bakawatch_api::routes::me::{MeConfig, MeState, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
 fn app(store: Store, sessions: &MemoryStore, allow: bool) -> axum::Router {

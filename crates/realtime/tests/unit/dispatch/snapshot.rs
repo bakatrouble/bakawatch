@@ -33,7 +33,7 @@ fn snapshot_carries_permanent() {
     // Custom slug: effectively permanent even without the flag.
     assert!(snapshot(&s, false).permanent);
     // Random shape: the flag decides.
-    s.room_id = bakawatch_store::slugs::generate_random_slug();
+    s.room_id = bakawatch_store::repos::rooms::generate_random_slug();
     assert!(!snapshot(&s, false).permanent);
     s.permanent = true;
     assert!(snapshot(&s, false).permanent);

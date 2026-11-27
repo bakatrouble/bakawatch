@@ -9,7 +9,7 @@ the account's owned-room cards. No writes, no fan-out.
 
 Depends on: `bakawatch_store::Store` (`store.admin.list_room_states`,
 `store.rooms.list_owned_rooms`, `store.rooms.live_room_state`),
-`bakawatch_store::slugs::is_permanent`, `bakawatch_schema::room`,
+`bakawatch_store::repos::rooms::is_permanent`, `bakawatch_schema::room`,
 `crate::resolve::thumbnail::item_thumbnail_url`.
 
 ## admin_rooms.rs

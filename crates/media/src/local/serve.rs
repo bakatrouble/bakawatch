@@ -14,7 +14,7 @@ use super::viewer::{ValidateOutcome, validate_viewer_capability};
 use super::{ChunkError, MAX_SINGLE_READ_BYTES, local_media_read_event_for};
 use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_store::Store;
-use bakawatch_store::media::LocalMediaMeta;
+use bakawatch_store::repos::media::LocalMediaMeta;
 
 /// What a range read needs: the store, the fan-out to ask the owner's
 /// provider for blocks, the pending reads, the provider presence, and how

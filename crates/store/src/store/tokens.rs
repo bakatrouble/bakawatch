@@ -1,9 +1,9 @@
 //! Proxy token methods on [`Store`].
 //!
-//! The payload and error types live in [`crate::tokens`]; the
+//! The payload and error types live in [`crate::repos::tokens`]; the
 //! `From<StoreError>` conversion lives here with the impl.
 
-use crate::tokens::{ProxyPayload, TokenStoreError};
+use crate::repos::tokens::{ProxyPayload, TokenStoreError};
 use crate::valkey::{Store, keys};
 
 impl Store {

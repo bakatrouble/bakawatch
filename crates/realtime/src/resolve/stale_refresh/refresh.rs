@@ -6,8 +6,8 @@ use bakawatch_egress::guard::DnsLookup;
 use bakawatch_media::model::ResolvedMedia;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_store::room_state::RoomStoreError;
-use bakawatch_store::tokens::{ProxyPayload, StaleRefreshHook};
+use bakawatch_store::repos::live::RoomStoreError;
+use bakawatch_store::repos::tokens::{ProxyPayload, StaleRefreshHook};
 
 use super::{StaleClock, StaleRefresh, StaleResolve};
 

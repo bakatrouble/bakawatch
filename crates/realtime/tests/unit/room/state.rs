@@ -4,7 +4,7 @@ use bakawatch_schema::room::{
     ActionLogEntry, OwnerKind, Participant, PlaylistItem, PresenceFields, Role, RoomState,
     create_room_state, youtube_iframe_effective,
 };
-use bakawatch_store::slugs::is_permanent;
+use bakawatch_store::repos::rooms::is_permanent;
 
 fn sample_state() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)
@@ -95,7 +95,7 @@ fn custom_slug_is_permanent_regardless_of_flag() {
     state.permanent = false;
     // A custom slug counts as permanent despite the flag.
     assert!(is_permanent(&state));
-    state.room_id = bakawatch_store::slugs::generate_random_slug();
+    state.room_id = bakawatch_store::repos::rooms::generate_random_slug();
     assert!(
         !is_permanent(&state),
         "random-shaped slugs rely on the flag"

@@ -15,10 +15,9 @@
 //!   login throttle counters, the lease and lock scripts).
 //! * [`sql`]: the SeaORM [`SqlStore`](sql::SqlStore) (SQLite and Postgres).
 //!   Its methods are crate-private; the repos are the public surface.
-//! * [`repos`]: row types and the pure helpers of each repository.
-//! * [`leases`], [`room_state`], [`throttle`], [`tokens`], [`media`],
-//!   [`config`], [`cli_admin`]: the per-area types and constants, next to the
-//!   Valkey methods that serve them.
+//! * [`repos`]: one module per repo, each holding its record and row types,
+//!   its pure helpers and constants, and the methods handlers call.
+//! * [`config`]: startup configuration shared by the server and the CLI.
 //!
 //! The storage behaviour suite (`sql::contract`, test-only) lives under
 //! [`sql`] with the backend it exercises.
@@ -28,15 +27,8 @@
 //! `bakawatch-auth`, session bookkeeping in `bakawatch-api`) stays with its
 //! callers.
 
-pub mod cli_admin;
 pub mod config;
-mod json_codec;
-pub mod leases;
-pub mod media;
-pub mod publish;
 pub mod repos;
-pub mod room_state;
-pub mod slugs;
 pub mod sql;
 pub mod store;
 // Test-only behind `test-helpers`: integration tests connect
@@ -49,13 +41,6 @@ pub mod store;
     reason = "test helper modules panic on setup failure by design"
 )]
 pub mod test_helpers;
-pub mod throttle;
-pub mod tokens;
 pub mod valkey;
 
-pub use cli_admin::CreateResult;
-pub use repos::rooms::{RenameOutcome, RoomRegistration};
-pub use repos::{accounts, identities, rooms};
-pub use room_state::{CasOutcome, LockedUpdate, RoomStoreError};
 pub use store::Store;
-pub use throttle::ThrottleSnapshot;

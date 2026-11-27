@@ -5,11 +5,11 @@ Files: `crates/media/src/proxy/mint.rs`, `crates/media/src/proxy/hls.rs`,
 
 | File | Owns | Depends on |
 | --- | --- | --- |
-| `mint.rs` | `MintError`, `mint_or_reuse`, `mint_synthetic_playlist`, paired-master rewriting | `bakawatch_store::tokens` (`MEDIA_PROXY_TTL_SECS`, `MintMeta`, `ProxyPayload`, `TokenStoreError`, `generate_token`, `url_sha256_hex`), `bakawatch_egress::guard`, `thiserror`, `std::collections` |
+| `mint.rs` | `MintError`, `mint_or_reuse`, `mint_synthetic_playlist`, paired-master rewriting | `bakawatch_store::repos::tokens` (`MEDIA_PROXY_TTL_SECS`, `MintMeta`, `ProxyPayload`, `TokenStoreError`, `generate_token`, `url_sha256_hex`), `bakawatch_egress::guard`, `thiserror`, `std::collections` |
 | `hls.rs` | `ProxyHls`, child-URI collection and textual rewrite | `m3u8-rs`, `url`, `bakawatch_store` (`Store`, `tokens::{MintMeta, ProxyPayload, url_sha256_hex}`), `bakawatch_egress::guard`, `hls_cache`, `hooks`, `mint`, `std::sync::Mutex` |
 | `hls_cache.rs` | bounded LRU of rewritten playlists | `std::collections`, `std::time` |
 
-The mint functions store `bakawatch_store::tokens::ProxyPayload` records through
+The mint functions store `bakawatch_store::repos::tokens::ProxyPayload` records through
 `Store::tokens`; the SSRF gate is `bakawatch_egress::guard`. Tokens live
 `MEDIA_PROXY_TTL_SECS` (7 days, a sliding TTL refreshed by every proxy hit).
 

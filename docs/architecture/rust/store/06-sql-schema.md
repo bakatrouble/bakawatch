@@ -392,7 +392,7 @@ failing an upgrade mid-transaction. On Postgres it is the plain `BEGIN`.
 
 `SqlStore::append_audit(entry: &AuditEntry)` inserts one row (the actor, the action,
 the target, and `occurred_at` as the entry's instant) and then trims to the newest
-10 000 rows (`crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES`) with
+10 000 rows (`crate::repos::admin::AUDIT_ADMIN_MAX_ENTRIES`) with
 `DELETE FROM audits WHERE id NOT IN (SELECT id FROM audits ORDER BY id DESC LIMIT 10000)`.
 The cap is enforced after the insert, so the table can briefly hold one row
 more than the cap. `list_audit(offset, limit)` selects oldest first and returns

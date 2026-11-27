@@ -9,7 +9,7 @@
 
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::DnsLookup;
-use bakawatch_store::tokens::ProxyPayload;
+use bakawatch_store::repos::tokens::ProxyPayload;
 use thiserror::Error;
 use url::Url;
 

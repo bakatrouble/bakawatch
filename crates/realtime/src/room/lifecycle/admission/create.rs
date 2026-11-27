@@ -20,7 +20,7 @@ use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_store::Store;
-use bakawatch_store::room_state::RoomStoreError;
+use bakawatch_store::repos::live::RoomStoreError;
 use bakawatch_store::valkey::StoreError;
 
 /// Errors from [`create_room`].

@@ -31,7 +31,7 @@ use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::http::account::Credentials;
 use bakawatch_store::Store;
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 use bakawatch_store::repos::audit::AuditEntry;
 
 /// A fresh live store: the admin backend.

@@ -29,8 +29,8 @@ use tower_sessions::{
 use bakawatch_api::routes::auth::{AuthConfig, AuthState, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_store::Store;
+use bakawatch_store::repos::throttles::LOGIN_MAX_FAILS_PER_USER;
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_store::throttle::LOGIN_MAX_FAILS_PER_USER;
 
 fn enabled_config() -> AuthConfig {
     AuthConfig {

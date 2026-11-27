@@ -17,7 +17,7 @@ use bakawatch_realtime::identity::hash_secret;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 
 pub(crate) fn ws_config() -> bakawatch_realtime::config::WsConfig {
     let serve = Cli::try_parse_from(["bakawatch", "--valkey-url", "redis://127.0.0.1:6379"])

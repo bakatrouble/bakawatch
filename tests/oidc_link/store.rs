@@ -6,8 +6,8 @@ use tower_sessions::MemoryStore;
 use bakawatch_auth::oidc::link::{save_link_for, take_link_for};
 use bakawatch_auth::session::test_session;
 use bakawatch_store::Store;
-use bakawatch_store::identities::{LinkOutcome, UnlinkOutcome};
 use bakawatch_store::repos::accounts::RegisterOutcome;
+use bakawatch_store::repos::identities::{LinkOutcome, UnlinkOutcome};
 use bakawatch_store::test_helpers::live_store;
 
 /// A real account (the identity table references accounts), returning its uid.

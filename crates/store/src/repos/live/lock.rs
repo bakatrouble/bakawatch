@@ -28,7 +28,7 @@ use tokio::task::JoinHandle;
 use tokio::time::sleep;
 
 use super::LiveRoomsRepo;
-use crate::room_state::RoomStoreError;
+use crate::repos::live::RoomStoreError;
 use crate::valkey::scripts::LOCK_HELD_SCRIPT;
 use crate::valkey::{StoreError, keys};
 

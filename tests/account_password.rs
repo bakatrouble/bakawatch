@@ -30,7 +30,7 @@ use bakawatch_auth::local;
 use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;
 
 const OLD_PASSWORD: &str = "old-password-xyz";

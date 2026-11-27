@@ -8,9 +8,10 @@
 use std::collections::{HashMap, HashSet};
 
 use bakawatch_store::Store;
-use bakawatch_store::tokens::{
-    MEDIA_PROXY_TTL_SECS, MintMeta, ProxyPayload, TokenStoreError, generate_token, url_sha256_hex,
+use bakawatch_store::repos::tokens::{
+    MintMeta, ProxyPayload, TokenStoreError, generate_token, url_sha256_hex,
 };
+use bakawatch_store::valkey::MEDIA_PROXY_TTL_SECS;
 use thiserror::Error;
 
 use bakawatch_egress::guard::{

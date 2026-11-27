@@ -8,7 +8,7 @@ async fn valkey_slug_claim_race() {
         SlugError, claim_custom_slug, claim_random_slug,
     };
     use bakawatch_schema::room::create_room_state;
-    use bakawatch_store::slugs::is_valid_slug;
+    use bakawatch_store::repos::rooms::is_valid_slug;
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let live = store;
@@ -57,7 +57,7 @@ async fn valkey_slug_claim_race() {
 async fn valkey_room_state_cas() {
     use bakawatch_schema::room::create_room_state;
     use bakawatch_schema::room::{OwnerKind, RoomState};
-    use bakawatch_store::room_state::CasOutcome;
+    use bakawatch_store::repos::live::CasOutcome;
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let live = &store.live;
@@ -109,7 +109,7 @@ async fn valkey_room_state_pubsub() {
     use bakawatch_realtime::room::store::decode_state_message;
     use bakawatch_schema::room::create_room_state;
     use bakawatch_schema::room::{OwnerKind, RoomState};
-    use bakawatch_store::room_state::CasOutcome;
+    use bakawatch_store::repos::live::CasOutcome;
     use futures_util::StreamExt as _;
 
     let store = bakawatch_store::test_helpers::live_store().await;

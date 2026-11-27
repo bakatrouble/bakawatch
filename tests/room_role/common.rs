@@ -16,7 +16,7 @@ use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 use bakawatch_store::Store;
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 
 /// Seed one room like the admission path does: the state record, the
 /// `room:index` entry, and the owner's `user:{uid}:rooms` entry for

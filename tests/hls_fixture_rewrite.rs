@@ -23,8 +23,8 @@ use std::net::IpAddr;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::proxy::{HlsRewrite, HlsRewriteOutcome, ProxyHls};
+use bakawatch_store::repos::tokens::ProxyPayload;
 use bakawatch_store::test_helpers::live_store;
-use bakawatch_store::tokens::ProxyPayload;
 
 #[derive(Clone, Default)]
 struct FixtureDns;

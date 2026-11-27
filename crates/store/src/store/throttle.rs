@@ -1,8 +1,8 @@
 //! Valkey login-throttle counters on [`Store`].
 //!
-//! The snapshot and window constants stay in `crate::throttle`.
+//! The snapshot and window constants stay in `crate::repos::throttles`.
 
-use crate::throttle::ThrottleSnapshot;
+use crate::repos::throttles::ThrottleSnapshot;
 use crate::valkey::Store;
 use crate::valkey::scripts::{THROTTLE_CHECK_SCRIPT, THROTTLE_RECORD_SCRIPT};
 

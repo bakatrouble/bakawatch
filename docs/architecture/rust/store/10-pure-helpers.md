@@ -1,15 +1,17 @@
-# Pure helpers: slugs, publish, CLI admin, throttle, tokens, leases
+# Repo-local helpers: slugs, publish, admin, throttle, tokens, leases
 
-Files: `crates/store/src/slugs.rs`, `crates/store/src/publish.rs`,
-`crates/store/src/cli_admin.rs` (constants and outcome; `set_site_role` is in
-[07-sql-operations.md](07-sql-operations.md)), `crates/store/src/throttle.rs`,
-`crates/store/src/tokens.rs`, `crates/store/src/leases.rs` (helpers; methods
-in [09-repos-ephemeral.md](09-repos-ephemeral.md)).
+Files: `crates/store/src/repos/rooms.rs` (slug rules),
+`repos/live/publish.rs` (pub/sub payload), `repos/admin.rs` (audit bound and
+`admin create` outcome; `set_site_role` is in
+[07-sql-operations.md](07-sql-operations.md)), `repos/throttles.rs` (window,
+cap and snapshot), `repos/tokens.rs` (mint types and token helpers),
+`repos/leases.rs` (lock and lease helpers), `valkey/keys.rs` (key builders).
 
-These modules hold value types and pure functions. The I/O that serves them
-lives in `sql/`, `valkey/`, `repos/` and `store/`.
+Each helper lives in the repo module it serves, next to the methods that use
+it; nothing of this kind sits at the crate root. Pure functions only: the I/O
+that serves them lives in `sql/`, `valkey/`, `repos/` and `store/`.
 
-## Slugs (`slugs.rs`)
+## Slugs (`repos/rooms.rs`)
 
 | Item | Value / behaviour |
 | --- | --- |
@@ -42,11 +44,11 @@ lowercases, rejects when `!is_valid_slug` or the slug is reserved.
 !looks_like_random_slug(&state.room_id)`. Custom-slug rooms are permanent
 without a rewrite; only random-shaped slugs rely on the stored flag.
 
-The doc comment notes that atomic claims (`claim_custom_slug`,
+The module doc notes that atomic claims (`claim_custom_slug`,
 `claim_random_slug`) and `SlugError` live in `bakawatch-ws`
 (`realtime::room::lifecycle::slugs`), not here.
 
-## Publish payload (`publish.rs`)
+## Publish payload (`repos/live/publish.rs`)
 
 | Item | Value |
 | --- | --- |
@@ -58,7 +60,7 @@ failure (practically impossible for this type) yields an empty string and the
 `state: null` branch. The function is pure so storage can publish without
 depending on the realtime crate.
 
-## CLI admin constants (`cli_admin.rs`)
+## CLI admin constants (`repos/admin.rs`)
 
 | Item | Value / behaviour |
 | --- | --- |
@@ -68,7 +70,7 @@ depending on the realtime crate.
 The `admin create` decision logic (`ensure_admin`) is documented as living in
 the binary (`bakawatch_auth::admin::create`), which calls `AdminRepo`.
 
-## Login-throttle types (`throttle.rs`)
+## Login-throttle types (`repos/throttles.rs`)
 
 | Item | Value |
 | --- | --- |
@@ -76,19 +78,21 @@ the binary (`bakawatch_auth::admin::create`), which calls `AdminRepo`.
 | `LOGIN_MAX_FAILS_PER_IP` | `10` |
 | `LOGIN_MAX_FAILS_PER_USER` | `5` |
 | `ThrottleSnapshot` | `{ ip_fails, user_fails, ip_ttl, user_ttl }` |
-| `login_throttle_keys(client_ip, username)` | `(auth:fail:ip:{ip}, auth:fail:user:{username.to_lowercase()})` |
+
+The key builder `login_throttle_keys(client_ip, username)` returns
+`(auth:fail:ip:{ip}, auth:fail:user:{username.to_lowercase()})`; it is a
+Valkey key builder and lives in `valkey/keys.rs`.
 
 The snapshot is the one-shot read result; evaluation policy lives in
 `bakawatch-api`.
 
-## Token types and helpers (`tokens.rs`)
+## Token types and helpers (`repos/tokens.rs`)
 
-See [09-repos-ephemeral.md](09-repos-ephemeral.md#token-types-srctokensrs) for
-the full field tables. Summary:
+See [09-repos-ephemeral.md](09-repos-ephemeral.md#token-types-in-repostokensrs)
+for the full field tables. Summary:
 
 | Item | Behaviour |
 | --- | --- |
-| `MEDIA_PROXY_TTL_SECS` | 7 d; single definition, re-exported by `valkey` |
 | `PROXY_TOKEN_BYTES` | 32 |
 | `PROXY_PATH_PREFIX` | `"/api/media/proxy/"` |
 | `proxy_url(token)` | Prefix + token |
@@ -101,13 +105,17 @@ the full field tables. Summary:
 | `StaleRefreshHook` | Trait fired on an upstream 401/403 for a payload with `room_id` and `media_id` |
 | `NoopStaleRefresh` | Does nothing; the 409 stands |
 
+The proxy-token TTL (`MEDIA_PROXY_TTL_SECS`, 7 d) is a Valkey TTL and is
+defined in `valkey/mod.rs`, next to `USER_SESSIONS_TTL_SECS`.
+
 `synthetic_body_has_raw_uri` looks for `uri="http://`, `uri="https://`,
 `uri='http://`, `uri='https://` anywhere in the lowercased body, and for any
 line whose trimmed start is `http://` or `https://`.
 
-## Lease helpers (`leases.rs`)
+## Lease helpers (`repos/leases.rs`)
 
-Covered in [09-repos-ephemeral.md](09-repos-ephemeral.md#pure-helpers-leasesrs):
+Covered in
+[09-repos-ephemeral.md](09-repos-ephemeral.md#pure-helpers-in-reposleasesrs):
 `LOCK_WAIT_POLL`, `lock_heartbeat_ttl_secs`, `extract_failover_wait_ms`,
 `heartbeat_interval`, `fresh_lock_token`, `encode_pending_member`,
 `parse_pending_member`, `RESOLVE_ABANDONED`, `reclaim_interval_ms`,
@@ -122,7 +130,8 @@ Covered in [09-repos-ephemeral.md](09-repos-ephemeral.md#pure-helpers-leasesrs):
 | `is_permanent` | `crates/realtime/src/room/lifecycle/sweep.rs` |
 | `looks_like_random_slug` | `is_permanent`; room creation decides temporary vs permanent |
 | `state_publish_payload` | `LiveRoomsRepo::publish` |
-| `login_throttle_keys`, `ThrottleSnapshot` | `crates/auth/src/throttle.rs` |
+| `login_throttle_keys` | `crates/auth/src/throttle.rs` (`valkey::keys`) |
+| `ThrottleSnapshot` | `crates/auth/src/throttle.rs` (`repos::throttles`) |
 | `generate_token`, `url_sha256_hex` | `bakawatch-media` mint, proxy handler, HLS cache, thumbnail keys |
 | `proxy_url` | no caller in this workspace (callers build `/api/media/proxy/{token}` themselves) |
 | `lock_heartbeat_ttl_secs`, `reclaim_interval_ms`, `encode_pending_member` | `bakawatch-media` yt-dlp lock and reclaim passes |

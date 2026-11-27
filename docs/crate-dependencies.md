@@ -93,8 +93,9 @@ flowchart TD
   (`accounts`, `identities`, `rooms`, `live`, `media`, `tokens`, `leases`,
   `throttles`, `audit`, `admin`, `sessions`), the repo traits and row types
   live next to their impls, and they are implemented on those structs, never
-  on the inner handles. It also holds the room slug rules (`slugs`) and the
-  room-state publish payload (`publish`).
+  on the inner handles. Each repo module also holds its area's record types
+  and pure helpers, e.g. the room slug rules (`repos::rooms`) and the
+  room-state publish payload (`repos::live::publish`).
 - **Services:** `bakawatch-media` (on store, telemetry, schema, egress) and
   `bakawatch-auth` (on schema, store, telemetry) keep their policy and
   program against the store seams. `auth` also owns the session-to-account

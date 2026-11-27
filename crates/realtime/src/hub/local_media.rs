@@ -11,7 +11,7 @@ use bakawatch_media::local::viewer::issue_viewer_capability;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_schema::ws::ServerMessage;
-use bakawatch_store::media::LocalMediaMeta;
+use bakawatch_store::repos::media::LocalMediaMeta;
 
 use super::RoomHub;
 use super::rooms::SocketId;

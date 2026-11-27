@@ -28,7 +28,7 @@ Two backends are wired at once:
 | [07-sql-operations.md](07-sql-operations.md) | Account, identity, room and admin SQL operations |
 | [08-repos-durable.md](08-repos-durable.md) | Durable repos: `AccountsRepo`, `IdentitiesRepo`, `RoomsRepo`, `AuditRepo`, `AdminRepo` |
 | [09-repos-ephemeral.md](09-repos-ephemeral.md) | Ephemeral repos: leases, media, sessions, throttles, tokens and their `Store` methods |
-| [10-pure-helpers.md](10-pure-helpers.md) | `slugs`, `cli_admin`, `throttle`, `tokens`, `leases`, `publish` value types and pure helpers |
+| [10-pure-helpers.md](10-pure-helpers.md) | The repo-local pure helpers: slug rules, publish payload, admin constants, throttle types, token helpers, lease helpers, key builders |
 | [11-contract-and-test-helpers.md](11-contract-and-test-helpers.md) | Shared storage contract suite and the `test-helpers` feature |
 
 ## Module map
@@ -37,26 +37,20 @@ Two backends are wired at once:
 graph TD
   lib["lib.rs"]
   store["store/ (Store handle)"]
-  repos["repos/ (concrete repos)"]
-  valkey["valkey/ (connection, keys, scripts)"]
-  sql["sql/ (SeaORM, entities, migrations)"]
-  room["room_state.rs (CAS types)"]
-  pure["slugs, throttle, tokens, leases, media, publish, cli_admin, config"]
-  contract["sql/contract (cfg test or test-helpers)"]
+  repos["repos/ (repos, record types, helpers)"]
+  valkey["valkey/ (connection, keys, scripts, json codec)"]
+  sql["sql/ (SeaORM, entities, migrations, contract)"]
+  config["config.rs (StoreArgs)"]
   helpers["test_helpers (feature test-helpers)"]
   lib --> store
   lib --> repos
   lib --> valkey
   lib --> sql
-  lib --> room
-  lib --> pure
-  sql --> contract
+  lib --> config
   lib --> helpers
   store --> repos
   repos --> sql
   repos --> valkey
-  repos --> room
-  valkey --> pure
   sql --> valkey
 ```
 

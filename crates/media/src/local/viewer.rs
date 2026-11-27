@@ -16,7 +16,7 @@ use rand::RngExt as _;
 use sha2::{Digest, Sha256};
 
 use bakawatch_store::Store;
-use bakawatch_store::media::{ViewerCapability, ViewerError};
+use bakawatch_store::repos::media::{ViewerCapability, ViewerError};
 
 /// Random bytes per viewer token (same size as the proxy tokens).
 pub const VIEWER_TOKEN_BYTES: usize = 32;

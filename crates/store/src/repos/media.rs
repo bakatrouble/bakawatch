@@ -1,11 +1,13 @@
 //! Media repo: local media meta and owner sets, media blocks, and viewer
 //! capabilities. Ephemeral keys in Valkey; each method is one command or one
-//! atomic script.
+//! atomic script. The stored record types and the repo's error types live
+//! here too.
 
 use base64::Engine as _;
+use serde::{Deserialize, Serialize};
+use thiserror::Error;
 
-use crate::media::{BlockError, LocalMediaMeta, MetaError, ViewerCapability, ViewerError};
-
+use crate::valkey::StoreError;
 use crate::valkey::{self, keys};
 
 /// Media repo over the Valkey cache.
@@ -144,5 +146,101 @@ impl MediaCacheRepo {
             .viewer_bind_capability(room_id, user_id, token_hash, client_ip, ttl_secs)
             .await?;
         Ok(code == 1)
+    }
+}
+
+/// Local media meta (`media:local:{id}`, no TTL, removed with its room).
+/// Mirrors the `local_file` playlist item fields the range route needs.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalMediaMeta {
+    /// Media id (the `{id}` in the range route).
+    pub id: String,
+    /// Owning room.
+    pub room_id: String,
+    /// Provider identity (the playlist item owner).
+    pub owner_user_id: String,
+    /// Display name from `local-media:ready`.
+    #[serde(default)]
+    pub name: String,
+    /// Total bytes, declared by the provider. The range route requires it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<u64>,
+    /// MIME type from `local-media:ready`, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<String>,
+    /// Provider marked the item ready via `local-media:ready`.
+    #[serde(default)]
+    pub ready: bool,
+}
+
+/// Stored capability: the token hash plus the viewer identity and bound IP.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ViewerCapability {
+    /// Lowercase hex SHA-256 of the `vt` token (the token itself is never
+    /// stored, like the anonymous identity hash).
+    pub token_hash: String,
+    /// Viewer identity from `uid=`.
+    pub user_id: String,
+    /// Room from the viewer key.
+    pub room_id: String,
+    /// IP that first used the token; empty until first use.
+    #[serde(default)]
+    pub bound_ip: String,
+}
+
+/// Backend errors for the media meta store.
+#[derive(Debug, thiserror::Error)]
+pub enum MetaError {
+    /// The store is unreachable or misbehaving.
+    #[error("local media store unavailable: {0}")]
+    Unavailable(String),
+}
+
+impl From<StoreError> for MetaError {
+    fn from(err: StoreError) -> Self {
+        Self::Unavailable(err.to_string())
+    }
+}
+
+/// Backend errors for the viewer store.
+#[derive(Debug, thiserror::Error)]
+pub enum ViewerError {
+    /// The store is unreachable or misbehaving.
+    #[error("viewer store unavailable: {0}")]
+    Unavailable(String),
+}
+
+impl From<StoreError> for ViewerError {
+    fn from(err: StoreError) -> Self {
+        Self::Unavailable(err.to_string())
+    }
+}
+
+/// Backend errors for the block cache.
+#[derive(Debug, thiserror::Error)]
+pub enum BlockError {
+    /// The store is unreachable or misbehaving.
+    #[error("block cache unavailable: {0}")]
+    Unavailable(String),
+}
+
+impl From<StoreError> for BlockError {
+    fn from(err: StoreError) -> Self {
+        Self::Unavailable(err.to_string())
+    }
+}
+
+/// Room-check failures (store unreachable: fail closed with 500).
+#[derive(Debug, Error)]
+pub enum RoomCheckError {
+    /// The store could not answer.
+    #[error("room check unavailable: {0}")]
+    Store(String),
+}
+
+impl From<StoreError> for RoomCheckError {
+    fn from(err: StoreError) -> Self {
+        Self::Store(err.to_string())
     }
 }

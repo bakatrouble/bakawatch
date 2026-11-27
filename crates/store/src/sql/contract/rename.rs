@@ -5,7 +5,7 @@
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 
-use crate::RoomRegistration;
+use crate::repos::rooms::RoomRegistration;
 use crate::sql::SqlStore;
 
 use super::fail;
@@ -44,7 +44,7 @@ impl SqlStore {
             .await
             .map_err(|e| fail("rename_taken", format!("{e:?}")))?
         {
-            crate::RenameOutcome::Taken => {}
+            crate::repos::rooms::RenameOutcome::Taken => {}
             other => {
                 return Err(fail(
                     "rename_taken",
@@ -73,7 +73,7 @@ impl SqlStore {
             .await
             .map_err(|e| fail("rename_missing", format!("{e:?}")))?
         {
-            crate::RenameOutcome::NotFound => {}
+            crate::repos::rooms::RenameOutcome::NotFound => {}
             other => {
                 return Err(fail(
                     "rename_missing",
@@ -99,7 +99,7 @@ impl SqlStore {
             .await
             .map_err(|e| fail("rename", format!("{e:?}")))?
         {
-            crate::RenameOutcome::Renamed(state) => {
+            crate::repos::rooms::RenameOutcome::Renamed(state) => {
                 if state.room_id != "rename-dst" || !state.permanent {
                     return Err(fail(
                         "rename",
@@ -176,7 +176,7 @@ impl SqlStore {
                     .await
                     .map_err(|e| fail("concurrent_rename", format!("{e:?}")))?
                 {
-                    crate::RenameOutcome::Renamed(_) => Ok(()),
+                    crate::repos::rooms::RenameOutcome::Renamed(_) => Ok(()),
                     other => Err(fail(
                         "concurrent_rename",
                         format!("{src}: expected Renamed, got {other:?}"),

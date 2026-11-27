@@ -28,7 +28,7 @@ async fn slug_rules_random_custom_and_second_claim() {
     // 1. Anonymous creation with a random slug works, and the owner joins it.
     let random_room = h::create_room_anon(&e2e, "anon-r", "secret-r").await;
     assert!(
-        bakawatch_store::slugs::is_valid_slug(&random_room),
+        bakawatch_store::repos::rooms::is_valid_slug(&random_room),
         "random slug {random_room} must match the charset"
     );
     let mut anon = h::ws_connect(&e2e, None).await;

@@ -8,7 +8,7 @@ Modules: `crates/auth/src/local/mod.rs`, `local/flow.rs`,
 | `local/mod.rs` | `argon2`, `thiserror`, `bakawatch_store::identities::{USERNAME_MAX_LEN, USERNAME_MIN_LEN}` |
 | `local/flow.rs` | `tower_sessions`, `bakawatch_schema::account::AccountView`, `bakawatch_store::{Store, accounts}`, `bakawatch_telemetry::redact`, `crate::local`, `crate::session`, `crate::throttle` |
 | `local/hash_async.rs` | `thiserror`, `tokio::task`, `crate::local` |
-| `throttle.rs` | `bakawatch_store::{Store, throttle::{LOGIN_* constants, login_throttle_keys}, valkey::StoreError}` |
+| `throttle.rs` | `bakawatch_store::{Store, repos::throttles::LOGIN_* constants, valkey::{StoreError, keys::login_throttle_keys}}` |
 
 ## `local/mod.rs` — credential rules and argon2id
 
@@ -93,8 +93,9 @@ sequenceDiagram
 ## `throttle.rs` — store-backed login throttle
 
 Policy constants (`LOGIN_FAIL_WINDOW_SECS`, `LOGIN_MAX_FAILS_PER_IP`,
-`LOGIN_MAX_FAILS_PER_USER`) and the key builders come from
-`bakawatch_store::throttle`. Counters are `auth:fail:ip:{ip}` and
+`LOGIN_MAX_FAILS_PER_USER`) come from `bakawatch_store::repos::throttles`; the
+key builder `login_throttle_keys` is a Valkey key builder
+(`bakawatch_store::valkey::keys`). Counters are `auth:fail:ip:{ip}` and
 `auth:fail:user:{name}`, fixed window set only at creation, so failures never
 extend it.
 

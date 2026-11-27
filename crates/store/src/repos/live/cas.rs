@@ -53,10 +53,10 @@ use sea_orm::DatabaseTransaction;
 
 use super::LiveRoomsRepo;
 use super::lock::RoomLock;
+use crate::repos::live::{CasOutcome, LockedUpdate, RoomStoreError};
 use crate::repos::room_record::{
     CommitWrite, encode_resolved, ephemeral_commit, ephemeral_load, load_resolved, load_states,
 };
-use crate::room_state::{CasOutcome, LockedUpdate, RoomStoreError};
 use crate::sql::SqlStoreError;
 use crate::sql::helpers::room_load::DurableRow;
 use crate::valkey::{StoreError, keys};

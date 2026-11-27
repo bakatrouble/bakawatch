@@ -7,7 +7,7 @@ use tower_sessions::Session;
 use bakawatch_schema::account::AccountView;
 use bakawatch_schema::room::SiteRole;
 use bakawatch_store::Store;
-use bakawatch_store::accounts::RegisterOutcome;
+use bakawatch_store::repos::accounts::RegisterOutcome;
 use bakawatch_telemetry::redact::redact;
 
 use crate::local::{effective_password_min, hash_async, validate_username};

@@ -4,7 +4,7 @@
 //! Generation (`generate_thumbnail`), the disk cache, and the route live in
 //! the parent module.
 
-use bakawatch_store::tokens::url_sha256_hex;
+use bakawatch_store::repos::tokens::url_sha256_hex;
 
 /// Cache key for an item: lowercase hex `SHA-256(source_url)`. The key
 /// never contains the source URL itself.

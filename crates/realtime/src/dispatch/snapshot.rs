@@ -32,6 +32,6 @@ pub fn build_snapshot_message(state: &RoomState, youtube_iframe_default: bool) -
     ServerMessage::room_snapshot(
         state,
         youtube_iframe_default,
-        bakawatch_store::slugs::is_permanent(state),
+        bakawatch_store::repos::rooms::is_permanent(state),
     )
 }

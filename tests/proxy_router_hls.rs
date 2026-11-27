@@ -29,7 +29,7 @@ use bakawatch_media::proxy::{
     HlsRewrite, HlsRewriteOutcome, ProxyHls, ProxyState, StaleRefreshHook, UpstreamRequest,
     UpstreamResponse, UpstreamTransport,
 };
-use bakawatch_store::tokens::{MintMeta, ProxyPayload};
+use bakawatch_store::repos::tokens::{MintMeta, ProxyPayload};
 
 #[derive(Clone, Default)]
 struct FakeDns;

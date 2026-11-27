@@ -72,7 +72,7 @@ async fn valkey_viewer_bind_and_room_sweep() {
 #[tokio::test]
 async fn valkey_login_throttle() {
     use bakawatch_auth::throttle::{check_login_throttle, record_login_failure};
-    use bakawatch_store::throttle::LOGIN_MAX_FAILS_PER_USER;
+    use bakawatch_store::repos::throttles::LOGIN_MAX_FAILS_PER_USER;
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let throttles = &store;
@@ -150,7 +150,7 @@ async fn valkey_session_delete_and_revoke() {
 async fn valkey_take_room_previews_and_media() {
     use bakawatch_realtime::playlist::preview::save_preview;
     use bakawatch_schema::shared::playlist::preview::PreviewRecord;
-    use bakawatch_store::media::LocalMediaMeta;
+    use bakawatch_store::repos::media::LocalMediaMeta;
 
     let store = bakawatch_store::test_helpers::live_store().await;
     let tag = format!("t25-valkey-{}", stamp());
