@@ -26,8 +26,6 @@ use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_schema::http::PasswordRequest;
 use bakawatch_store::Store;
 
-pub use bakawatch_store::password::TRACK_SESSION_SCRIPT;
-
 /// Handler state: the connected store, the session records, and config.
 #[derive(Debug, Clone)]
 pub struct PasswordState {

@@ -14,7 +14,7 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 | `auth.rs` | `axum`, `tower_sessions`, `crate::routes::http_problem`, `bakawatch_auth::{config, local::{effective_password_min, flow}}`, `bakawatch_schema::http`, `bakawatch_store` |
 | `me.rs` | `axum`, `tower_sessions`, `http_problem`, `bakawatch_auth::{config, account}`, `bakawatch_schema::http`, `bakawatch_store` |
 | `my_rooms.rs` | `axum`, `serde_json`, `tower_sessions`, `super::admin`, `bakawatch_auth::caller`, `bakawatch_realtime::listing::owned_rooms`, `bakawatch_schema::http`, `bakawatch_store` |
-| `account_routes.rs` | `axum`, `tower_sessions`, `http_problem`, `super::auth::AuthConfig`, `bakawatch_auth::{account::ChangeError, session::store::ValkeySessionStore}`, `bakawatch_schema::http`, `bakawatch_store` (re-exports `bakawatch_store::password::TRACK_SESSION_SCRIPT`) |
+| `account_routes.rs` | `axum`, `tower_sessions`, `http_problem`, `super::auth::AuthConfig`, `bakawatch_auth::{account::ChangeError, session::store::ValkeySessionStore}`, `bakawatch_schema::http`, `bakawatch_store` |
 | `account_display.rs` | `axum`, `tower_sessions`, `super::account_routes`, `http_problem`, `bakawatch_auth::account::DisplayNameError`, `bakawatch_schema::http::DisplayNameBody` |
 | `account_delete.rs` | `axum`, `tower_sessions`, `bakawatch_schema::http`, `bakawatch_auth::account::DeleteError`, `super::account_routes`, `http_problem` |
 | `admin.rs` | `axum`, `tower_sessions`, `http_problem`, `bakawatch_auth::admin`, `bakawatch_schema::http`, `bakawatch_store` |
@@ -73,7 +73,6 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
-| `TRACK_SESSION_SCRIPT` | `pub use bakawatch_store::password::TRACK_SESSION_SCRIPT` | Re-exported session-tracking Lua script. | — |
 | `PasswordState` | `#[derive(Debug, Clone)] pub struct` | `store: Store`, `sessions: ValkeySessionStore`, `config: AuthConfig`. | — |
 | `PasswordState::new` | `pub fn new(store: Store, sessions: ValkeySessionStore, config: AuthConfig) -> Self` | Constructor. | None. |
 | `err` | `pub(crate) fn err(status, code, message) -> Response` | Problem body helper shared with the sibling modules. | None. |

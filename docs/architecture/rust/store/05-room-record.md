@@ -178,7 +178,7 @@ revision in the same script that writes it (see the commit below). A late
 resolve for a removed item therefore finds the revision moved and writes
 nothing; no key can outlive its item.
 
-## `room_state.rs`: the commit script
+## The commit script (`valkey/scripts.rs`)
 
 ### `ROOM_STATE_CAS_SCRIPT` (`pub(crate)`)
 

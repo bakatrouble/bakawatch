@@ -1,8 +1,8 @@
 //! Session-index methods on [`Store`](crate::valkey::Store).
 
-use crate::password::TRACK_SESSION_SCRIPT;
 use crate::valkey::USER_SESSIONS_TTL_SECS;
 use crate::valkey::keys::user_sessions;
+use crate::valkey::scripts::{INDEX_SREM_SCRIPT, SESSION_INDEX_IDS_SCRIPT, TRACK_SESSION_SCRIPT};
 use crate::valkey::{Store, StoreError};
 
 impl Store {
@@ -20,10 +20,10 @@ impl Store {
 
     /// Live session ids tracked for `uid`.
     pub(crate) async fn session_index_ids(&self, uid: &str) -> Result<Vec<String>, StoreError> {
-        const SCRIPT: &str = r#"return redis.call("SMEMBERS", KEYS[1])"#;
         let key = user_sessions(uid);
         let empty: &[&str] = &[];
-        self.eval(SCRIPT, &[key.as_str()], empty).await
+        self.eval(SESSION_INDEX_IDS_SCRIPT, &[key.as_str()], empty)
+            .await
     }
 
     /// Drop `sid` from `uid`'s index; no-op when absent.
@@ -32,9 +32,10 @@ impl Store {
         uid: &str,
         sid: &str,
     ) -> Result<(), StoreError> {
-        const SCRIPT: &str = r#"redis.call("SREM", KEYS[1], ARGV[1]) return 1"#;
         let key = user_sessions(uid);
-        let _: i64 = self.eval(SCRIPT, &[key.as_str()], &[sid]).await?;
+        let _: i64 = self
+            .eval(INDEX_SREM_SCRIPT, &[key.as_str()], &[sid])
+            .await?;
         Ok(())
     }
 }

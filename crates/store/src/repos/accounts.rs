@@ -94,7 +94,7 @@ pub fn new_uid() -> String {
     URL_SAFE_NO_PAD.encode(bytes)
 }
 
-/// Outcome of [`register_account`].
+/// Outcome of `SqlStore::create_account`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RegisterOutcome {
     /// Account created; carries the new uid.
@@ -106,45 +106,6 @@ pub enum RegisterOutcome {
     NameTaken,
 }
 
-/// Claim `username` for a new account, retrying with a fresh uid on the
-/// (2^-128) uid collision. The username must already pass validation;
-/// this only enforces uniqueness.
-pub async fn register_account(
-    store: &SqlStore,
-    username: &str,
-    password_hash: &str,
-) -> Result<RegisterOutcome, SqlStoreError> {
-    let created_at = OffsetDateTime::now_utc();
-    loop {
-        let uid = new_uid();
-        match store
-            .claim_account(NewAccount {
-                uid: &uid,
-                username,
-                password_hash,
-                created_at,
-            })
-            .await?
-        {
-            ClaimOutcome::Created => return Ok(RegisterOutcome::Created { uid }),
-            ClaimOutcome::NameTaken => return Ok(RegisterOutcome::NameTaken),
-            ClaimOutcome::UidCollision => {}
-        }
-    }
-}
-
-/// Find an account by username (case-insensitive): `username_lower` → uid →
-/// row. Returns `None` for an unclaimed name.
-pub async fn find_account_by_name(
-    store: &SqlStore,
-    username: &str,
-) -> Result<Option<StoredAccount>, SqlStoreError> {
-    let Some(uid) = store.lookup_uid(username).await? else {
-        return Ok(None);
-    };
-    store.load_account(&uid).await
-}
-
 /// Account repo: durable account rows in SQL, live sessions in Valkey.
 #[derive(Clone, Debug)]
 pub struct AccountsRepo {
@@ -154,7 +115,7 @@ pub struct AccountsRepo {
 
 impl AccountsRepo {
     /// Claim `username` and create its row (first claim wins, case
-    /// insensitive). See [`SqlStore::create_account`].
+    /// insensitive). See `SqlStore::create_account`.
     ///
     /// # Errors
     ///

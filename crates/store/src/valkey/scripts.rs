@@ -188,6 +188,16 @@ if uid ~= "" then
 end
 return uid"#;
 
+/// Session-revocation sweep: `DEL` every member's `session:{sid}` record,
+/// then the index. Stale members cost a no-op `DEL` and still leave.
+/// Returns the member count.
+pub const REVOKE_SESSIONS_SCRIPT: &str = r#"local members = redis.call("SMEMBERS", KEYS[1])
+for _, sid in ipairs(members) do
+  redis.call("DEL", NS .. "session:" .. sid)
+end
+redis.call("DEL", KEYS[1])
+return #members"#;
+
 /// Move a room's key families to its new slug: the live record, the identity
 /// hash, the pending-prunes member, and the per-room preview, media, and
 /// viewer index sets, and each item's resolved key (`KEYS[12..]` are
@@ -226,3 +236,106 @@ for k = 12, #KEYS, 2 do
 end
 return 1
 ";
+
+/// Session index add script: `SADD` the session id, then refresh the
+/// index TTL (best-effort liveness signal; the session record is the
+/// source of truth).
+/// `SADD` the session id, then refresh the index TTL (best-effort liveness
+/// signal; the session record is the source of truth).
+pub(crate) const TRACK_SESSION_SCRIPT: &str = r#"redis.call("SADD", KEYS[1], ARGV[1])
+redis.call("EXPIRE", KEYS[1], ARGV[2])
+return 1"#;
+
+/// Lua: renew the TTL only when `token` still owns the lock.
+pub(crate) const RENEW_SCRIPT: &str = r#"
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+  return redis.call("EXPIRE", KEYS[1], ARGV[2])
+end
+return 0
+"#;
+
+/// Lua: delete the lock only when `token` still owns it.
+pub(crate) const RELEASE_SCRIPT: &str = r#"
+if redis.call("GET", KEYS[1]) == ARGV[1] then
+  return redis.call("DEL", KEYS[1])
+end
+return 0
+"#;
+
+/// Lua: `SADD` the member, then refresh the SET TTL (best-effort reclaim
+/// index; the lease key itself is the liveness signal).
+pub(crate) const TRACK_SCRIPT: &str = r#"
+redis.call("SADD", KEYS[1], ARGV[1])
+redis.call("EXPIRE", KEYS[1], ARGV[2])
+return 1
+"#;
+
+/// Lua: `SREM` the member.
+pub(crate) const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;
+
+/// The room-state commit: replaces the ephemeral half and the per-item
+/// resolved keys in one step, fenced on the room state revision and on the
+/// per-room commit lock.
+/// `KEYS[1]` is the room state key, `KEYS[2]` the room's commit lock, and
+/// `KEYS[k]` (k >= 3) one resolved-item key. `ARGV[1]` is the expected
+/// revision (empty: write without the fence, used only when the state key does
+/// not exist yet), `ARGV[2]` the new state JSON (already carrying
+/// `expected + 1`), `ARGV[3]` the lock token the caller holds (the lock value as lowercase hex), and `ARGV[k + 1]`
+/// the value for `KEYS[k]`: JSON to store, or empty to delete the key.
+/// Returns `{-1, ''}` when the lock is not held under `ARGV[3]` (checked
+/// first: a holder whose lock expired writes nothing), `{0, current}` on a
+/// fence mismatch, `{0, ''}` when the state key is absent under a fence (the
+/// room is gone), and `{1, new}` on success.
+pub(crate) const ROOM_STATE_CAS_SCRIPT: &str = r"
+local held = redis.call('GET', KEYS[2])
+local function hex(s) return (string.gsub(s, '.', function(c) return string.format('%02x', string.byte(c)) end)) end
+if not held or hex(held) ~= ARGV[3] then return {-1, ''} end
+local cur = redis.call('GET', KEYS[1])
+if ARGV[1] ~= '' then
+  if not cur then return {0, ''} end
+  local ok, curj = pcall(cjson.decode, cur)
+  if not ok or type(curj) ~= 'table' then return {0, cur} end
+  local rev = tonumber(curj['revision']) or 0
+  if rev ~= tonumber(ARGV[1]) then return {0, cur} end
+end
+redis.call('SET', KEYS[1], ARGV[2])
+for k = 3, #KEYS do
+  local value = ARGV[k + 1]
+  if value == '' then
+    redis.call('DEL', KEYS[k])
+  else
+    redis.call('SET', KEYS[k], value)
+  end
+end
+return {1, ARGV[2]}
+";
+
+/// Whether the lock at KEYS[1] holds the hex token in ARGV[1]. Returns 1 or 0.
+pub(crate) const LOCK_HELD_SCRIPT: &str = r"
+local held = redis.call('GET', KEYS[1])
+if held and (string.gsub(held, '.', function(c) return string.format('%02x', string.byte(c)) end)) == ARGV[1] then
+  return 1
+end
+return 0
+";
+
+/// Fixed-window counter: `INCR`, and `EXPIRE` on the first hit.
+pub(crate) const INCR_WITH_TTL_SCRIPT: &str = r#"local n = redis.call("INCR", KEYS[1]); if n == 1 then redis.call("EXPIRE", KEYS[1], ARGV[1]) end; return n"#;
+
+/// Session index members: `SMEMBERS` on `user:{uid}:sessions`.
+pub(crate) const SESSION_INDEX_IDS_SCRIPT: &str = r#"return redis.call("SMEMBERS", KEYS[1])"#;
+
+/// Login throttle: both counters and both TTLs in one round trip. Negative
+/// TTLs (missing key, or a key without an expiry) are passed through; the
+/// caller maps them to `None`.
+pub(crate) const THROTTLE_CHECK_SCRIPT: &str = r#"local a = redis.call("GET", KEYS[1])
+local b = redis.call("GET", KEYS[2])
+return {tonumber(a) or 0, tonumber(b) or 0, redis.call("TTL", KEYS[1]), redis.call("TTL", KEYS[2])}"#;
+
+/// Login throttle: `INCR` both counters, `EXPIRE` each only on creation so a
+/// failure never extends the fixed window.
+pub(crate) const THROTTLE_RECORD_SCRIPT: &str = r#"local n1 = redis.call("INCR", KEYS[1])
+if n1 == 1 then redis.call("EXPIRE", KEYS[1], ARGV[1]) end
+local n2 = redis.call("INCR", KEYS[2])
+if n2 == 1 then redis.call("EXPIRE", KEYS[2], ARGV[1]) end
+return {n1, n2}"#;

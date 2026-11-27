@@ -9,10 +9,10 @@
 use sea_orm::entity::prelude::*;
 use sea_orm::{IntoActiveModel, TransactionTrait};
 use sea_orm::{QueryOrder, Set};
+use time::OffsetDateTime;
 
 use crate::repos::accounts::{
-    ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, find_account_by_name,
-    register_account, username_lower,
+    ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, new_uid, username_lower,
 };
 use crate::repos::admin::IdentityLink;
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
@@ -202,19 +202,53 @@ impl SqlStore {
 }
 
 impl SqlStore {
+    /// Every account row, unsorted (the repo sorts).
+    pub(crate) async fn list_accounts(&self) -> Result<Vec<StoredAccount>, SqlStoreError> {
+        Ok(account::Entity::find()
+            .all(&self.db)
+            .await?
+            .into_iter()
+            .map(StoredAccount::from)
+            .collect())
+    }
+
+    /// Claim `username` for a new account, retrying with a fresh uid on the
+    /// (2^-128) uid collision. The username must already pass validation;
+    /// this only enforces uniqueness.
     pub(crate) async fn create_account(
         &self,
         username: &str,
         password_hash: &str,
     ) -> Result<RegisterOutcome, SqlStoreError> {
-        register_account(self, username, password_hash).await
+        let created_at = OffsetDateTime::now_utc();
+        loop {
+            let uid = new_uid();
+            match self
+                .claim_account(NewAccount {
+                    uid: &uid,
+                    username,
+                    password_hash,
+                    created_at,
+                })
+                .await?
+            {
+                ClaimOutcome::Created => return Ok(RegisterOutcome::Created { uid }),
+                ClaimOutcome::NameTaken => return Ok(RegisterOutcome::NameTaken),
+                ClaimOutcome::UidCollision => {}
+            }
+        }
     }
 
+    /// Find an account by username (case-insensitive): `username_lower` →
+    /// uid → row. `None` for an unclaimed name.
     pub(crate) async fn find_by_username(
         &self,
         username: &str,
     ) -> Result<Option<StoredAccount>, SqlStoreError> {
-        find_account_by_name(self, username).await
+        let Some(uid) = self.lookup_uid(username).await? else {
+            return Ok(None);
+        };
+        self.load_account(&uid).await
     }
 
     pub(crate) async fn find_by_uid(
@@ -222,6 +256,24 @@ impl SqlStore {
         uid: &str,
     ) -> Result<Option<StoredAccount>, SqlStoreError> {
         self.load_account(uid).await
+    }
+
+    /// Overwrite the site role (the `admin create` promotion).
+    pub(crate) async fn set_site_role(
+        &self,
+        uid: &str,
+        role: SiteRole,
+    ) -> Result<(), SqlStoreError> {
+        let Some(row) = account::Entity::find_by_id(uid.to_owned())
+            .one(&self.db)
+            .await?
+        else {
+            return Ok(());
+        };
+        let mut active = row.into_active_model();
+        active.site_role = Set(role);
+        active.update(&self.db).await?;
+        Ok(())
     }
 
     pub(crate) async fn set_disabled(

@@ -2,7 +2,7 @@
 
 Files: `crates/store/src/sql/helpers/accounts.rs`,
 `crates/store/src/sql/helpers/identities.rs`, `crates/store/src/sql/helpers/rooms.rs`,
-`crates/store/src/admin.rs`, `crates/store/src/cli_admin.rs`.
+`crates/store/src/sql/helpers/audit_log.rs`, `crates/store/src/cli_admin.rs`.
 
 All methods here are `impl SqlStore` and `pub(crate)` unless marked otherwise.
 They return `Result<_, SqlStoreError>`.
@@ -62,8 +62,10 @@ maps to provider names, sorts and dedups.
 
 | Method | Behaviour |
 | --- | --- |
-| `create_account(username, password_hash)` | `repos::accounts::register_account(self, ...)` |
-| `find_by_username(username)` | `repos::accounts::find_account_by_name(self, ...)` |
+| `list_accounts() -> Vec<StoredAccount>` | Every account row, unsorted (the repo sorts); `StoredAccount::from` maps the row |
+| `create_account(username, password_hash)` | Loop: fresh uid from `repos::accounts::new_uid`, `claim_account`; `UidCollision` retries, the other outcomes pass through |
+| `find_by_username(username)` | `lookup_uid` then `load_account`; an unclaimed name returns `None` |
+| `set_site_role(uid, role: SiteRole)` | Load, set `site_role`, `UPDATE`; absent row no-op |
 | `find_by_uid(uid)` | `load_account(uid)` |
 | `set_disabled(uid, disabled)` | Load, mutate `disabled`, `UPDATE`; absent row is a silent no-op |
 | `password_hash(uid)` | `load_account(uid).map(|row| row.password_hash)` |
@@ -184,21 +186,19 @@ The batch costs the same SQL queries as a single room. The caller
 the live Valkey state before deleting, because the column is written only on
 durable changes and a room can have gained a participant since.
 
-## Admin (`admin.rs`, `cli_admin.rs`)
+## Admin tables (`sql/helpers/accounts.rs`, `cli_admin.rs`)
 
-`SqlStore::list_accounts() -> Vec<StoredAccount>` selects every account row,
-unsorted (the repo sorts). `display_name` empty strings are filtered to `None`.
+The admin view is account SQL: `list_accounts` and `set_site_role` sit with the
+account rows above. `list_accounts` returns the stored `SiteRole` in
+`StoredAccount`; the wire string comes from `SiteRole::as_str`.
 
-`SqlStore::set_site_role(uid, role: SiteRole)` loads the row, sets `site_role`,
-updates; absent row is a silent no-op. `list_accounts` returns the stored
-`SiteRole` in `StoredAccount`; the wire string comes from `SiteRole::as_str`.
+`cli_admin.rs` keeps the one constant and the outcome type:
 
-Constants in `cli_admin.rs`:
-
-| Constant | Value |
+| Item | Value / shape |
 | --- | --- |
-| `SITE_ROLE_ADMIN` | `"admin"` |
-| `AUDIT_ADMIN_MAX_ENTRIES` | `10_000` |
-| `SITE_ROLE_USER` (in `repos/accounts.rs`) | `"user"` |
+| `AUDIT_ADMIN_MAX_ENTRIES` | `10_000` (the audit append trims to this) |
+| `CreateResult` | `Created { uid }` or `NameTaken` |
 
-`CreateResult` is `Created { uid }` or `NameTaken`.
+The session-revocation script is a Valkey operation: `REVOKE_SESSIONS_SCRIPT`
+lives in `valkey/scripts.rs` beside the session write/save/delete scripts, and
+`Store::revoke_sessions` (`store/admin.rs`) runs it.

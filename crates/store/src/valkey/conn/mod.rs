@@ -11,6 +11,7 @@ use std::time::Duration;
 use redis::AsyncCommands;
 use thiserror::Error;
 
+use super::scripts::INCR_WITH_TTL_SCRIPT;
 use super::timeout::with_timeout;
 
 mod hash;
@@ -85,8 +86,6 @@ pub struct Store {
 /// (`auth:fail:*`) so the backoff window does not extend on
 /// every failure. Returns the new count.
 #[doc(hidden)]
-pub const INCR_WITH_TTL_SCRIPT: &str = r#"local n = redis.call("INCR", KEYS[1]); if n == 1 then redis.call("EXPIRE", KEYS[1], ARGV[1]) end; return n"#;
-
 impl Store {
     async fn run<T>(
         &self,

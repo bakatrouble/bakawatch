@@ -1,20 +1,21 @@
 # Storage contract and test helpers
 
-Files: `crates/store/src/contract.rs`, `crates/store/src/contract_checks.rs`,
-`crates/store/src/contract_rename.rs`, `crates/store/src/test_helpers.rs`.
+Files: `crates/store/src/sql/contract/{mod,checks,rename}.rs`,
+`crates/store/src/test_helpers.rs`.
 
-The contract modules and `test_helpers` are gated on
-`cfg(any(test, feature = "test-helpers"))` in `lib.rs`. They are test support,
-not library API, and a release build contains none of them.
+The contract suite is `sql::contract` and `test_helpers` is a crate-root
+module; both are gated on `cfg(any(test, feature = "test-helpers"))`. They are
+test support, not library API, and a release build contains none of them.
 
 ## Contract suite
 
 `run_storage_contract(repo: &SqlStore) -> Result<(), String>` runs one
-behaviour suite through `SqlStore`'s repository methods, so SQLite and Postgres
-prove the same behaviour. A failure is `"contract {check}: {detail}"`
-(`contract::fail`). Tests assert on `Ok`. `run_concurrent_renames(repo, tag)`
-runs the concurrent claim and rename checks alone; `run_storage_contract` also
-includes them.
+behaviour suite through `SqlStore`'s own methods, so SQLite and Postgres prove
+the same behaviour. Each phase is a `pub(super)` method on `SqlStore` in
+`checks`/`rename`; the two `run_*` entry points are the only free functions.
+A failure is `"contract {check}: {detail}"`. Tests assert on `Ok`.
+`run_concurrent_renames(repo, tag)` runs the concurrent claim and rename
+checks alone; `run_storage_contract` also includes them.
 
 Order of phases:
 
@@ -26,13 +27,13 @@ Order of phases:
 | Identities | `check_identities` | An unlinked `("oidc", "contract-sub-1")` misses; first link is `Linked`; relink is `AlreadyLinked`; lookup points at the uid; `load_identities` contains `oidc`; a second account's link attempt is `Conflict`; unlink is `Removed`; re-unlink is `NoLink`. Returns the second account's uid |
 | Rooms | `check_rooms` | `claim_room("contract-room", uid, ...)` wins with owner, `displayName == "Lounge"`, `permanent`; `"Contract-Room"` for another owner is refused (case-insensitive); `find_room` returns the owner; unknown slug misses; a second owner's room is registered; `list_owned_rooms(uid)` is exactly `["contract-room"]` |
 | Sweep | `check_sweep` | Registers `contract-temp-old` with `permanent: false`, `now_ms: 1000`; `sweep_candidates(2000)` contains it and not the fresh rooms |
-| Rename | `check_room_rename` (in `contract_rename.rs`) | See below |
+| Rename | `check_room_rename` (in `sql/contract/rename.rs`) | See below |
 | Remove | `check_remove` | `remove_room("contract-room")` makes `find_room` miss and the owner list drop it |
 | Audit | `check_audit` | Appends three `AuditEntry` values (targets `entry-1`..`entry-3`, `occurred_at` 1 700 000 001..003 s as instants); `list_audit(0, 10)` has at least 3 and contains `entry-1`; `list_audit(1, 1)` is exactly `[entry-2]`; `list_audit(99, 10)` is empty |
 
-### Rename checks (`contract_rename.rs`)
+### Rename checks (`sql/contract/rename.rs`)
 
-`check_room_rename(repo, uid, other)`:
+`check_room_rename(uid, other)` (a `SqlStore` method):
 
 1. Registers `rename-src` (owner `uid`, `permanent: false`, `displayName:
    "Src"`) and `rename-taken` (owner `other`, `permanent: true`).

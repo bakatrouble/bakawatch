@@ -1,8 +1,8 @@
 //! Session-revocation methods on [`Store`](crate::valkey::Store).
 
-use crate::admin::REVOKE_SESSIONS_SCRIPT;
 use crate::valkey::Store;
 use crate::valkey::keys::user_sessions;
+use crate::valkey::scripts::REVOKE_SESSIONS_SCRIPT;
 
 impl Store {
     /// Revoke every session of `uid` plus the index in one round trip,

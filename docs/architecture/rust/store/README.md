@@ -41,8 +41,8 @@ graph TD
   valkey["valkey/ (connection, keys, scripts)"]
   sql["sql/ (SeaORM, entities, migrations)"]
   room["room_state.rs (CAS types)"]
-  pure["slugs, throttle, tokens, leases, media, password, publish, admin, cli_admin, config"]
-  contract["contract + contract_checks + contract_rename (cfg test or test-helpers)"]
+  pure["slugs, throttle, tokens, leases, media, publish, cli_admin, config"]
+  contract["sql/contract (cfg test or test-helpers)"]
   helpers["test_helpers (feature test-helpers)"]
   lib --> store
   lib --> repos
@@ -50,7 +50,7 @@ graph TD
   lib --> sql
   lib --> room
   lib --> pure
-  lib --> contract
+  sql --> contract
   lib --> helpers
   store --> repos
   repos --> sql

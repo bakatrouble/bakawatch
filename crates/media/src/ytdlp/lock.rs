@@ -20,7 +20,6 @@ pub use bakawatch_store::leases::{
     LOCK_WAIT_POLL, LockError, extract_failover_wait_ms, fresh_lock_token, heartbeat_interval,
     lock_heartbeat_ttl_secs,
 };
-pub use bakawatch_store::leases::{RELEASE_SCRIPT, RENEW_SCRIPT};
 
 /// Release the lock, best-effort: the TTL expiry reclaims a lock we fail to
 /// release.

@@ -3,12 +3,12 @@
 Files: `crates/store/src/valkey/scripts.rs`,
 `crates/store/src/store/ops.rs`.
 
-Every Lua script in the Valkey half lives in `scripts.rs` exactly once. The
-methods that run them are inherent methods on `valkey::Store`, in
-`store/ops.rs` (room, preview, media, viewer, session, set helpers) or in the
-domain module that owns them (`store/leases.rs`, `store/throttle.rs`,
-`store/password.rs`, `store/admin.rs`, `store/tokens.rs`, `room_state.rs`,
-`leases.rs`).
+Every Lua script in the Valkey half lives in `scripts.rs` exactly once, as a
+named constant: no `eval` call carries inline script text and no other module
+holds one. The methods that run them are inherent methods on `valkey::Store`,
+in `store/ops.rs` (room, preview, media, viewer, session, set helpers) or in
+the store method module that owns them (`store/leases.rs`, `store/throttle.rs`,
+`store/password.rs`, `store/admin.rs`, `store/tokens.rs`, `valkey/conn/mod.rs`).
 
 `Store::eval` prepends `local NS = "<prefix>"\n` to every script, so scripts
 that build key names themselves must use `NS`. Scripts that only touch `KEYS`
@@ -232,17 +232,21 @@ unless noted.
 | `sadd_member(key, member)` | `SADD_SCRIPT` | `()` |
 | `set_contains(key, member)` | `SET_CONTAINS_SCRIPT` | `bool` |
 
-## Scripts that live outside `scripts.rs`
+## Lock, lease, session, throttle and room-commit scripts
 
-The following scripts are documented with their methods in
-[09-repos-ephemeral.md](09-repos-ephemeral.md):
+These also live in `scripts.rs`; their semantics are documented with the
+methods that run them in [09-repos-ephemeral.md](09-repos-ephemeral.md) and
+[05-room-record.md](05-room-record.md).
 
-| Script | File | Purpose |
+| Script | Runner | Purpose |
 | --- | --- | --- |
-| `INCR_WITH_TTL_SCRIPT` | `valkey/conn/mod.rs` | Fixed-window counter for the login throttle |
-| `RENEW_SCRIPT`, `RELEASE_SCRIPT`, `TRACK_SCRIPT`, `UNTRACK_SCRIPT` | `leases.rs` | Owner-checked lock renew/release, pending-resolve set |
-| `TRACK_SESSION_SCRIPT` | `password.rs` | Session index add + TTL refresh |
-| `REVOKE_SESSIONS_SCRIPT` | `admin.rs` | Delete every indexed session record, then the index |
-| `ROOM_STATE_CAS_SCRIPT` | `room_state.rs` | The room-state commit: fenced write of `room:{id}:state` plus the item keys written or deleted in the same step (see [05-room-record.md](05-room-record.md)) |
-| inline throttle scripts | `store/throttle.rs` | `check_both`, `record_both` |
-| inline session-index scripts | `store/password.rs` | SMEMBERS / SREM on `user:{uid}:sessions` |
+| `RENEW_SCRIPT`, `RELEASE_SCRIPT` | `store/leases.rs` | Owner-checked lock renew and release |
+| `TRACK_SCRIPT`, `UNTRACK_SCRIPT` | `store/leases.rs` | `media:ytdlp:pending-resolves` add + TTL / remove |
+| `LOCK_HELD_SCRIPT` | `repos/live/lock.rs` | `room:{id}:cas-lock` still holds the caller's token |
+| `ROOM_STATE_CAS_SCRIPT` | `repos/room_record.rs` | The room-state commit: fenced write of `room:{id}:state` plus the item keys written or deleted in the same step (see [05-room-record.md](05-room-record.md)) |
+| `TRACK_SESSION_SCRIPT` | `store/password.rs` | Session index add + TTL refresh |
+| `SESSION_INDEX_IDS_SCRIPT` | `store/password.rs` | `SMEMBERS` on `user:{uid}:sessions` |
+| `INDEX_SREM_SCRIPT` | `store/password.rs`, `store/ops.rs` | `SREM` from an index (optional second index) |
+| `REVOKE_SESSIONS_SCRIPT` | `store/admin.rs` | Delete every indexed session record, then the index |
+| `THROTTLE_CHECK_SCRIPT`, `THROTTLE_RECORD_SCRIPT` | `store/throttle.rs` | Login-throttle read of both counters, and `INCR` + `EXPIRE` of both |
+| `INCR_WITH_TTL_SCRIPT` | `valkey/conn/mod.rs` | Fixed-window counter |

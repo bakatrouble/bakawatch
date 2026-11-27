@@ -29,6 +29,7 @@ use tokio::time::sleep;
 
 use super::LiveRoomsRepo;
 use crate::room_state::RoomStoreError;
+use crate::valkey::scripts::LOCK_HELD_SCRIPT;
 use crate::valkey::{StoreError, keys};
 
 /// TTL of the lock, extended by the holder's heartbeat. It bounds how long a
@@ -37,15 +38,6 @@ pub(crate) const ROOM_LOCK_TTL: Duration = Duration::from_secs(5);
 
 /// How long a writer waits for a busy lock before it reports the room busy.
 pub(crate) const ROOM_LOCK_WAIT: Duration = Duration::from_secs(10);
-
-/// Whether the lock at KEYS[1] holds the hex token in ARGV[1]. Returns 1 or 0.
-const LOCK_HELD_SCRIPT: &str = r"
-local held = redis.call('GET', KEYS[1])
-if held and (string.gsub(held, '.', function(c) return string.format('%02x', string.byte(c)) end)) == ARGV[1] then
-  return 1
-end
-return 0
-";
 
 /// A held room lock: the `rslock` handle, its hex token, and the heartbeat
 /// that keeps the TTL alive. Dropping it stops the heartbeat;

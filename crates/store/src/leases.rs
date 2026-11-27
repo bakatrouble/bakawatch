@@ -1,5 +1,5 @@
-//! Extract locks and resolve leases: the pure TTL and member helpers, and
-//! the Valkey [`Store`] methods that run the lock and lease scripts. Lock
+//! Extract locks and resolve leases: the pure TTL, token and pending-member
+//! helpers. The Lua lives in [`valkey::scripts`](crate::valkey::scripts); lock
 //! policy (single-flight acquire/wait and the reclaim pass) lives in
 //! `bakawatch-media`.
 
@@ -122,34 +122,3 @@ pub struct ReclaimOutcome {
     /// Malformed members dropped from the SET.
     pub dropped_malformed: usize,
 }
-
-/// Lua: renew the TTL only when `token` still owns the lock.
-#[doc(hidden)]
-pub const RENEW_SCRIPT: &str = r#"
-if redis.call("GET", KEYS[1]) == ARGV[1] then
-  return redis.call("EXPIRE", KEYS[1], ARGV[2])
-end
-return 0
-"#;
-
-/// Lua: delete the lock only when `token` still owns it.
-#[doc(hidden)]
-pub const RELEASE_SCRIPT: &str = r#"
-if redis.call("GET", KEYS[1]) == ARGV[1] then
-  return redis.call("DEL", KEYS[1])
-end
-return 0
-"#;
-
-/// Lua: `SADD` the member, then refresh the SET TTL (best-effort reclaim
-/// index; the lease key itself is the liveness signal).
-#[doc(hidden)]
-pub const TRACK_SCRIPT: &str = r#"
-redis.call("SADD", KEYS[1], ARGV[1])
-redis.call("EXPIRE", KEYS[1], ARGV[2])
-return 1
-"#;
-
-/// Lua: `SREM` the member.
-#[doc(hidden)]
-pub const UNTRACK_SCRIPT: &str = r#"return redis.call("SREM", KEYS[1], ARGV[1])"#;

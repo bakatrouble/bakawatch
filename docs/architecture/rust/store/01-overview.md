@@ -8,20 +8,15 @@ only here; the methods are in [04-valkey-scripts.md](04-valkey-scripts.md)).
 
 | Module | Visibility | Purpose |
 | --- | --- | --- |
-| `admin` | pub | Account listing on SQL, session-revocation Lua script |
-| `cli_admin` | pub | Site-role and audit constants, `admin create` outcome, `set_site_role` |
+| `cli_admin` | pub | Audit bound and the `admin create` outcome |
 | `config` | pub | `StoreArgs` settings |
-| `contract` | cfg(test) / feature `test-helpers` | Behaviour suite the SQL backends run in their tests (test support, not a library API) |
-| `contract_checks` | cfg(test) / feature `test-helpers`, private | Per-area contract checks |
-| `contract_rename` | cfg(test) / feature `test-helpers`, private | Room-rename contract checks |
-| `leases` | pub | Lock/lease TTL helpers, tokens, reclaim types, lock scripts |
+| `leases` | pub | Lock/lease TTL helpers, tokens, reclaim types |
 | `media` | pub | Local media meta, viewer capability, error types |
-| `password` | pub | `TRACK_SESSION_SCRIPT` for `user:{uid}:sessions` |
 | `publish` | pub | Room-state pub/sub payload encoder and size cap |
 | `repos` | pub | Concrete repositories (`accounts`, `identities`, `rooms`, `audit`, `admin`, `throttles`, `live`, `leases`, `tokens`, `media`, `sessions`) |
-| `room_state` | pub | `RoomStoreError`, `CasOutcome`, the room-state CAS script |
+| `room_state` | pub | `RoomStoreError`, `CasOutcome`, `LockedUpdate` |
 | `slugs` | pub | Pure slug validation, generation, permanence |
-| `sql` | pub | `SqlStore`, entities, migrations |
+| `sql` | pub | `SqlStore`, entities, migrations, and (test-only) the `contract` behaviour suite |
 | `store` | pub | The `Store` handle and the inherent `Store` method modules |
 | `test_helpers` | cfg(test) / feature `test-helpers` | Live Valkey and SQL fixtures for tests |
 | `throttle` | pub | Login-throttle constants, `ThrottleSnapshot`, key builder |

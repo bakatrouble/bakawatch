@@ -17,32 +17,22 @@
 //!   Its methods are crate-private; the repos are the public surface.
 //! * [`repos`]: row types and the pure helpers of each repository.
 //! * [`leases`], [`room_state`], [`throttle`], [`tokens`], [`media`],
-//!   [`seams`], [`admin`], [`cli_admin`]: the per-area types and constants,
-//!   next to the Valkey and SQL methods that serve them.
-//! * [`contract`]: the storage behaviour suite the SQL backend runs in its
-//!   own tests.
+//!   [`config`], [`cli_admin`]: the per-area types and constants, next to the
+//!   Valkey methods that serve them.
+//!
+//! The storage behaviour suite (`sql::contract`, test-only) lives under
+//! [`sql`] with the backend it exercises.
 //!
 //! I/O lives here: Valkey commands and SQL queries. Pure policy (throttle
 //! evaluation in `bakawatch-api`, admin decision logic in
 //! `bakawatch-auth`, session bookkeeping in `bakawatch-api`) stays with its
 //! callers.
 
-pub mod admin;
 pub mod cli_admin;
 pub mod config;
-// Test-only behind `test-helpers`: the storage contract drives the SQL
-// backend's crate-private methods, so it cannot live in an external test
-// crate. Its checks are in `contract_checks` and `contract_rename`.
-#[cfg(any(test, feature = "test-helpers"))]
-pub mod contract;
-#[cfg(any(test, feature = "test-helpers"))]
-mod contract_checks;
-#[cfg(any(test, feature = "test-helpers"))]
-mod contract_rename;
 mod json_codec;
 pub mod leases;
 pub mod media;
-pub mod password;
 pub mod publish;
 pub mod repos;
 pub mod room_state;

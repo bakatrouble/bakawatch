@@ -229,7 +229,7 @@ pub struct AdminRepo {
 | `revoke_sessions_fast(uid) -> u64` | Valkey | `REVOKE_SESSIONS_SCRIPT`: delete every indexed `session:{sid}`, delete the index, return the member count |
 | `list_room_states() -> Vec<RoomState>` | SQL + Valkey | `load_durable` over every room (slug order), merged by `load_states` in one batch (one MGET for states, one for item keys) |
 
-`REVOKE_SESSIONS_SCRIPT` (`crates/store/src/admin.rs`):
+`REVOKE_SESSIONS_SCRIPT` (`crates/store/src/valkey/scripts.rs`):
 
 ```lua
 local members = redis.call("SMEMBERS", KEYS[1])

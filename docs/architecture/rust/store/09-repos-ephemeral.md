@@ -4,7 +4,7 @@ Files: `crates/store/src/repos/leases.rs`, `repos/media.rs`, `repos/sessions.rs`
 `repos/throttles.rs`, `repos/tokens.rs`, and the `Store` methods in
 `crates/store/src/store/leases.rs`, `store/password.rs`, `store/throttle.rs`,
 `store/tokens.rs`, `store/admin.rs`; types in `leases.rs`, `media.rs`,
-`password.rs`, `throttle.rs`, `tokens.rs`, `admin.rs`.
+`throttle.rs`, `tokens.rs`. The Lua all lives in `valkey/scripts.rs`.
 
 ## `LeasesRepo` (`repos/leases.rs`)
 

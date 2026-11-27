@@ -3,7 +3,7 @@
 //! One module per repo, re-exported below as concrete structs with inherent
 //! methods (no traits). Backend impls live with their backends
 //! ([`valkey`](crate::valkey), [`sql`](crate::sql)); the repos that compose
-//! both halves sit here next to [`room_record`].
+//! both halves sit here next to `room_record`.
 
 pub mod accounts;
 pub mod admin;

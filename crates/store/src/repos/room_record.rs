@@ -174,7 +174,11 @@ pub(crate) async fn ephemeral_commit(
         argv.push(value.as_str());
     }
     let (applied, _current): (i32, String) = cache
-        .eval(crate::room_state::ROOM_STATE_CAS_SCRIPT, &key_refs, &argv)
+        .eval(
+            crate::valkey::scripts::ROOM_STATE_CAS_SCRIPT,
+            &key_refs,
+            &argv,
+        )
         .await?;
     Ok(match applied {
         1 => CommitWrite::Applied,

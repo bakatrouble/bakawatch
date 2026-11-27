@@ -1,19 +1,21 @@
 //! SQLite and Postgres metadata backend over SeaORM.
 //!
 //! [`SqlStore`] holds the durable operations (accounts, identities, the
-//! room registry, the audit log, the admin and CLI account writes) as
-//! crate-private inherent methods. The public surface is the repo structs
-//! in [`crate::store`], which forward to it. The ephemeral halves — login throttle, the session index and records, the
-//! room record's live half, previews, media — stay in Valkey through the
+//! room registry, the audit log) as crate-private inherent methods. The
+//! public surface is the repo structs in [`crate::store`], which forward to
+//! it. The ephemeral halves — login throttle, the session index and records,
+//! the room record's live half, previews, media — stay in Valkey through the
 //! inner [`Store`], exactly like the rest of the server.
 //!
 //! The server builds one [`SqlStore`] in `run_serve` (and one in
 //! `run_admin_create`) and passes it to every metadata state; the choice
 //! of SQL over Valkey lives in that one construction site. Per-entity SQL
 //! helpers (the room loader, the row conversions, the room writer) live in
-//! [`helpers`].
+//! [`helpers`]; the behaviour suite every backend runs lives in `contract`.
 //!
 
+#[cfg(any(test, feature = "test-helpers"))]
+pub mod contract;
 pub mod entities;
 pub(crate) mod helpers;
 mod migration;

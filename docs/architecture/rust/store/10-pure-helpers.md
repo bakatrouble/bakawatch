@@ -62,7 +62,6 @@ depending on the realtime crate.
 
 | Item | Value / behaviour |
 | --- | --- |
-| `SITE_ROLE_ADMIN` | `"admin"` |
 | `AUDIT_ADMIN_MAX_ENTRIES` | `10_000` |
 | `CreateResult` | `Created { uid }`, `NameTaken` |
 
@@ -112,7 +111,8 @@ Covered in [09-repos-ephemeral.md](09-repos-ephemeral.md#pure-helpers-leasesrs):
 `LOCK_WAIT_POLL`, `lock_heartbeat_ttl_secs`, `extract_failover_wait_ms`,
 `heartbeat_interval`, `fresh_lock_token`, `encode_pending_member`,
 `parse_pending_member`, `RESOLVE_ABANDONED`, `reclaim_interval_ms`,
-`LockError`, `ReclaimDecision`, `ReclaimOutcome`, and the four lock scripts.
+`LockError`, `ReclaimDecision`, `ReclaimOutcome`. The four lock scripts are in
+`valkey/scripts.rs`.
 
 ## Where each helper is used
 

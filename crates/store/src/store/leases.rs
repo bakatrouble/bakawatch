@@ -2,7 +2,7 @@
 //!
 //! The pure TTL and member helpers stay in `crate::leases`.
 
-use crate::leases::{RELEASE_SCRIPT, RENEW_SCRIPT, TRACK_SCRIPT, UNTRACK_SCRIPT};
+use crate::valkey::scripts::{RELEASE_SCRIPT, RENEW_SCRIPT, TRACK_SCRIPT, UNTRACK_SCRIPT};
 use crate::valkey::{Store, StoreError, keys};
 
 impl Store {

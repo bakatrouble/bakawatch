@@ -7,13 +7,13 @@
 //! `postgres://user:pass@127.0.0.1:5432/bakawatch_test`), created before
 //! the run and dropped after, so runs never see each other's data. No
 //! Valkey is needed: the suite only exercises the SQL-backed halves.
-//! [`run_storage_contract`](bakawatch_store::contract::run_storage_contract)
+//! [`run_storage_contract`](bakawatch_store::sql::contract::run_storage_contract)
 //! then proves the same behaviour on every SQL backend.
 //!
 //! Without `BAKAWATCH_TEST_POSTGRES_URL` the Postgres test prints SKIP and
 //! passes; nothing about Postgres is asserted in that case.
 
-use bakawatch_store::contract::{run_concurrent_renames, run_storage_contract};
+use bakawatch_store::sql::contract::{run_concurrent_renames, run_storage_contract};
 
 #[tokio::test]
 async fn storage_contract_holds_for_sql_backend() {

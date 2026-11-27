@@ -5,6 +5,8 @@ Files: `crates/store/src/sql/mod.rs`,
 `crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns,m20261127_000001_typed_columns,m20261128_000001_rename_empty_since}.rs`,
 `crates/store/src/sql/helpers/{mod,accounts,identities,rooms,room_load,room_rows,room_write,audit_log}.rs`
 (one module per entity; the room's internals split into load, rows, and write).
+Under tests or the `test-helpers` feature, `crates/store/src/sql/contract/`
+(`mod`, `checks`, `rename`) holds the behaviour suite.
 
 `SqlStore` holds the durable operations as crate-private inherent methods. The
 public surface is the repo structs in `repos/` (see
