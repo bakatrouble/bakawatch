@@ -45,7 +45,7 @@ async fn join_error_maps_to_domain_errors_never_true() {
 
 #[tokio::test]
 async fn secret_wrappers_match_sync_hash_and_verify() {
-    let secret = bakawatch_realtime::identity::generate_secret();
+    let secret = crate::support::generate_secret();
     let sync_hash = bakawatch_realtime::identity::hash_secret(&secret).unwrap();
     let async_hash = hash_secret_async(&secret).await.expect("hash");
     assert!(async_hash.starts_with("$argon2id$"));

@@ -27,7 +27,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
+use crate::dispatch::router::error_event;
 use crate::playlist::cmd::{PLAYLIST_LIMIT_CODE, PlaylistCmdError, PlaylistCtx, add_resolving};
 use crate::playlist::preview::canonical_video_url;
 use crate::room::gate::UNAUTHORIZED_CODE;
@@ -107,18 +107,6 @@ pub fn authorize_import(
     } else {
         Err(Box::new(error_event(UNAUTHORIZED_CODE, None)))
     }
-}
-
-/// `room:error` for a missing or expired preview id.
-#[must_use]
-pub fn preview_not_found_event() -> ServerMessage {
-    error_event(PREVIEW_NOT_FOUND_CODE, None)
-}
-
-/// `room:error` for a malformed import payload.
-#[must_use]
-pub fn invalid_payload_event() -> ServerMessage {
-    error_event(INVALID_PAYLOAD_CODE, None)
 }
 
 /// Wire view of one import run, as the REST import route answers it: entry

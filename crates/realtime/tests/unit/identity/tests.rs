@@ -1,3 +1,4 @@
+use crate::support::{generate_secret, verify_identity};
 use bakawatch_realtime::identity::*;
 
 fn is_base64url(c: char) -> bool {

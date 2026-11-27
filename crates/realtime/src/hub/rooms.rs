@@ -88,11 +88,6 @@ impl RoomRegistry {
             .collect()
     }
 
-    /// Member count of `room` (0 when unknown). Used by tests.
-    pub async fn member_count(&self, room: &str) -> usize {
-        self.inner.read().await.get(room).map_or(0, HashMap::len)
-    }
-
     /// Remove `socket` from one room. Empty rooms are dropped (same as
     /// [`leave_all`](Self::leave_all): membership only, the room persists).
     pub async fn leave(&self, room: &str, socket: SocketId) {

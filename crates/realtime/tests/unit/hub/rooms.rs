@@ -9,11 +9,10 @@ async fn join_leave_and_ticker_guard() {
 
     registry.join("room-1", a, None).await;
     registry.join("room-1", b, None).await;
-    assert_eq!(registry.member_count("room-1").await, 2);
     assert!(!registry.is_empty("room-1").await);
 
     registry.leave_all(a).await;
-    assert_eq!(registry.member_count("room-1").await, 1);
+    assert!(!registry.is_empty("room-1").await, "b keeps the room");
 
     let mut live = registry.live_rooms().await;
     assert_eq!(live, ["room-1".to_owned()].into_iter().collect());
@@ -44,12 +43,12 @@ async fn leave_one_room_keeps_other_memberships() {
     registry.join("other-room", a, None).await;
 
     registry.leave("old-room", a).await;
-    assert_eq!(registry.member_count("old-room").await, 1);
-    assert_eq!(registry.member_count("other-room").await, 1);
+    assert!(!registry.is_empty("old-room").await, "b keeps old-room");
+    assert!(!registry.is_empty("other-room").await);
 
     registry.leave("old-room", b).await;
     assert!(registry.is_empty("old-room").await);
-    assert_eq!(registry.member_count("other-room").await, 1);
+    assert!(!registry.is_empty("other-room").await);
 }
 
 /// The last socket of a user out reports the user as departed; a second

@@ -18,8 +18,7 @@ fn snapshot(state: &RoomState, youtube_iframe_default: bool) -> RoomSnapshotPayl
 #[test]
 fn snapshot_never_contains_password_hash_or_salt() {
     let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
-    bakawatch_realtime::identity::argon::set_join_password(&mut s, "s3cret-password", 101)
-        .expect("set password");
+    crate::support::set_join_password(&mut s, "s3cret-password", 101).expect("set password");
     let text = build_snapshot_message(&s, false).into_text();
     for leaked in ["joinPasswordHash", "joinPasswordSalt"] {
         assert!(!text.contains(leaked), "secret leaked: {leaked}");

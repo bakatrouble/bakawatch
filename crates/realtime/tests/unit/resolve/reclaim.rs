@@ -267,15 +267,6 @@ fn reclaim_task_interval_matches_derived_formula() {
     }
 }
 
-#[test]
-fn spawn_decision_follows_store_liveness() {
-    assert!(should_spawn_reclaim(true), "live Valkey spawns the task");
-    assert!(
-        !should_spawn_reclaim(false),
-        "fake/disabled backend skips it"
-    );
-}
-
 /// SYNC-285: a WS write that lands while the resolve is in flight must
 /// survive the reclaim save. The save applies the resolve to the record
 /// re-read under the CAS, so it cannot write back the pre-resolve snapshot.

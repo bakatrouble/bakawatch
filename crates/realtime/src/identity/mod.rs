@@ -17,9 +17,6 @@ pub mod argon;
 
 use argon2::Argon2;
 use argon2::password_hash::{PasswordHasher, PasswordVerifier, phc::PasswordHash};
-use base64::Engine as _;
-use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use rand::Rng as _;
 use thiserror::Error;
 
 /// Errors from anonymous-identity hashing and persistence.
@@ -36,15 +33,6 @@ pub enum IdentityError {
     /// wrappers ([`crate::identity::argon`]) surface this; callers fail closed on it.
     #[error("hashing task failed: {0}")]
     Internal(String),
-}
-
-/// Generate a fresh anonymous user secret: 32 random bytes from the default
-/// secure RNG, base64url-encoded without padding (43 ASCII characters).
-#[must_use]
-pub fn generate_secret() -> String {
-    let mut bytes = [0u8; 32];
-    rand::rng().fill_bytes(&mut bytes);
-    URL_SAFE_NO_PAD.encode(bytes)
 }
 
 /// Hash a user secret with argon2id (default parameters) and a fresh random
@@ -94,23 +82,4 @@ pub async fn store_identity(
         .set_identity_hash(room_id, user_id, &hash)
         .await?;
     Ok(())
-}
-
-/// Check a presented secret against the stored hash for `user_id` in
-/// `room:{room_id}:identity`. Returns `Ok(false)` for an unknown user —
-/// the only signal a caller gets, so enumeration learns nothing beyond
-/// that. Verification runs on the blocking pool via
-/// [`crate::identity::argon::verify_secret_async`]; a blocking failure is `Err`
-/// (fail closed), never `Ok(false)`.
-pub async fn verify_identity(
-    store: &bakawatch_store::Store,
-    room_id: &str,
-    user_id: &str,
-    secret: &str,
-) -> Result<bool, IdentityError> {
-    let stored: Option<String> = store.live.identity_hash(room_id, user_id).await?;
-    match stored {
-        Some(hash) => crate::identity::argon::verify_secret_async(secret, &hash).await,
-        None => Ok(false),
-    }
 }

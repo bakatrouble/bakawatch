@@ -44,14 +44,6 @@ impl RoomCache {
         true
     }
 
-    /// Live subscriber count (used by the unit tests).
-    pub fn sub_count(&self) -> usize {
-        self.subs
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .len()
-    }
-
     /// Spawn the room's subscriber unless one runs: fake bus or live Valkey,
     /// same resync-then-listen semantics. Stops on shutdown or eviction.
     pub fn ensure_subscriber(&self, room_id: &str, state: &RoomHub) {

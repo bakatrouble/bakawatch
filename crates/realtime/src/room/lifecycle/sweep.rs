@@ -32,9 +32,6 @@ use bakawatch_store::sql::SqlStoreError;
 
 /// Empty age after which a temporary room is swept: 24 h.
 pub const TEMP_ROOM_EMPTY_TTL_MS: i64 = 24 * 60 * 60 * 1000;
-/// Default sweep interval: every 10 minutes (overridable via
-/// `TEMP_ROOM_SWEEP_INTERVAL_SECS`).
-pub const DEFAULT_SWEEP_INTERVAL_SECS: u64 = 600;
 
 /// Outcome of one [`sweep_once`] pass.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

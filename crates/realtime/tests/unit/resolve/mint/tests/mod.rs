@@ -11,7 +11,8 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_media::model::ResolveFailure;
 use bakawatch_media::model::ResolvedMedia;
 use bakawatch_realtime::config::WsConfig;
-use bakawatch_realtime::playlist::cmd::PlaylistCtx;
+use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
+use bakawatch_realtime::resolve::prepared::{apply_prepared, prepare_outcome};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_store::Store;
@@ -20,6 +21,23 @@ use bakawatch_store::leases::ReclaimDecision;
 mod caption_tracks;
 mod jellyfin;
 mod paired;
+
+/// Mint then apply a resolver outcome to the item, in the order the live
+/// first-play path runs it: `prepare_outcome` mints, `apply_prepared` writes.
+async fn finalize_resolve<D>(
+    state: &mut RoomState,
+    store: &Store,
+    dns: &D,
+    outcome: Result<ResolvedMedia, ResolveFailure>,
+    ctx: &PlaylistCtx<'_>,
+    target: &MintTarget<'_>,
+) -> Result<(), PlaylistCmdError>
+where
+    D: DnsLookup,
+{
+    let prepared = prepare_outcome(store, dns, outcome, target).await;
+    apply_prepared(state, &target.item_id, &prepared, ctx)
+}
 
 struct FakeDns;
 

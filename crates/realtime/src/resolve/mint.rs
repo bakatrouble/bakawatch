@@ -23,8 +23,6 @@
 use std::future::Future;
 
 use crate::config::WsConfig;
-use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
-use crate::resolve::prepared::{apply_prepared, prepare_outcome};
 use crate::resolve::reclaim::handle_abandoned_resolve;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_media::model::{
@@ -33,7 +31,6 @@ use bakawatch_media::model::{
 use bakawatch_media::proxy::mint::{
     mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
 };
-use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::{AudioTrack, TextTrack};
 use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_store::Store;
@@ -286,26 +283,6 @@ where
             None
         }
     }
-}
-
-/// Mint then apply a resolver outcome to `item_id` of an in-memory `state`.
-/// Pure state mutation + revision bump; persisting stays with the caller.
-///
-/// # Errors
-/// [`PlaylistCmdError`] when the item is gone or the outcome is refused.
-pub async fn finalize_resolve<D>(
-    state: &mut RoomState,
-    store: &Store,
-    dns: &D,
-    outcome: Result<ResolvedMedia, ResolveFailure>,
-    ctx: &PlaylistCtx<'_>,
-    target: &MintTarget<'_>,
-) -> Result<(), PlaylistCmdError>
-where
-    D: DnsLookup,
-{
-    let prepared = prepare_outcome(store, dns, outcome, target).await;
-    apply_prepared(state, &target.item_id, &prepared, ctx)
 }
 
 /// Reclaim wrapper: the T19 `resolve` outcome is minted (room + item

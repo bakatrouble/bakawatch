@@ -109,8 +109,7 @@ fn guest_without_name_gets_a_petname_on_the_live_and_fake_paths_alike() {
 #[test]
 fn password_gate_leaves_the_room_unchanged() {
     let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-    bakawatch_realtime::identity::argon::set_join_password(&mut state, "pw", 0)
-        .expect("set password");
+    crate::support::set_join_password(&mut state, "pw", 0).expect("set password");
     let before = state.clone();
     let rejected = PasswordCheck {
         hash: state.room_security.join_password_hash.clone(),
@@ -131,8 +130,7 @@ fn password_gate_leaves_the_room_unchanged() {
 fn verdict_for_a_replaced_password_is_refused() {
     // Checked against no password; the room has since got one.
     let mut state = create_room_state("r", "owner", OwnerKind::Anonymous, 0);
-    bakawatch_realtime::identity::argon::set_join_password(&mut state, "new", 0)
-        .expect("set password");
+    crate::support::set_join_password(&mut state, "new", 0).expect("set password");
     let unchecked = PasswordCheck {
         hash: None,
         verdict: Ok(()),

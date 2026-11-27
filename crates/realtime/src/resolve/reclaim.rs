@@ -9,8 +9,7 @@
 //! with reason [`RESOLVE_ABANDONED`](bakawatch_media::ytdlp::reclaim::RESOLVE_ABANDONED).
 //! Every write goes through the room store and logs through the playlist
 //! [`touch`](crate::playlist::cmd) helpers.
-//! [`should_spawn_reclaim`] gates the spawn in `main.rs` to the live Valkey
-//! backend; [`reclaim_task_interval`] ports `derivedResolveReclaimIntervalMs`
+//! [`reclaim_task_interval`] ports `derivedResolveReclaimIntervalMs`
 //! through [`reclaim_interval_ms`](bakawatch_media::ytdlp::reclaim::reclaim_interval_ms).
 
 use std::future::Future;
@@ -26,13 +25,6 @@ use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 use bakawatch_store::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
-
-/// Spawn the reclaim interval only when the Valkey store is live. The fake
-/// and disabled backends hold no leases, so there is nothing to reclaim.
-#[must_use]
-pub fn should_spawn_reclaim(has_live_store: bool) -> bool {
-    has_live_store
-}
 
 /// Reclaim tick from `YTDLP_TIMEOUT_MS` (same port as N02).
 #[must_use]

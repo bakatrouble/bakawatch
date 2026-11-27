@@ -88,25 +88,9 @@ fn verify_phc(given: &str, stored: &str) -> bool {
         .is_ok()
 }
 
-/// Set the join password on the room, synchronously. Empty passwords are
-/// rejected before hashing. The request path uses [`set_join_password_async`].
-pub fn set_join_password(
-    state: &mut RoomState,
-    password: &str,
-    now_ms: i64,
-) -> Result<(), RoomSecurityError> {
-    if password.is_empty() {
-        return Err(RoomSecurityError::EmptyPassword);
-    }
-    let (hash, salt) = hash_join_password(password)?;
-    crate::room::security::apply_join_password(state, hash, salt, now_ms);
-    Ok(())
-}
-
-/// Set the room join password off-thread. Same semantics as
-/// [`set_join_password`]: an empty password is rejected before any hashing,
-/// and success stores the hash plus salt, enables the gate, stamps the time,
-/// and bumps `admissionVersion`.
+/// Set the room join password off-thread. An empty password is rejected
+/// before any hashing; success stores the hash plus salt, enables the gate,
+/// stamps the time, and bumps `admissionVersion`.
 pub async fn set_join_password_async(
     state: &mut RoomState,
     password: &str,

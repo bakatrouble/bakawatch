@@ -11,8 +11,9 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
+use bakawatch_realtime::config::RealtimeArgs;
 use bakawatch_realtime::room::lifecycle::sweep::{
-    DEFAULT_SWEEP_INTERVAL_SECS, SweepOutcome, TEMP_ROOM_EMPTY_TTL_MS, sweep_once, sweepable,
+    SweepOutcome, TEMP_ROOM_EMPTY_TTL_MS, sweep_once, sweepable,
 };
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::instant::from_unix_millis;
@@ -69,7 +70,7 @@ fn nobody_live(_: &str) -> bool {
 #[tokio::test]
 async fn ttl_is_24h() {
     assert_eq!(TEMP_ROOM_EMPTY_TTL_MS, 24 * HOUR_MS);
-    assert_eq!(DEFAULT_SWEEP_INTERVAL_SECS, 600);
+    assert_eq!(RealtimeArgs::default().temp_room_sweep_interval_secs, 600);
 }
 
 #[tokio::test]

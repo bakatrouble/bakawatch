@@ -24,8 +24,7 @@ use bakawatch_realtime::dispatch::snapshot::build_snapshot_message;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::playlist::import::{
     AddedItem, DUPLICATE_REASON, EntryIssue, PREVIEW_NOT_FOUND_CODE, UNKNOWN_ENTRY_REASON,
-    authorize_import, import_entries, invalid_payload_event, outcome_view, parse_import_payload,
-    preview_not_found_event,
+    authorize_import, import_entries, outcome_view, parse_import_payload,
 };
 use bakawatch_realtime::playlist::preview::save_preview;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
@@ -327,12 +326,8 @@ async fn expired_preview_is_not_found() {
         load_import_preview(&store, "missing", "room-1", "user-1").await,
         Err(PlaylistRestError::PreviewNotFound)
     ));
-    let event = preview_not_found_event();
-    assert_eq!(event.message_type(), "room:error");
-    let ServerMessage::RoomError(error) = &event else {
-        panic!("expected room:error");
-    };
-    assert_eq!(error.payload.code, PREVIEW_NOT_FOUND_CODE);
+    // The wire code the socket and REST layers report for this case.
+    assert_eq!(PREVIEW_NOT_FOUND_CODE, "preview_not_found");
 }
 
 #[tokio::test]
@@ -387,8 +382,4 @@ async fn import_payload_parsing_rejects_bad_shapes() {
     assert!(parse_import_payload("", Vec::new()).is_none());
     assert!(parse_import_payload("  ", Vec::new()).is_none());
     assert!(parse_import_payload("p1", vec![String::new()]).is_none());
-    let ServerMessage::RoomError(error) = invalid_payload_event() else {
-        panic!("expected room:error");
-    };
-    assert_eq!(error.payload.code, "invalid_payload");
 }

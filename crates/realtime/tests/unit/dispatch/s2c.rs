@@ -1,5 +1,5 @@
+use crate::support::set_join_password;
 use bakawatch_realtime::dispatch::s2c::*;
-use bakawatch_realtime::identity::argon::set_join_password;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::Role;

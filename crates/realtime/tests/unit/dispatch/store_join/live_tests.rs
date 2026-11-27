@@ -1,9 +1,9 @@
 use serde_json::{Value, json};
 
+use crate::support::set_join_password;
 use bakawatch_ratelimit::room::{ROOM_JOIN_CELLS, RoomLimits};
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::dispatch::store_join::*;
-use bakawatch_realtime::identity::argon::set_join_password;
 use bakawatch_realtime::room::lifecycle::admission::create_room;
 use bakawatch_realtime::room::store::room_state_update;
 use bakawatch_schema::room::caller::{Caller, SiteRole};

@@ -139,10 +139,9 @@ async fn quiet_room_releases_subscription() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert!(state.room_cache().get(room).await.is_some());
-    assert_eq!(state.room_cache().sub_count(), 1);
     state.registry().leave_all(sock).await;
     for _ in 0..50 {
-        if state.room_cache().get(room).await.is_none() && state.room_cache().sub_count() == 0 {
+        if state.room_cache().get(room).await.is_none() {
             break;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
@@ -151,7 +150,17 @@ async fn quiet_room_releases_subscription() {
         state.room_cache().get(room).await.is_none(),
         "cache evicted"
     );
-    assert_eq!(state.room_cache().sub_count(), 0, "subscription released");
+    // A released subscription no longer feeds the cache: a newer write to
+    // the room must not repopulate it.
+    let live = state.backend().store().live.clone();
+    let mut next = live.get_state(room).await.expect("read").expect("room");
+    next.revision = next.revision.saturating_add(1);
+    live.put_state(&next).await.expect("write");
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(
+        state.room_cache().get(room).await.is_none(),
+        "subscription released"
+    );
     assert!(state.registry().claim_ticker(room), "ticker released");
 }
 

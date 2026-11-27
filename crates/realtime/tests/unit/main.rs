@@ -10,3 +10,4 @@ mod identity;
 mod playlist;
 mod resolve;
 mod room;
+mod support;
