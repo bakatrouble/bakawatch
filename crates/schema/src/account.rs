@@ -4,6 +4,21 @@
 //! `bakawatch-store`; callers outside it receive [`AccountView`], which
 //! carries everything the auth decisions need and never the password hash.
 
+use serde::{Deserialize, Serialize};
+
+use crate::room::caller::SiteRole;
+
+/// Whether a local password or a linked OIDC identity can log the account in.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum LoginMethod {
+    /// A local password is set.
+    Local,
+    /// An OIDC identity is linked.
+    Oidc,
+}
+
 /// One account as the store exposes it outside its own crate.
 ///
 /// `has_password` replaces the stored PHC string: callers only ever ask
@@ -18,11 +33,11 @@ pub struct AccountView {
     /// Optional display name (null when unset).
     pub display_name: Option<String>,
     /// Site role: `user` or `admin`.
-    pub site_role: String,
+    pub site_role: SiteRole,
     /// Disabled accounts cannot log in.
     pub disabled: bool,
     /// Whether a local password hash is set (false for OIDC-only users).
     pub has_password: bool,
-    /// Unix seconds at creation, stored as a string.
-    pub created_at: String,
+    /// Unix seconds at creation.
+    pub created_at: i64,
 }

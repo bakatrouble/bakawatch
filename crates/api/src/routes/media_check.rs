@@ -21,7 +21,6 @@ use axum::{
     response::{IntoResponse, Response},
     routing::post,
 };
-use serde_json::Value;
 
 use crate::ratelimit_layers::media_check_limit;
 use crate::routes::http_problem::problem_response;
@@ -46,8 +45,9 @@ use bakawatch_schema::http::{CheckFailure, CheckSuccess};
 type CheckResponse = Response;
 
 /// Probe a media URL for playability.
-/// `{url}` in, verdict shape out. Malformed bodies are 400 with
-/// `invalid_url`/`invalid_json` problems; resolver failures are 200 with
+/// `{url}` in, verdict shape out. A body that is not the `{url}` JSON
+/// object is refused by the `Json` extractor (axum's 400, 415 or 422
+/// problem); a missing or unusable URL is 400 `invalid_url`. Resolver failures are 200 with
 /// `playable: false` (SSRF denials included: a failure, not a 500).
 /// The route is mounted only when yt-dlp was available at startup; without
 /// it the path is not mounted and the `/api` fallback answers 404.
@@ -62,7 +62,7 @@ type CheckResponse = Response;
 /// @return 429: $ProblemBody application/problem+json "Over the 10/min per-IP limit"
 async fn check_handler<E, T, D>(
     State(deps): State<CheckDeps<E, T, D>>,
-    body: String,
+    Json(body): Json<MediaCheckBody>,
 ) -> CheckResponse
 where
     E: Extractor + Clone + Send + Sync + 'static,
@@ -75,20 +75,6 @@ where
             "invalid_url",
             Some("Paste a valid http(s) URL."),
         )
-    };
-    let value: Value = match serde_json::from_str(&body) {
-        Ok(value) => value,
-        Err(_) => {
-            return problem_response(
-                StatusCode::BAD_REQUEST,
-                "invalid_json",
-                Some("Invalid JSON body"),
-            );
-        }
-    };
-    let body: MediaCheckBody = match serde_json::from_value(value) {
-        Ok(body) => body,
-        Err(_) => return invalid(),
     };
     let Some(raw) = body.url.as_deref() else {
         return invalid();

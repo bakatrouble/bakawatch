@@ -43,7 +43,7 @@ async fn link_attaches_identity_without_changing_the_account() {
         .unwrap()
         .expect("row exists");
     assert_eq!(row.username, "Alice");
-    assert_eq!(row.site_role, "admin");
+    assert_eq!(row.site_role, bakawatch_schema::room::SiteRole::Admin);
     assert!(row.has_password, "password untouched");
     assert_eq!(
         store

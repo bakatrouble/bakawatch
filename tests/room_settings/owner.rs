@@ -114,28 +114,55 @@ async fn bad_fields_reject_all_or_nothing() {
     assert!(!stored.room_security.join_password_enabled);
     assert_eq!(stored.owner_id, uid);
 
-    for (body, error) in [
-        (json!({ "joinPassword": "" }), "invalid_payload"),
-        (json!({ "defaultRole": "owner" }), "invalid_payload"),
-        (json!({ "defaultRole": null }), "invalid_payload"),
-        (json!({ "youtubeIframe": "yes" }), "invalid_payload"),
-        (json!({ "displayName": "n".repeat(65) }), "invalid_payload"),
-        (json!({ "slug": "  " }), "invalid_payload"),
+    // Range and rule failures are the settings validation's `invalid_payload`.
+    // A value of the wrong JSON type (a boolean given as text) fails the
+    // `Json` shape and answers axum's 422, normalized to `unprocessable_entity`.
+    for (body, status, error) in [
+        (
+            json!({ "joinPassword": "" }),
+            StatusCode::BAD_REQUEST,
+            "invalid_payload",
+        ),
+        (
+            json!({ "defaultRole": "owner" }),
+            StatusCode::BAD_REQUEST,
+            "invalid_payload",
+        ),
+        (
+            json!({ "defaultRole": null }),
+            StatusCode::BAD_REQUEST,
+            "invalid_payload",
+        ),
+        (
+            json!({ "displayName": "n".repeat(65) }),
+            StatusCode::BAD_REQUEST,
+            "invalid_payload",
+        ),
+        (
+            json!({ "slug": "  " }),
+            StatusCode::BAD_REQUEST,
+            "invalid_payload",
+        ),
+        (
+            json!({ "youtubeIframe": "yes" }),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "unprocessable_entity",
+        ),
     ] {
-        let (status, response) = patch(
-            app(store.clone(), &sessions),
+        let (got, response) = patch(
+            bakawatch_api::routes::http_problem::with_problem_layer(app(store.clone(), &sessions)),
             "room-1",
             body.clone(),
             Some(&cookie),
         )
         .await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "rejects {body}");
+        assert_eq!(got, status, "rejects {body}");
         assert_eq!(response["error"], error);
     }
 }
 
-/// `defaultRole` is not tri-state — explicit null is
-/// `invalid_payload` and persists nothing.
+/// `defaultRole` is not tri-state: explicit null is `invalid_payload` and
+/// persists nothing.
 #[tokio::test]
 async fn default_role_null_is_invalid_payload() {
     let sessions = MemoryStore::default();

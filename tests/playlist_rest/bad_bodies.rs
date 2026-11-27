@@ -1,7 +1,9 @@
 //! Bad request bodies on the playlist REST routes, through the production
 //! problem layer: each failure class answers the pinned status, problem code
-//! and title. The routes cover every body family: add (URL and local), move,
-//! remove (optional-body DTO), and import.
+//! and title. The bodies are axum's own `Json` (required) and `Option<Json>`
+//! (remove and retry, where a session caller sends no body) extractors; their
+//! rejections reach the client through the problem normalizer, so the codes
+//! are the status-derived ones.
 
 use axum::body::Body;
 use axum::http::Request;
@@ -63,9 +65,19 @@ fn cases() -> Vec<(
     const MOVE: &str = "/api/rooms/room-1/playlist/items/item-1/move";
     const REMOVE: &str = "/api/rooms/room-1/playlist/items/item-1";
     const IMPORT: &str = "/api/rooms/room-1/playlist/import";
-    const INVALID: (u16, &str, &str) = (400, "invalid_payload", "Bad Request");
+    // A body that decodes as JSON but not into the DTO (`JsonDataError`).
+    const SHAPE: (u16, &str, &str) = (422, "unprocessable_entity", "Unprocessable Entity");
+    // A body that is not JSON (`JsonSyntaxError`, also an empty JSON body).
     const SYNTAX: (u16, &str, &str) = (400, "bad_request", "Bad Request");
+    // No `Content-Type` on a required body (`MissingJsonContentType`) and a
+    // wrong `Content-Type` both answer 415.
+    const MISSING_TYPE: (u16, &str, &str) =
+        (415, "unsupported_media_type", "Unsupported Media Type");
     const MEDIA: (u16, &str, &str) = (415, "unsupported_media_type", "Unsupported Media Type");
+    // `Option<Json>`: no body and no `Content-Type` is accepted (a session
+    // caller sends none), so the request reaches the room lookup; the room
+    // here does not exist.
+    const NO_BODY: (u16, &str, &str) = (404, "room_not_found", "Not Found");
     let rows: Vec<(
         &str,
         &str,
@@ -74,8 +86,8 @@ fn cases() -> Vec<(
         Option<&str>,
         (u16, &str, &str),
     )> = vec![
-        ("add url", "POST", ADD, None, None, INVALID),
-        ("add url", "POST", ADD, JSON, Some(r#"{"url":42}"#), INVALID),
+        ("add url", "POST", ADD, None, None, MISSING_TYPE),
+        ("add url", "POST", ADD, JSON, Some(r#"{"url":42}"#), SHAPE),
         ("add url", "POST", ADD, JSON, Some(r#"{"url":"#), SYNTAX),
         (
             "add url",
@@ -91,17 +103,10 @@ fn cases() -> Vec<(
             LOCAL,
             JSON,
             Some(r#"{"name":7}"#),
-            INVALID,
+            SHAPE,
         ),
-        ("move", "POST", MOVE, None, None, INVALID),
-        (
-            "move",
-            "POST",
-            MOVE,
-            JSON,
-            Some(r#"{"toIndex":-1}"#),
-            INVALID,
-        ),
+        ("move", "POST", MOVE, None, None, MISSING_TYPE),
+        ("move", "POST", MOVE, JSON, Some(r#"{"toIndex":-1}"#), SHAPE),
         ("move", "POST", MOVE, JSON, Some("[1"), SYNTAX),
         (
             "remove",
@@ -109,7 +114,7 @@ fn cases() -> Vec<(
             REMOVE,
             JSON,
             Some(r#"{"identity":5}"#),
-            INVALID,
+            SHAPE,
         ),
         (
             "remove",
@@ -119,14 +124,15 @@ fn cases() -> Vec<(
             Some("{}"),
             MEDIA,
         ),
-        ("import", "POST", IMPORT, None, None, INVALID),
+        ("remove", "DELETE", REMOVE, None, None, NO_BODY),
+        ("import", "POST", IMPORT, None, None, MISSING_TYPE),
         (
             "import",
             "POST",
             IMPORT,
             JSON,
             Some(r#"{"previewId":"p"}"#),
-            INVALID,
+            SHAPE,
         ),
         (
             "import",
@@ -134,7 +140,7 @@ fn cases() -> Vec<(
             IMPORT,
             JSON,
             Some(r#"{"previewId":"p","entryIds":"e"}"#),
-            INVALID,
+            SHAPE,
         ),
         ("import", "POST", IMPORT, JSON, Some("{"), SYNTAX),
     ];

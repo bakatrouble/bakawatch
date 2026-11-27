@@ -31,8 +31,8 @@ pub struct StoredAccount {
     pub site_role: SiteRole,
     /// Disabled accounts cannot log in (set by A07).
     pub disabled: bool,
-    /// Unix seconds at creation, stored as a string.
-    pub created_at: String,
+    /// Unix seconds at creation.
+    pub created_at: i64,
 }
 
 impl StoredAccount {
@@ -44,7 +44,7 @@ impl StoredAccount {
             uid: self.uid,
             username: self.username,
             display_name: self.display_name,
-            site_role: self.site_role.as_str().to_owned(),
+            site_role: self.site_role,
             disabled: self.disabled,
             has_password: !self.password_hash.is_empty(),
             created_at: self.created_at,

@@ -22,7 +22,7 @@ pub struct SignedIn {
     /// Login name.
     pub username: String,
     /// `user` or `admin`.
-    pub site_role: String,
+    pub site_role: SiteRole,
 }
 
 /// Why a register was refused or failed.
@@ -113,7 +113,7 @@ async fn create_and_login(
     Ok(SignedIn {
         uid,
         username: username.to_owned(),
-        site_role: SiteRole::User.as_str().to_owned(),
+        site_role: SiteRole::User,
     })
 }
 

@@ -15,20 +15,10 @@ use tower_sessions::Session;
 
 use crate::session::session_user;
 use bakawatch_schema::account::AccountView;
-use bakawatch_schema::room::caller::{Caller, SiteRole};
+use bakawatch_schema::account::LoginMethod;
+use bakawatch_schema::room::caller::Caller;
 use bakawatch_store::Store;
 use bakawatch_store::sql::SqlStoreError;
-
-/// Map the stored site-role string to [`SiteRole`]. Unknown values fall back
-/// to `User`: the admin role is only ever written as `"admin"`.
-#[must_use]
-pub fn site_role_from_str(role: &str) -> SiteRole {
-    if role == "admin" {
-        SiteRole::Admin
-    } else {
-        SiteRole::User
-    }
-}
 
 /// Build the account [`Caller`] for a live (non-disabled) account row.
 /// The admin role is carried through; room rights still come from room
@@ -37,23 +27,23 @@ pub fn site_role_from_str(role: &str) -> SiteRole {
 pub fn account_caller(account: &AccountView) -> Caller {
     Caller::Account {
         user_id: account.uid.clone(),
-        site_role: site_role_from_str(&account.site_role),
+        site_role: account.site_role,
     }
 }
 
 /// Login methods on the account: `local` when a password is set, plus
 /// `oidc` when the identities set holds an OIDC link.
 #[must_use]
-pub fn login_methods(account: &AccountView, identities: &[String]) -> Vec<String> {
+pub fn login_methods(account: &AccountView, identities: &[String]) -> Vec<LoginMethod> {
     let mut methods = Vec::new();
     if account.has_password {
-        methods.push("local".to_owned());
+        methods.push(LoginMethod::Local);
     }
     if identities
         .iter()
         .any(|member| member == bakawatch_store::identities::OIDC_IDENTITY_MEMBER)
     {
-        methods.push("oidc".to_owned());
+        methods.push(LoginMethod::Oidc);
     }
     methods
 }

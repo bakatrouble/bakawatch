@@ -167,7 +167,7 @@ pub async fn complete_callback(
     Ok(CallbackSuccess::SignedIn(SignedIn {
         uid: account.uid.clone(),
         username: account.username.clone(),
-        site_role: account.site_role.clone(),
+        site_role: account.site_role,
     }))
 }
 

@@ -151,12 +151,14 @@ async fn private_host_is_playable_false_with_failure_reason() {
 }
 
 #[tokio::test]
-async fn invalid_body_is_400() {
+async fn invalid_body_is_refused_by_the_json_extractor() {
+    // A `url` of the wrong JSON type never reaches the handler: axum's
+    // shape rejection (422) answers it.
     let response = router(deps())
         .oneshot(post_check("192.0.2.4", &serde_json::json!({"url": 42})))
         .await
         .unwrap();
-    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
     let response = router(deps())
         .oneshot(post_check(

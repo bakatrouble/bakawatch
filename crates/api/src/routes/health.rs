@@ -28,6 +28,7 @@ use bakawatch_schema::http::HealthResponse;
 use bakawatch_schema::http::HealthYtDlp;
 use bakawatch_schema::http::RateLimitSnapshot;
 use bakawatch_schema::http::ReadyResponse;
+use bakawatch_schema::http::ValkeyStatus;
 use bakawatch_schema::http::YtDlpMetricsBody;
 use std::future::Future;
 use std::pin::Pin;
@@ -192,11 +193,7 @@ pub async fn health(State(state): State<HealthState>) -> (StatusCode, Json<Healt
     let up = state.valkey_up().await;
     let body = HealthResponse {
         ok: up,
-        valkey: if up {
-            "up".to_owned()
-        } else {
-            "down".to_owned()
-        },
+        valkey: ValkeyStatus::of(up),
         draining: state.draining(),
         ytdlp: HealthYtDlp {
             metrics: metrics_body(state.metrics()),
@@ -229,11 +226,7 @@ pub async fn ready(State(state): State<HealthState>) -> (StatusCode, Json<ReadyR
         ok: ready,
         ready,
         draining,
-        valkey: if up {
-            "up".to_owned()
-        } else {
-            "down".to_owned()
-        },
+        valkey: ValkeyStatus::of(up),
     };
     let status = if ready {
         StatusCode::OK

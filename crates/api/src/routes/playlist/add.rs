@@ -11,10 +11,9 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
-use serde_json::Value;
 use tower_sessions::Session;
 
-use super::{PlaylistBody, PlaylistState, error_response};
+use super::{PlaylistState, error_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::resolve::jellyfin::normalize_pasted;
@@ -49,9 +48,8 @@ pub async fn add_url_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path(room_id): Path<String>,
-    body: PlaylistBody<AddUrlRequest>,
+    Json(req): Json<AddUrlRequest>,
 ) -> Response {
-    let req: AddUrlRequest = body.0;
     let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
@@ -97,11 +95,7 @@ pub async fn add_url_handler(
             .iter()
             .find(|item| item.id == done.value)
         {
-            Some(item) => (
-                StatusCode::CREATED,
-                Json(serde_json::to_value(item).unwrap_or(Value::Null)),
-            )
-                .into_response(),
+            Some(item) => (StatusCode::CREATED, Json(item)).into_response(),
             None => error_response(PlaylistRestError::Internal),
         },
         Err(error) => error_response(error),
@@ -129,9 +123,8 @@ pub async fn add_local_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path(room_id): Path<String>,
-    body: PlaylistBody<AddLocalRequest>,
+    Json(req): Json<AddLocalRequest>,
 ) -> Response {
-    let req: AddLocalRequest = body.0;
     let params = AddLocalParams {
         local_media_id: req.local_media_id.clone(),
         name: req.name.clone(),
@@ -169,11 +162,7 @@ pub async fn add_local_handler(
             .iter()
             .find(|item| item.id == done.value)
         {
-            Some(item) => (
-                StatusCode::CREATED,
-                Json(serde_json::to_value(item).unwrap_or(Value::Null)),
-            )
-                .into_response(),
+            Some(item) => (StatusCode::CREATED, Json(item)).into_response(),
             None => error_response(PlaylistRestError::Internal),
         },
         Err(error) => error_response(error),

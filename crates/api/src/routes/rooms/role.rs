@@ -21,7 +21,6 @@
 
 use axum::{
     Json,
-    body::Bytes,
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
@@ -73,14 +72,8 @@ pub async fn update_participant_role(
     State(state): State<RoomsState>,
     session: Session,
     Path((room_id, target_id)): Path<(String, String)>,
-    body: Bytes,
+    Json(request): Json<ParticipantRoleRequest>,
 ) -> Response {
-    // A body that is not a JSON role object is `invalid_payload`
-    // (unknown role strings and missing roles fail the same way).
-    let request: ParticipantRoleRequest = match serde_json::from_slice(body.as_ref()) {
-        Ok(request) => request,
-        Err(_) => return refusal_response(RoleRefusal::InvalidPayload),
-    };
     let session_actor = async {
         caller::session_account(&state.store, &session)
             .await

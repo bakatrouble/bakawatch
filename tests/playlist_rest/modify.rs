@@ -157,16 +157,21 @@ async fn import_adds_entries_and_enforces_binding() {
     assert_eq!(status, StatusCode::NOT_FOUND, "{body}");
     assert_eq!(body["error"], "preview_not_found");
 
-    // Malformed body is 400.
-    let (status, _) = call(
-        app(store.clone(), &sessions, plain_hub(&store)),
+    // Missing `entryIds` is a body shape refusal (axum's 422, normalized).
+    let (status, body) = call(
+        bakawatch_api::routes::http_problem::with_problem_layer(app(
+            store.clone(),
+            &sessions,
+            plain_hub(&store),
+        )),
         "POST",
         "/api/rooms/room-1/playlist/import",
         Some(&cookie),
         json!({"previewId": "preview-1"}),
     )
     .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["error"], "unprocessable_entity");
 
     // A preview bound to another caller is 403 without leaking the record.
     let (other, other_cookie) = register(&sessions, &store, "Other").await;

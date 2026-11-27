@@ -19,8 +19,8 @@ use crate::sql::{SqlStore, SqlStoreError};
 pub struct IdentityLink {
     /// Identity provider id.
     pub provider: String,
-    /// Link time, as stored.
-    pub linked_at: String,
+    /// Link time, unix seconds.
+    pub linked_at: i64,
 }
 use crate::valkey;
 use sea_orm::Condition;

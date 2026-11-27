@@ -4,14 +4,17 @@
 //! can resolve sessions to callers without depending on the WS engine.
 //! Pure types only: no storage, no sessions, no transport.
 
+use serde::{Deserialize, Serialize};
+
 use crate::room::OwnerKind;
 
 #[cfg(feature = "sea-orm")]
 use sea_orm::{DeriveActiveEnum, EnumIter};
 
 /// Site role of a logged-in caller. Stored as `user` or `admin` in
-/// `accounts.site_role`.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// `accounts.site_role`, and carried in the same lowercase text on the wire.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 #[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
 #[cfg_attr(
     feature = "sea-orm",

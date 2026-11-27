@@ -7,12 +7,14 @@ pub mod create;
 use tower_sessions::Session;
 
 use bakawatch_schema::account::AccountView;
+use bakawatch_schema::account::LoginMethod;
 use bakawatch_schema::audit::AuditAction;
+use bakawatch_schema::room::caller::SiteRole;
 use bakawatch_store::Store;
 use bakawatch_store::repos::audit::AuditEntry;
 use bakawatch_store::sql::SqlStoreError;
 
-use crate::caller::{login_methods, site_role_from_str};
+use crate::caller::login_methods;
 use crate::session::session_user;
 
 /// Why the session may not act as an admin.
@@ -34,22 +36,22 @@ pub struct UserView {
     /// Login name.
     pub username: String,
     /// `user` or `admin`.
-    pub site_role: String,
+    pub site_role: SiteRole,
     /// Whether the account is disabled.
     pub disabled: bool,
     /// Login methods: `local`, `oidc`, or both.
-    pub login_methods: Vec<String>,
+    pub login_methods: Vec<LoginMethod>,
     /// Linked OIDC identities with their link times.
     pub identities: Vec<bakawatch_schema::http::AdminIdentityLink>,
-    /// Creation stamp, as stored.
-    pub created_at: String,
+    /// Creation time, unix seconds.
+    pub created_at: i64,
 }
 
 /// A requested change to one account. Absent fields stay unchanged.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct UserChange {
     /// New site role (`user` or `admin`).
-    pub site_role: Option<String>,
+    pub site_role: Option<SiteRole>,
     /// New disabled flag.
     pub disabled: Option<bool>,
 }
@@ -57,8 +59,6 @@ pub struct UserChange {
 /// Why an account change was refused or failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum UpdateError {
-    /// The requested site role is not `user` or `admin`.
-    InvalidSiteRole,
     /// No such account.
     NotFound,
     /// An admin may not disable or demote themselves.
@@ -94,7 +94,7 @@ pub async fn admin_actor(store: &Store, session: &Session) -> Result<String, Acc
         .map_err(|_| AccessError::Internal)?;
     match account {
         None => Err(AccessError::Unauthenticated),
-        Some(row) if row.site_role == "admin" => Ok(row.uid),
+        Some(row) if row.site_role == SiteRole::Admin => Ok(row.uid),
         Some(_) => Err(AccessError::Forbidden),
     }
 }
@@ -134,12 +134,11 @@ pub async fn update_user(
     uid: &str,
     change: &UserChange,
 ) -> Result<UserView, UpdateError> {
-    validate_role_change(change)?;
     let target = load_account(store, uid).await?;
     if is_self_action(actor, &target, change) {
         return Err(UpdateError::SelfAction);
     }
-    if let Some(role) = change.site_role.as_deref() {
+    if let Some(role) = change.site_role {
         apply_site_role(store, actor, &target, role).await?;
     }
     if let Some(disabled) = change.disabled {
@@ -149,18 +148,10 @@ pub async fn update_user(
     user_view(store, &updated).await
 }
 
-/// Reject a site role the system does not know.
-fn validate_role_change(change: &UserChange) -> Result<(), UpdateError> {
-    match change.site_role.as_deref() {
-        None | Some("user" | "admin") => Ok(()),
-        Some(_) => Err(UpdateError::InvalidSiteRole),
-    }
-}
-
 /// Whether the change would disable or demote the acting admin themselves.
 fn is_self_action(actor: &str, target: &AccountView, change: &UserChange) -> bool {
     target.uid == actor
-        && (change.site_role.as_deref() == Some("user") || change.disabled == Some(true))
+        && (change.site_role == Some(SiteRole::User) || change.disabled == Some(true))
 }
 
 async fn load_account(store: &Store, uid: &str) -> Result<AccountView, UpdateError> {
@@ -183,14 +174,14 @@ async fn apply_site_role(
     store: &Store,
     actor: &str,
     target: &AccountView,
-    role: &str,
+    role: SiteRole,
 ) -> Result<(), UpdateError> {
     if role == target.site_role {
         return Ok(());
     }
     store
         .admin
-        .set_site_role(&target.uid, site_role_from_str(role))
+        .set_site_role(&target.uid, role)
         .await
         .map_err(|_| UpdateError::Internal)?;
     append(store, actor, AuditAction::SetRole, &target.uid).await?;
@@ -235,7 +226,7 @@ async fn user_view(store: &Store, account: &AccountView) -> Result<UserView, Upd
     Ok(UserView {
         id: account.uid.clone(),
         username: account.username.clone(),
-        site_role: account.site_role.clone(),
+        site_role: account.site_role,
         disabled: account.disabled,
         login_methods: login_methods(account, &providers),
         identities: links
@@ -245,7 +236,7 @@ async fn user_view(store: &Store, account: &AccountView) -> Result<UserView, Upd
                 linked_at: link.linked_at,
             })
             .collect(),
-        created_at: account.created_at.clone(),
+        created_at: account.created_at,
     })
 }
 

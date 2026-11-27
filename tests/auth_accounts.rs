@@ -47,7 +47,7 @@ async fn register_claims_name_once_case_insensitive() {
         .unwrap();
     assert_eq!(found.uid, uid);
     assert_eq!(found.username, "Alice");
-    assert_eq!(found.site_role, SiteRole::User.as_str());
+    assert_eq!(found.site_role, SiteRole::User);
     assert!(!found.disabled);
 }
 

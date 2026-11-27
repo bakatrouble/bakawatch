@@ -52,23 +52,41 @@ async fn bad_roles_nack_invalid_payload() {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["error"], "invalid_payload");
 
-    // Unknown strings, missing roles, and non-object bodies fail the shape.
-    for body in [
-        json!({ "role": "superadmin" }),
-        json!({}),
-        json!({ "role": 42 }),
-        json!("moderator"),
+    // Unknown strings, missing roles, and non-object bodies fail the shape:
+    // axum's `Json` rejection answers them (422). A role given as a number is
+    // a syntax-class rejection in serde_json's enum decoder: 400 bad_request.
+    for (body, status, code) in [
+        (
+            json!({ "role": "superadmin" }),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "unprocessable_entity",
+        ),
+        (
+            json!({}),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "unprocessable_entity",
+        ),
+        (
+            json!("moderator"),
+            StatusCode::UNPROCESSABLE_ENTITY,
+            "unprocessable_entity",
+        ),
+        (
+            json!({ "role": 42 }),
+            StatusCode::BAD_REQUEST,
+            "bad_request",
+        ),
     ] {
-        let (status, response) = put_role(
-            app(store.clone(), &sessions),
+        let (got, response) = put_role(
+            bakawatch_api::routes::http_problem::with_problem_layer(app(store.clone(), &sessions)),
             "room-1",
             &guest_uid,
             body.clone(),
             Some(&cookie),
         )
         .await;
-        assert_eq!(status, StatusCode::BAD_REQUEST, "rejected {body}");
-        assert_eq!(response["error"], "invalid_payload");
+        assert_eq!(got, status, "rejected {body} => {response}");
+        assert_eq!(response["error"], code);
     }
     assert_eq!(
         read_room(&store, "room-1").await.participants[&guest_uid].role,

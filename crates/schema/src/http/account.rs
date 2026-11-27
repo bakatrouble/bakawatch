@@ -2,6 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::account::LoginMethod;
+use crate::room::caller::SiteRole;
+
 // Auth endpoint DTOs (`POST /api/auth/register`, `POST /api/auth/login`).
 
 /// Shared credentials body for register and login.
@@ -27,8 +30,9 @@ pub struct AuthUser {
     /// Username as registered (case preserved).
     pub username: String,
     /// Site role (`user` here; `admin` is set elsewhere).
+    /// @openapi { type: string, enum: [user, admin] }
     #[serde(rename = "siteRole")]
-    pub site_role: String,
+    pub site_role: SiteRole,
 }
 
 /// Success body for `POST /api/auth/logout`.
@@ -87,8 +91,9 @@ pub struct MeUser {
     #[serde(rename = "displayName")]
     pub display_name: Option<String>,
     /// Site role (`user` or `admin`).
+    /// @openapi { type: string, enum: [user, admin] }
     #[serde(rename = "siteRole")]
-    pub site_role: String,
+    pub site_role: SiteRole,
 }
 
 /// `GET /api/auth/policy` response body: the rules the server applies to
@@ -111,7 +116,7 @@ pub struct MeResponse {
     /// Login methods on the account (`["local"]`, `["oidc"]`, both, or
     /// `[]` for an OIDC-only user whose link predates the identities SET).
     #[serde(rename = "loginMethods")]
-    pub login_methods: Vec<String>,
+    pub login_methods: Vec<LoginMethod>,
     /// `ALLOW_ANONYMOUS` for anonymous callers, `true` when logged in.
     #[serde(rename = "canCreateRooms")]
     pub can_create_rooms: bool,

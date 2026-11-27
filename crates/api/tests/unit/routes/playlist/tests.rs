@@ -5,7 +5,6 @@ use bakawatch_api::routes::playlist::*;
 use bakawatch_realtime::playlist::cmd::PlaylistCmdError;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::auth::AuthDeny;
-use bakawatch_schema::http::{AddUrlRequest, ImportRequest, MoveRequest};
 
 #[test]
 fn reducer_errors_map_to_ws_nack_codes() {
@@ -57,44 +56,6 @@ fn reducer_errors_map_to_ws_nack_codes() {
         (403, "unauthorized"),
         "role denials stay 403"
     );
-}
-
-/// Run the playlist body extractor over one JSON body. `Err` is the status
-/// of the rejection response.
-fn extract<T>(body: &str) -> Result<T, StatusCode>
-where
-    T: serde::de::DeserializeOwned + 'static,
-{
-    use axum::extract::FromRequest as _;
-    let request = axum::http::Request::builder()
-        .header("content-type", "application/json")
-        .body(axum::body::Body::from(body.to_owned()))
-        .expect("request");
-    tokio::runtime::Builder::new_current_thread()
-        .build()
-        .expect("runtime")
-        .block_on(PlaylistBody::<T>::from_request(request, &()))
-        .map(|body| body.0)
-        .map_err(|response| response.status())
-}
-
-#[test]
-fn malformed_bodies_are_rejected_as_invalid_payload() {
-    assert_eq!(
-        extract::<AddUrlRequest>(r#"{"url": 42}"#).err(),
-        Some(StatusCode::BAD_REQUEST)
-    );
-    assert_eq!(
-        extract::<MoveRequest>(r#"{"toIndex": -1}"#).err(),
-        Some(StatusCode::BAD_REQUEST),
-        "negative index is not a u64"
-    );
-    assert_eq!(
-        extract::<ImportRequest>(r#"{"previewId": "p"}"#).err(),
-        Some(StatusCode::BAD_REQUEST),
-        "entryIds is required"
-    );
-    assert!(extract::<MoveRequest>(r#"{"toIndex": 3}"#).is_ok());
 }
 
 #[test]

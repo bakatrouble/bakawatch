@@ -29,7 +29,7 @@ fn row_to_account(row: account::Model) -> StoredAccount {
         password_hash: row.password_hash,
         site_role: row.site_role,
         disabled: row.disabled,
-        created_at: instants::to_secs(row.created_at).to_string(),
+        created_at: instants::to_secs(row.created_at),
     }
 }
 
@@ -196,7 +196,7 @@ impl SqlStore {
             .into_iter()
             .map(|row| IdentityLink {
                 provider: row.provider,
-                linked_at: instants::to_secs(row.created_at).to_string(),
+                linked_at: instants::to_secs(row.created_at),
             })
             .collect())
     }

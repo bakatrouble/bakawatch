@@ -230,7 +230,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AdminUserRow"
         "400":
-          description: Bad site role or self demote/disable
+          description: "self_action_forbidden: an admin cannot disable or demote themselves"
           content:
             application/problem+json:
               schema:
@@ -249,6 +249,14 @@ paths:
                 $ref: "#/components/schemas/ProblemBody"
         "404":
           description: Unknown account
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "422":
+          description: >-
+            Body is not a valid PatchUser (siteRole other than user or admin, or a wrong
+            type)
           content:
             application/problem+json:
               schema:
@@ -699,8 +707,9 @@ paths:
     post:
       summary: Probe a media URL for playability.
       description: |-
-        `{url}` in, verdict shape out. Malformed bodies are 400 with
-        `invalid_url`/`invalid_json` problems; resolver failures are 200 with
+        `{url}` in, verdict shape out. A body that is not the `{url}` JSON
+        object is refused by the `Json` extractor (axum's 400, 415 or 422
+        problem); a missing or unusable URL is 400 `invalid_url`. Resolver failures are 200 with
         `playable: false` (SSRF denials included: a failure, not a 500).
         The route is mounted only when yt-dlp was available at startup; without
         it the path is not mounted and the `/api` fallback answers 404.
@@ -1923,8 +1932,9 @@ components:
           type: string
           description: Identity provider id (the `provider` of the link).
         linkedAt:
-          type: string
-          description: Unix seconds when the identity was linked, as stored.
+          type: integer
+          format: int64
+          description: Unix seconds when the identity was linked.
       required:
       - provider
       - linkedAt
@@ -1994,15 +2004,18 @@ components:
           type: string
           description: Username as registered (case preserved).
         siteRole:
-          type: string
           description: Site role (`user` or `admin`).
+          type: string
+          enum:
+          - user
+          - admin
         disabled:
           type: boolean
           description: Disabled accounts cannot log in.
         loginMethods:
           type: array
           items:
-            type: string
+            $ref: "#/components/schemas/LoginMethod"
           description: Login methods (`local`, `oidc`).
         identities:
           type: array
@@ -2010,8 +2023,9 @@ components:
             $ref: "#/components/schemas/AdminIdentityLink"
           description: Linked OIDC identities, one per link, with the time each was linked.
         createdAt:
-          type: string
-          description: Unix seconds at creation, as stored.
+          type: integer
+          format: int64
+          description: Unix seconds at creation.
       required:
       - id
       - username
@@ -2088,8 +2102,11 @@ components:
           type: string
           description: Username as registered (case preserved).
         siteRole:
-          type: string
           description: Site role (`user` here; `admin` is set elsewhere).
+          type: string
+          enum:
+          - user
+          - admin
       required:
       - uid
       - username
@@ -2287,8 +2304,8 @@ components:
           type: boolean
           description: "`true` when the process is up and Valkey answers `PING`."
         valkey:
-          type: string
-          description: "`\"up\"` or `\"down\"`."
+          $ref: "#/components/schemas/ValkeyStatus"
+          description: Valkey reachability.
         draining:
           type: boolean
           description: Whether the server is draining.
@@ -2385,6 +2402,12 @@ components:
       required:
       - rejected
       description: "Rejection count for one limit name: `{rejected: n}`."
+    LoginMethod:
+      type: string
+      enum:
+      - local
+      - oidc
+      description: Whether a local password or a linked OIDC identity can log the account in.
     LogoutResponse:
       type: object
       properties:
@@ -2405,7 +2428,7 @@ components:
         loginMethods:
           type: array
           items:
-            type: string
+            $ref: "#/components/schemas/LoginMethod"
           description: >-
             Login methods on the account (`["local"]`, `["oidc"]`, both, or `[]` for an
             OIDC-only user whose link predates the identities SET).
@@ -2436,8 +2459,11 @@ components:
           - "null"
           description: Optional display name (null when unset).
         siteRole:
-          type: string
           description: Site role (`user` or `admin`).
+          type: string
+          enum:
+          - user
+          - admin
       required:
       - id
       - username
@@ -2512,7 +2538,7 @@ components:
           type: boolean
           description: "Room permanence: custom-slug rooms are permanent and never swept; random-slug rooms are temporary and cleaned up after 24 h empty. Effective value (custom-slug rooms read as permanent via `is_permanent`)."
         defaultJoinRole:
-          type: string
+          $ref: "#/components/schemas/Role"
           description: Role newcomers join with (`guest` or `moderator`).
         currentItem:
           anyOf:
@@ -2600,10 +2626,14 @@ components:
       type: object
       properties:
         siteRole:
+          description: "`user` or `admin`; any other value is refused as an unprocessable body."
           type:
           - string
           - "null"
-          description: "`user` or `admin`; anything else is `400 invalid_site_role`."
+          enum:
+          - user
+          - admin
+          - null
         disabled:
           type:
           - boolean
@@ -3006,8 +3036,8 @@ components:
           type: boolean
           description: Whether the server is draining.
         valkey:
-          type: string
-          description: "`\"up\"` or `\"down\"`."
+          $ref: "#/components/schemas/ValkeyStatus"
+          description: Valkey reachability.
       required:
       - ok
       - ready
@@ -3405,6 +3435,12 @@ components:
       required:
       - ok
       description: Success body for `DELETE /api/auth/oidc/link`.
+    ValkeyStatus:
+      type: string
+      enum:
+      - up
+      - down
+      description: Valkey reachability as the health and readiness answers report it.
     ViewerMediaPreference:
       type: object
       properties:

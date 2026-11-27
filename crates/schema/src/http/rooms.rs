@@ -118,7 +118,7 @@ pub struct MyRoomRow {
     pub permanent: bool,
     /// Role newcomers join with (`guest` or `moderator`).
     #[serde(rename = "defaultJoinRole")]
-    pub default_join_role: String,
+    pub default_join_role: Role,
     /// Current playlist item; null when nothing is queued.
     #[serde(rename = "currentItem")]
     pub current_item: Option<CurrentItem>,

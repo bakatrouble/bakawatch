@@ -118,20 +118,20 @@ async fn promote_and_demote_roundtrip_with_audit() {
 }
 
 #[tokio::test]
-async fn invalid_site_role_is_400_without_audit() {
+async fn invalid_site_role_is_422_without_audit() {
     let backend = fresh().await;
     let target = register_user(&backend, "Bob", "hash").await;
     let (admin_cookie, _) = admin(&backend, "Root").await;
     let (status, body) = request(
-        test_app(backend.clone()),
+        bakawatch_api::routes::http_problem::with_problem_layer(test_app(backend.clone())),
         "PATCH",
         &format!("/api/admin/users/{target}"),
         Some(serde_json::json!({ "siteRole": "superuser" })),
         Some(&admin_cookie),
     )
     .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], serde_json::json!("invalid_site_role"));
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["error"], serde_json::json!("unprocessable_entity"));
     assert!(audit_entries(&backend).await.is_empty());
     let row = backend
         .accounts
@@ -139,7 +139,7 @@ async fn invalid_site_role_is_400_without_audit() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(row.site_role, "user");
+    assert_eq!(row.site_role, bakawatch_schema::room::SiteRole::User);
 }
 
 #[tokio::test]

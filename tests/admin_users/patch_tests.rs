@@ -26,7 +26,7 @@ async fn self_demote_and_self_disable_are_400() {
         .await
         .unwrap()
         .unwrap();
-    assert_eq!(row.site_role, "admin");
+    assert_eq!(row.site_role, bakawatch_schema::room::SiteRole::Admin);
     assert!(!row.disabled);
     assert!(audit_entries(&backend).await.is_empty());
 }

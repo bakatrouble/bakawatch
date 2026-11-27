@@ -189,6 +189,8 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "LimitRejections",
     "YtDlpMetricsBody",
     "ReadyResponse",
+    "ValkeyStatus",
+    "LoginMethod",
     "MyRoomRow",
     "MyRoomsResponse",
     "Credentials",

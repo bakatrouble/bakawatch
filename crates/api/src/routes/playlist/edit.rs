@@ -12,12 +12,18 @@ use axum::{
 };
 use tower_sessions::Session;
 
-use super::{PlaylistBody, PlaylistState, error_response, playlist_response};
+use super::{PlaylistState, error_response, playlist_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, remove, reorder, retry_reset};
 use bakawatch_realtime::playlist::rest::mutation::{FollowUp, RestIdentity, RestMutation, mutate};
 use bakawatch_realtime::room::state::now_ms;
-use bakawatch_schema::http::{MoveRequest, PlaylistAuthBody};
+use bakawatch_schema::http::{AnonymousIdentity, MoveRequest, PlaylistAuthBody};
+
+/// The anonymous pair of an optional auth body. A session caller sends no
+/// body, so a missing body carries no pair (the session decides).
+fn optional_identity(body: Option<Json<PlaylistAuthBody>>) -> AnonymousIdentity {
+    body.map_or_default(|Json(auth)| auth.identity)
+}
 
 /// Remove a playlist item by id. Removing the head hands playback to the next
 /// item.
@@ -38,9 +44,9 @@ pub async fn remove_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
-    body: PlaylistBody<PlaylistAuthBody>,
+    body: Option<Json<PlaylistAuthBody>>,
 ) -> Response {
-    let req: PlaylistAuthBody = body.0;
+    let anonymous = optional_identity(body);
     let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
@@ -48,8 +54,8 @@ pub async fn remove_handler(
         session_actor: session_actor(&state.store, &session),
     };
     let identity = RestIdentity {
-        user_id: req.identity.user_id.as_deref(),
-        user_secret: req.identity.user_secret.as_deref(),
+        user_id: anonymous.user_id.as_deref(),
+        user_secret: anonymous.user_secret.as_deref(),
     };
     let result = Box::pin(mutate(
         &state.store,
@@ -84,9 +90,9 @@ pub async fn retry_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
-    body: PlaylistBody<PlaylistAuthBody>,
+    body: Option<Json<PlaylistAuthBody>>,
 ) -> Response {
-    let req: PlaylistAuthBody = body.0;
+    let anonymous = optional_identity(body);
     let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),
@@ -94,8 +100,8 @@ pub async fn retry_handler(
         session_actor: session_actor(&state.store, &session),
     };
     let identity = RestIdentity {
-        user_id: req.identity.user_id.as_deref(),
-        user_secret: req.identity.user_secret.as_deref(),
+        user_id: anonymous.user_id.as_deref(),
+        user_secret: anonymous.user_secret.as_deref(),
     };
     let result = Box::pin(mutate(
         &state.store,
@@ -144,9 +150,8 @@ pub async fn move_handler(
     State(state): State<PlaylistState>,
     session: Session,
     Path((room_id, item_id)): Path<(String, String)>,
-    body: PlaylistBody<MoveRequest>,
+    Json(req): Json<MoveRequest>,
 ) -> Response {
-    let req: MoveRequest = body.0;
     let engine = state.ws_config.clone();
     let mutation = RestMutation {
         hub: state.hub.as_ref(),

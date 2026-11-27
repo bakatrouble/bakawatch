@@ -114,7 +114,7 @@ async fn existing_account_is_promoted_and_keeps_password() {
     assert_eq!(outcome, AdminOutcome::Promoted);
 
     let row = store.admin.find_by_name("alice").await.unwrap().unwrap();
-    assert_eq!(row.site_role, "admin");
+    assert_eq!(row.site_role, bakawatch_schema::room::SiteRole::Admin);
     let hash = store.admin.password_hash(&row.uid).await.unwrap().unwrap();
     assert!(verify_password("old-password-xyz", &hash));
     assert_eq!(hash, old_hash, "hash untouched");
@@ -141,7 +141,7 @@ async fn missing_account_is_created_as_admin() {
 
     let row = store.admin.find_by_name("bOB").await.unwrap().unwrap();
     assert_eq!(row.username, "Bob", "case preserved for display");
-    assert_eq!(row.site_role, "admin");
+    assert_eq!(row.site_role, bakawatch_schema::room::SiteRole::Admin);
     let hash = store.admin.password_hash(&row.uid).await.unwrap().unwrap();
     assert!(verify_password("a-brand-new-password-1", &hash));
 
@@ -333,7 +333,7 @@ async fn live_valkey_admin_create_binary() {
     .await
     .expect("connect to SQL metadata");
     let row = meta.admin.find_by_name(&username).await.unwrap().unwrap();
-    assert_eq!(row.site_role, "admin");
+    assert_eq!(row.site_role, bakawatch_schema::room::SiteRole::Admin);
     let hash = meta.admin.password_hash(&row.uid).await.unwrap().unwrap();
     assert!(verify_password(password, &hash));
     let entries = meta.admin.list_audit(0, 10).await.expect("list audit");

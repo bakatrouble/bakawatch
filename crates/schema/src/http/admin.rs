@@ -2,7 +2,9 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::account::LoginMethod;
 use crate::room::OwnerKind;
+use crate::room::caller::SiteRole;
 
 // Admin room listing DTOs (`GET /api/admin/rooms`).
 
@@ -55,18 +57,19 @@ pub struct AdminUserRow {
     /// Username as registered (case preserved).
     pub username: String,
     /// Site role (`user` or `admin`).
+    /// @openapi { type: string, enum: [user, admin] }
     #[serde(rename = "siteRole")]
-    pub site_role: String,
+    pub site_role: SiteRole,
     /// Disabled accounts cannot log in.
     pub disabled: bool,
     /// Login methods (`local`, `oidc`).
     #[serde(rename = "loginMethods")]
-    pub login_methods: Vec<String>,
+    pub login_methods: Vec<LoginMethod>,
     /// Linked OIDC identities, one per link, with the time each was linked.
     pub identities: Vec<AdminIdentityLink>,
-    /// Unix seconds at creation, as stored.
+    /// Unix seconds at creation.
     #[serde(rename = "createdAt")]
-    pub created_at: String,
+    pub created_at: i64,
 }
 
 /// One linked OIDC identity of an account.
@@ -76,8 +79,8 @@ pub struct AdminUserRow {
 pub struct AdminIdentityLink {
     /// Identity provider id (the `provider` of the link).
     pub provider: String,
-    /// Unix seconds when the identity was linked, as stored.
-    pub linked_at: String,
+    /// Unix seconds when the identity was linked.
+    pub linked_at: i64,
 }
 
 /// `GET /api/admin/users` pagination (`limit` default 50, max 200).
@@ -101,9 +104,10 @@ fn default_limit() -> u64 {
 /// @openapi
 #[derive(Debug, Deserialize)]
 pub struct PatchUser {
-    /// `user` or `admin`; anything else is `400 invalid_site_role`.
+    /// `user` or `admin`; any other value is refused as an unprocessable body.
+    /// @openapi { type: string, enum: [user, admin] }
     #[serde(rename = "siteRole", default)]
-    pub site_role: Option<String>,
+    pub site_role: Option<SiteRole>,
     /// `true` disables (revoking every session), `false` re-enables.
     #[serde(default)]
     pub disabled: Option<bool>,

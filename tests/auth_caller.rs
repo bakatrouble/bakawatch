@@ -13,9 +13,10 @@
 
 use tower_sessions::MemoryStore;
 
-use bakawatch_auth::caller::{login_methods, session_account, session_caller, site_role_from_str};
+use bakawatch_auth::caller::{login_methods, session_account, session_caller};
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_schema::account::AccountView;
+use bakawatch_schema::account::LoginMethod;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_store::Store;
 use bakawatch_store::accounts::RegisterOutcome;
@@ -76,8 +77,6 @@ async fn admin_role_carried_through() {
             site_role: SiteRole::Admin,
         }
     );
-    // Unknown role strings never escalate.
-    assert_eq!(site_role_from_str("superuser"), SiteRole::User);
 }
 
 #[tokio::test]
@@ -106,29 +105,29 @@ async fn login_methods_cover_local_and_oidc() {
         uid: "u1".to_owned(),
         username: "Alice".to_owned(),
         display_name: None,
-        site_role: "user".to_owned(),
+        site_role: SiteRole::User,
         disabled: false,
         has_password: true,
-        created_at: "0".to_owned(),
+        created_at: 0,
     };
-    assert_eq!(login_methods(&local_only, &[]), ["local"]);
+    assert_eq!(login_methods(&local_only, &[]), [LoginMethod::Local]);
     let oidc_only = AccountView {
         has_password: false,
         ..local_only.clone()
     };
+    assert_eq!(login_methods(&oidc_only, &[]), []);
     assert_eq!(
-        login_methods(&oidc_only, &[]),
-        [] as [std::string::String; 0]
+        login_methods(&oidc_only, &["oidc".to_owned()]),
+        [LoginMethod::Oidc]
     );
-    assert_eq!(login_methods(&oidc_only, &["oidc".to_owned()]), ["oidc"]);
     local_only.has_password = true;
     assert_eq!(
         login_methods(&local_only, &["oidc".to_owned(), "local".to_owned()]),
-        ["local", "oidc"]
+        [LoginMethod::Local, LoginMethod::Oidc]
     );
     // Unknown members are ignored, never escalate.
     assert_eq!(
         login_methods(&oidc_only, &["superuser".to_owned()]),
-        Vec::<String>::new()
+        Vec::<LoginMethod>::new()
     );
 }

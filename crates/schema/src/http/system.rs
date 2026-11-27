@@ -45,10 +45,6 @@ pub struct ProblemBody {
     pub rooms: Option<Vec<String>>,
 }
 
-/// Backwards-compatible alias: the owned-rooms refusal is a [`ProblemBody`]
-/// with `rooms` always present.
-pub type OwnedRoomsProblem = ProblemBody;
-
 // `rateLimit` body fragment: per-limit 429 rejection counters.
 
 /// Rejection count for one limit name: `{rejected: n}`.
@@ -122,8 +118,8 @@ pub struct HealthYtDlp {
 pub struct HealthResponse {
     /// `true` when the process is up and Valkey answers `PING`.
     pub ok: bool,
-    /// `"up"` or `"down"`.
-    pub valkey: String,
+    /// Valkey reachability.
+    pub valkey: ValkeyStatus,
     /// Whether the server is draining.
     pub draining: bool,
     /// yt-dlp hook counters and statistics snapshot.
@@ -144,6 +140,25 @@ pub struct ReadyResponse {
     pub ready: bool,
     /// Whether the server is draining.
     pub draining: bool,
-    /// `"up"` or `"down"`.
-    pub valkey: String,
+    /// Valkey reachability.
+    pub valkey: ValkeyStatus,
+}
+
+/// Valkey reachability as the health and readiness answers report it.
+/// @openapi
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ValkeyStatus {
+    /// Valkey answers `PING`.
+    Up,
+    /// Valkey does not answer `PING`.
+    Down,
+}
+
+impl ValkeyStatus {
+    /// Status for a reachability check.
+    #[must_use]
+    pub const fn of(up: bool) -> Self {
+        if up { Self::Up } else { Self::Down }
+    }
 }

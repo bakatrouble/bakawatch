@@ -4,7 +4,8 @@
 
 use tower_sessions::{Session, SessionStore, session::Id};
 
-use bakawatch_schema::account::AccountView;
+use bakawatch_schema::account::{AccountView, LoginMethod};
+use bakawatch_schema::room::caller::SiteRole;
 use bakawatch_store::Store;
 use bakawatch_telemetry::redact::redact;
 
@@ -305,7 +306,7 @@ pub struct MeView {
     /// The account, or `None` for an anonymous session.
     pub user: Option<MeUserView>,
     /// Login methods: `local`, `oidc`, or both.
-    pub login_methods: Vec<String>,
+    pub login_methods: Vec<LoginMethod>,
     /// Whether this session may create rooms.
     pub can_create_rooms: bool,
     /// Whether this session may choose a slug.
@@ -322,7 +323,7 @@ pub struct MeUserView {
     /// Display name, when set.
     pub display_name: Option<String>,
     /// `user` or `admin`.
-    pub site_role: String,
+    pub site_role: SiteRole,
 }
 
 /// The account backend failed.

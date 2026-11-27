@@ -1,6 +1,6 @@
 //! The rooms an account owns, shaped as the account page's cards read them.
 
-use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::room::{OwnerKind, Role, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::slugs::is_permanent;
 
@@ -28,8 +28,8 @@ pub struct RoomCard {
     pub has_password: bool,
     /// Whether the room is permanent.
     pub permanent: bool,
-    /// Default join role as its wire string (`guest` when unreadable).
-    pub default_join_role: String,
+    /// Default join role newcomers get.
+    pub default_join_role: Role,
     /// The item at the current index, if any.
     pub current_item: Option<CurrentItemCard>,
     /// Participants in the room now.
@@ -70,12 +70,7 @@ fn card_of(saved: &RoomState, live: &RoomState) -> RoomCard {
         created_at: saved.owner_updated_at,
         has_password: live.room_security.join_password_hash.is_some(),
         permanent: is_permanent(live),
-        // `Role` serializes to a plain string in practice; anything else
-        // (or a serialization failure) reads as `"guest"`, never panics.
-        default_join_role: serde_json::to_value(live.room_security.default_join_role)
-            .ok()
-            .and_then(|v| v.as_str().map(str::to_owned))
-            .unwrap_or_else(|| "guest".to_owned()),
+        default_join_role: live.room_security.default_join_role,
         current_item: current_item_of(live),
         viewer_count: live.participants.len(),
     }

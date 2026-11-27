@@ -98,11 +98,6 @@ fn user_row(view: UserView) -> AdminUserRow {
 
 fn update_error_response(error: UpdateError) -> Response {
     match error {
-        UpdateError::InvalidSiteRole => err(
-            StatusCode::BAD_REQUEST,
-            "invalid_site_role",
-            "site role must be \"user\" or \"admin\"",
-        ),
         UpdateError::NotFound => err(StatusCode::NOT_FOUND, "user_not_found", "no such account"),
         UpdateError::SelfAction => err(
             StatusCode::BAD_REQUEST,
@@ -155,10 +150,11 @@ pub async fn list_users(
 /// @path-param uid: String "Target account uid"
 /// @body $PatchUser "Site role and/or disabled flag"
 /// @return 200: $AdminUserRow "Updated row"
-/// @return 400: $ProblemBody application/problem+json "Bad site role or self demote/disable"
+/// @return 400: $ProblemBody application/problem+json "self_action_forbidden: an admin cannot disable or demote themselves"
 /// @return 401: $ProblemBody application/problem+json "No session"
 /// @return 403: $ProblemBody application/problem+json "Admin role required"
 /// @return 404: $ProblemBody application/problem+json "Unknown account"
+/// @return 422: $ProblemBody application/problem+json "Body is not a valid PatchUser (siteRole other than user or admin, or a wrong type)"
 /// @return 500: $ProblemBody application/problem+json "Authentication backend unavailable"
 pub async fn patch_user(
     State(state): State<AdminState>,

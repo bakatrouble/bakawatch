@@ -218,7 +218,7 @@ async fn site_admin_pins_iframe_in_any_room() {
 }
 
 #[tokio::test]
-async fn unknown_room_is_404_and_malformed_body_is_400() {
+async fn unknown_room_is_404_and_malformed_body_is_422() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
     let (cookie, _) = register(&sessions, &store, "Owner").await;
@@ -233,14 +233,16 @@ async fn unknown_room_is_404_and_malformed_body_is_400() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(body["error"], "room_not_found");
 
-    let (status, _) = patch(
-        app(store.clone(), &sessions),
+    // A JSON array is not the settings object: axum's shape refusal (422).
+    let (status, body) = patch(
+        bakawatch_api::routes::http_problem::with_problem_layer(app(store.clone(), &sessions)),
         "missing",
         json!([1, 2]),
         Some(&cookie),
     )
     .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(status, StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(body["error"], "unprocessable_entity");
 }
 
 #[tokio::test]

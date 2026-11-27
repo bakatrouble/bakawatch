@@ -31,7 +31,6 @@
 
 use axum::{
     Json,
-    body::Bytes,
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
@@ -89,19 +88,10 @@ pub async fn patch_room_settings(
     State(state): State<RoomsState>,
     session: Session,
     Path(room_id): Path<String>,
-    body: Bytes,
+    body: Option<Json<RoomSettingsPatch>>,
 ) -> Response {
-    // An empty body reads as `{}`; anything that is not a JSON object body
-    // is `invalid_payload`, like the other shape violations.
-    let raw = body.as_ref();
-    let patch: RoomSettingsPatch = if raw.iter().all(u8::is_ascii_whitespace) {
-        RoomSettingsPatch::default()
-    } else {
-        match serde_json::from_slice(raw) {
-            Ok(patch) => patch,
-            Err(_) => return refusal_response(SettingsRefusal::InvalidPayload),
-        }
-    };
+    // No body reads as `{}`: a settings patch with nothing to change.
+    let patch = body.map_or_default(|Json(patch)| patch);
     let session_actor = async {
         caller::session_account(&state.store, &session)
             .await

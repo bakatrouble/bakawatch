@@ -53,7 +53,7 @@ async fn owned_rooms_problem_matches_the_builder() {
         &HeaderMap::new(),
     ))
     .await;
-    let typed = serde_json::to_value(OwnedRoomsProblem {
+    let typed = serde_json::to_value(ProblemBody {
         ty: "bakawatch:problem:owned_rooms".to_owned(),
         title: "Bad Request".to_owned(),
         status: 400,

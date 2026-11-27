@@ -13,7 +13,6 @@
 
 use axum::{
     Json,
-    body::Bytes,
     extract::{Path, State},
     http::StatusCode,
     response::{IntoResponse, Response},
@@ -65,16 +64,10 @@ pub async fn kick_participant(
     State(state): State<RoomsState>,
     session: Session,
     Path((room_id, target_id)): Path<(String, String)>,
-    body: Bytes,
+    body: Option<Json<ParticipantKickRequest>>,
 ) -> Response {
-    let request: ParticipantKickRequest = if body.is_empty() {
-        ParticipantKickRequest::default()
-    } else {
-        match serde_json::from_slice(body.as_ref()) {
-            Ok(request) => request,
-            Err(_) => return err(StatusCode::BAD_REQUEST, "invalid_payload"),
-        }
-    };
+    // No body is a kick with no identity pair (a session caller).
+    let request = body.map_or_default(|Json(request)| request);
     let session_actor = async {
         caller::session_account(&state.store, &session)
             .await
