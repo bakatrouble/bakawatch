@@ -6,5 +6,6 @@
 
 mod http;
 mod instant;
+mod room_merge;
 mod variant_names;
 mod ws;

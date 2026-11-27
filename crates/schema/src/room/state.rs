@@ -147,6 +147,11 @@ impl RoomState {
             HashMap::with_capacity(ephemeral.participants.len().max(durable.roles.len()));
         for (uid, role) in &durable.roles {
             let transient = ephemeral.participants.get(uid);
+            // A guest with no live presence is not in the room: guest is the
+            // default role, so the stale row carries nothing worth keeping.
+            if transient.is_none() && *role == Role::Guest {
+                continue;
+            }
             participants.insert(
                 uid.clone(),
                 Participant {
