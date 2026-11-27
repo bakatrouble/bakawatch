@@ -24,17 +24,6 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `KnownAction` | type | web/src/composables/actionLogParse.ts:53 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the typed action map is deliberately tested; otherwise stop exporting |
 | `UnknownActionLogEntry` | interface | web/src/composables/actionLogParse.ts:101 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the typed action map is deliberately tested; otherwise stop exporting |
 
-## Web — WebSocket coverage versus the schema
-
-Client message types come from `crates/schema/src/ws/client` (`serde(rename)` values plus the media constants). Server message types come from the `ServerMessage` variants in `crates/schema/src/ws/server/message.rs`; the fan-out carries the typed message, so the transport serializes it instead of re-parsing JSON. Handlers are the `socket.on('...')` calls under `web/src`.
-
-| Message | Direction | Gap |
-| --- | --- | --- |
-| `room:delete` | sender | client schema has it; the web deletes through REST (`DELETE /api/rooms/{id}`) and never sends the message |
-| `playlist:select` | sender | intentionally unsupported (server replies `selection_locked`); the client also never sends it |
-| `local-media:webrtc:signal` | sender | no web sender and no handler; P2P signalling is unimplemented on the client |
-| `local-media:webrtc:signal (server frame)` | handler | `ServerMessage` has the variant and the transport forwards it, but there is no `socket.on('local-media:webrtc:signal')` |
-
 ## Unwired functionality
 
 The tables above treat every row as removable. Some rows are not leftovers: they are features that were built and tested but never connected to production, so the behaviour they describe does not happen. Each row below was traced from the entry point to the unused piece.
@@ -54,8 +43,6 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 | Rust | 0 | 1 | 0 |
 | Web exported symbols | 0 | 3 | 0 |
 | **Total** | **0** | **4** | **0** |
-
-Separate from the class counts: 4 WebSocket rows are missing on one side.
 
 ## Uncertain items
 
