@@ -42,14 +42,10 @@ pub enum MessageKind {
     RoomJoin,
 }
 
-// Flat C2S playback commands.
-//
-// Thin re-export of [`crate::shared::playback`]
-// plus the typed-message conversion (needs the [`ClientMessage`] union).
-// Owner or moderator only; guests are nacked before the handler runs.
-// Success answers nothing directly — the sender learns the new state through
-// the fanned-out `room:control`, like every other member.
-
+/// Flat C2S playback commands: the typed-message conversion (it needs the
+/// [`ClientMessage`] union). Owner or moderator only; guests are nacked before
+/// the handler runs. Success answers nothing directly — the sender learns the
+/// new state through the fanned-out `room:control`, like every other member.
 impl TryFrom<&ClientMessage> for PlaybackCommand {
     type Error = PlaybackError;
 

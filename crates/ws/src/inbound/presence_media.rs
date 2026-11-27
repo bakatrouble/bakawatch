@@ -29,19 +29,6 @@ async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> 
     send_values(out_tx, vec![error_event(code, None)]).await
 }
 
-// Run `participant:update`: patch the sender's presence fields, persist,
-// and fan out `presence:batch` with the room's per-user clocks.
-//
-
-// Run `seek:preview`: set/clear `playback.seekPreview`, persist, and fan
-// out `room:control` like any other playback change.
-//
-
-// Run `viewer:media:preferences`: store the sender's per-item choice and
-// persist. Success answers nothing directly and fans out nothing: the
-// choice is private to the viewer.
-//
-
 impl SocketState {
     /// Sender identity for per-`(room, user)` state. Post-gate sockets joined
     /// with an identity; an empty id fails the participant check as
@@ -52,6 +39,8 @@ impl SocketState {
 }
 
 impl WsState {
+    // Run `participant:update`: patch the sender's presence fields, persist,
+    // and fan out `presence:batch` with the room's per-user clocks.
     /// @channel /api/ws
     /// Broadcast your presence state to the room.
     /// Heartbeat carry: time, paused, loading — staleness dims the viewer entry.
@@ -99,6 +88,8 @@ impl WsState {
         }
     }
 
+    // Run `seek:preview`: set/clear `playback.seekPreview`, persist, and fan
+    // out `room:control` like any other playback change.
     /// @channel /api/ws
     /// Broadcast a seek-bar probe while scrubbing.
     /// Live position preview; cleared on release, never moves playback.
@@ -137,6 +128,9 @@ impl WsState {
         }
     }
 
+    // Run `viewer:media:preferences`: store the sender's per-item choice and
+    // persist. Success answers nothing directly and fans out nothing: the
+    // choice is private to the viewer.
     /// @channel /api/ws
     /// Advertise viewer media preferences.
     /// Quality and source choices the provider adapts to.

@@ -44,10 +44,6 @@ fn split_join_events(events: Vec<ServerMessage>) -> JoinReply {
     }
 }
 
-// Run `room:join`: resolve the account caller, run the backend flow, send
-// the direct replies, register membership, and fan out `room:control`.
-//
-
 /// The account this socket joins as, plus the message with its display name
 /// filled in from that account.
 struct JoinRequest {
@@ -78,6 +74,9 @@ fn joined_role(direct: &[ServerMessage]) -> Role {
 }
 
 impl WsState {
+    // Run `room:join`: resolve the account caller, run the backend flow, send
+    // the direct replies, register membership, and fan out `room:control`.
+    //
     /// @channel /api/ws
     /// Join a room.
     /// Authenticates as owner, member, or guest; answers with room:snapshot

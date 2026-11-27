@@ -9,21 +9,11 @@ use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_realtime::hub::local_media::ReadyMeta;
 use bakawatch_schema::room::rules::gate::UNAUTHORIZED_CODE;
 
-// Run a C2S `local-media:chunk`: route the provider's answer to the
-// parked `local-media:read` request. Late or unknown `requestId`s are
-// dropped silently; the provider gets no reply either way.
-//
-
-// Run a C2S `local-media:ready`: publish the relay meta, record the
-// provider socket, and track the owner set. `ready: false` unmarks the
-// socket and invalidates the room's viewers at zero presence.
-//
-
-// Run a C2S `viewer:remint`: rotate the range-route capability for the
-// sender's identity and answer with `session:capabilities` + `viewerToken`.
-//
-
 impl WsState {
+    // Run a C2S `local-media:chunk`: route the provider's answer to the
+    // parked `local-media:read` request. Late or unknown `requestId`s are
+    // dropped silently; the provider gets no reply either way.
+    //
     /// @channel /api/ws
     /// Answer a parked local-media:read.
     /// The provider's chunk for the read the server forwarded; the JSON form
@@ -65,6 +55,10 @@ impl WsState {
         (self.hub()).accept_chunk_frame(sock.id, frame);
         true
     }
+    // Run a C2S `local-media:ready`: publish the relay meta, record the
+    // provider socket, and track the owner set. `ready: false` unmarks the
+    // socket and invalidates the room's viewers at zero presence.
+    //
     /// @channel /api/ws
     /// Announce a local file is ready.
     /// Carries name, size, and content type so others can queue it.
@@ -102,6 +96,9 @@ impl WsState {
             .await;
         send_values(out_tx, events).await
     }
+    // Run a C2S `viewer:remint`: rotate the range-route capability for the
+    // sender's identity and answer with `session:capabilities` + `viewerToken`.
+    //
     /// @channel /api/ws
     /// Ask the server to re-mint your viewer capability.
     /// Rotates the range-route capability for the sender and answers with

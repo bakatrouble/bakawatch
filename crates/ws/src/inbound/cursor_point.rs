@@ -21,11 +21,10 @@ async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> 
     send_values(out_tx, vec![error_event(code, None)]).await
 }
 
-// Run `cursor:point`: set or clear the sender's pointer, persist, and fan
-// out `room:control`.
-//
-
 impl WsState {
+    // Run `cursor:point`: set or clear the sender's pointer, persist, and fan
+    // out `room:control`.
+    //
     /// @channel /api/ws
     /// Show or move your shared pointer on the video.
     /// Places a labelled marker at normalized `x`/`y` for every viewer; `active:
