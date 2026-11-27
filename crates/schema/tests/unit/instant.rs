@@ -28,19 +28,31 @@ fn an_out_of_range_clock_reading_clamps_to_the_date_bounds() {
     assert_eq!(from_unix_millis(i64::MIN).year(), -9999);
 }
 
+/// A room's action log as the reader sees it: one entry per array element.
+#[derive(serde::Deserialize)]
+struct Log {
+    #[serde(deserialize_with = "bakawatch_schema::room::actionlog::deserialize_action_log")]
+    entries: Vec<ActionLogEntry>,
+}
+
+fn read_log(entry: &serde_json::Value) -> Vec<ActionLogEntry> {
+    serde_json::from_value::<Log>(serde_json::json!({ "entries": [entry] }))
+        .expect("the log is an object")
+        .entries
+}
+
 #[test]
 fn an_action_log_entry_carries_its_instant_as_rfc3339() {
     let entry = ActionLogEntry::new("room.created", Some("u1"), from_unix_millis(MILLIS));
     let json = serde_json::to_value(&entry).expect("serializes");
     assert_eq!(json["at"], MILLIS_RFC3339);
-    let back: ActionLogEntry = serde_json::from_value(json).expect("parses");
-    assert_eq!(back, entry);
+    assert_eq!(read_log(&json), vec![entry]);
 }
 
 #[test]
-fn integer_instant_is_rejected() {
+fn integer_instant_entry_is_dropped() {
     let raw = serde_json::json!({ "action": "room.created", "at": MILLIS });
-    assert!(serde_json::from_value::<ActionLogEntry>(raw).is_err());
+    assert!(read_log(&raw).is_empty());
 }
 
 #[test]

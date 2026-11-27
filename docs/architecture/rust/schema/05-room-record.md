@@ -145,12 +145,13 @@ RFC 3339 instant of the entry; `detail` is `Option<ActionLogDetail>`
 `detail` as `None`; `with_detail(detail, actor_id, at)` takes the action code
 from the typed detail, so the two can never disagree.
 
-Deserialization is action-aware: the raw JSON `detail` is decoded against the
-entry's `action` through `ActionLogDetail::decode`. A detail the action's shape
-does not accept (a code this version does not record, an extra field) fails
-the entry's decode. The room's log reader (`room::actionlog::deserialize_action_log`,
-used by `RoomState::action_log` and `EphemeralRoom::action_log`) drops such
-entries and logs a warning, so one stale row never breaks a room read.
+`ActionLogEntry` has no `Deserialize` impl. The room's log reader
+(`room::actionlog::deserialize_action_log`, used by `RoomState::action_log` and
+`EphemeralRoom::action_log`) parses each stored record and decodes its `detail`
+against the entry's `action` through `ActionLogDetail::decode`. A record that
+does not parse, or whose detail does not match its action code (a code this
+version does not record, an extra field), is dropped with a warning, so one
+stale row never breaks a room read.
 
 ### `RoomSecurity`
 

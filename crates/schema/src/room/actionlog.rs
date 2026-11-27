@@ -7,24 +7,66 @@ use time::OffsetDateTime;
 use super::action_detail::ActionLogDetail;
 use super::state::RoomState;
 
-/// Read a room's action log, dropping every entry whose detail does not
-/// match its action code: a code this version does not record, or a detail
-/// whose shape changed. Each drop is logged at warn.
+/// The stored shape of one log entry, before its detail is decoded: the
+/// detail's type depends on the action code, so it stays a value here.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredEntry {
+    action: String,
+    #[serde(default)]
+    actor_id: Option<String>,
+    #[serde(with = "time::serde::rfc3339")]
+    at: OffsetDateTime,
+    #[serde(default)]
+    detail: Option<serde_json::Value>,
+}
+
+impl ActionLogEntry {
+    /// The entry for one stored record, or `None` when its detail does not
+    /// match its action code.
+    fn from_stored(raw: StoredEntry) -> Option<Self> {
+        let detail = match raw.detail {
+            None => None,
+            Some(value) => Some(ActionLogDetail::decode(&raw.action, value)?),
+        };
+        Some(Self {
+            action: raw.action,
+            actor_id: raw.actor_id,
+            at: raw.at,
+            detail,
+        })
+    }
+}
+
+/// Read a room's action log, dropping every entry that does not parse or
+/// whose detail does not match its action code: a code this version does not
+/// record, or a detail whose shape changed. Each drop is logged at warn.
 pub fn deserialize_action_log<'de, D>(deserializer: D) -> Result<Vec<ActionLogEntry>, D::Error>
 where
     D: Deserializer<'de>,
 {
     let raw = Vec::<serde_json::Value>::deserialize(deserializer)?;
-    Ok(raw
-        .into_iter()
-        .filter_map(|value| match ActionLogEntry::deserialize(value) {
-            Ok(entry) => Some(entry),
-            Err(err) => {
-                tracing::warn!(error = %err, "dropped an action-log entry that does not match its shape");
-                None
-            }
-        })
-        .collect())
+    Ok(raw.into_iter().filter_map(read_entry).collect())
+}
+
+/// One stored entry, or `None` (with a warning) when it does not parse or its
+/// detail does not match its action code.
+fn read_entry(value: serde_json::Value) -> Option<ActionLogEntry> {
+    let stored = parse_stored(value)?;
+    let action = stored.action.clone();
+    let entry = ActionLogEntry::from_stored(stored);
+    if entry.is_none() {
+        tracing::warn!(action = %action, "dropped an action-log entry whose detail does not match its action");
+    }
+    entry
+}
+
+fn parse_stored(value: serde_json::Value) -> Option<StoredEntry> {
+    serde_json::from_value(value)
+        .inspect_err(
+            |err| tracing::warn!(error = %err, "dropped an action-log entry that does not parse"),
+        )
+        .ok()
 }
 
 /// `room:snapshot` view of one log entry (the `actionLog` field).
@@ -125,38 +167,5 @@ impl ActionLogEntry {
             at,
             detail: Some(detail),
         }
-    }
-}
-
-impl<'de> Deserialize<'de> for ActionLogEntry {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Raw {
-            action: String,
-            #[serde(default)]
-            actor_id: Option<String>,
-            #[serde(with = "time::serde::rfc3339")]
-            at: OffsetDateTime,
-            #[serde(default)]
-            detail: Option<serde_json::Value>,
-        }
-
-        let raw = Raw::deserialize(deserializer)?;
-        let detail = match raw.detail {
-            None => None,
-            Some(value) => Some(ActionLogDetail::decode(&raw.action, value).ok_or_else(|| {
-                serde::de::Error::custom(format!("detail does not match action {}", raw.action))
-            })?),
-        };
-        Ok(Self {
-            action: raw.action,
-            actor_id: raw.actor_id,
-            at: raw.at,
-            detail,
-        })
     }
 }

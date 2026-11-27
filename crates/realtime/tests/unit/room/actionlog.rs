@@ -282,16 +282,24 @@ fn known_action_with_malformed_detail_is_dropped() {
     );
 }
 
+/// One entry through the room's log reader.
+#[derive(serde::Deserialize)]
+struct Log {
+    #[serde(deserialize_with = "bakawatch_schema::room::actionlog::deserialize_action_log")]
+    entries: Vec<ActionLogEntry>,
+}
+
 #[test]
-fn unknown_action_does_not_decode() {
+fn unknown_action_entry_is_dropped() {
     let raw = json!({
         "action": "playlist.select",
         "at": "2024-01-01T00:00:00Z",
         "detail": {"index": 2}
     });
+    let log: Log = serde_json::from_value(json!({ "entries": [raw] })).expect("a log");
     assert!(
-        serde_json::from_value::<ActionLogEntry>(raw).is_err(),
-        "an unknown action with a detail is not a log entry"
+        log.entries.is_empty(),
+        "an unknown action with a detail is not kept"
     );
 }
 
