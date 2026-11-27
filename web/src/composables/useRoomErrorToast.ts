@@ -23,7 +23,7 @@ function describeRoomErrorToast(message: WireMessage): string | null {
     if (frame.type !== 'room:error') {
         return null;
     }
-    const code = asString(frame.code) ?? 'room-error';
+    const code = asString(frame.code) ?? 'room error';
     if (code === 'rate_limited') {
         const retryMs = asFiniteNumber(frame.retryAfterMs);
         const wait =

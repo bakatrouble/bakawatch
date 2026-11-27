@@ -109,9 +109,9 @@ describe('useRoomErrorToast', () => {
         expect(descriptionFor({ code: 'x' })).toBe('X.');
     });
 
-    it('reads an empty code as a generic room error, and a missing code as room-error', () => {
+    it('reads an empty or missing code as a generic room error', () => {
         expect(descriptionFor({ code: '' })).toBe('Room error.');
         expect(descriptionFor({ code: '   ' })).toBe('Room error.');
-        expect(descriptionFor({})).toBe('Room-error.');
+        expect(descriptionFor({})).toBe('Room error.');
     });
 });
