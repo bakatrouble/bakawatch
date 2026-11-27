@@ -90,10 +90,11 @@ pub struct AdmissionChangedMessage {
 impl AdmissionChangedMessage {
     /// Wire name of this message.
     pub const TYPE: &'static str = "room:admission:changed";
+}
 
+impl From<&RoomState> for AdmissionChangedMessage {
     /// Build the admission notice from `state` (public view only).
-    #[must_use]
-    pub fn of(state: &RoomState) -> Self {
+    fn from(state: &RoomState) -> Self {
         Self {
             msg_type: Self::TYPE.to_owned(),
             room_id: state.room_id.clone(),

@@ -127,7 +127,7 @@ impl ServerMessage {
     /// Admission-change notice from `state` (public view only).
     #[must_use]
     pub fn admission_changed(state: &RoomState) -> Self {
-        Self::AdmissionChanged(AdmissionChangedMessage::of(state))
+        Self::AdmissionChanged(AdmissionChangedMessage::from(state))
     }
 
     /// Capabilities for `user_id`; `viewer_token` rides along for local-file

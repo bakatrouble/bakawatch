@@ -27,10 +27,9 @@ pub struct PlaybackPosition {
     pub playback: Playback,
 }
 
-impl PlaybackPosition {
+impl From<&RoomState> for PlaybackPosition {
     /// Build the position slice from `state`.
-    #[must_use]
-    pub fn of(state: &RoomState) -> Self {
+    fn from(state: &RoomState) -> Self {
         Self {
             playback: state.playback.clone(),
         }
@@ -60,13 +59,12 @@ pub struct RoomStateView {
     pub instance_id: uuid::Uuid,
 }
 
-impl RoomStateView {
+impl From<&RoomState> for RoomStateView {
     /// Build the state view from `state`.
-    #[must_use]
-    pub fn of(state: &RoomState) -> Self {
+    fn from(state: &RoomState) -> Self {
         Self {
             playlist: state.playlist.clone(),
-            position: PlaybackPosition::of(state),
+            position: PlaybackPosition::from(state),
             revision: state.revision,
             instance_id: state.instance_id,
         }
@@ -145,7 +143,7 @@ pub fn snapshot_payload(
         room_id: state.room_id.clone(),
         owner_id: state.owner_id.clone(),
         display_name: state.display_name.clone(),
-        state: RoomStateView::of(state),
+        state: RoomStateView::from(state),
         participants: state.participants.clone(),
         action_log: Vec::from(state),
         room_security: RoomSecurityPublic::from(state),
@@ -204,13 +202,12 @@ pub struct RoomStructurePayload {
     pub state: RoomStateView,
 }
 
-impl RoomStructurePayload {
+impl From<&RoomState> for RoomStructurePayload {
     /// Build the join/ticker payload from `state`.
-    #[must_use]
-    pub fn of(state: &RoomState) -> Self {
+    fn from(state: &RoomState) -> Self {
         Self {
             room_id: state.room_id.clone(),
-            state: RoomStateView::of(state),
+            state: RoomStateView::from(state),
         }
     }
 }
@@ -239,7 +236,7 @@ impl RoomPlaybackPayload {
     pub fn of(state: &RoomState, server_wall_now_ms: i64) -> Self {
         Self {
             generation: state.generation,
-            position: PlaybackPosition::of(state),
+            position: PlaybackPosition::from(state),
             updated_at: state.updated_at,
             server_wall_now_ms,
             instance_id: state.instance_id,
@@ -297,7 +294,7 @@ impl RoomControlMessage {
         Self {
             msg_type: Self::TYPE.to_owned(),
             room_id: state.room_id.clone(),
-            payload: RoomControlPayload::Structure(RoomStructurePayload::of(state)),
+            payload: RoomControlPayload::Structure(RoomStructurePayload::from(state)),
         }
     }
 

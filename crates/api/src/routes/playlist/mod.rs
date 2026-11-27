@@ -105,7 +105,7 @@ pub fn error_response(error: PlaylistRestError) -> Response {
 fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
     PlaylistStateResponse {
         room_id: state.room_id.clone(),
-        state: bakawatch_schema::shared::RoomStateView::of(state),
+        state: bakawatch_schema::shared::RoomStateView::from(state),
     }
 }
 

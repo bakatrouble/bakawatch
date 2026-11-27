@@ -79,10 +79,11 @@ impl ResolvedItem {
             is_live: None,
         }
     }
+}
 
+impl From<&PlaylistItem> for ResolvedItem {
     /// Project the resolver fields out of a merged item.
-    #[must_use]
-    pub fn of(item: &PlaylistItem) -> Self {
+    fn from(item: &PlaylistItem) -> Self {
         Self {
             ingest_status: item.ingest_status.clone(),
             ingest_error: item.ingest_error.clone(),
@@ -99,28 +100,6 @@ impl ResolvedItem {
 }
 
 impl DurableItem {
-    /// Project the durable fields out of a merged item.
-    #[must_use]
-    pub fn of(item: &PlaylistItem) -> Self {
-        Self {
-            id: item.id.clone(),
-            name: item.name.clone(),
-            source_kind: item.source_kind,
-            source_url: item.source_url.clone(),
-            duration_seconds: item.duration_seconds,
-            duration_ms: item.duration_ms,
-            thumbnail_url: item.thumbnail_url.clone(),
-            author: item.author.clone(),
-            imported_from_playlist_id: item.imported_from_playlist_id.clone(),
-            local_media_id: item.local_media_id.clone(),
-            local_mime_type: item.local_mime_type.clone(),
-            local_size_bytes: item.local_size_bytes,
-            local_origin_user_id: item.local_origin_user_id.clone(),
-            chapters: item.chapters.clone(),
-            sponsor_segments: item.sponsor_segments.clone(),
-        }
-    }
-
     /// Merge this durable item with its resolved half into the working item.
     #[must_use]
     pub fn merge(self, resolved: &ResolvedItem) -> PlaylistItem {
@@ -150,6 +129,29 @@ impl DurableItem {
             default_stream_id: resolved.default_stream_id.clone(),
             chapters: self.chapters,
             sponsor_segments: self.sponsor_segments,
+        }
+    }
+}
+
+impl From<&PlaylistItem> for DurableItem {
+    /// Project the durable fields out of a merged item.
+    fn from(item: &PlaylistItem) -> Self {
+        Self {
+            id: item.id.clone(),
+            name: item.name.clone(),
+            source_kind: item.source_kind,
+            source_url: item.source_url.clone(),
+            duration_seconds: item.duration_seconds,
+            duration_ms: item.duration_ms,
+            thumbnail_url: item.thumbnail_url.clone(),
+            author: item.author.clone(),
+            imported_from_playlist_id: item.imported_from_playlist_id.clone(),
+            local_media_id: item.local_media_id.clone(),
+            local_mime_type: item.local_mime_type.clone(),
+            local_size_bytes: item.local_size_bytes,
+            local_origin_user_id: item.local_origin_user_id.clone(),
+            chapters: item.chapters.clone(),
+            sponsor_segments: item.sponsor_segments.clone(),
         }
     }
 }

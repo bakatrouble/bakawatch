@@ -128,7 +128,7 @@ pub fn split(state: &RoomState) -> SplitRoom {
     let resolved = state
         .playlist
         .iter()
-        .map(|item| (item.id.clone(), ResolvedItem::of(item)))
+        .map(|item| (item.id.clone(), ResolvedItem::from(item)))
         .collect();
     SplitRoom {
         durable: DurableRoom {
@@ -142,7 +142,7 @@ pub fn split(state: &RoomState) -> SplitRoom {
             display_name: state.display_name.clone(),
             permanent: state.permanent,
             empty_since: state.empty_since,
-            playlist: state.playlist.iter().map(DurableItem::of).collect(),
+            playlist: state.playlist.iter().map(DurableItem::from).collect(),
             roles,
             room_security: state.room_security.clone(),
             created_at: state.created_at,

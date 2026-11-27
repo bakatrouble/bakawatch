@@ -118,7 +118,7 @@ included.
 ### `PlaybackPosition`
 
 `{ playback: Playback }`. Shared by `RoomStateView` and `RoomPlaybackPayload`.
-`of(state)` clones the playback block.
+`PlaybackPosition::from(&RoomState)` clones the playback block.
 
 ### `RoomStateView`
 
@@ -164,12 +164,12 @@ every mutation. `new(room_id, payload)` and `TYPE` are provided.
 
 ### `RoomStructurePayload`
 
-`{ roomId, state: RoomStateView }`. Built by `of(state)`.
+`{ roomId, state: RoomStateView }`. Built by `RoomStructurePayload::from(state)`.
 
 ### `RoomPlaybackPayload`
 
 `{ generation, position: PlaybackPosition, updatedAt, serverWallNowMs }`.
-Built by `of(state, server_wall_now_ms)`.
+Built by `RoomPlaybackPayload::of(state, server_wall_now_ms)`.
 
 ### `RoomControlPayload`
 
@@ -218,7 +218,7 @@ top-level `roomId`). Documented reasons: `password_required`,
 revision }` (the live revision of the commit).
 
 `AdmissionChangedMessage` — `room:admission:changed`: `{ type, roomId, payload }`.
-Built by `of(state)`; never carries the password hash/salt.
+Built by `AdmissionChangedMessage::from(state)`; never carries the password hash/salt.
 
 ### Error (`error.rs`)
 
