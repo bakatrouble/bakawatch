@@ -1,6 +1,6 @@
 # Findings recorded while documenting
 
-These are places where the code disagrees with its comments or with the published API documents, or where the code looks unfinished. The documentation agents reported each one from the code they read. None has been fixed yet. Each possible defect was then checked against the code end to end; the Verdict column gives the result and its Kaneo task. No test has reproduced any of them yet. Each entry names the page that has the detail.
+These are places where the code disagrees with its comments or with the published API documents, or where the code looks unfinished. The documentation agents reported each one from the code they read. Each possible defect was then checked against the code end to end; the Verdict column gives the result and its Kaneo task. Rows 1–14 are fixed, removed or not defects; row 15 is still open. The row text keeps the state as the row was closed. Each entry names the page that has the detail.
 
 ## Possible defects
 
@@ -27,10 +27,8 @@ These are places where the code disagrees with its comments or with the publishe
 The full verified inventory is in [unused-code.md](unused-code.md): no item is unused anywhere, 3 are used only by tests or benches (the typed action-log exports), and none is reachable only from other unused code. The list below is the first pass.
 
 - Workers with no production caller: `spawn_reclaim_task` (the variant without shutdown). (`spawn_caption_enrichment` was removed: captions come from the yt-dlp extract.) See [workers/README.md](workers/README.md).
-- Store methods with no production caller: `tokens::proxy_url` (no caller; listed in [unused-code.md](unused-code.md)). Removed: `RoomsRepo::register_room` (the claim writes the registry row), `LiveRoomsRepo::rename_record`, `Store::claim_room_slug`, `hgetall_many`, `mget_many` and `account_exists`. `release_room_slug` has a production caller (`LiveRoomsRepo::release_claim`). See [rust/store/README.md](rust/store/README.md).
 - Valkey keys no code writes were removed from `keys.rs`: `rate:{key}`, `app:alive`, `room:{id}:presence`, the legacy `user:*` and `audit:admin` builders, and the yt-dlp negative cache. (`room:pending-prunes` keeps its writer since SYNC-299.)
 - `is_native_provider` is duplicated in `check.rs` and `classify.rs`. `mint_synthetic_playlist` ignores `MintMeta::playlist_body`.
-- Several player component props and one emit are declared but unused. See [web/player/README.md](web/player/README.md).
 
 ## Published documents versus code
 
