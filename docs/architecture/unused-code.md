@@ -95,24 +95,6 @@ Key builders live in `crates/store/src/valkey/keys.rs`; the table was rebuilt fr
 | `media:ytdlp:neg:{hash}` | `ytdlp_neg` | `crates/store/src/valkey/keys.rs:164` | production writer and reader | only `MediaCacheRepo::read_failure`/`write_failure`, reached only through test-only `fetch_with_neg_cache` | remove with the negative-cache feature or wire it into the live extractor |
 | `user:{uid}`, `user:{uid}:identities` | `user`, `user_identities` | `crates/store/src/valkey/keys.rs:57` | Valkey writer and reader | no production caller: accounts are SQL rows and the claim uses `username_lower`; only the keys unit test and one session test (`crates/api/tests/unit/session.rs:19`) reference the builders | remove the builders, or keep them only if the legacy Valkey layout is still supported |
 
-## SQL columns never read
-
-Every column of the SQL schema has a reader or a writer that matters, so the
-table this section held is retired. The room columns are read by
-`sql/room_rows.rs::record_from_rows`, which now assembles the record from the
-entity conversions (`room::Model::record_parts`, `playlist_item::Model::into_item`,
-`playlist_chapter::Model::into_chapter`, `playlist_segment::Model::into_segment`,
-`room_role::Model::into_pair`), or by a query predicate (`owner_id` and
-`owner_kind` by `list_owned_rooms`, `empty_since` by `sweep_candidates`,
-`revision` by the commit fence in `update_room`). `created_at` and `updated_at`
-of `rooms` are read by the admin room list (`createdAt`, `updatedAt`).
-`identities.created_at` is read by `load_identity_links` for the admin user
-list, and the `accounts` columns by `From<Model> for StoredAccount`.
-
-## Cargo features
-
-No feature is defined without being enabled. Every `test-helpers` feature is enabled by a dev-dependency or by the root test dependencies: root `[dev-dependencies]` enables store/media/ws/realtime/api/auth, `crates/ws` enables realtime, `crates/realtime` enables store, `crates/media` enables store, and `crates/store` enables itself for its external unit test target. `crates/auth`'s optional `axum`/`base64`/`hmac`/`sha2` are pulled only through its `test-helpers` feature and are used by the FakeIdp. `crates/schema`'s optional `sea-orm` feature is enabled by `crates/store`.
-
 ## Web — exported symbols never imported
 
 Evidence for every row: the declaration is exported, but no file under `web/src` (generated code excluded) imports or otherwise consumes it. Class (a) has no reference even in tests; (b) is referenced only by `*.test.ts`. Each declaration was checked with ripgrep over `web/src` and `web/e2e`; barrel re-exports count as no use.
@@ -216,14 +198,7 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `isSensitiveKey` | function | web/src/telemetry/redact.ts:26 | b | exported and used inside the module; only `redact.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `redactAttributeValue` | function | web/src/telemetry/redact.ts:54 | b | exported and used inside the module; only `redact.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 
-### Router (`web/src/router`)
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-
 ## Web — components, store state and actions
-
-Every `.vue` file is referenced: each component name occurs in at least one other template or in `src/router/index.ts`; `App.vue` and all page components are routed or mounted. No component is orphaned. CSS: every class selector in `PlaylistPanel.css` and `RoomLayout.css` occurs in a template.
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
@@ -263,11 +238,6 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 | AirPlay button | `airplaySupported` probe, `airplay-enter`/`airplay-exit` icons (`SkinTopControls.vue`, `SkinIcon.ts`) | No button is rendered. |
 | Narrow settings menu | `SkinControlBar.vue:128` passes `tiny`; `SkinSettingsMenu` declares `compact`/`tiny` | `tiny` only hides the whole settings trigger and popover (`v-if="!tiny"`, below 240 px); there is no tiny layout. `compact` has a layout (`settingsMenuLayout.ts`). |
 
-### Checked and kept
-
-- `Store::release_room_slug` is called by `LiveRoomsRepo::release_claim` (room creation's rollback), so it stays.
-- `subtitle-style.ts`: the module is used by the subtitle dialog and overlay; only some of its exports are test-only (see the web export tables).
-
 ## Summary
 
 | Area | Class a (unused anywhere) | Class b (tests only) | Class c (unused-code-only / internal-only) |
@@ -276,7 +246,7 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 | Web exported symbols | 0 | 69 | 0 |
 | **Total** | **4** | **117** | **7** |
 
-Separate from the class counts: 8 Valkey key rows (9 key patterns) have no production writer/reader, no SQL column lacks a reader or writer, and 4 WebSocket rows are missing on one side. No Cargo feature is unused.
+Separate from the class counts: 8 Valkey key rows (9 key patterns) have no production writer/reader, and 4 WebSocket rows are missing on one side.
 
 ## Uncertain items
 
