@@ -26,7 +26,7 @@ use bakawatch_realtime::playlist::preview::{
     preview_result_event, save_preview, validate_preview_url,
 };
 use bakawatch_realtime::playlist::rest::persist::load_import_preview;
-use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+use bakawatch_schema::shared::playlist::PreviewRecord;
 use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::test_helpers::live_store;
 

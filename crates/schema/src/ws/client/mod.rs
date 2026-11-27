@@ -62,7 +62,7 @@ pub fn playback_command_from_message(
 // Typed C2S playlist command union: decode the flat envelope into one of
 // the four socket-kept `playlist:*` message structs.
 //
-// Thin re-export of [`crate::shared::playlist::command`] for
+// Thin re-export of [`crate::shared::playlist`] for
 // the command enum and the envelope decode; the typed-message conversion
 // stays here — it needs the [`ClientMessage`] union.
 

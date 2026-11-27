@@ -35,7 +35,7 @@ use bakawatch_egress::guard::{
 use bakawatch_media::config::JellyfinServer;
 use bakawatch_media::resolve::jellyfin::normalize_pasted;
 use bakawatch_media::ytdlp::{YtDlp, YtDlpError};
-use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
+use bakawatch_schema::shared::playlist::{PreviewEntry, PreviewRecord};
 use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::Store;
 

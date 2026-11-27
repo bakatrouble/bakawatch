@@ -6,7 +6,7 @@
 //! [`scripts`](crate::valkey::scripts), so no other crate holds connections, key
 //! formats, or script text.
 
-use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+use bakawatch_schema::shared::playlist::PreviewRecord;
 use serde::Serialize;
 
 use crate::repos::media::{LocalMediaMeta, ViewerCapability};

@@ -3,7 +3,7 @@
 use bakawatch_schema::room::SiteRole;
 use bakawatch_schema::room::SponsorCategory;
 use bakawatch_schema::room::action_detail::TransferReason;
-use bakawatch_schema::shared::playlist::command::AdvanceReason;
+use bakawatch_schema::shared::playlist::AdvanceReason;
 use serde::Serialize;
 use serde_json::json;
 

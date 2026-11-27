@@ -12,12 +12,12 @@ pub use playback::{
     PlaybackCommand, PlaybackError, PlaybackOp, PlaybackPauseMessage, PlaybackPlayMessage,
     PlaybackRateMessage, PlaybackSeekMessage, SponsorCancelMessage, SponsorUndoMessage,
 };
-pub use playlist::command::{
+pub use playlist::{
+    AddedItemView, EntryIssueView, ImportOutcome, PreviewEntryView, PreviewResultMessage,
+};
+pub use playlist::{
     AdvanceReason, PlaylistAdvanceMessage, PlaylistCommand, PlaylistItemDurationMessage,
     PlaylistItemErrorMessage, PlaylistItemTitleMessage,
-};
-pub use playlist::import::{
-    AddedItemView, EntryIssueView, ImportOutcome, PreviewEntryView, PreviewResultMessage,
 };
 pub use room::join::{RoomJoinMessage, SessionKind};
 pub use room::notices::admission::{

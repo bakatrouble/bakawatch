@@ -1,6 +1,6 @@
 //! Playlist preview records kept in the cache.
 
-use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+use bakawatch_schema::shared::playlist::PreviewRecord;
 
 use super::LiveRoomsRepo;
 use crate::valkey::{StoreError, keys};

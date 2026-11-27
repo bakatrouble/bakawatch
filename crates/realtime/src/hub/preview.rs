@@ -13,7 +13,7 @@ use crate::playlist::preview::{self, RawEntry};
 use crate::playlist::preview_jellyfin;
 use crate::resolve::live;
 use crate::room::state::now_ms;
-use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+use bakawatch_schema::shared::playlist::PreviewRecord;
 use bakawatch_schema::ws::ServerMessage;
 
 /// Run one preview for `room` and return the events for the sender's socket.

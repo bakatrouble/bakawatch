@@ -1,7 +1,6 @@
 # Shared playback, playlist and media payloads
 
-Files: `shared/playback.rs`, `shared/playlist/mod.rs`,
-`shared/playlist/command.rs`, `shared/playlist/import.rs`,
+Files: `shared/playback.rs`, `shared/playlist.rs`,
 `shared/media.rs`.
 
 ## `PlaybackMode` (`shared/playback.rs`)
@@ -70,7 +69,7 @@ Enum wrapping the six structs; `op()` returns the `PlaybackOp`.
 [01-ws-envelope-client.md](01-ws-envelope-client.md)); the ws crate calls it
 directly.
 
-## Playlist commands (`shared/playlist/command.rs`)
+## Playlist commands (`shared/playlist.rs`)
 
 ### `AdvanceReason`
 
@@ -97,7 +96,7 @@ or `ended` (a viewer's end-of-media report, any joined member, deduped by id).
 or returns the serde decode error (mapped to `invalid_payload` by the caller).
 Range checks stay on the typed structs at the call site.
 
-## Preview and import views (`shared/playlist/import.rs`)
+## Preview and import views (`shared/playlist.rs`)
 
 ### `PreviewEntryView`
 

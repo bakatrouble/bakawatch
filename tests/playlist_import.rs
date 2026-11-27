@@ -33,7 +33,7 @@ use bakawatch_schema::room::action_detail::ActionLogDetail;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::ImportOutcome as OutcomeView;
-use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
+use bakawatch_schema::shared::playlist::{PreviewEntry, PreviewRecord};
 use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::test_helpers::live_store;
 

@@ -1,6 +1,6 @@
 //! Flat S2C media events: relay reads.
 //!
-//! Preview/import views live in [`crate::shared::playlist::import`]. The
+//! Preview/import views live in [`crate::shared::playlist`]. The
 //! local-media relay reads stay here; realtime never builds them.
 
 use serde::{Deserialize, Serialize};

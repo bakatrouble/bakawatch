@@ -34,7 +34,7 @@ use crate::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::action_detail::ActionLogDetail;
-use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+use bakawatch_schema::shared::playlist::PreviewRecord;
 use bakawatch_schema::shared::{AddedItemView, EntryIssueView, ImportOutcome as OutcomeView};
 use bakawatch_schema::ws::ServerMessage;
 
@@ -155,7 +155,7 @@ pub fn import_entries(
         .map(|item| canonical_video_url(&item.source_url))
         .filter(|url| !url.is_empty())
         .collect();
-    let by_id: HashMap<&str, &bakawatch_schema::shared::playlist::preview::PreviewEntry> = record
+    let by_id: HashMap<&str, &bakawatch_schema::shared::playlist::PreviewEntry> = record
         .entries
         .iter()
         .map(|entry| (entry.entry_id.as_str(), entry))

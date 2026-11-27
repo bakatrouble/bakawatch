@@ -117,7 +117,7 @@ pub async fn load_import_preview(
     preview_id: &str,
     room_id: &str,
     caller_id: &str,
-) -> Result<bakawatch_schema::shared::playlist::preview::PreviewRecord, PlaylistRestError> {
+) -> Result<bakawatch_schema::shared::playlist::PreviewRecord, PlaylistRestError> {
     let record = store
         .live
         .preview_record(preview_id)

@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::sponsor::SponsorCategory;
 use super::state::Role;
-use crate::shared::playlist::command::AdvanceReason;
+use crate::shared::playlist::AdvanceReason;
 
 /// Why ownership transferred. Serialized camelCase (`joinMissing`).
 /// @openapi

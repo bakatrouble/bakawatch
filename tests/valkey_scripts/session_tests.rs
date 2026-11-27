@@ -149,7 +149,7 @@ async fn valkey_session_delete_and_revoke() {
 #[tokio::test]
 async fn valkey_take_room_previews_and_media() {
     use bakawatch_realtime::playlist::preview::save_preview;
-    use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+    use bakawatch_schema::shared::playlist::PreviewRecord;
     use bakawatch_store::repos::media::LocalMediaMeta;
 
     let store = bakawatch_store::test_helpers::live_store().await;

@@ -5,7 +5,7 @@
 //! fake-Jellyfin tests.
 
 use bakawatch_media::config::{JellyfinApiKey, JellyfinServer};
-use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
+use bakawatch_schema::shared::playlist::{PreviewEntry, PreviewRecord};
 use bakawatch_schema::ws::ServerMessage;
 
 use bakawatch_realtime::playlist::preview::{

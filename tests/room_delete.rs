@@ -26,7 +26,7 @@ use bakawatch_realtime::identity::hash_secret;
 use bakawatch_realtime::playlist::preview::save_preview;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::create_room_state;
-use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+use bakawatch_schema::shared::playlist::PreviewRecord;
 use bakawatch_store::Store;
 use bakawatch_store::repos::accounts::RegisterOutcome;
 use bakawatch_store::test_helpers::live_store;

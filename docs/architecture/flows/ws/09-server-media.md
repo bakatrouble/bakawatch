@@ -1,7 +1,7 @@
 # Server → client: media and preview frames
 
 Sources: `crates/schema/src/ws/server/media.rs`,
-`crates/schema/src/shared/playlist/import.rs`,
+`crates/schema/src/shared/playlist.rs`,
 `crates/realtime/src/playlist/preview.rs`,
 `crates/realtime/src/hub/preview.rs`,
 `crates/media/src/local/{relay,serve}.rs`,
