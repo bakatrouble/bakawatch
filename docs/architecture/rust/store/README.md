@@ -42,7 +42,7 @@ graph TD
   sql["sql/ (SeaORM, entities, migrations)"]
   room["room_state.rs (CAS types)"]
   pure["slugs, throttle, tokens, leases, media, password, publish, admin, cli_admin, config"]
-  contract["contract + contract_checks + contract_rename (tests only)"]
+  contract["contract + contract_checks + contract_rename (cfg test or test-helpers)"]
   helpers["test_helpers (feature test-helpers)"]
   lib --> store
   lib --> repos

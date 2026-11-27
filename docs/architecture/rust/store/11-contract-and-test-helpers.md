@@ -3,12 +3,18 @@
 Files: `crates/store/src/contract.rs`, `crates/store/src/contract_checks.rs`,
 `crates/store/src/contract_rename.rs`, `crates/store/src/test_helpers.rs`.
 
+The contract modules and `test_helpers` are gated on
+`cfg(any(test, feature = "test-helpers"))` in `lib.rs`. They are test support,
+not library API, and a release build contains none of them.
+
 ## Contract suite
 
 `run_storage_contract(repo: &SqlStore) -> Result<(), String>` runs one
 behaviour suite through `SqlStore`'s repository methods, so SQLite and Postgres
 prove the same behaviour. A failure is `"contract {check}: {detail}"`
-(`contract::fail`). Tests assert on `Ok`.
+(`contract::fail`). Tests assert on `Ok`. `run_concurrent_renames(repo, tag)`
+runs the concurrent claim and rename checks alone; `run_storage_contract` also
+includes them.
 
 Order of phases:
 
@@ -61,6 +67,7 @@ because test setup fails loudly by design.
 | `live_valkey() -> LiveValkey` | Connects to `VALKEY_TEST_URL`, applies a unique prefix, and opens a raw `ConnectionManager` on the same prefix |
 | `live_sql(valkey: &Store) -> SqlStore` | In-memory SQLite on a shared-cache name unique per process/counter, with the live Valkey handle attached |
 | `live_store() -> crate::Store` | `live_valkey` + `live_sql`, wired with `Store::from_parts` |
+| `plant_identity_wrong_type(store, room_id)` | Writes a non-hash value at `room:{id}:identity`, so the identity HASH write fails with a Valkey `WRONGTYPE` error |
 
 `LiveValkey { store: Store, kv: Kv }`.
 
@@ -94,10 +101,26 @@ Each `Kv` command panics on failure (`expect("raw Valkey command")`).
 | `postgres_test_base_url() -> Option<String>` | `BAKAWATCH_TEST_POSTGRES_URL`, `None` when unset (the test prints SKIP and passes) |
 | `connect_postgres_scratch(base_url, db)` | Creates a scratch database through the `postgres` maintenance database, then connects SQL-only |
 | `postgres_scratch_url(base_url, db) -> Result<String, DbErr>` | Creates the scratch database and returns its URL, for tests that run migrations in steps |
-| `migrate_steps(url, steps)` (`sql/mod.rs`, test-helpers feature) | Opens `url` and applies `steps` migrations (all when `None`); the migration test seeds at `Some(2)` and finishes with `None`. Postgres URLs are passed through unchanged |
+| `migrate_steps(url, steps)` (`sql/mod.rs`, `cfg(any(test, feature = "test-helpers"))`) | Opens `url` and applies `steps` migrations (all when `None`); the migration test seeds at `Some(2)` and finishes with `None`. Postgres URLs are passed through unchanged |
 | `drop_postgres_scratch(base_url, db)` | Best-effort `DROP DATABASE IF EXISTS "{db}" WITH (FORCE)`; a failure only prints |
 | `with_postgres_db_name(base, db)` (private) | Parses the URL and replaces its path |
 | `create_postgres_database(base_url, db)` (private) | `CREATE DATABASE "{db}"` on the maintenance connection |
 
 Generated scratch names must be `[a-z0-9_]`; quoting is defensive. The caller
 drops the database after the run so parallel runs never see each other's data.
+
+## Other store test-only seams
+
+These sit in production modules but are gated on
+`cfg(any(test, feature = "test-helpers"))`:
+
+| Item | Location | Purpose |
+| --- | --- | --- |
+| `SqlStore::connect_sql_only` | `sql/mod.rs` | Connect without Valkey |
+| `migrate_steps` | `sql/mod.rs` | Apply a bounded number of migrations |
+| `Store::from_parts` | `store/mod.rs` | Build a `Store` from existing Valkey and SQL handles |
+| `StoreError::client_msg` | `valkey/conn/mod.rs` | Build a client error from a bare message |
+| `valkey::Store::with_key_prefix` | `valkey/conn/mod.rs` | Isolate one test's keyspace |
+| `LiveRoomsRepo::slug_indexed` | `repos/live/slug.rs` | Read `room:index` membership |
+| `MediaCacheRepo::viewer_get` | `repos/media.rs` | Read back a stored viewer capability |
+| `LiveRoomsRepo::cas_state_as_holder_paused` | `repos/live/cas.rs` | Test seam: runs a pause hook between the CAS plan and the Valkey script (`doc(hidden)`) |

@@ -380,7 +380,7 @@ store failure to `RoomCheckError::Store` (fail closed).
 | `claim_slug(slug, state_json)` | Delegates to `claim_record` |
 | `claim_record(slug, state_json)` | Parses `RoomState`, forces `room_id = slug`, splits. (1) `insert_durable`: the unique slug is the exclusive claim; `false` returns `Ok(false)`. (2) `ephemeral_put` plus the non-pending item keys. (3) `SADD room:index`. A failure after (1) calls `undo_claim` |
 | `release_claim(slug)` | `DEL room:{slug}:identity`, then `release_room_slug` (index member and state key), then `delete_durable` last. The SQL row is the claim: a release that fails partway keeps the slug claimed, and a new owner never inherits a stale identity hash |
-| `slug_indexed(slug)` | `SISMEMBER room:index slug` |
+| `slug_indexed(slug)` | `SISMEMBER room:index slug`. Test support only (`cfg(any(test, feature = "test-helpers"))`) |
 
 ## `repos/live/sweep.rs`
 

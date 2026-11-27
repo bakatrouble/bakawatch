@@ -24,7 +24,7 @@ Both optional, so an absent `identity` object and `{}` behave the same.
 
 | Type | Endpoint | Wire shape | Notes / validation |
 | --- | --- | --- | --- |
-| `Credentials` (= `LoginRequest`) | `POST /api/auth/register`, `POST /api/auth/login` | `{username, password}` | Username 3–32 chars, `[a-zA-Z0-9_.-]`, matched case-insensitively; password at least the configured minimum (floor 8). Validation is in `crates/auth/src/local/mod.rs::validate_username` and the password policy, not in serde |
+| `Credentials` | `POST /api/auth/register`, `POST /api/auth/login` | `{username, password}` | Username 3–32 chars, `[a-zA-Z0-9_.-]`, matched case-insensitively; password at least the configured minimum (floor 8). Validation is in `crates/auth/src/local/mod.rs::validate_username` and the password policy, not in serde |
 | `AuthUser` | register `201`, login `200` | `{uid, username, siteRole}` | `siteRole` is `user` here; admin is set elsewhere |
 | `LogoutResponse` | `POST /api/auth/logout` | `{ok}` | Always `true` on success |
 | `DeleteAccountRequest` | `DELETE /api/account` | `{currentPassword?, typedUsername?}` | Password for local accounts; typed username for OIDC-only accounts |

@@ -145,7 +145,6 @@ removed from the registry and counts as kept. Socket liveness keeps a room.
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
 | `TEMP_ROOM_EMPTY_TTL_MS` | `pub const i64 = 24 * 60 * 60 * 1000` | Empty age that makes a temporary room sweepable. |
-| `DEFAULT_SWEEP_INTERVAL_SECS` | `pub const u64 = 600` | Default pass interval. |
 | `SweepOutcome` | `struct { checked: usize, deleted: usize }` (`Default, Copy`) | One pass. |
 | `SweepError` | `enum { Registry(SqlStoreError), Store(DeleteError) }` | The next tick retries. |
 | `sweepable` | `fn sweepable(state: &RoomState, now_ms: i64) -> bool` | Not permanent, no participants, and `empty_since` at least 24 h old; a record without the stamp is kept. |

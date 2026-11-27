@@ -11,9 +11,9 @@ only here; the methods are in [04-valkey-scripts.md](04-valkey-scripts.md)).
 | `admin` | pub | Account listing on SQL, session-revocation Lua script |
 | `cli_admin` | pub | Site-role and audit constants, `admin create` outcome, `set_site_role` |
 | `config` | pub | `StoreArgs` settings |
-| `contract` | pub | Behaviour suite the SQL backends run in their tests |
-| `contract_checks` | private | Per-area contract checks |
-| `contract_rename` | private | Room-rename contract checks |
+| `contract` | cfg(test) / feature `test-helpers` | Behaviour suite the SQL backends run in their tests (test support, not a library API) |
+| `contract_checks` | cfg(test) / feature `test-helpers`, private | Per-area contract checks |
+| `contract_rename` | cfg(test) / feature `test-helpers`, private | Room-rename contract checks |
 | `leases` | pub | Lock/lease TTL helpers, tokens, reclaim types, lock scripts |
 | `media` | pub | Local media meta, viewer capability, error types |
 | `password` | pub | `TRACK_SESSION_SCRIPT` for `user:{uid}:sessions` |

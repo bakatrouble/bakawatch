@@ -205,7 +205,7 @@ Depends on: `bakawatch_schema::room::RoomState`, `thiserror`.
 
 Note: the module header says the WS dispatch authorizes and then calls it, but
 display names now arrive through `PATCH /api/rooms/{id}/settings`
-(`room::settings::validate::apply_patch`). The authorization boundary statement
+(`room::settings::validate::apply_patch_with`). The authorization boundary statement
 still holds for the module.
 
 ---

@@ -15,7 +15,7 @@ Modules: `crates/ws/src/lib.rs`, `crates/ws/src/signal.rs`.
 | `impl Deref for WsState` | `type Target = RoomHub; fn deref(&self) -> &RoomHub` | The engine is reached through the state (`store()`, `fanout()`, `registry()`, `backend()`, `router()`, `serve_config()`, drain methods). | None. |
 | `WsState::new` | `pub fn new(hub: RoomHub) -> Self` | Default socket config, no account resolver. | None. |
 | `WsState::hub` | `pub fn hub(&self) -> &RoomHub` | The engine hub. | None. |
-| `WsState::with_socket_config` | `pub fn with_socket_config(mut self, config: SocketConfig) -> Self` | Overrides heartbeat intervals and caps (tests run the heartbeat fast). | None. |
+| `WsState::with_socket_config` | `pub fn with_socket_config(mut self, config: SocketConfig) -> Self` (`cfg(feature = "test-helpers")`) | Test support: overrides heartbeat intervals and caps (tests run the heartbeat fast). Not compiled into the normal library build. | None. |
 | `WsState::with_fanout_capacity` | `pub fn with_fanout_capacity(self, capacity: usize) -> Self` | Rebuilds the hub with a different broadcast capacity (queue-cap flood test). | None. |
 | `WsState::with_serve_config` | `pub fn with_serve_config(self, serve: WsConfig) -> Self` | Replaces the engine config (production wires the real one). | None. |
 | `WsState::socket_config` | `pub fn socket_config(&self) -> &SocketConfig` | Per-socket config applied to new connections. | None. |

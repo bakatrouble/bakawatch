@@ -25,7 +25,7 @@ pub struct SqlStore {
 | Method | Signature | Behaviour |
 | --- | --- | --- |
 | `connect` | `async fn connect(database_url: &str, valkey: Store) -> Result<Self, SqlStoreError>` | Opens the database, runs migrations, stores the Valkey handle |
-| `connect_sql_only` | `async fn connect_sql_only(database_url: &str) -> Result<Self, SqlStoreError>` | Same without Valkey; tests only. Valkey-backed reads then read every room with no live half |
+| `connect_sql_only` | `async fn connect_sql_only(database_url: &str) -> Result<Self, SqlStoreError>` (`cfg(any(test, feature = "test-helpers"))`) | Test support: same without Valkey. Valkey-backed reads then read every room with no live half |
 | `db` | `fn db(&self) -> &DatabaseConnection` | Raw handle for migration and schema tests |
 | `load_durable(condition)` / `load_durable_room(slug)` | `pub(crate)` | Batched durable loads (see [05-room-record.md](05-room-record.md)) |
 | `insert_durable`, `commit_durable`, `delete_durable` | `pub(crate)` | One write transaction each (`begin_write`) |

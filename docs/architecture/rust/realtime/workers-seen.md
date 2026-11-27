@@ -18,7 +18,7 @@ File and function only; a later agent writes the full worker docs.
 | 11 | Stale-refresh cooldown prune | `crates/realtime/src/resolve/stale_refresh/mod.rs` | `StaleRefresh::in_cooldown` |
 | 12 | argon2id offload (`spawn_blocking`, one call per hash/verify) | `crates/realtime/src/identity/argon.rs` | `blocking` |
 | 13 | Abandoned-resolve reclaim handler (invoked by the media crate's reclaim task) | `crates/realtime/src/resolve/reclaim.rs` | `handle_abandoned_resolve`, `handle_abandoned_resolve_live` |
-| 14 | Reclaim spawn gate and interval | `crates/realtime/src/resolve/reclaim.rs` | `should_spawn_reclaim`, `reclaim_task_interval` |
+| 14 | Reclaim interval (the spawn itself is unconditional in `main.rs`) | `crates/realtime/src/resolve/reclaim.rs` | `reclaim_task_interval` |
 
 Related but outside this crate:
 - `bakawatch_media::ytdlp::spawn_reclaim_task` walks

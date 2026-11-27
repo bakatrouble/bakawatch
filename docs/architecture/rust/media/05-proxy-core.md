@@ -18,9 +18,11 @@ HLS rewrite path.
 
 ## `upstream.rs` — media egress HTTP clients
 
-Every server-side media fetch (resolve, media proxy, HLS children, CORS probe,
-captions, playlist preview) goes through `upstream_client`. Proxy handling is
-explicit, never ambient.
+Server-side media fetches go through the shared egress builder. Buffered callers
+(CORS probe, SponsorBlock, the Jellyfin client) use `upstream_buffered_client`,
+which is built on `build_upstream_client`. The media proxy transport builds its
+own manual-redirect client on `egress_client_builder` (see below). Proxy handling
+is explicit, never ambient.
 
 | Item | Value / Signature | Purpose |
 | --- | --- | --- |
@@ -28,7 +30,6 @@ explicit, never ambient.
 | `UPSTREAM_BUFFERED_TIMEOUT` | `Duration = 30 s` | Total budget for buffered playlist/metadata fetches only |
 | `egress_client_builder` | `pub(crate) () -> Result<reqwest::ClientBuilder, reqwest::Error>` | `Client::builder().no_proxy()` (disables system proxy detection: `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, both cases), then `Proxy::all(proxy_url)?` when `bakawatch_egress::endpoint::proxy_url()` is set. Callers add their own timeouts and redirect policy |
 | `build_upstream_client` | `(connect: Duration, total: Option<Duration>) -> Result<reqwest::Client, reqwest::Error>` | Connect timeout plus optional total timeout |
-| `upstream_client` | `() -> Result<reqwest::Client, reqwest::Error>` | Connect timeout only; streaming callers use this |
 | `upstream_buffered_client` | `() -> Result<reqwest::Client, reqwest::Error>` | Connect + 30 s total; never for media segment streams |
 
 Side effects: TLS backend initialisation; no network at build time. Errors:
@@ -215,8 +216,9 @@ No side effects, no errors (invalid values are skipped).
 | `next_hop` (private) | `<D: DnsLookup>(dns, allow, target, response) -> Result<Option<String>, FetchFailure>` | Only for 3xx with a `Location`; resolves it against `target`; parse failure → `Upstream`; SSRF failure → log + `BlockedRedirect` | DNS lookup | `FetchFailure` |
 | `fetch_media` | `pub(crate) async <T: UpstreamTransport, D: DnsLookup>(upstream, dns, allow, payload, head_only, range) -> Result<FetchedMedia, FetchFailure>` | Initial fetch, then at most one redirect hop, each re-checked by `next_hop` | network + DNS per hop | `FetchFailure` |
 
-The redirect-disabled client is a documented deviation from
-`upstream_client()`: reqwest's redirect policy is client-level, and the shared
-egress client follows up to 10 redirects, so a manual single hop with an SSRF
-re-check is required here. Proxy handling is identical
+The proxy transport's client (`ReqwestUpstream::proxy_client`) is not built by
+`build_upstream_client`: it sets no connect or total timeout and disables
+redirects (`Policy::none()`). reqwest's redirect policy is client-level, and the
+shared egress clients follow up to 10 redirects, so a manual single hop with an
+SSRF re-check is required here. Proxy handling is identical
 (`egress_client_builder`).

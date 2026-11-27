@@ -71,7 +71,7 @@ Shared: `AnonymousIdentity` (`http/mod.rs`).
 
 | Type | Kind | Endpoint(s) | Doc |
 | --- | --- | --- | --- |
-| `Credentials` (`LoginRequest`) | request | `POST /api/auth/register`, `POST /api/auth/login` | [06](06-http-dtos.md) |
+| `Credentials` | request | `POST /api/auth/register`, `POST /api/auth/login` | [06](06-http-dtos.md) |
 | `AuthUser` | response | register `201`, login `200` | [06](06-http-dtos.md) |
 | `LogoutResponse` | response | `POST /api/auth/logout` | [06](06-http-dtos.md) |
 | `DeleteAccountRequest` | request | `DELETE /api/account` | [06](06-http-dtos.md) |

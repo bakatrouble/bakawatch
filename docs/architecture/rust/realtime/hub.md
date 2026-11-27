@@ -108,7 +108,6 @@ Types: `SocketId = u64`, private `Members = HashMap<SocketId, Option<String>>`,
 | `leave_all` | `async fn leave_all(&self, socket) -> Vec<Departure>` | Removes the socket from every room; returns rooms where the user has no other socket left; drops empty room entries. |
 | `is_empty` | `async fn is_empty(&self, room) -> bool` | True when absent or empty. |
 | `live_rooms` | `async fn live_rooms(&self) -> HashSet<String>` | Rooms with at least one member. |
-| `member_count` | `async fn member_count(&self, room) -> usize` | Tests. |
 | `leave` | `async fn leave(&self, room, socket)` | One room; drops the entry when empty. |
 | `remove_room` | `async fn remove_room(&self, room)` | After deletion; later `leave_all` is a no-op. |
 | `claim_ticker` | `fn claim_ticker(&self, room) -> bool` | `true` when this caller must spawn the ticker. Poison-safe lock. |
@@ -131,7 +130,6 @@ read, stale messages (`revision <= cached`) are ignored.
 | `RoomCache` | `struct { states: Arc<RwLock<HashMap<String, RoomState>>>, subs: Arc<Mutex<HashMap<String, AbortHandle>>> }`, `Clone, Debug, Default` | Newest state per room by live revision; `evict` drops it. |
 | `get` | `async fn get(&self, room_id) -> Option<RoomState>` | Clone of the cached state. |
 | `insert_newer` | `async fn insert_newer(&self, state: RoomState) -> bool` | Inserts only when the revision is newer; stale loses. |
-| `sub_count` | `fn sub_count(&self) -> usize` | Tests. |
 | `ensure_subscriber` | `fn ensure_subscriber(&self, room_id, state: &RoomHub)` | No-op when one runs. Spawns `live_subscriber` and stores its abort handle. Stops on shutdown or eviction. |
 | `evict` | `async fn evict(&self, room_id)` | Aborts the subscriber and drops the cached state. |
 | `apply_payload` | `async fn apply_payload(room, cache, backend, payload: &str)` | `decode_state_message`; malformed → `warn!` and skip; inline state → `apply_inline`; revision-only → `resync_from_store`. |

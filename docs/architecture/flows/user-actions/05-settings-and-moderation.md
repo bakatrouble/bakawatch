@@ -81,7 +81,7 @@ merge sets `displayName` (null when cleared).
 **Wire.** `PATCH /api/rooms/{id}/settings` body `{displayName: string|null,
 identity?}`.
 
-**Backend chain.** `apply_patch` → `room::display_name::set_display_name`
+**Backend chain.** `apply_patch_with` → `room::display_name::set_display_name`
 (rejects over-long/control characters → `invalid_payload`; `None` clears);
 persist; fan-out snapshot + admission notice.
 
@@ -173,11 +173,13 @@ existing password.
 `sendPatch({joinPassword: null})`. On success the input clears (the component
 does this when the promise resolves true).
 
-**Backend chain.** `apply_patch`: `Some(None)` → `clear_join_password`
-(disables the flag, clears hash/salt, stamps `join_password_updated_at`,
-bumps `admission_version`); `Some(Some(pw))` →
-`identity::argon::set_join_password_async` (argon2id hash + salt, bumps
-version). An explicit empty string is refused earlier as `invalid_payload`.
+**Backend chain.** `hash_join_change` hashes a new password off-thread
+(argon2id hash + salt) before the write. `apply_patch_with`, inside the fenced
+write: `None`/`Some(None)` → `clear_join_password` (disables the flag, clears
+hash/salt, stamps `join_password_updated_at`, bumps `admission_version`);
+`Some(Some((hash, salt)))` → `apply_join_password` (sets the stored hash and
+salt, bumps version). An explicit empty string is refused earlier as
+`invalid_payload`.
 Persist, fan out snapshot + `room:admission:changed` (public view only; the
 hash/salt never leave the server).
 

@@ -102,7 +102,7 @@ entry missing if the second command fails, and the sweep walks the index only.
 
 | Method | Command / script | Returns |
 | --- | --- | --- |
-| `viewer_get(room_id, user_id)` | `GET` | `Option<ViewerCapability>`; unparsable → `None` |
+| `viewer_get(room_id, user_id)` | `GET` (test support only, `cfg(any(test, feature = "test-helpers"))`) | `Option<ViewerCapability>`; unparsable → `None` |
 | `viewer_put(room_id, user_id, cap, ttl_secs)` | `VIEWER_PUT_SCRIPT` | `()`; serialization failure → `ViewerError::Unavailable` |
 | `viewer_delete(room_id, user_id)` | `VIEWER_DELETE_SCRIPT` | `()` |
 | `viewer_delete_room(room_id)` | `VIEWER_SWEEP_SCRIPT` | `()`; the swept count is discarded |

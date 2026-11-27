@@ -50,7 +50,6 @@ and room context.
 | Method | Signature | Purpose | Side effects | Errors |
 | --- | --- | --- | --- | --- |
 | `ProxyHls::new` | `(store, dns, allow) -> Self` | Cache TTL 15 s (`HLS_REWRITE_CACHE_TTL_SECS`), empty LRU | none | none |
-| `ProxyHls::with_ttl` | `(self, ttl: Duration) -> Self` | Override the TTL (tests use zero for always-miss) | none | none |
 | `impl HlsRewrite::rewrite_playlist` | `async (&self, body: Vec<u8>, _content_type, target_url: String, payload: ProxyPayload) -> HlsRewriteOutcome` | The rewrite flow below | DNS per child, Valkey writes per child, in-process cache insert | none surfaced; failures map to `Passthrough` |
 
 ### Rewrite flow

@@ -75,10 +75,8 @@ function does not re-parse env text.
 | --- | --- | --- | --- | --- |
 | `parse_http_url` (private) | `(raw) -> Result<(Url, String), UrlSafetyError>` | Parse; require `http`/`https`; normalize the host; empty host → `InvalidUrl` | none | `InvalidUrl`, `UnsupportedScheme` |
 | `assert_public_http_url_with_allowlist` | `(raw, allow) -> Result<Url, UrlSafetyError>` | Parse + `check_hostname`; a literal IPv4/IPv6 host goes through `check_ip` | none | as above |
-| `assert_public_http_url` | `(raw) -> Result<Url, UrlSafetyError>` | Same with an empty allowlist | none | as above |
 | `assert_public_http_url_resolved_with_allowlist` | `(raw, lookup: &dyn DnsLookup, allow) -> Result<Url, UrlSafetyError>` | The sync check, then: a literal IP or an allowlisted hostname skips re-resolution; otherwise `lookup.lookup(host)` (error or empty → `DnsLookupFailed`), then `check_ip` on **every** address; one blocked address rejects the URL | DNS lookup | `DnsLookupFailed`, `BlockedIp` |
 | `assert_public_http_url_resolved_with_allowlist_impl` (private) | same arguments | Implementation of the above | as above | as above |
-| `assert_public_http_url_resolved` | `(raw, lookup) -> Result<Url, UrlSafetyError>` | Same with an empty allowlist | DNS | as above |
 
 These functions never follow redirects and never connect; they only parse and
 resolve.

@@ -112,8 +112,6 @@ Constants: `PREVIEW_NOT_FOUND_CODE` (`preview_not_found`),
 | `parse_import_payload` | `fn parse_import_payload(preview_id: &str, entry_ids: Vec<String>) -> Option<(String, Vec<String>)>` | Non-empty trimmed preview id, no empty entry ids. |
 | `parse_import_payload_value` | `fn parse_import_payload_value(payload: &Value) -> Option<(String, Vec<String>)>` | Decodes `{previewId, entryIds}` (camelCase, extra keys ignored) then the above. |
 | `authorize_import` | `fn authorize_import(record, room_id, caller_id) -> Result<(), Box<ServerMessage>>` | Room and caller must match the record; `Err` is the `unauthorized` event, revealing nothing. |
-| `preview_not_found_event` | `fn -> ServerMessage` | `room:error` `preview_not_found`. |
-| `invalid_payload_event` | `fn -> ServerMessage` | `room:error` `invalid_payload`. |
 | `outcome_view` | `fn outcome_view(&ImportOutcome) -> OutcomeView` | Wire view: entry/item ids and issue reasons only, no stored URL. |
 | `import_entries` | `fn import_entries(state, record: &PreviewRecord, entry_ids, ctx, dns, allow) -> ImportOutcome` | Seeds the duplicate set with the canonical URLs of live items. Per entry: unknown id → `skipped`/`unknown_entry`; canonical duplicate of a live item or earlier entry → `skipped`/`duplicate`; no free slot → `skipped`/`playlist_limit`; preview `unavailable` → `failed` with that reason; otherwise `add_resolving` (SSRF still applies) and stamps `importedFromPlaylistId` and `isLive` on the item and on the `playlist.add` log detail. `Limit` → skipped, `Ssrf` → failed with the reason, other errors → failed with the code. |
 

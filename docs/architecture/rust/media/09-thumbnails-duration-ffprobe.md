@@ -8,7 +8,7 @@ Files: `crates/media/src/thumbnail/mod.rs`, `thumbnail/keys.rs`,
 | --- | --- | --- |
 | `thumbnail/mod.rs` | disk cache, single-flight guard, ffmpeg generation | `bakawatch_egress::guard`, `bakawatch_egress::endpoint::proxy_url`, `crate::ffprobe::probe_attached_pic`, `thumbnail::keys`, `tokio::fs`, `tokio::process`, `std::sync::LazyLock/Mutex` |
 | `thumbnail/keys.rs` | cache key, served URL, key validation, frame offset | `bakawatch_store::tokens::url_sha256_hex` |
-| `ffprobe.rs` | every ffprobe read | `easy-ffprobe`, `url`, `tokio::time`, `std::process`, `bakawatch_egress::endpoint::proxy_url` |
+| `ffprobe.rs` | every ffprobe read | `easy-ffprobe`, `url`, `tokio::time`, `bakawatch_egress::endpoint::proxy_url` |
 | `duration.rs` | duration acceptance policy | `bakawatch_egress::guard`, `crate::ffprobe::{probe_duration, DurationError}` |
 | `sponsorblock.rs` | segment fetch, video-id parsing, `enrich_resolved` | `bakawatch_schema::room::{SPONSOR_CATEGORIES, SponsorSegment}`, `serde`, `serde_json`, `url`, `crate::model::ResolvedMedia`, `crate::upstream::upstream_buffered_client`, `tokio::time`, `reqwest` |
 
@@ -44,7 +44,6 @@ and YouTube/Vimeo brands are never given to ffmpeg/ffprobe.
 | Method / function | Signature | Purpose | Side effects | Errors |
 | --- | --- | --- | --- | --- |
 | `cache_dir` | `() -> PathBuf` | `THUMBNAIL_CACHE_DIR` when set, else `<temp>/bakawatch-thumbnails` | reads env | none |
-| `ffmpeg_available` | `() -> bool` | Runs `ffmpeg -version` | **subprocess** | `false` on any failure |
 | `ThumbnailCache::new` | `(dir) -> Self` | Empty in-flight set | none | none |
 | `ThumbnailCache::shared` | `() -> &'static Self` | Process-wide `LazyLock` over `cache_dir` | first call reads env | none |
 | `ThumbnailCache::dir` | `(&self) -> &Path` | Cache dir | none | none |
@@ -77,9 +76,10 @@ Generation failure is a no-op on the item; the caller swallows the error.
 
 ## `ffprobe.rs`
 
-Every ffprobe read in the crate: binary availability, container duration, and
-the attached-picture stream index. Output is parsed with `easy-ffprobe`
-(`-print_format json -show_format -show_streams -v quiet`); the workspace pins
+Every ffprobe read in the crate: container duration and the attached-picture
+stream index. There is no production binary-availability check; the unit tests
+carry their own (see the test-support note below the table). Output is parsed
+with `easy-ffprobe` (`-print_format json -show_format -show_streams -v quiet`); the workspace pins
 a fork whose `VideoStream.level` is optional (PNG/MJPEG attached pictures),
 whose async entry point type-checks, and whose async child sets
 `kill_on_drop`.
@@ -90,12 +90,16 @@ whose async entry point type-checks, and whose async child sets
 | `PROBE_SIZE_BYTES` (private) | `5 * 1024 * 1024` | `-probesize` |
 | `ANALYZE_DURATION` (private) | `5 s` | `-analyzeduration` |
 | `DurationError` | `enum { Blocked(String), Probe(String) }` | `"blocked URL: {0}"`, `"probe failed: {0}"` |
-| `ffprobe_available` | `() -> bool` | Runs `ffprobe -version` (**subprocess**) |
 | `probe_duration` | `async (target) -> Result<f64, DurationError>` | `run`, then `format.duration`; absent → `Probe("ffprobe reported no duration")` |
 | `probe_attached_pic` | `async (url: &Url) -> Option<u32>` | `run(url)` and `attached_pic_index`; any failure is `None` |
 | `run` (private) | `async (target) -> Result<FfProbe, String>` | `probe_config(endpoint::proxy_url())`, `tokio::time::timeout(PROBE_TIMEOUT, easy_ffprobe::ffprobe_async_config(...))`; timeout → "ffprobe timed out" |
 | `probe_config` (private) | `(proxy: Option<String>) -> easy_ffprobe::Config` | Timeout = `PROBE_TIMEOUT`, probesize, analyzeduration, protocol whitelist `http,https,tls,tcp` (plus `httpproxy` when a proxy is set — ffmpeg opens HTTPS through it and the whitelist would refuse it otherwise); `http_proxy` when set |
 | `attached_pic_index` | `(&FfProbe) -> Option<u32>` | First stream with `disposition.attached_pic == 1` whose index fits `u32` |
+
+Test support (not in the library): `ffprobe_available` and `ffmpeg_available`
+(`-version` probes) live in `crates/media/tests/unit/support.rs`. The standalone
+`crates/media/tests/ffprobe_timeout.rs` binary carries its own copy of
+`ffprobe_available`, so its only `ffprobe` child is the one under test.
 
 Leniency: a stream body that fails to parse is kept as `Unknown` with its index
 and disposition (so a later attached picture is still found); a stream without

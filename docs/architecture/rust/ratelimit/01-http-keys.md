@@ -28,10 +28,7 @@ Modules: `crates/ratelimit/src/lib.rs`, `http.rs`, `keys.rs`.
 | `ROOM_CREATE_BURST` | `pub const u32 = 60` | Room-create burst. | — |
 | `OTLP_IP_PER_MINUTE` | `pub const u32 = 120` | OTLP browser proxy sustained rate. | — |
 | `OTLP_IP_BURST` | `pub const u32 = 120` | OTLP burst. | — |
-| `PLAYLIST_PREVIEW_PER_MINUTE` | `pub const u32 = 30` | Playlist preview sustained rate (a chosen default, not a specified number). | — |
-| `PLAYLIST_PREVIEW_BURST` | `pub const u32 = 30` | Playlist preview burst. | — |
 | `KeyedRateLimitLayer<K>` | `pub type = GovernorLayer<K, NoOpMiddleware, Body>` | Concrete layer type: extractor `K`, no-op middleware, axum `Body`. | — |
-| `keyed_limit<K: KeyExtractor>` | `pub fn keyed_limit(per_minute: u32, burst: u32, extractor: K, on_denied: impl Fn(GovernorError) -> Response + Send + Sync + 'static) -> Option<KeyedRateLimitLayer<K>>` | `None` when `per_minute == 0` (`60s.checked_div`) or `burst == 0`; the caller must refuse startup rather than install no limit. Otherwise builds `GovernorConfigBuilder` with `period = 60s / per_minute`, `burst_size`, and sets `on_denied` as the error handler. | Allocates the limiter state. |
 | `keyed_limit_nonzero<K: KeyExtractor>` | `pub fn keyed_limit_nonzero(per_minute: NonZeroU32, burst: NonZeroU32, extractor: K, on_denied: ...) -> KeyedRateLimitLayer<K>` | Same from proven-nonzero quotas. The `finish()` `None` arm is dead by construction; it logs an error and calls `std::process::exit(1)` instead of running unlimited. | May exit the process on an impossible configuration. |
 
 Requests whose key cannot be extracted are denied by the layer: missing socket

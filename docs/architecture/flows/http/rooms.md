@@ -187,8 +187,9 @@ Handler chain:
      (`Unauthorized` on mismatch);
    - `check_owner`, `is_site_admin`;
    - `authorize_and_validate` (table above);
-   - `apply_patch` on a clone: `set_join_password_async` (argon2id off-thread),
-     `set_default_role`, `set_youtube_iframe`, `set_display_name`, `set_sponsor_block`.
+   - `hash_join_change` (argon2id off-thread, before the write), then
+     `apply_patch_with` inside the fenced `room_state_update`: join-password apply or
+     clear, `set_default_role`, `set_youtube_iframe`, `set_display_name`, `set_sponsor_block`.
 3. Without a slug change: the fenced CAS write, then
    `hub.changes::publish_room_changed` — `room:snapshot` plus `room:admission:changed`, both
    room-scoped.

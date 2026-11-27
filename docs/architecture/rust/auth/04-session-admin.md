@@ -20,7 +20,7 @@ Modules: `crates/auth/src/session/mod.rs`, `session/store.rs`,
 | --- | --- | --- | --- |
 | `SESSION_USER_KEY` | `pub const &str = "uid"` | Session data key holding the logged-in account uid. | — |
 | `SESSION_TTL_DAYS` | `pub const i64 = 30` | Sliding session lifetime in days. | — |
-| `test_session` | `pub fn test_session<S: SessionStore>(store: S) -> Session` (`cfg(any(test, feature = "test-helpers"))`) | `Session::new(None, Arc::new(store), None)` for tests. | None. |
+| `test_session` | `pub fn test_session<S: SessionStore>(store: S) -> Session` (`cfg(any(test, feature = "test-helpers"))`) | Test support: `Session::new(None, Arc::new(store), None)`. Not in the normal library build. | None. |
 | `login_session` | `pub async fn login_session(session: &Session, uid: &str) -> Result<(), session::Error>` | Cycles the session id (so a pre-login id cannot be reused), then inserts `uid`. | Session store write on the response path; error propagates. |
 | `session_user` | `pub async fn session_user(session: &Session) -> Option<String>` | The logged-in uid, or `None` for anonymous (a store error also reads as `None`). | Session read. |
 | `destroy_session` | `pub async fn destroy_session(session: &Session) -> Result<(), session::Error>` | `session.delete()`: removes the record; the cookie is cleared on the response. | Session store delete. |
@@ -79,7 +79,6 @@ record's `expiry_date`, giving a sliding ~30-day expiry.
 | `append` | `async fn append(store, actor, action, target) -> Result<(), UpdateError>` (private) | Appends one SQL `audits` row. | Audit write. |
 | `audit_entry` | `pub fn audit_entry(actor: &str, action: AuditAction, target: &str) -> AuditEntry` | The entry `{actor, action, target, occurred_at}` with `occurred_at = OffsetDateTime::now_utc()`. | None. |
 | `revoke_all_sessions` | `pub async fn revoke_all_sessions(store: &Store, uid: &str) -> Result<(), UpdateError>` | One store step (`revoke_sessions_fast`) deleting records and index entries; logs the revoked count. | Session deletion. |
-| `session_uid` | `pub async fn session_uid(session: &Session) -> Option<String>` | `session_user` re-export for callers that need the id only. | Session read. |
 
 ## `admin/create.rs` — `admin create` decision logic
 

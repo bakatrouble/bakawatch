@@ -43,8 +43,9 @@ the pair is ignored. `hub` is `Some` in production.
    `room:snapshot` to the room (`FanoutEvent::room`).
 5. **Follow-up resolve** (`persist.rs:finish_resolve`) when the op asked for it: run the T19
    resolver synchronously (`resolve::live::run_resolver`), mint every upstream URL
-   (`resolve::mint::finalize_resolve` — proxy tokens, captions, audio, thumbnail), apply the
-   outcome with `playlist::cmd::apply_resolved` or `apply_resolve_error`, then
+   (`resolve::prepared::prepare_outcome`, before the write — proxy tokens, captions, audio,
+   thumbnail), apply the outcome inside the fenced write with `resolve::prepared::apply_prepared`
+   (which calls `playlist::cmd::apply_resolved` or `apply_resolve_error`), then
    `update_and_fanout` again. An empty source URL (local file) skips the run.
 
 Error mapping (`crates/api/src/routes/playlist/mod.rs:error_response`):

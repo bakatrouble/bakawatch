@@ -17,7 +17,7 @@ Depends on: `crate::room::state::now_ms`, `bakawatch_schema::room`,
 `crate::hub::{RoomHub, changes::publish_room_changed}`,
 `crate::room::lifecycle::delete::{check_owner, is_site_admin}`,
 `crate::room::{display_name, security, settings::sponsor, lifecycle::slugs}`,
-`crate::identity::{stored_identity_matches, argon::set_join_password_async}`.
+`crate::identity::{stored_identity_matches, argon::hash_join_password}`.
 
 ---
 
@@ -83,9 +83,11 @@ with the slug already normalized. Public fields, no methods.
 | Item | Signature | Behaviour |
 | --- | --- | --- |
 | `authorize_and_validate` | `fn authorize_and_validate(saved: &RoomState, actor: &Caller, owner: bool, admin: bool, patch: SettingsPatch) -> Result<ValidatedPatch, SettingsRefusal>` | Resolves the role (owner flag → `Owner`, else the participant row, else `Guest`). Per-field authorization, all before any value check: `join_password` owner, `default_role` owner, `youtube_iframe` owner **or** site admin, `display_name` owner/moderator, `sponsor_block` owner. `slug` requires owner **and** an `Account` caller **and** `saved.owner_kind == User` (anonymous owners get `Unauthorized`). Then value checks: empty password string → `InvalidPayload`; `default_role == Some(None)` → `InvalidPayload`; `default_role == Some(Some(Owner))` → `InvalidPayload`; slug trimmed empty → `InvalidPayload`, `normalize_custom_slug` failure → `SlugInvalid`. |
-| `apply_patch` | `async fn apply_patch(state: &mut RoomState, patch: &ValidatedPatch) -> Result<(), SettingsRefusal>` | Password: `Some(None)` → `clear_join_password`; `Some(Some(pw))` → `set_join_password_async` (a hashing error maps to `InvalidPayload`). `default_role` → `set_default_role` (`Err` → `InvalidPayload`). `youtube_iframe` → `set_youtube_iframe`. `display_name` → `set_display_name` (`Err` → `InvalidPayload`). `sponsor_block` → `set_sponsor_block` (its error propagates). Order is fixed, so earlier fields may already be applied when a later one refuses — but the caller applies to a throwaway clone, so nothing persists. |
+| `hash_join_change` | `async fn hash_join_change(patch: &ValidatedPatch) -> Result<JoinChange, SettingsRefusal>` | Runs before the room write. `None` / `Some(None)` pass through; `Some(Some(pw))` rejects an empty password (`InvalidPayload`), then hashes with `hash_join_password` on the blocking pool (a failure maps to `InvalidPayload`). Returns `JoinChange` (`Some(Some((phc, salt)))` to set, `Some(None)` to clear). |
+| `apply_patch_with` | `fn apply_patch_with(state: &mut RoomState, patch: &ValidatedPatch, join: &JoinChange) -> Result<(), SettingsRefusal>` | Sync, so it runs inside a fenced room write. Join change: `Some(None)` → `clear_join_password`; `Some(Some((hash, salt)))` → `apply_join_password`. `default_role` → `set_default_role` (`Err` → `InvalidPayload`). `youtube_iframe` → `set_youtube_iframe`. `display_name` → `set_display_name` (`Err` → `InvalidPayload`). `sponsor_block` → `set_sponsor_block` (its error propagates). Order is fixed, so earlier fields may already be applied to the working copy when a later one refuses. `room_state_update` then returns the refusal (`Mutate`) and writes nothing. |
 
-Side effects: state only (hashing runs off-thread). Errors: `SettingsRefusal`.
+Side effects: state only. The hashing happens in `hash_join_change`, before this
+call. Errors: `SettingsRefusal`.
 
 ---
 

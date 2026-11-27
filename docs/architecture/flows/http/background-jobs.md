@@ -29,8 +29,9 @@ synchronously, `import_preview` enqueues one job per remaining `is_lazy_remote()
    - re-load the room; skip when the item is gone or no longer `resolving`;
    - take the resolve lease `media:ytdlp:resolve-lease:{room}:{item}` with `SET NX`
      (`store.leases.try_acquire`), the single-flight guard; the loser skips;
-   - run the resolver closure (`run_resolver`), mint every URL (`finalize_resolve`), apply
-     the outcome, save, release the lease; the extract itself runs under the URL lock
+   - run the resolver closure (`run_resolver`), mint every URL (`prepare_outcome`, before the
+     write), apply the outcome (`apply_prepared`, inside the fenced write), save, release the
+     lease; the extract itself runs under the URL lock
      `media:ytdlp:lock:{sha256(url)}`; the lease is tracked in
      `media:ytdlp:pending-resolves` so a crash is reclaimed (section 4);
 3. the saved room is published as `room:snapshot`; an error event goes to the actor alone

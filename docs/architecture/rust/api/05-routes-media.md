@@ -23,7 +23,7 @@ Modules: `routes/health.rs`, `local.rs`, `local_gate.rs`, `local_range.rs`,
 | `HealthState` | `#[derive(Clone)] pub struct` | Five `Arc<dyn Fn ...>` closures: ping Valkey, drain flag, yt-dlp metrics, yt-dlp statistics, rate-limit snapshot. `Debug` is implemented manually (`finish_non_exhaustive`). | — |
 | `HealthState::live` | `pub fn live(store: &Store, hub: &RoomHub, ytdlp: Option<&YtDlp>) -> Self` | Production state: `Store::is_healthy` ping, `RoomHub::is_draining`, yt-dlp hook counters and `YtDlp::statistics_json()`, an all-zero rate-limit snapshot until `with_rate_metrics`. A missing handle reads as zeroed metrics and `null` statistics. | No I/O at build time; the closures do I/O per request. |
 | `HealthState::with_rate_metrics` | `pub fn with_rate_metrics(self, metrics: RateLimitMetrics) -> Self` | Replaces the rate-limit snapshot closure with the shared counters. | None. |
-| `HealthState::fake` | `pub fn fake(valkey_up: bool, draining: bool, metrics: YtDlpMetrics, statistics: Option<Value>) -> Self` | Canned values for tests (`None` is the no-handle shape). | None. |
+| `HealthState::fake` | `pub fn fake(valkey_up: bool, draining: bool, metrics: YtDlpMetrics, statistics: Option<Value>) -> Self` (`cfg(feature = "test-helpers")`) | Test support: canned values (`None` is the no-handle shape). Not compiled into the normal library build. | None. |
 | `HealthState::valkey_up` | `async fn valkey_up(&self) -> bool` (private) | Runs the ping closure. | One Valkey `PING`. |
 | `HealthState::draining` | `fn draining(&self) -> bool` (private) | Reads the drain closure. | None. |
 | `HealthState::metrics` | `fn metrics(&self) -> YtDlpMetrics` (private) | Reads the hook counters. | None. |

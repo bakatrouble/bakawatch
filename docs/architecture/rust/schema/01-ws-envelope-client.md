@@ -121,7 +121,7 @@ The bucket arithmetic lives outside this crate; only the kind is defined here.
 ### Typed command converters (`ws/client/mod.rs`)
 
 * `playback_command_from_message(&ClientMessage) -> Result<PlaybackCommand, PlaybackError>`
-  maps the seven playback variants to `PlaybackCommand` and calls
+  maps the six playback variants to `PlaybackCommand` and calls
   `check_command`; any other variant is `PlaybackError::InvalidPayload`.
 * `playlist_command_from_message(&ClientMessage) -> Result<PlaylistCommand, serde_json::Error>`
   maps the five playlist variants; any other variant is a custom decode error

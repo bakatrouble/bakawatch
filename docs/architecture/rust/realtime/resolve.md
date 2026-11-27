@@ -102,8 +102,12 @@ failure marks the item `error` with the message and clears `playableUrl`.
 | `mint_thumbnail` (private) | `async fn -> Option<String>` | Best-effort; `None` on failure (`warn!`). |
 | `prepare_outcome` (`resolve/prepared.rs`) | `async fn prepare_outcome<D>(store, dns, outcome: Result<ResolvedMedia, ResolveFailure>, target: &MintTarget) -> PreparedOutcome` | `Ok` → `mint_resolved` (`Resolved` or `MintFailed`); `Err` → `Failed(failure)`. Touches no room record, so it runs before a fenced write. |
 | `apply_prepared` (`resolve/prepared.rs`) | `fn apply_prepared(state: &mut RoomState, item_id, prepared: &PreparedOutcome, ctx) -> Result<(), PlaylistCmdError>` | `Resolved` → `apply_resolved`; `MintFailed` clears `playable_url` and calls `apply_resolve_error(message)`; `Failed` → `apply_resolve_error(failure)`. Pure; the caller runs it inside the CAS closure. |
-| `finalize_resolve` | `async fn finalize_resolve<D>(state: &mut RoomState, store, dns, outcome, ctx, target) -> Result<(), PlaylistCmdError>` | `prepare_outcome` then `apply_prepared` on an in-memory state. Persisting is the caller's. |
 | `handle_abandoned_resolve_with_mint` | `async fn handle_abandoned_resolve_with_mint<D, F, Fut>(store, dns, serve, target: MintTarget<'_>, resolve: F) -> ReclaimDecision` | Reclaim wrapper: resolves, mints, then `reclaim::handle_abandoned_resolve`; a mint failure becomes `ResolveFailure::MetadataFailed("proxy mint failed: ...")`, so the item is marked error and no raw URL lands. |
+
+There is no combined production helper. Callers run `prepare_outcome` before
+the fenced room write and `apply_prepared` inside it. The test helper
+`finalize_resolve` (`tests/unit/resolve/mint/tests/mod.rs`) runs the same two
+steps in sequence on an in-memory state.
 
 ---
 
@@ -160,7 +164,6 @@ error with `RESOLVE_ABANDONED` (`resolve_abandoned`).
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
-| `should_spawn_reclaim` | `fn should_spawn_reclaim(has_live_store: bool) -> bool` | Identity; `main.rs` gates the spawn to the live Valkey backend. |
 | `reclaim_task_interval` | `fn reclaim_task_interval(serve: &WsConfig) -> Duration` | `reclaim_interval_ms(serve.ytdlp_timeout_ms)` — `max(5 s, lock_ttl × 500 ms)`. |
 | `PendingResolve` (private) | `struct { state, url, name }` | The selected item plus its room state. |
 | `load_pending_resolve` (private) | `async fn -> Result<Option<PendingResolve>, ()>` | Loads the room; absent → `Ok(None)`; load error → `Err(())` with `warn!`; item absent or not `resolving` → `Ok(None)`. |

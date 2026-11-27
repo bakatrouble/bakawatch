@@ -58,13 +58,14 @@ pub enum StoreError {
 }
 ```
 
-Two constructors centralise client-side failures so other crates never name
-`redis`:
+The production constructor centralises client-side failures so other crates
+never name `redis`:
 
-* `StoreError::client_msg(&'static str) -> Self`
 * `StoreError::client_detail(code: &'static str, detail: impl Into<String>) -> Self`
 
-Both build `redis::RedisError::from((redis::ErrorKind::Client, ...))`.
+It builds `redis::RedisError::from((redis::ErrorKind::Client, ...))`.
+`StoreError::client_msg(&'static str) -> Self` builds the same shape from a bare
+message. It is test support (`cfg(any(test, feature = "test-helpers"))`).
 
 ### Methods
 
@@ -74,7 +75,7 @@ Both build `redis::RedisError::from((redis::ErrorKind::Client, ...))`.
 | `conn` | `fn conn(&self) -> ConnectionManager` (private) | Clones the manager |
 | `connect` | `async fn connect(url: &str) -> Result<Self, StoreError>` | `connect_with_timeout(url, 2000 ms)` |
 | `connect_with_timeout` | `async fn connect_with_timeout(url: &str, op_timeout: Duration) -> Result<Self, StoreError>` | Rejects URLs not starting `redis://` or `rediss://` with `InvalidScheme`; opens `redis::Client`, then `ConnectionManager::new`; logs `valkey connected` (host only, no credentials) |
-| `with_key_prefix` | `fn with_key_prefix(&self, prefix: &str) -> Self` | Clone with every key, channel and script key prefixed; callers still pass unprefixed keys |
+| `with_key_prefix` | `fn with_key_prefix(&self, prefix: &str) -> Self` (`cfg(any(test, feature = "test-helpers"))`) | Test support: clone with every key, channel and script key prefixed; callers still pass unprefixed keys |
 | `prefixed` | `fn prefixed(&self, key: &str) -> String` | `format!("{}{key}", self.prefix)`; used by pub/sub callers |
 | `pk` | `fn pk(&self, key: &str) -> String` (private) | Alias of `prefixed` |
 | `ping` | `async fn ping(&self) -> Result<(), StoreError>` | `PING`; non-`PONG` reply becomes a client error "unexpected PING reply" |

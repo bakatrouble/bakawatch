@@ -24,8 +24,7 @@ Used by `CheckSuccess.playbackMode` and playlist item `playbackMode`.
 ### `PlaybackOp`
 
 `Play`, `Pause`, `Seek`, `Rate`, `SponsorCancel`, `SponsorUndo`;
-`ALL` has the six in that order. `message_type(self)` returns the wire name;
-`from_message_type(&str) -> Option<Self>` parses it.
+`ALL` has the six in that order. `message_type(self)` returns the wire name.
 
 | Op | Wire type |
 | --- | --- |
@@ -56,7 +55,7 @@ All are camelCase, carry `type` (default `""`) and the flattened `Envelope`.
 
 ### `PlaybackCommand`
 
-Enum wrapping the seven structs; `op()` returns the `PlaybackOp`.
+Enum wrapping the six structs; `op()` returns the `PlaybackOp`.
 
 ### Validation
 
@@ -66,12 +65,11 @@ Enum wrapping the seven structs; `op()` returns the `PlaybackOp`.
 | `check_target_ms(f64)` | Same range check |
 | `check_rate(f64)` | Rejects non-finite, `< 0.25`, `> 3.0` |
 | `check_command(&PlaybackCommand)` | Applies the above per variant; sponsor commands have no numeric checks |
-| `decode_command(msg_type, envelope: &Value)` | Parses the op, deserialises the matching struct (any error → `InvalidPayload`), then runs `check_command` |
 
-`Err` from any of these means nack `invalid_payload`. The transport-level
-`command_from_message(&ClientMessage)` lives in `bakawatch-ws`; this crate has
-the typed converter in `ws/client/mod.rs` (see
-[01-ws-envelope-client.md](01-ws-envelope-client.md)).
+`Err` from any of these means nack `invalid_payload`. The typed converter is
+`playback_command_from_message(&ClientMessage)` in `ws/client/mod.rs` (see
+[01-ws-envelope-client.md](01-ws-envelope-client.md)); the ws crate calls it
+directly.
 
 ## Playlist commands (`shared/playlist/command.rs`)
 
@@ -100,8 +98,8 @@ clicks must never switch the playing item; use `playlist:advance`.
 ### `PlaylistCommand`
 
 `Select`, `Advance`, `ItemError`, `ItemDuration`, `ItemTitle`.
-`decode_playlist_command(msg_type, envelope)` parses the matching struct or
-returns the serde decode error (mapped to `invalid_payload` by the caller).
+`playlist_command_from_message(&ClientMessage)` maps the matching typed variant
+or returns the serde decode error (mapped to `invalid_payload` by the caller).
 Range checks stay on the typed structs at the call site.
 
 ## Preview and import views (`shared/playlist/import.rs`)

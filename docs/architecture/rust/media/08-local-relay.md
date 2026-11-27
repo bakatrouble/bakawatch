@@ -139,7 +139,7 @@ request with no answer inside the route's timeout 504s.
 | `ProviderTable::mark_ready` | `(&self, room_id, media_id, owner_user_id, socket)` | Adds the socket, updates the owner | lock | none |
 | `ProviderTable::mark_unready` | `(&self, room_id, media_id, socket) -> bool` | Removes one socket; `true` when presence hit zero (entry removed) | lock | none |
 | `ProviderTable::socket_gone` | `(&self, socket) -> Vec<(String,String,String)>` | Removes the socket everywhere; returns `(room, media, owner)` triples that hit zero (need viewer invalidation) | lock | none |
-| `ProviderTable::is_online` / `owner_of` | `(&self, room_id, media_id) -> bool` / `-> Option<String>` | Presence / owner | lock | none |
+| `ProviderTable::is_online` | `(&self, room_id, media_id) -> bool` | Presence (any socket serves the media id in the room) | lock | none |
 | `local_media_read_event` | `(room_id, request_id, local_media_id, start, end) -> ServerMessage` | S2C `local-media:read` with `targetUserId: ""` | none | none |
 | `local_media_read_event_for` | `(room_id, owner_user_id, request_id, local_media_id, start, end) -> ServerMessage` | Same with the owner as target | none | none |
 | `parse_chunk_payload` | `(ChunkMessage<'_>) -> Result<ChunkOutcome, ChunkParseError>` | Rejects a whitespace-only `requestId`; an `error` field yields `ProviderError`; otherwise requires a non-blank media id and base64 `data` (STANDARD engine) | none | `BadPayload` |
