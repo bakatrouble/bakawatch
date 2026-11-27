@@ -266,3 +266,16 @@ impl SessionClockMessage {
         }
     }
 }
+
+impl RoomJoinMessage {
+    /// Accounts join under their display name (else the username): an explicit
+    /// `username` still wins, anonymous petnames are untouched.
+    pub fn fill_account_name(&mut self, presence_name: Option<&str>) {
+        if self.username.is_none()
+            && let Some(name) = presence_name
+            && !name.trim().is_empty()
+        {
+            self.username = Some(name.to_owned());
+        }
+    }
+}

@@ -55,17 +55,6 @@ struct JoinRequest {
     msg: RoomJoinMessage,
 }
 
-/// Accounts join under their display name (else the username): an explicit
-/// `username` still wins, anonymous petnames are untouched.
-fn fill_account_name(msg: &mut RoomJoinMessage, presence_name: Option<&str>) {
-    if msg.username.is_none()
-        && let Some(name) = presence_name
-        && !name.trim().is_empty()
-    {
-        msg.username = Some(name.to_owned());
-    }
-}
-
 /// local-media: mint the viewer capability for the joining identity and attach it to
 /// the direct `session:capabilities` event.
 async fn attach_viewer_token(
@@ -83,13 +72,10 @@ async fn attach_viewer_token(
     let Some(user) = join_user else {
         return;
     };
-    bakawatch_realtime::hub::local_media::attach_viewer_token(
-        state.hub(),
-        room,
-        &user,
-        &mut reply.direct,
-    )
-    .await;
+    state
+        .hub()
+        .attach_viewer_token(room, &user, &mut reply.direct)
+        .await;
 }
 
 /// Log a rejected join with the reason carried by the direct reply.
@@ -178,10 +164,7 @@ impl WsState {
         let account_session = self.account_session(session).await;
         let account = account_session.as_ref().map(|a| a.caller.clone());
         let mut msg = msg.clone();
-        fill_account_name(
-            &mut msg,
-            account_session.as_ref().map(|a| a.presence_name.as_str()),
-        );
+        msg.fill_account_name(account_session.as_ref().map(|a| a.presence_name.as_str()));
         JoinRequest { account, msg }
     }
 }

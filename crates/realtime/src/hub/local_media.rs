@@ -30,25 +30,20 @@ pub struct ReadyMeta {
     pub content_type: Option<String>,
 }
 
-/// Attach a fresh viewer capability to the `session:capabilities` events of
-/// a join reply. Does nothing without a store or when minting fails.
-pub async fn attach_viewer_token(
-    hub: &RoomHub,
-    room: &str,
-    user: &str,
-    direct: &mut [ServerMessage],
-) {
-    let Ok(viewer_token) = issue_viewer_capability(hub.store(), room, user).await else {
-        return;
-    };
-    for event in direct {
-        if let ServerMessage::SessionCapabilities(capabilities) = event {
-            capabilities.payload.viewer_token = Some(viewer_token.clone());
+impl RoomHub {
+    /// Attach a fresh viewer capability to the `session:capabilities` events of
+    /// a join reply. Does nothing without a store or when minting fails.
+    pub async fn attach_viewer_token(&self, room: &str, user: &str, direct: &mut [ServerMessage]) {
+        let Ok(viewer_token) = issue_viewer_capability(self.store(), room, user).await else {
+            return;
+        };
+        for event in direct {
+            if let ServerMessage::SessionCapabilities(capabilities) = event {
+                capabilities.payload.viewer_token = Some(viewer_token.clone());
+            }
         }
     }
-}
 
-impl RoomHub {
     /// Apply a JSON `local-media:chunk` sent by socket `sock`: deliver it to the
     /// parked read. Returns `invalid_payload` for a malformed shape, nothing
     /// otherwise. A socket that does not serve the parked read's media gets no
