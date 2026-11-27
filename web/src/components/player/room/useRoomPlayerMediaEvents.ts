@@ -4,6 +4,7 @@
 import { type Ref, watch } from 'vue';
 import { mediaSnapshot, playerLog } from '../../../player/playerLog';
 import { scrubbing } from '../../../player/scrubbing';
+import { reportUiError } from '../../../telemetry/ui-error';
 import { dismissPlayerError } from '../skin/usePlayerSkin';
 import type { VideoJsPlayerApi } from '../video/VideoJsPlayer.vue';
 import type { RoomPlayerEmits } from './room-player-types';
@@ -177,6 +178,7 @@ export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) 
     function onMediaError(): void {
         sync.setBuffering(false);
         sync.setMediaError(sync.describeError());
+        reportUiError('player', sync.describeError());
         sync.logTransition('error', sync.readTimeSec(), sync.mediaElement()?.error?.code ?? 0);
         const itemId = options.itemId();
         if (itemId !== null) {

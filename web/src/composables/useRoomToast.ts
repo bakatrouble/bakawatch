@@ -6,6 +6,7 @@
 import type { ToastProps } from '@nuxt/ui/components/Toast.vue';
 import { useToast } from '@nuxt/ui/composables';
 import { nextTick } from 'vue';
+import { reportUiError } from '../telemetry/ui-error';
 
 // Watching glyph; the toast's icon slot class spins it.
 const PROGRESS_TOAST_ICON = 'i-lucide-loader-circle';
@@ -30,6 +31,9 @@ export function useRoomToast() {
     const owned = new Set<string>();
 
     function event(color: RoomToastColor, title: string, description?: string): void {
+        if (color === 'error') {
+            reportUiError('room-toast', description ? `${title}: ${description}` : title);
+        }
         toast.add({ title, description, color });
     }
 
