@@ -1,9 +1,9 @@
-//! Playback command tests (T11): pure state mutations, no Valkey.
+//! Playback command tests: pure state mutations, no Valkey.
 //!
 //! Each command updates the room state as specified; invalid rates are
 //! rejected; seeks clamp to the item duration; every success bumps the
 //! generation, stamps the clock, and appends an action-log entry. The guest
-//! gate itself is covered in `dispatch::router`'s unit tests (T10 runs before
+//! gate itself is covered in `dispatch::router`'s unit tests (runs before
 //! any of this code).
 //!
 //! Commands run through the typed path: [`decode_playback`] validates the

@@ -13,7 +13,7 @@
 //! - no free playlist slot left → `skipped` / `playlist_limit`;
 //! - entry flagged unavailable in the preview → `failed` with that reason;
 //! - otherwise the item is added with `ingestStatus: resolving` through the
-//!   T12 add path ([`add_resolving`](crate::playlist::cmd::add_resolving)),
+//!   playlist add path ([`add_resolving`](crate::playlist::cmd::add_resolving)),
 //!   so the per-entry SSRF gate still applies (a rejection gives `failed`
 //!   with its reason). No resolver runs per entry here: resolution stays lazy.
 //!   The REST caller resolves the new queue head after the save (it plays

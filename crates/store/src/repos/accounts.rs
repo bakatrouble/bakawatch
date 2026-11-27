@@ -30,7 +30,7 @@ pub struct StoredAccount {
     pub password_hash: String,
     /// Site role: `user` or `admin`.
     pub site_role: SiteRole,
-    /// Disabled accounts cannot log in (set by A07).
+    /// Disabled accounts cannot log in (set by admin).
     pub disabled: bool,
     /// When the account was created.
     pub created_at: OffsetDateTime,

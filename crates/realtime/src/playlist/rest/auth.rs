@@ -71,7 +71,7 @@ where
             }
         },
     };
-    // Anonymous callers prove the pair against the stored hash (T06), the
+    // Anonymous callers prove the pair against the stored hash, the
     // same check the room-deletion path runs for anonymous owners — but for
     // every participant here, not just the owner. First-seen identities are
     // minted by `room:join`; REST only verifies, never stores.

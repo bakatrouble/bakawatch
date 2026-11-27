@@ -146,14 +146,14 @@ impl RoomHub {
         &self.router
     }
 
-    /// In-flight local-file provider reads (L01), completed by
+    /// In-flight local-file provider reads, completed by
     /// `local-media:chunk` on the owner's socket.
     #[must_use]
     pub fn pending_chunks(&self) -> &PendingChunks {
         &self.pending
     }
 
-    /// Local-file provider presence (L01): which owner sockets serve which
+    /// Local-file provider presence: which owner sockets serve which
     /// media id. Zero sockets means zero presence.
     #[must_use]
     pub fn providers(&self) -> &ProviderTable {

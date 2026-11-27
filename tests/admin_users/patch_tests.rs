@@ -58,7 +58,7 @@ async fn disable_revokes_sessions_and_login_is_refused() {
         [] as [std::string::String; 0],
     );
     drop((cookie, cookie2));
-    // A later login is refused with 403 (A01 behavior, verified here).
+    // A later login is refused with 403 (behavior, verified here).
     let session = test_session(sessions.clone());
     let response = login(
         axum::extract::State(AuthState::new(

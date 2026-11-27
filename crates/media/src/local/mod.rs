@@ -1,4 +1,4 @@
-//! Local-file relay (L01): HTTP range route + provider channel.
+//! Local-file relay: HTTP range route + provider channel.
 //!
 //! The provider browser holds the `File`; the server never sees uploads
 //! (`POST /api/media/local` stays 410). Viewers fetch byte ranges through

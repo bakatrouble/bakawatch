@@ -1,8 +1,8 @@
-//! `DELETE /api/rooms/{id}`: room deletion (T25).
+//! `DELETE /api/rooms/{id}`: room deletion.
 //!
 //! Body `{confirm: "<slug>", userId?, userSecret?}`: `confirm` must equal
 //! the room slug exactly. The caller is the owner — the session account, or
-//! the anonymous `userId + userSecret` pair (T06) for anonymous-owned rooms —
+//! the anonymous `userId + userSecret` pair for anonymous-owned rooms —
 //! or a site admin. Wrong confirm is `400 confirm_mismatch`, neither owner
 //! nor admin is `403 forbidden`, unknown room is `404 room_not_found`, and
 //! success is `204` with no body. Admin deletions of someone else's room

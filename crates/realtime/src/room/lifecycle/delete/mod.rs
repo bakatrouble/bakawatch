@@ -16,7 +16,7 @@
 //! Proxy tokens need no sweep: the media proxy checks the room state key
 //! through [`LiveRoomsRepo`](bakawatch_store::repos::LiveRoomsRepo), so a
 //! deleted room rejects its tokens. The caller must be the owner (session
-//! account, or the anonymous `userId + userSecret` pair, T06) or a site
+//! account, or the anonymous `userId + userSecret` pair, anonymous pair) or a site
 //! admin; an admin deleting someone else's room writes one entry through
 //! [`AuditRepo::append_audit`](bakawatch_store::repos::AuditRepo::append_audit)
 //! (SQL in production).
@@ -86,7 +86,7 @@ pub fn delete_audit_entry(
 }
 
 /// Whether `actor` owns `state`: id match, plus the secret check for
-/// anonymous owners (T06). Store failures map to [`DeleteError::Store`].
+/// anonymous owners. Store failures map to [`DeleteError::Store`].
 pub async fn check_owner(
     store: &Store,
     state: &RoomState,

@@ -1,11 +1,11 @@
-//! Remote media resolve pipeline (T19).
+//! Remote media resolve pipeline.
 //!
 //! Order: SSRF gate → configured Jellyfin link (SYNC-245, server API, relay)
 //! → `.ts` reject → Jellyfin/Emby HLS shape → native fast path → yt-dlp
-//! extract (T16) → generic direct-link content check ([`direct_link`]) →
+//! extract → generic direct-link content check ([`direct_link`]) →
 //! ladder → paired HLS master → probe.
 //!
-//! Relay token minting is T20. YouTube caption tracks come from the yt-dlp
+//! Relay token minting is done by the media proxy. YouTube caption tracks come from the yt-dlp
 //! extract (`captions::build_text_tracks`), which native providers always take.
 
 pub mod audio_lang;
@@ -63,7 +63,7 @@ async fn resolve_jellyfin(
 
 /// Metadata fetch for one URL. `YtDlp` implements this; tests use a fake so
 /// they never touch the network. The per-extract `format_args` come from
-/// [`ytdlp_selection_args`] (capped by [`PLAYBACK_MAX_HEIGHT`]); T16 applies
+/// [`ytdlp_selection_args`] (capped by [`PLAYBACK_MAX_HEIGHT`]); yt-dlp applies
 /// them on a cloned downloader because the crate takes extra args at builder
 /// time only.
 pub trait Extractor {
@@ -126,7 +126,7 @@ pub struct ResolveInput<'a, E: Extractor, T: ProbeTransport> {
     /// DNS for the SSRF re-resolve check. `Send + Sync` so the pipeline
     /// future stays `Send` and axum handlers can await it directly.
     pub dns: &'a (dyn DnsLookup + Send + Sync),
-    /// yt-dlp extractor (T16) or a test fake.
+    /// yt-dlp extractor or a test fake.
     pub extractor: &'a E,
     /// CORS prober over `upstream_buffered_client()` or a test fake.
     pub cors: &'a CorsProbe<T>,

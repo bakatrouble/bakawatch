@@ -104,7 +104,7 @@ impl HealthState {
         }
     }
 
-    /// Attach the shared rate-limit rejection counters (N04): the same
+    /// Attach the shared rate-limit rejection counters: the same
     /// handle the limited routes count into, so `/api/health` reports live
     /// `rateLimit.limits`. Additive: [`HealthState::live`] defaults to an
     /// all-zero snapshot when this is not called.

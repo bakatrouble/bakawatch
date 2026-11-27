@@ -1,4 +1,4 @@
-//! Bounded LRU cache of rewritten HLS playlists (T21).
+//! Bounded LRU cache of rewritten HLS playlists.
 //!
 //! Keyed by playlist URL hash (see
 //! [`url_sha256_hex`](bakawatch_store::repos::tokens::url_sha256_hex)). Bounded at

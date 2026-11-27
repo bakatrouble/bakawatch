@@ -9,7 +9,7 @@ use crate::ws::ServerMessage;
 /// only when the socket joined that room. `None` broadcasts to every socket
 /// (used by tests and floods; room traffic always sets the room).
 /// `target_user_id` narrows delivery further to one user's sockets
-/// (L02 P2P signaling): non-target sockets skip the event server-side.
+/// (P2P signaling): non-target sockets skip the event server-side.
 #[derive(Clone, Debug)]
 pub struct FanoutEvent {
     /// Target room, or `None` for every socket.
@@ -41,7 +41,7 @@ impl FanoutEvent {
         }
     }
 
-    /// An event for one user's sockets in `room_id` only (L02 signaling).
+    /// An event for one user's sockets in `room_id` only (signaling).
     /// Sockets of other users skip it server-side; it never reaches them.
     #[must_use]
     pub fn room_target(room_id: &str, user_id: &str, value: ServerMessage) -> Self {

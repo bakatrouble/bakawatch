@@ -1,10 +1,10 @@
-//! HLS playlist rewrite for the media proxy (T21).
+//! HLS playlist rewrite for the media proxy.
 //!
 //! [`ProxyHls`] is the production [`HlsRewrite`] impl, wired in the API
 //! proxy route. The handler buffers an HLS body and calls it;
 //! every URI in the playlist becomes a same-origin `/api/media/proxy/{token}`
 //! path, minted through [`mint_or_reuse`](super::mint::mint_or_reuse) so each
-//! child passes the SSRF gate (T18) carrying the parent token's referer,
+//! child passes the SSRF gate carrying the parent token's referer,
 //! user agent and room context.
 //!
 //! URI kinds covered (master + media playlists, parsed with `m3u8-rs`

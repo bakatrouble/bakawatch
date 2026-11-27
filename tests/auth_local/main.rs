@@ -1,4 +1,4 @@
-//! Local accounts end-to-end (A01): register, login, logout, sessions.
+//! Local accounts end-to-end: register, login, logout, sessions.
 //!
 //! HTTP tests run against [`Store`](bakawatch_store::Store) (fresh live
 //! Valkey keyspace plus in-memory SQLite per test) plus a real

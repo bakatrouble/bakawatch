@@ -1,4 +1,4 @@
-//! Response headers for the media proxy (T20).
+//! Response headers for the media proxy.
 //!
 //! Header list: only this set is ever forwarded, so
 //! upstream `set-cookie` and friends never leak to browsers. Every proxied
@@ -56,7 +56,7 @@ pub fn passthrough_headers(upstream: &[(String, String)], range: Option<&str>) -
 }
 
 /// Headers for a directly served playlist body (synthetic paired-HLS master
-/// or a T21 rewrite). Short cache: segments move, playlists change.
+/// or a HLS rewrite). Short cache: segments move, playlists change.
 #[must_use]
 pub fn playlist_headers(content_type: &str) -> HeaderMap {
     let mut headers = HeaderMap::new();
@@ -76,7 +76,7 @@ pub fn playlist_headers(content_type: &str) -> HeaderMap {
 
 /// Heuristic before buffering a body: is this likely an HLS playlist?
 /// (URL suffix, mpegurl content type, or opaque CDN octet-stream without a
-/// segment/media extension). The `#EXTM3U` body sniff stays in T21 with the
+/// segment/media extension). The `#EXTM3U` body sniff stays in HLS rewrite with the
 /// rewrite itself.
 #[must_use]
 pub fn hls_target_hint(target_url: &str, content_type: &str) -> bool {

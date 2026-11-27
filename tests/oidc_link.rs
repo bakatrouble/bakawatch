@@ -1,4 +1,4 @@
-//! OIDC link/unlink (A03): link attaches a verified identity to the
+//! OIDC link/unlink: link attaches a verified identity to the
 //! logged-in session user (409 on cross-account conflict), unlink drops it
 //! unless it is the last login method, and both routes need a session.
 //!

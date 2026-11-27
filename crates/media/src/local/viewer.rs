@@ -1,4 +1,4 @@
-//! Viewer capability: `vt=&uid=` tokens for the range route (L01).
+//! Viewer capability: `vt=&uid=` tokens for the range route.
 //!
 //! A capability binds a viewer (`room_id`, `user_id`) to a random token and
 //! to the IP that first uses it. It lives at `viewer:{room}:{user}` with a

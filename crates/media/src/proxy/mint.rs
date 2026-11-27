@@ -1,4 +1,4 @@
-//! SSRF-gated, deduped proxy-token mint (T20).
+//! SSRF-gated, deduped proxy-token mint.
 //!
 //! The payload and the helpers live in [`bakawatch_store::repos::tokens`], the
 //! token repo is reached through the store handle, and the SSRF gate lives
@@ -29,7 +29,7 @@ pub enum MintError {
     Store(#[from] TokenStoreError),
 }
 
-/// Comment replacing an SSRF-blocked paired child (same rule as T21 in the
+/// Comment replacing an SSRF-blocked paired child (same rule as HLS rewrite in the
 /// HLS layer: the private URL is never echoed, never passed through).
 pub const PAIRED_BLOCKED_COMMENT: &str = "#EXT-X-PROXY-BLOCKED: child URI dropped (SSRF)";
 
@@ -94,7 +94,7 @@ where
     Ok(token)
 }
 
-/// Mint a token whose body is served directly (paired-HLS master from T19).
+/// Mint a token whose body is served directly (paired-HLS master from resolve).
 /// `anchor_url` is SSRF-gated and stored for the proxy's check; the body is
 /// never fetched. Always a fresh token with no by-url index.
 pub async fn mint_synthetic_playlist<D>(

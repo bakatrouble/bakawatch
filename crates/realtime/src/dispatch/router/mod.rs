@@ -1,11 +1,11 @@
 //! Message router: string dispatch over wire `type`.
 //!
-//! `room:join` and the six playback commands (T11) are matched here;
-//! playlist handlers land in T12 through the same match. Messages that fail
+//! `room:join` and the six playback commands are matched here;
+//! playlist handlers land through the same match. Messages that fail
 //! the transport parse (unknown or removed `type` values) never reach
 //! this router: the transport answers them with `room:error` /
 //! `invalid_payload` directly. Every mutating type is role-gated here
-//! first (T10): unauthorized senders get `room:error` / `unauthorized`.
+//! first: unauthorized senders get `room:error` / `unauthorized`.
 //!
 //! Rate limits: the WS buckets from `bakawatch-ratelimit` (`room`) are
 //! checked in [`Router::route`] for the hot types below. A hot message that
@@ -27,15 +27,15 @@ pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_eve
 use governor::clock::{Clock, QuantaClock};
 
 /// Which dispatch handler owns a message. `Join` is `room:join`;
-/// `Playback` carries the playback command (T11). Playlist variants are the
-/// T12 commands.
+/// `Playback` carries the playback command. Playlist variants are the
+/// playlist commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HandlerId {
     /// `room:join` (see [`super::join`]).
     Join,
     /// A playback command (see [`crate::room::playback`]).
     Playback(PlaybackOp),
-    /// A T12 playlist command (see [`crate::playlist::cmd`]).
+    /// A playlist command (see [`crate::playlist::cmd`]).
     Playlist,
     /// `participant:update` presence heartbeat (see
     /// [`crate::room::presence`]): the sender's entry absorbs the
@@ -52,7 +52,7 @@ pub enum HandlerId {
     /// [`crate::room::presence`]): stored on the sender's entry, no
     /// fan-out; success answers nothing directly.
     ViewerPreferences,
-    /// A T23 playlist preview (see [`crate::playlist::preview`]).
+    /// A playlist preview (see [`crate::playlist::preview`]).
     PlaylistPreview,
 }
 
@@ -90,15 +90,15 @@ pub enum RouteOutcome {
     /// Run the `room:join` flow (needs the store + config; see
     /// [`super::store_join`]).
     Join,
-    /// Run a playback command against the room state (T11): the transport
+    /// Run a playback command against the room state: the transport
     /// loads, applies, persists, and fans out `room:control`.
     Playback(PlaybackOp),
-    /// Run a T12 playlist command: the transport loads the room, applies the
-    /// op (resolving via T19 for first-play of imported items), persists,
+    /// Run a playlist command: the transport loads the room, applies the
+    /// op (resolving via resolve for first-play of imported items), persists,
     /// and fans out `room:snapshot`. The command is built from the typed
     /// message.
     Playlist,
-    /// Run a T23 playlist preview: validate, enumerate flat, store, and
+    /// Run a playlist preview: validate, enumerate flat, store, and
     /// reply `playlist:preview:result` on the sender's socket.
     PlaylistPreview,
     /// Run `participant:update`: patch the sender's presence fields,
@@ -150,7 +150,7 @@ impl<C: Clock> Router<C> {
     /// Route one inbound message. Hot types are bucket-checked first (needs
     /// the sender's `(room, user)` key; without a key no check is possible
     /// and the message flows on). Every mutating type in the table is
-    /// then role-gated in this one place (T10): unauthorized senders get
+    /// then role-gated in this one place: unauthorized senders get
     /// `room:error` / `unauthorized`. Messages without a dispatch handler
     /// (`room:delete`, the local-media provider messages — all intercepted by
     /// the transport before routing) nack `invalid_payload`.

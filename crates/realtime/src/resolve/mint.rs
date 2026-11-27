@@ -1,7 +1,7 @@
-//! Proxy-token mint for resolved relay playlist items (S05).
+//! Proxy-token mint for resolved relay playlist items.
 //!
-//! The T19 resolver returns relay plans with raw upstream URLs. Minting runs
-//! through the T20 path ([`mint_or_reuse`]: SSRF-gated, deduped by URL, 7 d
+//! The resolver returns relay plans with raw upstream URLs. Minting runs
+//! through the path ([`mint_or_reuse`]: SSRF-gated, deduped by URL, 7 d
 //! sliding TTL, room + item context) and the item `playableUrl` becomes the
 //! same-origin `/api/media/proxy/{token}` URL; `sourceUrl` keeps the
 //! original. Direct plans keep their direct URL. YouTube timedtext caption
@@ -13,7 +13,7 @@
 //! `playableUrl`, so a raw (possibly private) upstream URL never lands on
 //! the item. Paired-HLS masters mint each child URI first (SSRF-gated,
 //! deduped) so the synthetic body carries only same-origin proxy URLs — a
-//! blocked child is dropped with a comment line (same rule as T21), never
+//! blocked child is dropped with a comment line (same rule as HLS rewrite), never
 //! passed raw — then mint one synthetic token for the rewritten master.
 //!
 //! Wiring: add/retry via `resolve::live`, reclaim via
@@ -51,7 +51,7 @@ pub struct MintTarget<'a> {
 }
 
 /// Mint the playable URL for one resolved item. Direct plans keep the raw
-/// URL; relay plans mint through T20 with room + item context. `Err` carries
+/// URL; relay plans mint through media proxy with room + item context. `Err` carries
 /// the mint failure message, for `ingestError`.
 pub async fn mint_playable_url<D>(
     store: &Store,
@@ -121,7 +121,7 @@ where
 /// Two kinds of `src` are minted: YouTube timedtext URLs (no CORS headers,
 /// browsers refuse the raw URL) and any URL that carries a server API key
 /// (Jellyfin subtitles, which must never reach a browser). Each is minted
-/// through T20 ([`mint_or_reuse`]: SSRF-gated, deduped, room + item context)
+/// through media proxy ([`mint_or_reuse`]: SSRF-gated, deduped, room + item context)
 /// and its `src` becomes the same-origin `/api/media/proxy/{token}` URL with
 /// `needs_mint` cleared. A track whose mint fails is dropped (warning
 /// logged, without the URL) — tracks are best-effort, and a raw URL must
@@ -196,7 +196,7 @@ fn must_mint(src: &str) -> bool {
     is_youtube_timedtext_url(src) || carries_api_key(src)
 }
 
-/// Mint one track source through T20 and return its proxy URL.
+/// Mint one track source through media proxy and return its proxy URL.
 async fn mint_track_src<D>(
     store: &Store,
     dns: &D,
@@ -258,7 +258,7 @@ fn apply_minted_playable(media: &mut ResolvedMedia, playable: &str) {
     }
 }
 
-/// Mint a resolved thumbnail image through T20. `None` on failure: the item
+/// Mint a resolved thumbnail image through media proxy. `None` on failure: the item
 /// then keeps its generated (or no) thumbnail, never the raw URL.
 async fn mint_thumbnail<D>(
     store: &Store,
@@ -285,7 +285,7 @@ where
     }
 }
 
-/// Reclaim wrapper: the T19 `resolve` outcome is minted (room + item
+/// Reclaim wrapper: the resolver outcome is minted (room + item
 /// context) before [`handle_abandoned_resolve`] applies it. A mint failure
 /// maps to [`ResolveFailure::MetadataFailed`], which the reclaim pass marks
 /// `error` fail-closed — the raw URL never lands on the item.

@@ -1,4 +1,4 @@
-//! Shared auth pieces for the capability-gated local-file routes (L01/L03,
+//! Shared auth pieces for the capability-gated local-file routes (local-media,
 //! The peer-address extractor and the per-viewer rate-limit key.
 //!
 //! Split from [`super::local_range`] to keep both range files under the

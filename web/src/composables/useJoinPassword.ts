@@ -1,4 +1,4 @@
-// Join-password gate (G10): set when room:join is rejected with
+// Join-password gate: set when room:join is rejected with
 // password_required / invalid_password; submit resends room:join with
 // joinPassword through socket.retryJoin (same identity, memory only).
 import { ref } from 'vue';

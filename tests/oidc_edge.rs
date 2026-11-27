@@ -1,4 +1,4 @@
-//! OIDC handler edge cases (A02): disabled config, unreachable IdP,
+//! OIDC handler edge cases: disabled config, unreachable IdP,
 //! provider errors, and state validation — no valid IdP round-trip needed.
 //!
 //! The full login flow against a fake IdP lives in `oidc_login.rs`.

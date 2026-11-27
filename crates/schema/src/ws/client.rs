@@ -42,7 +42,7 @@ pub enum MessageKind {
     RoomJoin,
 }
 
-// Flat C2S playback commands (T11).
+// Flat C2S playback commands.
 //
 // Thin re-export of [`crate::shared::playback`]
 // plus the typed-message conversion (needs the [`ClientMessage`] union).
@@ -92,7 +92,7 @@ pub fn playlist_command_from_message(
     }
 }
 
-// Flat C2S playlist ingest: preview (T23).
+// Flat C2S playlist ingest: preview.
 //
 // Owner or moderator only. Preview answers
 // `playlist:preview:result` on the sender's socket only. Adds and import
@@ -100,7 +100,7 @@ pub fn playlist_command_from_message(
 // [`bakawatch_realtime::playlist::cmd`], [`bakawatch_realtime::playlist::local`],
 // and [`bakawatch_realtime::playlist::import`].
 
-/// SSRF-gated flat playlist enumeration (T23, 30/min per room+user).
+/// SSRF-gated flat playlist enumeration (30/min per room+user).
 ///
 /// The record is stored under `playlist:preview:{previewId}` (TTL 900 s) and
 /// answered with `playlist:preview:result` on the sender's socket.
@@ -288,7 +288,7 @@ impl ClientMessage {
     }
 }
 
-/// Provider answer to a parked `local-media:read` (L01).
+/// Provider answer to a parked `local-media:read`.
 ///
 /// JSON form carries base64 `data` (or `error`); the binary fast path
 /// (`u32 BE id-len || requestId || raw bytes`) carries bytes only. Late or
@@ -320,7 +320,7 @@ pub struct LocalMediaChunkMessage {
     pub error: Option<String>,
 }
 
-/// Provider presence + relay meta publish (L01).
+/// Provider presence + relay meta publish.
 ///
 /// `ready: false` unmarks the socket and may invalidate the room's viewers.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -352,7 +352,7 @@ pub struct LocalMediaReadyMessage {
     pub ready: Option<bool>,
 }
 
-/// Range-route capability rotation (L01).
+/// Range-route capability rotation.
 ///
 /// Answers `session:capabilities` + `viewerToken` on the sender's socket.
 #[derive(Clone, Debug, Serialize, Deserialize)]

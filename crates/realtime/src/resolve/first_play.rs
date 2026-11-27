@@ -1,15 +1,15 @@
-//! Resolve-on-first-play for imported items (S10).
+//! Resolve-on-first-play for imported items.
 //!
 //! An import adds one item per entry with `ingestStatus: resolving` and no
 //! per-entry extract. `playlist:advance` onto such an item (or add/retry)
 //! reports it through [`SyncOutcome::Resolve`](crate::resolve::live::SyncOutcome),
 //! and [`resolve_item_once`] runs the single resolve: it re-loads the room, skips
-//! items that are no longer `resolving`, takes the N02 resolve lease with an
+//! items that are no longer `resolving`, takes the resolve lease with an
 //! atomic `SET NX` so two concurrent advances trigger at most one resolve,
-//! runs the resolver closure, mints through S05, and saves. The lease loser —
+//! runs the resolver closure, mints through proxy mint, and saves. The lease loser —
 //! or an advance onto a ready/error item — resolves nothing.
 //!
-//! Guard choice: the N02 resolve lease (`media:ytdlp:resolve-lease:{room}:{item}`,
+//! Guard choice: the resolve lease (`media:ytdlp:resolve-lease:{room}:{item}`,
 //! [`LeasesRepo`](bakawatch_store::repos::LeasesRepo)) is the single-flight
 //! guard, taken with [`try_acquire`](bakawatch_store::repos::LeasesRepo::try_acquire)
 //! (atomic `SET NX`). The item-state check (`resolving` + non-empty source URL)
@@ -17,7 +17,7 @@
 //! `Resolve` vs `Done`) and once after re-loading (the loser of a race sees
 //! `ready` and skips). No item-state write is used as a lock; the lease is the
 //! only atomic check-and-set. The lease is tracked in the reclaim SET, so a
-//! crash mid-resolve is re-queued by N05.
+//! crash mid-resolve is re-queued by resolve reclaim.
 
 use std::future::Future;
 
@@ -50,7 +50,7 @@ pub enum ResolveOnce {
     Failed,
 }
 
-/// Who a first-play resolve runs for, plus the S05 mint inputs. Bundles the
+/// Who a first-play resolve runs for, plus the mint inputs. Bundles the
 /// [`resolve_item_once`] call site so it stays under the argument-count lint
 /// (same reason [`MintTarget`](crate::resolve::mint::MintTarget) exists).
 #[derive(Clone, Copy)]
@@ -68,8 +68,8 @@ pub struct FirstPlayTarget<'a> {
 }
 
 /// Resolve one `resolving` item at most once: re-load, pre-filter on item
-/// state, take the N02 lease (`SET NX`), keep it renewed while `resolve`
-/// runs, mint (S05), save, and release the lease. `resolve` maps `(url, name)` to the T19 outcome.
+/// state, take the lease (`SET NX`), keep it renewed while `resolve`
+/// runs, mint, save, and release the lease. `resolve` maps `(url, name)` to the outcome.
 pub async fn resolve_item_once<D, F, Fut>(
     store: &Store,
     dns: &D,

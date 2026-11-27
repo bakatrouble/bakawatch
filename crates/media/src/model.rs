@@ -19,7 +19,7 @@ use std::fmt::Write as _;
 pub struct PairedVideo {
     /// yt-dlp `format_id`.
     pub id: String,
-    /// Source playlist URL (unminted; T20 proxies it).
+    /// Source playlist URL (unminted; the media proxy serves it).
     pub src: String,
     /// Frame height in px.
     pub height: u32,
@@ -37,7 +37,7 @@ pub struct PairedVideo {
 pub struct PairedAudio {
     /// yt-dlp `format_id`.
     pub id: String,
-    /// Source playlist URL (unminted; T20 proxies it).
+    /// Source playlist URL (unminted; the media proxy serves it).
     pub src: String,
     /// Audio codec string.
     pub codec: String,
@@ -55,7 +55,7 @@ pub struct PairedHls {
     pub videos: Vec<PairedVideo>,
     /// Audio renditions, default (original-language, else first) first.
     pub audios: Vec<PairedAudio>,
-    /// Generated master playlist (T20 serves/mints this).
+    /// Generated master playlist (the media proxy serves and mints this).
     pub master_playlist: String,
 }
 
@@ -82,14 +82,14 @@ pub struct ResolvedMedia {
     /// Id of the default stream, when any stream exists.
     pub default_stream_id: Option<String>,
     /// Caption tracks from the extract (no count cap); empty on
-    /// the native fast path until N03 enrichment fills them.
+    /// the native fast path until caption enrichment fills them.
     pub text_tracks: Vec<TextTrack>,
     /// Audio renditions (one per language, default first); empty without
     /// paired HLS audio. The choice stays per-viewer, never room state.
     pub audio_tracks: Vec<AudioTrack>,
     /// True for currently-live broadcasts.
     pub is_live: bool,
-    /// Split-AV pairing for T20 (YouTube-style separate video/audio HLS).
+    /// Split-AV pairing for the media proxy (YouTube-style separate video/audio HLS).
     pub paired_hls: Option<PairedHls>,
     /// Upstream thumbnail image (Jellyfin `Images/Primary`), unminted. The
     /// mint step replaces it with a same-origin proxy URL before it is
@@ -155,7 +155,7 @@ pub fn is_youtube_timedtext_url(src: &str) -> bool {
 }
 
 /// Generate the paired master playlist text from source URLs (the mint layer
-/// rewrites the children to proxy URLs before serving, S09). One
+/// rewrites the children to proxy URLs before serving, proxy mint). One
 /// `EXT-X-MEDIA` alternate per audio rendition, default first.
 #[must_use]
 pub fn build_paired_master(videos: &[PairedVideo], audios: &[PairedAudio]) -> String {

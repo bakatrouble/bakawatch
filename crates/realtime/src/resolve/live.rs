@@ -1,5 +1,5 @@
-//! Live playlist wiring: Live store + T19 resolver for the socket-kept
-//! `playlist:*` commands (T12) — select, advance, and the player
+//! Live playlist wiring: Live store + resolver for the socket-kept
+//! `playlist:*` commands — select, advance, and the player
 //! write-backs. (Adds, reorder, remove, retry, and import run the
 //! same pure reducers from the REST playlist handlers.)
 //!
@@ -116,7 +116,7 @@ pub fn apply_sync_op(
     }
 }
 
-/// Resolve one URL through the T19 pipeline. Returns the raw outcome;
+/// Resolve one URL through the pipeline. Returns the raw outcome;
 /// [`persist_outcome`] mints relay plans before applying.
 ///
 /// `pub` (not `pub(crate)`) so the API REST playlist path can run the
@@ -231,7 +231,7 @@ pub async fn begin_playlist_live(
 /// Run the pending resolve for `item_id` after its resolving snapshot already
 /// fanned out. Returns the final events only: `[snapshot]` when the resolve
 /// applied (ready or error, same id), `[]` when skipped, `[room:error]` when
-/// the store step failed. Single-flight through the N02 resolve lease. A
+/// the store step failed. Single-flight through the resolve lease. A
 /// resolved item with no known duration also yields a duration probe job
 ///, and a frameable one a thumbnail job: both run in
 /// the background after this returns, without blocking the resolve or the

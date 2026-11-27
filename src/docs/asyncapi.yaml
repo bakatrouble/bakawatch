@@ -793,7 +793,7 @@ components:
       required:
       - requestId
       description: |-
-        Provider answer to a parked `local-media:read` (L01).
+        Provider answer to a parked `local-media:read`.
 
         JSON form carries base64 `data` (or `error`); the binary fast path (`u32 BE id-len || requestId || raw bytes`) carries bytes only. Late or unknown `requestId`s are dropped silently. The inline `requestId` doubles as the envelope dedupe id.
     LocalMediaReadMessage:
@@ -834,7 +834,7 @@ components:
       - start
       - end
       description: |-
-        Ask the provider for `[start, end]` of a local file (L01, S2C).
+        Ask the provider for `[start, end]` of a local file (S2C).
 
         `targetUserId` addresses the owner's socket; other members ignore it. Fully flat: no nested `payload` object.
     LocalMediaReadyMessage:
@@ -874,7 +874,7 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-
-        Provider presence + relay meta publish (L01).
+        Provider presence + relay meta publish.
 
         `ready: false` unmarks the socket and may invalidate the room's viewers.
     MediaStream:
@@ -1102,7 +1102,7 @@ components:
           description: Advisory client playhead in ms, `0..=86400000`.
       allOf:
       - $ref: "#/components/schemas/Envelope"
-      description: Pause playback (T11). `currentTimeMs` is advisory only.
+      description: Pause playback. `currentTimeMs` is advisory only.
     PlaybackPlayMessage:
       type: object
       properties:
@@ -1118,7 +1118,7 @@ components:
           description: Advisory client playhead in ms, `0..=86400000`.
       allOf:
       - $ref: "#/components/schemas/Envelope"
-      description: Unpause / start playback (T11). `currentTimeMs` is advisory only.
+      description: Unpause / start playback. `currentTimeMs` is advisory only.
     PlaybackPosition:
       type: object
       properties:
@@ -1153,7 +1153,7 @@ components:
       - playbackRate
       allOf:
       - $ref: "#/components/schemas/Envelope"
-      description: Change the playback rate (T11). Out-of-range rates are rejected.
+      description: Change the playback rate. Out-of-range rates are rejected.
     PlaybackSeekDetail:
       type: object
       properties:
@@ -1188,7 +1188,7 @@ components:
       - targetMs
       allOf:
       - $ref: "#/components/schemas/Envelope"
-      description: Seek the playhead (T11). Bucketed at 30 cells per 15 s.
+      description: Seek the playhead. Bucketed at 30 cells per 15 s.
     PlaybackSkipCancelledDetail:
       type: object
       properties:
@@ -1633,7 +1633,7 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-
-        SSRF-gated flat playlist enumeration (T23, 30/min per room+user).
+        SSRF-gated flat playlist enumeration (30/min per room+user).
 
         The record is stored under `playlist:preview:{previewId}` (TTL 900 s) and answered with `playlist:preview:result` on the sender's socket.
     PlaylistReorderDetail:
@@ -1830,7 +1830,7 @@ components:
       - totalCount
       - entries
       description: |-
-        Stored preview enumeration for one `playlist:preview` (T23).
+        Stored preview enumeration for one `playlist:preview`.
 
         Answers the sender's socket only. Entries render without the stored URL; `truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`, and `totalCount` is the number of entries the source listed before the cut.
     ResolveStatus:
@@ -1895,7 +1895,7 @@ components:
       - roomId
       - payload
       description: |-
-        The room is gone (T25).
+        The room is gone.
 
         Fanned out to every socket in the room; the transport then closes member sockets, so clients display this and stop sending.
     RoomDeletedPayload:
@@ -2680,7 +2680,7 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: |-
-        Range-route capability rotation (L01).
+        Range-route capability rotation.
 
         Answers `session:capabilities` + `viewerToken` on the sender's socket.
     WaitEndReason:

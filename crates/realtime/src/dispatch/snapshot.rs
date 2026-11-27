@@ -4,7 +4,7 @@
 //! room-security block goes through
 //! [`bakawatch_schema::shared::room::security::RoomSecurityPublic`]'s `From` impl so
 //! `joinPasswordHash` / `joinPasswordSalt` never leave the server, and the
-//! action log uses the T13 newest-first helper
+//! action log uses the newest-first helper
 //! (`Vec<ActionLogSnapshotEntry>::from(&RoomState)`).
 
 use bakawatch_schema::room::RoomState;

@@ -1,4 +1,4 @@
-//! `GET /api/openapi.yaml`: the oas-forge HTTP OpenAPI document (S04).
+//! `GET /api/openapi.yaml`: the oas-forge HTTP OpenAPI document.
 //!
 //! The served document parses as YAML, carries the crate title and version,
 //! lists every path, registers the components for the request

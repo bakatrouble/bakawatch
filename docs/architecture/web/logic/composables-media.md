@@ -128,7 +128,7 @@ Types: `LocalShareResult = {ok, localMediaId, error}`;
 | `onMounted` | `void refreshRestore()` — a reload shows the banner without a gesture. |
 | `onUnmounted` | `dispose()`. |
 | `send(type, fields)` (internal) | `socket.send({type, roomId, ...fields})`. |
-| `encodeChunkFrame(requestId, bytes)` (internal) | Binary G03 frame: `u32` big-endian id length, the UTF-8 id, then the raw bytes. Errors have no binary form. |
+| `encodeChunkFrame(requestId, bytes)` (internal) | Binary binary frame: `u32` big-endian id length, the UTF-8 id, then the raw bytes. Errors have no binary form. |
 | `bytesToBase64(bytes)` (internal) | Chunked (`0x8000`) `String.fromCharCode` + `btoa`. |
 | `answerRead(message)` (internal) | `unwrapPayload`; requires string `requestId` and `localMediaId`. Missing file → JSON `local-media:chunk {requestId, error: 'provider_unavailable'}`. Range validation (`start`/`end` finite numbers, `start >= 0`, `end >= start`, `start < file.size`) else `'invalid_range'`. Reads `file.slice(start, min(floor(end), size-1) + 1)`; a read throw → `'read_failed'`. Sends binary first (`socket.sendBinary`), and only when that returns `false` sends the JSON base64 form `{requestId, localMediaId, data}`. |
 

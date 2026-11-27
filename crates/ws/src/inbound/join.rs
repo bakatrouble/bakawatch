@@ -159,7 +159,7 @@ fn fill_account_name(msg: &mut RoomJoinMessage, presence_name: Option<&str>) {
     }
 }
 
-/// L01: mint the viewer capability for the joining identity and attach it to
+/// local-media: mint the viewer capability for the joining identity and attach it to
 /// the direct `session:capabilities` event.
 async fn attach_viewer_token(
     state: &WsState,

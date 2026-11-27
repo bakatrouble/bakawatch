@@ -1,4 +1,4 @@
-// Shared local-media file helpers (task S06): the in-memory
+// Shared local-media file helpers (task local-media): the in-memory
 // provider registry, the shareable-mime gate, the metadata probe (duration
 // + height), the FSA picker (single + multi) with an <input> fallback, the
 // best-effort FSA handle persist to IndexedDB, and the permission helpers

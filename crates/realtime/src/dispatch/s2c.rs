@@ -50,7 +50,7 @@ pub fn capabilities_event_full(
     ServerMessage::capabilities(room_id, user_id, role, viewer_token)
 }
 
-// `room:deleted`: the room is gone (T25 owns the deletion itself). Sockets
+// `room:deleted`: the room is gone (the deletion itself is owned by room deletion). Sockets
 // in the room display this and then the server closes them — the transport
 // treats this event as a close signal for member sockets.
 //

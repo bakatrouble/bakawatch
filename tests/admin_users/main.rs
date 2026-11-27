@@ -1,11 +1,11 @@
-//! Admin user management end-to-end (A07):
+//! Admin user management end-to-end:
 //! `GET /api/admin/users`, `PATCH /api/admin/users/{uid}`.
 //!
 //! HTTP tests run against the live [`Store`] (account rows plus a recorded
 //! audit list) and a real `SessionManagerLayer` over the store's session
 //! backend. Sessions are created directly (register + [`login_session`] +
 //! save) and passed as cookies. Login refusal for a disabled account calls
-//! the shared A01 [`login`] handler directly.
+//! the shared local login [`login`] handler directly.
 
 #![allow(
     clippy::unwrap_used,

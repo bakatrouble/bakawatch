@@ -1,11 +1,11 @@
-//! Selectable-stream ladder (T19).
+//! Selectable-stream ladder.
 //!
 //! Heights are capped by [`PLAYBACK_MAX_HEIGHT`] (1080). The same constant drives [`ytdlp_selection_args`], so the
 //! yt-dlp `-f`/`-S` selection and the ladder can never disagree.
 //!
 //! The selection-args builder lives here, not in [`ytdlp`](crate::ytdlp): the ladder
 //! cap ([`PLAYBACK_MAX_HEIGHT`]) drives both the `-f`/`-S` selection and the
-//! rung filter, so the two can never disagree. T16 applies the selection
+//! rung filter, so the two can never disagree. yt-dlp applies the selection
 //! args per extract on a cloned downloader (the crate takes args at builder
 //! time only, but `Downloader` is `Clone` + `set_args`, so per-extract
 //! application is race-free).
@@ -21,7 +21,7 @@ pub const PLAYBACK_MAX_HEIGHT: u32 = 1080;
 pub const LADDER_HEIGHTS: [u32; 4] = [360, 480, 720, 1080];
 
 /// yt-dlp selection flags (no `--dump-single-json`, no URL): the per-extract
-/// args T16 applies on its cloned downloader. The crate appends the dump flag
+/// args yt-dlp applies on its cloned downloader. The crate appends the dump flag
 /// and the URL itself; passing them inside the args would duplicate the URL
 /// positionally.
 #[must_use]

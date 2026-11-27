@@ -1,4 +1,4 @@
-//! Room registry: which sockets are in which room (in-process, T09).
+//! Room registry: which sockets are in which room (in-process).
 //!
 //! Fan-out itself stays on the shared broadcast [`Fanout`](crate::hub::fanout::Fanout);
 //! every socket filters incoming [`FanoutEvent`](bakawatch_schema::shared::FanoutEvent)s by its
@@ -109,7 +109,7 @@ impl RoomRegistry {
         }
     }
 
-    /// Drop the room entry immediately after deletion (T25). Closing
+    /// Drop the room entry immediately after deletion. Closing
     /// sockets call [`leave_all`](Self::leave_all) on disconnect, which is
     /// a no-op afterwards.
     pub async fn remove_room(&self, room: &str) {

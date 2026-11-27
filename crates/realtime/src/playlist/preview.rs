@@ -14,7 +14,7 @@
 //! caller. The reply is `playlist:preview:result`.
 //!
 //! Flat entries carry no live flag in the crate model, so `isLive` is always
-//! false here; live items are marked during lazy resolution at import (T24).
+//! false here; live items are marked during lazy resolution at import.
 //!
 //! A configured Jellyfin series or season link is enumerated through the
 //! Jellyfin API instead (SYNC-247, [`super::preview_jellyfin`]); it shares
@@ -225,7 +225,7 @@ pub fn validate_preview_url(
     })
 }
 
-/// Flat enumeration through the T16 wrapper (crate playlist API).
+/// Flat enumeration through the wrapper (crate playlist API).
 pub async fn fetch_flat_entries(ytdlp: &YtDlp, url: &str) -> Result<Vec<RawEntry>, YtDlpError> {
     let playlist = ytdlp.fetch_playlist(url).await?;
     Ok(playlist.entries.iter().map(RawEntry::from).collect())

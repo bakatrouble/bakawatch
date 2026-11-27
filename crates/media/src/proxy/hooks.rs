@@ -1,7 +1,7 @@
-//! Stale-refresh signal and HLS rewrite seam for the media proxy (T20/T21).
+//! Stale-refresh signal and HLS rewrite seam for the media proxy.
 //!
 //! [`StaleRefreshHook`] fires on upstream 401/403/404/410; the real refresh is
-//! T21/T25, so the default [`NoopStaleRefresh`] only records the signal.
+//! HLS rewrite/room deletion, so the default [`NoopStaleRefresh`] only records the signal.
 //! [`HlsRewrite`] rewrites HLS playlists; the production impl is
 //! [`ProxyHls`](super::hls::ProxyHls).
 
@@ -9,7 +9,7 @@ use bakawatch_store::repos::tokens::ProxyPayload;
 
 pub use bakawatch_store::repos::tokens::{NoopStaleRefresh, StaleRefreshHook};
 
-/// Outcome of the T21 HLS rewrite hook.
+/// Outcome of the HLS rewrite hook.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HlsRewriteOutcome {
     /// Not a playlist after all, or rewriting disabled: serve unchanged.
@@ -23,7 +23,7 @@ pub enum HlsRewriteOutcome {
     },
 }
 
-/// T21 seam: rewrites HLS playlists so segment/child URLs point back at
+/// HLS rewrite seam: rewrites HLS playlists so segment/child URLs point back at
 /// proxy tokens (minting child tokens with the parent's referer/room meta).
 /// Production impl is [`ProxyHls`](super::hls::ProxyHls); tests inject fakes.
 pub trait HlsRewrite: Clone + Send + Sync {

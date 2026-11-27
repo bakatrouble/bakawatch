@@ -99,7 +99,7 @@ pub fn video_author(channel: Option<&str>, uploader: Option<&str>) -> Option<Str
     None
 }
 
-/// The metadata T19's ladder and N03's caption list need. Ladder selection
+/// The metadata the ladder and caption list need. Ladder selection
 /// itself is out of scope.
 #[derive(Debug, Clone)]
 pub struct VideoInfo {
@@ -112,11 +112,11 @@ pub struct VideoInfo {
     pub duration_secs: Option<i64>,
     /// True for currently-live broadcasts.
     pub is_live: bool,
-    /// All formats the extractor listed (ladder input for T19).
+    /// All formats the extractor listed (ladder input).
     pub formats: Vec<FormatInfo>,
     /// Flattened caption candidates: manual subtitles first, then automatic
     /// captions converted via [`Subtitle::from_automatic_caption`].
-    /// N03's caption list consumes these.
+    /// The caption list consumes these.
     pub subtitles: Vec<Subtitle>,
     /// Original video language (`Video::language`), drives `isDefault`.
     pub language: Option<String>,

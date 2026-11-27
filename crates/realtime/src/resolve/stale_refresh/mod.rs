@@ -60,7 +60,7 @@ impl StaleClock for SystemStaleClock {
     }
 }
 
-/// Injectable resolver behind the refresh. Production runs the T19 pipeline
+/// Injectable resolver behind the refresh. Production runs the pipeline
 /// through [`run_resolver`]; tests count calls and return a fresh URL.
 pub trait StaleResolve: Clone + Send + Sync + std::fmt::Debug {
     /// Re-resolve `url` (`name` is the item title hint), like a playlist add.
@@ -176,7 +176,7 @@ impl<D, V, C> StaleRefresh<D, V, C> {
 }
 
 impl StaleRefresh<bakawatch_egress::dns::SystemDns, LiveStaleResolve, SystemStaleClock> {
-    /// Production hook: Valkey rooms + tokens, system DNS, the T19 resolver,
+    /// Production hook: Valkey rooms + tokens, system DNS, the resolver,
     /// and the room clock, fanning refreshed snapshots out on `fanout`.
     #[must_use]
     pub fn live(store: &Store, fanout: &Fanout, serve: &WsConfig) -> Self {

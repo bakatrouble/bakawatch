@@ -37,14 +37,14 @@ crates/media/src/
 ├── ffprobe.rs                 every ffprobe read
 ├── sponsorblock.rs            SponsorBlock skipSegments fetch
 ├── upstream.rs                media egress reqwest clients
-├── local/                     local-file relay (L01)
+├── local/                     local-file relay
 │   ├── mod.rs
 │   ├── blocks.rs              256 KiB block math
 │   ├── range.rs               Range header parsing
 │   ├── viewer.rs              viewer capability tokens
 │   ├── relay.rs               provider channel, pending chunks
 │   └── serve.rs               gate + block assembly
-├── proxy/                     media proxy (T20/T21)
+├── proxy/                     media proxy
 │   ├── mod.rs
 │   ├── handler.rs             GET/HEAD /api/media/proxy/{token}
 │   ├── routes.rs              axum route + injected layers
@@ -54,7 +54,7 @@ crates/media/src/
 │   ├── hls.rs                 proxy HLS rewrite
 │   ├── hls_cache.rs           bounded LRU of rewritten bodies
 │   └── mint.rs                SSRF-gated token mint
-├── resolve/                   remote resolve pipeline (T19)
+├── resolve/                   remote resolve pipeline
 │   ├── mod.rs                 resolve_media_source
 │   ├── classify.rs            URL classification helpers
 │   ├── stream_plan.rs         direct vs relay
@@ -77,7 +77,7 @@ crates/media/src/
 ├── thumbnail/                 server-side thumbnails
 │   ├── mod.rs
 │   └── keys.rs                cache key helpers
-└── ytdlp/                     yt-dlp wrapper (T16)
+└── ytdlp/                     yt-dlp wrapper
     ├── mod.rs
     ├── runner.rs              YtDlp, YtDlpConfig, VideoInfo
     ├── format_info.rs         FormatInfo

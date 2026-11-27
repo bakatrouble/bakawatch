@@ -12,7 +12,7 @@ fn playback_type(op: PlaybackOp) -> &'static str {
 
 #[test]
 fn guest_playback_rejected_by_gate_before_any_handler() {
-    // The gate (T10) runs before the handler table: a guest's playback
+    // The gate runs before the handler table: a guest's playback
     // command answers `unauthorized` and never reaches a mutation, so no
     // room state can change. `route` is pure — the `Reply` outcome is the
     // whole story — which is exactly why the gate test lives here.

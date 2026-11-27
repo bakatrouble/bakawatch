@@ -10,7 +10,7 @@ use bakawatch_schema::ws::ClientMessage;
 use bakawatch_schema::ws::PlaylistPreviewMessage;
 use bakawatch_schema::ws::client::playlist_command_from_message;
 
-/// Run a `playlist:*` command (T12): apply the pure op on either backend,
+/// Run a `playlist:*` command: apply the pure op on either backend,
 /// persist, and fan out `room:snapshot`. The gate and rate limits already ran
 /// in [`Router::route`], except `playlist:advance`'s reason check, which runs
 /// here ([`authorize_advance`](bakawatch_realtime::room::gate::authorize_advance))
@@ -76,7 +76,7 @@ pub(crate) async fn handle_playlist(
     }
 }
 
-// Run a `playlist:preview` (T23): SSRF-gated flat enumeration, capped at
+// Run a `playlist:preview`: SSRF-gated flat enumeration, capped at
 // `PLAYLIST_IMPORT_MAX_ITEMS`, stored under `playlist:preview:{previewId}`
 // (TTL 900 s, bound to the room and the caller), answered with
 // `playlist:preview:result` on the sender's socket. The gate and the

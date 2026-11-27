@@ -1,4 +1,4 @@
-//! Playlist preview tests (T23): fake extractor output, fake DNS, the
+//! Playlist preview tests: fake extractor output, fake DNS, the
 //! live Valkey store, no network.
 //!
 //! Covers truncation at the cap, duplicates against the room playlist and

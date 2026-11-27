@@ -61,7 +61,7 @@ fn update_error_code<E>(err: &RoomStateUpdateError<E>) -> &'static str {
     }
 }
 
-/// Run a playback command (T11): load the room, apply the pure mutation,
+/// Run a playback command: load the room, apply the pure mutation,
 /// persist, and fan out `room:control` plus `room:snapshot` on the room
 /// fan-out. The snapshot carries the action log, so the log tab sees
 /// play/pause/seek/rate entries as they happen, like playlist changes do.

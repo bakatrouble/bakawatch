@@ -94,7 +94,7 @@ async fn serve_inner(config: ServeArgs) -> Result<(), ExitCode> {
     let ytdlp = build_ytdlp(&config).await;
     let hub =
         bakawatch_realtime::hub::RoomHub::new(store.clone()).with_serve_config(ws_config.clone());
-    // Rate-limit rejection counters (N04): shared by the limited routes
+    // Rate-limit rejection counters: shared by the limited routes
     // (which count each 429) and `/api/health` (which snapshots them).
     let rate_metrics = bakawatch_ratelimit::metrics::RateLimitMetrics::new();
     spawn_resolve_reclaim(&store, &hub, &ws_config);
@@ -190,7 +190,7 @@ async fn build_ytdlp(config: &ServeArgs) -> Option<bakawatch_media::ytdlp::YtDlp
     }
 }
 
-/// yt-dlp resolve-lease reclaim (N05): re-queue abandoned resolves on
+/// yt-dlp resolve-lease reclaim: re-queue abandoned resolves on
 /// `media:ytdlp:pending-resolves` every `derivedResolveReclaimIntervalMs`.
 fn spawn_resolve_reclaim(store: &Store, hub: &RoomHub, ws_config: &WsConfig) {
     let interval = bakawatch_realtime::resolve::reclaim::reclaim_task_interval(ws_config);

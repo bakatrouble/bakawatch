@@ -65,7 +65,7 @@ The queue is generic; this crate uses `ResolveQueue<crate::hub::playlist::Resolv
 
 An import adds items as `resolving`. Advancing onto one (or add/retry) reports
 `SyncOutcome::Resolve`; `resolve_item_once` runs the single resolve. The
-single-flight guard is the N02 resolve lease
+single-flight guard is the resolve lease
 (`media:ytdlp:resolve-lease:{room}:{item}`, `store.leases.try_acquire`, atomic
 `SET NX`), tracked in the reclaim set so a crash is re-queued by reclaim. The
 item-state pre-filter (`resolving` + non-empty source URL) is checked twice:

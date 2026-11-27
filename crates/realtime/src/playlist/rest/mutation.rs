@@ -219,7 +219,7 @@ where
     if let Some(hub) = mutation.hub {
         // The head (if any) just resolved above and is no longer lazy, so
         // this only reaches the entries the import left `resolving`. The
-        // queue's own lease (N02, in resolve_item_once) makes a later
+        // queue's own lease (in resolve_item_once) makes a later
         // advance onto one of these race-safe: whichever side runs first
         // resolves it, the other sees it already settled and skips.
         for item in state.playlist.iter().filter(|item| item.is_lazy_remote()) {

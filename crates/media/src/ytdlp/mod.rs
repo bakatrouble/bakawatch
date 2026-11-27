@@ -1,4 +1,4 @@
-//! yt-dlp metadata wrapper (T16).
+//! yt-dlp metadata wrapper.
 //!
 //! Thin layer over the `yt-dlp =2.10` crate used by the remote media
 //! pipeline. What this module owns:
@@ -18,7 +18,7 @@
 //! What this module deliberately does NOT do:
 //!
 //! * no auto-install, no `update_downloader` (pinned `YTDLP_BIN`);
-//! * no ladder selection (T19) and no caption shaping (N03);
+//! * no ladder selection and no caption shaping;
 //!   [`runner::VideoInfo`] only carries the fields those need;
 //! * no room or lease policy: the single-flight extract lock ([`lock`]) is
 //!   wired into the live pipeline by [`locked`]; resolve leases ([`lease`])

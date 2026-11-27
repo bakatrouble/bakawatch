@@ -1,7 +1,7 @@
-//! Action-log helpers (ticket T13).
+//! Action-log helpers.
 //!
 //! [`bakawatch_schema::room::ActionLogEntry`] and [`crate::room::state::append_action_log`]
-//! (from T05) are the persisted shape and stay untouched. This module adds:
+//! (from the original entry) are the persisted shape and stay untouched. This module adds:
 //! - [`action_log_limit`]: converts the configured `ROOM_ACTION_LOG_LIMIT`
 //!   value (passed in, never re-read from env) to the `usize` the append
 //!   helpers take, clamped to the config range `1..=1000`.
@@ -35,8 +35,8 @@ pub fn append_with_limit(state: &mut RoomState, entry: ActionLogEntry, configure
 
 /// Detail for an ownership transfer: old id, new id, reason.
 ///
-/// Keys `previousOwnerId` / `newOwnerId` match the T05 entry for cross-version
-/// agreement; `reason` is the T13 addition.
+/// Keys `previousOwnerId` / `newOwnerId` match the entry for cross-version
+/// agreement; `reason` is the addition.
 #[must_use]
 pub fn transfer_detail(
     old_owner_id: &str,

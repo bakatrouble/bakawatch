@@ -22,11 +22,11 @@ import {
 } from './http';
 
 export const api = {
-    // GET /api/admin/users and GET /api/admin/rooms are real (A07, S03);
-    // DELETE /api/rooms/{id} is real (T25).
+    // GET /api/admin/users and GET /api/admin/rooms are real;
+    // DELETE /api/rooms/{id} is real.
     admin: { listUsers, updateUser, listAllRooms, deleteRoom },
-    // register/login/logout/changePassword are real (A01, A02, A05);
-    // startOidcLogin navigates to the real GET /api/auth/oidc/login (A04).
+    // register/login/logout/changePassword are real;
+    // startOidcLogin navigates to the real GET /api/auth/oidc/login.
     // OIDC link is a navigation to GET /api/auth/oidc/link and unlink is
     // DELETE /api/auth/oidc/link (both real).
     auth: { register, login, logout, changePassword, startOidcLogin, startOidcLink, unlinkOidc },
@@ -35,7 +35,7 @@ export const api = {
     // POST /api/media/check is real (through ./http/media).
     playlist: { checkMedia },
     // POST /api/rooms creates (custom or random slug); the room is then joined
-    // over the socket. DELETE /api/rooms/{id} is real (T25).
+    // over the socket. DELETE /api/rooms/{id} is real.
     rooms: { createRoom, deleteRoom, listMyRooms },
 };
 

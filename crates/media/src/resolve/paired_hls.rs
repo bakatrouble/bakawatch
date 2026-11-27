@@ -1,4 +1,4 @@
-//! Split-AV HLS pairing (T19).
+//! Split-AV HLS pairing.
 //!
 //! YouTube serves separate single-track HLS playlists (no muxed master), so
 //! one H.264 video rung per height is paired with every AAC audio rendition
@@ -8,7 +8,7 @@
 //! state never changes.
 //!
 //! The generated master is returned as content for proxy-token minting
-//! (T20); pairing returns source URLs and the plan, not tokens.
+//!; pairing returns source URLs and the plan, not tokens.
 
 use super::audio_tracks::ordered_pairable_audio;
 use super::ladder::Selectable;
@@ -135,7 +135,7 @@ pub fn pick_paired_hls(
 
 /// Pre-mint playable for a paired master: the anchor child URL (first video
 /// rung, else the default audio rendition) plus the Auto stream that points
-/// at it. The resolver has no token store, so it returns source URLs; T20
+/// at it. The resolver has no token store, so it returns source URLs; media proxy
 /// anchors the synthetic token at the anchor child and the served master
 /// replaces this URL at mint time.
 #[must_use]
@@ -159,7 +159,7 @@ pub fn paired_anchor(paired: &PairedHls) -> (String, MediaStream) {
 
 /// Fold a paired master into the ladder result (pre-mint): the Auto entry
 /// for the anchor child leads, ladder rungs follow, and the anchor child URL
-/// is the playable URL. T20 anchors the synthetic token at the anchor and
+/// is the playable URL. media proxy anchors the synthetic token at the anchor and
 /// serves the master instead.
 #[must_use]
 pub fn apply_paired_master(

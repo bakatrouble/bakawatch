@@ -11,7 +11,7 @@ pub struct RoomDeletedPayload {
     pub room_id: String,
 }
 
-/// The room is gone (T25).
+/// The room is gone.
 ///
 /// Fanned out to every socket in the room; the transport then closes member
 /// sockets, so clients display this and stop sending.

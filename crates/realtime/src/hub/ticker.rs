@@ -1,4 +1,4 @@
-//! Per-room background ticker: `presence:batch` + `room:control` (T09).
+//! Per-room background ticker: `presence:batch` + `room:control`.
 //!
 //! Started lazily by the first join in a room, stopped when the room goes
 //! quiet. The 250 ms interval drives emissions only — no Valkey reads: the

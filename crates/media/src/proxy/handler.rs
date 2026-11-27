@@ -1,10 +1,10 @@
-//! `GET`/`HEAD /api/media/proxy/{token}` handler (T20).
+//! `GET`/`HEAD /api/media/proxy/{token}` handler.
 //!
 //! Flow per request: load token → reject deleted rooms → SSRF re-check the
 //! upstream URL → slide both TTLs → serve a synthetic playlist directly, or
 //! fetch upstream with manual redirects (max 1 hop, each hop re-checked).
 //! Upstream 401/403/404/410 means the stored CDN URL died: answer 409 and fire the
-//! [`StaleRefreshHook`] (no-op default; T21/T25 run the real refresh).
+//! [`StaleRefreshHook`] (no-op default; HLS rewrite/room deletion run the real refresh).
 //! HLS playlists go through the [`HlsRewrite`] hook ([`ProxyHls`](super::hls::ProxyHls)
 //! rewrites child URLs to proxy tokens); bodies the hook passes through are
 //! returned unchanged.
@@ -62,9 +62,9 @@ pub struct ProxyState<D, T, K, H> {
     pub dns: D,
     /// Manual-redirect upstream transport.
     pub upstream: T,
-    /// Stale-upstream signal (T21/T25 run the real refresh).
+    /// Stale-upstream signal (HLS rewrite/room deletion run the real refresh).
     pub stale_hook: K,
-    /// HLS rewrite (T21 [`ProxyHls`](super::hls::ProxyHls)).
+    /// HLS rewrite ([`ProxyHls`](super::hls::ProxyHls)).
     pub hls: H,
     /// `PROXY_ALLOW_PRIVATE_HOSTS` exemption list.
     pub allow: AllowList,
@@ -163,7 +163,7 @@ async fn slide_ttls<D, T, K, H>(
 
 /// The synthetic playlist (paired-HLS master), served directly and never
 /// fetched. Fails closed: a body that still carries a raw upstream URI is
-/// never served (S09 guard against mint-layer regressions).
+/// never served (guard against mint-layer regressions).
 fn serve_synthetic_playlist(body: &str, head_only: bool) -> Result<Response, ProxyError> {
     if bakawatch_store::repos::tokens::synthetic_body_has_raw_uri(body) {
         tracing::warn!("media proxy refused synthetic body with raw URI");
@@ -292,7 +292,7 @@ where
         );
     }
 
-    // HLS rewrite seam (T21): passthrough today, body returned unchanged.
+    // HLS rewrite seam: passthrough today, body returned unchanged.
     if let Some(response) =
         rewritten_playlist(state, &payload, &fetched, head_only, range.as_deref()).await
     {

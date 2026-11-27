@@ -1,4 +1,4 @@
-//! Playlist command tests (T12): fake resolver, fake DNS, no network.
+//! Playlist command tests: fake resolver, fake DNS, no network.
 //!
 //! Pure-op coverage for `playlist:*`: limit and SSRF rejection on add,
 //! bounds checks, index tracking across reorder/remove, retry running the

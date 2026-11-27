@@ -1,9 +1,9 @@
 //! Playlist commands: pure [`RoomState`] ops.
 //!
-//! Every mutation appends one T13 action-log
+//! Every mutation appends one action-log
 //! entry. The caller fans out `room:snapshot`. The socket path gates in
 //! router/gate first; the REST path authorizes in its `playlist_access`
-//! module first. Live store + T19 resolver wiring
+//! module first. Live store + resolver wiring
 //! lives in [`crate::resolve::live`].
 
 use bakawatch_schema::instant::from_unix_millis;

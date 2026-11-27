@@ -1,4 +1,4 @@
-# Local-file relay (L01)
+# Local-file relay
 
 Files: `crates/media/src/local/mod.rs`, `blocks.rs`, `range.rs`, `viewer.rs`,
 `relay.rs`, `serve.rs`.

@@ -1,4 +1,4 @@
-//! `direct` vs `relay` plan (T19).
+//! `direct` vs `relay` plan.
 //!
 //! Native providers play direct without a probe; private/loopback hosts and SoundCloud-family
 //! hosts always relay; otherwise the CORS probe decides.

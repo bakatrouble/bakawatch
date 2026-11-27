@@ -2,7 +2,7 @@
 //! rights.
 //!
 //! Identity comes from the session extractor in
-//! [`crate::session`] — the same session mechanism as the A01 auth
+//! [`crate::session`] — the same session mechanism as the auth
 //! routes, no second session system. A disabled account (or a missing row)
 //! is treated as anonymous. Store errors fail closed with `500`.
 //!

@@ -1,4 +1,4 @@
-//! OIDC login end-to-end (A02): a fake IdP over a local test HTTP server.
+//! OIDC login end-to-end: a fake IdP over a local test HTTP server.
 //!
 //! The fake provider speaks just enough OIDC for the real flow: discovery,
 //! JWKS (empty — the ID token uses HS256, verified against the client

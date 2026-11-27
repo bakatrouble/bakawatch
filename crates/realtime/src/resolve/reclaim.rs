@@ -3,8 +3,8 @@
 //! [`spawn_reclaim_task`](bakawatch_media::ytdlp::spawn_reclaim_task) finds
 //! members of `media:ytdlp:pending-resolves` whose lease key is gone and hands
 //! each `(room, item)` here. [`handle_abandoned_resolve`] loads the room
-//! state: an item still `resolving` is re-run through the T19 resolver plus
-//! the S05 proxy mint (exactly like [`playlist_live`](crate::resolve::live)),
+//! state: an item still `resolving` is re-run through the resolver plus
+//! the proxy mint (exactly like [`playlist_live`](crate::resolve::live)),
 //! anything else is dropped without a re-run. A failed re-run marks the item error
 //! with reason [`RESOLVE_ABANDONED`](bakawatch_media::ytdlp::reclaim::RESOLVE_ABANDONED).
 //! Every write goes through the room store and logs through the playlist
@@ -26,7 +26,7 @@ use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 use bakawatch_store::repos::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 
-/// Reclaim tick from `YTDLP_TIMEOUT_MS` (same port as N02).
+/// Reclaim tick from `YTDLP_TIMEOUT_MS` (same port as resolve-lease).
 #[must_use]
 pub fn reclaim_task_interval(serve: &WsConfig) -> Duration {
     Duration::from_millis(reclaim_interval_ms(serve.ytdlp_timeout_ms))
@@ -65,7 +65,7 @@ async fn load_pending_resolve(
     }))
 }
 
-/// Re-run one abandoned resolve: `resolve` maps `(url, name)` to the T19
+/// Re-run one abandoned resolve: `resolve` maps `(url, name)` to the resolve
 /// outcome, minted before apply. A still-`resolving` item resolves-or-errors and
 /// persists; anything else is dropped without a re-run or a write.
 pub async fn handle_abandoned_resolve<F, Fut>(
@@ -112,8 +112,8 @@ where
     }
 }
 
-/// Live handler for `main.rs`: the T19 resolver plus the S05 proxy mint,
-/// exactly as T12 runs it. Any failure — including an unavailable yt-dlp
+/// Live handler for `main.rs`: the resolver plus the proxy mint,
+/// exactly as playlist runs it. Any failure — including an unavailable yt-dlp
 /// binary — marks the item `resolve_abandoned`.
 pub async fn handle_abandoned_resolve_live(
     store: &bakawatch_store::Store,

@@ -1,7 +1,7 @@
-// Local-file share provider (task G08/S06): the provider
+// Local-file share provider (local share, local media): the provider
 // browser holds the File in memory (no upload), probes duration with a
 // hidden video element, queues it through the REST add:local route, answers the server's
-// local-media:read range requests with local-media:chunk (binary G03 frame
+// local-media:read range requests with local-media:chunk (binary frame
 // first, JSON base64 fallback), then sends local-media:ready. The FSA handle
 // persist and the reload-restore flow live in localMediaFiles plus the
 // restore section below. The room page owns one instance and passes it to
@@ -38,7 +38,7 @@ export {
     resolveShareableMimeType,
 };
 
-// G03 binary fast path: u32 BE id-len || requestId UTF-8 || raw bytes.
+// binary fast path: u32 BE id-len || requestId UTF-8 || raw bytes.
 // Errors have no binary form (JSON {requestId, error} instead).
 function encodeChunkFrame(
     requestId: string,
@@ -178,7 +178,7 @@ export function useLocalShare(
     }
 
     // Answer one local-media:read: slice [start, end] inclusive from the
-    // in-memory File and reply local-media:chunk. Binary G03 frame first,
+    // in-memory File and reply local-media:chunk. Binary binary frame first,
     // JSON base64 fallback; range failures reply JSON {requestId, error}.
     async function answerRead(message: WireMessage): Promise<void> {
         const frame = unwrapPayload(message);
@@ -248,7 +248,7 @@ export function useLocalShare(
     // Full share flow: validate, hold the File, probe duration, queue the
     // file through the REST add:local route, then local-media:ready
     // {ready: true} so the server flips the item from resolving to ready
-    // (G04).
+    //.
     async function shareFile(picked: PickedLocalFile): Promise<LocalShareResult> {
         const { file, handle } = picked;
         const fail = (error: string): LocalShareResult => ({

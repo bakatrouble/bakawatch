@@ -1,4 +1,4 @@
-//! Provider channel for the local-file relay (L01).
+//! Provider channel for the local-file relay.
 //!
 //! Missing blocks are read from the provider browser: the range route
 //! publishes S2C `local-media:read` on the room fan-out (addressed to the
@@ -13,7 +13,7 @@
 //! owner's socket, a socket close unmarks it. Zero sockets leave the viewer
 //! capabilities valid; the range route answers 410 until the owner is back.
 //!
-//! Binary fast path (G03): [`encode_chunk_frame`] / [`parse_chunk_frame`]
+//! Binary fast path: [`encode_chunk_frame`] / [`parse_chunk_frame`]
 //! (`u32 BE id-len || requestId UTF-8 || raw bytes`). Error replies stay on
 //! the JSON path. Malformed binary frames are dropped, not closed: one bad
 //! block must not kill the provider socket (same as unparsable JSON frames).

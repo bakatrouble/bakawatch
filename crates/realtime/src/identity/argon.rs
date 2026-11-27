@@ -1,4 +1,4 @@
-//! `spawn_blocking` wrappers for argon2id hashing and verification (G05).
+//! `spawn_blocking` wrappers for argon2id hashing and verification.
 //!
 //! Argon2id with the default parameters is CPU-bound (hundreds of
 //! milliseconds per call) and must never run on an async worker. Every

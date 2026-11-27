@@ -4,7 +4,7 @@
 //! mutate, guests may not. `player` and `control` sessions are not
 //! token-gated — the identity's room role decides, exactly like `room`
 //! sessions. `embed` follows the `room` rule. Owner-only security ops stay
-//! owner-only. Ownership transfer (T05) lives in
+//! owner-only. Ownership transfer lives in
 //! [`crate::room::ownership`] and is untouched by this module.
 
 use crate::dispatch::join::SessionKind;

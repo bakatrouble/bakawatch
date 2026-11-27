@@ -137,7 +137,7 @@ export class RoomSocket {
         return true;
     }
 
-    // Raw binary send for the G03 local-media:chunk fast path (JSON base64 stays the fallback).
+    // Raw binary send for the local-media:chunk fast path (JSON base64 stays the fallback).
     sendBinary(bytes: Uint8Array<ArrayBuffer>): boolean {
         const client = this.client;
         if (!client?.isOpen) {

@@ -1,4 +1,4 @@
-//! Media proxy (T20).
+//! Media proxy.
 //!
 //! Token mint + 7 d sliding-TTL store ([`mint`], backed by
 //! [`bakawatch_store::repos::tokens`]), production transport ([`transport`]),
@@ -7,11 +7,11 @@
 //! ([`handler`]).
 //!
 //! Seams (each has a named seam, none fails silently):
-//! - HLS rewrite is T21: [`hooks::HlsRewrite`] is implemented by
+//! - HLS rewrite is HLS rewrite: [`hooks::HlsRewrite`] is implemented by
 //!   [`hls::ProxyHls`], which rewrites child URLs to proxy tokens.
-//! - Stale-upstream refresh is T21/T25: [`hooks::StaleRefreshHook`]
+//! - Stale-upstream refresh is run with HLS rewrite and room deletion: [`hooks::StaleRefreshHook`]
 //!   defaults to [`hooks::NoopStaleRefresh`]; the 409 is still returned.
-//! - Room deletion is T25: [`handler`] checks the room through
+//! - Room deletion: [`handler`] checks the room through
 //!   [`bakawatch_store::repos::LiveRoomsRepo::room_exists`]; a deleted room
 //!   rejects its tokens with 404.
 

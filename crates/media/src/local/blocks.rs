@@ -1,4 +1,4 @@
-//! 256 KiB block cache for the local-file range route (L01).
+//! 256 KiB block cache for the local-file range route.
 //!
 //! Blocks live at `media:local:block:{id}:{start}` with a 1 h TTL; the set
 //! `media:local:blocks:{id}` tracks which starts exist (room deletion scans

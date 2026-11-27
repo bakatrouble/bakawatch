@@ -1,4 +1,4 @@
-//! WS transport integration tests (T08): upgrade, heartbeat clock,
+//! WS transport integration tests: upgrade, heartbeat clock,
 //! queue cap, requestId dedupe, and drain — all against an ephemeral port and
 //! the live store.
 

@@ -1,4 +1,4 @@
-//! `GET`/`HEAD /api/media/local/{id}` (L01): capability-gated range
+//! `GET`/`HEAD /api/media/local/{id}`: capability-gated range
 //! reads over cached 256 KiB blocks (`private, max-age=15`), with provider
 //! fallback (504), 200/206/416, per-IP 2400/min + per-viewer 1200/min (10x) layers.
 

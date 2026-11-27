@@ -1,4 +1,4 @@
-//! Caption track list (N03).
+//! Caption track list.
 //!
 //! Builds the playlist-item `textTracks[]` list from yt-dlp subtitle
 //! metadata, and owns the [`TextTrack`] wire shape
@@ -17,7 +17,7 @@
 //!   embedded tracks next, automatic captions last (each bucket in language
 //!   order for determinism);
 //! * no count cap (every usable track is kept); `src` stays the raw upstream URL with
-//!   `needs_mint` set — T20 mints the proxy token, mirroring the T19 relay
+//!   `needs_mint` set — media proxy mints the proxy token, mirroring the relay
 //!   pattern of raw URLs + deferred minting — except YouTube timedtext URLs
 //!   (no CORS headers; browsers refuse them), which the mint layer proxies
 //!   same-origin (see [`is_youtube_timedtext_url`]).

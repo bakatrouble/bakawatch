@@ -125,7 +125,7 @@ pub async fn mark_ready(
         return vec![error_event("internal", None)];
     }
     hub.providers().mark_ready(room, media_id, owner, sock);
-    // G04: a `playlist:add:local` item for this id waits `resolving` until
+    // local-media: a `playlist:add:local` item for this id waits `resolving` until
     // now. Flip it to `ready`, persist, and fan out `room:snapshot`. No
     // matching item (or none still resolving) means nothing to flip.
     let serve = hub.serve_config();

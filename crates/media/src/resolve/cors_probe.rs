@@ -1,4 +1,4 @@
-//! CORS probe for upstream playback (T19).
+//! CORS probe for upstream playback.
 //!
 //! A synthetic `Origin` request, HEAD+Range first with a tiny GET-Range
 //! first with a tiny GET-Range fallback, requiring a real ACAO match (`*` or

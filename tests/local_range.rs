@@ -1,4 +1,4 @@
-//! Local-file relay integration tests (L01): range route end to end with the
+//! Local-file relay integration tests: range route end to end with the
 //! live store and a fake provider channel (no network).
 //!
 //! The fake provider subscribes to the in-process fan-out, answers

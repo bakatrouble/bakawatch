@@ -1,4 +1,4 @@
-//! WS join wiring tests (T09 follow-up): join → snapshot over a real
+//! WS join wiring tests (follow-up): join → snapshot over a real
 //! socket, `presence:batch` reaching only the room's sockets, and the
 //! `room:deleted` close. All against the live store (`VALKEY_TEST_URL`).
 
@@ -266,7 +266,7 @@ async fn room_deleted_sends_message_and_closes() {
     let events = collect_until(&mut ws, &["room:snapshot"], Duration::from_secs(5)).await;
     assert!(events.iter().any(|e| e["type"] == "room:snapshot"));
 
-    // T25 owns the deletion; here the event is published directly and the
+    // room deletion owns the deletion; here the event is published directly and the
     // transport must deliver it, then close the member socket.
     state.fanout().publish(FanoutEvent::room(
         &room,

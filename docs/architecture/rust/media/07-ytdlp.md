@@ -183,7 +183,7 @@ sequenceDiagram
 
 ## `ytdlp/locked.rs`
 
-Live wiring of the lock into the T19 pipeline. `resolve::live::resolve_with`
+Live wiring of the lock into the pipeline. `resolve::live::resolve_with`
 passes `&LockedExtractor` where the pipeline takes its `Extractor`.
 
 | Item | Signature | Purpose |

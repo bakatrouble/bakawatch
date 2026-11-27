@@ -1,4 +1,4 @@
-//! Typed C2S playback commands (T11).
+//! Typed C2S playback commands.
 //!
 //! Pure serde message types plus the validated decode. The transport-level
 //! `command_from_message(&ClientMessage)` helper lives in `bakawatch-ws`
@@ -15,7 +15,7 @@ pub const MIN_PLAYBACK_RATE: f64 = 0.25;
 /// `playback:rate` upper bound.
 pub const MAX_PLAYBACK_RATE: f64 = 3.0;
 
-/// The C2S playback commands (four T11 commands, two SponsorBlock commands).
+/// The C2S playback commands (four playback commands, two SponsorBlock commands).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PlaybackOp {
     Play,
@@ -57,7 +57,7 @@ pub enum PlaybackError {
     InvalidPayload,
 }
 
-/// Unpause / start playback (T11). `currentTimeMs` is advisory only.
+/// Unpause / start playback. `currentTimeMs` is advisory only.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -76,7 +76,7 @@ pub struct PlaybackPlayMessage {
     pub current_time_ms: Option<f64>,
 }
 
-/// Pause playback (T11). `currentTimeMs` is advisory only.
+/// Pause playback. `currentTimeMs` is advisory only.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -95,7 +95,7 @@ pub struct PlaybackPauseMessage {
     pub current_time_ms: Option<f64>,
 }
 
-/// Seek the playhead (T11). Bucketed at 30 cells per 15 s.
+/// Seek the playhead. Bucketed at 30 cells per 15 s.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -123,7 +123,7 @@ pub struct PlaybackSeekMessage {
     pub in_progress: Option<bool>,
 }
 
-/// Change the playback rate (T11). Out-of-range rates are rejected.
+/// Change the playback rate. Out-of-range rates are rejected.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
@@ -246,6 +246,6 @@ impl PlaybackCommand {
 pub enum PlaybackMode {
     /// Browser fetches the source URLs itself.
     Direct,
-    /// Browser must go through our relay; T20 mints the proxy tokens.
+    /// Browser must go through our relay; media proxy mints the proxy tokens.
     Relay,
 }

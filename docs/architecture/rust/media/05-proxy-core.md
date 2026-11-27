@@ -166,7 +166,7 @@ No side effects at construction besides moving state; no errors returned.
 | Item | Shape | Purpose |
 | --- | --- | --- |
 | `HlsRewriteOutcome` | `enum { Passthrough, Rewritten { body: Vec<u8>, content_type: String } }` | Result of the rewrite hook |
-| `trait HlsRewrite` | `Clone + Send + Sync`; `fn rewrite_playlist(&self, body: Vec<u8>, content_type: String, target_url: String, payload: ProxyPayload) -> impl Future<Output = HlsRewriteOutcome> + Send` | T21 seam; production impl `ProxyHls`, tests inject fakes |
+| `trait HlsRewrite` | `Clone + Send + Sync`; `fn rewrite_playlist(&self, body: Vec<u8>, content_type: String, target_url: String, payload: ProxyPayload) -> impl Future<Output = HlsRewriteOutcome> + Send` | HLS rewrite seam; production impl `ProxyHls`, tests inject fakes |
 | `StaleRefreshHook`, `NoopStaleRefresh` | re-exported from `bakawatch_store::repos::tokens` | Stale-upstream signal; default only records the signal |
 
 No I/O in this file (payload type only).

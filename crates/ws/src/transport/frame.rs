@@ -130,7 +130,7 @@ impl FrameContext<'_> {
             None => true,
         };
         // Duplicate requestIds are silently ignored: no ack, no dispatch. Kept
-        // simple per T08; no cached ack is stored. The span carries the
+        // simple per WS transport; no cached ack is stored. The span carries the
         // message type and the room slug only, never the payload.
         let room = room_for_message(sock, &msg);
         let ws_span =
@@ -151,7 +151,7 @@ impl FrameContext<'_> {
         None
     }
 
-    /// Binary chunk frame for the parked provider read (G03 fast path).
+    /// Binary chunk frame for the parked provider read (fast path).
     async fn binary_frame(&self, sock: &mut SocketState, data: &[u8]) -> Option<SocketExit> {
         // Malformed frames are dropped inside the handler (documented in
         // relay); only a full outbound queue closes the socket.
@@ -188,7 +188,7 @@ impl FrameContext<'_> {
             return None;
         }
         notices::apply_targeted_notice(&event, sock, self.state.registry()).await;
-        // The room is gone (T25 owns the deletion); the message above is the
+        // The room is gone (owns the deletion); the message above is the
         // last frame this socket sends.
         if is_room_deleted(&event) {
             if let Some(exit) =

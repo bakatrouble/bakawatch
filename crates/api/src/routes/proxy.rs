@@ -1,4 +1,4 @@
-//! Production wiring for `GET`/`HEAD /api/media/proxy/{token}` (T20).
+//! Production wiring for `GET`/`HEAD /api/media/proxy/{token}`.
 //!
 //! Builds the concrete [`ProxyState`](bakawatch_media::proxy::ProxyState) over
 //! the Valkey [`Store`](bakawatch_store::Store): token backend, room check,
@@ -40,7 +40,7 @@ pub fn proxy_error_response(err: ProxyError) -> Response {
 
 /// Build the proxy route for a connected store. Fails startup on a
 /// malformed `PROXY_ALLOW_PRIVATE_HOSTS` entry (fail closed, loud). The
-/// stale-refresh hook re-resolves expired items through the T19 resolver and
+/// stale-refresh hook re-resolves expired items through the resolver and
 /// fans out `room:snapshot` on `fanout`.
 pub fn router(
     store: &Store,

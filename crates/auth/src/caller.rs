@@ -10,7 +10,7 @@
 //!
 //! `None` means anonymous: no session uid, an unknown uid, a disabled
 //! account, or a missing row. A disabled account is treated as anonymous
-//! (same as A01 login, which refuses it outright).
+//! (same as local login, which refuses it outright).
 use tower_sessions::Session;
 
 use crate::session::session_user;

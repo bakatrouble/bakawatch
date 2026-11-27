@@ -1,8 +1,8 @@
-//! `POST /api/media/check` playability probe (T22).
+//! `POST /api/media/check` playability probe.
 //!
 //! Normalizes a bare host to `https://`, then runs the URL resolver
 //! with relay minting disabled: the check path never mints proxy tokens
-//! (relay URLs stay as source URLs; T20 mints them at join time). SSRF
+//! (relay URLs stay as source URLs; media proxy mints them at join time). SSRF
 //! rejections surface as `playable: false`, never as a 500.
 //!
 //! Response shape:

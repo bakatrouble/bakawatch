@@ -1,4 +1,4 @@
-//! Playlist import tests (T24): the live Valkey store, fake DNS, no network.
+//! Playlist import tests: the live Valkey store, fake DNS, no network.
 //!
 //! Covers the full import, per-entry isolation (one failure does not stop
 //! the others), duplicate re-checks against the live playlist and within the

@@ -9,7 +9,7 @@ use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_realtime::hub::local_media::{self, ReadyMeta};
 use bakawatch_realtime::room::gate::{self, UNAUTHORIZED_CODE};
 
-// Run a C2S `local-media:chunk` (L01): route the provider's answer to the
+// Run a C2S `local-media:chunk`: route the provider's answer to the
 // parked `local-media:read` request. Late or unknown `requestId`s are
 // dropped silently; the provider gets no reply either way.
 //
@@ -42,7 +42,7 @@ pub(crate) async fn handle_local_chunk(
     send_values(out_tx, events).await
 }
 
-/// Run a binary-frame `local-media:chunk` (G03 fast path). Malformed frames
+/// Run a binary-frame `local-media:chunk` (fast path). Malformed frames
 /// are dropped; the provider gets no reply.
 pub(crate) async fn handle_binary_chunk(
     state: &WsState,
@@ -57,7 +57,7 @@ pub(crate) async fn handle_binary_chunk(
     true
 }
 
-// Run a C2S `local-media:ready` (L01): publish the relay meta, record the
+// Run a C2S `local-media:ready`: publish the relay meta, record the
 // provider socket, and track the owner set. `ready: false` unmarks the
 // socket and invalidates the room's viewers at zero presence.
 //
@@ -98,7 +98,7 @@ pub(crate) async fn handle_local_ready(
     send_values(out_tx, events).await
 }
 
-// Run a C2S `viewer:remint` (L01): rotate the range-route capability for the
+// Run a C2S `viewer:remint`: rotate the range-route capability for the
 // sender's identity and answer with `session:capabilities` + `viewerToken`.
 //
 /// @channel /api/ws

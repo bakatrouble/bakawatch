@@ -1,4 +1,4 @@
-// Join-password form (G10): shown when room:join is rejected // with password_required or
+// Join-password form: shown when room:join is rejected // with password_required or
 invalid_password. Emits the typed password so // the page can resend room:join with joinPassword
 set. The password lives // in a local ref only and is cleared on submit: never stored, never in //
 localStorage, never in the URL.

@@ -1,4 +1,4 @@
-//! Account password add/change end-to-end (A05):
+//! Account password add/change end-to-end:
 //! `POST /api/account/password`.
 //!
 //! HTTP tests run against the live [`Store`] plus a real

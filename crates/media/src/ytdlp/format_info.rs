@@ -5,7 +5,7 @@
 //! and default flag. The Rust yt-dlp crate exposes no default-audio field,
 //! so live extracts report `false` and the language/note signals decide.
 
-/// One rung of the selectable-format ladder (T19 consumes these).
+/// One rung of the selectable-format ladder (consumes these).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FormatInfo {
     /// yt-dlp `format_id` (e.g. `"303"`).

@@ -1,4 +1,4 @@
-//! Local-file playlist add + ready flip (G04).
+//! Local-file playlist add + ready flip.
 //!
 //! Reached over REST only: `POST /api/rooms/{id}/playlist/items/local` with
 //! `{localMediaId, name, mimeType, sizeBytes, durationSeconds?}` (owner or

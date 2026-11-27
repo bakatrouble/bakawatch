@@ -111,8 +111,8 @@ flowchart TD
   C -->|"yes"| D["try_acquire lease SET NX ttl"]
   D -->|"held / error"| S
   D -->|"acquired"| E["track_pending member, ttl*2"]
-  E --> F["resolve url through T19 pipeline"]
-  F --> G["mint all URLs (S05) and apply to item"]
+  E --> F["resolve url through resolve pipeline"]
+  F --> G["mint all URLs and apply to item"]
   G --> H["put_state (durable + ephemeral + publish)"]
   H --> I["release lease, untrack member"]
   I --> J{"saved?"}

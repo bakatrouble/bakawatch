@@ -1,4 +1,4 @@
-//! `Range` parsing for the local-file range route (L01).
+//! `Range` parsing for the local-file range route.
 //!
 //! One single range only (256 KiB blocks are an internal cache
 //! detail, not multi-range responses). Semantics follow RFC 9110 §14.2:

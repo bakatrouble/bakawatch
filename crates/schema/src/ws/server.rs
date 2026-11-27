@@ -258,7 +258,7 @@ impl ServerMessage {
     }
 }
 
-/// Ask the provider for `[start, end]` of a local file (L01, S2C).
+/// Ask the provider for `[start, end]` of a local file (S2C).
 ///
 /// `targetUserId` addresses the owner's socket; other members ignore it.
 /// Fully flat: no nested `payload` object.

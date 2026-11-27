@@ -1,4 +1,4 @@
-//! `POST /api/media/local`: always `410 upload-disabled` (T22).
+//! `POST /api/media/local`: always `410 upload-disabled`.
 //!
 //! Local media is never uploaded to the server. The providing browser keeps
 //! the `File` and serves byte ranges on demand over WebSocket, proxied by

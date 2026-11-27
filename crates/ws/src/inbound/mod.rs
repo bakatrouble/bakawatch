@@ -1,4 +1,4 @@
-//! Inbound dispatch: typed message → handler → room backend (T09).
+//! Inbound dispatch: typed message → handler → room backend.
 //!
 //! The wire envelope is flat:
 //! `{type, requestId?, sourceUserId?, …fields inline}`. Inbound text frames
@@ -160,7 +160,7 @@ enum RouteReply {
     InvalidPayload,
 }
 
-/// Run the route's handler and collect its outcome. The L01/L03 relay
+/// Run the route's handler and collect its outcome. The local-media relay
 /// messages have no router handler and never reach here.
 async fn run_route(
     state: &WsState,
@@ -250,7 +250,7 @@ async fn dispatch_direct(
     sock: &mut SocketState,
     msg: &ClientMessage,
 ) -> Option<bool> {
-    // L01 local-file relay: `local-media:chunk` completes a parked provider
+    // local-media local-file relay: `local-media:chunk` completes a parked provider
     // read, `local-media:ready` publishes relay meta + provider presence,
     // `viewer:remint` rotates the range-route capability. None has a router
     // handler; all are mutation-gated here like the router would.

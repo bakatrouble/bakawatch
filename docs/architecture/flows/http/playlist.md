@@ -41,7 +41,7 @@ the pair is ignored. `hub` is `Some` in production.
 4. **Persist and fan out** (`persist.rs:update_and_fanout`): the fenced CAS write (which
    also publishes the merged record on the Valkey channel `room:{id}:state`) then one
    `room:snapshot` to the room (`FanoutEvent::room`).
-5. **Follow-up resolve** (`persist.rs:finish_resolve`) when the op asked for it: run the T19
+5. **Follow-up resolve** (`persist.rs:finish_resolve`) when the op asked for it: run the resolve
    resolver synchronously (`resolve::live::run_resolver`), mint every upstream URL
    (`resolve::prepared::prepare_outcome`, before the write — proxy tokens, captions, audio,
    thumbnail), apply the outcome inside the fenced write with `resolve::prepared::apply_prepared`

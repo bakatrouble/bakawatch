@@ -1,4 +1,4 @@
-//! Upstream transport for the media proxy (T20).
+//! Upstream transport for the media proxy.
 //!
 //! [`UpstreamTransport`] buffers one fetch without following redirects;
 //! [`fetch_media`] runs the manual redirect loop and re-checks every hop

@@ -1,4 +1,4 @@
-//! Playlist schemas: the queue and write-back commands (T12), the preview and
+//! Playlist schemas: the queue and write-back commands, the preview and
 //! import S2C views, and the stored preview records.
 //!
 //! Pure serde message types plus the validated decode. The transport-level
@@ -155,7 +155,7 @@ pub struct PreviewEntryView {
     pub thumbnail_url: Option<String>,
 }
 
-/// Stored preview enumeration for one `playlist:preview` (T23).
+/// Stored preview enumeration for one `playlist:preview`.
 ///
 /// Answers the sender's socket only. Entries render without the stored URL;
 /// `truncated` marks cuts at `PLAYLIST_IMPORT_MAX_ITEMS`, and `totalCount`
@@ -265,7 +265,7 @@ pub struct PreviewEntry {
     pub entry_id: String,
     /// 0-based position in the (possibly truncated) preview.
     pub index: usize,
-    /// Video URL, kept server-side for the T24 import re-check.
+    /// Video URL, kept server-side for the import re-check.
     pub url: String,
     /// Entry title.
     pub title: String,
@@ -306,7 +306,7 @@ impl PreviewEntry {
     }
 }
 
-/// Stored preview record: bound to the room and the caller (T24 checks both
+/// Stored preview record: bound to the room and the caller (checks both
 /// before importing).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PreviewRecord {
