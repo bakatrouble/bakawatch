@@ -65,7 +65,7 @@ Enum wrapping the six structs; `op()` returns the `PlaybackOp`.
 | `PlaybackCommand::validate()` | Applies the above per variant; sponsor commands have no numeric checks |
 
 `Err` from any of these means nack `invalid_payload`. The typed converter is
-`playback_command_from_message(&ClientMessage)` in `ws/client/mod.rs` (see
+`playback_command_from_message(&ClientMessage)` in `ws/client.rs` (see
 [01-ws-envelope-client.md](01-ws-envelope-client.md)); the ws crate calls it
 directly.
 

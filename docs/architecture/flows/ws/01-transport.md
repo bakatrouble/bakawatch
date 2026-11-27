@@ -79,7 +79,7 @@ malformed.
 1. `serde_json::from_str::<Value>` — an unparsable frame returns `None` from
    `text_frame` and is dropped with no reply.
 2. `serde_json::from_value::<ClientMessage>` — the tagged union in
-   `crates/schema/src/ws/client/message.rs` (`#[serde(tag = "type")]`,
+   `crates/schema/src/ws/client.rs` (`#[serde(tag = "type")]`,
    `rename_all = "camelCase"` on the enum, explicit `#[serde(rename = …)]` per
    variant). A frame whose `type` is a string but whose body does not fit
    answers `room:error` / `invalid_payload` through `nack_unparsable`, which
@@ -180,7 +180,7 @@ GCRA, one keyed limiter per kind, keyed by `RoomUser { room, user }`.
 | `CursorPoint` | `cursor:point` | 60 | 1 per 50 ms | 20/s |
 | `PlaylistPreview` | `playlist:preview` | 30 | 1 per 2 s | 0.5/s |
 
-Two doc comments in `crates/schema/src/ws/client/mod.rs` disagree with these
+Two doc comments in `crates/schema/src/ws/client.rs` disagree with these
 constants: `MessageKind::PlaybackSeek` says "60 per 6 s" (actual: 600 cells,
 one per 10 ms) and `PlaybackToggle` says the same bucket covers a "double
 click"; the constants above are what runs.

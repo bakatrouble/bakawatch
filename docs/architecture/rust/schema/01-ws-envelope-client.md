@@ -1,9 +1,7 @@
 # WebSocket envelope and client messages
 
 Files: `crates/schema/src/ws/mod.rs`, `crates/schema/src/ws/envelope.rs`,
-`crates/schema/src/ws/client/mod.rs`,
-`crates/schema/src/ws/client/message.rs`,
-`crates/schema/src/ws/client/media.rs`.
+`crates/schema/src/ws/client.rs`.
 
 ## `ws/mod.rs`
 
@@ -46,7 +44,7 @@ Methods:
 These exist so one malformed optional field never fails the whole envelope.
 They are `pub(crate)`: only this crate may use them.
 
-## `ClientMessage` (`ws/client/message.rs`)
+## `ClientMessage` (`ws/client.rs`)
 
 ```rust
 #[derive(Clone, Debug, Deserialize)]
@@ -93,7 +91,7 @@ transport answers `invalid_payload`.
 | `source_user_id()` | `Option<String>` | Same trim/empty rules as `Envelope::source_user`; chunk reads its own field |
 | `rate_limit_kind()` | `Option<MessageKind>` | Bucket table above; `room:join` has none |
 
-### `MessageKind` and bucket sizes (`ws/client/mod.rs`)
+### `MessageKind` and bucket sizes (`ws/client.rs`)
 
 | Variant | Documented budget |
 | --- | --- |
@@ -106,7 +104,7 @@ transport answers `invalid_payload`.
 
 The bucket arithmetic lives outside this crate; only the kind is defined here.
 
-### Typed command converters (`ws/client/mod.rs`)
+### Typed command converters (`ws/client.rs`)
 
 * `playback_command_from_message(&ClientMessage) -> Result<PlaybackCommand, PlaybackError>`
   maps the six playback variants to `PlaybackCommand` and calls
@@ -123,7 +121,7 @@ SSRF-gated; 30/min per room+user. The record is stored under
 `playlist:preview:{previewId}` (TTL 900 s) and answered with
 `playlist:preview:result` on the sender's socket only.
 
-## Client media messages (`ws/client/media.rs`)
+## Client media messages (`ws/client.rs`)
 
 ### `LocalMediaChunkMessage` — `local-media:chunk`
 

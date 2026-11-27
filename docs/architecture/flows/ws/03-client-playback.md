@@ -1,7 +1,7 @@
 # Client → server: playback and SponsorBlock
 
 Sources: `crates/schema/src/shared/playback.rs`,
-`crates/schema/src/ws/client/mod.rs`, `crates/schema/src/ws/client/message.rs`,
+`crates/schema/src/ws/client.rs`,
 `crates/ws/src/inbound/playback.rs`,
 `crates/realtime/src/room/playback/{mod,sponsor,wait}.rs`,
 `crates/realtime/src/room/gate.rs`,
@@ -47,7 +47,7 @@ Step by step (`handle_playback`, `crates/ws/src/inbound/playback.rs`):
 2. `actor = sock.user_id` (empty string when unset; post-gate sockets always
    have one).
 3. `apply_update` → `backend.update_room(room, |state| …)`:
-   - `playback_command_from_message(msg)` (`crates/schema/src/ws/client/mod.rs`)
+   - `playback_command_from_message(msg)` (`crates/schema/src/ws/client.rs`)
      maps the typed variant to a `PlaybackCommand` and runs `PlaybackCommand::validate`
      range checks. A range failure is `Err("invalid_payload")`, which the CAS
      loop turns into `RoomStateUpdateError::Mutate` before any write.

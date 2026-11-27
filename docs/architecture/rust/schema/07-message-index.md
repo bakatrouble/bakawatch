@@ -5,7 +5,7 @@ the direction and the wire name. Detail per type is in the linked documents.
 
 ## WebSocket client → server (19)
 
-All are variants of `ClientMessage` (`ws/client/message.rs`), decoded by
+All are variants of `ClientMessage` (`ws/client.rs`), decoded by
 `#[serde(tag = "type")]`. Every one except `local-media:chunk` flattens the
 shared `Envelope` (`requestId`, `roomId`, `sourceUserId`).
 
@@ -22,14 +22,14 @@ shared `Envelope` (`requestId`, `roomId`, `sourceUserId`).
 | `playlist:item:error` | `PlaylistItemErrorMessage` | `shared/playlist.rs` | [04](04-shared-playback-playlist.md) |
 | `playlist:item:duration` | `PlaylistItemDurationMessage` | `shared/playlist.rs` | [04](04-shared-playback-playlist.md) |
 | `playlist:item:title` | `PlaylistItemTitleMessage` | `shared/playlist.rs` | [04](04-shared-playback-playlist.md) |
-| `playlist:preview` | `PlaylistPreviewMessage` | `ws/client/mod.rs` | [01](01-ws-envelope-client.md) |
+| `playlist:preview` | `PlaylistPreviewMessage` | `ws/client.rs` | [01](01-ws-envelope-client.md) |
 | `participant:update` | `ParticipantUpdateMessage` | `shared/room/presence.rs` | [03](03-shared-room.md) |
 | `seek:preview` | `SeekPreviewMessage` | `shared/room/presence.rs` | [03](03-shared-room.md) |
 | `cursor:point` | `CursorPointMessage` | `shared/room/presence.rs` | [03](03-shared-room.md) |
 | `viewer:media:preferences` | `ViewerMediaPreferencesMessage` | `shared/room/presence.rs` | [03](03-shared-room.md) |
-| `local-media:chunk` | `LocalMediaChunkMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
-| `local-media:ready` | `LocalMediaReadyMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
-| `viewer:remint` | `ViewerRemintMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
+| `local-media:chunk` | `LocalMediaChunkMessage` | `ws/client.rs` | [01](01-ws-envelope-client.md) |
+| `local-media:ready` | `LocalMediaReadyMessage` | `ws/client.rs` | [01](01-ws-envelope-client.md) |
+| `viewer:remint` | `ViewerRemintMessage` | `ws/client.rs` | [01](01-ws-envelope-client.md) |
 
 ## WebSocket server → client (13)
 

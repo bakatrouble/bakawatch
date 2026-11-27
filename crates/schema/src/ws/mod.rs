@@ -17,10 +17,10 @@ pub mod client;
 pub mod envelope;
 pub mod server;
 
+pub use client::ClientMessage;
 pub use client::MessageKind;
 pub use client::PlaylistPreviewMessage;
-pub use client::media::{LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage};
-pub use client::message::ClientMessage;
+pub use client::{LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage};
 pub use envelope::Envelope;
 pub use server::media::LocalMediaReadMessage;
 pub use server::message::ServerMessage;

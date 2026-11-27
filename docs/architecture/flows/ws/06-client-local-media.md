@@ -1,6 +1,6 @@
 # Client → server: local-file relay and viewer token
 
-Sources: `crates/schema/src/ws/client/media.rs`,
+Sources: `crates/schema/src/ws/client.rs`,
 `crates/ws/src/inbound/local_media.rs`,
 `crates/realtime/src/hub/local_media.rs`,
 `crates/realtime/src/playlist/local.rs`,

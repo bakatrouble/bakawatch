@@ -88,7 +88,7 @@ for `room:join`).
 
 1. `crates/ws/src/transport/socket.rs:handle_socket` → `frame.rs:text_frame`
    parses the JSON into `ClientMessage::RoomJoin`
-   (`crates/schema/src/ws/client/message.rs`), de-duplicates `requestId`
+   (`crates/schema/src/ws/client.rs`), de-duplicates `requestId`
    (`transport/queue.rs:RequestIdDedupe`), and calls
    `crates/ws/src/inbound/mod.rs:dispatch_inbound_envelope`.
 2. `Router::route` returns `RouteOutcome::Join`; `handle_join`

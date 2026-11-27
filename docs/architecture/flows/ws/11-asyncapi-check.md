@@ -19,7 +19,7 @@ sets:
   under `operations` with `action` and the channel message they reference; the
   `channels.api_ws.messages` map.
 - code: `#[serde(rename = ...)]` on every variant of `ClientMessage`
-  (`crates/schema/src/ws/client/message.rs`) and `ServerMessage`
+  (`crates/schema/src/ws/client.rs`) and `ServerMessage`
   (`crates/schema/src/ws/server/message.rs`).
 
 ```text
@@ -129,7 +129,7 @@ The extraction used for this document:
 ```text
 components.messages: regex over "components:\n  messages:" until "  schemas:"
 operations: regex over "operations:" until "components:"
-code C2S:  regex '#\[serde\(rename = "..."\)\]' in ws/client/message.rs
+code C2S:  regex '#\[serde\(rename = "..."\)\]' in ws/client.rs
 code S2C:  same in ws/server/message.rs, plus "room:renamed"
 ```
 
