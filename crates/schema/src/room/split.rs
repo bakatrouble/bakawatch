@@ -104,61 +104,62 @@ impl EphemeralRoom {
     }
 }
 
-/// Split the working record into its durable, ephemeral, and resolved halves.
-#[must_use]
-pub fn split(state: &RoomState) -> SplitRoom {
-    let roles = state
-        .participants
-        .iter()
-        .map(|(uid, participant)| (uid.clone(), participant.role))
-        .collect();
-    let participants = state
-        .participants
-        .iter()
-        .map(|(uid, participant)| {
-            (
-                uid.clone(),
-                EphemeralParticipant {
-                    username: participant.username.clone(),
-                    connected_at: participant.connected_at,
-                    presence: participant.presence.clone(),
-                },
-            )
-        })
-        .collect();
-    let resolved = state
-        .playlist
-        .iter()
-        .map(|item| (item.id.clone(), ResolvedItem::from(item)))
-        .collect();
-    SplitRoom {
-        durable: DurableRoom {
-            room_id: state.room_id.clone(),
-            owner_id: state.owner_id.clone(),
-            owner_kind: state.owner_kind,
-            owner_updated_at: state.owner_updated_at,
-            creator: state.creator.clone(),
-            youtube_iframe: state.youtube_iframe,
-            sponsor_block: state.sponsor_block.clone(),
-            display_name: state.display_name.clone(),
-            permanent: state.permanent,
-            empty_since: state.empty_since,
-            playlist: state.playlist.iter().map(DurableItem::from).collect(),
-            roles,
-            room_security: state.room_security.clone(),
-            created_at: state.created_at,
-            instance_id: state.instance_id,
-            updated_at: state.updated_at,
-        },
-        ephemeral: EphemeralRoom {
-            playback: state.playback.clone(),
-            generation: state.generation,
-            action_log: state.action_log.clone(),
-            participants,
-            updated_at: state.updated_at,
-            revision: state.revision,
-        },
-        resolved,
+impl From<&RoomState> for SplitRoom {
+    /// Split the working record into its durable, ephemeral, and resolved halves.
+    fn from(state: &RoomState) -> Self {
+        let roles = state
+            .participants
+            .iter()
+            .map(|(uid, participant)| (uid.clone(), participant.role))
+            .collect();
+        let participants = state
+            .participants
+            .iter()
+            .map(|(uid, participant)| {
+                (
+                    uid.clone(),
+                    EphemeralParticipant {
+                        username: participant.username.clone(),
+                        connected_at: participant.connected_at,
+                        presence: participant.presence.clone(),
+                    },
+                )
+            })
+            .collect();
+        let resolved = state
+            .playlist
+            .iter()
+            .map(|item| (item.id.clone(), ResolvedItem::from(item)))
+            .collect();
+        SplitRoom {
+            durable: DurableRoom {
+                room_id: state.room_id.clone(),
+                owner_id: state.owner_id.clone(),
+                owner_kind: state.owner_kind,
+                owner_updated_at: state.owner_updated_at,
+                creator: state.creator.clone(),
+                youtube_iframe: state.youtube_iframe,
+                sponsor_block: state.sponsor_block.clone(),
+                display_name: state.display_name.clone(),
+                permanent: state.permanent,
+                empty_since: state.empty_since,
+                playlist: state.playlist.iter().map(DurableItem::from).collect(),
+                roles,
+                room_security: state.room_security.clone(),
+                created_at: state.created_at,
+                instance_id: state.instance_id,
+                updated_at: state.updated_at,
+            },
+            ephemeral: EphemeralRoom {
+                playback: state.playback.clone(),
+                generation: state.generation,
+                action_log: state.action_log.clone(),
+                participants,
+                updated_at: state.updated_at,
+                revision: state.revision,
+            },
+            resolved,
+        }
     }
 }
 

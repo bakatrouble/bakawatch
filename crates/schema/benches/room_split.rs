@@ -6,7 +6,8 @@ use std::hint::black_box;
 
 use criterion::{Criterion, criterion_group, criterion_main};
 
-use bakawatch_schema::room::split::{merge, split};
+use bakawatch_schema::room::SplitRoom;
+use bakawatch_schema::room::split::merge;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, create_room_state};
 
 const QUEUE_LEN: usize = 50;
@@ -36,7 +37,7 @@ fn bench_split_merge(c: &mut Criterion) {
     let state = room();
     c.bench_function("room/split_then_merge_50_items", |b| {
         b.iter(|| {
-            let split = split(black_box(&state));
+            let split = SplitRoom::from(black_box(&state));
             black_box(merge(split.durable, split.ephemeral, &split.resolved))
         });
     });

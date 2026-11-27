@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use bakawatch_schema::audit::AuditAction;
 use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::split::{merge, split};
+use bakawatch_schema::room::split::merge;
 use bakawatch_schema::room::{
     OwnerKind, RoomState, SponsorBlockSettings, SponsorMode, create_room_state,
 };
@@ -20,6 +20,7 @@ use crate::repos::rooms::normalize_custom_slug;
 use crate::sql::{SqlStore, SqlStoreError};
 
 use super::fail;
+use bakawatch_schema::room::SplitRoom;
 
 /// The room's SponsorBlock settings in the contract: written as native JSON
 /// and read back field by field on both backends.
@@ -57,7 +58,7 @@ impl SqlStore {
         fresh.permanent = reg.permanent;
         fresh.display_name = reg.display_name.map(str::to_owned);
         fresh.sponsor_block = Some(contract_sponsor_block());
-        let parts = split(&fresh);
+        let parts = SplitRoom::from(&fresh);
         if !self.insert_durable(&parts.durable).await? {
             return Ok(None);
         }

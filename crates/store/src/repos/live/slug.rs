@@ -25,7 +25,7 @@ impl LiveRoomsRepo {
     pub async fn claim_record(&self, slug: &str, state: &RoomState) -> Result<bool, StoreError> {
         let mut state = state.clone();
         state.room_id = slug.to_owned();
-        let parts = bakawatch_schema::room::split::split(&state);
+        let parts = bakawatch_schema::room::SplitRoom::from(&state);
         if !self
             .sql
             .insert_durable(&parts.durable)

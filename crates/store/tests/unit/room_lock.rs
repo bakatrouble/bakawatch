@@ -306,7 +306,7 @@ async fn a_refused_script_rolls_the_durable_write_back() {
     attempt.playlist.push(item("rolled-back"));
 
     // The fence moves under the holder: the live half at revision + 1.
-    let mut moved = bakawatch_schema::room::split::split(&current).ephemeral;
+    let mut moved = bakawatch_schema::room::SplitRoom::from(&current).ephemeral;
     moved.revision = current.revision.saturating_add(1);
     let moved_json = serde_json::to_string(&moved).expect("json");
     let kv = valkey.kv.clone();

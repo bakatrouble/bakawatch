@@ -7,13 +7,14 @@
 //! payload encoder ([`publish`]) sit here with the repo.
 
 use bakawatch_schema::room::RoomState;
-use bakawatch_schema::room::split::{EphemeralRoom, split};
+use bakawatch_schema::room::split::EphemeralRoom;
 use thiserror::Error;
 
 use crate::repos::media::RoomCheckError;
 use crate::repos::room_record::{ephemeral_load, ephemeral_put, load_states};
 use crate::sql::SqlStore;
 use crate::valkey::{self, StoreError, keys};
+use bakawatch_schema::room::SplitRoom;
 
 mod cas;
 mod lock;
@@ -119,7 +120,7 @@ impl LiveRoomsRepo {
                 )),
             };
         }
-        let parts = split(state);
+        let parts = SplitRoom::from(state);
         if !self.sql.insert_durable(&parts.durable).await? {
             return Err(RoomStoreError::Store(StoreError::client_detail(
                 "room record",

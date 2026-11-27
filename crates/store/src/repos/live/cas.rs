@@ -47,7 +47,7 @@ use std::collections::{HashMap, HashSet};
 #[cfg(any(test, feature = "test-helpers"))]
 use std::future::Future;
 
-use bakawatch_schema::room::split::{DurableRoom, EphemeralRoom, merge, split};
+use bakawatch_schema::room::split::{DurableRoom, EphemeralRoom, merge};
 use bakawatch_schema::room::{DurableItem, ResolvedItem, RoomState};
 use sea_orm::DatabaseTransaction;
 
@@ -60,6 +60,7 @@ use crate::repos::room_record::{
 use crate::sql::SqlStoreError;
 use crate::sql::helpers::room_load::DurableRow;
 use crate::valkey::{StoreError, keys};
+use bakawatch_schema::room::SplitRoom;
 
 impl LiveRoomsRepo {
     /// Store `next` only when the ephemeral revision still equals `expected`,
@@ -209,7 +210,7 @@ impl LiveRoomsRepo {
                 self.current_state(room_id).await?,
             ))));
         }
-        let parts = split(&next);
+        let parts = SplitRoom::from(&next);
         let loaded_items =
             load_resolved(&self.cache, room_id, &item_ids(&loaded.record.playlist)).await?;
         let items = item_writes(

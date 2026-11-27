@@ -226,7 +226,7 @@ resolver fields).
 `EphemeralRoom::empty(now)`: default playback, `generation: 1`, empty log,
 no participants, `updatedAt: now`, `revision: 0`.
 
-`split(&RoomState) -> SplitRoom { durable, ephemeral, resolved: HashMap<item id,
+`SplitRoom::from(&RoomState)` → `SplitRoom { durable, ephemeral, resolved: HashMap<item id,
 ResolvedItem> }`. Roles are projected out of participants; presence stays in
 the ephemeral half.
 
