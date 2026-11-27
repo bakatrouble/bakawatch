@@ -21,6 +21,7 @@ pub struct Credentials {
 /// Success body for register (`201`) and login (`200`).
 /// @openapi
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AuthUser {
     /// The claimed `user:{uid}` id.
     pub uid: String,
@@ -28,7 +29,6 @@ pub struct AuthUser {
     pub username: String,
     /// Site role (`user` here; `admin` is set elsewhere).
     /// @openapi { type: string, enum: [user, admin] }
-    #[serde(rename = "siteRole")]
     pub site_role: SiteRole,
 }
 
@@ -45,12 +45,13 @@ pub struct LogoutResponse {
 /// Request body for `DELETE /api/account`.
 /// @openapi
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DeleteAccountRequest {
     /// Current password (local accounts with a password).
-    #[serde(rename = "currentPassword", default)]
+    #[serde(default)]
     pub current_password: Option<String>,
     /// Typed username confirmation (OIDC-only accounts).
-    #[serde(rename = "typedUsername", default)]
+    #[serde(default)]
     pub typed_username: Option<String>,
 }
 
@@ -68,9 +69,10 @@ pub struct DeleteAccountResponse {
 /// `displayName`. `None` (or blank on the way in) clears back to the username.
 /// @openapi
 #[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DisplayNameBody {
     /// Trimmed, max 64 chars, no control characters; `None` renders as `null`.
-    #[serde(rename = "displayName", default)]
+    #[serde(default)]
     pub display_name: Option<String>,
 }
 
@@ -79,17 +81,16 @@ pub struct DisplayNameBody {
 /// The logged-in user block of the response.
 /// @openapi
 #[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct MeUser {
     /// Account uid.
     pub id: String,
     /// Username as registered (case preserved).
     pub username: String,
     /// Optional display name (null when unset).
-    #[serde(rename = "displayName")]
     pub display_name: Option<String>,
     /// Site role (`user` or `admin`).
     /// @openapi { type: string, enum: [user, admin] }
-    #[serde(rename = "siteRole")]
     pub site_role: SiteRole,
 }
 
@@ -97,28 +98,26 @@ pub struct MeUser {
 /// local accounts, so clients can validate the same way.
 /// @openapi
 #[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct AuthPolicy {
     /// Shortest password the server accepts for local accounts: the configured
     /// `AUTH__PASSWORD_MIN_LENGTH`, raised to at least 8.
-    #[serde(rename = "passwordMinLength")]
     pub password_min_length: u32,
 }
 
 /// `GET /api/me` response body.
 /// @openapi
 #[derive(Debug, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct MeResponse {
     /// `None` for anonymous callers (including disabled accounts).
     pub user: Option<MeUser>,
     /// Login methods on the account (`["local"]`, `["oidc"]`, both, or
     /// `[]` for an OIDC-only user whose link predates the identities SET).
-    #[serde(rename = "loginMethods")]
     pub login_methods: Vec<LoginMethod>,
     /// `ALLOW_ANONYMOUS` for anonymous callers, `true` when logged in.
-    #[serde(rename = "canCreateRooms")]
     pub can_create_rooms: bool,
     /// `false` for anonymous callers, `true` when logged in.
-    #[serde(rename = "canChooseSlug")]
     pub can_choose_slug: bool,
 }
 
@@ -159,11 +158,11 @@ pub struct UnlinkResponse {
 /// `POST /api/account/password` request body (camelCase).
 /// @openapi
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PasswordRequest {
     /// Required when the account already has a password hash.
-    #[serde(rename = "currentPassword", default)]
+    #[serde(default)]
     pub current_password: Option<String>,
     /// Must reach the configured minimum (floor 8).
-    #[serde(rename = "newPassword")]
     pub new_password: String,
 }

@@ -94,36 +94,27 @@ pub struct CurrentItem {
 /// shape the web modal depends on.
 /// @openapi
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct MyRoomRow {
     /// Room slug.
-    #[serde(rename = "roomId")]
     pub room_id: String,
     /// Optional display name; null when unset.
-    #[serde(
-        rename = "displayName",
-        default,
-        skip_serializing_if = "Option::is_none"
-    )]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display_name: Option<String>,
     /// The room's `ownerUpdatedAt`: when its current owner took the room.
-    #[serde(rename = "createdAt", with = "time::serde::rfc3339")]
+    #[serde(with = "time::serde::rfc3339")]
     pub created_at: time::OffsetDateTime,
     /// Whether a join password is set.
-    #[serde(rename = "hasPassword")]
     pub has_password: bool,
     /// Room permanence: custom-slug rooms are permanent and never
     /// swept; random-slug rooms are temporary and cleaned up after 24 h empty.
     /// Effective value (custom-slug rooms read as permanent via `is_permanent`).
-    #[serde(rename = "permanent")]
     pub permanent: bool,
     /// Role newcomers join with (`guest` or `moderator`).
-    #[serde(rename = "defaultJoinRole")]
     pub default_join_role: Role,
     /// Current playlist item; null when nothing is queued.
-    #[serde(rename = "currentItem")]
     pub current_item: Option<CurrentItem>,
     /// Joined viewers: the live participant count.
-    #[serde(rename = "viewerCount")]
     pub viewer_count: usize,
 }
 

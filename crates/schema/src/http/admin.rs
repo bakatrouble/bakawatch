@@ -13,24 +13,22 @@ use crate::room::caller::SiteRole;
 /// Times are RFC 3339 instants.
 /// @openapi
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AdminRoomRow {
     pub id: String,
     pub slug: String,
-    #[serde(rename = "ownerId")]
     pub owner_id: String,
     /// Owner kind (`user` or `anonymous`). The enum lives in WS-owned
     /// `realtime::state` and carries no HTTP annotation, so the schema is
     /// written out here; it matches the lowercase wire values.
     /// @openapi { type: string, enum: [user, anonymous] }
-    #[serde(rename = "ownerKind")]
     pub owner_kind: OwnerKind,
-    #[serde(rename = "participantCount")]
     pub participant_count: usize,
     /// When the room was created.
-    #[serde(rename = "createdAt", with = "time::serde::rfc3339")]
+    #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
     /// When the room was last written durably.
-    #[serde(rename = "updatedAt", with = "time::serde::rfc3339")]
+    #[serde(with = "time::serde::rfc3339")]
     pub updated_at: OffsetDateTime,
 }
 
@@ -54,6 +52,7 @@ pub const ADMIN_LIST_MAX_LIMIT: u64 = 200;
 /// One row of the admin user list and the PATCH response.
 /// @openapi
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AdminUserRow {
     /// Account uid (`user:{uid}` suffix).
     pub id: String,
@@ -61,17 +60,15 @@ pub struct AdminUserRow {
     pub username: String,
     /// Site role (`user` or `admin`).
     /// @openapi { type: string, enum: [user, admin] }
-    #[serde(rename = "siteRole")]
     pub site_role: SiteRole,
     /// Disabled accounts cannot log in.
     pub disabled: bool,
     /// Login methods (`local`, `oidc`).
-    #[serde(rename = "loginMethods")]
     pub login_methods: Vec<LoginMethod>,
     /// Linked OIDC identities, one per link, with the time each was linked.
     pub identities: Vec<AdminIdentityLink>,
     /// When the account was created.
-    #[serde(rename = "createdAt", with = "time::serde::rfc3339")]
+    #[serde(with = "time::serde::rfc3339")]
     pub created_at: OffsetDateTime,
 }
 
@@ -107,10 +104,11 @@ fn default_limit() -> u64 {
 /// it differs; `{}` is a no-op returning the current row.
 /// @openapi
 #[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PatchUser {
     /// `user` or `admin`; any other value is refused as an unprocessable body.
     /// @openapi { type: string, enum: [user, admin] }
-    #[serde(rename = "siteRole", default)]
+    #[serde(default)]
     pub site_role: Option<SiteRole>,
     /// `true` disables (revoking every session), `false` re-enables.
     #[serde(default)]
