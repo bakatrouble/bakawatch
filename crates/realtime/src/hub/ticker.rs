@@ -58,6 +58,9 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
                 state.room_cache().ensure_subscriber(&room, &state);
                 continue;
             }
+            // Heal a dead subscriber on every tick: a frozen cache would
+            // otherwise keep serving old presence until the room empties.
+            state.room_cache().ensure_subscriber(&room, &state);
             let Some(cached) = state.room_cache().get(&room).await else {
                 continue;
             };

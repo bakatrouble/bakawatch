@@ -44,17 +44,28 @@ impl RoomCache {
         true
     }
 
-    /// Spawn the room's subscriber unless one runs: fake bus or live Valkey,
-    /// same resync-then-listen semantics. Stops on shutdown or eviction.
+    /// Spawn the room's subscriber unless a live one runs: fake bus or live
+    /// Valkey, same resync-then-listen semantics. A subscriber whose task has
+    /// ended (panic or early return) is replaced, so the cache cannot stay
+    /// frozen behind a dead entry. Stops on shutdown or eviction.
     pub fn ensure_subscriber(&self, room_id: &str, state: &RoomHub) {
-        if self
+        let mut subs = self
             .subs
             .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .contains_key(room_id)
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if subs
+            .get(room_id)
+            .is_some_and(|handle| !handle.is_finished())
         {
             return;
         }
+        if subs.remove(room_id).is_some() {
+            tracing::warn!(
+                room = %bakawatch_telemetry::redact::redact("roomId", room_id),
+                "room state subscriber had ended; restarting it"
+            );
+        }
+        drop(subs);
         let room = room_id.to_owned();
         let (cache, backend, shutdown) = (
             self.clone(),
@@ -63,6 +74,10 @@ impl RoomCache {
         );
         let handle = tokio::spawn(async move {
             live_subscriber(&room, &cache, &backend, shutdown).await;
+            tracing::debug!(
+                room = %bakawatch_telemetry::redact::redact("roomId", &room),
+                "room state subscriber returned"
+            );
         });
         self.subs
             .lock()
