@@ -25,6 +25,7 @@ use super::sponsor::SponsorSegment;
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
+        rename_all = "snake_case",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]
@@ -32,10 +33,8 @@ use super::sponsor::SponsorSegment;
 pub enum ItemSourceKind {
     /// A URL the resolver fetches (YouTube, direct links, Jellyfin).
     #[default]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "remote_url"))]
     RemoteUrl,
     /// A file the media provider serves under `local_media_id`.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "local_file"))]
     LocalFile,
 }
 

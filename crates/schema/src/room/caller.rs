@@ -21,16 +21,15 @@ use sea_orm::{DeriveActiveEnum, EnumIter};
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
+        rename_all = "lowercase",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]
 pub enum SiteRole {
     /// Regular logged-in user.
     #[default]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "user"))]
     User,
     /// Site admin (no extra room rights; roles still decide mutations).
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "admin"))]
     Admin,
 }
 

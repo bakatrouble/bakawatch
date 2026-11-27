@@ -27,6 +27,7 @@ use sea_orm::{DeriveActiveEnum, EnumIter};
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
+        rename_all = "lowercase",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]
@@ -34,10 +35,8 @@ use sea_orm::{DeriveActiveEnum, EnumIter};
 pub enum OwnerKind {
     /// Logged-in owner (local account or OIDC-linked user id).
     #[default]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "user"))]
     User,
     /// Anonymous owner (browser-kept `userId + userSecret` pair).
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "anonymous"))]
     Anonymous,
 }
 
@@ -49,17 +48,15 @@ pub enum OwnerKind {
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
+        rename_all = "lowercase",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]
 #[serde(rename_all = "lowercase")]
 pub enum Role {
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "owner"))]
     Owner,
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "moderator"))]
     Moderator,
     #[default]
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "guest"))]
     Guest,
 }
 

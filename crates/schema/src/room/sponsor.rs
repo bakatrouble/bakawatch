@@ -50,34 +50,27 @@ pub enum SponsorMode {
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
+        rename_all = "snake_case",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]
 #[serde(rename_all = "snake_case")]
 pub enum SponsorCategory {
     /// Paid promotion.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "sponsor"))]
     Sponsor,
     /// Self-promotion.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "selfpromo"))]
     Selfpromo,
     /// Like/subscribe reminder.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "interaction"))]
     Interaction,
     /// Intro animation.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "intro"))]
     Intro,
     /// Outro card.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "outro"))]
     Outro,
     /// Recap or preview.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "preview"))]
     Preview,
     /// Filler tangent.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "filler"))]
     Filler,
     /// Non-music section of a music video.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "music_offtopic"))]
     MusicOfftopic,
 }
 
@@ -119,13 +112,13 @@ impl SponsorCategory {
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
+        rename_all = "snake_case",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]
 #[serde(rename_all = "snake_case")]
 pub enum SponsorActionType {
     /// The room seeks past the segment.
-    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "skip"))]
     Skip,
 }
 
