@@ -8,7 +8,7 @@
 //! exchanges the code and verifies the ID token
 //! ([`exchange_code_for_claims`](bakawatch_auth::oidc::provider::exchange_code_for_claims)),
 //! then finds the account by `user:identity:{provider}:{sub}` or creates one
-//! ([`find_or_create_account`](bakawatch_store::repos::identities::find_or_create_account))
+//! ([`find_or_create_account`](bakawatch_store::sql::SqlStore::find_or_create_account))
 //! and creates the session — the same `bakawatch_session` cookie as local
 //! login ([`login_session`](bakawatch_auth::session::login_session)).
 //!

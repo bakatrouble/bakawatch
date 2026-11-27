@@ -4,7 +4,7 @@
 //! `.env` file, TOML file, the defaults in [`TelemetryArgs::default`]. The
 //! root crate merges the layers (`src/config/loader.rs`) and flattens this
 //! struct into `ServeArgs`; it hands [`TelemetryArgs::telemetry_config`] to
-//! [`init`](crate::init::init).
+//! [`TelemetryConfig::init`].
 //!
 //! Environment names are the `[telemetry]` TOML keys in upper case under the
 //! `TELEMETRY__` prefix: `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT`,

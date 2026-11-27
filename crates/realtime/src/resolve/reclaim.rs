@@ -9,7 +9,7 @@
 //! with reason [`RESOLVE_ABANDONED`](bakawatch_media::ytdlp::reclaim::RESOLVE_ABANDONED).
 //! Every write goes through the room store and logs through the playlist
 //! [`touch`](crate::playlist::cmd) helpers.
-//! [`reclaim_task_interval`] ports `derivedResolveReclaimIntervalMs`
+//! [`WsConfig::reclaim_task_interval`] ports `derivedResolveReclaimIntervalMs`
 //! through [`reclaim_interval_ms`](bakawatch_media::ytdlp::reclaim::reclaim_interval_ms).
 
 use bakawatch_egress::guard::AllowList;

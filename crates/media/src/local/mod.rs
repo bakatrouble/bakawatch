@@ -12,7 +12,7 @@
 //! {requestId,localMediaId,start,end}`, C2S `local-media:chunk
 //! {requestId,localMediaId,data?,error?}` (JSON with base64 `data`, or the
 //! binary-frame fast path `u32 BE id-len || requestId || raw bytes` via
-//! [`relay::encode_chunk_frame`] / [`relay::parse_chunk_frame`]), C2S
+//! [`relay::encode_chunk_frame`] / [`relay::IncomingChunk`]), C2S
 //! `local-media:ready {localMediaId,name?,size?,contentType?,ready?}`.
 //!
 //! `playlist:add:local` inserts the item op in the WS realtime layer,

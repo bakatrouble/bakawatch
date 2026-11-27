@@ -29,7 +29,7 @@ pub fn parse_log_filter(directive: &str) -> tracing_subscriber::EnvFilter {
     directive.parse().unwrap_or_else(|_| "info".into())
 }
 
-/// Config for [`init`]. Built by
+/// Config for [`TelemetryConfig::init`]. Built by
 /// [`TelemetryArgs::telemetry_config`](crate::config::TelemetryArgs::telemetry_config);
 /// this crate never reads the environment.
 #[derive(Debug, Clone)]
@@ -55,7 +55,7 @@ impl Drop for TelemetryGuard {
     }
 }
 
-/// Install the base fmt subscriber. Called on every path out of [`init`]
+/// Install the base fmt subscriber. Called on every path out of [`TelemetryConfig::init`]
 /// so stdout logging never depends on OTel config.
 fn install_base(log_directive: &str) {
     let _ = tracing_subscriber::registry()

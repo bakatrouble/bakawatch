@@ -5,7 +5,7 @@
 //! owner via `targetUserId`), and the provider answers C2S `local-media:chunk`
 //! (JSON, or the binary fast path below). Each in-flight request parks a
 //! [`oneshot`](tokio::sync::oneshot) sender in [`PendingChunks`] keyed by
-//! `requestId`; [`parse_chunk_payload`] / [`parse_chunk_frame`] route the
+//! `requestId`; [`ChunkOutcome`] / [`IncomingChunk`] route the
 //! answer back. A request with no answer inside the route's timeout 504s.
 //!
 //! Provider presence for one media id lives in [`ProviderTable`] (in-process,
@@ -13,7 +13,7 @@
 //! owner's socket, a socket close unmarks it. Zero sockets leave the viewer
 //! capabilities valid; the range route answers 410 until the owner is back.
 //!
-//! Binary fast path: [`encode_chunk_frame`] / [`parse_chunk_frame`]
+//! Binary fast path: [`encode_chunk_frame`] / [`IncomingChunk`]
 //! (`u32 BE id-len || requestId UTF-8 || raw bytes`). Error replies stay on
 //! the JSON path. Malformed binary frames are dropped, not closed: one bad
 //! block must not kill the provider socket (same as unparsable JSON frames).
