@@ -147,7 +147,7 @@ pub fn snapshot_payload(
         display_name: state.display_name.clone(),
         state: RoomStateView::of(state),
         participants: state.participants.clone(),
-        action_log: state.action_log_snapshot(),
+        action_log: Vec::from(state),
         room_security: RoomSecurityPublic::from(state),
         youtube_iframe: youtube_iframe_effective(state, youtube_iframe_default),
         youtube_iframe_override: state.youtube_iframe,

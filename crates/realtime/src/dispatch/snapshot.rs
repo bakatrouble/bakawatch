@@ -5,7 +5,7 @@
 //! [`bakawatch_schema::shared::room::security::RoomSecurityPublic`]'s `From` impl so
 //! `joinPasswordHash` / `joinPasswordSalt` never leave the server, and the
 //! action log uses the T13 newest-first helper
-//! ([`RoomState::action_log_snapshot`](bakawatch_schema::room::RoomState::action_log_snapshot)).
+//! (`Vec<ActionLogSnapshotEntry>::from(&RoomState)`).
 
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::ws::ServerMessage;

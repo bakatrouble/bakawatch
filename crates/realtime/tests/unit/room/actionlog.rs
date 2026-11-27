@@ -68,14 +68,13 @@ fn newest_first_ordering() {
             500,
         );
     }
-    let newest: Vec<&str> = s
-        .persisted_action_log_newest_first()
+    let newest: Vec<&str> = Vec::<&ActionLogEntry>::from(&s)
         .iter()
         .map(|e| e.action.as_str())
         .collect();
     assert_eq!(newest, vec!["e2", "e1", "e0"]);
 
-    let snap = s.action_log_snapshot();
+    let snap = Vec::<ActionLogSnapshotEntry>::from(&s);
     let actions: Vec<&str> = snap.iter().map(|e| e.action.as_str()).collect();
     assert_eq!(actions, vec!["e2", "e1", "e0"]);
     assert!(snap.iter().all(|e| e.room_id == "room-9"));
@@ -105,7 +104,7 @@ fn transfer_entry_carries_old_new_and_reason() {
         assert_eq!(entry.action, "ownership.transferred");
 
         // Snapshot projection keeps ids, reason, actor, and username.
-        let snap = s.action_log_snapshot();
+        let snap = Vec::<ActionLogSnapshotEntry>::from(&s);
         assert_eq!(snap.len(), 1);
         assert_eq!(snap[0].actor_user_id.as_deref(), Some("mod-1"));
         assert_eq!(snap[0].actor_username.as_deref(), Some("mod-name"));
@@ -254,7 +253,7 @@ fn legacy_fixture_keeps_old_and_future_shapes() {
 fn legacy_fixture_snapshot_carries_the_payloads() {
     let mut s = rigged_state();
     s.action_log = legacy_entries();
-    let snap = s.action_log_snapshot();
+    let snap = Vec::<ActionLogSnapshotEntry>::from(&s);
     let payloads: Vec<_> = snap.iter().map(|entry| entry.payload.clone()).collect();
     assert_eq!(
         payloads,
@@ -312,7 +311,7 @@ fn snapshot_json_round_trip_is_camel_case() {
         2000,
         500,
     );
-    let snap = s.action_log_snapshot();
+    let snap = Vec::<ActionLogSnapshotEntry>::from(&s);
     let json = serde_json::to_string(&snap).expect("serialize snapshot log");
     for name in [
         "roomId",
