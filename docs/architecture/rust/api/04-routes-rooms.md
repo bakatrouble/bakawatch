@@ -47,7 +47,7 @@ from the anonymous `userId`/`userSecret` pair in the body.
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
 | `err` | `fn err(status, code) -> Response` (private) | Problem helper. | None. |
-| `refusal_response` | `fn refusal_response(RoleRefusal) -> Response` (private) | `InvalidPayload` 400; `Forbidden`/`Unauthorized` 403; `RoomNotFound`/`TargetNotInRoom` 404; `CannotChangeOwner` 400; `Internal` 500. | None. |
+| `refusal_response` | `fn refusal_response(RoleRefusal) -> Response` (private) | `InvalidPayload` 400; `Forbidden`/`Unauthorized` 403; `RoomNotFound`/`TargetNotInRoom` 404; `LastOwner` 400; `Internal` 500. | None. |
 | `update_participant_role` | `pub async fn update_participant_role(State, session: Session, Path((room_id, target_id)), body: Bytes) -> Response` | Parses `ParticipantRoleRequest` (`role` = `moderator` or `guest`; `owner` rejected), calls `set_role`. Owner only. `200 RoomSnapshotPayload`. | Persists the new role on the participant entry, fans `room:snapshot` and `room:admission:changed`. Body parse failure → 400 `invalid_payload`. |
 
 ## `rooms/settings.rs` — `PATCH /api/rooms/{id}/settings`

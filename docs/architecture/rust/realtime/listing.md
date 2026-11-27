@@ -18,7 +18,7 @@ Depends on: `bakawatch_store::Store` (`store.admin.list_room_states`,
 
 | Item | Shape | Notes |
 | --- | --- | --- |
-| `RoomSummary` | `struct { room_id: String, owner_id: String, owner_kind: OwnerKind, participant_count: usize, created_at: OffsetDateTime, updated_at: OffsetDateTime }` (`Clone, Debug, PartialEq, Eq`) | One row. `created_at` is `saved.created_at`; `updated_at` the last durable write. |
+| `RoomSummary` | `struct { room_id: String, owners: Vec<String>, participant_count: usize, created_at: OffsetDateTime, updated_at: OffsetDateTime }` (`Clone, Debug, PartialEq, Eq`) | One row. `created_at` is `saved.created_at`; `updated_at` the last durable write. |
 | `RoomPage` | `struct { rooms: Vec<RoomSummary>, total: usize }` | One page plus the total across pages. |
 
 ### Function
@@ -46,7 +46,7 @@ Depends on: `bakawatch_store::Store` (`store.admin.list_room_states`,
 
 | Item | Signature | Purpose / side effects |
 | --- | --- | --- |
-| `owned_room_cards` | `async fn owned_room_cards(store: &Store, uid: &str, limit: usize) -> Option<Vec<RoomCard>>` | `store.rooms.list_owned_rooms(uid)`, re-filters to `owner_kind == User && owner_id == uid`, loads the live state per room (`live_room_state`, falling back to the registry record when the live read fails or is absent), builds cards, sorts newest `created_at` first then by id, truncates to `limit`. `None` when the registry read fails. |
+| `owned_room_cards` | `async fn owned_room_cards(store: &Store, uid: &str, limit: usize) -> Option<Vec<RoomCard>>` | `store.rooms.list_owned_rooms(uid)`, re-filters to rooms where `is_owner(uid)` holds, loads the live state per room (`live_room_state`, falling back to the registry record when the live read fails or is absent), builds cards, sorts newest `created_at` first then by id, truncates to `limit`. `None` when the registry read fails. |
 | `card_of` | `fn card_of(saved: &RoomState, live: &RoomState) -> RoomCard` (private) | `has_password` = `join_password_hash.is_some()`; `permanent` = `is_permanent(live)`; `default_join_role` serialized through `serde_json` with `"guest"` fallback; `viewer_count` = participant count. |
 | `current_item_of` | `fn current_item_of(state: &RoomState) -> Option<CurrentItemCard>` (private) | Playlist head; name = trimmed name or `source_url`; thumbnail from the item's `thumbnail_url` field via `item_thumbnail_url`. |
 

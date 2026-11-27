@@ -105,7 +105,7 @@ sequenceDiagram
        → ok; missing → `password_required`; wrong → `invalid_password`).
      - `room_state_update(room, |state| join_core::apply_join(...))`: the
        verdict is applied only while the stored hash is unchanged; role = `Owner` when
-       `caller.user_id() == state.owner_id` else
+       `state.is_owner(caller.user_id())` else
        `state.room_security.default_join_role`, `join_username` (explicit,
        else the participant's existing name, else a random petname for
        anonymous callers, else none), `add_participant` (inserts the row,

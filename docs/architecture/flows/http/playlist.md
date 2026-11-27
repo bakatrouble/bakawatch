@@ -31,7 +31,7 @@ the pair is ignored. `hub` is `Some` in production.
      identity pair");
    - an anonymous pair is verified with `store.live.identity_hash` + argon2id; mismatch →
      `403 unauthorized` ("anonymous identity does not match this room");
-   - role = `owner` when the caller id equals `owner_id`, else the participant row's role,
+   - role = `owner` when the caller holds the owner role, else the participant row's role,
      else `room_security.default_join_role`;
    - `can_mutate(Room, role)` (`crates/schema/src/room/rules/gate.rs`) must pass; otherwise
      `403 unauthorized` ("owner or moderator role required for playlist mutations").

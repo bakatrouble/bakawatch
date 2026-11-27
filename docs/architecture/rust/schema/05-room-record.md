@@ -50,18 +50,20 @@ sections below describe them under their former heading.
 
 ### `OwnerKind`
 
-`#[serde(rename_all = "lowercase")]`: `user` (default; logged-in owner) or
-`anonymous` (browser-kept `userId + userSecret`).
+`#[serde(rename_all = "lowercase")]`: `user` (default; logged-in account) or
+`anonymous` (browser-kept `userId + userSecret`). Used for the creator record and
+the caller's account kind; it is not stored per owner.
 
 ### `Role`
 
 `#[serde(rename_all = "lowercase")]`: `owner`, `moderator`, `guest`
-(default). Owner and moderator may mutate; security operations stay owner-only.
+(default). Owners are equal: any owner may change settings, roles, kick, and manage
+the playlist. Moderators may mutate; the room keeps at least one owner.
 
 ### `Creator`
 
-`{ id: String, kind: OwnerKind }` — audit record of who created the room,
-stable across ownership transfers.
+`{ id: String, kind: OwnerKind }` — audit record of who created the room. The
+creator starts as an owner; the record does not change when owners change.
 
 ### `PlaylistChapter`
 
@@ -178,9 +180,7 @@ The working record. Storage splits it: see the split section below.
 | Field | JSON | Notes |
 | --- | --- | --- |
 | `room_id` | `roomId` | |
-| `owner_id` | `ownerId` | Persisted owner; only ownership transfer changes it |
-| `owner_kind` | `ownerKind` | |
-| `owner_updated_at` | `ownerUpdatedAt` | |
+| (no owner field) | | Owners are the participants with role `owner`; see `participants` |
 | `creator` | `creator` | |
 | `youtube_iframe` | `youtubeIframe` | Optional override; absent in old records → `None` |
 | `sponsor_block` | `sponsorBlock` | Optional; `None` means defaults |
@@ -201,18 +201,19 @@ The working record. Storage splits it: see the split section below.
 `youtube_iframe_effective(state, default)` returns the override when set, else
 the server default.
 
-`create_room_state(room_id, owner_id, owner_kind, now_ms)`: `now_ms` is the
+`create_room_state(room_id, creator_id, creator_kind, now_ms)`: `now_ms` is the
 engine's integer clock; every stamped instant is
 `instant::from_unix_millis(now_ms)`.
-`owner_updated_at = now`, `created_at = now`, creator = owner, all optional settings `None`,
+`created_at = now`, creator = `creator_id`, all optional settings `None`,
 `permanent: false`, `empty_since: Some(now)`, empty playlist,
-`playback.server_now_ms = now_ms`, no participants, empty action log, default
-security, `updated_at = now`, `generation: 1`, `revision: 0`.
+`playback.server_now_ms = now_ms`, the creator as one offline owner participant
+(`Participant::offline(Role::Owner)`), empty action log, default security,
+`updated_at = now`, `generation: 1`, `revision: 0`.
 
 ## Durable, resolved, and ephemeral split (`room/split.rs`, `room/items.rs`)
 
 `DurableRoom` (SQL, see the store's [05-room-record.md](../store/05-room-record.md)):
-`roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`, `creator`, `youtubeIframe?`,
+`roomId`, `creator`, `youtubeIframe?`,
 `sponsorBlock?`, `displayName?`, `permanent`, `emptySince?`, `playlist:
 Vec<DurableItem>`, `roles: BTreeMap<String, Role>`, `roomSecurity`,
 `instanceId`, `createdAt`, `updatedAt`.
@@ -330,8 +331,7 @@ untagged so the variant's struct *is* the stored `detail` object:
 
 | Action code | Detail struct |
 | --- | --- |
-| `ownership.transferred` | `OwnershipTransferredDetail` `{previousOwnerId, newOwnerId, reason?}` |
-| `participant.kick`, `participant.role` | `ParticipantTargetDetail` `{targetId, role}` |
+| `participant.kick`, `participant.role` | `ParticipantTargetDetail` `{targetId, role}`; an owner promotion after a departure is `participant.role` with no actor |
 | `playback:pause`, `playback:unpause` | `PlaybackPauseDetail` `{atMs, clientCurrentTimeMs?}` |
 | `playback:seek` | `PlaybackSeekDetail` `{fromMs, toMs}` |
 | `playback:rate` | `PlaybackRateDetail` `{playbackRate}` |
@@ -407,5 +407,5 @@ decide mutations.
 | `Anonymous` | `user_id`, `user_secret` | `OwnerKind::Anonymous` |
 | `Account` | `user_id`, `site_role` | `OwnerKind::User` |
 
-`user_id()` returns the id that becomes `owner_id` and `creator.id`;
-`owner_kind()` maps the variant.
+`user_id()` returns the id that becomes `creator.id` and the first owner;
+`owner_kind()` maps the variant to the creator kind.

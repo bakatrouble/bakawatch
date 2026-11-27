@@ -38,8 +38,7 @@ moves the live revision. It writes SQL only when it sets a durable field
 
 From `crates/schema/src/room/split.rs` and `items.rs`:
 
-**`DurableRoom` (SQL)**: `roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`,
-`creator`, `youtubeIframe`, `sponsorBlock` (one native JSON column), `displayName`,
+**`DurableRoom` (SQL)**: `roomId`, `creator`, `youtubeIframe`, `sponsorBlock` (one native JSON column), `displayName`,
 `permanent`, `emptySince`, `playlist` (`Vec<DurableItem>`), `roles` (map
 `uid → Role`), `roomSecurity` (join-password record, admission version,
 default join role), `instanceId` (the room instance uuid), `createdAt`,

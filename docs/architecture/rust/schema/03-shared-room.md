@@ -137,7 +137,7 @@ state response.
 | Field | JSON | Notes |
 | --- | --- | --- |
 | `room_id` | `roomId` | Repeats the envelope's room id |
-| `owner_id` | `ownerId` | Persisted owner |
+| `owners` | `owners` | User ids holding the owner role, sorted |
 | `display_name` | `displayName` | `Option`; serialized as `null` when unset (renders as the slug) |
 | `state` | `state` | `RoomStateView` |
 | `participants` | `participants` | `HashMap<userId, Participant>` |
@@ -231,7 +231,7 @@ Constructors: `new(code, retry_after_ms)` and `with_reason(code, reason)`.
 
 Documented codes: `invalid_payload`, `unauthorized`, `rate_limited`,
 `room_not_found`, `internal`, `preview_not_found`, `playlist_limit`,
-`ssrf_blocked`, `resolve_failed`, `cannot_change_owner`, `item_not_found`.
+`ssrf_blocked`, `resolve_failed`, `last_owner`, `item_not_found`.
 
 ### Lifecycle (`lifecycle.rs`)
 

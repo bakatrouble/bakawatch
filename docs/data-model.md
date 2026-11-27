@@ -13,9 +13,6 @@ classDiagram
 
     class RoomState {
         +String roomId
-        +String ownerId
-        +OwnerKind ownerKind
-        +i64 ownerUpdatedAt
         +Creator creator
         +Option~bool~ youtubeIframe
         +Option~String~ displayName
@@ -73,7 +70,6 @@ classDiagram
 
     class ActionLogDetail {
         <<enum>>
-        +OwnershipTransferred
         +ParticipantKick
         +ParticipantRole
         +PlaybackPause
@@ -137,7 +133,7 @@ classDiagram
 ```
 
 Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `moderator`,
-`guest`), `TransferReason` (`prune`, `cleanup`, `joinMissing`),
+`guest`; owners are equal, a room keeps at least one),
 `WaitEndReason` (`resumed`, `capped`, `released`, `cancelled`), `ResolveStatus`
 (`ready`, `error`). An action-log `detail` is an `ActionLogDetail` that decodes
 against its action code; an entry whose detail does not decode is dropped on
@@ -156,7 +152,6 @@ erDiagram
     ROOM_STATE ||--o{ LOCAL_MEDIA_ROOM_IDS : "media:local:room:{room}:ids"
     ROOM_STATE ||--o{ LOCAL_MEDIA_OWNER : "media:local:room:{room}:owner:{user}"
     ROOM_STATE ||--o{ YTDLP_LEASE : "media:ytdlp:resolve-lease:{room}:{item}"
-    ROOM_STATE ||--o{ MY_ROOMS : "user:{uid}:rooms"
 
     LOCAL_MEDIA ||--o{ LOCAL_MEDIA_BLOCK : "media:local:block:{id}:{start}"
     LOCAL_MEDIA ||--o| LOCAL_MEDIA_BLOCKS : "media:local:blocks:{id}"
@@ -194,9 +189,6 @@ erDiagram
     YTDLP_LEASE {
         string name "media:ytdlp:resolve-lease:{roomId}:{itemId}"
     }
-    MY_ROOMS {
-        string name "user:{uid}:rooms"
-    }
     SESSION {
         string name "session:{id}"
     }
@@ -212,7 +204,7 @@ erDiagram
 
 | Key | Purpose |
 | --- | --- |
-| `room:pending-prunes` | Rooms queued for owner succession, scored by prune deadline (60 s after the owner leaves) |
+| `room:pending-prunes` | Rooms queued for owner succession, scored by prune deadline (60 s after the last connected owner leaves) |
 | `playlist:preview:{id}` | Playlist import preview, short-lived |
 | `auth:fail:ip:{ip}`, `auth:fail:user:{name}` | Login failure counters |
 | `media:ytdlp:lock:{hash}` | yt-dlp single-flight extract lock |

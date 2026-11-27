@@ -58,9 +58,9 @@ Valkey half — and write with the fenced CAS write, which writes whichever half
 on the Valkey channel `room:{id}:state` (the room-cache invalidation feed, not the socket
 fan-out).
 
-Room roles: `owner` is decided by `owner_id` (plus the secret check for anonymous owners);
-otherwise the caller's participant row holds `moderator` or `guest`; an outsider reads as the
-room's `defaultJoinRole`.
+Room roles: `owner` is the caller's participant role `owner` (plus the secret check for anonymous
+owners); otherwise the caller's participant row holds `moderator` or `guest`; an outsider reads as
+the room's `defaultJoinRole`. Several users may hold `owner`.
 
 ---
 
@@ -97,8 +97,7 @@ Handler chain:
      cache (`media:local:blocks:{id}`); for every id in `store.live.take_room_previews`
      delete `playlist:preview:{id}`;
    - `store.media.viewer_delete_room(room_id)` — the viewer capability index;
-   - `store.live.remove_from_index(room_id, owner_uid)` (the `user:{uid}:rooms` member only
-     for `OwnerKind::User`) and `remove_from_pending`;
+   - `store.live.remove_from_index(room_id)` and `remove_from_pending`;
    - `store.rooms.remove_room(room_id)` (SQL registry row);
    - an admin deleting someone else's room appends one `room.delete` entry through
      `store.audit.append_audit` (SQL).
@@ -241,10 +240,10 @@ sequenceDiagram
 ## PUT /api/rooms/{id}/participants/{userId}/role
 
 - **Auth**: room owner only (session account or anonymous owner pair).
-- **Request**: `ParticipantRoleRequest {role: "moderator"|"guest", identity: {userId?,
-  userSecret?}}`. `owner` is rejected.
+- **Request**: `ParticipantRoleRequest {role: "owner"|"moderator"|"guest", identity: {userId?,
+  userSecret?}}`.
 - **Responses**: `200 RoomSnapshotPayload`. Problems: `400 invalid_payload` (bad JSON,
-  `owner` as the new role, blank target), `400 cannot_change_owner`, `403 forbidden` (no
+  blank target), `400 last_owner` (demoting the only owner), `403 forbidden` (no
   identity), `403 unauthorized` (pair mismatch or not the owner), `404 room_not_found`,
   `404 target_not_in_room`, `500 internal_error`.
 
@@ -253,9 +252,9 @@ Handler chain: `crates/api/src/routes/rooms/role.rs:update_participant_role` →
 
 1. `store.live.get_state`; `resolve_actor` (shared with kick, verifies the anonymous pair);
 2. `check_owner`; not owner → `Unauthorized`;
-3. `role == Owner` → `InvalidPayload`; blank target → `InvalidPayload`;
+3. blank target → `InvalidPayload`;
 4. `set_participant_role` (`crates/schema/src/room/rules/security.rs`): unknown participant →
-   `TargetNotInRoom`, target is the persisted owner → `CannotChangeOwner`;
+   `TargetNotInRoom`, demoting the only owner → `LastOwner`;
 5. append one `participant.role` action-log entry (`{targetId, role}`), bounded by
    `ROOM_ACTION_LOG_LIMIT`;
 6. the fenced CAS write;

@@ -146,7 +146,7 @@ Codes emitted by handlers (the `error` member and the `type` suffix):
 | OIDC flow | `oidc_disabled`, `oidc_provider_error`, `invalid_request`, `invalid_state`, `session_changed`, `identity_already_linked`, `unknown_provider`, `identity_not_linked`, `last_login_method`, `internal_error` |
 | OIDC provider | `oidc_misconfigured`, `oidc_client_error`, `oidc_unavailable`, `oidc_exchange_failed`, `oidc_missing_id_token`, `oidc_invalid_token` |
 | room create | `slug_invalid` (400), `create_forbidden` and `custom_slug_requires_login` (403), `unauthenticated` (401), `slug_taken` (409), `internal_error` (500) |
-| rooms | `room_not_found`, `forbidden`, `unauthorized`, `confirm_mismatch`, `invalid_payload`, `slug_taken`, `slug_invalid`, `target_not_in_room`, `cannot_change_owner`, `cannot_kick_self` |
+| rooms | `room_not_found`, `forbidden`, `unauthorized`, `confirm_mismatch`, `invalid_payload`, `slug_taken`, `slug_invalid`, `target_not_in_room`, `last_owner`, `cannot_kick_self` |
 | playlist | `invalid_payload`, `room_not_found`, `item_not_found`, `preview_not_found`, `playlist_limit`, `playlist_preview_required`, `ssrf_blocked`, `unauthorized` |
 | media proxy | `Proxy token expired`, `store_unavailable`, `Forbidden upstream`, `Forbidden redirect`, `Failed to fetch upstream media`, `upstream_expired`, `proxy_body_invalid` |
 | local range | `invalid_capability`, `connect_info_missing`, `not_found`, `not_ready`, `owner_offline`, `range_not_satisfiable`, `provider_timeout`, `provider_error`, `store_unavailable` |

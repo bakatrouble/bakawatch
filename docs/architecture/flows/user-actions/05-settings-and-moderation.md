@@ -53,7 +53,7 @@ authorize_and_validate`):
 | `youtubeIframe` | owner, or site admin |
 | `displayName` | owner or moderator |
 | `sponsorBlock` | owner |
-| `slug` | owner **and** signed-in account **and** `ownerKind == user` |
+| `slug` | owner **and** signed-in account |
 
 A non-owner's role is the stored participant role, defaulting to `guest` (not
 the room's default join role, unlike the playlist REST gate).
@@ -277,9 +277,9 @@ Failures toast `Role not changed` + message; success needs no local step.
 **Backend chain.** `crates/api/src/routes/rooms/role.rs:
 update_participant_role` → `crates/realtime/src/room/participant_role.rs:
 set_role`: resolve actor (session or verified pair), owner-only
-(`unauthorized`), role must not be `owner` (`invalid_payload`), blank target
-`invalid_payload`, target must be a participant (`target_not_in_room`), target
-must not be the owner (`cannot_change_owner`); sets the role, logs
+(`unauthorized`), blank target `invalid_payload`, target must be a participant
+(`target_not_in_room`), demoting the last owner is refused (`last_owner`);
+`owner` is a valid role, so a promotion sets the owner role. Sets the role, logs
 `participant.role {actor, target, role}`, persists, then:
 - `publish_room_changed` → snapshot + `room:admission:changed` to the room;
 - a **targeted** `session:capabilities` for the target user.
@@ -296,7 +296,7 @@ must not be the owner (`cannot_change_owner`); sets the role, logs
 - Unknown target: the menu item only exists for listed viewers, but a race
   can answer `404 target_not_in_room`, toasted.
 
-**Errors.** `400 invalid_payload` / `cannot_change_owner`, `403 forbidden` /
+**Errors.** `400 invalid_payload` / `last_owner`, `403 forbidden` /
 `unauthorized`, `404 room_not_found` / `target_not_in_room`, `500`.
 
 ---
@@ -377,5 +377,5 @@ dialog component is reused by the admin room list
   `room:default-role:set`, `room:youtube-iframe:set`, `room:display-name:set`,
   `room:slug:set`); those types no longer exist in the router and would nack
   `invalid_payload`.
-- Ownership transfer has no dedicated UI (`ownership.transferred` appears as
-  an action-log label, with `reason` recorded by the prune path).
+- Owner promotion after a departure has no dedicated UI: the prune path writes
+  a `participant.role` entry with no actor, and Logs shows it as a role change.

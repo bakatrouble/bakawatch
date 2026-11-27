@@ -78,7 +78,7 @@ bakawatch_realtime (lib.rs)
 │   │   └── refresh            the hook implementation
 │   └── thumbnail              ffmpeg thumbnail write-back
 └── room                       room record rules
-    ├── actionlog              action-log helpers (TransferReason moved to schema)
+    ├── actionlog              action-log helpers
     ├── display_name           display name validation
     ├── gate                   role gate for WS message types
     ├── lifecycle/             create, delete, sweep
@@ -89,7 +89,7 @@ bakawatch_realtime (lib.rs)
     │   ├── slugs              slug normalize / claim / release
     │   └── sweep              temporary-room sweeper
     ├── moderation             resolve_actor for REST moderation
-    ├── ownership              transfer_ownership, prune successor
+    ├── ownership              owner role, promote_successor
     ├── participant_kick       kick application
     ├── participant_role       role change application
     ├── playback/              play/pause/seek/rate

@@ -111,7 +111,7 @@ for `room:join`).
    (`crates/realtime/src/dispatch/join_core.rs`):
    `check_password` runs first, off-thread, against the record loaded just
    before the CAS; the commit then applies the verdict only if the stored hash
-   is unchanged → role = `owner` when `caller.user_id() == owner_id`, else
+   is unchanged → role = `owner` when the caller holds the owner role (a stored owner row, offline or not), else
    `room_security.default_join_role` → `add_participant` (inserts the
    participant, clears `empty_since`).
 5. `join_core::join_events` builds `[room:snapshot, session:capabilities,
@@ -199,13 +199,13 @@ that id like action 5.
 the session caller, else `anonymous_caller(identity)`. `create_room`
 (`crates/realtime/src/room/lifecycle/admission/create.rs`): `decide` →
 `SlugMode::Random`; `slugs::claim_random_slug` generates and retries a slug,
-writing `create_room_state` (owner = caller, `OwnerKind::Anonymous` or `User`,
+writing `create_room_state` (creator = caller, as an offline owner; `OwnerKind::Anonymous` or `User`,
 `permanent: false`). The claim writes the SQL registry row; then `finish_claim`
 stores the anonymous owner's identity as a hash. A failure in `finish_claim`
 releases the claim, so the request can be retried.
 
 **Store writes.** `room:{id}:state`, `room:index` (slug claim),
-`user:{uid}:rooms` for account owners (the claim script), `room:{id}:identity`
+`room:{id}:identity`
 for anonymous owners, SQL `rooms` row.
 
 **Resulting UI.** The URL becomes `/room/<generated-slug>`; the room page joins
@@ -524,7 +524,7 @@ Deletion is REST only; there is no WS delete message.
    site admin (`403`), confirm equals the slug (`400`), then
    `delete_room` (removes the state, identities, presence, local-media meta
    and index sets, previews, viewer capabilities, `room:index`,
-   `user:{uid}:rooms`, pending prunes, SQL registry row; an admin deleting
+   pending prunes, SQL registry row; an admin deleting
    someone else's room appends one SQL `audits` entry).
 3. On success the handler publishes `room:deleted` to the room and removes the
    registry entry, then answers `204`.

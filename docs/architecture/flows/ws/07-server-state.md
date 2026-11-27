@@ -25,7 +25,7 @@ on the way out.
 | `payload` field | Type | Source |
 | --- | --- | --- |
 | `roomId` | string | `state.roomId` (repeated beside the top-level `roomId`) |
-| `ownerId` | string | persisted owner |
+| `owners` | string[] | user ids holding the owner role, sorted |
 | `displayName` | string \| null | room display name |
 | `state.playlist` | `PlaylistItem[]` | full queue; each item is the durable fields merged with its resolver output |
 | `state.position.playback` | `Playback` | anchor block (see below) |

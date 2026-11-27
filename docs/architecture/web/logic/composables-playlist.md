@@ -228,7 +228,6 @@ Mapped codes and texts:
 | `playlist.resolve` | `Media could not be loaded[: <error>]` when `status === 'error'`, else `Media loaded` |
 | `playlist.item_duration` | `Duration recorded` |
 | `playlist.advance` | `Finished; next item started` (`reason === 'ended'`), else `Skipped; next item started` |
-| `ownership.transferred` | `Room ownership transferred` |
 
 Codes this version does not model (`playlist.select`, `playlist.refresh`,
 `room.delete`, `playback:loop`, a future action) are `known: false` and fall

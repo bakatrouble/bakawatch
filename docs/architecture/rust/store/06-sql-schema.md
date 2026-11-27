@@ -149,6 +149,14 @@ Migration 6 (`m20261129_000001_camel_item_source_kind`) rewrites the stored
 `remoteUrl` and `localFile`, the camelCase wire spelling of `ItemSourceKind`.
 Only the values change; `down` reverses them.
 
+Migration 7 (`m20261130_000001_owner_roles`) makes owners rows of `room_roles`
+with role `owner`. In order: a `room_roles` row with role `owner` whose user is
+not the room's `owner_id` becomes `moderator` (a former owner kept the role after a
+transfer); each `rooms.owner_id` gets an `owner` row, and an existing row for that
+user is kept; the `idx_rooms_owner` index and the columns `owner_id`, `owner_kind`,
+and `owner_updated_at` are dropped. `down` restores the columns (`owner_id` from the
+room's first owner, `owner_kind` as `user`, `owner_updated_at` nullable).
+
 Nothing is written to Valkey by the migrations. Every remote item reads as
 `resolving` and resolves again on its first play. A `localFile` item reads as
 `resolving` until its provider publishes `local-media:ready` again.
@@ -192,10 +200,7 @@ section below.
 | Column | Type | Constraints |
 | --- | --- | --- |
 | `slug` | TEXT | primary key; referenced by the child tables with `ON UPDATE CASCADE`, `ON DELETE CASCADE` |
-| `owner_id` | TEXT | not null; index `idx_rooms_owner` with `owner_kind` |
-| `owner_kind` | TEXT | not null; `OwnerKind` (`user` or `anonymous`) |
-| `owner_updated_at` | timestamp with time zone | not null; last ownership change |
-| `creator_id` | TEXT | not null (stable across ownership transfers) |
+| `creator_id` | TEXT | not null; the creator, who starts as an owner (owners are `room_roles` rows with role `owner`) |
 | `creator_kind` | TEXT | not null; `OwnerKind` |
 | `youtube_iframe` | BOOLEAN | nullable (`NULL` falls back to the server default) |
 | `sponsor_block` | JSONB (`jsonb`) on Postgres; `jsonb_text` (TEXT affinity) on SQLite | nullable; `SponsorBlockSettings` JSON, `NULL` means defaults |
@@ -285,7 +290,7 @@ on SeaORM otherwise.
 
 | Column(s) | Domain type | Stored values |
 | --- | --- | --- |
-| `rooms.owner_kind`, `rooms.creator_kind` | `OwnerKind` (`bakawatch_schema::room`) | `user`, `anonymous` |
+| `rooms.creator_kind` | `OwnerKind` (`bakawatch_schema::room`) | `user`, `anonymous` |
 | `rooms.default_join_role`, `room_roles.role` | `Role` | `owner`, `moderator`, `guest` |
 | `accounts.site_role` | `SiteRole` (`bakawatch_schema::room::caller`) | `user`, `admin` |
 | `playlist_items.source_kind` | `ItemSourceKind` (`bakawatch_schema::room`) | `remoteUrl`, `localFile` |
@@ -306,7 +311,7 @@ not stored and has no column.
 Every instant column is `TimeDateTimeWithTimeZone` (sea-orm's `with-time`
 type, which is `time::OffsetDateTime`; the workspace enables the feature on
 sea-orm). The domain types on the other side are `time::OffsetDateTime` too
-(room `owner_updated_at`, `created_at`, `updated_at`, `empty_since`,
+(room `created_at`, `updated_at`, `empty_since`,
 `join_password_updated_at`; account and identity `created_at`; audit
 `occurred_at`), so the entity conversions (`sql/entities/`, `helpers/room_rows.rs`) map
 the values straight through with no conversion module.
@@ -362,9 +367,8 @@ the code wrote, and the migration above replaces it with typed columns.
 | `room_roles.slug` → `rooms.slug` | FK, `ON UPDATE CASCADE`, `ON DELETE CASCADE` | Every child row follows a rename and disappears with its room | Added |
 | `playlist_items.slug` → `rooms.slug` | FK, same actions | Same | Added |
 | `playlist_item_chapters`, `playlist_item_sponsor_segments` → `playlist_items(slug, item_id)` | FK, same actions | Chapter and segment rows follow their item | Added |
-| `rooms.owner_id` → `accounts.uid` | none | Owner is an account for `owner_kind = user` but a browser id for `anonymous` (the FK would refuse every anonymous room). The "owned rooms block account deletion" rule stays in code (`list_owned_rooms` in the delete path) | Deliberately not added |
-| `rooms.creator_id` → `accounts.uid` | none | Same reason as `owner_id` | Deliberately not added |
-| `idx_rooms_owner (owner_id, owner_kind)` | index | Owner listing `WHERE owner_id = ? AND owner_kind = 'user'` (`list_owned_rooms`, account deletion guard). Replaces the single-column index | Added (replaces `idx_rooms_owner`) |
+| `rooms.creator_id` → `accounts.uid` | none | The creator can be a browser id (anonymous), which no account row carries | Deliberately not added |
+| `room_roles (user_id, role)` | primary key `(slug, user_id)` | Owner listing `WHERE user_id = ? AND role = 'owner'` (`list_owned_rooms`, account deletion guard) | Existing key; `idx_rooms_owner` dropped by migration 7 |
 | `idx_rooms_empty_since (empty_since)` | index | Sweep candidates, prefiltered on the indexed column (see the SQLite caveat above) | Kept; rebuilt on the timestamp column by migration 4, followed the rename in migration 5 |
 | `idx_identities_uid (uid)` | index | Identities per account (`load_identities`, `load_identity_links`, unlink) | Already present, kept |
 | `idx_playlist_items_position (slug, position)` | index | Loading a room's items in queue order (`ORDER BY position` for one slug or a batch) | Added |
@@ -431,9 +435,6 @@ erDiagram
   }
   rooms {
     string slug PK
-    string owner_id
-    string owner_kind
-    timestamp owner_updated_at
     string creator_id
     string creator_kind
     jsonb sponsor_block
@@ -489,5 +490,5 @@ erDiagram
   }
 ```
 
-`rooms.owner_id` and `creator_id` have no edge to `accounts`: they can name an
-anonymous browser id, which no account row carries.
+`rooms.creator_id` has no edge to `accounts`: it can name an anonymous browser id,
+which no account row carries.

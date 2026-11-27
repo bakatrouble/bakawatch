@@ -152,7 +152,7 @@ No email is used for matching; the email claim is not an input.
 pub struct RoomsRepo { pub(crate) sql: SqlStore }
 ```
 
-`RoomRegistration<'a>`: `slug`, `owner_id`, `owner_kind: OwnerKind`,
+`RoomRegistration<'a>`: `slug`, `creator_id`, `creator_kind: OwnerKind` (the creator starts as the first owner),
 `permanent: bool`, `display_name: Option<&'a str>`, `now_ms: i64`.
 Custom-slug rooms are permanent; random-slug rooms are temporary.
 

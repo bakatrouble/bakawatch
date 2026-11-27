@@ -111,7 +111,7 @@ sequenceDiagram
 - **Auth**: session, site admin.
 - **Query**: `ListQuery {limit = 50, offset = 0}`, `limit` clamped to 200.
 - **Response**: `200 {rooms: AdminRoomRow[], total}` where each row is `{id, slug,
-  ownerId, ownerKind, participantCount, createdAt}`; `slug` and `id` both carry the room id.
+  owners, participantCount, createdAt}`; `slug` and `id` both carry the room id.
   Problems: `401`, `403`, `500 internal_error` (a store read failure or unreadable rows).
 - Handler chain: `crates/api/src/routes/admin/rooms.rs:list_rooms` → `require_admin` →
   `bakawatch_realtime::listing::admin_rooms::list_rooms`
@@ -147,7 +147,7 @@ sequenceDiagram
 - `owned_room_cards` (`crates/realtime/src/listing/owned_rooms.rs`):
   1. `store.rooms.list_owned_rooms(uid)` — durable rows for that owner, batched and merged
      with their live halves and resolved items in one pass;
-  2. keep rows with `owner_kind == User` and `owner_id == uid`;
+  2. keep rows where `uid` holds the owner role;
   3. re-read the live state with `store.rooms.live_room_state` (falls back to the durable
      record when the read fails);
   4. build the card: display name from the live state, `hasPassword` from

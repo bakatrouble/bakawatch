@@ -14,12 +14,6 @@ the store method module that owns them (`store/leases.rs`, `store/throttle.rs`,
 that build key names themselves must use `NS`. Scripts that only touch `KEYS`
 need no prefix inside the script, because `eval` prefixes `KEYS` entries.
 
-> Observed detail: `RELEASE_SLUG_SCRIPT` builds the owner index key from a
-> raw string literal (`'user:' .. st.ownerId .. ':rooms'`), not `NS`. Under a
-> test key prefix that one remove lands unprefixed. The script is unused in
-> production (SQL owns accounts and room ownership), so this only affects tests
-> that call it.
-
 ## Script inventory (`scripts.rs`)
 
 ### `RELEASE_SLUG_SCRIPT`
@@ -27,14 +21,13 @@ need no prefix inside the script, because `eval` prefixes `KEYS` entries.
 Keys: `KEYS[1]` = `room:{id}:state`, `KEYS[2]` = `room:index`.
 Args: `ARGV[1]` = room id.
 
-Reads the state JSON, `SREM`s the id from `room:index`, `DEL`s the state key,
-and — when the JSON names a user owner — `SREM`s the id from
-`user:{ownerId}:rooms`. Returns `1`.
+`SREM`s the id from the set at `KEYS[2]` (`room:index`) and `DEL`s the state
+key `KEYS[1]`. Returns `1`. The owner set `user:{uid}:rooms` is gone.
 
 ### `INDEX_SREM_SCRIPT`
 
-Keys: `KEYS[1]` = `room:index`, optional `KEYS[2]` = `user:{uid}:rooms`.
-Args: `ARGV[1]` = room id. Returns `1`.
+Keys: `KEYS[1]` = the set to remove from (`room:index`, or a session index).
+Args: `ARGV[1]` = member. Returns `1`.
 
 ### `PENDING_PRUNE_ZREM_SCRIPT`
 
@@ -246,7 +239,7 @@ methods that run them in [09-repos-ephemeral.md](09-repos-ephemeral.md) and
 | `ROOM_STATE_CAS_SCRIPT` | `repos/room_record.rs` | The room-state commit: fenced write of `room:{id}:state` plus the item keys written or deleted in the same step (see [05-room-record.md](05-room-record.md)) |
 | `TRACK_SESSION_SCRIPT` | `store/password.rs` | Session index add + TTL refresh |
 | `SESSION_INDEX_IDS_SCRIPT` | `store/password.rs` | `SMEMBERS` on `user:{uid}:sessions` |
-| `INDEX_SREM_SCRIPT` | `store/password.rs`, `store/ops.rs` | `SREM` from an index (optional second index) |
+| `INDEX_SREM_SCRIPT` | `store/password.rs`, `store/ops.rs` | `SREM` one member from one set |
 | `REVOKE_SESSIONS_SCRIPT` | `store/admin.rs` | Delete every indexed session record, then the index |
 | `THROTTLE_CHECK_SCRIPT`, `THROTTLE_RECORD_SCRIPT` | `store/throttle.rs` | Login-throttle read of both counters, and `INCR` + `EXPIRE` of both |
 | `INCR_WITH_TTL_SCRIPT` | `valkey/conn/mod.rs` | Fixed-window counter |

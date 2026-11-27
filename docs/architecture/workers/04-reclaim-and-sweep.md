@@ -234,7 +234,7 @@ flowchart TD
   presence hash, plus every local-media meta/block key and playlist-preview key
   collected from the room's index sets. It then deletes the room's viewer
   capabilities, removes the room from `room:index` (freeing the slug) and from
-  the owner's `user:{uid}:rooms` when the owner is a user account, removes it
+  removes it
   from `room:pending-prunes`, and finally removes the SQL registry row.
 - Passes are idempotent: re-running over the same registry deletes nothing new.
 
@@ -281,29 +281,30 @@ are not deleted.
 
 ### Trigger
 
-- Queue: the owner's last socket leaves (`RoomHub::note_participants_left`
-  removes the owner's participant row). `schedule_owner_prune` writes
-  `room:pending-prunes` with the deadline `now + 60 s`. A user owner whose
-  account row is gone gets the deadline `now`.
+- Queue: the last connected owner's socket leaves (`RoomHub::note_participants_left`
+  keeps the owner's role as an offline entry). `schedule_owner_prune` writes
+  `room:pending-prunes` with the deadline `now + 60 s`. A join into a room with
+  no connected owner queues the same deadline.
 - Timer: the first pass runs at start, then every 5 s (`PRUNE_PASS_INTERVAL`).
 
 ### One pass (`prune_once`)
 
 1. `pending_prunes_due(now, 100)`: room ids with deadline at or before now.
-2. Per room: no state, or the owner is a participant again → dequeue.
-3. No successor (`prune_successor` is `None`) → dequeue, nothing changes.
-4. Otherwise `transfer_ownership_on_prune` on a copy, written with
-   `cas_state` on the revision read at step 2. The log entry
-   `ownership.transferred` (`previousOwnerId`, `newOwnerId`, `reason:
-   "prune"`) is part of that
-   write. On success → dequeue. On a CAS conflict the room stays queued and is
-   judged again on the next pass.
+2. Per room: no state, or a connected owner is present again → dequeue.
+3. No successor (`promote_successor` finds no connected moderator or guest) →
+   dequeue, nothing changes.
+4. Otherwise `promote_successor` on a copy, written with `cas_state` on the
+   revision read at step 2. The successor (the oldest connected moderator, else
+   the oldest connected guest) gets the `Owner` role, and the log entry
+   `participant.role` (target = successor, role = `owner`, no actor) is part of
+   that write. On success → dequeue. On a CAS conflict the room stays queued and
+   is judged again on the next pass.
 
 ### Side effects
 
 | Kind | Detail |
 |------|--------|
-| Valkey ZSET | `room:pending-prunes` ZADD on owner departure, ZRANGEBYSCORE and ZREM per pass |
-| Valkey state | owner fields, owner's role, `generation`, action log, via the CAS |
-| SQL | the account lookup for the owner (`accounts.find_by_uid`) and for the successor kind |
-| Logs | `info` when any ownership moved; `warn` on a failed pass |
+| Valkey ZSET | `room:pending-prunes` ZADD on the last connected owner's departure (or a join into an ownerless room), ZRANGEBYSCORE and ZREM per pass |
+| Valkey state | participant roles, `generation`, action log, via the CAS |
+| SQL | none: the successor is picked from the room record |
+| Logs | `info` when an owner was promoted; `warn` on a failed pass |

@@ -143,7 +143,7 @@ value, not on `title`/`status`.
 `invalidDisplayName`, `invalidPayload`, `invalidSiteRole`, `invalidUsername`,
 `lastLoginMethod`, `ownedRooms`, `passwordTooShort`, `roomNotFound`,
 `playlistLimit`, `playlistPreviewRequired`, `selfActionForbidden`, `slugInvalid`,
-`ssrfBlocked`, `slugTaken`, `targetNotInRoom`, `cannotChangeOwner`,
+`ssrfBlocked`, `slugTaken`, `targetNotInRoom`, `lastOwner`,
 `unauthorized`, `unknownProvider`, `usernameTaken`.
 
 Internal: `decodeCode(encoded)` (`decodeURIComponent`, returns the input on a
@@ -232,7 +232,7 @@ Re-exports `ParticipantKickRequest`, `ParticipantRoleRequest`,
 | `listMyRooms()` | Plain `fetch` to `<API_BASE>/api/me/rooms` with `credentials: 'same-origin'` (no generated operation exists). 401 → `not-logged-in`; other non-2xx → `rooms-failed`; a JSON parse error or a body without a `rooms` array → `rooms-failed`. Validates rows with `isMyRoomRow`, returns at most 200. Telemetry: `logApiFailure` on every failure path. |
 | `deleteRoom(id, confirm)` | `DELETE /api/rooms/{id}` with `{confirm, identity?}` (pair when present). 400 `confirm_mismatch` → `confirm-mismatch`; 401 `not-logged-in`; 403 `not-allowed`; 404 `not-found`; else `delete-failed`. |
 | `ParticipantRole` | `'moderator' \| 'guest'`. |
-| `updateParticipantRole(id, targetUserId, role, anonymous?)` | `PUT /api/rooms/{id}/participants/{userId}/role {role, identity?}` → `RoomSnapshotPayload`. `cannot_change_owner` → `cannot-change-owner`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `role-failed`. |
+| `updateParticipantRole(id, targetUserId, role, anonymous?)` | `PUT /api/rooms/{id}/participants/{userId}/role {role, identity?}` → `RoomSnapshotPayload`. `last_owner` → `last-owner`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `role-failed`. |
 | `AnonymousRoomPair` | `{userId, userSecret}`. |
 | `patchRoomSettings(id, patch, anonymous?)` | `PATCH /api/rooms/{id}/settings {…patch, identity?}` → `RoomSnapshotPayload` (the new `roomId` after a rename). `slug_taken` → `slug-taken`; `slug_invalid` → `slug-invalid`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `settings-failed`. Tri-state fields clear on explicit `null` (`joinPassword`, `youtubeIframe`, `displayName`). |
 | `kickParticipant(id, targetUserId, anonymous?)` | `POST /api/rooms/{id}/participants/{userId}/kick {identity?}` → `RoomSnapshotPayload`. `cannot_kick_self` (problem code) → `cannot-kick-self`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `kick-failed`. |
@@ -248,7 +248,7 @@ optional `displayName`), `isMyRoomCurrentItem(item)`.
 | `UpdateUserPatch` | `{siteRole?: 'user' \| 'admin'; disabled?: boolean}`. |
 | `listUsers(limit = 50, offset = 0)` | `GET /api/admin/users?limit&offset` (max 200) → `AdminUser[]` via `toAdminUser`. Errors through `adminError`. |
 | `updateUser(uid, patch)` | `PATCH /api/admin/users/{uid}` → `AdminUser`. 400 `self_action_forbidden` → `self-action-forbidden`; 400 `invalid_site_role` → `invalid-role`; else `adminError`. |
-| `AdminRoomRow` | `{id, slug, ownerId, ownerKind, participantCount, createdAt, updatedAt}`, the times RFC 3339 strings. |
+| `AdminRoomRow` | `{id, slug, owners, participantCount, createdAt, updatedAt}`, `owners` the owner user ids, the times RFC 3339 strings. |
 | `listAllRooms()` | Pages `GET /api/admin/rooms?limit=200&offset` until `total` is reached (or a page is empty), concatenating rows. The 200 body is untyped `{rooms, total}`; a shape mismatch is reported as `admin-failed` at status 200. |
 
 Internal `toAdminUser(data)` maps `id → uid` and `siteRole === 'admin' →

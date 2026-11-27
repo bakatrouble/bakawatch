@@ -56,7 +56,7 @@ Reads only `config.allow_anonymous`.
 | `AdmissionError` | `enum { Rejected(RejectReason), Store(#[from] StoreError), RoomStore(#[from] RoomStoreError), Identity(#[from] IdentityError) }` | `Rejected` maps to a problem (`crates/api/src/routes/rooms/create.rs`); the others are `500 internal_error`. `From<SlugError>` maps `Invalid` → `SlugInvalid`, `Taken`/`RetriesExhausted` → `SlugTaken`, store/room errors through. |
 | `create_room` | `async fn create_room(store: &Store, caller: &Caller, requested_slug: Option<&str>, config: &WsConfig) -> Result<String, AdmissionError>` | Returns the claimed slug. Order: `decide`; `claim` (the SQL registry row, then the live record); `finish_claim`. No separate registry write: the claim is the row. |
 | `finish_claim` | `async fn finish_claim(store: &Store, caller: &Caller, slug: &str) -> Result<(), AdmissionError>` | Load the winner (missing → `Rejected(SlugTaken)`); `store_identity` for an anonymous owner (after the claim, so a refused slug never gets a foreign identity row); debug log. **Any error here calls `store.live.release_claim(slug)` before it returns**, so the slug is free again and the caller's answer is unchanged (`500 internal_error`, or `slug_taken` for a missing winner). A release failure is logged; the original error is still returned. |
-| `claim` (private) | `async fn claim(store, caller, slug_mode) -> Result<String, AdmissionError>` | State built with `create_room_state(slug, owner_id, owner_kind, now_ms)`; `permanent` true for custom, false for random. **Custom**: an existing live record → `Rejected(SlugTaken)`; otherwise `claim_custom_slug` (a lost race is `SlugTaken`). **Random**: `claim_random_slug` with a per-candidate state builder. |
+| `claim` (private) | `async fn claim(store, caller, slug_mode) -> Result<String, AdmissionError>` | State built with `create_room_state(slug, creator_id, creator_kind, now_ms)`, which seeds the creator as an offline owner; `permanent` true for custom, false for random. **Custom**: an existing live record → `Rejected(SlugTaken)`; otherwise `claim_custom_slug` (a lost race is `SlugTaken`). **Random**: `claim_random_slug` with a per-candidate state builder. |
 
 Side effects: the slug claim (SQL registry row, live record, `room:index`; see
 the store's `LiveRoomsRepo::claim_record`), then the anonymous identity hash
@@ -102,7 +102,7 @@ presence hash, local-media meta/blocks plus per-user owner sets (via
 `media:local:room:{room}:ids`), playlist previews (via
 `playlist:room:{room}:previews`, one script per sweep), local-media viewer
 capabilities (via `viewer:{room}:members`), then the registry entries:
-`room:index`, the owner's `user:{uid}:rooms` row for user-owned rooms,
+`room:index`,
 `room:pending-prunes`, and the SQL registry row. Proxy tokens need no sweep:
 the media proxy checks the room state key, so tokens of a deleted room are
 rejected. No keyspace SCAN is used.
@@ -116,7 +116,7 @@ rejected. No keyspace SCAN is used.
 | `delete_audit_entry` | `fn delete_audit_entry(actor: &str, room_id: &str, occurred_at: time::OffsetDateTime) -> AuditEntry` | The entry `{actor, action: AuditAction::RoomDelete, target, occurred_at}` for the SQL audit log. |
 | `check_owner` | `async fn check_owner(store, state, actor) -> Result<bool, DeleteError>` | Id match; account owners pass; anonymous owners verify against `store.live.identity_hash` (`Store` error on a read failure). Used by kick, role change, settings, delete. |
 | `delete_room` | `async fn delete_room(store, room_id, actor) -> Result<DeleteOutcome, DeleteError>` | Loads state (`NotFound`), checks owner or admin (`Forbidden`), `remove_room_data`, `store.rooms.remove_room`, and when an admin deletes someone else's room appends one audit entry. Logs `info!` with redacted room and actor (never the display name). |
-| `remove_room_data` | `async fn remove_room_data(store, room_id, state) -> Result<(), DeleteError>` | Builds the garbage list: state key, identity key, presence key; `take_room_media` → `local_media` + `local_media_blocks` keys per id; `take_room_previews` → `playlist_preview` keys per id; `delete_keys`. Then `store.media.viewer_delete_room`, `remove_from_index(room_id, owner_uid)` (owner uid only when `owner_kind == User`), `remove_from_pending`. No ownership check; used by the sweeper too. |
+| `remove_room_data` | `async fn remove_room_data(store, room_id, state) -> Result<(), DeleteError>` | Builds the garbage list: state key, identity key, presence key; `take_room_media` → `local_media` + `local_media_blocks` keys per id; `take_room_previews` → `playlist_preview` keys per id; `delete_keys`. Then `store.media.viewer_delete_room`, `remove_from_index(room_id)`, `remove_from_pending`. No ownership check; used by the sweeper too. |
 
 `take_room_media` / `take_room_previews` pop the per-room index sets, so a
 second call sees nothing.
@@ -191,18 +191,19 @@ Notes:
 
 ## prune.rs — owner succession
 
-Purpose: move ownership to a connected successor when the owner stays away.
-`schedule_owner_prune` (called by the departure path when the owner leaves)
-queues the room in `room:pending-prunes` for 60 s, or at once when the owner
-account is gone. `prune_once` (timer, every 5 s) settles the due rooms through
-`transfer_ownership_on_prune` and `cas_state`. Rooms with no successor, rooms
-whose owner came back, and rooms without state leave the queue unchanged.
+Purpose: keep a connected owner in a room that still has participants. Owners
+are equal and hold the role `Owner`; a departed owner keeps the role. When the
+last connected owner leaves, `schedule_owner_prune` (called by the departure
+path, and by the join path when a room has no connected owner) queues the room
+in `room:pending-prunes` for 60 s. `prune_once` (timer, every 5 s) settles the
+due rooms through `RoomState::promote_successor` and `cas_state`. Rooms with a
+connected owner again, rooms without state, and rooms with no connected
+successor leave the queue unchanged.
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `OWNER_PRUNE_GRACE_MS` | `const i64 = 60_000` | Grace from the owner's departure to succession. |
+| `OWNER_PRUNE_GRACE_MS` | `const i64 = 60_000` | Grace from the last connected owner's departure to succession. |
 | `PRUNE_PASS_INTERVAL` | `const Duration = 5 s` | Timer period of the prune pass. |
-| `AccountKind` | `struct { store: Store }`, `impl OwnerKindResolver` | Production resolver: an account row is `User`, otherwise `Anonymous` (SQL). |
-| `schedule_owner_prune` | `async fn (store, room_id, owner_id, owner_kind, now) -> Result<(), PruneError>` | Queues the room; due at `now` for a user owner whose account is gone. |
+| `schedule_owner_prune` | `async fn (store, room_id, now) -> Result<(), PruneError>` | Queues the room, due `now + 60 s`. |
 | `prune_once` | `async fn (store, now, configured_action_log_limit: u32) -> Result<PruneOutcome, PruneError>` | One pass over at most 100 due rooms. |
 | `spawn_prune_task_with_shutdown` | `fn (store, interval, shutdown, configured_action_log_limit) -> JoinHandle<()>` | Runs `prune_once` now and then per interval until shutdown. |

@@ -45,7 +45,7 @@ Both optional, so an absent `identity` object and `{}` behave the same.
 
 | Type | Endpoint | Wire shape | Notes |
 | --- | --- | --- | --- |
-| `AdminRoomRow` | `GET /api/admin/rooms` | `{id, slug, ownerId, ownerKind, participantCount, createdAt, updatedAt}` | `ownerKind` is lowercase `user`/`anonymous`; times are RFC 3339 instants; rows sorted by slug |
+| `AdminRoomRow` | `GET /api/admin/rooms` | `{id, slug, owners, participantCount, createdAt, updatedAt}` | `owners` lists the user ids holding the owner role, sorted; times are RFC 3339 instants; rows sorted by slug |
 | `AdminRoomsResponse` | same | `{rooms, total}` | `total` across all pages |
 | `AdminUserRow` | `GET /api/admin/users`, `PATCH /api/admin/users/{uid}` response | `{id, username, siteRole, disabled, loginMethods, createdAt}` | `createdAt` is an RFC 3339 instant |
 | `ListQuery` | `GET /api/admin/users` (query) | `{limit, offset}` | `limit` default 50 (`ADMIN_LIST_DEFAULT_LIMIT`), max 200 (`ADMIN_LIST_MAX_LIMIT`), clamped by the route; `offset` default 0 |

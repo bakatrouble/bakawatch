@@ -50,8 +50,7 @@ the decoder for `room:{id}:state` pub/sub payloads. Reads through
 lock; both halves are fenced, and it publishes on success).
 
 Depends on: `bakawatch_store::{Store, repos::live::{CasOutcome,
-RoomStoreError}}`, `bakawatch_schema::room`, `crate::room::ownership`
-(`OwnerKindResolver`), `serde`, `serde_json`, `thiserror`.
+RoomStoreError}}`, `bakawatch_schema::room`, `serde`, `serde_json`, `thiserror`.
 
 ### Constants and types
 
@@ -61,7 +60,6 @@ RoomStoreError}}`, `bakawatch_schema::room`, `crate::room::ownership`
 | `StatePublishEnvelope` (private) | `struct { revision: u64, state: Option<RoomState> }`, `Deserialize` | Typed envelope `{"revision": N, "state": {...} | null}`. `state` uses the shared `bakawatch_schema::lenient::opt_lenient`. |
 | `RoomStateUpdateError<E>` | `enum { NotFound, Conflict, Store(#[from] RoomStoreError), Mutate(E), Unavailable }` | `Display`: `room not found`, `room state write conflict`, transparent store, `room state mutation refused the write`, `room backend unavailable`. |
 | `ConflictCount` (private) | `struct { span: tracing::Span, conflicts: usize }` | Counts lost races, records `attempts` on the `room.cas` span, logs `debug!` per retry, `warn!` on exhaustion. |
-| `StoreOwnerKindResolver<'a>` | `struct { store: &'a Store }` | `OwnerKindResolver` over the accounts schema. |
 
 ### Functions
 
@@ -71,8 +69,6 @@ RoomStoreError}}`, `bakawatch_schema::room`, `crate::room::ownership`
 | `room_state_update_with` | `async fn room_state_update_with<T, E, L, C, M, LoadFut, CasFut>(load: L, cas: C, mutate: M) -> Result<(RoomState, T), RoomStateUpdateError<E>>` | The generic loop. Opens a `room.cas` info span (`attempts` field). Per attempt: load (absent → `NotFound`), clone, `mutate` (`Err` → `Mutate`, no attempt consumed), skip the write when the record equals the loaded one (true no-op: no revision bump, no publish), set `revision = expected + 1`, CAS. `Applied(saved)` returns the stored record; `Missing` → `NotFound`; `Conflict` counts and retries until the budget, then `Conflict`. |
 | `retries_exhausted` | `fn retries_exhausted<E>(attempts: usize) -> RoomStateUpdateError<E>` (private) | `warn!` then `Conflict`. |
 | `room_state_update` | `async fn room_state_update<T, E>(store: &Store, room_id: &str, mutate: impl FnMut(&mut RoomState) -> Result<T, E>) -> Result<(RoomState, T), RoomStateUpdateError<E>>` | The live wrapper: `store.live.update_locked`, which runs the read and the write under the room's commit lock. `Conflict`/`Busy` are retried up to 8 times; a refused mutation and a commit error return at once. Each call touches the store's SQL half and its Valkey half; uncontended it is one load plus one CAS, and the CAS publishes the merged record on success. |
-| `StoreOwnerKindResolver::new` | `fn new(store: &'a Store) -> Self` | Borrow a store. |
-| `StoreOwnerKindResolver::resolve_owner_kind` | `async fn(&self, user_id: &str) -> Result<OwnerKind, SqlStoreError>` | `store.accounts.find_by_uid(user_id)`; `Some` → `OwnerKind::User`, `None` → `OwnerKind::Anonymous`. |
 
 ```mermaid
 flowchart TD
@@ -96,23 +92,25 @@ merged record on the room state channel on a successful CAS (inside
 
 ---
 
-## room/ownership.rs — the only owner-changing path
+## room/ownership.rs — owners are the `Owner` role
 
-Purpose: ownership lives in the room record and moves only on prune/cleanup to
-the earliest connected moderator, then the earliest connected guest. Transient
-disconnect never moves it.
+Purpose: a user is an owner while its participant role is `Role::Owner`. Owners
+are equal; the room record has no owner field. A departed owner keeps its role
+as an offline entry (`Participant::offline`). The room keeps a connected owner
+through succession: when none is connected, the oldest connected moderator
+(then the oldest connected guest) is promoted.
 
 Depends on: `crate::room::state::append_action_log`,
-`bakawatch_schema::room::{ActionLogEntry, OwnerKind, Role, RoomState}`,
-`serde_json::json`.
+`bakawatch_schema::room::{ActionLogEntry, Participant, Role, RoomState}`.
 
 | Item | Signature | Behaviour / effects |
 | --- | --- | --- |
-| `OWNERSHIP_TRANSFERRED_ACTION` | `pub const &str = "ownership.transferred"` | Action-log action for every ownership change. |
-| `transfer_ownership` | `fn transfer_ownership(state: &mut RoomState, new_owner_id: &str, new_owner_kind: OwnerKind, reason: TransferReason, now_ms: i64, action_log_limit: usize)` | Replaces `owner_id`, sets `owner_kind`, `owner_updated_at`, `updated_at`, increments `generation`. Promotes the new owner's participant row to `Role::Owner` when present. Previous owner keeps its role (demotion is a separate op). Appends one log entry with `{previousOwnerId, newOwnerId, reason}`. Pure. |
-| `prune_successor` | `fn prune_successor(state: &RoomState) -> Option<String>` | Earliest connected moderator (excluding the current owner), else earliest connected guest; `None` when nobody can take it. Ties depend on `connected_at` only; ordering among equal stamps follows map iteration (unstable). |
-| `OwnerKindResolver` | `trait { type Error; fn resolve_owner_kind(&self, user_id: &str) -> impl Future<Output = Result<OwnerKind, Self::Error>> + Send; }` | Trait seam so tests fake the accounts lookup. Production impl: `room::store::StoreOwnerKindResolver`. |
-| `transfer_ownership_on_prune` | `async fn transfer_ownership_on_prune<R: OwnerKindResolver>(state: &mut RoomState, resolver: &R, now_ms: i64, action_log_limit: usize) -> Result<Option<String>, R::Error>` | Picks the successor, resolves its kind, transfers with `TransferReason::Prune`. `Ok(None)` when nothing changed; resolver errors propagate. |
+| `owner_ids` | `fn owner_ids(&self) -> Vec<String>` | Every user holding `Role::Owner`, sorted. |
+| `owner_count` | `fn owner_count(&self) -> usize` | Owners, connected or not. |
+| `is_owner` | `fn is_owner(&self, user_id: &str) -> bool` | Role check. |
+| `has_connected_owner` | `fn has_connected_owner(&self) -> bool` | An owner with a socket. |
+| `successor_candidate` | `fn successor_candidate(&self) -> Option<String>` | Oldest connected moderator, else oldest connected guest; ties break on user id. |
+| `promote_successor` | `fn promote_successor(&mut self, now_ms: i64, action_log_limit: usize) -> Option<String>` | `None` while a connected owner exists or no candidate is connected. Otherwise sets the candidate's role to `Owner`, bumps `generation` and `updated_at`, and appends `participant.role` (target = candidate, role = `owner`, no actor). Pure. |
 
 Side effects: mutates state only; the caller persists (fenced CAS write) and
 fans out.
@@ -121,19 +119,16 @@ fans out.
 
 ## room/actionlog.rs — log constructors and the snapshot view
 
-Purpose: bounded-log helpers, transfer entries, and moderation entries.
-The `TransferReason` enum now lives in
-`bakawatch_schema::room::action_detail` (it is part of the stored detail).
+Purpose: bounded-log helpers and moderation entries. Owner changes are
+`participant.role` entries; the transfer action is gone.
 
-Depends on: `crate::room::ownership::OWNERSHIP_TRANSFERRED_ACTION`,
-`crate::room::state::append_action_log`,
+Depends on: `crate::room::state::append_action_log`,
 `bakawatch_schema::room::action_detail`.
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
 | `action_log_limit` | `fn action_log_limit(configured_limit: u32) -> usize` | Clamps to `1..=1000` and casts. Never reads config itself. |
 | `append_with_limit` | `fn append_with_limit(state: &mut RoomState, entry: ActionLogEntry, configured_limit: u32)` | `append_action_log` with the clamped limit. Used by playback, playlist and moderation reducers. |
-| `transfer_detail` | `fn transfer_detail(old_owner_id: &str, new_owner_id: &str, reason: Option<TransferReason>) -> ActionLogDetail` | `OwnershipTransferredDetail` with old/new ids and the optional reason. |
 | `participant_kick_entry` | `fn participant_kick_entry(actor_id: &str, target_id: &str, role: Role, at: i64) -> ActionLogEntry` | Actor set; `ParticipantKick` detail `{targetId, role}` (the removed role). |
 | `participant_role_entry` | `fn participant_role_entry(actor_id: &str, target_id: &str, role: Role, at: i64) -> ActionLogEntry` | Actor set; `ParticipantRole` detail `{targetId, role}` (the new role). |
 
@@ -176,11 +171,11 @@ Depends on: `bakawatch_schema::room::{Role, RoomState}`, `thiserror`.
 | Item | Signature | Behaviour |
 | --- | --- | --- |
 | `RoomSecurityError` | `enum { Hash(String), EmptyPassword, InvalidDefaultRole }` | `password hashing failed: {0}`, `join password must not be empty`, `default join role must be guest or moderator, not owner`. `PartialEq, Eq`. |
-| `ParticipantRoleError` | `enum { UnknownParticipant, CannotChangeOwner }` | Wire `target_not_in_room` / `cannot_change_owner`. |
+| `ParticipantRoleError` | `enum { UnknownParticipant, LastOwner }` | Wire `target_not_in_room` / `last_owner`. |
 | `apply_join_password` | `fn apply_join_password(state: &mut RoomState, phc_hash: String, salt: Option<String>, now_ms: i64)` | Stores hash+salt, enables the password, stamps `join_password_updated_at`, calls `bump_admission`. |
 | `clear_join_password` | `fn clear_join_password(state: &mut RoomState, now_ms: i64)` | Clears hash+salt, disables, stamps, bumps admission. |
 | `set_default_role` | `fn set_default_role(state: &mut RoomState, role: Role, now_ms: i64) -> Result<(), RoomSecurityError>` | Rejects `Role::Owner`; otherwise sets and bumps admission. |
-| `set_participant_role` | `fn set_participant_role(state: &mut RoomState, target_id: &str, role: Role, now_ms: i64) -> Result<(), ParticipantRoleError>` | Target must exist (`UnknownParticipant`); must not be the persisted owner (`CannotChangeOwner`); sets the role and `updated_at`. No admission bump, no revision bump. |
+| `set_participant_role` | `fn set_participant_role(state: &mut RoomState, target_id: &str, role: Role, now_ms: i64) -> Result<(), ParticipantRoleError>` | Target must exist (`UnknownParticipant`). Any role may be assigned, `owner` included. Demoting an owner while it is the only owner is refused (`LastOwner`). A demoted offline entry is dropped, since an offline guest is not in the room. Sets `updated_at`. No admission bump, no revision bump. |
 | `set_youtube_iframe` | `fn set_youtube_iframe(state: &mut RoomState, enabled: Option<bool>, now_ms: i64)` | Per-room override: `Some(on/off)` pins, `None` falls back to the server default. Touches `updated_at`; no admission change. |
 | `bump_admission` | `fn bump_admission(state: &mut RoomState, now_ms: i64)` | `admission_version += 1` (saturating) and `updated_at = now`. Public so `bakawatch-ws` can reuse it. |
 
@@ -260,14 +255,14 @@ Depends on: `crate::room::actionlog`,
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `RoleRefusal` | `enum { InvalidPayload, Forbidden, Unauthorized, RoomNotFound, TargetNotInRoom, CannotChangeOwner, Internal }` | API status mapping. |
+| `RoleRefusal` | `enum { InvalidPayload, Forbidden, Unauthorized, RoomNotFound, TargetNotInRoom, LastOwner, Internal }` | API status mapping. |
 | `RoleAttempt<'a, F>` | `struct { room_id, target, role: Role, session_actor: F, anonymous, action_log_limit: u32 }` | One request. |
-| `set_role` | `async fn set_role<F>(store: &Store, hub: Option<&RoomHub>, attempt: RoleAttempt<'_, F>) -> Result<RoomState, RoleRefusal>` | Loads the room, resolves the actor, requires owner (`check_owner`), rejects `Role::Owner` (`InvalidPayload`) and a blank target, applies `set_participant_role`, appends `participant.role`, fenced CAS write, then publishes `room:snapshot` + `room:admission:changed` and a targeted `session:capabilities` with the new role. |
+| `set_role` | `async fn set_role<F>(store: &Store, hub: Option<&RoomHub>, attempt: RoleAttempt<'_, F>) -> Result<RoomState, RoleRefusal>` | Loads the room, resolves the actor, requires owner (`check_owner`), rejects a blank target (`InvalidPayload`), applies `set_participant_role`, appends `participant.role`, fenced CAS write, then publishes `room:snapshot` + `room:admission:changed` and a targeted `session:capabilities` with the new role. |
 
 Side effects: one fenced CAS write; snapshot/admission fan-out plus one
 targeted capabilities event. Errors: `RoleRefusal`.
 
 Owner succession is driven by `room::lifecycle::prune` (see
-[room-lifecycle.md](room-lifecycle.md), section `prune.rs`): the
-departure path queues the room, and the pass calls `transfer_ownership_on_prune`
-with the SQL-backed `AccountKind` resolver.
+[room-lifecycle.md](room-lifecycle.md), section `prune.rs`): the departure of the
+last connected owner queues the room, and the pass calls
+`RoomState::promote_successor`.
