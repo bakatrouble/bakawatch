@@ -38,7 +38,7 @@ pub mod runner;
 pub use error::YtDlpError;
 pub use gate::with_slot;
 pub use heartbeat::HeartbeatGuard;
-pub use lease::{ResolveLease, encode_pending_member, parse_pending_member};
+pub use lease::{encode_pending_member, parse_pending_member};
 pub use lock::{
     LockError, extract_failover_wait_ms, heartbeat_interval, lock_heartbeat_ttl_secs,
     with_extract_lock,

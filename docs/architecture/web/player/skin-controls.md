@@ -274,6 +274,3 @@ other seek. Tooltip text is `"<Category>: skip to the end of the segment"`.
 
 `isChrome` is a Chrome-family heuristic (presence of `globalThis.chrome`), because remote
 playback availability alone would offer the cast button where no picker exists.
-`airplaySupported` is probed on mount (`document.querySelector('video')` having a
-`webkitShowPlaybackTargetPicker` function) but no AirPlay button is rendered from it; the
-value is currently unused.

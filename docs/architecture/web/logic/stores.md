@@ -85,8 +85,6 @@ player-sync math is delegated to `web/src/player/*`.
 | `snapshotItems` | `PlaylistSnapshotItem[] \| null` | Playlist from the latest snapshot (`null` until one arrives). |
 | `actionLogEntries` | `ActionLogEntry[]` | Action log from the latest snapshot, newest first. |
 | `playback` | `RoomPlayback \| null` | Shared playback anchor from the latest applied `room:control`. |
-| `presenceCount` | `number` | Number of presence entries. |
-| `presenceLines` | `string[]` | Legacy text lines ("name • state m:ss"). |
 | `presenceEntries` | `PresenceEntry[]` | Raw batch entries. |
 | `participantInfo` | `ParticipantInfo` (`Map<userId, {name, role}>`) | Names/roles from the snapshot. |
 | `seekPreview`, `seekPreviewText`, `clearSeekPreview`, `showSeekPreview` | from `useSeekPreview()` | Another viewer's live scrub overlay and its 5 s timer. |
@@ -130,7 +128,7 @@ Two non-reactive locals live in the store closure:
 | `setFallbackItems(items)` | `PlaylistSnapshotItem[]` | `void` | Sets `fallbackItems`. |
 | `onSnapshot(message)` | `WireMessage` | `string \| null` — the snapshot's `roomId` | The `room:snapshot` handler. See below. |
 | `onControl(message, player)` | `WireMessage`, `RoomPlayerApi \| null` | `void` | The `room:control` handler. See below. |
-| `onPresence(message)` | `WireMessage` | `void` | Casts to `PresenceBatchBody`; `entries ?? []`; sets `presenceCount`, `presenceEntries`, and `presenceLines` (`presenceLine(entry, seekerNames)` per entry). |
+| `onPresence(message)` | `WireMessage` | `void` | Casts to `PresenceBatchBody`; `entries ?? []`; sets `presenceEntries`. |
 | `onCapabilities(message)` | `WireMessage` | `void` | `parseViewerCapability(unwrapPayload(message))`; stores it when non-null (join mint and `viewer:remint` rotations). |
 | `onPlayerReady(player)` | `RoomPlayerApi \| null` | `void` | `applyToPlayer(player)`; called by the page when the player reports ready. |
 

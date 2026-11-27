@@ -323,11 +323,9 @@ export function useLocalShare(
         sharing,
         shareError,
         pickAndShare,
-        shareFile,
         restoreCandidates,
         restoreNotice,
         regranting,
-        refreshRestore,
         regrantAccess,
         dispose,
     };

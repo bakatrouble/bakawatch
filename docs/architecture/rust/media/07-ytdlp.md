@@ -14,7 +14,7 @@ Files: `crates/media/src/ytdlp/mod.rs`, `runner.rs`, `format_info.rs`,
 | `heartbeat.rs` | `HeartbeatGuard` | `bakawatch_store::Store`, `tokio` |
 | `lock.rs` | extract-level single flight | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `heartbeat` |
 | `locked.rs` | live `Extractor` wrapper | `lock`, `runner::VideoInfo`, `bakawatch_store` (`Store`, `tokens::url_sha256_hex`, `valkey::StoreError`), `resolve::{Extractor, ExtractFailure}` |
-| `lease.rs` | `ResolveLease` | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `heartbeat` |
+| `lease.rs` | resolve-lease member helpers and SET scripts | `bakawatch_store::leases` (`TRACK_SCRIPT`, `UNTRACK_SCRIPT`, `encode_pending_member`, `parse_pending_member`) |
 | `reclaim.rs` | abandoned-lease reclaim pass and spawners | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `tokio` |
 | `metrics.rs` | hook counters and snapshot | `yt_dlp::events` (`DownloadEvent`, `EventFilter`, `EventHook`, `HookResult`), `serde`, atomics |
 
@@ -34,7 +34,7 @@ pub mod reclaim; pub mod runner;
 pub use error::YtDlpError;
 pub use gate::with_slot;
 pub use heartbeat::HeartbeatGuard;
-pub use lease::{ResolveLease, encode_pending_member, parse_pending_member};
+pub use lease::{encode_pending_member, parse_pending_member};
 pub use lock::{LockError, extract_failover_wait_ms, heartbeat_interval,
     lock_heartbeat_ttl_secs, with_extract_lock};
 pub use metrics::{HookCounters, MetricsHook};
@@ -198,17 +198,11 @@ parallel. A waiter's `work` call is cheap after the holder because
 
 Resolve lease for one playlist item: `media:ytdlp:resolve-lease:{room}:{item}`,
 plus a member `room\titem` in the `media:ytdlp:pending-resolves` SET so the
-reclaim pass can find crashed holders.
-
-`ResolveLease { store, room_id, item_id, token, heartbeat }`.
-Re-exports `TRACK_SCRIPT`, `UNTRACK_SCRIPT`, `encode_pending_member`,
-`parse_pending_member` from the store crate.
-
-| Method | Signature | Purpose | Side effects | Errors |
-| --- | --- | --- | --- | --- |
-| `begin_with` | `async (store, room_id, item_id, ttl_secs, interval) -> Result<Self, StoreError>` | `track_pending(member, ttl_secs * 2)`, `write_lease(lease_key, token, ttl_secs)`, start the heartbeat | Valkey writes; **spawns the heartbeat task** | `StoreError` |
-| `begin` | `async (store, room_id, item_id, timeout_ms) -> Result<Self, StoreError>` | Same with TTL/interval derived from `YTDLP_TIMEOUT_MS` | as above | as above |
-| `finish` | `async (self) -> Result<(), StoreError>` | Drops the heartbeat, `release_lease` (token-checked), `untrack_pending` | Valkey writes | `StoreError` |
+reclaim pass can find crashed holders. The live resolve path takes the lease
+through `LeasesRepo` (`try_acquire`/`write_lease`, `HeartbeatGuard`); this
+module re-exports the pure member helpers and the SET scripts
+(`TRACK_SCRIPT`, `UNTRACK_SCRIPT`, `encode_pending_member`,
+`parse_pending_member`).
 
 The reclaim index lives twice as long as one lease; the lease key itself is the
 liveness signal.

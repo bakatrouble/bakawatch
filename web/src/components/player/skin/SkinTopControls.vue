@@ -1,5 +1,5 @@
-// Top controls: cast, airplay, PiP and fullscreen buttons. Availability // hides or disables each
-button, mirroring the packaged buttons.
+// Top controls: cast, PiP and fullscreen buttons. Availability // hides or disables each button,
+mirroring the packaged buttons.
 <script setup lang="ts">
     import { selectPiP, selectRemotePlayback, type VideoPlayerStore } from '@videojs/html';
     import { onBeforeUnmount, onMounted, ref } from 'vue';
@@ -22,7 +22,6 @@ button, mirroring the packaged buttons.
     const pipSupported = ref(false);
     const castSupported = ref(false);
     const castActive = ref(false);
-    const airplaySupported = ref(false);
     const isChrome = ref(false);
     let unsubscribe: (() => void) | null = null;
 
@@ -81,14 +80,6 @@ button, mirroring the packaged buttons.
             isChrome.value = typeof (globalThis as Record<string, unknown>).chrome !== 'undefined';
         } catch {
             isChrome.value = false;
-        }
-        try {
-            const video = document.querySelector('video');
-            airplaySupported.value =
-                typeof (video as unknown as Record<string, unknown>)
-                    ?.webkitShowPlaybackTargetPicker === 'function';
-        } catch {
-            airplaySupported.value = false;
         }
         if (store) {
             try {

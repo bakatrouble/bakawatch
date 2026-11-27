@@ -22,7 +22,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use bakawatch_media::ytdlp::heartbeat::HeartbeatGuard;
-use bakawatch_media::ytdlp::lease::ResolveLease;
 use bakawatch_media::ytdlp::lock::{LockError, with_extract_lock_impl};
 use bakawatch_media::ytdlp::reclaim::{
     ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
@@ -64,66 +63,6 @@ async fn heartbeat_renews_and_stops_on_drop() {
     valkey.kv.expire("k", 2).await;
     tokio::time::sleep(Duration::from_millis(60)).await;
     let after = valkey.kv.ttl("k").await.expect("lock has a TTL");
-    assert!(
-        after <= 2,
-        "drop must stop the heartbeat, ttl grew to {after}"
-    );
-}
-
-#[tokio::test]
-async fn begin_registers_lease_and_member_then_finish_clears() {
-    let store = bakawatch_store::test_helpers::live_store().await;
-    let backend = store.leases.clone();
-    let lease_key = keys::ytdlp_resolve_lease("r1", "i9");
-    let guard = ResolveLease::begin_with(store.clone(), "r1", "i9", 30, Duration::from_millis(20))
-        .await
-        .expect("begin");
-    assert!(
-        backend
-            .lease_owner(&lease_key)
-            .await
-            .expect("owner")
-            .is_some()
-    );
-    assert!(
-        backend
-            .pending_members()
-            .await
-            .expect("pending")
-            .contains(&"r1\ti9".to_owned())
-    );
-    guard.finish().await.expect("finish");
-    assert!(
-        backend
-            .lease_owner(&lease_key)
-            .await
-            .expect("owner")
-            .is_none()
-    );
-    assert!(
-        !backend
-            .pending_members()
-            .await
-            .expect("pending")
-            .contains(&"r1\ti9".to_owned())
-    );
-}
-
-#[tokio::test]
-async fn lease_heartbeat_renews_and_stops_on_drop() {
-    let (store, valkey) = live_repos().await;
-    let lease_key = keys::ytdlp_resolve_lease("r1", "i9");
-    let guard = ResolveLease::begin_with(store.clone(), "r1", "i9", 30, Duration::from_millis(20))
-        .await
-        .expect("begin");
-    valkey.kv.expire(&lease_key, 2).await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
-    let renewed = valkey.kv.ttl(&lease_key).await.expect("lease has a TTL");
-    assert!(renewed > 2, "heartbeat must renew, ttl stayed at {renewed}");
-    drop(guard);
-    valkey.kv.expire(&lease_key, 2).await;
-    tokio::time::sleep(Duration::from_millis(60)).await;
-    let after = valkey.kv.ttl(&lease_key).await.expect("lease has a TTL");
     assert!(
         after <= 2,
         "drop must stop the heartbeat, ttl grew to {after}"

@@ -24,11 +24,10 @@ Render: `<span class="skin-icon block max-w-full" aria-hidden="true">` containin
 resolved icon with `class="block h-full w-full"`, or no child at all for an unknown name.
 Size therefore comes from the caller's classes (`size-4.5`, `size-6.75`, …).
 
-The 25 names:
+The 23 names:
 
 | Name | Lucide icon | Used by |
 | --- | --- | --- |
-| `airplay-enter`, `airplay-exit` | `Airplay` | not referenced by any current component |
 | `captions-off`, `captions-on` | `CaptionsOff`, `Captions` | captions button, settings row |
 | `cast-enter`, `cast-exit` | `Cast` | top controls |
 | `check` | `Check` | radio list, track menu |
@@ -44,9 +43,6 @@ The 25 names:
 | `switches` | `SlidersHorizontal` | quality row |
 | `type` | `Type` | subtitle style row |
 | `volume-high`, `volume-low`, `volume-off` | `Volume2`, `Volume1`, `VolumeX` | volume control, indicators |
-
-`airplay-enter`/`airplay-exit` are registered but no component renders them; AirPlay is
-only probed (and unused) in `SkinTopControls.vue`.
 
 ## `SkinTooltip.vue`
 

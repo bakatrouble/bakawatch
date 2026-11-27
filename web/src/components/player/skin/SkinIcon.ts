@@ -2,7 +2,6 @@
 // rest of the app already uses. Callers keep passing the same icon names.
 
 import {
-    Airplay,
     Captions,
     CaptionsOff,
     Cast,
@@ -29,8 +28,6 @@ import {
 import { type Component, defineComponent, h } from 'vue';
 
 const ICONS: Record<string, Component> = {
-    'airplay-enter': Airplay,
-    'airplay-exit': Airplay,
     'captions-off': CaptionsOff,
     'captions-on': Captions,
     'cast-enter': Cast,

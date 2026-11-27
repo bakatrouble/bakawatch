@@ -86,7 +86,7 @@ crates/media/src/
     ├── heartbeat.rs           lock/lease TTL renewal
     ├── lock.rs                single-flight extract lock
     ├── locked.rs              lock-wired Extractor
-    ├── lease.rs               resolve lease
+    ├── lease.rs               resolve-lease key helpers
     ├── reclaim.rs             abandoned-lease reclaim pass
     └── metrics.rs             event-hook counters
 ```

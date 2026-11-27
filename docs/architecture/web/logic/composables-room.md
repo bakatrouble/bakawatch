@@ -149,7 +149,7 @@ Returned handlers (registered by `useRoomConnection`):
 
 Also returned: `storeToRefs` of `panelItems`, `currentItem`, `currentName`,
 `advanceOnEndedId`, `currentSrc`, `isHls`, `roomRate`, `playback`,
-`youtubeIframe`, `presenceCount`, `presenceLines`, `presenceUsers`,
+`youtubeIframe`, `presenceUsers`,
 `seekPreviewText`, `sponsor`, `sponsorMarks`, `selfUid`, `seekerNames`; and
 `remotePointers` (the `views` computed of `useRemotePointers(selfUid,
 seekerNames)`).

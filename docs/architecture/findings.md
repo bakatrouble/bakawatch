@@ -24,13 +24,12 @@ These are places where the code disagrees with its comments or with the publishe
 
 ## Unused code
 
-The full verified inventory is in [unused-code.md](unused-code.md): 4 items unused anywhere, 118 used only by tests or benches, and 138 reachable only from other unused code or used only inside their own module. It also lists Valkey keys, SQL columns and WS sender/handler gaps. The list below is the first pass.
+The full verified inventory is in [unused-code.md](unused-code.md): no item is unused anywhere, 4 are used only by tests or benches, and none are reachable only from other unused code. The list below is the first pass.
 
-- Workers with no production caller: `spawn_reclaim_task` (the variant without shutdown), `ResolveLease`. (`spawn_caption_enrichment` was removed: captions come from the yt-dlp extract.) See [workers/README.md](workers/README.md).
+- Workers with no production caller: `spawn_reclaim_task` (the variant without shutdown). (`spawn_caption_enrichment` was removed: captions come from the yt-dlp extract.) See [workers/README.md](workers/README.md).
 - Store methods with no production caller: `tokens::proxy_url` (no caller; listed in [unused-code.md](unused-code.md)). Removed: `RoomsRepo::register_room` (the claim writes the registry row), `LiveRoomsRepo::rename_record`, `Store::claim_room_slug`, `hgetall_many`, `mget_many` and `account_exists`. `release_room_slug` has a production caller (`LiveRoomsRepo::release_claim`). See [rust/store/README.md](rust/store/README.md).
 - Valkey keys no code writes were removed from `keys.rs`: `rate:{key}`, `app:alive`, `room:{id}:presence`, the legacy `user:*` and `audit:admin` builders, and the yt-dlp negative cache. (`room:pending-prunes` keeps its writer since SYNC-299.)
 - WS messages the web client never sends: `room:delete`, `playlist:select` (the server always refuses it), `local-media:webrtc:signal`. (`playlist:item:error`, `playlist:item:duration` and `playlist:item:title` are sent since SYNC-300.) (`viewer:remint` is sent by `useLocalSourceRetry.ts:57`; the first pass missed it.) The web client also has no handler for two server-to-client types. See [flows/ws/10-web-client.md](flows/ws/10-web-client.md).
-- `addLocalFile` has test callers only.
 - `AllowListError::Empty` is never constructed. `is_native_provider` is duplicated in `check.rs` and `classify.rs`. `mint_synthetic_playlist` ignores `MintMeta::playlist_body`.
 - Several player component props and one emit are declared but unused. See [web/player/README.md](web/player/README.md).
 

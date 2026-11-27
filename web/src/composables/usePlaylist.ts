@@ -12,7 +12,6 @@
 // this module owns the socket subscription and the preview/import state.
 import { onUnmounted, ref } from 'vue';
 import {
-    addPlaylistLocal,
     addPlaylistUrl,
     importPlaylist,
     movePlaylistItem,
@@ -205,23 +204,8 @@ export function usePlaylist(
         }
     }
 
-    // POST /api/rooms/{id}/playlist/items/local — provider-held local file,
-    // queued after the file is announced. Used by the local-share flow.
-    async function addLocalFile(local: {
-        localMediaId: string;
-        name: string;
-        mimeType: string;
-        sizeBytes: number;
-        durationSeconds?: number;
-    }): Promise<boolean> {
-        try {
-            await addPlaylistLocal(getRoomId(), local);
-            return true;
-        } catch (error) {
-            reportFailure(error);
-            return false;
-        }
-    }
+    // POST /api/rooms/{id}/playlist/items/local is not exposed here: the
+    // local-share flow calls `addPlaylistLocal` directly.
 
     // playlist:select {index} — removed: the playlist is a
     // queue and row clicks must never switch the playing item (the server
@@ -291,12 +275,10 @@ export function usePlaylist(
         confirmImport,
         clearPreview,
         addUrl,
-        addLocalFile,
         advanceItem,
         moveItem,
         removeItem,
         retryItem,
-        dispose,
     };
 }
 

@@ -89,8 +89,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
     const security = ref<RoomSecurity>({ ...defaultRoomSecurity });
     const settingsError = ref('');
     const settingsPending = ref(false);
-    // Effective IFrame value + raw override from room:snapshot.
-    const youtubeIframe = ref(false);
+    // Raw IFrame override from room:snapshot.
     const youtubeIframeOverride = ref<YoutubeIframeOverride>(null);
     // Room display name from room:snapshot (null when unset). The
     // slug stays the room id; the name never leaves this tab.
@@ -122,9 +121,6 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
             sponsorBlock.value = sponsor;
         }
         // Snapshot-only fields (admission frames carry no change).
-        if (typeof frame.youtubeIframe === 'boolean') {
-            youtubeIframe.value = frame.youtubeIframe;
-        }
         if (
             frame.youtubeIframeOverride === null ||
             typeof frame.youtubeIframeOverride === 'boolean'
@@ -281,7 +277,6 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         security,
         settingsError,
         settingsPending,
-        youtubeIframe,
         youtubeIframeOverride,
         displayName,
         slug,
@@ -293,7 +288,6 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         setSlug,
         sponsorBlock,
         setSponsorBlock,
-        dispose,
     };
 }
 

@@ -73,7 +73,6 @@ describe('useRoomSecurity display name', () => {
         expect(patchMock).toHaveBeenCalledTimes(1);
         expect(patchMock).toHaveBeenCalledWith('room-1', { displayName: 'Lounge' }, null);
         expect(c.displayName.value).toBe('Lounge');
-        c.dispose();
     });
 
     it('PATCHes null to clear a blank name', async () => {
@@ -82,7 +81,6 @@ describe('useRoomSecurity display name', () => {
         patchMock.mockResolvedValue(snapshotResponse({ displayName: null }));
         await expect(c.setDisplayName('   ')).resolves.toBe(true);
         expect(patchMock).toHaveBeenCalledWith('room-1', { displayName: null }, null);
-        c.dispose();
     });
 
     it('merges the snapshot display name into state', () => {
@@ -97,7 +95,6 @@ describe('useRoomSecurity display name', () => {
         expect(c.displayName.value).toBe('Lounge');
         emit(handlers, { type: 'room:snapshot', roomId: 'room-1', payload: { displayName: null } });
         expect(c.displayName.value).toBeNull();
-        c.dispose();
     });
 
     it('surfaces rejections inline', async () => {
@@ -107,7 +104,6 @@ describe('useRoomSecurity display name', () => {
         await expect(c.setDisplayName('Lounge')).resolves.toBe(false);
         expect(c.settingsError.value).toBe('That slug is already taken.');
         expect(c.settingsPending.value).toBe(false);
-        c.dispose();
     });
 });
 
@@ -120,7 +116,6 @@ describe('useRoomSecurity slug', () => {
         await expect(c.setSlug('  my-room  ')).resolves.toBe(true);
         expect(patchMock).toHaveBeenCalledWith('room-1', { slug: 'my-room' }, null);
         expect(renamed).toEqual(['my-room']);
-        c.dispose();
     });
 
     it('refuses blank and unchanged slugs without sending', async () => {
@@ -133,7 +128,6 @@ describe('useRoomSecurity slug', () => {
         expect(c.slug.value).toBe('room-1');
         await expect(c.setSlug('room-1')).resolves.toBe(false);
         expect(patchMock).not.toHaveBeenCalled();
-        c.dispose();
     });
 
     it('tracks the snapshot room id for navigation after an upgrade', () => {
@@ -144,7 +138,6 @@ describe('useRoomSecurity slug', () => {
         expect(c.slug.value).toBe('old-room');
         emit(handlers, { type: 'room:snapshot', roomId: 'new-room', payload: {} });
         expect(c.slug.value).toBe('new-room');
-        c.dispose();
     });
 });
 
@@ -159,7 +152,6 @@ describe('useRoomSecurity password and role', () => {
         expect(patchMock).toHaveBeenCalledWith('room-1', { joinPassword: 's3cret' }, null);
         await expect(c.clearPassword()).resolves.toBe(true);
         expect(patchMock).toHaveBeenCalledWith('room-1', { joinPassword: null }, null);
-        c.dispose();
     });
 
     it('skips unchanged role and iframe values', async () => {
@@ -169,7 +161,6 @@ describe('useRoomSecurity password and role', () => {
         await expect(c.setDefaultRole('guest')).resolves.toBe(false);
         await expect(c.setYoutubeIframe(null)).resolves.toBe(false);
         expect(patchMock).not.toHaveBeenCalled();
-        c.dispose();
     });
 
     it('sends the anonymous pair when one is provided', async () => {
@@ -183,6 +174,5 @@ describe('useRoomSecurity password and role', () => {
         patchMock.mockResolvedValue(snapshotResponse({ displayName: 'Anon' }));
         await expect(c.setDisplayName('Anon')).resolves.toBe(true);
         expect(patchMock).toHaveBeenCalledWith('room-1', { displayName: 'Anon' }, pair);
-        c.dispose();
     });
 });

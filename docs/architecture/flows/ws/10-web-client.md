@@ -92,7 +92,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | `room:snapshot` | `useRoomConnection.handleSnapshot` → `useRoomFeed.onSnapshot` → `room.onSnapshot` | `snapshotItems`, `actionLogEntries`, `participantInfo`, `seekerNames`, `youtubeIframe`, `youtubeIframeOverride`, `displayName`, `sponsorSettings`, `sponsor`, `controlClock` (baseline); `viewerCapability` via `useRoomSecurity`/`useViewerMediaPreferences` | playlist panel rows, current item/source, header name, Users strip names, action log tab, SponsorBlock overlays, room id adoption (URL) |
 | `room:control` | `useRoomConnection` → `feed.onControl` → `room.onControl` | `playback`, `sponsor`, seek preview overlay, `controlClock`; `remotePointers` | player play/pause/seek/rate corrections, sponsor skip toasts, "<name> is seeking to m:ss" overlay, remote pointer markers |
-| `presence:batch` | `feed.onPresence` → `room.onPresence` | `presenceEntries`, `presenceCount`, `presenceLines` | Users strip (state badges, positions, staleness) |
+| `presence:batch` | `feed.onPresence` → `room.onPresence` | `presenceEntries` | Users strip (state badges, positions, staleness) |
 | `session:capabilities` | `useRoomConnection.onCapabilities` → `room.onCapabilities` | `role`, `room.isOwner`, `viewerCapability` | which controls are enabled (`canMutate`, `isOwner`, `canSettings`, `canDelete`), local-file source URLs |
 | `session:clock` | `feed.onClock` | server-clock offset (module level), then `applyToPlayer` | drift correction once per tick |
 | `room:error` | `useRoomErrorToast`, plus `usePlaylist`/`useRoomSecurity` pending-request attribution | toasts / inline error text | "Room error" toast, preview/settings inline errors, `room_not_found` leave hook |

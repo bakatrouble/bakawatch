@@ -48,12 +48,7 @@ import {
     parseViewerCapability,
     type ViewerCapability,
 } from './room-local-source';
-import {
-    buildPresenceUsers,
-    type ParticipantInfo,
-    presenceLine,
-    readParticipants,
-} from './room-presence';
+import { buildPresenceUsers, type ParticipantInfo, readParticipants } from './room-presence';
 import { useSeekPreview } from './room-seek-preview';
 
 export type { PresenceUser } from './room-presence';
@@ -66,8 +61,6 @@ export const useRoomStore = defineStore('room', () => {
     // Room action log from the latest snapshot (newest first); see useActionLog.
     const actionLogEntries = ref<ActionLogEntry[]>([]);
     const playback = ref<RoomPlayback | null>(null);
-    const presenceCount = ref(0);
-    const presenceLines = ref<string[]>([]);
     const presenceEntries = ref<PresenceEntry[]>([]);
     // Participant display info (name + role) from the latest snapshot, in
     // both the array and id-keyed-map participant shapes.
@@ -189,8 +182,6 @@ export const useRoomStore = defineStore('room', () => {
         displayName.value = null;
         sponsorSettings.value = DEFAULT_SPONSOR_SETTINGS;
         sponsor.value = null;
-        presenceCount.value = 0;
-        presenceLines.value = [];
         presenceEntries.value = [];
         participantInfo.value = new Map();
         clearSeekPreview();
@@ -331,9 +322,7 @@ export const useRoomStore = defineStore('room', () => {
         // itself comes from session:clock (see onClock in useRoomFeed).
         const batch = message as unknown as PresenceBatchBody;
         const entries = batch.entries ?? [];
-        presenceCount.value = entries.length;
         presenceEntries.value = entries;
-        presenceLines.value = entries.map((entry) => presenceLine(entry, seekerNames.value));
     }
 
     // session:capabilities carries the viewer capability for local-file
@@ -351,20 +340,12 @@ export const useRoomStore = defineStore('room', () => {
     }
 
     return {
-        activeRoomId,
-        snapshotItems,
         actionLogEntries,
         playback,
-        presenceCount,
-        presenceLines,
-        presenceEntries,
-        participantInfo,
         seekPreview,
         seekPreviewText,
         seekerNames,
         selfUid,
-        fallbackItems,
-        viewerCapability,
         panelItems,
         currentItem,
         currentName,
@@ -374,9 +355,7 @@ export const useRoomStore = defineStore('room', () => {
         isHls,
         roomRate,
         youtubeIframe,
-        youtubeIframeOverride,
         displayName,
-        sponsorSettings,
         sponsor,
         sponsorMarks,
         applyToPlayer,

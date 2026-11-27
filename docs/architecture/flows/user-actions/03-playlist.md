@@ -533,8 +533,8 @@ player does not.
 
 One item also has no caller:
 
-- `usePlaylist.addLocalFile`: the local-share flow calls
-  `addPlaylistLocal` directly from `useLocalShare` instead; only its test calls it.
+- `usePlaylist.addLocalFile` was removed; the local-share flow calls
+  `addPlaylistLocal` directly from `useLocalShare`.
 
 ---
 

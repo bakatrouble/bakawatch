@@ -42,7 +42,6 @@ ReturnType<typeof useRoomSecurity>`.
 | `security` | `Ref<RoomSecurity>` | Merged from snapshots and admission frames. |
 | `settingsError` | `Ref<string>` | Inline error (empty when none). |
 | `settingsPending` | `Ref<boolean>` | A PATCH is in flight. |
-| `youtubeIframe` | `Ref<boolean>` | Effective flag. |
 | `youtubeIframeOverride` | `Ref<YoutubeIframeOverride>` | Raw per-room override. |
 | `displayName` | `Ref<string \| null>` | Room name; never leaves the tab. |
 | `slug` | `Ref<string \| null>` | Current room slug from the snapshot; the settings form pre-fills it. |
@@ -54,7 +53,6 @@ ReturnType<typeof useRoomSecurity>`.
 | `setDisplayName(name)` | `Promise<boolean>` | Trims; rejects when unchanged; blank sends `null` (clears back to the slug). |
 | `setSponsorBlock(patch)` | `Promise<boolean>` | `sendPatch({sponsorBlock: patch})`; owner only by server rule. |
 | `setSlug(next)` | `Promise<boolean>` | Trims; rejects blank or unchanged; `sendPatch({slug})`. A successful rename that changes the room id calls `onRoomRenamed`. |
-| `dispose()` | `void` | Unsubscribes the three socket handlers (also on unmount). |
 
 ### `sendPatch(fields)` (internal, async)
 
@@ -74,7 +72,7 @@ string | null`, `slug?: string`, `sponsorBlock?: SponsorBlockPatchInput`.
 
 | Name | Purpose |
 | --- | --- |
-| `mergeSecurity(message)` | `extractRoomSecurity` merge; adopts `frame.roomId` as `slug`; `parseSponsorSettings(frame.sponsorBlock)` when present; `youtubeIframe` when boolean; `youtubeIframeOverride` when `null`/boolean; `displayName` when a string (blank → `null`) or explicit `null`. |
+| `mergeSecurity(message)` | `extractRoomSecurity` merge; adopts `frame.roomId` as `slug`; `parseSponsorSettings(frame.sponsorBlock)` when present; `youtubeIframeOverride` when `null`/boolean; `displayName` when a string (blank → `null`) or explicit `null`. |
 | `onAdmissionChanged(message)` | `mergeSecurity`, then `settingsPending = false` and `settingsError = ''` — the owner op landed. |
 | `onRoomError(message)` | Only while `settingsPending`: `settingsError = parseRoomErrorText(message) ?? 'room-error'`, pending cleared. |
 | `mergePatchResponse(response)` | Wraps the PATCH answer as `{type: 'room:snapshot', roomId, payload: response}` and merges it; idempotent with the socket update that follows. |

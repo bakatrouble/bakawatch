@@ -101,10 +101,9 @@ send, or every 2000 ms as a heartbeat; it sends `IDLE_PRESENCE`
 the web client never sends presence as a guest even though the server would
 accept it.
 
-`room` store `onPresence` stores `payload.entries`, sets `presenceCount`, and
-builds the Users strip lines; `buildPresenceUsers` joins the entries with the
-snapshot participants for names/roles and renders `--:--` for a missing
-position.
+`room` store `onPresence` stores `payload.entries`; `buildPresenceUsers` joins
+the entries with the snapshot participants for names/roles and renders `--:--`
+for a missing position.
 
 ## `seek:preview`
 

@@ -5,7 +5,6 @@ import type { RoomSocket } from '../realtime/ws';
 const { httpMock } = vi.hoisted(() => ({
     httpMock: {
         addPlaylistUrl: vi.fn(),
-        addPlaylistLocal: vi.fn(),
         importPlaylist: vi.fn(),
         movePlaylistItem: vi.fn(),
         removePlaylistItem: vi.fn(),
@@ -15,7 +14,6 @@ const { httpMock } = vi.hoisted(() => ({
 
 vi.mock('../api/http/playlist', () => ({
     addPlaylistUrl: httpMock.addPlaylistUrl,
-    addPlaylistLocal: httpMock.addPlaylistLocal,
     importPlaylist: httpMock.importPlaylist,
     movePlaylistItem: httpMock.movePlaylistItem,
     removePlaylistItem: httpMock.removePlaylistItem,
@@ -34,13 +32,6 @@ const refused = new ApiError(
     'This address (10.0.0.3) is on a private network and is not allowed on this server.',
 );
 const offline = new ApiError('network-error', 'Could not reach the server.');
-
-const localFile = {
-    localMediaId: 'local-1',
-    name: 'clip.mkv',
-    mimeType: 'video/x-matroska',
-    sizeBytes: 10,
-};
 
 const notify = vi.fn<(description: string) => void>();
 
@@ -85,14 +76,6 @@ describe('usePlaylist error exposure', () => {
         expect(await playlist.addUrl('   ')).toBe(false);
         expect(httpMock.addPlaylistUrl).not.toHaveBeenCalled();
         expect(playlist.addError.value).toBe('');
-    });
-
-    it('addLocalFile reports the refusal through the notifier', async () => {
-        httpMock.addPlaylistLocal.mockRejectedValueOnce(
-            new ApiError('playlist-full', 'The playlist is full.'),
-        );
-        expect(await controller().addLocalFile(localFile)).toBe(false);
-        expect(notify).toHaveBeenCalledWith('The playlist is full.');
     });
 
     it('moveItem reports the refusal through the notifier', async () => {

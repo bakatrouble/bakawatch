@@ -112,11 +112,9 @@ Types: `LocalShareResult = {ok, localMediaId, error}`;
 | `sharing` | `Ref<boolean>` | A pick/share is in progress. |
 | `shareError` | `Ref<string>` | Last failure text. |
 | `pickAndShare()` | `Promise<LocalShareResult>` | Rejects re-entry (`ok: false, error: null`). Opens the picker; a cancel returns `ok: false`. Runs `shareFile`; records `shareError` when it failed. `sharing` is reset in `finally`. |
-| `shareFile(picked)` | `Promise<LocalShareResult>` | Validate (empty file → `'File is empty.'`; MIME gate → `'Only video or audio files can be shared.'`), mint `crypto.randomUUID()`, `registerSharedFile`, persist the handle when there is one, probe the duration, `POST /api/rooms/{id}/playlist/items/local`, then WS `local-media:ready {localMediaId, ready: true, name, sizeBytes, contentType}` (its boolean result is ignored). A failed queue call forgets the file and returns the `ApiError` message or `'Could not queue the file.'`. |
 | `restoreCandidates` | `Ref<RestoreCandidate[]>` | Persisted handles for this room that are not registered in memory. |
 | `restoreNotice` | `Ref<string>` | Text for the restore banner (see `refreshRestore`/`regrantAccess`). |
 | `regranting` | `Ref<boolean>` | A re-grant pass is running. |
-| `refreshRestore()` | `Promise<void>` | Reads persisted records (silently returns when the read throws). Candidates = records with a handle and no in-memory file. Notice: `N local file(s) need access re-granted after reload before this browser can serve them again.`; else `N saved file handle(s) are missing; those files must be shared again.`; else empty. |
 | `regrantAccess()` | `Promise<void>` | User-gesture step. Rejects re-entry. Re-reads records (failure → "Could not read the saved file handles."). For each candidate: `queryHandlePermission`, then `requestHandlePermission` when not granted; a `null` result counts as usable; a denied/rejected state keeps the candidate listed. Granted handles are re-read with `handle.getFile()` and re-registered. Updates `restoreCandidates` (remaining), `restoreNotice` (`remaining`, else `failed`, else empty). `regranting` reset in `finally`. |
 | `dispose()` | `void` | Unsubscribes `local-media:read` (also on unmount). |
 
@@ -124,6 +122,8 @@ Types: `LocalShareResult = {ok, localMediaId, error}`;
 
 | Member | Purpose |
 | --- | --- |
+| `shareFile(picked)` | Validate (empty file → `'File is empty.'`; MIME gate → `'Only video or audio files can be shared.'`), mint `crypto.randomUUID()`, `registerSharedFile`, persist the handle when there is one, probe the duration, `POST /api/rooms/{id}/playlist/items/local`, then WS `local-media:ready {localMediaId, ready: true, name, sizeBytes, contentType}` (its boolean result is ignored). A failed queue call forgets the file and returns the `ApiError` message or `'Could not queue the file.'`. |
+| `refreshRestore()` | Reads persisted records (silently returns when the read throws). Candidates = records with a handle and no in-memory file. Notice: `N local file(s) need access re-granted after reload before this browser can serve them again.`; else `N saved file handle(s) are missing; those files must be shared again.`; else empty. |
 | `socket.on('local-media:read', …)` | Fire-and-forget `answerRead(message)`. |
 | `onMounted` | `void refreshRestore()` — a reload shows the banner without a gesture. |
 | `onUnmounted` | `dispose()`. |

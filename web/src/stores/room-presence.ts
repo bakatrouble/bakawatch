@@ -147,13 +147,3 @@ export function buildPresenceUsers(
         };
     });
 }
-
-// One presence-batch line for the text list: name plus state.
-export function presenceLine(entry: PresenceEntry, names: Map<string, string>): string {
-    const name = names.get(entry.userId) ?? entry.userId;
-    const error = entryError(entry);
-    const paused = entryPaused(entry);
-    const loading = entryLoading(entry);
-    const state = error ? 'error' : loading ? 'loading' : paused ? 'paused' : 'playing';
-    return `${name} • ${state} ${formatMs(entryPositionMs(entry))}`;
-}

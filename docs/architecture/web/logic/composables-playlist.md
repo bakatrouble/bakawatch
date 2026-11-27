@@ -65,12 +65,10 @@ call sites import from one module.
 | `confirmImport(previewId, entryIds)` | `string`, `string[]` | `Promise<boolean>` | Rejects an empty preview id or an empty selection. `POST /api/rooms/{id}/playlist/import`. On success maps `outcome.added[].itemId` to `added`, copies `skipped`/`failed` into `importResult`, clears `importError`, `importPending = false`, returns `true`. On error: `importError` = `ApiError.message` or `'Import failed.'`, `null` result stays, returns `false`. |
 | `clearPreview()` | — | `void` | Drops preview, pending flags, errors and result, so the next Add Media starts clean. |
 | `addUrl(url)` | `string` | `Promise<boolean>` | Rejects blank input. `POST /api/rooms/{id}/playlist/items {url}`. `playlist-preview-required` → calls `requestPreview(url)` and returns `false` (a series/season link opens the import dialog); any other `ApiError` → `addError = message`; non-`ApiError` → `'Something went wrong.'`. |
-| `addLocalFile(local)` | `{localMediaId, name, mimeType, sizeBytes, durationSeconds?}` | `Promise<boolean>` | `POST /api/rooms/{id}/playlist/items/local`; failure goes to `notifyFailure`. |
 | `advanceItem(itemId, reason)` | `string`, `'skip' \| 'ended'` | `boolean` | Rejects an empty id or an unknown reason. WS `playlist:advance {itemId, reason}`. This is the only way the playing item switches (row clicks must not select; the server rejects `playlist:select` with `selection_locked`). |
 | `moveItem(itemId, to)` | `string`, `number` | `Promise<boolean>` | Rejects empty id / non-integer / negative index. `POST /api/rooms/{id}/playlist/items/{itemId}/move {toIndex}`; failure → `notifyFailure`. |
 | `removeItem(itemId)` | `string` | `Promise<boolean>` | `DELETE …/playlist/items/{itemId}`; failure → `notifyFailure`. |
 | `retryItem(itemId)` | `string` | `Promise<boolean>` | `POST …/playlist/items/{itemId}/retry`; failure → `notifyFailure`. |
-| `dispose()` | — | `void` | Unsubscribes the two socket handlers (also called by `onUnmounted`). |
 
 ### Internal functions and state
 
