@@ -6,6 +6,7 @@ use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 
 use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::room::action_detail::{ActionLogDetail, StoredActionLogDetail};
 use bakawatch_schema::room::{Participant, Role};
 
 use super::common::*;
@@ -31,10 +32,13 @@ async fn owner_kicks_a_guest_and_the_row_and_log_entry_go() {
     let entry = stored.action_log.last().expect("kick logged");
     assert_eq!(entry.action, "participant.kick");
     assert_eq!(entry.actor_id.as_deref(), Some(f.owner.1.as_str()));
-    assert_eq!(
-        entry.detail.as_ref().expect("detail")["targetId"],
-        f.guest.1
-    );
+    let Some(StoredActionLogDetail::Known(ActionLogDetail::ParticipantKick(detail))) =
+        &entry.detail
+    else {
+        panic!("kick logs a typed detail");
+    };
+    assert_eq!(detail.target_id, f.guest.1);
+    assert_eq!(detail.role, Role::Guest);
 }
 
 #[tokio::test]

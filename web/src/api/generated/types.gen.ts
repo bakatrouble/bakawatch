@@ -5,18 +5,27 @@ export type ClientOptions = {
 };
 
 /**
+ * Detail of one action this server records, keyed by the action code.
+ *
+ * Serialized untagged: the variant's struct *is* the `detail` object, and [`ActionLogDetail::action`] is the code the entry stores beside it.
+ */
+export type ActionLogDetail = OwnershipTransferredDetail | ParticipantTargetDetail | PlaybackPauseDetail | PlaybackSeekDetail | PlaybackRateDetail | PlaybackSkipDetail | PlaybackSkipCancelledDetail | PlaybackSkipUndoneDetail | PlaybackWaitStartDetail | PlaybackWaitEndDetail | PlaylistAddDetail | PlaylistResolveDetail | PlaylistReorderDetail | PlaylistItemDetail | PlaylistAdvanceDetail | PlaylistItemErrorDetail | PlaylistItemDurationDetail | PlaylistItemTitleDetail;
+
+/**
  * `room:snapshot` view of one log entry (the `actionLog` field).
  *
- * Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`. `at` is the RFC 3339 instant the entry was recorded.
+ * Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload?`. `at` is the RFC 3339 instant the entry was recorded; `payload` is the entry's typed detail, omitted when the entry has none.
  */
 export type ActionLogSnapshotEntry = {
     at: string;
     roomId: string;
-    actorUserId?: string | null;
-    actorUsername?: string | null;
+    actorUserId?: string;
+    actorUsername?: string;
     action: string;
-    payload?: unknown;
-    error?: string | null;
+    /**
+     * The entry's detail, already typed per action (or kept verbatim for a code this version does not model).
+     */
+    payload?: StoredActionLogDetail;
 };
 
 /**
@@ -164,6 +173,11 @@ export type AdminUserRow = {
      */
     createdAt: string;
 };
+
+/**
+ * Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode.
+ */
+export type AdvanceReason = 'skip' | 'ended';
 
 /**
  * Anonymous caller identity: the browser-kept pair, verified against the stored hash when no session is present. Both members are optional so an absent `identity` object and `{}` behave the same (no identity).
@@ -639,6 +653,15 @@ export type MyRoomsResponse = {
 };
 
 /**
+ * Ownership moved: the old and new owner ids, and why it moved. `reason` is absent on entries written before the reason was recorded.
+ */
+export type OwnershipTransferredDetail = {
+    previousOwnerId: string;
+    newOwnerId: string;
+    reason?: TransferReason | null;
+};
+
+/**
  * One entry in the room's `participants` map (keyed by user id).
  */
 export type Participant = PresenceFields & {
@@ -672,6 +695,14 @@ export type ParticipantRoleRequest = {
      * Anonymous owner identity (ignored when a session is present).
      */
     identity?: AnonymousIdentity;
+};
+
+/**
+ * Moderation target: the affected user and the role the entry is about (the new role for a role change, the removed role for a kick).
+ */
+export type ParticipantTargetDetail = {
+    targetId: string;
+    role: Role;
 };
 
 /**
@@ -768,6 +799,14 @@ export type Playback = {
 export type PlaybackMode = 'direct' | 'relay';
 
 /**
+ * Play/pause: the frozen playhead, plus the client time the player reported (advisory only).
+ */
+export type PlaybackPauseDetail = {
+    atMs: number;
+    clientCurrentTimeMs?: number | null;
+};
+
+/**
  * Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition.
  */
 export type PlaybackPosition = {
@@ -775,6 +814,49 @@ export type PlaybackPosition = {
      * Playback anchor block of the room state.
      */
     playback: Playback;
+};
+
+/**
+ * Playback rate change.
+ */
+export type PlaybackRateDetail = {
+    playbackRate: number;
+};
+
+/**
+ * Seek: where the room was and where it went, both on the item timeline.
+ */
+export type PlaybackSeekDetail = {
+    fromMs: number;
+    toMs: number;
+};
+
+/**
+ * A moderator cancelled the pending skip.
+ */
+export type PlaybackSkipCancelledDetail = {
+    category: SponsorCategory;
+    startMs: number;
+    endMs: number;
+};
+
+/**
+ * Automatic SponsorBlock skip: the segment, the playhead before the seek, and the seek target.
+ */
+export type PlaybackSkipDetail = {
+    category: SponsorCategory;
+    startMs: number;
+    fromMs: number;
+    toMs: number;
+};
+
+/**
+ * A moderator undid the last automatic skip.
+ */
+export type PlaybackSkipUndoneDetail = {
+    category: SponsorCategory;
+    fromMs: number;
+    toMs: number;
 };
 
 /**
@@ -793,6 +875,42 @@ export type PlaybackWait = {
      * User ids whose stall hit the cap during this wait, sorted.
      */
     capped?: Array<string>;
+};
+
+/**
+ * Buffering wait ended. A settled wait (`resumed`/`capped`) lists the viewers whose stall outlived the cap; a user-ended one (`released`/`cancelled`) lists the viewers it was holding.
+ */
+export type PlaybackWaitEndDetail = {
+    reason: WaitEndReason;
+    waitedMs: number;
+    viewers?: Array<string>;
+    capped?: Array<string>;
+};
+
+/**
+ * Buffering wait started: the held viewers and the item it holds.
+ */
+export type PlaybackWaitStartDetail = {
+    viewers: Array<string>;
+    itemId?: string | null;
+};
+
+/**
+ * Item queued: a remote URL or a provider-held local file. `imported` is set when the add came from a playlist import.
+ */
+export type PlaylistAddDetail = {
+    itemId: string;
+    url?: string | null;
+    localMediaId?: string | null;
+    importedFromPlaylistId?: string | null;
+};
+
+/**
+ * Queue advance: the removed item and why it moved.
+ */
+export type PlaylistAdvanceDetail = {
+    itemId: string;
+    reason: AdvanceReason;
 };
 
 /**
@@ -918,6 +1036,55 @@ export type PlaylistItem = {
 };
 
 /**
+ * One playlist item named by its id (remove, retry).
+ */
+export type PlaylistItemDetail = {
+    itemId: string;
+};
+
+/**
+ * Player-reported item duration in seconds.
+ */
+export type PlaylistItemDurationDetail = {
+    itemId: string;
+    durationSeconds: number;
+};
+
+/**
+ * Player-reported item error.
+ */
+export type PlaylistItemErrorDetail = {
+    itemId: string;
+    error: string;
+};
+
+/**
+ * Player-reported item title.
+ */
+export type PlaylistItemTitleDetail = {
+    itemId: string;
+    title: string;
+};
+
+/**
+ * Reorder: the source and destination positions.
+ */
+export type PlaylistReorderDetail = {
+    from: number;
+    to: number;
+};
+
+/**
+ * Resolver result for one item: `ready` or `error`, with the error text and, for a local file, its provider id.
+ */
+export type PlaylistResolveDetail = {
+    itemId: string;
+    status: ResolveStatus;
+    error?: string | null;
+    localMediaId?: string | null;
+};
+
+/**
  * Success body for playlist mutations: the room id plus the shared [`RoomStateView`] (playlist, position, revision).
  */
 export type PlaylistStateResponse = {
@@ -1039,6 +1206,11 @@ export type ReadyResponse = {
      */
     valkey: ValkeyStatus;
 };
+
+/**
+ * Outcome of a resolver run for one playlist item.
+ */
+export type ResolveStatus = 'ready' | 'error';
 
 /**
  * Room role: owner/moderator may mutate, guest may not; security ops stay owner-only.
@@ -1315,6 +1487,13 @@ export type StallNotice = {
 };
 
 /**
+ * The stored `detail` of one log entry: a known action's shape, or JSON from another server version kept verbatim.
+ *
+ * Serialized untagged, so `Known` writes the detail object and `Unstructured` writes the value it holds unchanged. The enum exists only for the persisted record and the snapshot payload; writers construct [`ActionLogDetail`].
+ */
+export type StoredActionLogDetail = ActionLogDetail;
+
+/**
  * One playlist text track. `serde` is camelCase for later wire use.
  */
 export type TextTrack = {
@@ -1354,6 +1533,11 @@ export type TextTrack = {
 export type TrackKind = 'captions' | 'subtitles';
 
 /**
+ * Why ownership transferred. Serialized kebab-case (`join-missing`).
+ */
+export type TransferReason = 'prune' | 'cleanup' | 'join-missing';
+
+/**
  * Success body for `DELETE /api/auth/oidc/link`.
  */
 export type UnlinkResponse = {
@@ -1377,6 +1561,11 @@ export type ViewerMediaPreference = {
     audioTrackId?: string | null;
     updatedAt?: number;
 };
+
+/**
+ * Why a buffering wait ended: playback resumed, a stall outlived the cap, a user released the wait by playing, or a user pause cancelled it.
+ */
+export type WaitEndReason = 'resumed' | 'capped' | 'released' | 'cancelled';
 
 /**
  * yt-dlp hook counters: `ytDlp.metrics`. Counts since process start.

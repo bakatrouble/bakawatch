@@ -5,9 +5,11 @@ use num_traits::ToPrimitive;
 
 use bakawatch_realtime::room::playback::projected_ms;
 use bakawatch_realtime::room::playback::sponsor::{cancel, evaluate_skip, sponsor_pending, undo};
+use bakawatch_schema::room::action_detail::StoredActionLogDetail;
+use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaybackSkipDetail};
 use bakawatch_schema::room::{
-    OwnerKind, PlaylistItem, RoomState, SponsorBlockSettings, SponsorMode, SponsorSegment,
-    create_room_state,
+    OwnerKind, PlaylistItem, RoomState, SponsorBlockSettings, SponsorCategory, SponsorMode,
+    SponsorSegment, create_room_state,
 };
 
 const NOW: i64 = 1_700_000_000_000;
@@ -92,8 +94,17 @@ fn entering_a_skip_segment_waits_for_the_grace_then_seeks_to_its_end() {
         .filter(|entry| entry.action == "playback.skip")
         .count();
     assert_eq!(skips, 1);
-    let detail = state.action_log[0].detail.clone().expect("detail");
-    assert_eq!(detail["category"], "sponsor");
+    assert_eq!(
+        state.action_log[0].detail,
+        Some(StoredActionLogDetail::Known(ActionLogDetail::PlaybackSkip(
+            PlaybackSkipDetail {
+                category: SponsorCategory::Sponsor,
+                start_ms: 10_000,
+                from_ms: 12_000,
+                to_ms: 20_000,
+            }
+        )))
+    );
 }
 
 #[test]

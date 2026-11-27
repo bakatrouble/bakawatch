@@ -14,10 +14,12 @@
 //! persists the result with a compare-and-set write.
 
 use bakawatch_schema::instant::from_unix_millis;
-use serde_json::json;
 
 use super::{bump, reanchor};
 use crate::room::actionlog::append_with_limit;
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, PlaybackWaitEndDetail, PlaybackWaitStartDetail, WaitEndReason,
+};
 use bakawatch_schema::room::{
     ActionLogEntry, Participant, PlaybackWait, Role, RoomState, StallNotice,
 };
@@ -62,7 +64,7 @@ pub fn evaluate_wait(state: &mut RoomState, now_ms: i64, limit: u32) -> bool {
     {
         // Something unpaused the room outside the wait rules: the wait is void.
         state.playback.wait = None;
-        record_end(state, &wait, "cancelled", now_ms, limit);
+        record_end(state, &wait, WaitEndReason::Cancelled, now_ms, limit);
         return true;
     }
     let mut ready = Vec::new();
@@ -94,7 +96,10 @@ fn start(state: &mut RoomState, ready: Vec<String>, now_ms: i64, limit: u32) -> 
     reanchor(state, now_ms);
     state.playback.paused = true;
     let item_id = state.playlist.first().map(|item| item.id.clone());
-    let detail = json!({ "viewers": ready, "itemId": item_id });
+    let detail = ActionLogDetail::PlaybackWaitStart(PlaybackWaitStartDetail {
+        viewers: ready.clone(),
+        item_id: item_id.clone(),
+    });
     state.playback.wait = Some(PlaybackWait {
         since_ms: now_ms,
         viewers: ready,
@@ -102,7 +107,7 @@ fn start(state: &mut RoomState, ready: Vec<String>, now_ms: i64, limit: u32) -> 
     });
     bump(state, now_ms);
     tracing::info!(item = ?item_id, "room buffering wait started");
-    record(state, "playback:wait:start", None, now_ms, detail, limit);
+    record(state, detail, None, now_ms, limit);
     true
 }
 
@@ -157,17 +162,20 @@ fn end_resumed(
     }
     bump(state, now_ms);
     let reason = if capped.is_empty() {
-        "resumed"
+        WaitEndReason::Resumed
     } else {
-        "capped"
+        WaitEndReason::Capped
     };
-    let waited_ms = now_ms.saturating_sub(wait.since_ms);
     record(
         state,
-        "playback:wait:end",
+        ActionLogDetail::PlaybackWaitEnd(PlaybackWaitEndDetail {
+            reason,
+            waited_ms: now_ms.saturating_sub(wait.since_ms),
+            viewers: Vec::new(),
+            capped: capped.to_vec(),
+        }),
         None,
         now_ms,
-        json!({ "reason": reason, "waitedMs": waited_ms, "capped": capped }),
         limit,
     );
 }
@@ -192,47 +200,57 @@ pub(super) fn end_for_user(
             }
         }
     }
-    let reason = if playing { "released" } else { "cancelled" };
+    let reason = if playing {
+        WaitEndReason::Released
+    } else {
+        WaitEndReason::Cancelled
+    };
     record_end_with_actor(state, &wait, reason, Some(actor), now_ms, limit);
 }
 
-fn record_end(state: &mut RoomState, wait: &PlaybackWait, reason: &str, now_ms: i64, limit: u32) {
+fn record_end(
+    state: &mut RoomState,
+    wait: &PlaybackWait,
+    reason: WaitEndReason,
+    now_ms: i64,
+    limit: u32,
+) {
     record_end_with_actor(state, wait, reason, None, now_ms, limit);
 }
 
 fn record_end_with_actor(
     state: &mut RoomState,
     wait: &PlaybackWait,
-    reason: &str,
+    reason: WaitEndReason,
     actor: Option<&str>,
     now_ms: i64,
     limit: u32,
 ) {
-    let detail = json!({
-        "reason": reason,
-        "waitedMs": now_ms.saturating_sub(wait.since_ms),
-        "viewers": wait.viewers,
-    });
-    record(state, "playback:wait:end", actor, now_ms, detail, limit);
+    record(
+        state,
+        ActionLogDetail::PlaybackWaitEnd(PlaybackWaitEndDetail {
+            reason,
+            waited_ms: now_ms.saturating_sub(wait.since_ms),
+            viewers: wait.viewers.clone(),
+            capped: Vec::new(),
+        }),
+        actor,
+        now_ms,
+        limit,
+    );
 }
 
 /// Action-log entry for a wait transition; the system acts with no actor.
 fn record(
     state: &mut RoomState,
-    action: &str,
+    detail: ActionLogDetail,
     actor: Option<&str>,
     now_ms: i64,
-    detail: serde_json::Value,
     limit: u32,
 ) {
     append_with_limit(
         state,
-        ActionLogEntry {
-            action: action.to_owned(),
-            actor_id: actor.map(str::to_owned),
-            at: from_unix_millis(now_ms),
-            detail: Some(detail),
-        },
+        ActionLogEntry::with_detail(detail, actor, from_unix_millis(now_ms)),
         limit,
     );
 }

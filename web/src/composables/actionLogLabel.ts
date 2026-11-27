@@ -1,28 +1,12 @@
 // English labels for room action-log entries. The server records internal codes
-// (playback:seek, playlist.advance, ...) with a detail object; the frontend turns
-// them into readable lines here. Unknown codes fall back to a humanized code, so a
-// new server action is still shown.
+// (playback:seek, playlist.advance, ...) with a typed payload; the frontend
+// turns them into readable lines here. Unknown codes fall back to a humanized
+// code, so an action this client does not model is still shown.
 import type { ActionLogEntry } from './actionLogParse';
-
-type Detail = Record<string, unknown>;
-
-function detailOf(entry: ActionLogEntry): Detail {
-    return typeof entry.payload === 'object' && entry.payload !== null
-        ? (entry.payload as Detail)
-        : {};
-}
-
-function num(value: unknown): number | null {
-    return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
-
-function str(value: unknown): string | null {
-    return typeof value === 'string' && value !== '' ? value : null;
-}
 
 /** Milliseconds as m:ss (or h:mm:ss past an hour). */
 export function formatPosition(ms: number | null): string {
-    if (ms === null || ms < 0) {
+    if (ms === null || !Number.isFinite(ms) || ms < 0) {
         return '--:--';
     }
     const total = Math.floor(ms / 1000);
@@ -44,46 +28,40 @@ export function humanizeCode(code: string): string {
 
 /** One English line for a log entry. */
 export function describeAction(entry: ActionLogEntry): string {
-    const detail = detailOf(entry);
+    if (!entry.known) {
+        return humanizeCode(entry.action);
+    }
     switch (entry.action) {
         case 'playback:pause':
-            return `Paused at ${formatPosition(num(detail.atMs))}`;
+            return `Paused at ${formatPosition(entry.payload.atMs)}`;
         case 'playback:unpause':
-            return `Playing from ${formatPosition(num(detail.atMs))}`;
+            return `Playing from ${formatPosition(entry.payload.atMs)}`;
         case 'playback:seek':
-            return `Seeked to ${formatPosition(num(detail.toMs))}`;
+            return `Seeked to ${formatPosition(entry.payload.toMs)}`;
         case 'playback:rate': {
-            const rate = num(detail.playbackRate);
-            return rate === null ? 'Speed changed' : `Speed set to ${rate}×`;
+            const rate = entry.payload.playbackRate;
+            return Number.isFinite(rate) ? `Speed set to ${rate}×` : 'Speed changed';
         }
         case 'playlist.add':
             return 'Media added';
         case 'playlist.remove':
             return 'Item removed';
-        case 'playlist.select':
-            return typeof detail.index === 'number'
-                ? `Item ${detail.index + 1} selected`
-                : 'Item selected';
         case 'playlist.reorder':
             return 'Playlist reordered';
         case 'playlist.retry':
             return 'Item retried';
         case 'playlist.resolve':
-            return str(detail.status) === 'error'
-                ? `Media could not be loaded${str(detail.error) ? `: ${str(detail.error)}` : ''}`
+            return entry.payload.status === 'error'
+                ? `Media could not be loaded${entry.payload.error ? `: ${entry.payload.error}` : ''}`
                 : 'Media loaded';
         case 'playlist.item_duration':
             return 'Duration recorded';
         case 'playlist.advance':
-            return str(detail.reason) === 'ended'
+            return entry.payload.reason === 'ended'
                 ? 'Finished; next item started'
                 : 'Skipped; next item started';
-        case 'playlist.refresh':
-            return 'Media link refreshed';
         case 'ownership.transferred':
             return 'Room ownership transferred';
-        case 'room.delete':
-            return 'Room deleted';
         default:
             return humanizeCode(entry.action);
     }

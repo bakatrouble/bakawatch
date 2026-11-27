@@ -5,43 +5,21 @@
 //! - [`action_log_limit`]: converts the configured `ROOM_ACTION_LOG_LIMIT`
 //!   value (passed in, never re-read from env) to the `usize` the append
 //!   helpers take, clamped to the config range `1..=1000`.
-//! - [`TransferReason`]: why ownership moved (`prune`, `cleanup`,
-//!   `join-missing`).
+//! - [`bakawatch_schema::room::action_detail::TransferReason`]: why ownership
+//!   moved (`prune`, `cleanup`, `join-missing`).
 //! - [`transfer_entry_with_reason`] / [`record_ownership_transfer`]:
 //!   constructors that include old owner id, new owner id, and reason.
 //! - the `room:snapshot` `actionLog` view: [`crate::dispatch::snapshot`]
 //!   builds it with [`bakawatch_schema::room::action_log_newest_first`]
 //!   (newest entry first).
 
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-
 use bakawatch_schema::instant::from_unix_millis;
-
-use crate::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
-use crate::room::state::append_action_log;
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, OwnershipTransferredDetail, ParticipantTargetDetail, TransferReason,
+};
 use bakawatch_schema::room::{ActionLogEntry, Role, RoomState};
 
-/// Why ownership transferred. Serialized kebab-case (`join-missing`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum TransferReason {
-    Prune,
-    Cleanup,
-    JoinMissing,
-}
-
-impl TransferReason {
-    /// Wire string for this reason.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Prune => "prune",
-            Self::Cleanup => "cleanup",
-            Self::JoinMissing => "join-missing",
-        }
-    }
-}
+use crate::room::state::append_action_log;
 
 /// Convert the configured `ROOM_ACTION_LOG_LIMIT` value into the `usize`
 /// bound the append helpers take.
@@ -59,34 +37,59 @@ pub fn append_with_limit(state: &mut RoomState, entry: ActionLogEntry, configure
     append_action_log(state, entry, action_log_limit(configured_limit));
 }
 
-/// Detail/payload object for an ownership transfer: old id, new id, reason.
+/// Detail for an ownership transfer: old id, new id, reason.
 ///
 /// Keys `previousOwnerId` / `newOwnerId` match the T05 entry for cross-version
 /// agreement; `reason` is the T13 addition.
 #[must_use]
-pub fn transfer_payload(old_owner_id: &str, new_owner_id: &str, reason: TransferReason) -> Value {
-    json!({
-        "previousOwnerId": old_owner_id,
-        "newOwnerId": new_owner_id,
-        "reason": reason.as_str(),
+pub fn transfer_detail(
+    old_owner_id: &str,
+    new_owner_id: &str,
+    reason: Option<TransferReason>,
+) -> ActionLogDetail {
+    ActionLogDetail::OwnershipTransferred(OwnershipTransferredDetail {
+        previous_owner_id: old_owner_id.to_owned(),
+        new_owner_id: new_owner_id.to_owned(),
+        reason,
     })
 }
 
-/// Action-log entry for a moderation change (`participant.role` or
-/// `participant.kick`): the acting user, and the target id with the role
-/// it holds in the entry's `role` (the new role for a role change, the
-/// removed role for a kick).
+/// Action-log entry for a kick (`participant.kick`): the acting user, and the
+/// target id with the role it held when it was removed.
 #[must_use]
-pub fn participant_action_entry(
-    action: &str,
+pub fn participant_kick_entry(
     actor_id: &str,
     target_id: &str,
     role: Role,
     at: i64,
 ) -> ActionLogEntry {
-    let mut entry = ActionLogEntry::new(action, Some(actor_id), from_unix_millis(at));
-    entry.detail = Some(json!({ "targetId": target_id, "role": role }));
-    entry
+    ActionLogEntry::with_detail(
+        ActionLogDetail::ParticipantKick(ParticipantTargetDetail {
+            target_id: target_id.to_owned(),
+            role,
+        }),
+        Some(actor_id),
+        from_unix_millis(at),
+    )
+}
+
+/// Action-log entry for a role change (`participant.role`): the acting user,
+/// the target id, and the role it was given.
+#[must_use]
+pub fn participant_role_entry(
+    actor_id: &str,
+    target_id: &str,
+    role: Role,
+    at: i64,
+) -> ActionLogEntry {
+    ActionLogEntry::with_detail(
+        ActionLogDetail::ParticipantRole(ParticipantTargetDetail {
+            target_id: target_id.to_owned(),
+            role,
+        }),
+        Some(actor_id),
+        from_unix_millis(at),
+    )
 }
 
 /// Build an ownership-transfer log entry carrying old/new ids and reason.
@@ -97,12 +100,11 @@ pub fn transfer_entry_with_reason(
     reason: TransferReason,
     at: i64,
 ) -> ActionLogEntry {
-    ActionLogEntry {
-        action: OWNERSHIP_TRANSFERRED_ACTION.to_owned(),
-        actor_id: Some(new_owner_id.to_owned()),
-        at: from_unix_millis(at),
-        detail: Some(transfer_payload(old_owner_id, new_owner_id, reason)),
-    }
+    ActionLogEntry::with_detail(
+        transfer_detail(old_owner_id, new_owner_id, Some(reason)),
+        Some(new_owner_id),
+        from_unix_millis(at),
+    )
 }
 
 /// Append an ownership-transfer entry (old/new ids + reason), bounded by

@@ -27,7 +27,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use crate::playlist::cmd::{PLAYLIST_LIMIT_CODE, PlaylistCmdError, PlaylistCtx, add_resolving};
@@ -35,6 +35,7 @@ use crate::playlist::preview::canonical_video_url;
 use crate::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::action_detail::{ActionLogDetail, StoredActionLogDetail};
 use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 use bakawatch_schema::shared::{AddedItemView, EntryIssueView, ImportOutcome as OutcomeView};
 
@@ -219,13 +220,10 @@ pub fn import_entries(
                 // The push above is the one log entry for this item; stamp
                 // the preview id onto its detail (still a single entry).
                 if let Some(last) = state.action_log.last_mut()
-                    && let Some(detail) = last.detail.as_mut()
-                    && let Some(detail) = detail.as_object_mut()
+                    && let Some(StoredActionLogDetail::Known(ActionLogDetail::PlaylistAdd(detail))) =
+                        last.detail.as_mut()
                 {
-                    detail.insert(
-                        "importedFromPlaylistId".to_owned(),
-                        json!(record.preview_id),
-                    );
+                    detail.imported_from_playlist_id = Some(record.preview_id.clone());
                 }
                 outcome.added.push(AddedItem {
                     entry_id: entry_id.clone(),

@@ -30,6 +30,7 @@ use bakawatch_realtime::playlist::import::{
 use bakawatch_realtime::playlist::preview::save_preview;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::persist::load_import_preview;
+use bakawatch_schema::room::action_detail::{ActionLogDetail, StoredActionLogDetail};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
@@ -135,8 +136,14 @@ async fn full_import_adds_everything_resolving_with_preview_id() {
         .collect();
     assert_eq!(adds.len(), 3, "one log entry per added item");
     for log in adds {
-        let detail = log.detail.as_ref().expect("add logs a detail");
-        assert_eq!(detail["importedFromPlaylistId"], "preview-1");
+        let Some(StoredActionLogDetail::Known(ActionLogDetail::PlaylistAdd(detail))) = &log.detail
+        else {
+            panic!("add logs a typed detail");
+        };
+        assert_eq!(
+            detail.imported_from_playlist_id.as_deref(),
+            Some("preview-1")
+        );
     }
 
     let view = serde_json::to_value(outcome_view(&outcome)).unwrap();

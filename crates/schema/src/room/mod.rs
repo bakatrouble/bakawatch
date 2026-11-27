@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+pub mod action_detail;
 pub mod actionlog;
 pub mod caller;
 pub mod items;

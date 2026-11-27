@@ -15,7 +15,7 @@ use crate::dispatch::presence_batch_event;
 use crate::dispatch::s2c::{presence_entries, room_kicked_event};
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
-use crate::room::actionlog::{append_with_limit, participant_action_entry};
+use crate::room::actionlog::{append_with_limit, participant_kick_entry};
 use crate::room::lifecycle::delete::check_owner;
 use crate::room::moderation::{ActorError, resolve_actor};
 use crate::room::state::{now_ms, remove_participant};
@@ -119,13 +119,7 @@ where
         remove_participant(state, target, now);
         append_with_limit(
             state,
-            participant_action_entry(
-                "participant.kick",
-                actor.user_id(),
-                target,
-                target_role,
-                now,
-            ),
+            participant_kick_entry(actor.user_id(), target, target_role, now),
             attempt.action_log_limit,
         );
         Ok::<(), Infallible>(())

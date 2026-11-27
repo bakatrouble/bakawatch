@@ -6,9 +6,10 @@
 
 use std::collections::HashMap;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use time::OffsetDateTime;
 
+use super::action_detail::{ActionLogDetail, StoredActionLogDetail};
 use super::playback::Playback;
 use super::playlist::PlaylistItem;
 use super::presence::PresenceFields;
@@ -125,7 +126,7 @@ impl Participant {
 
 /// One action-log entry (no chat; filters only).
 /// @openapi
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ActionLogEntry {
     pub action: String,
@@ -135,10 +136,11 @@ pub struct ActionLogEntry {
     #[serde(with = "time::serde::rfc3339")]
     pub at: OffsetDateTime,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub detail: Option<serde_json::Value>,
+    pub detail: Option<StoredActionLogDetail>,
 }
 
 impl ActionLogEntry {
+    /// An entry without a detail (a code this version does not model).
     #[must_use]
     pub fn new(action: &str, actor_id: Option<&str>, at: OffsetDateTime) -> Self {
         Self {
@@ -147,6 +149,51 @@ impl ActionLogEntry {
             at,
             detail: None,
         }
+    }
+
+    /// An entry for one recorded action: the action code comes from the
+    /// detail, so the two can never disagree.
+    #[must_use]
+    pub fn with_detail(
+        detail: ActionLogDetail,
+        actor_id: Option<&str>,
+        at: OffsetDateTime,
+    ) -> Self {
+        Self {
+            action: detail.action().to_owned(),
+            actor_id: actor_id.map(str::to_owned),
+            at,
+            detail: Some(StoredActionLogDetail::Known(detail)),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for ActionLogEntry {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Raw {
+            action: String,
+            #[serde(default)]
+            actor_id: Option<String>,
+            #[serde(with = "time::serde::rfc3339")]
+            at: OffsetDateTime,
+            #[serde(default)]
+            detail: Option<serde_json::Value>,
+        }
+
+        let raw = Raw::deserialize(deserializer)?;
+        Ok(Self {
+            action: raw.action.clone(),
+            actor_id: raw.actor_id,
+            at: raw.at,
+            detail: raw
+                .detail
+                .map(|detail| StoredActionLogDetail::decode(&raw.action, detail)),
+        })
     }
 }
 

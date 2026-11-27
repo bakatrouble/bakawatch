@@ -30,7 +30,7 @@ handler serialises the struct directly).
 | `state.position.playback` | `Playback` | anchor block (see below) |
 | `state.revision` | u64 | mutation counter |
 | `participants` | map userId → `Participant` | `{role, username?, connectedAt, …PresenceFields}` |
-| `actionLog` | `ActionLogEntry[]` | newest first (`action_log_newest_first`) |
+| `actionLog` | `ActionLogSnapshotEntry[]` | newest first (`action_log_newest_first`); `payload?` is the typed action detail, omitted when the entry has none |
 | `roomSecurity` | public view | `joinPasswordEnabled`, `joinPasswordUpdatedAt?`, `admissionVersion`, `defaultJoinRole` (never hash/salt) |
 | `youtubeIframe` | bool | room override over the server default |
 | `youtubeIframeOverride` | bool \| null | raw per-room override |

@@ -17,10 +17,12 @@
 
 use bakawatch_schema::instant::from_unix_millis;
 use num_traits::ToPrimitive;
-use serde_json::{Value, json};
 
 use super::{apply_seek_logged, bump, projected_ms};
 use crate::room::actionlog::append_with_limit;
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, PlaybackSkipCancelledDetail, PlaybackSkipDetail, PlaybackSkipUndoneDetail,
+};
 use bakawatch_schema::room::{
     ActionLogEntry, PendingSkip, RoomState, SKIP_GRACE_MS, SkipRecord, SponsorCategory,
     SponsorPlayback, SponsorSegment,
@@ -68,20 +70,14 @@ fn empty(item_id: &str) -> SponsorPlayback {
 
 fn record(
     state: &mut RoomState,
-    action: &str,
+    detail: ActionLogDetail,
     actor: Option<&str>,
     now_ms: i64,
-    detail: Value,
     limit: u32,
 ) {
     append_with_limit(
         state,
-        ActionLogEntry {
-            action: action.to_owned(),
-            actor_id: actor.map(str::to_owned),
-            at: from_unix_millis(now_ms),
-            detail: Some(detail),
-        },
+        ActionLogEntry::with_detail(detail, actor, from_unix_millis(now_ms)),
         limit,
     );
 }
@@ -175,15 +171,14 @@ pub fn evaluate_skip(state: &mut RoomState, now_ms: i64, limit: u32) -> bool {
         apply_seek_logged(state, ms_as_f64(pending.end_ms), "", now_ms, limit, false);
         record(
             state,
-            "playback.skip",
+            ActionLogDetail::PlaybackSkip(PlaybackSkipDetail {
+                category: pending.category,
+                start_ms: pending.start_ms,
+                from_ms: playhead,
+                to_ms: pending.end_ms,
+            }),
             None,
             now_ms,
-            json!({
-                "category": pending.category,
-                "startMs": pending.start_ms,
-                "fromMs": playhead,
-                "toMs": pending.end_ms,
-            }),
             limit,
         );
         sponsor.last_skip = Some(SkipRecord {
@@ -223,14 +218,13 @@ pub fn cancel(state: &mut RoomState, actor: &str, now_ms: i64, limit: u32) {
     bump(state, now_ms);
     record(
         state,
-        "playback.skip.cancelled",
+        ActionLogDetail::PlaybackSkipCancelled(PlaybackSkipCancelledDetail {
+            category: pending.category,
+            start_ms: pending.start_ms,
+            end_ms: pending.end_ms,
+        }),
         Some(actor),
         now_ms,
-        json!({
-            "category": pending.category,
-            "startMs": pending.start_ms,
-            "endMs": pending.end_ms,
-        }),
         limit,
     );
 }
@@ -260,10 +254,13 @@ pub fn undo(state: &mut RoomState, actor: &str, now_ms: i64, limit: u32) {
     store(state, sponsor);
     record(
         state,
-        "playback.skip.undone",
+        ActionLogDetail::PlaybackSkipUndone(PlaybackSkipUndoneDetail {
+            category: last.category,
+            from_ms,
+            to_ms: last.start_ms,
+        }),
         Some(actor),
         now_ms,
-        json!({ "category": last.category, "fromMs": from_ms, "toMs": last.start_ms }),
         limit,
     );
 }

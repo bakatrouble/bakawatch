@@ -10,11 +10,10 @@
 //! item becomes current from 0, and the room unpauses so it plays. The last
 //! item is never removed by advance (skip is disabled there in the UI).
 
-use serde_json::json;
-
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, reset_timeline, touch};
 use crate::room::playback::{item_duration_ms, projected_ms};
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaylistAdvanceDetail};
 use bakawatch_schema::shared::AdvanceReason;
 
 pub const ADVANCE_MESSAGE_TYPE: &str = "playlist:advance";
@@ -101,8 +100,10 @@ pub fn advance(
     touch(
         state,
         ctx,
-        "playlist.advance",
-        json!({"itemId": removed.id, "reason": reason.as_str()}),
+        ActionLogDetail::PlaylistAdvance(PlaylistAdvanceDetail {
+            item_id: removed.id,
+            reason,
+        }),
     );
     Ok(AdvanceOutcome::Advanced { index: 0 })
 }

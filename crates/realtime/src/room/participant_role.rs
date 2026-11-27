@@ -1,6 +1,6 @@
 use std::future::Future;
 
-use crate::room::actionlog::{append_with_limit, participant_action_entry};
+use crate::room::actionlog::{append_with_limit, participant_role_entry};
 use crate::room::moderation::{ActorError, resolve_actor};
 use crate::room::security::{ParticipantRoleError, set_participant_role};
 use crate::room::state::now_ms;
@@ -100,13 +100,7 @@ where
         set_participant_role(state, target, attempt.role, now)?;
         append_with_limit(
             state,
-            participant_action_entry(
-                "participant.role",
-                actor.user_id(),
-                target,
-                attempt.role,
-                now,
-            ),
+            participant_role_entry(actor.user_id(), target, attempt.role, now),
             attempt.action_log_limit,
         );
         Ok::<(), ParticipantRoleError>(())

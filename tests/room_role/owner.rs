@@ -7,6 +7,7 @@ use tower_sessions::MemoryStore;
 
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::room::Role;
+use bakawatch_schema::room::action_detail::{ActionLogDetail, StoredActionLogDetail};
 use bakawatch_store::test_helpers::live_store;
 
 use super::common::*;
@@ -105,9 +106,13 @@ async fn role_change_is_logged_and_sent_to_the_target_as_capabilities() {
     let entry = stored.action_log.last().expect("role change logged");
     assert_eq!(entry.action, "participant.role");
     assert_eq!(entry.actor_id.as_deref(), Some(owner_uid.as_str()));
-    let detail = entry.detail.as_ref().expect("detail");
-    assert_eq!(detail["targetId"], guest_uid);
-    assert_eq!(detail["role"], "moderator");
+    let Some(StoredActionLogDetail::Known(ActionLogDetail::ParticipantRole(detail))) =
+        &entry.detail
+    else {
+        panic!("role change logs a typed detail");
+    };
+    assert_eq!(detail.target_id, guest_uid);
+    assert_eq!(detail.role, Role::Moderator);
 
     let mut capabilities = None;
     while let Ok(event) = rx.try_recv() {

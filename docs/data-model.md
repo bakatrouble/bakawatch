@@ -68,7 +68,19 @@ classDiagram
         +String action
         +Option~String~ actorId
         +i64 at
-        +Option~Value~ detail
+        +Option~StoredActionLogDetail~ detail
+    }
+
+    class ActionLogDetail {
+        <<enum>>
+        +OwnershipTransferred
+        +ParticipantKick
+        +ParticipantRole
+        +PlaybackPause
+        +PlaybackSeek
+        +PlaylistAdd
+        +PlaylistResolve
+        +...
     }
 
     class RoomSecurity {
@@ -117,6 +129,7 @@ classDiagram
     RoomState "1" *-- "1" Playback
     RoomState "1" *-- "0..*" Participant : participants
     RoomState "1" *-- "0..*" ActionLogEntry : actionLog (capped)
+    ActionLogEntry "1" --> "0..1" ActionLogDetail : detail (known)
     RoomState "1" *-- "1" RoomSecurity
     note for PlaylistItem "extra holds durationSeconds, ingestError, thumbnailUrl, author"
     LocalMediaMeta "0..*" --> "1" RoomState : roomId
@@ -124,7 +137,11 @@ classDiagram
 ```
 
 Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `moderator`,
-`guest`). Playlist item ids are
+`guest`), `TransferReason` (`prune`, `cleanup`, `join-missing`),
+`WaitEndReason` (`resumed`, `capped`, `released`, `cancelled`), `ResolveStatus`
+(`ready`, `error`). An action-log `detail` is `ActionLogDetail` when this
+version models the action code and an untouched JSON value otherwise
+(`StoredActionLogDetail::Unstructured`). Playlist item ids are
 `item-{revision}` (`playlist/cmd.rs`), unique within a room.
 
 ## 2. Valkey keys

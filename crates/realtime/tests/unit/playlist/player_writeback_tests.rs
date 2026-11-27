@@ -7,6 +7,9 @@ use serde_json::json;
 
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::resolve::live::apply_sync_op;
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, PlaylistItemErrorDetail, StoredActionLogDetail,
+};
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakawatch_schema::shared::playlist::command::decode_playlist_command;
 use bakawatch_schema::ws::ClientMessage;
@@ -88,9 +91,15 @@ fn item_error_is_logged_with_item_and_message() {
 
     let entry = state.action_log.last().expect("action log has an entry");
     assert_eq!(entry.action, "playlist.item_error");
-    let detail = entry.detail.as_ref().expect("detail");
-    assert_eq!(detail["itemId"], json!("item-1"));
-    assert_eq!(detail["error"], json!("boom"));
+    assert_eq!(
+        entry.detail,
+        Some(StoredActionLogDetail::Known(
+            ActionLogDetail::PlaylistItemError(PlaylistItemErrorDetail {
+                item_id: "item-1".to_owned(),
+                error: "boom".to_owned(),
+            })
+        ))
+    );
 }
 
 /// The frame the web client sends (requestId stamped by the socket) decodes

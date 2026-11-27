@@ -17,10 +17,12 @@
 //! no NFC normalization and a bidi-focused format table (see below).
 
 use bakawatch_schema::instant::from_unix_millis;
-use serde_json::json;
 
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, next_item_id, touch_resolver};
-use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, PlaylistAddDetail, PlaylistResolveDetail, ResolveStatus,
+};
+use bakawatch_schema::room::{ActionLogEntry, RoomState};
 
 /// `name` bound from `mediaTitleSchema` (1–256 chars after sanitizing).
 pub const MAX_NAME_CHARS: usize = 256;
@@ -180,13 +182,20 @@ pub fn add_local(
         ..Default::default()
     });
     state.updated_at = from_unix_millis(ctx.now_ms);
-    let mut entry = bakawatch_schema::room::ActionLogEntry::new(
-        "playlist.add",
-        ctx.actor_id,
-        from_unix_millis(ctx.now_ms),
+    crate::room::actionlog::append_with_limit(
+        state,
+        ActionLogEntry::with_detail(
+            ActionLogDetail::PlaylistAdd(PlaylistAddDetail {
+                item_id: id.clone(),
+                url: None,
+                local_media_id: Some(parsed.local_media_id.clone()),
+                imported_from_playlist_id: None,
+            }),
+            ctx.actor_id,
+            from_unix_millis(ctx.now_ms),
+        ),
+        ctx.action_log_limit,
     );
-    entry.detail = Some(json!({"itemId": id, "localMediaId": parsed.local_media_id}));
-    crate::room::actionlog::append_with_limit(state, entry, ctx.action_log_limit);
     Ok(id)
 }
 
@@ -219,8 +228,12 @@ pub fn apply_local_ready(
     touch_resolver(
         state,
         ctx,
-        "playlist.resolve",
-        json!({"itemId": item_id, "status": "ready", "localMediaId": local_media_id}),
+        ActionLogDetail::PlaylistResolve(PlaylistResolveDetail {
+            item_id,
+            status: ResolveStatus::Ready,
+            error: None,
+            local_media_id: Some(local_media_id.to_owned()),
+        }),
     );
     true
 }

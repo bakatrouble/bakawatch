@@ -1832,6 +1832,33 @@ components:
         `userSecret` pair in the body; those operations list an empty alternative requirement, so
         their `security` reads as "session cookie, or anonymous body".
   schemas:
+    ActionLogDetail:
+      anyOf:
+      - $ref: "#/components/schemas/OwnershipTransferredDetail"
+      - $ref: "#/components/schemas/ParticipantTargetDetail"
+      - $ref: "#/components/schemas/ParticipantTargetDetail"
+      - $ref: "#/components/schemas/PlaybackPauseDetail"
+      - $ref: "#/components/schemas/PlaybackPauseDetail"
+      - $ref: "#/components/schemas/PlaybackSeekDetail"
+      - $ref: "#/components/schemas/PlaybackRateDetail"
+      - $ref: "#/components/schemas/PlaybackSkipDetail"
+      - $ref: "#/components/schemas/PlaybackSkipCancelledDetail"
+      - $ref: "#/components/schemas/PlaybackSkipUndoneDetail"
+      - $ref: "#/components/schemas/PlaybackWaitStartDetail"
+      - $ref: "#/components/schemas/PlaybackWaitEndDetail"
+      - $ref: "#/components/schemas/PlaylistAddDetail"
+      - $ref: "#/components/schemas/PlaylistResolveDetail"
+      - $ref: "#/components/schemas/PlaylistReorderDetail"
+      - $ref: "#/components/schemas/PlaylistItemDetail"
+      - $ref: "#/components/schemas/PlaylistItemDetail"
+      - $ref: "#/components/schemas/PlaylistAdvanceDetail"
+      - $ref: "#/components/schemas/PlaylistItemErrorDetail"
+      - $ref: "#/components/schemas/PlaylistItemDurationDetail"
+      - $ref: "#/components/schemas/PlaylistItemTitleDetail"
+      description: |-
+        Detail of one action this server records, keyed by the action code.
+
+        Serialized untagged: the variant's struct *is* the `detail` object, and [`ActionLogDetail::action`] is the code the entry stores beside it.
     ActionLogSnapshotEntry:
       type: object
       properties:
@@ -1841,20 +1868,16 @@ components:
         roomId:
           type: string
         actorUserId:
-          type:
-          - string
-          - "null"
+          type: string
         actorUsername:
-          type:
-          - string
-          - "null"
+          type: string
         action:
           type: string
-        payload: {}
-        error:
-          type:
-          - string
-          - "null"
+        payload:
+          $ref: "#/components/schemas/StoredActionLogDetail"
+          description: >-
+            The entry's detail, already typed per action (or kept verbatim for a code this
+            version does not model).
       required:
       - at
       - roomId
@@ -1862,7 +1885,7 @@ components:
       description: |-
         `room:snapshot` view of one log entry (the `actionLog` field).
 
-        Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload` (always an object), `error?`. `at` is the RFC 3339 instant the entry was recorded.
+        Wire names are camelCase via `serde(rename_all)`: `at`, `roomId`, `actorUserId`, `actorUsername?`, `action`, `payload?`. `at` is the RFC 3339 instant the entry was recorded; `payload` is the entry's typed detail, omitted when the entry has none.
     AddLocalRequest:
       type: object
       properties:
@@ -2036,6 +2059,12 @@ components:
       - identities
       - createdAt
       description: One row of the admin user list and the PATCH response.
+    AdvanceReason:
+      type: string
+      enum:
+      - skip
+      - ended
+      description: "Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode."
     AnonymousIdentity:
       type: object
       properties:
@@ -2574,6 +2603,22 @@ components:
       required:
       - rooms
       description: "`GET /api/me/rooms` response body."
+    OwnershipTransferredDetail:
+      type: object
+      properties:
+        previousOwnerId:
+          type: string
+        newOwnerId:
+          type: string
+        reason:
+          anyOf:
+          - $ref: "#/components/schemas/TransferReason"
+          - type: "null"
+      required:
+      - previousOwnerId
+      - newOwnerId
+      additionalProperties: false
+      description: "Ownership moved: the old and new owner ids, and why it moved. `reason` is absent on entries written before the reason was recorded."
     Participant:
       type: object
       properties:
@@ -2612,6 +2657,18 @@ components:
       required:
       - role
       description: "`PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role."
+    ParticipantTargetDetail:
+      type: object
+      properties:
+        targetId:
+          type: string
+        role:
+          $ref: "#/components/schemas/Role"
+      required:
+      - targetId
+      - role
+      additionalProperties: false
+      description: "Moderation target: the affected user and the role the entry is about (the new role for a role change, the removed role for a kick)."
     PasswordRequest:
       type: object
       properties:
@@ -2728,6 +2785,21 @@ components:
       - direct
       - relay
       description: How the source is expected to play.
+    PlaybackPauseDetail:
+      type: object
+      properties:
+        atMs:
+          type: integer
+          format: int64
+        clientCurrentTimeMs:
+          type:
+          - number
+          - "null"
+          format: double
+      required:
+      - atMs
+      additionalProperties: false
+      description: "Play/pause: the frozen playhead, plus the client time the player reported (advisory only)."
     PlaybackPosition:
       type: object
       properties:
@@ -2737,6 +2809,85 @@ components:
       required:
       - playback
       description: "Shared playback position: the anchor block plus the playlist index. Nested by [`RoomStateView`] and [`RoomPlaybackPayload`] so the two `room:control` shapes and the snapshot share one definition."
+    PlaybackRateDetail:
+      type: object
+      properties:
+        playbackRate:
+          type: number
+          format: double
+      required:
+      - playbackRate
+      additionalProperties: false
+      description: Playback rate change.
+    PlaybackSeekDetail:
+      type: object
+      properties:
+        fromMs:
+          type: integer
+          format: int64
+        toMs:
+          type: integer
+          format: int64
+      required:
+      - fromMs
+      - toMs
+      additionalProperties: false
+      description: "Seek: where the room was and where it went, both on the item timeline."
+    PlaybackSkipCancelledDetail:
+      type: object
+      properties:
+        category:
+          $ref: "#/components/schemas/SponsorCategory"
+        startMs:
+          type: integer
+          format: int64
+        endMs:
+          type: integer
+          format: int64
+      required:
+      - category
+      - startMs
+      - endMs
+      additionalProperties: false
+      description: A moderator cancelled the pending skip.
+    PlaybackSkipDetail:
+      type: object
+      properties:
+        category:
+          $ref: "#/components/schemas/SponsorCategory"
+        startMs:
+          type: integer
+          format: int64
+        fromMs:
+          type: integer
+          format: int64
+        toMs:
+          type: integer
+          format: int64
+      required:
+      - category
+      - startMs
+      - fromMs
+      - toMs
+      additionalProperties: false
+      description: "Automatic SponsorBlock skip: the segment, the playhead before the seek, and the seek target."
+    PlaybackSkipUndoneDetail:
+      type: object
+      properties:
+        category:
+          $ref: "#/components/schemas/SponsorCategory"
+        fromMs:
+          type: integer
+          format: int64
+        toMs:
+          type: integer
+          format: int64
+      required:
+      - category
+      - fromMs
+      - toMs
+      additionalProperties: false
+      description: A moderator undid the last automatic skip.
     PlaybackWait:
       type: object
       properties:
@@ -2758,6 +2909,78 @@ components:
       - sinceMs
       - viewers
       description: "Buffering wait: the room is held paused while a moderator or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause."
+    PlaybackWaitEndDetail:
+      type: object
+      properties:
+        reason:
+          $ref: "#/components/schemas/WaitEndReason"
+        waitedMs:
+          type: integer
+          format: int64
+        viewers:
+          type: array
+          items:
+            type: string
+        capped:
+          type: array
+          items:
+            type: string
+      required:
+      - reason
+      - waitedMs
+      additionalProperties: false
+      description: >-
+        Buffering wait ended. A settled wait (`resumed`/`capped`) lists the viewers
+        whose stall outlived the cap; a user-ended one (`released`/`cancelled`) lists the
+        viewers it was holding.
+    PlaybackWaitStartDetail:
+      type: object
+      properties:
+        viewers:
+          type: array
+          items:
+            type: string
+        itemId:
+          type:
+          - string
+          - "null"
+      required:
+      - viewers
+      additionalProperties: false
+      description: "Buffering wait started: the held viewers and the item it holds."
+    PlaylistAddDetail:
+      type: object
+      properties:
+        itemId:
+          type: string
+        url:
+          type:
+          - string
+          - "null"
+        localMediaId:
+          type:
+          - string
+          - "null"
+        importedFromPlaylistId:
+          type:
+          - string
+          - "null"
+      required:
+      - itemId
+      additionalProperties: false
+      description: "Item queued: a remote URL or a provider-held local file. `imported` is set when the add came from a playlist import."
+    PlaylistAdvanceDetail:
+      type: object
+      properties:
+        itemId:
+          type: string
+        reason:
+          $ref: "#/components/schemas/AdvanceReason"
+      required:
+      - itemId
+      - reason
+      additionalProperties: false
+      description: "Queue advance: the removed item and why it moved."
     PlaylistAuthBody:
       type: object
       properties:
@@ -2907,6 +3130,88 @@ components:
       description: >-
         One playlist entry, merged from its durable and resolver halves. Absent
         optional fields are omitted from the wire, as before the split.
+    PlaylistItemDetail:
+      type: object
+      properties:
+        itemId:
+          type: string
+      required:
+      - itemId
+      additionalProperties: false
+      description: One playlist item named by its id (remove, retry).
+    PlaylistItemDurationDetail:
+      type: object
+      properties:
+        itemId:
+          type: string
+        durationSeconds:
+          type: number
+          format: double
+      required:
+      - itemId
+      - durationSeconds
+      additionalProperties: false
+      description: Player-reported item duration in seconds.
+    PlaylistItemErrorDetail:
+      type: object
+      properties:
+        itemId:
+          type: string
+        error:
+          type: string
+      required:
+      - itemId
+      - error
+      additionalProperties: false
+      description: Player-reported item error.
+    PlaylistItemTitleDetail:
+      type: object
+      properties:
+        itemId:
+          type: string
+        title:
+          type: string
+      required:
+      - itemId
+      - title
+      additionalProperties: false
+      description: Player-reported item title.
+    PlaylistReorderDetail:
+      type: object
+      properties:
+        from:
+          type: integer
+          format: int64
+          minimum: 0
+        to:
+          type: integer
+          format: int64
+          minimum: 0
+      required:
+      - from
+      - to
+      additionalProperties: false
+      description: "Reorder: the source and destination positions."
+    PlaylistResolveDetail:
+      type: object
+      properties:
+        itemId:
+          type: string
+        status:
+          $ref: "#/components/schemas/ResolveStatus"
+        error:
+          type:
+          - string
+          - "null"
+        localMediaId:
+          type:
+          - string
+          - "null"
+      required:
+      - itemId
+      - status
+      additionalProperties: false
+      description: "Resolver result for one item: `ready` or `error`, with the error text and, for a local file, its provider id."
     PlaylistStateResponse:
       type: object
       properties:
@@ -3048,6 +3353,12 @@ components:
       - draining
       - valkey
       description: "`GET /api/ready` response body."
+    ResolveStatus:
+      type: string
+      enum:
+      - ready
+      - error
+      description: Outcome of a resolver run for one playlist item.
     Role:
       type: string
       enum:
@@ -3384,6 +3695,13 @@ components:
       - userIds
       - atMs
       description: Notice that a wait ended with viewers still stalled past the cap.
+    StoredActionLogDetail:
+      anyOf:
+      - $ref: "#/components/schemas/ActionLogDetail"
+      description: |-
+        The stored `detail` of one log entry: a known action's shape, or JSON from another server version kept verbatim.
+
+        Serialized untagged, so `Known` writes the detail object and `Unstructured` writes the value it holds unchanged. The enum exists only for the persisted record and the snapshot payload; writers construct [`ActionLogDetail`].
     TextTrack:
       type: object
       properties:
@@ -3430,6 +3748,13 @@ components:
       - captions
       - subtitles
       description: "Track kind: manual upload vs machine-generated caption."
+    TransferReason:
+      type: string
+      enum:
+      - prune
+      - cleanup
+      - join-missing
+      description: Why ownership transferred. Serialized kebab-case (`join-missing`).
     UnlinkResponse:
       type: object
       properties:
@@ -3464,6 +3789,14 @@ components:
           type: integer
           format: int64
       description: "One viewer's choice for one playlist item: rendition (`streamId`), caption track (`textTrackId`, `null` disables captions explicitly) and audio track (`audioTrackId`)."
+    WaitEndReason:
+      type: string
+      enum:
+      - resumed
+      - capped
+      - released
+      - cancelled
+      description: "Why a buffering wait ended: playback resumed, a stall outlived the cap, a user released the wait by playing, or a user pause cancelled it."
     YtDlpMetrics:
       type: object
       properties:

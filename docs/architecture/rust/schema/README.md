@@ -34,7 +34,7 @@ graph TD
   lib["lib.rs"]
   ws["ws/: envelope, client, server"]
   shared["shared/: fanout, media, playback, playlist, room"]
-  room["room/: state, split, playback, presence, sponsor, actionlog, caller"]
+  room["room/: state, split, playback, presence, sponsor, action_detail, actionlog, caller"]
   http["http/: account, admin, media, rooms, system"]
   account["account.rs: AccountView"]
   lib --> ws

@@ -5,6 +5,9 @@ use bakawatch_realtime::room::lifecycle::prune::{OWNER_PRUNE_GRACE_MS, PruneOutc
 use bakawatch_realtime::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
 use bakawatch_realtime::room::state::{add_participant, now_ms};
 use bakawatch_schema::instant::from_unix_millis;
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, OwnershipTransferredDetail, StoredActionLogDetail,
+};
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState, create_room_state};
 use bakawatch_store::Store;
 
@@ -96,9 +99,17 @@ async fn owner_gone_past_grace_hands_over_to_moderator_and_logs_it() {
     assert_eq!(after.participants["mod-1"].role, Role::Owner);
     let entry = after.action_log.last().expect("transfer logged");
     assert_eq!(entry.action, OWNERSHIP_TRANSFERRED_ACTION);
-    let detail = entry.detail.as_ref().expect("transfer detail");
-    assert_eq!(detail["previousOwnerId"], "owner-1");
-    assert_eq!(detail["newOwnerId"], "mod-1");
+    assert_eq!(
+        entry.detail,
+        Some(StoredActionLogDetail::Known(
+            ActionLogDetail::OwnershipTransferred(OwnershipTransferredDetail {
+                previous_owner_id: "owner-1".to_owned(),
+                new_owner_id: "mod-1".to_owned(),
+                reason: None,
+            })
+        )),
+        "the prune path logs the transfer detail"
+    );
     assert!(
         queued(&store).await.is_empty(),
         "settled rooms leave the queue"

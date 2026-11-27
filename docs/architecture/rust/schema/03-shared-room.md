@@ -152,7 +152,7 @@ state response.
 | `display_name` | `displayName` | `Option`; serialized as `null` when unset (renders as the slug) |
 | `state` | `state` | `RoomStateView` |
 | `participants` | `participants` | `HashMap<userId, Participant>` |
-| `action_log` | `actionLog` | Newest first |
+| `action_log` | `actionLog` | `ActionLogSnapshotEntry`; newest first, `payload?` is the typed detail |
 | `room_security` | `roomSecurity` | Public view; never hash/salt |
 | `youtube_iframe` | `youtubeIframe` | Effective value (room override over server default) |
 | `youtube_iframe_override` | `youtubeIframeOverride` | `Option`; `null` when unset |

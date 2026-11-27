@@ -10,9 +10,12 @@
 //! every success bumps `generation` and logs.
 
 use bakawatch_schema::instant::from_unix_millis;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::room::actionlog::append_with_limit;
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, PlaybackPauseDetail, PlaybackRateDetail, PlaybackSeekDetail,
+};
 use bakawatch_schema::room::{ActionLogEntry, PlaylistItem, RoomState};
 use bakawatch_schema::shared::PlaybackCommand;
 use bakawatch_schema::shared::RoomControlMessage;
@@ -60,22 +63,10 @@ fn bump(state: &mut RoomState, now_ms: i64) {
     state.updated_at = from_unix_millis(now_ms);
 }
 
-fn log(
-    state: &mut RoomState,
-    action: &str,
-    actor_id: &str,
-    now_ms: i64,
-    detail: Value,
-    limit: u32,
-) {
+fn log(state: &mut RoomState, detail: ActionLogDetail, actor_id: &str, now_ms: i64, limit: u32) {
     append_with_limit(
         state,
-        ActionLogEntry {
-            action: action.to_owned(),
-            actor_id: Some(actor_id.to_owned()),
-            at: from_unix_millis(now_ms),
-            detail: Some(detail),
-        },
+        ActionLogEntry::with_detail(detail, Some(actor_id), from_unix_millis(now_ms)),
         limit,
     );
 }
@@ -117,20 +108,19 @@ fn set_paused(
     let at_ms = reanchor(state, now_ms);
     state.playback.paused = paused;
     bump(state, now_ms);
-    let mut detail = json!({ "atMs": at_ms });
-    if let Some(client) = client_ms {
-        detail["clientCurrentTimeMs"] = json!(client);
-    }
+    let detail = PlaybackPauseDetail {
+        at_ms,
+        client_current_time_ms: client_ms,
+    };
     log(
         state,
         if paused {
-            "playback:pause"
+            ActionLogDetail::PlaybackPause(detail)
         } else {
-            "playback:unpause"
+            ActionLogDetail::PlaybackUnpause(detail)
         },
         actor,
         now_ms,
-        detail,
         limit,
     );
     true
@@ -218,10 +208,9 @@ pub fn apply_seek_logged(
     if log_entry {
         log(
             state,
-            "playback:seek",
+            ActionLogDetail::PlaybackSeek(PlaybackSeekDetail { from_ms, to_ms }),
             actor,
             now_ms,
-            json!({ "fromMs": from_ms, "toMs": to_ms }),
             limit,
         );
     }
@@ -248,10 +237,11 @@ pub fn apply_rate(state: &mut RoomState, rate: f64, actor: &str, now_ms: i64, li
     bump(state, now_ms);
     log(
         state,
-        "playback:rate",
+        ActionLogDetail::PlaybackRate(PlaybackRateDetail {
+            playback_rate: rate,
+        }),
         actor,
         now_ms,
-        json!({ "playbackRate": rate }),
         limit,
     );
 }

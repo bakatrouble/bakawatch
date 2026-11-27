@@ -10,8 +10,12 @@ Supporting logic: `web/src/composables/useActionLog.ts` (controller),
 
 Data source: `stores/room.ts` parses `frame.actionLog` from every
 `room:snapshot` into `actionLogEntries` (newest first, keyed
-`roomId:at:index`). `useActionLog()` exposes that ref as `entries`, so a panel
-mounted later shows the log immediately rather than waiting for the next
+`roomId:at:index`). Each row is the parser's known/unknown union: a known
+action carries its typed `payload` (the same shape the Rust
+`ActionLogDetail` enum has), an unknown code keeps the raw payload. The
+`error` line is read from the typed payload (`playlist.resolve` /
+`playlist.item_error`). `useActionLog()` exposes the ref as `entries`, so a
+panel mounted later shows the log immediately rather than waiting for the next
 snapshot.
 
 ## `LogList.vue`

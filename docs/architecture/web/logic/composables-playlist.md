@@ -196,12 +196,14 @@ without an import cycle.
 
 | Symbol | Purpose |
 | --- | --- |
-| `ActionLogEntry` | `{id, at, roomId, actorUserId, actorUsername, action, payload, error}`; `at` is the RFC 3339 string the server sends. |
-| `parseActionLogEntry(raw, roomIdFallback, index)` | Requires a non-empty string `action` and a string `at` that parses as an instant, else `null`. Synthesises `id = "<roomId>:<at>:<index>"` (the server sends no id). `payload` defaults to `{}`; optional strings stay `null`. |
+| `ActionLogEntry` | Discriminated union: `KnownActionLogEntry` (`known: true`, `action: KnownAction`, `payload: ActionPayloadMap[action]`) or `UnknownActionLogEntry` (`known: false`, raw `payload`). Both carry `{id, at, roomId, actorUserId, actorUsername, error}`; `at` is the RFC 3339 string the server sends. |
+| `ActionPayloadMap` | Action code → typed payload. The detail types come from the generated API types (`src/api/generated/types.gen.ts`), so the web and the Rust enum describe one wire shape. |
+| `parseActionLogEntry(raw, roomIdFallback, index)` | Requires a non-empty string `action` and a string `at` that parses as an instant, else `null`. Synthesises `id = "<roomId>:<at>:<index>"` (the server sends no id). A known action with an object `payload` becomes `known: true`; everything else stays `known: false` with the raw payload (`{}` when absent). `error` is read from `playlist.resolve`/`playlist.item_error` when present. |
 | `parseActionLog(frame)` | `[]` unless `frame.actionLog` is an array; parses each row in received order (newest first); `roomId` fallback is `frame.roomId` or `''`. |
 | `formatLogTime(at)` | `HH:MM:SS` in the local timezone, zero-padded (`utils/instant`). |
 
-Internals: `asRecord`, `asString`.
+Internals: `asRecord`, `asString`, `isKnownAction`, `payloadOf` (the parse
+boundary that pairs `action` with `ActionPayloadMap[action]`), `errorOf`.
 
 ## `actionLogLabel.ts`
 
@@ -211,7 +213,7 @@ English presentation of internal action codes.
 | --- | --- |
 | `formatPosition(ms)` | `m:ss`, or `h:mm:ss` past an hour; `'--:--'` for `null`/negative. |
 | `humanizeCode(code)` | Replace `:._-` runs with spaces, trim, capitalise the first letter. |
-| `describeAction(entry)` | One English line per known `entry.action`; unknown codes fall back to `humanizeCode`. |
+| `describeAction(entry)` | One English line for a `known: true` entry, switching on its action; `known: false` entries fall back to `humanizeCode`. |
 
 Mapped codes and texts:
 
@@ -223,15 +225,13 @@ Mapped codes and texts:
 | `playback:rate` | `Speed set to <n>×`, or `Speed changed` when not numeric |
 | `playlist.add` | `Media added` |
 | `playlist.remove` | `Item removed` |
-| `playlist.select` | `Item <index+1> selected`, or `Item selected` |
 | `playlist.reorder` | `Playlist reordered` |
 | `playlist.retry` | `Item retried` |
 | `playlist.resolve` | `Media could not be loaded[: <error>]` when `status === 'error'`, else `Media loaded` |
 | `playlist.item_duration` | `Duration recorded` |
 | `playlist.advance` | `Finished; next item started` (`reason === 'ended'`), else `Skipped; next item started` |
-| `playlist.refresh` | `Media link refreshed` |
 | `ownership.transferred` | `Room ownership transferred` |
-| `room.delete` | `Room deleted` |
 
-Internals: `detailOf(entry)` (payload object or `{}`), `num(value)`, `str(value)`
-(non-empty string or `null`).
+Codes this version does not model (`playlist.select`, `playlist.refresh`,
+`room.delete`, `playback:loop`, a future action) are `known: false` and fall
+back to `humanizeCode`.

@@ -122,20 +122,21 @@ fans out.
 
 ## room/actionlog.rs — log constructors and the snapshot view
 
-Purpose: bounded-log helpers, the `TransferReason` enum, transfer entries, and
-moderation entries.
+Purpose: bounded-log helpers, transfer entries, and moderation entries.
+The `TransferReason` enum now lives in
+`bakawatch_schema::room::action_detail` (it is part of the stored detail).
 
 Depends on: `crate::room::ownership::OWNERSHIP_TRANSFERRED_ACTION`,
-`crate::room::state::append_action_log`, `bakawatch_schema::room`.
+`crate::room::state::append_action_log`,
+`bakawatch_schema::room::action_detail`.
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `TransferReason` | `enum { Prune, Cleanup, JoinMissing }`, `Serialize/Deserialize`, kebab-case | Serializes as `prune`, `cleanup`, `join-missing`. |
-| `TransferReason::as_str` | `fn as_str(self) -> &'static str` | Wire string. |
 | `action_log_limit` | `fn action_log_limit(configured_limit: u32) -> usize` | Clamps to `1..=1000` and casts. Never reads config itself. |
 | `append_with_limit` | `fn append_with_limit(state: &mut RoomState, entry: ActionLogEntry, configured_limit: u32)` | `append_action_log` with the clamped limit. Used by playback, playlist and moderation reducers. |
-| `transfer_payload` | `fn transfer_payload(old_owner_id: &str, new_owner_id: &str, reason: TransferReason) -> Value` | `{previousOwnerId, newOwnerId, reason}`. |
-| `participant_action_entry` | `fn participant_action_entry(action: &str, actor_id: &str, target_id: &str, role: Role, at: i64) -> ActionLogEntry` | Actor set; detail `{targetId, role}` (new role for a role change, removed role for a kick). |
+| `transfer_detail` | `fn transfer_detail(old_owner_id: &str, new_owner_id: &str, reason: Option<TransferReason>) -> ActionLogDetail` | `OwnershipTransferredDetail` with old/new ids and the optional reason. |
+| `participant_kick_entry` | `fn participant_kick_entry(actor_id: &str, target_id: &str, role: Role, at: i64) -> ActionLogEntry` | Actor set; `ParticipantKick` detail `{targetId, role}` (the removed role). |
+| `participant_role_entry` | `fn participant_role_entry(actor_id: &str, target_id: &str, role: Role, at: i64) -> ActionLogEntry` | Actor set; `ParticipantRole` detail `{targetId, role}` (the new role). |
 | `transfer_entry_with_reason` | `fn transfer_entry_with_reason(old_owner_id, new_owner_id, reason, at: i64) -> ActionLogEntry` | Ownership-transfer entry with old/new/reason. |
 | `record_ownership_transfer` | `fn record_ownership_transfer(state: &mut RoomState, old_owner_id: &str, new_owner_id: &str, reason: TransferReason, at: i64, configured_limit: u32)` | Appends a transfer entry. Additive to `transfer_ownership`; used at call sites that move the owner themselves. |
 

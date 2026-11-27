@@ -78,7 +78,7 @@ bakawatch_realtime (lib.rs)
 │   │   └── refresh            the hook implementation
 │   └── thumbnail              ffmpeg thumbnail write-back
 └── room                       room record rules
-    ├── actionlog              action-log helpers, TransferReason
+    ├── actionlog              action-log helpers (TransferReason moved to schema)
     ├── display_name           display name validation
     ├── gate                   role gate for WS message types
     ├── lifecycle/             create, delete, sweep

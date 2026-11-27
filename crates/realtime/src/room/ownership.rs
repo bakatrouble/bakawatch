@@ -7,8 +7,8 @@
 //! action-log entry in one mutation so callers persist a single record.
 
 use bakawatch_schema::instant::from_unix_millis;
-use serde_json::json;
 
+use crate::room::actionlog::transfer_detail;
 use crate::room::state::append_action_log;
 use bakawatch_schema::room::{ActionLogEntry, OwnerKind, Role, RoomState};
 
@@ -40,15 +40,11 @@ pub fn transfer_ownership(
 
     append_action_log(
         state,
-        ActionLogEntry {
-            action: OWNERSHIP_TRANSFERRED_ACTION.to_owned(),
-            actor_id: Some(new_owner_id.to_owned()),
-            at: from_unix_millis(now_ms),
-            detail: Some(json!({
-                "previousOwnerId": previous_owner_id,
-                "newOwnerId": new_owner_id,
-            })),
-        },
+        ActionLogEntry::with_detail(
+            transfer_detail(&previous_owner_id, new_owner_id, None),
+            Some(new_owner_id),
+            from_unix_millis(now_ms),
+        ),
         action_log_limit,
     );
 }

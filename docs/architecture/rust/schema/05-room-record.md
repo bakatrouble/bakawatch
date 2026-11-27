@@ -2,7 +2,7 @@
 
 Files: `crates/schema/src/room/mod.rs`, `room/state.rs`, `room/split.rs`,
 `room/playback.rs`, `room/presence.rs`, `room/sponsor.rs`,
-`room/actionlog.rs`, `room/caller.rs`.
+`room/action_detail.rs`, `room/actionlog.rs`, `room/caller.rs`.
 
 This module is the room vocabulary shared by the domain rules, the store, and
 the schema. Rules that change a room live in `bakawatch-realtime`;
@@ -19,6 +19,11 @@ Re-exports: `ActionLogSnapshotEntry`, `action_log_newest_first`,
 `ActionLogEntry`, `Creator`, `OwnerKind`, `Participant`,
 `PlaybackWait`, `PlaylistChapter`, `PlaylistItem`, `Role`, `RoomSecurity`,
 `RoomState`, `StallNotice`, `create_room_state`, `youtube_iframe_effective`.
+
+The typed action detail is not re-exported from `room`: writers and readers
+name it through `bakawatch_schema::room::action_detail` (the enum, the
+per-action detail structs, `TransferReason`, `WaitEndReason`, `ResolveStatus`,
+and `StoredActionLogDetail`).
 
 ### `RoomSecurityPublic`
 
@@ -130,8 +135,15 @@ presence.
 ### `ActionLogEntry`
 
 Persisted entry shape: `{ action, actorId?, at, detail? }`. `at` is the
-RFC 3339 instant of the entry; `detail` is an arbitrary JSON value.
-`new(action, actor_id, at)` leaves `detail` as `None`.
+RFC 3339 instant of the entry; `detail` is `Option<StoredActionLogDetail>`
+(see the action-detail section below). `new(action, actor_id, at)` leaves
+`detail` as `None`; `with_detail(detail, actor_id, at)` takes the action code
+from the typed detail, so the two can never disagree.
+
+Deserialization is action-aware: the raw JSON `detail` is decoded against the
+entry's `action` through `StoredActionLogDetail::decode`. A value the action's
+shape does not accept (an older or future code, a non-object, an extra field)
+stays `Unstructured` and round-trips verbatim.
 
 ### `RoomSecurity`
 
@@ -300,6 +312,56 @@ skip, kept for undo (`fromMs` is the playhead before the seek).
 Vec<i64> (segment starts played through, omitted when empty), lastSkip?
 (omitted when none) }`. Reset when the item changes.
 
+## Typed action detail (`room/action_detail.rs`)
+
+`ActionLogDetail` is one enum variant per action code this server records
+(21 variants). Each variant wraps a small camelCase struct, serialized
+untagged so the variant's struct *is* the stored `detail` object:
+
+| Action code | Detail struct |
+| --- | --- |
+| `ownership.transferred` | `OwnershipTransferredDetail` `{previousOwnerId, newOwnerId, reason?}` |
+| `participant.kick`, `participant.role` | `ParticipantTargetDetail` `{targetId, role}` |
+| `playback:pause`, `playback:unpause` | `PlaybackPauseDetail` `{atMs, clientCurrentTimeMs?}` |
+| `playback:seek` | `PlaybackSeekDetail` `{fromMs, toMs}` |
+| `playback:rate` | `PlaybackRateDetail` `{playbackRate}` |
+| `playback.skip` | `PlaybackSkipDetail` `{category, startMs, fromMs, toMs}` |
+| `playback.skip.cancelled` | `PlaybackSkipCancelledDetail` `{category, startMs, endMs}` |
+| `playback.skip.undone` | `PlaybackSkipUndoneDetail` `{category, fromMs, toMs}` |
+| `playback:wait:start` | `PlaybackWaitStartDetail` `{viewers, itemId}` |
+| `playback:wait:end` | `PlaybackWaitEndDetail` `{reason, waitedMs, viewers?, capped?}` |
+| `playlist.add` | `PlaylistAddDetail` `{itemId, url?, localMediaId?, importedFromPlaylistId?}` |
+| `playlist.resolve` | `PlaylistResolveDetail` `{itemId, status, error?, localMediaId?}` |
+| `playlist.reorder` | `PlaylistReorderDetail` `{from, to}` |
+| `playlist.remove`, `playlist.retry` | `PlaylistItemDetail` `{itemId}` |
+| `playlist.advance` | `PlaylistAdvanceDetail` `{itemId, reason}` |
+| `playlist.item_error` | `PlaylistItemErrorDetail` `{itemId, error}` |
+| `playlist.item_duration` | `PlaylistItemDurationDetail` `{itemId, durationSeconds}` |
+| `playlist.item_title` | `PlaylistItemTitleDetail` `{itemId, title}` |
+
+`ActionLogDetail::action()` returns the code recorded beside the detail, and
+`ActionLogEntry::with_detail` uses it, so writers construct a value instead of
+a JSON map and never repeat the code. The two moderation actions share
+`ParticipantTargetDetail` but keep separate variants; `playlist.remove` and
+`playlist.retry` do the same with `PlaylistItemDetail`.
+
+`StoredActionLogDetail` is the persisted wrapper:
+
+* `Known(ActionLogDetail)` — a shape this version models.
+* `Unstructured(Value)` — JSON from another server version, kept verbatim.
+
+`StoredActionLogDetail::decode(action, value)` dispatches on the action code
+and decodes with `deny_unknown_fields`; any mismatch returns
+`Unstructured(value)`. Older entries therefore load (the code that wrote them
+used the same keys), and removed/future codes are never dropped. Decoding
+happens in `ActionLogEntry`'s `Deserialize` impl; `Unstructured` is skipped in
+the generated OpenAPI components, so the wire schema lists the known shapes.
+
+`TransferReason` (`prune`, `cleanup`, `join-missing`), `WaitEndReason`
+(`resumed`, `capped`, `released`, `cancelled`) and `ResolveStatus` (`ready`,
+`error`) live here; they were previously a `TransferReason` enum in
+`bakawatch-realtime` and plain strings in the detail objects.
+
 ## Action-log projection (`room/actionlog.rs`)
 
 `ActionLogSnapshotEntry` (`room:snapshot`'s `actionLog` entry):
@@ -311,23 +373,18 @@ Vec<i64> (segment starts played through, omitted when empty), lastSkip?
 | `actor_user_id` | `actorUserId` | optional |
 | `actor_username` | `actorUsername` | optional; resolved from the room's participants |
 | `action` | `action` | |
-| `payload` | `payload` | always an object; serde default `{}` |
-| `error` | `error` | optional string |
+| `payload` | `payload` | optional; the entry's `StoredActionLogDetail` |
 
-`snapshot_entry(state, entry)` rules:
-
-* `payload` = the entry's `detail` when it is a JSON object; `{}` when detail
-  is absent; `{"value": detail}` when detail is not an object.
-* `error` is lifted from a string `"error"` field of an object detail. Any
-  other type (number, object, null) decodes to no error; the read is lenient
-  and never fails the envelope.
-* `actor_username` is the current participant username when the actor is still
-  in the room.
+`snapshot_entry(state, entry)` copies the entry's detail into `payload` and
+resolves `actor_username` from the room's participants when the actor still
+has a username set. There is no projection of the payload: no
+`{"value": detail}` wrapper for non-objects and no `error` lift — the error
+text, where an action has one, lives in the typed payload
+(`playlist.resolve.error`, `playlist.item_error.error`), and the web list reads
+it from there.
 
 `persisted_newest_first(state)` reverses append order;
 `action_log_newest_first(state)` maps it through `snapshot_entry`.
-
-The private `DetailError` struct is the typed view used to lift `error`.
 
 ## Caller (`room/caller.rs`)
 

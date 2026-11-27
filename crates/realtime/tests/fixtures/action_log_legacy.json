@@ -1,0 +1,216 @@
+[
+    {
+        "action": "ownership.transferred",
+        "actorId": "mod-1",
+        "at": "2024-01-01T00:00:01Z",
+        "detail": { "previousOwnerId": "owner-0", "newOwnerId": "mod-1" }
+    },
+    {
+        "action": "ownership.transferred",
+        "actorId": "mod-2",
+        "at": "2024-01-01T00:00:02Z",
+        "detail": {
+            "previousOwnerId": "mod-1",
+            "newOwnerId": "mod-2",
+            "reason": "prune"
+        }
+    },
+    {
+        "action": "participant.kick",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:03Z",
+        "detail": { "targetId": "guest-1", "role": "guest" }
+    },
+    {
+        "action": "participant.role",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:04Z",
+        "detail": { "targetId": "guest-1", "role": "moderator" }
+    },
+    {
+        "action": "playback:pause",
+        "actorId": "mod-1",
+        "at": "2024-01-01T00:00:05Z",
+        "detail": { "atMs": 42000, "clientCurrentTimeMs": 41980.5 }
+    },
+    {
+        "action": "playback:unpause",
+        "actorId": "mod-1",
+        "at": "2024-01-01T00:00:06Z",
+        "detail": { "atMs": 42000 }
+    },
+    {
+        "action": "playback:seek",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:07Z",
+        "detail": { "fromMs": 0, "toMs": 60000 }
+    },
+    {
+        "action": "playback:rate",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:08Z",
+        "detail": { "playbackRate": 1.5 }
+    },
+    {
+        "action": "playback.skip",
+        "at": "2024-01-01T00:00:09Z",
+        "detail": {
+            "category": "sponsor",
+            "startMs": 10000,
+            "fromMs": 12000,
+            "toMs": 20000
+        }
+    },
+    {
+        "action": "playback.skip.cancelled",
+        "actorId": "mod-1",
+        "at": "2024-01-01T00:00:10Z",
+        "detail": { "category": "intro", "startMs": 1000, "endMs": 5000 }
+    },
+    {
+        "action": "playback.skip.undone",
+        "actorId": "mod-1",
+        "at": "2024-01-01T00:00:11Z",
+        "detail": { "category": "sponsor", "fromMs": 20000, "toMs": 10000 }
+    },
+    {
+        "action": "playback:wait:start",
+        "at": "2024-01-01T00:00:12Z",
+        "detail": { "viewers": ["mod-1"], "itemId": null }
+    },
+    {
+        "action": "playback:wait:end",
+        "at": "2024-01-01T00:00:13Z",
+        "detail": { "reason": "capped", "waitedMs": 30000, "capped": ["mod-1"] }
+    },
+    {
+        "action": "playback:wait:end",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:14Z",
+        "detail": { "reason": "released", "waitedMs": 800, "viewers": ["mod-1"] }
+    },
+    {
+        "action": "playlist.add",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:15Z",
+        "detail": { "itemId": "item-1", "url": "https://example.test/video" }
+    },
+    {
+        "action": "playlist.add",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:16Z",
+        "detail": {
+            "itemId": "item-2",
+            "localMediaId": "4b0d2f0e-7d2d-4a1e-9b0c-6f3a1c2d3e4f"
+        }
+    },
+    {
+        "action": "playlist.add",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:17Z",
+        "detail": {
+            "itemId": "item-3",
+            "url": "https://example.test/imported",
+            "importedFromPlaylistId": "preview-1"
+        }
+    },
+    {
+        "action": "playlist.resolve",
+        "at": "2024-01-01T00:00:18Z",
+        "detail": { "itemId": "item-1", "status": "ready" }
+    },
+    {
+        "action": "playlist.resolve",
+        "at": "2024-01-01T00:00:19Z",
+        "detail": {
+            "itemId": "item-3",
+            "status": "error",
+            "error": "resolver said no"
+        }
+    },
+    {
+        "action": "playlist.resolve",
+        "at": "2024-01-01T00:00:20Z",
+        "detail": {
+            "itemId": "item-2",
+            "status": "ready",
+            "localMediaId": "4b0d2f0e-7d2d-4a1e-9b0c-6f3a1c2d3e4f"
+        }
+    },
+    {
+        "action": "playlist.reorder",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:21Z",
+        "detail": { "from": 2, "to": 0 }
+    },
+    {
+        "action": "playlist.remove",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:22Z",
+        "detail": { "itemId": "item-3" }
+    },
+    {
+        "action": "playlist.retry",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:23Z",
+        "detail": { "itemId": "item-3" }
+    },
+    {
+        "action": "playlist.advance",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:24Z",
+        "detail": { "itemId": "item-1", "reason": "skip" }
+    },
+    {
+        "action": "playlist.advance",
+        "actorId": "guest-1",
+        "at": "2024-01-01T00:00:25Z",
+        "detail": { "itemId": "item-2", "reason": "ended" }
+    },
+    {
+        "action": "playlist.item_error",
+        "actorId": "guest-1",
+        "at": "2024-01-01T00:00:26Z",
+        "detail": { "itemId": "item-1", "error": "player exploded" }
+    },
+    {
+        "action": "playlist.item_duration",
+        "actorId": "guest-1",
+        "at": "2024-01-01T00:00:27Z",
+        "detail": { "itemId": "item-1", "durationSeconds": 612.5 }
+    },
+    {
+        "action": "playlist.item_title",
+        "actorId": "guest-1",
+        "at": "2024-01-01T00:00:28Z",
+        "detail": { "itemId": "item-1", "title": "A better title" }
+    },
+    {
+        "action": "playlist.select",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:29Z",
+        "detail": { "index": 2 }
+    },
+    {
+        "action": "playback:loop",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:30Z",
+        "detail": { "scope": "video", "nextMode": "once" }
+    },
+    {
+        "action": "playlist.remove",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:31Z",
+        "detail": { "itemId": "item-9", "reason": "future-field" }
+    },
+    {
+        "action": "legacy.value",
+        "at": "2024-01-01T00:00:32Z",
+        "detail": "a bare string from an older writer"
+    },
+    {
+        "action": "room.delete",
+        "actorId": "owner-0",
+        "at": "2024-01-01T00:00:33Z"
+    }
+]

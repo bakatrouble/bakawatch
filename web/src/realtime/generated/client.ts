@@ -1091,11 +1091,85 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     actionLog: ({
       at: string;
       roomId: string;
-      actorUserId?: (string | null);
-      actorUsername?: (string | null);
+      actorUserId?: string;
+      actorUsername?: string;
       action: string;
-      payload?: unknown;
-      error?: (string | null);
+      /**
+       * The stored `detail` of one log entry: a known action's shape, or JSON from another server version kept verbatim.
+       * 
+       * Serialized untagged, so `Known` writes the detail object and `Unstructured` writes the value it holds unchanged. The enum exists only for the persisted record and the snapshot payload; writers construct [`ActionLogDetail`].
+       */
+      payload?: ({
+        previousOwnerId: string;
+        newOwnerId: string;
+        reason?: (("prune" | "cleanup" | "join-missing") | null);
+      } | {
+        targetId: string;
+        /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
+        role: ("owner" | "moderator" | "guest");
+      } | {
+        atMs: number;
+        clientCurrentTimeMs?: (number | null);
+      } | {
+        fromMs: number;
+        toMs: number;
+      } | {
+        playbackRate: number;
+      } | {
+        /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+        category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
+        startMs: number;
+        fromMs: number;
+        toMs: number;
+      } | {
+        /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+        category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
+        startMs: number;
+        endMs: number;
+      } | {
+        /** SponsorBlock category of a segment: the closed set the room knows. The resolver's fetch drops any other upstream category, so a segment can only hold one of these. The stored and wire text is the snake_case name. */
+        category: ("sponsor" | "selfpromo" | "interaction" | "intro" | "outro" | "preview" | "filler" | "music_offtopic");
+        fromMs: number;
+        toMs: number;
+      } | {
+        viewers: string[];
+        itemId?: (string | null);
+      } | {
+        /** Why a buffering wait ended: playback resumed, a stall outlived the cap, a user released the wait by playing, or a user pause cancelled it. */
+        reason: ("resumed" | "capped" | "released" | "cancelled");
+        waitedMs: number;
+        viewers?: string[];
+        capped?: string[];
+      } | {
+        itemId: string;
+        url?: (string | null);
+        localMediaId?: (string | null);
+        importedFromPlaylistId?: (string | null);
+      } | {
+        itemId: string;
+        /** Outcome of a resolver run for one playlist item. */
+        status: ("ready" | "error");
+        error?: (string | null);
+        localMediaId?: (string | null);
+      } | {
+        from: number;
+        to: number;
+      } | {
+        itemId: string;
+      } | {
+        itemId: string;
+        /** Why the queue advances: the skip button (`skip`, mutators only) or a viewer's end-of-media report (`ended`, any joined member). Wire strings are lowercase; serde enforces them on decode. */
+        reason: ("skip" | "ended");
+      } | {
+        itemId: string;
+        error: string;
+      } | {
+        itemId: string;
+        durationSeconds: number;
+      } | {
+        itemId: string;
+        title: string;
+      });
     })[];
     /** The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included. */
     roomSecurity: {

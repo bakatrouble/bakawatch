@@ -10,6 +10,8 @@ use bakawatch_realtime::playlist::cmd::{
 };
 use bakawatch_realtime::resolve::live::SyncOutcome;
 use bakawatch_realtime::room::playback::{apply_pause, projected_ms};
+use bakawatch_schema::room::action_detail::StoredActionLogDetail;
+use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaylistAdvanceDetail};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::shared::AdvanceReason;
@@ -134,7 +136,12 @@ fn advance_with_next_removes_current_and_plays_next() {
     assert_eq!(last.action, "playlist.advance");
     assert_eq!(
         last.detail,
-        Some(json!({"itemId": "item-1", "reason": "skip"}))
+        Some(StoredActionLogDetail::Known(
+            ActionLogDetail::PlaylistAdvance(PlaylistAdvanceDetail {
+                item_id: "item-1".to_owned(),
+                reason: AdvanceReason::Skip,
+            })
+        ))
     );
 }
 
@@ -163,7 +170,12 @@ fn advance_ended_behaves_like_skip() {
     let last = state.action_log.last().expect("advance is logged");
     assert_eq!(
         last.detail,
-        Some(json!({"itemId": "item-1", "reason": "ended"}))
+        Some(StoredActionLogDetail::Known(
+            ActionLogDetail::PlaylistAdvance(PlaylistAdvanceDetail {
+                item_id: "item-1".to_owned(),
+                reason: AdvanceReason::Ended,
+            })
+        ))
     );
 }
 

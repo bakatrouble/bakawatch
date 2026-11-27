@@ -7,13 +7,17 @@
 //! lives in [`crate::resolve::live`].
 
 use bakawatch_schema::instant::from_unix_millis;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use crate::room::actionlog::append_with_limit;
 use crate::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_egress::guard::{
     AllowList, DnsLookup, assert_public_http_url_resolved_with_allowlist,
+};
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, PlaylistAddDetail, PlaylistItemDetail, PlaylistReorderDetail,
+    PlaylistResolveDetail, ResolveStatus,
 };
 use bakawatch_schema::room::{ActionLogEntry, PlaylistItem, RoomState};
 
@@ -87,11 +91,13 @@ pub struct PlaylistCtx<'a> {
 
 /// Log one entry and stamp `updated_at`. The commit that stores the mutation
 /// moves the live revision. Shared with [`crate::playlist::advance`].
-pub(crate) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, action: &str, detail: Value) {
+pub(crate) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, detail: ActionLogDetail) {
     state.updated_at = from_unix_millis(ctx.now_ms);
-    let mut entry = ActionLogEntry::new(action, ctx.actor_id, from_unix_millis(ctx.now_ms));
-    entry.detail = Some(detail);
-    append_with_limit(state, entry, ctx.action_log_limit);
+    append_with_limit(
+        state,
+        ActionLogEntry::with_detail(detail, ctx.actor_id, from_unix_millis(ctx.now_ms)),
+        ctx.action_log_limit,
+    );
 }
 
 /// Log one resolver write-back. Resolver output is Valkey-only unless it
@@ -101,13 +107,9 @@ pub(crate) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, action: &str, 
 pub(crate) fn touch_resolver(
     state: &mut RoomState,
     ctx: &PlaylistCtx<'_>,
-    action: &str,
-    detail: Value,
+    detail: ActionLogDetail,
 ) {
-    state.updated_at = from_unix_millis(ctx.now_ms);
-    let mut entry = ActionLogEntry::new(action, ctx.actor_id, from_unix_millis(ctx.now_ms));
-    entry.detail = Some(detail);
-    append_with_limit(state, entry, ctx.action_log_limit);
+    touch(state, ctx, detail);
 }
 
 /// A fresh item id: `item-{revision}`, where `revision` is the live revision
@@ -170,8 +172,12 @@ pub fn add_resolving(
     touch(
         state,
         ctx,
-        "playlist.add",
-        json!({"itemId": id, "url": url}),
+        ActionLogDetail::PlaylistAdd(PlaylistAddDetail {
+            item_id: id.clone(),
+            url: Some(url.to_owned()),
+            local_media_id: None,
+            imported_from_playlist_id: None,
+        }),
     );
     Ok(id)
 }
@@ -215,8 +221,12 @@ pub fn apply_resolved(
     touch_resolver(
         state,
         ctx,
-        "playlist.resolve",
-        json!({"itemId": item_id, "status": "ready"}),
+        ActionLogDetail::PlaylistResolve(PlaylistResolveDetail {
+            item_id: item_id.to_owned(),
+            status: ResolveStatus::Ready,
+            error: None,
+            local_media_id: None,
+        }),
     );
     Ok(())
 }
@@ -234,8 +244,12 @@ pub fn apply_resolve_error(
     touch_resolver(
         state,
         ctx,
-        "playlist.resolve",
-        json!({"itemId": item_id, "status": "error", "error": message}),
+        ActionLogDetail::PlaylistResolve(PlaylistResolveDetail {
+            item_id: item_id.to_owned(),
+            status: ResolveStatus::Error,
+            error: Some(message.to_owned()),
+            local_media_id: None,
+        }),
     );
     Ok(())
 }
@@ -286,8 +300,7 @@ pub fn reorder(
     touch(
         state,
         ctx,
-        "playlist.reorder",
-        json!({"from": from, "to": to}),
+        ActionLogDetail::PlaylistReorder(PlaylistReorderDetail { from, to }),
     );
     Ok(())
 }
@@ -311,7 +324,13 @@ pub fn remove(
     if removed_current {
         reset_timeline(state, ctx.now_ms);
     }
-    touch(state, ctx, "playlist.remove", json!({"itemId": item_id}));
+    touch(
+        state,
+        ctx,
+        ActionLogDetail::PlaylistRemove(PlaylistItemDetail {
+            item_id: item_id.to_owned(),
+        }),
+    );
     Ok(())
 }
 
@@ -324,6 +343,12 @@ pub fn retry_reset(
     let item = find(state, item_id)?;
     "resolving".clone_into(&mut item.ingest_status);
     item.ingest_error = None;
-    touch(state, ctx, "playlist.retry", json!({"itemId": item_id}));
+    touch(
+        state,
+        ctx,
+        ActionLogDetail::PlaylistRetry(PlaylistItemDetail {
+            item_id: item_id.to_owned(),
+        }),
+    );
     Ok(())
 }

@@ -24,6 +24,9 @@ use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
 use bakawatch_realtime::room::playback::{apply_command, control_event};
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, PlaybackPauseDetail, PlaybackSeekDetail, StoredActionLogDetail,
+};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::playback::command::decode_command;
@@ -77,10 +80,14 @@ fn pause_freezes_projected_playhead_and_logs() {
         (entry.action.as_str(), entry.actor_id.as_deref()),
         ("playback:pause", Some("owner-1"))
     );
-    assert_eq!(entry.detail.as_ref().expect("detail")["atMs"], 3000);
     assert_eq!(
-        entry.detail.as_ref().expect("detail")["clientCurrentTimeMs"].as_f64(),
-        Some(1234.0)
+        entry.detail,
+        Some(StoredActionLogDetail::Known(
+            ActionLogDetail::PlaybackPause(PlaybackPauseDetail {
+                at_ms: 3000,
+                client_current_time_ms: Some(1234.0),
+            })
+        ))
     );
 }
 
@@ -121,9 +128,15 @@ fn seek_clamps_to_item_duration_and_advances_clock() {
     assert_eq!(s.playback.server_now_ms, 3000);
     let entry = s.action_log.last().expect("log");
     assert_eq!(entry.action, "playback:seek");
-    let detail = entry.detail.as_ref().expect("detail");
-    assert_eq!(detail["fromMs"], json!(0));
-    assert_eq!(detail["toMs"], json!(60_000));
+    assert_eq!(
+        entry.detail,
+        Some(StoredActionLogDetail::Known(ActionLogDetail::PlaybackSeek(
+            PlaybackSeekDetail {
+                from_ms: 0,
+                to_ms: 60_000,
+            }
+        )))
+    );
 }
 
 #[test]

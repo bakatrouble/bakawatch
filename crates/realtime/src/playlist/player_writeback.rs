@@ -1,9 +1,10 @@
 //! Player write-backs: the item error, duration and title a viewer's player
 //! reports for the current queue item (SYNC-246 split of [`crate::playlist::cmd`]).
 
-use serde_json::json;
-
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::action_detail::{
+    ActionLogDetail, PlaylistItemDurationDetail, PlaylistItemErrorDetail, PlaylistItemTitleDetail,
+};
 
 use super::cmd::{PlaylistCmdError, PlaylistCtx, find, touch, touch_resolver};
 
@@ -28,8 +29,10 @@ pub fn item_error(
     touch_resolver(
         state,
         ctx,
-        "playlist.item_error",
-        json!({"itemId": item_id, "error": message}),
+        ActionLogDetail::PlaylistItemError(PlaylistItemErrorDetail {
+            item_id: item_id.to_owned(),
+            error: message.to_owned(),
+        }),
     );
     Ok(())
 }
@@ -56,8 +59,10 @@ pub fn item_duration(
     touch(
         state,
         ctx,
-        "playlist.item_duration",
-        json!({"itemId": item_id, "durationSeconds": secs}),
+        ActionLogDetail::PlaylistItemDuration(PlaylistItemDurationDetail {
+            item_id: item_id.to_owned(),
+            duration_seconds: secs,
+        }),
     );
     Ok(())
 }
@@ -81,8 +86,10 @@ pub fn item_title(
     touch(
         state,
         ctx,
-        "playlist.item_title",
-        json!({"itemId": item_id, "title": title}),
+        ActionLogDetail::PlaylistItemTitle(PlaylistItemTitleDetail {
+            item_id: item_id.to_owned(),
+            title: title.to_owned(),
+        }),
     );
     Ok(())
 }
