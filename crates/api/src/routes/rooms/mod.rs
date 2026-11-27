@@ -27,6 +27,7 @@ use bakawatch_realtime::room::lifecycle::delete::request::{
     DeleteAttempt, RequestError, request_delete,
 };
 use bakawatch_schema::http::DeleteRequest;
+use bakawatch_schema::room::caller::Caller;
 use bakawatch_store::Store;
 
 pub mod kick;
@@ -90,7 +91,7 @@ pub async fn delete_room_handler(
     let session_actor = async {
         caller::session_account(&state.store, &session)
             .await
-            .map(|account| account.as_ref().map(caller::account_caller))
+            .map(|account| account.as_ref().map(Caller::from))
             .map_err(|_| ())
     };
     let anonymous = match (&body.identity.user_id, &body.identity.user_secret) {

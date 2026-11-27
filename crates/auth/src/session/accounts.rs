@@ -7,7 +7,8 @@ use futures_util::future::BoxFuture;
 use tower_sessions::Session;
 
 use crate::account::display::presence_name;
-use crate::caller::{account_caller, session_account};
+use crate::caller::session_account;
+use bakawatch_schema::room::caller::Caller;
 
 /// The account a session resolves to, as a socket uses it.
 #[derive(Clone, Debug)]
@@ -45,7 +46,7 @@ impl AccountResolver for SessionAccounts {
         Box::pin(async move {
             let account = session_account(&self.store, session).await.ok().flatten()?;
             Some(AccountSession {
-                caller: account_caller(&account),
+                caller: Caller::from(&account),
                 presence_name: presence_name(account.display_name.as_deref(), &account.username)
                     .to_owned(),
             })

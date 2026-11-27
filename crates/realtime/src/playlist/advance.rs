@@ -11,9 +11,9 @@
 //! item is never removed by advance (skip is disabled there in the UI).
 
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, reset_timeline, touch};
-use crate::room::playback::{item_duration_ms, projected_ms};
-use bakawatch_schema::room::RoomState;
+use crate::room::playback::projected_ms;
 use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaylistAdvanceDetail};
+use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_schema::shared::AdvanceReason;
 
 pub const ADVANCE_MESSAGE_TYPE: &str = "playlist:advance";
@@ -81,7 +81,11 @@ pub fn advance(
                 return Err(PlaylistCmdError::Unauthorized);
             }
         }
-        AdvanceReason::Ended => match state.playlist.first().and_then(item_duration_ms) {
+        AdvanceReason::Ended => match state
+            .playlist
+            .first()
+            .and_then(PlaylistItem::known_duration_ms)
+        {
             Some(duration_ms) => {
                 if projected_ms(state, ctx.now_ms) < (duration_ms - ENDED_TOLERANCE_MS) as f64 {
                     return Err(PlaylistCmdError::Unauthorized);

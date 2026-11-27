@@ -25,6 +25,7 @@ use bakawatch_auth::caller;
 use bakawatch_realtime::config::RealtimeArgs;
 use bakawatch_realtime::room::participant_kick::{KickAttempt, KickRefusal, apply_kick};
 use bakawatch_schema::http::ParticipantKickRequest;
+use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::shared::room::snapshot::snapshot_payload;
 
 fn err(status: StatusCode, code: &str) -> Response {
@@ -71,7 +72,7 @@ pub async fn kick_participant(
     let session_actor = async {
         caller::session_account(&state.store, &session)
             .await
-            .map(|account| account.as_ref().map(caller::account_caller))
+            .map(|account| account.as_ref().map(Caller::from))
             .map_err(|_| ())
     };
     let anonymous = match (&request.identity.user_id, &request.identity.user_secret) {

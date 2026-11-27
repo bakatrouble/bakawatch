@@ -19,7 +19,6 @@ use std::time::Duration;
 
 use bakawatch_media::local::relay::{
     ChunkMessage, ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame,
-    parse_chunk_payload,
 };
 use bakawatch_realtime::hub::fanout::Fanout;
 use bakawatch_schema::ws::LocalMediaChunkMessage;
@@ -30,7 +29,7 @@ use base64::Engine as _;
 fn decode_chunk(payload: &serde_json::Value) -> Result<ChunkOutcome, String> {
     let msg: LocalMediaChunkMessage =
         serde_json::from_value(payload.clone()).map_err(|err| err.to_string())?;
-    parse_chunk_payload(ChunkMessage {
+    ChunkOutcome::try_from(ChunkMessage {
         request_id: &msg.request_id,
         local_media_id: msg.local_media_id.as_deref(),
         data: msg.data.as_deref(),

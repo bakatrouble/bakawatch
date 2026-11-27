@@ -26,7 +26,7 @@ use std::fmt::Debug;
 
 use crate::identity::stored_identity_matches;
 use bakawatch_schema::audit::AuditAction;
-use bakawatch_schema::room::caller::{Caller, SiteRole};
+use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::audit::AuditEntry;
@@ -68,18 +68,6 @@ impl DeleteError {
 #[must_use]
 pub fn confirm_matches(state: &RoomState, confirm: &str) -> bool {
     state.room_id == confirm
-}
-
-/// `true` for a site-admin account caller (never anonymous).
-#[must_use]
-pub fn is_site_admin(actor: &Caller) -> bool {
-    matches!(
-        actor,
-        Caller::Account {
-            site_role: SiteRole::Admin,
-            ..
-        }
-    )
 }
 
 /// One audit entry for an admin deleting someone else's room.
@@ -140,7 +128,7 @@ pub async fn delete_room(
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?
         .ok_or(DeleteError::NotFound)?;
     let owner = check_owner(store, &state, actor).await?;
-    let admin = is_site_admin(actor);
+    let admin = actor.is_site_admin();
     if !owner && !admin {
         return Err(DeleteError::Forbidden);
     }

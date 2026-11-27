@@ -18,8 +18,8 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use super::client::{ItemDto, TICKS_PER_SECOND, fetch_item, get_json, keyed_url};
-use super::{JellyfinLink, item_page_url, valid_item_id};
+use super::client::{ItemDto, TICKS_PER_SECOND, fetch_item, get_json};
+use super::{JellyfinLink, valid_item_id};
 use crate::config::JellyfinServer;
 use crate::model::ResolveFailure;
 
@@ -83,7 +83,7 @@ pub async fn collection_entries(
     let item = fetch_item(link.server, &link.item_id).await?;
     let (series, season) = match item.kind.as_str() {
         "Series" => (link.item_id.clone(), None),
-        "Season" => (series_of(&item)?, Some(link.item_id.clone())),
+        "Season" => (item.series_of()?, Some(link.item_id.clone())),
         _ => return Ok(None),
     };
     let mut pairs = Vec::new();
@@ -114,17 +114,6 @@ pub async fn is_collection(link: &JellyfinLink<'_>) -> Result<bool, ResolveFailu
     Ok(matches!(item.kind.as_str(), "Series" | "Season"))
 }
 
-/// The series id of a season, from its `SeriesId`.
-fn series_of(season: &ItemDto) -> Result<String, ResolveFailure> {
-    season
-        .series_id
-        .as_deref()
-        .and_then(valid_item_id)
-        .ok_or_else(|| {
-            ResolveFailure::MetadataFailed("Jellyfin season has no valid series".to_owned())
-        })
-}
-
 /// Sort key: specials (season 0) after the other seasons for a series only;
 /// then season and episode number, unknown numbers last.
 fn order_key(is_series: bool, episode: &EpisodeDto) -> (bool, i64, i64) {
@@ -144,14 +133,15 @@ fn entry(server: &JellyfinServer, episode: &EpisodeDto) -> CollectionEntry {
         .image_tags
         .contains_key("Primary")
         .then(|| {
-            keyed_url(server, &format!("Items/{}/Images/Primary", episode.id), &[])
+            server
+                .keyed_url(&format!("Items/{}/Images/Primary", episode.id), &[])
                 .ok()
                 .map(|url| url.to_string())
         })
         .flatten();
     CollectionEntry {
-        url: item_page_url(server, &episode.id),
-        title: episode_title(episode),
+        url: server.item_page_url(&episode.id),
+        title: episode.episode_title(),
         // Whole seconds, as the single-item path reports them.
         duration_secs: episode
             .run_time_ticks
@@ -163,12 +153,26 @@ fn entry(server: &JellyfinServer, episode: &EpisodeDto) -> CollectionEntry {
     }
 }
 
-/// `SxxEyy – Name` when both numbers are known, else the name alone.
-fn episode_title(episode: &EpisodeDto) -> String {
-    match (episode.parent_index_number, episode.index_number) {
-        (Some(season), Some(number)) => {
-            format!("S{season:02}E{number:02} – {}", episode.name)
+impl ItemDto {
+    /// The series id of a season, from its `SeriesId`.
+    fn series_of(&self) -> Result<String, ResolveFailure> {
+        self.series_id
+            .as_deref()
+            .and_then(valid_item_id)
+            .ok_or_else(|| {
+                ResolveFailure::MetadataFailed("Jellyfin self has no valid series".to_owned())
+            })
+    }
+}
+
+impl EpisodeDto {
+    /// `SxxEyy – Name` when both numbers are known, else the name alone.
+    fn episode_title(&self) -> String {
+        match (self.parent_index_number, self.index_number) {
+            (Some(season), Some(number)) => {
+                format!("S{season:02}E{number:02} – {}", self.name)
+            }
+            _ => self.name.clone(),
         }
-        _ => episode.name.clone(),
     }
 }

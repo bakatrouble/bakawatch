@@ -105,7 +105,7 @@ fn chunk_parses_data_and_provider_errors() {
     /// Adapt the flat envelope into the media-owned view, then parse —
     /// the same adaptation the WS transport performs.
     fn decode(payload: &serde_json::Value) -> Result<ChunkOutcome, ChunkParseError> {
-        parse_chunk_payload(ChunkMessage {
+        ChunkOutcome::try_from(ChunkMessage {
             request_id: payload
                 .get("requestId")
                 .and_then(|v| v.as_str())

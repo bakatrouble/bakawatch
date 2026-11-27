@@ -14,11 +14,11 @@ use tower_sessions::Session;
 
 use super::{PlaylistState, error_response};
 use crate::routes::playlist_access::session_actor;
-use bakawatch_realtime::playlist::import::outcome_view;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::mutation::{RestIdentity, RestMutation, import_preview};
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::{ImportRequest, ImportResponse};
+use bakawatch_schema::shared::ImportOutcome as OutcomeView;
 
 /// Import preview entries into the playlist.
 ///
@@ -76,7 +76,7 @@ pub async fn import_handler(
         Err(error) => return error_response(error),
     };
     let body = ImportResponse {
-        outcome: outcome_view(&done.value),
+        outcome: OutcomeView::from(&done.value),
     };
     (StatusCode::OK, Json(body)).into_response()
 }

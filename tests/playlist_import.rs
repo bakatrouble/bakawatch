@@ -24,7 +24,7 @@ use bakawatch_realtime::dispatch::snapshot::build_snapshot_message;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::playlist::import::{
     AddedItem, DUPLICATE_REASON, EntryIssue, PREVIEW_NOT_FOUND_CODE, UNKNOWN_ENTRY_REASON,
-    authorize_import, import_entries, outcome_view, parse_import_payload,
+    authorize_import, import_entries, parse_import_payload,
 };
 use bakawatch_realtime::playlist::preview::save_preview;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
@@ -32,6 +32,7 @@ use bakawatch_realtime::playlist::rest::persist::load_import_preview;
 use bakawatch_schema::room::action_detail::ActionLogDetail;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::shared::ImportOutcome as OutcomeView;
 use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
 use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::test_helpers::live_store;
@@ -145,7 +146,7 @@ async fn full_import_adds_everything_resolving_with_preview_id() {
         );
     }
 
-    let view = serde_json::to_value(outcome_view(&outcome)).unwrap();
+    let view = serde_json::to_value(OutcomeView::from(&outcome)).unwrap();
     assert_eq!(view.as_object().unwrap().len(), 3);
     assert_eq!(view["added"].as_array().unwrap().len(), 3);
     assert_eq!(view["added"][0]["entryId"], "entry-0");

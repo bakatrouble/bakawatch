@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::account::AccountView;
 use crate::room::OwnerKind;
 
 #[cfg(feature = "sea-orm")]
@@ -34,6 +35,20 @@ pub enum SiteRole {
 }
 
 crate::variant_name::variant_str!(SiteRole);
+
+impl Caller {
+    /// `true` for a site-admin account caller (never anonymous).
+    #[must_use]
+    pub fn is_site_admin(&self) -> bool {
+        matches!(
+            self,
+            Self::Account {
+                site_role: SiteRole::Admin,
+                ..
+            }
+        )
+    }
+}
 
 /// Who is asking: a browser-kept anonymous `userId + userSecret` pair
 /// or a logged-in account.
@@ -71,6 +86,15 @@ impl Caller {
         match self {
             Self::Anonymous { .. } => OwnerKind::Anonymous,
             Self::Account { .. } => OwnerKind::User,
+        }
+    }
+}
+
+impl From<&AccountView> for Caller {
+    fn from(account: &AccountView) -> Self {
+        Self::Account {
+            user_id: account.uid.clone(),
+            site_role: account.site_role,
         }
     }
 }

@@ -140,8 +140,8 @@ where
             })
         }
         Err(failure) => CheckReport::Unplayable(Unplayable {
-            failure_reason: failure_code(&failure),
-            message: failure_message(&failure),
+            failure_reason: failure.code(),
+            message: failure.message(),
             url,
         }),
     })
@@ -178,31 +178,6 @@ pub fn is_native_provider(raw_url: &str) -> bool {
         .any(|h| host == **h || host.ends_with(&format!(".{h}")))
 }
 
-fn failure_code(failure: &ResolveFailure) -> &'static str {
-    match failure {
-        ResolveFailure::SsrfBlocked(_) | ResolveFailure::SourceUnreachable(_) => {
-            "source_unreachable"
-        }
-        ResolveFailure::UnsupportedFormat => "unsupported_format",
-        ResolveFailure::MetadataFailed(_) => "metadata_failed",
-    }
-}
-
-fn failure_message(failure: &ResolveFailure) -> String {
-    match failure {
-        ResolveFailure::SsrfBlocked(_) => {
-            "This URL cannot be fetched for security reasons.".to_owned()
-        }
-        ResolveFailure::UnsupportedFormat => {
-            "Progressive MPEG-TS / m2ts streams are not browser-playable. Use an HLS URL."
-                .to_owned()
-        }
-        ResolveFailure::MetadataFailed(message) | ResolveFailure::SourceUnreachable(message) => {
-            message.clone()
-        }
-    }
-}
-
 fn success_message(playback_mode: PlaybackMode, native: bool, is_live: bool) -> &'static str {
     if native {
         "Supported natively — ready to sync in a room."
@@ -212,5 +187,33 @@ fn success_message(playback_mode: PlaybackMode, native: bool, is_live: bool) -> 
         "Live stream detected — playable and syncable."
     } else {
         "Playable — ready to sync in a room."
+    }
+}
+
+impl ResolveFailure {
+    fn code(&self) -> &'static str {
+        match self {
+            ResolveFailure::SsrfBlocked(_) | ResolveFailure::SourceUnreachable(_) => {
+                "source_unreachable"
+            }
+            ResolveFailure::UnsupportedFormat => "unsupported_format",
+            ResolveFailure::MetadataFailed(_) => "metadata_failed",
+        }
+    }
+}
+
+impl ResolveFailure {
+    fn message(&self) -> String {
+        match self {
+            ResolveFailure::SsrfBlocked(_) => {
+                "This URL cannot be fetched for security reasons.".to_owned()
+            }
+            ResolveFailure::UnsupportedFormat => {
+                "Progressive MPEG-TS / m2ts streams are not browser-playable. Use an HLS URL."
+                    .to_owned()
+            }
+            ResolveFailure::MetadataFailed(message)
+            | ResolveFailure::SourceUnreachable(message) => message.clone(),
+        }
     }
 }

@@ -123,12 +123,13 @@ pub struct SponsorBlockView {
 }
 
 /// The snapshot view of the room's SponsorBlock settings (defaults applied).
-#[must_use]
-pub fn sponsor_block_view(state: &RoomState) -> SponsorBlockView {
-    let settings = state.sponsor_block.clone().unwrap_or_default();
-    SponsorBlockView {
-        enabled: settings.enabled,
-        categories: settings.effective(),
+impl From<&RoomState> for SponsorBlockView {
+    fn from(state: &RoomState) -> Self {
+        let settings = state.sponsor_block.clone().unwrap_or_default();
+        SponsorBlockView {
+            enabled: settings.enabled,
+            categories: settings.effective(),
+        }
     }
 }
 
@@ -149,7 +150,7 @@ pub fn snapshot_payload(
         room_security: RoomSecurityPublic::from(state),
         youtube_iframe: youtube_iframe_effective(state, youtube_iframe_default),
         youtube_iframe_override: state.youtube_iframe,
-        sponsor_block: sponsor_block_view(state),
+        sponsor_block: SponsorBlockView::from(state),
         permanent,
         updated_at: state.updated_at,
         generation: state.generation,

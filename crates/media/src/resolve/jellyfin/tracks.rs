@@ -19,7 +19,6 @@
 
 use serde::Deserialize;
 
-use super::client::{keyed_url, video_master_url};
 use super::language::bcp47;
 use crate::config::JellyfinServer;
 use crate::model::ResolveFailure;
@@ -96,11 +95,11 @@ fn audio_tracks(
         let Some(index) = stream.index else {
             continue;
         };
-        let src = video_master_url(server, item_id, source_id, Some(index))?;
+        let src = server.video_master_url(item_id, source_id, Some(index))?;
         out.push(AudioTrack {
             id: index.to_string(),
-            label: label(stream, "Audio"),
-            language: language(stream),
+            label: stream.label("Audio"),
+            language: stream.language(),
             is_default: position == 0,
             auto_dubbed: false,
             src: Some(src.to_string()),
@@ -120,16 +119,15 @@ fn text_tracks(
         .partition(|stream| is_text_codec(stream.codec.as_deref()));
     let unavailable = image
         .into_iter()
-        .map(|stream| label(stream, "Subtitles"))
+        .map(|stream| stream.label("Subtitles"))
         .collect();
     let mut out = Vec::new();
     for (position, stream) in default_first(text).into_iter().enumerate() {
         let Some(index) = stream.index else {
             continue;
         };
-        let language = language(stream);
-        let src = keyed_url(
-            server,
+        let language = stream.language();
+        let src = server.keyed_url(
             &format!("Videos/{item_id}/{source_id}/Subtitles/{index}/Stream.vtt"),
             &[],
         )?;
@@ -140,7 +138,7 @@ fn text_tracks(
                 position + 1
             ),
             src: src.to_string(),
-            label: label(stream, "Subtitles"),
+            label: stream.label("Subtitles"),
             language,
             kind: TrackKind::Subtitles,
             track_type: "vtt".to_owned(),
@@ -184,23 +182,27 @@ fn is_text_codec(codec: Option<&str>) -> bool {
     })
 }
 
-fn language(stream: &MediaStreamDto) -> Option<String> {
-    stream.language.as_deref().and_then(bcp47)
+impl MediaStreamDto {
+    fn language(&self) -> Option<String> {
+        self.language.as_deref().and_then(bcp47)
+    }
 }
 
-/// Title, else display title, else language, else the fallback. Capped.
-fn label(stream: &MediaStreamDto, fallback: &str) -> String {
-    [
-        stream.title.as_deref(),
-        stream.display_title.as_deref(),
-        stream.language.as_deref(),
-    ]
-    .into_iter()
-    .flatten()
-    .map(str::trim)
-    .find(|text| !text.is_empty())
-    .unwrap_or(fallback)
-    .chars()
-    .take(MAX_LABEL_CHARS)
-    .collect()
+impl MediaStreamDto {
+    /// Title, else display title, else language, else the fallback. Capped.
+    fn label(&self, fallback: &str) -> String {
+        [
+            self.title.as_deref(),
+            self.display_title.as_deref(),
+            self.language.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .find(|text| !text.is_empty())
+        .unwrap_or(fallback)
+        .chars()
+        .take(MAX_LABEL_CHARS)
+        .collect()
+    }
 }

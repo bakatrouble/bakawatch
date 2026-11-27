@@ -11,6 +11,7 @@ use axum::{
     http::StatusCode,
     response::{IntoResponse, Response},
 };
+use bakawatch_realtime::playlist::local::ParsedAddLocal;
 use tower_sessions::Session;
 
 use super::{PlaylistState, error_response};
@@ -18,7 +19,7 @@ use crate::routes::playlist_access::session_actor;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::resolve::jellyfin::normalize_pasted;
 use bakawatch_realtime::playlist::cmd::add_resolving;
-use bakawatch_realtime::playlist::local::{AddLocalParams, add_local, parse_add_local};
+use bakawatch_realtime::playlist::local::{AddLocalParams, add_local};
 use bakawatch_realtime::playlist::preview_jellyfin::names_collection;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::mutation::{FollowUp, RestIdentity, RestMutation, mutate};
@@ -149,7 +150,7 @@ pub async fn add_local_handler(
         identity,
         now_ms(),
         |room, ctx, actor| {
-            let parsed = parse_add_local(&params)?;
+            let parsed = ParsedAddLocal::try_from(&params)?;
             let item_id = add_local(room, &parsed, actor, ctx)?;
             Ok((item_id, None))
         },

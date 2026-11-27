@@ -33,7 +33,7 @@ pub use range::{
 pub use relay::{
     ChunkError, ChunkMessage, ChunkOutcome, ChunkParseError, IncomingChunk, PendingChunks,
     ProviderTable, SocketId, encode_chunk_frame, local_media_read_event,
-    local_media_read_event_for, parse_chunk_frame, parse_chunk_payload,
+    local_media_read_event_for, parse_chunk_frame,
 };
 pub use viewer::{
     ValidateOutcome, hash_viewer_token, invalidate_viewer, issue_viewer_capability,

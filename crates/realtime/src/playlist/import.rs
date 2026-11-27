@@ -111,28 +111,29 @@ pub fn authorize_import(
 
 /// Wire view of one import run, as the REST import route answers it: entry
 /// and item ids plus the skipped/failed issues, never a stored URL.
-#[must_use]
-pub fn outcome_view(outcome: &ImportOutcome) -> OutcomeView {
-    let issues = |list: &[EntryIssue]| {
-        list.iter()
-            .map(|issue| EntryIssueView {
-                entry_id: issue.entry_id.clone(),
-                reason: issue.reason.clone(),
-            })
-            .collect()
-    };
-    OutcomeView::new(
-        outcome
-            .added
-            .iter()
-            .map(|item| AddedItemView {
-                entry_id: item.entry_id.clone(),
-                item_id: item.item_id.clone(),
-            })
-            .collect(),
-        issues(&outcome.skipped),
-        issues(&outcome.failed),
-    )
+impl From<&ImportOutcome> for OutcomeView {
+    fn from(outcome: &ImportOutcome) -> Self {
+        let issues = |list: &[EntryIssue]| {
+            list.iter()
+                .map(|issue| EntryIssueView {
+                    entry_id: issue.entry_id.clone(),
+                    reason: issue.reason.clone(),
+                })
+                .collect()
+        };
+        OutcomeView::new(
+            outcome
+                .added
+                .iter()
+                .map(|item| AddedItemView {
+                    entry_id: item.entry_id.clone(),
+                    item_id: item.item_id.clone(),
+                })
+                .collect(),
+            issues(&outcome.skipped),
+            issues(&outcome.failed),
+        )
+    }
 }
 
 /// Run the import against `state`: each requested entry is added (with

@@ -12,7 +12,6 @@
 //! Order follows the shared user rule ([`crate::resolve::track_order`]):
 //! default first, other embedded tracks next, `dubbed-auto` tracks last.
 
-use super::audio_lang::is_original_audio;
 use super::track_order::order_tracks;
 use crate::ytdlp::FormatInfo;
 
@@ -20,41 +19,6 @@ use bakawatch_schema::room::AudioTrack;
 
 /// Label cap, matching the caption track sanitizer's 64-char slice.
 const MAX_LABEL_CHARS: usize = 64;
-
-/// True when the note marks an auto-dubbed rendition (`"… - dubbed-auto"`).
-#[must_use]
-pub fn is_dubbed_auto(format: &FormatInfo) -> bool {
-    format
-        .format_note
-        .as_deref()
-        .is_some_and(|note| note.to_ascii_lowercase().contains("dubbed-auto"))
-}
-
-/// True for a pairable HLS audio rendition: HLS URL safe to quote into the
-/// generated master, audio-only, AAC (YouTube itags 233/234 report no audio
-/// codec and count as AAC).
-#[must_use]
-pub fn is_pairable_audio(format: &FormatInfo) -> bool {
-    let Some(url) = format.url.as_deref() else {
-        return false;
-    };
-    let hls = format.ext.eq_ignore_ascii_case("m3u8") || url.to_ascii_lowercase().contains(".m3u8");
-    if !hls || url.bytes().any(|b| b == b'"' || b == b'\r' || b == b'\n') {
-        return false;
-    }
-    let video_missing = format
-        .video_codec
-        .as_deref()
-        .is_none_or(|v| v.eq_ignore_ascii_case("none") || v.eq_ignore_ascii_case("null"));
-    if !video_missing {
-        return false;
-    }
-    match format.audio_codec.as_deref() {
-        None => true,
-        Some(acodec) if acodec.to_ascii_lowercase().starts_with("mp4a") => true,
-        _ => false,
-    }
-}
 
 /// Display label: the note prefix before `" - "` (`"العربية - dubbed-auto"`
 /// → `"العربية"`), else the full note, else the language tag.
@@ -91,13 +55,13 @@ pub fn ordered_pairable_audio<'a>(
 ) -> Vec<&'a FormatInfo> {
     let mut keys: Vec<String> = Vec::new();
     let mut picks: Vec<&'a FormatInfo> = Vec::new();
-    for format in formats.iter().filter(|f| is_pairable_audio(f)) {
+    for format in formats.iter().filter(|f| f.is_pairable_audio()) {
         let key = dedupe_key(format);
         if let Some(index) = keys.iter().position(|k| k == &key) {
             // Prefer the original; same-signal duplicates keep the
             // later (higher-quality itag) rendition.
-            if is_original_audio(format, video_language)
-                || !is_original_audio(picks[index], video_language)
+            if format.is_original_audio(video_language)
+                || !picks[index].is_original_audio(video_language)
             {
                 picks[index] = format;
             }
@@ -108,12 +72,12 @@ pub fn ordered_pairable_audio<'a>(
     }
     let default_index = picks
         .iter()
-        .position(|f| is_original_audio(f, video_language))
+        .position(|f| f.is_original_audio(video_language))
         .unwrap_or(0);
     order_tracks(
         picks,
         default_index,
-        |f| is_dubbed_auto(f),
+        |f| f.is_dubbed_auto(),
         |f| {
             f.language
                 .as_deref()
@@ -137,8 +101,47 @@ pub fn build_audio_tracks(formats: &[FormatInfo], video_language: Option<&str>) 
                 .map(|l| l.trim().to_owned())
                 .filter(|l| !l.is_empty()),
             is_default: index == 0,
-            auto_dubbed: is_dubbed_auto(format),
+            auto_dubbed: format.is_dubbed_auto(),
             src: None,
         })
         .collect()
+}
+
+impl FormatInfo {
+    /// True when the note marks an auto-dubbed rendition (`"… - dubbed-auto"`).
+    #[must_use]
+    pub fn is_dubbed_auto(&self) -> bool {
+        self.format_note
+            .as_deref()
+            .is_some_and(|note| note.to_ascii_lowercase().contains("dubbed-auto"))
+    }
+}
+
+impl FormatInfo {
+    /// True for a pairable HLS audio rendition: HLS URL safe to quote into the
+    /// generated master, audio-only, AAC (YouTube itags 233/234 report no audio
+    /// codec and count as AAC).
+    #[must_use]
+    pub fn is_pairable_audio(&self) -> bool {
+        let Some(url) = self.url.as_deref() else {
+            return false;
+        };
+        let hls =
+            self.ext.eq_ignore_ascii_case("m3u8") || url.to_ascii_lowercase().contains(".m3u8");
+        if !hls || url.bytes().any(|b| b == b'"' || b == b'\r' || b == b'\n') {
+            return false;
+        }
+        let video_missing = self
+            .video_codec
+            .as_deref()
+            .is_none_or(|v| v.eq_ignore_ascii_case("none") || v.eq_ignore_ascii_case("null"));
+        if !video_missing {
+            return false;
+        }
+        match self.audio_codec.as_deref() {
+            None => true,
+            Some(acodec) if acodec.to_ascii_lowercase().starts_with("mp4a") => true,
+            _ => false,
+        }
+    }
 }

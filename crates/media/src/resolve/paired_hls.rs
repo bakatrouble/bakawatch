@@ -10,7 +10,7 @@
 //! The generated master is returned as content for proxy-token minting
 //! (T20); pairing returns source URLs and the plan, not tokens.
 
-use super::audio_tracks::{is_pairable_audio, ordered_pairable_audio};
+use super::audio_tracks::ordered_pairable_audio;
 use super::ladder::Selectable;
 use crate::ytdlp::FormatInfo;
 
@@ -32,16 +32,6 @@ fn is_missing_codec(value: Option<&str>) -> bool {
     value.is_none() || is_none_codec(value)
 }
 
-fn is_hls_format(format: &FormatInfo) -> bool {
-    if format.ext.eq_ignore_ascii_case("m3u8") {
-        return true;
-    }
-    format
-        .url
-        .as_deref()
-        .is_some_and(|url| url.to_ascii_lowercase().contains(".m3u8"))
-}
-
 /// Child URLs are quoted into the generated master: reject anything that
 /// would break the quoted attribute (mirrors `assertQuotable`).
 fn is_safe_playlist_url(url: &str) -> bool {
@@ -50,7 +40,7 @@ fn is_safe_playlist_url(url: &str) -> bool {
 
 fn to_video_rung(format: &FormatInfo, cap_height: u32) -> Option<PairedVideo> {
     let url = format.url.as_deref()?;
-    if !is_hls_format(format) || !is_safe_playlist_url(url) {
+    if !format.is_hls_format() || !is_safe_playlist_url(url) {
         return None;
     }
     // Video-only: no usable audio codec (explicit `none` arrives as `None`).
@@ -76,7 +66,7 @@ fn to_video_rung(format: &FormatInfo, cap_height: u32) -> Option<PairedVideo> {
 }
 
 fn to_audio(format: &FormatInfo) -> Option<PairedAudio> {
-    if !is_pairable_audio(format) {
+    if !format.is_pairable_audio() {
         return None;
     }
     let url = format.url.as_deref()?;
@@ -181,4 +171,15 @@ pub fn apply_paired_master(
     streams.push(auto);
     streams.extend(selected.streams);
     (anchor, streams, Some("auto".to_owned()))
+}
+
+impl FormatInfo {
+    fn is_hls_format(&self) -> bool {
+        if self.ext.eq_ignore_ascii_case("m3u8") {
+            return true;
+        }
+        self.url
+            .as_deref()
+            .is_some_and(|url| url.to_ascii_lowercase().contains(".m3u8"))
+    }
 }

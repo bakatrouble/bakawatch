@@ -24,20 +24,22 @@ fn languages_match(left: &str, right: &str) -> bool {
     left.trim().eq_ignore_ascii_case(right.trim())
 }
 
-/// True when `format` is the video's original-language audio.
-/// `video_language` is the extract's top-level language (`Video::language`,
-/// e.g. `"en-US"`). A track counts as original when it is flagged default,
-/// its note says `original`, or its language tag equals the video language.
-#[must_use]
-pub fn is_original_audio(format: &FormatInfo, video_language: Option<&str>) -> bool {
-    if format.audio_is_default {
-        return true;
+impl FormatInfo {
+    /// True when `format` is the video's original-language audio.
+    /// `video_language` is the extract's top-level language (`Video::language`,
+    /// e.g. `"en-US"`). A track counts as original when it is flagged default,
+    /// its note says `original`, or its language tag equals the video language.
+    #[must_use]
+    pub fn is_original_audio(&self, video_language: Option<&str>) -> bool {
+        if self.audio_is_default {
+            return true;
+        }
+        if note_marks_original(self) {
+            return true;
+        }
+        matches!(
+            (self.language.as_deref(), video_language),
+            (Some(track), Some(video)) if languages_match(track, video)
+        )
     }
-    if note_marks_original(format) {
-        return true;
-    }
-    matches!(
-        (format.language.as_deref(), video_language),
-        (Some(track), Some(video)) if languages_match(track, video)
-    )
 }

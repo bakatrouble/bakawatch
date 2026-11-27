@@ -22,7 +22,6 @@ use crate::config::WsConfig;
 use crate::playlist::cmd::PlaylistCtx;
 use crate::playlist::player_writeback::item_duration;
 use crate::resolve::thumbnail::is_fetchable_playable;
-use crate::room::playback::item_duration_ms;
 use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
 use bakawatch_egress::dns::SystemDns;
@@ -54,7 +53,7 @@ pub struct DurationJob {
     reason = "item durations are ms-scale; exact in f64."
 )]
 pub fn known_duration_secs(item: &bakawatch_schema::room::PlaylistItem) -> Option<f64> {
-    item_duration_ms(item).map(|ms| ms as f64 / 1000.0)
+    item.known_duration_ms().map(|ms| ms as f64 / 1000.0)
 }
 
 /// Build the probe job for a resolved item, or `None` when no probe is

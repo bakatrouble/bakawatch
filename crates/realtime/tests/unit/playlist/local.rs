@@ -30,7 +30,7 @@ fn params() -> AddLocalParams {
 /// Validate the transport-neutral params — the same path the REST handler
 /// takes (the socket that decodes its C2S struct into this shape).
 fn decode(params: &AddLocalParams) -> Result<ParsedAddLocal, PlaylistCmdError> {
-    parse_add_local(params)
+    ParsedAddLocal::try_from(params)
 }
 
 fn state() -> RoomState {

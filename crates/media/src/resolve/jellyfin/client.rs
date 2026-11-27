@@ -15,8 +15,8 @@ use serde::de::DeserializeOwned;
 use sha2::{Digest, Sha256};
 use url::Url;
 
+use super::JellyfinLink;
 use super::tracks::{MediaStreamDto, SourceTracks, source_tracks};
-use super::{JellyfinLink, item_page_url};
 use crate::config::JellyfinServer;
 use crate::model::{ResolveFailure, ResolvedMedia};
 use crate::upstream::upstream_buffered_client;
@@ -114,19 +114,18 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
         source_tracks(link.server, &link.item_id, &media_source_id, streams)?
     };
     let thumbnail_url = if item.image_tags.contains_key("Primary") {
-        Some(keyed_url(
-            link.server,
-            &format!("Items/{}/Images/Primary", link.item_id),
-            &[],
-        )?)
+        Some(
+            link.server
+                .keyed_url(&format!("Items/{}/Images/Primary", link.item_id), &[])?,
+        )
     } else {
         None
     };
     let master_text = master.to_string();
     Ok(ResolvedMedia {
-        source_url: item_page_url(link.server, &link.item_id),
+        source_url: link.server.item_page_url(&link.item_id),
         playable_url: master_text.clone(),
-        title: display_title(&item),
+        title: item.display_title(),
         author: None,
         duration_secs: item
             .run_time_ticks
@@ -184,7 +183,7 @@ pub(super) async fn get_json<T: DeserializeOwned>(
     let client = upstream_buffered_client().map_err(|_| {
         ResolveFailure::MetadataFailed("resolver unavailable: egress client failed".to_owned())
     })?;
-    let url = keyed_url(server, path, pairs)?;
+    let url = server.keyed_url(path, pairs)?;
     let response = client
         .get(url)
         .send()
@@ -229,44 +228,9 @@ fn playable_master_url(
             ("SegmentContainer", "ts"),
             ("MaxStreamingBitrate", bitrate.as_str()),
         ];
-        return keyed_url(server, &format!("Audio/{item_id}/master.m3u8"), &pairs);
+        return server.keyed_url(&format!("Audio/{item_id}/master.m3u8"), &pairs);
     }
-    video_master_url(server, item_id, media_source_id, None)
-}
-
-/// `Videos/{id}/master.m3u8` for one item and media source. `audio_index`
-/// picks the audio stream (`AudioStreamIndex`); `None` keeps Jellyfin's
-/// default audio.
-///
-/// Each choice carries its own `PlaySessionId`. Jellyfin keys its transcode
-/// job on the session, not on `AudioStreamIndex` alone, so without one a
-/// different audio pick reuses the job of the first (SYNC-283).
-pub(super) fn video_master_url(
-    server: &JellyfinServer,
-    item_id: &str,
-    media_source_id: &str,
-    audio_index: Option<i64>,
-) -> Result<Url, ResolveFailure> {
-    let bitrate = MAX_STREAMING_BITRATE.to_string();
-    let index = audio_index.map(|index| index.to_string());
-    let session = play_session_id(&[
-        "video",
-        item_id,
-        media_source_id,
-        index.as_deref().unwrap_or("default"),
-    ]);
-    let mut pairs = vec![
-        ("MediaSourceId", media_source_id),
-        ("PlaySessionId", session.as_str()),
-        ("VideoCodec", "h264"),
-        ("AudioCodec", "aac"),
-        ("SegmentContainer", "ts"),
-        ("MaxStreamingBitrate", bitrate.as_str()),
-    ];
-    if let Some(index) = index.as_deref() {
-        pairs.push(("AudioStreamIndex", index));
-    }
-    keyed_url(server, &format!("Videos/{item_id}/master.m3u8"), &pairs)
+    server.video_master_url(item_id, media_source_id, None)
 }
 
 /// Deterministic Jellyfin `PlaySessionId` for one transcode choice: the first
@@ -288,40 +252,6 @@ fn play_session_id(parts: &[&str]) -> String {
     hex
 }
 
-/// `<base>/<path>?<pairs…>&ApiKey=<key>`. The key is always last.
-pub(super) fn keyed_url(
-    server: &JellyfinServer,
-    path: &str,
-    pairs: &[(&str, &str)],
-) -> Result<Url, ResolveFailure> {
-    let mut url = Url::parse(&format!("{}/{path}", server.base_url))
-        .map_err(|_| ResolveFailure::MetadataFailed("invalid Jellyfin base URL".to_owned()))?;
-    {
-        let mut query = url.query_pairs_mut();
-        for (key, value) in pairs {
-            query.append_pair(key, value);
-        }
-        query.append_pair("ApiKey", server.api_key.expose());
-    }
-    Ok(url)
-}
-
-/// Title from the item: `Series SxxEyy – Name` for an episode with its
-/// series and numbers, else the item name.
-fn display_title(item: &ItemDto) -> String {
-    match (
-        item.kind.as_str(),
-        item.series_name.as_deref().map(str::trim),
-        item.parent_index_number,
-        item.index_number,
-    ) {
-        ("Episode", Some(series), Some(season), Some(episode)) if !series.is_empty() => {
-            format!("{series} S{season:02}E{episode:02} – {}", item.name)
-        }
-        _ => item.name.clone(),
-    }
-}
-
 /// Fixed wording for a transport failure. The `reqwest` text can carry the
 /// request URL, which holds the key, so it is never used.
 fn unreachable_text(error: &reqwest::Error) -> String {
@@ -329,5 +259,80 @@ fn unreachable_text(error: &reqwest::Error) -> String {
         "the Jellyfin server did not answer in time".to_owned()
     } else {
         "the Jellyfin server could not be reached".to_owned()
+    }
+}
+
+impl JellyfinServer {
+    /// `<base>/<path>?<pairs…>&ApiKey=<key>`. The key is always last.
+    pub(super) fn keyed_url(
+        &self,
+        path: &str,
+        pairs: &[(&str, &str)],
+    ) -> Result<Url, ResolveFailure> {
+        let mut url = Url::parse(&format!("{}/{path}", self.base_url))
+            .map_err(|_| ResolveFailure::MetadataFailed("invalid Jellyfin base URL".to_owned()))?;
+        {
+            let mut query = url.query_pairs_mut();
+            for (key, value) in pairs {
+                query.append_pair(key, value);
+            }
+            query.append_pair("ApiKey", self.api_key.expose());
+        }
+        Ok(url)
+    }
+}
+
+impl JellyfinServer {
+    /// `Videos/{id}/master.m3u8` for one item and media source. `audio_index`
+    /// picks the audio stream (`AudioStreamIndex`); `None` keeps Jellyfin's
+    /// default audio.
+    ///
+    /// Each choice carries its own `PlaySessionId`. Jellyfin keys its transcode
+    /// job on the session, not on `AudioStreamIndex` alone, so without one a
+    /// different audio pick reuses the job of the first (SYNC-283).
+    pub(super) fn video_master_url(
+        &self,
+        item_id: &str,
+        media_source_id: &str,
+        audio_index: Option<i64>,
+    ) -> Result<Url, ResolveFailure> {
+        let bitrate = MAX_STREAMING_BITRATE.to_string();
+        let index = audio_index.map(|index| index.to_string());
+        let session = play_session_id(&[
+            "video",
+            item_id,
+            media_source_id,
+            index.as_deref().unwrap_or("default"),
+        ]);
+        let mut pairs = vec![
+            ("MediaSourceId", media_source_id),
+            ("PlaySessionId", session.as_str()),
+            ("VideoCodec", "h264"),
+            ("AudioCodec", "aac"),
+            ("SegmentContainer", "ts"),
+            ("MaxStreamingBitrate", bitrate.as_str()),
+        ];
+        if let Some(index) = index.as_deref() {
+            pairs.push(("AudioStreamIndex", index));
+        }
+        self.keyed_url(&format!("Videos/{item_id}/master.m3u8"), &pairs)
+    }
+}
+
+impl ItemDto {
+    /// Title from the item: `Series SxxEyy – Name` for an episode with its
+    /// series and numbers, else the item name.
+    fn display_title(&self) -> String {
+        match (
+            self.kind.as_str(),
+            self.series_name.as_deref().map(str::trim),
+            self.parent_index_number,
+            self.index_number,
+        ) {
+            ("Episode", Some(series), Some(season), Some(episode)) if !series.is_empty() => {
+                format!("{series} S{season:02}E{episode:02} – {}", self.name)
+            }
+            _ => self.name.clone(),
+        }
     }
 }

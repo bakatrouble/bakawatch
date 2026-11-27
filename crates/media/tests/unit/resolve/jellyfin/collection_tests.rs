@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 use bakawatch_media::config::{JellyfinApiKey, JellyfinServer};
 use bakawatch_media::resolve::jellyfin::collection::VIRTUAL_EPISODE_REASON;
 use bakawatch_media::resolve::jellyfin::{
-    JellyfinLink, LinkKind, collection_entries, is_collection, item_page_url,
+    JellyfinLink, LinkKind, collection_entries, is_collection,
 };
 
 const KEY: &str = "KEY-collection-789";
@@ -193,7 +193,7 @@ async fn entries_link_to_key_free_item_pages_with_duration_and_thumbnail() {
         .expect("lists")
         .expect("collection");
     let pilot = &entries[0];
-    assert_eq!(pilot.url, item_page_url(&server, &id(0x1000)));
+    assert_eq!(pilot.url, server.item_page_url(&id(0x1000)));
     assert_eq!(pilot.url, format!("{base}/web/#/details?id={}", id(0x1000)));
     assert!(!pilot.url.contains(KEY));
     assert_eq!(pilot.duration_secs, Some(1800.0));

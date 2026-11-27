@@ -8,7 +8,7 @@ use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::Store;
 
-use super::{DeleteError, check_owner, confirm_matches, delete_room, is_site_admin};
+use super::{DeleteError, check_owner, confirm_matches, delete_room};
 use crate::dispatch::s2c::room_deleted_event;
 use crate::hub::RoomHub;
 
@@ -75,7 +75,7 @@ where
     let owner = check_owner(store, &saved, &actor)
         .await
         .map_err(|_| RequestError::Internal)?;
-    if !owner && !is_site_admin(&actor) {
+    if !owner && !actor.is_site_admin() {
         return Err(RequestError::Forbidden);
     }
     if !confirm_matches(&saved, attempt.confirm) {

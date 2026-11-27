@@ -15,7 +15,7 @@ use crate::room::actionlog::append_with_limit;
 use bakawatch_schema::room::action_detail::{
     ActionLogDetail, PlaybackPauseDetail, PlaybackRateDetail, PlaybackSeekDetail,
 };
-use bakawatch_schema::room::{ActionLogEntry, PlaylistItem, RoomState};
+use bakawatch_schema::room::{ActionLogEntry, RoomState};
 use bakawatch_schema::shared::PlaybackCommand;
 use bakawatch_schema::ws::ServerMessage;
 
@@ -36,7 +36,7 @@ pub fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
     let elapsed = now_ms.saturating_sub(state.playback.server_now_ms).max(0) as f64;
     let raw = state.playback.timeline_anchor_ms as f64 + elapsed * state.playback.playback_rate;
     if let Some(item) = state.playlist.first()
-        && let Some(duration) = item_duration_ms(item)
+        && let Some(duration) = item.known_duration_ms()
     {
         raw.min(duration as f64)
     } else {
@@ -47,13 +47,6 @@ pub fn projected_ms(state: &RoomState, now_ms: i64) -> f64 {
 /// Monotonic server clock: never moves backwards.
 fn next_server_now_ms(previous: i64, now_ms: i64) -> i64 {
     previous.saturating_add(1).max(now_ms)
-}
-
-/// Current item duration in ms when known: `durationSeconds`
-/// or `durationMs` in the item extras. Non-positive/non-finite is unknown.
-/// `pub(crate)` so the advance op reuses the same duration source.
-pub(crate) fn item_duration_ms(item: &PlaylistItem) -> Option<i64> {
-    item.known_duration_ms()
 }
 
 /// Every success bumps `generation` and stamps `updated_at`.
@@ -193,7 +186,7 @@ pub fn apply_seek_logged(
     let from_ms = projected_ms(state, now_ms).max(0.0).floor() as i64;
     let mut to_ms = target_ms.floor() as i64;
     if let Some(item) = state.playlist.first()
-        && let Some(duration) = item_duration_ms(item)
+        && let Some(duration) = item.known_duration_ms()
     {
         to_ms = to_ms.min(duration);
     }

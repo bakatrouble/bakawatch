@@ -17,6 +17,6 @@ use bakawatch_store::Store;
 pub async fn session_actor(store: &Store, session: &Session) -> Result<Option<Caller>, ()> {
     caller::session_account(store, session)
         .await
-        .map(|account| account.as_ref().map(caller::account_caller))
+        .map(|account| account.as_ref().map(Caller::from))
         .map_err(|_| ())
 }

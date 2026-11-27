@@ -21,16 +21,6 @@ use bakawatch_store::Store;
 use bakawatch_store::sql::SqlStoreError;
 
 /// Build the account [`Caller`] for a live (non-disabled) account row.
-/// The admin role is carried through; room rights still come from room
-/// roles only.
-#[must_use]
-pub fn account_caller(account: &AccountView) -> Caller {
-    Caller::Account {
-        user_id: account.uid.clone(),
-        site_role: account.site_role,
-    }
-}
-
 /// Login methods on the account: `local` when a password is set, plus
 /// `oidc` when the identities set holds an OIDC link.
 #[must_use]
@@ -71,5 +61,5 @@ pub async fn session_caller(
     Ok(session_account(store, session)
         .await?
         .as_ref()
-        .map(account_caller))
+        .map(Caller::from))
 }

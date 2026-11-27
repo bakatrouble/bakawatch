@@ -4,9 +4,7 @@
 
 use crate::room::gate::UNAUTHORIZED_CODE;
 use crate::room::state::now_ms;
-use bakawatch_media::local::relay::{
-    ChunkMessage, ChunkOutcome, parse_chunk_frame, parse_chunk_payload,
-};
+use bakawatch_media::local::relay::{ChunkMessage, ChunkOutcome, parse_chunk_frame};
 use bakawatch_media::local::viewer::issue_viewer_capability;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::FanoutEvent;
@@ -45,7 +43,7 @@ pub fn accept_chunk_json(
     data: Option<&str>,
     error: Option<&str>,
 ) -> Vec<ServerMessage> {
-    match parse_chunk_payload(ChunkMessage {
+    match ChunkOutcome::try_from(ChunkMessage {
         request_id,
         local_media_id,
         data,

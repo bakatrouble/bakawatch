@@ -69,12 +69,6 @@ pub fn classify<'a>(raw: &str, servers: &'a [JellyfinServer]) -> Option<Jellyfin
     })
 }
 
-/// The key-free item page link for `server` and `item_id`.
-#[must_use]
-pub fn item_page_url(server: &JellyfinServer, item_id: &str) -> String {
-    format!("{}/web/#/details?id={item_id}", server.base_url)
-}
-
 /// Normalize a pasted URL for storage and resolve.
 ///
 /// A recognised link on a configured server becomes its key-free item page
@@ -87,7 +81,7 @@ pub fn item_page_url(server: &JellyfinServer, item_id: &str) -> String {
 /// is not an accepted shape.
 pub fn normalize_pasted(raw: &str, servers: &[JellyfinServer]) -> Result<String, UnsupportedLink> {
     if let Some(link) = classify(raw, servers) {
-        return Ok(item_page_url(link.server, &link.item_id));
+        return Ok(link.server.item_page_url(&link.item_id));
     }
     if carries_server_key(raw, servers) {
         return Err(UnsupportedLink);
@@ -162,4 +156,12 @@ pub(super) fn valid_item_id(id: &str) -> Option<String> {
     let digits = id.chars().filter(char::is_ascii_hexdigit).count();
     let shaped = id.len() <= 36 && id.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
     (digits == 32 && shaped).then(|| id.to_owned())
+}
+
+impl JellyfinServer {
+    /// The key-free item page link for `server` and `item_id`.
+    #[must_use]
+    pub fn item_page_url(&self, item_id: &str) -> String {
+        format!("{}/web/#/details?id={item_id}", self.base_url)
+    }
 }

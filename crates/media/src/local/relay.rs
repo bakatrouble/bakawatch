@@ -314,31 +314,35 @@ pub enum ChunkParseError {
 /// Parse a decoded C2S `local-media:chunk` message. Whitespace-only ids are
 /// rejected, but a padded id keeps its raw form for the parked-request
 /// lookup.
-pub fn parse_chunk_payload(msg: ChunkMessage<'_>) -> Result<ChunkOutcome, ChunkParseError> {
-    // Whitespace-only ids are rejected, but a padded id keeps its raw form
-    // for the parked-request lookup.
-    if msg.request_id.trim().is_empty() {
-        return Err(ChunkParseError::BadPayload);
-    }
-    if let Some(message) = msg.error {
-        return Ok(ChunkOutcome::ProviderError {
+impl TryFrom<ChunkMessage<'_>> for ChunkOutcome {
+    type Error = ChunkParseError;
+
+    fn try_from(msg: ChunkMessage<'_>) -> Result<Self, Self::Error> {
+        // Whitespace-only ids are rejected, but a padded id keeps its raw form
+        // for the parked-request lookup.
+        if msg.request_id.trim().is_empty() {
+            return Err(ChunkParseError::BadPayload);
+        }
+        if let Some(message) = msg.error {
+            return Ok(ChunkOutcome::ProviderError {
+                request_id: msg.request_id.to_owned(),
+                message: message.to_owned(),
+            });
+        }
+        let local_media_id = msg
+            .local_media_id
+            .filter(|id| !id.trim().is_empty())
+            .ok_or(ChunkParseError::BadPayload)?;
+        let encoded = msg.data.ok_or(ChunkParseError::BadPayload)?;
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(encoded)
+            .map_err(|_| ChunkParseError::BadPayload)?;
+        Ok(ChunkOutcome::Data(IncomingChunk {
             request_id: msg.request_id.to_owned(),
-            message: message.to_owned(),
-        });
+            local_media_id: local_media_id.to_owned(),
+            bytes,
+        }))
     }
-    let local_media_id = msg
-        .local_media_id
-        .filter(|id| !id.trim().is_empty())
-        .ok_or(ChunkParseError::BadPayload)?;
-    let encoded = msg.data.ok_or(ChunkParseError::BadPayload)?;
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(encoded)
-        .map_err(|_| ChunkParseError::BadPayload)?;
-    Ok(ChunkOutcome::Data(IncomingChunk {
-        request_id: msg.request_id.to_owned(),
-        local_media_id: local_media_id.to_owned(),
-        bytes,
-    }))
 }
 
 /// Binary fast path for C2S `local-media:chunk`: `u32 BE

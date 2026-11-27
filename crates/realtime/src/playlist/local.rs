@@ -125,34 +125,38 @@ pub fn sanitize_media_title(raw: &str) -> Option<String> {
 /// shapes on the transport; the bounds below (uuid id, sanitized name,
 /// trimmed MIME, size range, finite positive duration) match the
 /// `playlistAddLocalSchema` reads. Any violation is `BadPayload`.
-pub fn parse_add_local(params: &AddLocalParams) -> Result<ParsedAddLocal, PlaylistCmdError> {
-    if !is_uuid(&params.local_media_id) {
-        return Err(PlaylistCmdError::BadPayload);
-    }
-    let name = sanitize_media_title(&params.name).ok_or(PlaylistCmdError::BadPayload)?;
-    let mime_type = params.mime_type.trim();
-    if mime_type.is_empty() || mime_type.chars().count() > MAX_MIME_CHARS {
-        return Err(PlaylistCmdError::BadPayload);
-    }
-    if !(1..=MAX_SIZE_BYTES).contains(&params.size_bytes) {
-        return Err(PlaylistCmdError::BadPayload);
-    }
-    let duration_secs = match params.duration_seconds {
-        None => None,
-        Some(secs) => {
-            if !secs.is_finite() || secs <= 0.0 || secs > MAX_DURATION_SECS {
-                return Err(PlaylistCmdError::BadPayload);
-            }
-            Some(secs)
+impl TryFrom<&AddLocalParams> for ParsedAddLocal {
+    type Error = PlaylistCmdError;
+
+    fn try_from(params: &AddLocalParams) -> Result<Self, Self::Error> {
+        if !is_uuid(&params.local_media_id) {
+            return Err(PlaylistCmdError::BadPayload);
         }
-    };
-    Ok(ParsedAddLocal {
-        local_media_id: params.local_media_id.clone(),
-        name,
-        mime_type: mime_type.to_owned(),
-        size_bytes: params.size_bytes,
-        duration_secs,
-    })
+        let name = sanitize_media_title(&params.name).ok_or(PlaylistCmdError::BadPayload)?;
+        let mime_type = params.mime_type.trim();
+        if mime_type.is_empty() || mime_type.chars().count() > MAX_MIME_CHARS {
+            return Err(PlaylistCmdError::BadPayload);
+        }
+        if !(1..=MAX_SIZE_BYTES).contains(&params.size_bytes) {
+            return Err(PlaylistCmdError::BadPayload);
+        }
+        let duration_secs = match params.duration_seconds {
+            None => None,
+            Some(secs) => {
+                if !secs.is_finite() || secs <= 0.0 || secs > MAX_DURATION_SECS {
+                    return Err(PlaylistCmdError::BadPayload);
+                }
+                Some(secs)
+            }
+        };
+        Ok(ParsedAddLocal {
+            local_media_id: params.local_media_id.clone(),
+            name,
+            mime_type: mime_type.to_owned(),
+            size_bytes: params.size_bytes,
+            duration_secs,
+        })
+    }
 }
 
 /// Insert the `local_file` item as `resolving`: `playbackMode: relay`, the

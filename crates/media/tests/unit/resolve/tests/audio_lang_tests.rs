@@ -2,7 +2,6 @@
 // over auto-dubbed tracks (YouTube D4slpOsnXPY ships 20+ dubbed renditions).
 
 use super::*;
-use bakawatch_media::resolve::audio_lang as audio_lang_mod;
 
 /// Audio-only HLS rendition in the Rust yt-dlp crate spelling (both codecs
 /// absent means an AAC rendition, e.g. YouTube itag 233/234).
@@ -89,16 +88,13 @@ fn real_extract_prefers_english_original_audio() {
         "chosen note: {:?}",
         chosen.format_note
     );
-    assert!(audio_lang_mod::is_original_audio(chosen, video_language));
+    assert!(chosen.is_original_audio(video_language));
 }
 
 /// No language data anywhere: keep the previous first-track-wins behaviour.
 #[test]
 fn falls_back_to_first_track_without_language_data() {
-    assert!(!audio_lang_mod::is_original_audio(
-        &hls_audio("a", None, None, false),
-        None
-    ));
+    assert!(!hls_audio("a", None, None, false).is_original_audio(None));
     let formats = vec![
         hls_video("v720", 720),
         hls_audio("a-first", None, None, false),
@@ -119,8 +115,8 @@ fn original_track_wins_even_when_not_first() {
         Some("American English - original (original)"),
         false,
     );
-    assert!(!audio_lang_mod::is_original_audio(&dubbed, Some("en-US")));
-    assert!(audio_lang_mod::is_original_audio(&original, Some("en-US")));
+    assert!(!dubbed.is_original_audio(Some("en-US")));
+    assert!(original.is_original_audio(Some("en-US")));
     let formats = vec![hls_video("v720", 720), dubbed, original];
     let paired =
         bakawatch_media::resolve::paired_hls::pick_paired_hls(&formats, 1080, Some("en-US"))

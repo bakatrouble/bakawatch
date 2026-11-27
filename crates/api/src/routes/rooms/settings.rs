@@ -43,6 +43,7 @@ use crate::routes::http_problem::problem_response;
 use bakawatch_auth::caller;
 use bakawatch_realtime::room::settings::{SettingsAttempt, SettingsRefusal, patch_settings};
 use bakawatch_schema::http::RoomSettingsPatch;
+use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::shared::room::snapshot::snapshot_payload;
 
 fn err(status: StatusCode, code: &str) -> Response {
@@ -95,7 +96,7 @@ pub async fn patch_room_settings(
     let session_actor = async {
         caller::session_account(&state.store, &session)
             .await
-            .map(|account| account.as_ref().map(caller::account_caller))
+            .map(|account| account.as_ref().map(Caller::from))
             .map_err(|_| ())
     };
     let anonymous = match (&patch.identity.user_id, &patch.identity.user_secret) {

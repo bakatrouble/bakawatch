@@ -16,7 +16,7 @@ use bakawatch_store::repos::rooms::RenameOutcome;
 use crate::dispatch::s2c::room_renamed_event;
 use crate::hub::RoomHub;
 use crate::hub::changes::publish_room_changed;
-use crate::room::lifecycle::delete::{check_owner, is_site_admin};
+use crate::room::lifecycle::delete::check_owner;
 
 pub mod sponsor;
 pub mod validate;
@@ -133,7 +133,7 @@ where
     let owner = check_owner(store, &saved, &actor)
         .await
         .map_err(|_| SettingsRefusal::Internal)?;
-    let admin = is_site_admin(&actor);
+    let admin = actor.is_site_admin();
     let patch = authorize_and_validate(&saved, &actor, owner, admin, attempt.patch)?;
     // The password hash is computed before the write; the fenced write below
     // applies the patch to the record it re-reads, so a concurrent edit to
