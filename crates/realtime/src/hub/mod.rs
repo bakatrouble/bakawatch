@@ -9,6 +9,7 @@ pub mod backend;
 pub mod changes;
 pub mod departure;
 pub mod fanout;
+pub mod ghosts;
 pub mod local_media;
 pub mod playlist;
 pub mod preview;

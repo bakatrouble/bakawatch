@@ -72,6 +72,7 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
             if cached.sponsor_pending() {
                 state.tick_sponsor(&room, &cached).await;
             }
+            state.prune_unheartbeated(&room, &cached).await;
             let now = now_ms();
             if should_emit_presence_batch(now, last_emit) {
                 last_emit = Some(now);

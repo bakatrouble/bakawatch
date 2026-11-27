@@ -54,7 +54,25 @@ pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<PresenceEntry>
     })
 }
 
+/// How long a participant may go without its first heartbeat before it is
+/// treated as a leftover row (the viewers list hides stale viewers at the
+/// same age).
+pub const UNHEARTBEATED_GRACE_MS: i64 = 60_000;
+
 impl RoomState {
+    /// Participants that never sent a heartbeat (`updatedAt` still `0`) and
+    /// joined before `cutoff_ms`. A row like that is a leftover, not a viewer:
+    /// an unknown age is never hidden, so it would stay in the list forever.
+    #[must_use]
+    pub fn unheartbeated_before(&self, cutoff_ms: i64) -> Vec<String> {
+        let cutoff = from_unix_millis(cutoff_ms);
+        self.participants
+            .iter()
+            .filter(|(_, p)| p.presence.updated_at == 0 && p.connected_at < cutoff)
+            .map(|(uid, _)| uid.clone())
+            .collect()
+    }
+
     /// Apply `participant:update {paused?, loading?, error?, currentTimeMs?}`
     /// from its decoded [`ParticipantUpdateMessage`]. Provided fields patch;
     /// `error: null`/`""` clears. `currentTimeMs` must be finite and `>= 0`.

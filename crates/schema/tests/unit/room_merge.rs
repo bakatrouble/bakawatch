@@ -36,6 +36,36 @@ fn presence_less_guest_is_not_a_participant() {
 }
 
 #[test]
+fn unheartbeated_before_picks_only_old_rows_that_never_heartbeated() {
+    let mut state = create_room_state("r", "owner", OwnerKind::User, 1);
+    state.add_participant(
+        "old-silent",
+        Participant::new(Role::Guest, from_unix_millis(10)),
+        10,
+    );
+    state.add_participant(
+        "new-silent",
+        Participant::new(Role::Guest, from_unix_millis(900)),
+        900,
+    );
+    state.add_participant(
+        "old-beating",
+        Participant::new(Role::Guest, from_unix_millis(10)),
+        10,
+    );
+    state
+        .participants
+        .get_mut("old-beating")
+        .expect("present")
+        .presence
+        .updated_at = 500;
+
+    let picked = state.unheartbeated_before(100);
+
+    assert_eq!(picked, vec!["old-silent".to_owned()]);
+}
+
+#[test]
 fn live_guest_keeps_its_participant_row() {
     let split = split_with_two_joined();
     let merged = RoomState::merge(split.durable, split.ephemeral, &HashMap::new());
