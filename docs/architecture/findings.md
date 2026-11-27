@@ -24,7 +24,7 @@ These are places where the code disagrees with its comments or with the publishe
 
 ## Unused code
 
-The full verified inventory is in [unused-code.md](unused-code.md): no item is unused anywhere, 4 are used only by tests or benches, and none are reachable only from other unused code. The list below is the first pass.
+The full verified inventory is in [unused-code.md](unused-code.md): no item is unused anywhere, none is used only by tests or benches, and none is reachable only from other unused code. The list below is the first pass.
 
 - Workers with no production caller: `spawn_reclaim_task` (the variant without shutdown). (`spawn_caption_enrichment` was removed: captions come from the yt-dlp extract.) See [workers/README.md](workers/README.md).
 - Store methods with no production caller: `tokens::proxy_url` (no caller; listed in [unused-code.md](unused-code.md)). Removed: `RoomsRepo::register_room` (the claim writes the registry row), `LiveRoomsRepo::rename_record`, `Store::claim_room_slug`, `hgetall_many`, `mget_many` and `account_exists`. `release_room_slug` has a production caller (`LiveRoomsRepo::release_claim`). See [rust/store/README.md](rust/store/README.md).

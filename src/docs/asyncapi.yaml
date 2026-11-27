@@ -433,7 +433,7 @@ operations:
       already paused changes nothing.
     tags:
     - name: playback
-  apply_seek:
+  apply_seek_logged:
     action: send
     channel:
       $ref: "#/channels/api_ws"

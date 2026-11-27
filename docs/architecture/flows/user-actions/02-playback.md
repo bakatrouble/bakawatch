@@ -192,7 +192,7 @@ control still renders).
 
 **Backend chain.**
 
-- `playback:seek` → `crates/ws/src/inbound/playback.rs` → `apply_seek` /
+- `playback:seek` → `crates/ws/src/inbound/playback.rs` →
   `apply_seek_logged` (`crates/realtime/src/room/playback/mod.rs`): the
   target is clamped to the current item's known duration, the anchor is set,
   `server_now_ms` advances monotonically, `generation` and

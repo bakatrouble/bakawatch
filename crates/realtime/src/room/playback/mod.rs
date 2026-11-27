@@ -166,7 +166,10 @@ pub fn apply_pause(
 }
 
 // Seek: snap the anchor to `target_ms`, clamped to the item duration when
-// known. Infallible once parsed.
+// known. Infallible once parsed. `log_entry == false` is an in-progress
+// scrub report: the position still moves for everyone (so the room follows
+// the scrub), but no action-log entry is written, so one scrub is one entry
+// at its end.
 //
 /// @channel /api/ws
 /// Seek to a timestamp.
@@ -175,13 +178,6 @@ pub fn apply_pause(
 /// @send PlaybackSeek: $PlaybackSeekMessage
 /// @openapi message PlaybackSeek
 /// name: playback:seek
-pub fn apply_seek(state: &mut RoomState, target_ms: f64, actor: &str, now_ms: i64, limit: u32) {
-    apply_seek_logged(state, target_ms, actor, now_ms, limit, true);
-}
-
-/// Seek with an explicit log decision. `log_entry == false` is an in-progress
-/// scrub report: the position still moves for everyone (so the room follows the
-/// scrub), but no action-log entry is written, so one scrub is one entry at its end.
 #[allow(
     clippy::cast_possible_truncation,
     reason = "seeks clamped non-negative and to duration; `as` saturates on absurd inputs."

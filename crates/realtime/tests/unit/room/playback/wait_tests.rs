@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use bakawatch_realtime::room::playback::wait::{
     WAIT_CAP_MS, WAIT_THRESHOLD_MS, evaluate_wait, wait_pending,
 };
-use bakawatch_realtime::room::playback::{apply_pause, apply_play, apply_seek};
+use bakawatch_realtime::room::playback::{apply_pause, apply_play, apply_seek_logged};
 use bakawatch_realtime::room::presence::apply_participant_update;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::{
@@ -251,7 +251,7 @@ fn seek_during_a_wait_keeps_it() {
     let mut state = playing_room();
     stall(&mut state, "mod", NOW - 1_000);
     evaluate_wait(&mut state, NOW, LIMIT);
-    apply_seek(&mut state, 42_000.0, "owner", NOW + 100, LIMIT);
+    apply_seek_logged(&mut state, 42_000.0, "owner", NOW + 100, LIMIT, true);
     assert!(state.playback.wait.is_some());
     assert!(state.playback.paused);
     assert_eq!(state.playback.timeline_anchor_ms, 42_000);

@@ -6,12 +6,6 @@ Method: every `pub`/`pub(crate)` item in `crates/*/src`, `src/`, `tests/` and `b
 
 Re-verified on `master 049e46f0` after the typing refactor, the unused-key cleanup, the web outer-behaviour pass, the Rust test-helper relocation and the ResolveLease/AirPlay/exposure pass: every remaining row was checked again with ripgrep. File:line values are current. Rows whose item was removed, or now has a production caller, were dropped. Classes were recomputed from the current reference counts. Web rows were checked against `web/src` and `web/e2e` (generated code excluded; barrel re-exports count as no use).
 
-## Rust — class (b): referenced only by tests, benches or test helpers
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `apply_seek` | function | crates/realtime/src/room/playback/mod.rs:178 | b | wrapper of `apply_seek_logged(..., log_entry = true)`; production calls `apply_seek_logged` directly (command path and sponsor paths), only `wait_tests.rs` calls the wrapper | remove the wrapper, or use it in the command path |
-
 ## Web — exported symbols never imported
 
 Evidence for every row: the declaration is exported, but no file under `web/src` (generated code excluded) imports or otherwise consumes it. Class (a) has no reference even in tests; (b) is referenced only by `*.test.ts`. Each declaration was checked with ripgrep over `web/src` and `web/e2e`; barrel re-exports count as no use.
@@ -40,9 +34,9 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 
 | Area | Class a (unused anywhere) | Class b (tests only) | Class c (unused-code-only / internal-only) |
 | --- | --- | --- | --- |
-| Rust | 0 | 1 | 0 |
+| Rust | 0 | 0 | 0 |
 | Web exported symbols | 0 | 3 | 0 |
-| **Total** | **0** | **4** | **0** |
+| **Total** | **0** | **3** | **0** |
 
 ## Uncertain items
 
