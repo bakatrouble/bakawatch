@@ -124,7 +124,7 @@ fn failed_resolve_sets_error_and_keeps_row() {
 /// transport maps the failure to `invalid_payload`).
 #[test]
 fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
-    use bakawatch_schema::shared::playlist::command::decode_playlist_command;
+    use crate::support::decode_playlist;
     fn envelope(msg_type: &str, fields: serde_json::Value) -> serde_json::Value {
         let mut envelope = fields;
         envelope.as_object_mut().expect("fields object").insert(
@@ -159,7 +159,7 @@ fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
             json!({"itemId": "item-1", "title": "Title"}),
         ),
     ] {
-        decode_playlist_command(msg_type, &envelope(msg_type, fields.clone()))
+        decode_playlist(msg_type, &envelope(msg_type, fields.clone()))
             .unwrap_or_else(|_| panic!("valid {msg_type} decodes: {fields}"));
     }
     // Each invalid shape fails the struct decode, and so do the removed
@@ -198,7 +198,7 @@ fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
         ("playlist:nope", json!({})),
     ] {
         assert!(
-            decode_playlist_command(msg_type, &envelope(msg_type, fields.clone())).is_err(),
+            decode_playlist(msg_type, &envelope(msg_type, fields.clone())).is_err(),
             "reject {msg_type} {fields}"
         );
     }

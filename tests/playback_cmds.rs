@@ -6,7 +6,7 @@
 //! gate itself is covered in `dispatch::router`'s unit tests (T10 runs before
 //! any of this code).
 //!
-//! Commands run through the typed path: [`decode_command`] validates the
+//! Commands run through the typed path: [`decode_playback`] validates the
 //! flat envelope through the `ws::schema` struct, [`apply_command`] mutates.
 
 #![allow(
@@ -29,12 +29,26 @@ use bakawatch_schema::room::action_detail::{
 };
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
-use bakawatch_schema::shared::playback::command::decode_command;
 use bakawatch_schema::shared::{PlaybackCommand, PlaybackError, RoomControlPayload};
+use bakawatch_schema::ws::ClientMessage;
 use bakawatch_schema::ws::ServerMessage;
+use bakawatch_schema::ws::client::playback_command_from_message;
 
 fn rig() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1000)
+}
+
+/// Decode a flat envelope through the typed client-message union, as the
+/// transport does: `msg_type` tags the envelope, then serde picks the variant.
+/// `Err` is the `invalid_payload` the transport would nack.
+fn decode_playback(msg_type: &str, envelope: &Value) -> Result<PlaybackCommand, PlaybackError> {
+    let mut tagged = envelope.clone();
+    if let Some(object) = tagged.as_object_mut() {
+        object.insert("type".to_owned(), Value::String(msg_type.to_owned()));
+    }
+    let msg: ClientMessage =
+        serde_json::from_value(tagged).map_err(|_| PlaybackError::InvalidPayload)?;
+    playback_command_from_message(&msg)
 }
 
 /// Decode a fields-only payload as the flat envelope for `msg_type`, then
@@ -51,7 +65,7 @@ fn run(
         .as_object_mut()
         .expect("fields object")
         .insert("type".to_owned(), Value::String(msg_type.to_owned()));
-    let cmd: PlaybackCommand = decode_command(msg_type, &envelope)?;
+    let cmd: PlaybackCommand = decode_playback(msg_type, &envelope)?;
     apply_command(state, &cmd, actor, now, 500);
     Ok(())
 }
@@ -169,7 +183,7 @@ fn seek_without_duration_rejects_bad_targets_only() {
 fn seek_typed_decoding_rejects_bad_envelopes() {
     // Valid envelope decodes through the struct; each invalid shape nacks
     // `invalid_payload`, covering every decode failure of the seek family.
-    decode_command(
+    decode_playback(
         "playback:seek",
         &json!({"type": "playback:seek", "targetMs": 1000.0}),
     )
@@ -182,14 +196,14 @@ fn seek_typed_decoding_rejects_bad_envelopes() {
         json!({"type": "playback:seek", "targetMs": f64::NAN}),
     ] {
         assert_eq!(
-            decode_command("playback:seek", &bad).unwrap_err(),
+            decode_playback("playback:seek", &bad).unwrap_err(),
             PlaybackError::InvalidPayload,
             "reject {bad}"
         );
     }
     // Unknown message types never decode as playback commands.
     assert_eq!(
-        decode_command("playlist:add:url", &json!({"type": "playlist:add:url"})).unwrap_err(),
+        decode_playback("playlist:add:url", &json!({"type": "playlist:add:url"})).unwrap_err(),
         PlaybackError::InvalidPayload
     );
 }
@@ -197,8 +211,8 @@ fn seek_typed_decoding_rejects_bad_envelopes() {
 #[test]
 fn play_pause_typed_decoding_rejects_bad_envelopes() {
     // Valid envelopes (with and without the advisory playhead) decode.
-    decode_command("playback:play", &json!({"type": "playback:play"})).expect("bare play decodes");
-    decode_command(
+    decode_playback("playback:play", &json!({"type": "playback:play"})).expect("bare play decodes");
+    decode_playback(
         "playback:pause",
         &json!({"type": "playback:pause", "currentTimeMs": 12.5}),
     )
@@ -210,12 +224,12 @@ fn play_pause_typed_decoding_rejects_bad_envelopes() {
         json!({"type": "playback:pause", "currentTimeMs": "soon"}),
     ] {
         assert_eq!(
-            decode_command("playback:play", &bad).map(|_| ()),
-            decode_command("playback:pause", &bad).map(|_| ()),
+            decode_playback("playback:play", &bad).map(|_| ()),
+            decode_playback("playback:pause", &bad).map(|_| ()),
             "play and pause agree on {bad}"
         );
         assert_eq!(
-            decode_command("playback:play", &bad).unwrap_err(),
+            decode_playback("playback:play", &bad).unwrap_err(),
             PlaybackError::InvalidPayload,
             "reject {bad}"
         );
@@ -255,7 +269,7 @@ fn rate_bounds_reject_out_of_range() {
 
 #[test]
 fn rate_typed_decoding_rejects_bad_envelopes() {
-    decode_command(
+    decode_playback(
         "playback:rate",
         &json!({"type": "playback:rate", "playbackRate": 1.5}),
     )
@@ -267,7 +281,7 @@ fn rate_typed_decoding_rejects_bad_envelopes() {
         json!({"type": "playback:rate", "playbackRate": "fast"}),
     ] {
         assert_eq!(
-            decode_command("playback:rate", &bad).unwrap_err(),
+            decode_playback("playback:rate", &bad).unwrap_err(),
             PlaybackError::InvalidPayload,
             "reject {bad}"
         );
@@ -285,7 +299,7 @@ fn video_and_playlist_loop_messages_are_removed() {
             "{msg_type} is not a command"
         );
         assert_eq!(
-            decode_command(msg_type, &json!({"type": msg_type, "mode": "once"})).unwrap_err(),
+            decode_playback(msg_type, &json!({"type": msg_type, "mode": "once"})).unwrap_err(),
             PlaybackError::InvalidPayload,
             "{msg_type} does not decode"
         );

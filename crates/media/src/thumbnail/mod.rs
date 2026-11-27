@@ -57,16 +57,6 @@ pub fn cache_dir() -> PathBuf {
     )
 }
 
-/// True when the `ffmpeg` binary runs (checked once per call; generation
-/// treats a missing binary as a plain failure, a no-op on the item).
-#[must_use]
-pub fn ffmpeg_available() -> bool {
-    std::process::Command::new("ffmpeg")
-        .arg("-version")
-        .output()
-        .is_ok_and(|out| out.status.success())
-}
-
 /// Why a thumbnail build failed. `Blocked` fires before ffprobe/ffmpeg
 /// spawn, so the SSRF gate rejects private addresses without running
 /// anything.

@@ -65,19 +65,3 @@ fn cap_applies_to_paired_rungs() {
     let paired = pick_paired_hls(&formats, 1080, None).expect("pairs");
     assert!(paired.videos.iter().all(|v| v.height <= 1080));
 }
-
-#[test]
-fn parses_fixture_master_playlist() {
-    let bytes = include_bytes!("../../../tests/fixtures/youtube_paired_master.m3u8");
-    let variants = parse_master_playlist(bytes).expect("fixture parses");
-    assert_eq!(variants.len(), 3);
-    let heights: Vec<Option<u64>> = variants.iter().map(|v| v.height).collect();
-    assert!(heights.contains(&Some(360)));
-    assert!(heights.contains(&Some(720)));
-}
-
-#[test]
-fn rejects_media_playlist_as_master() {
-    let media = b"#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nseg.ts\n#EXT-X-ENDLIST\n";
-    assert!(parse_master_playlist(media).is_err());
-}

@@ -27,7 +27,8 @@ use bakawatch_schema::room::TextTrack;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState};
 use bakawatch_schema::shared::PlaybackMode;
-use bakawatch_schema::shared::playlist::command::decode_playlist_command;
+use bakawatch_schema::ws::ClientMessage;
+use bakawatch_schema::ws::client::playlist_command_from_message;
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::live_store;
 
@@ -44,8 +45,9 @@ fn run_advance(
         "itemId": item_id,
         "reason": reason,
     });
-    let cmd = decode_playlist_command("playlist:advance", &envelope)
-        .map_err(|_| PlaylistCmdError::BadPayload)?;
+    let msg: ClientMessage =
+        serde_json::from_value(envelope).map_err(|_| PlaylistCmdError::BadPayload)?;
+    let cmd = playlist_command_from_message(&msg).map_err(|_| PlaylistCmdError::BadPayload)?;
     apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }
 

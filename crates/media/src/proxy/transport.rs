@@ -66,7 +66,7 @@ pub trait UpstreamTransport: Clone + Send + Sync {
 
 /// Production [`UpstreamTransport`] on a redirect-disabled client.
 ///
-/// Deviation from `upstream_client()` (documented, deliberate): reqwest's
+/// Deviation from `build_upstream_client` (documented, deliberate): reqwest's
 /// redirect policy is client-level, so the shared egress client (which
 /// follows up to 10) cannot serve this endpoint — a manual single hop with
 /// an SSRF re-check is required. Proxy handling is identical: the builder

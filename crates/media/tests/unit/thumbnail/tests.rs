@@ -8,8 +8,10 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_media::ffprobe::probe_attached_pic;
 use bakawatch_media::thumbnail::keys::{is_valid_key, offset_secs, thumbnail_key, thumbnail_url};
 use bakawatch_media::thumbnail::{
-    GenerateError, ThumbnailCache, ThumbnailSource, ffmpeg_available, generate_thumbnail,
+    GenerateError, ThumbnailCache, ThumbnailSource, generate_thumbnail,
 };
+
+use crate::support::ffmpeg_available;
 
 static TEST_DIR_SEQ: AtomicU64 = AtomicU64::new(0);
 

@@ -7,9 +7,7 @@ use http::Request as HttpRequest;
 use serde_json::json;
 use tower::ServiceExt as _;
 
-use bakawatch_ratelimit::http::{
-    MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, keyed_limit, keyed_limit_nonzero,
-};
+use bakawatch_ratelimit::http::{MEDIA_CHECK_BURST, MEDIA_CHECK_PER_MINUTE, keyed_limit_nonzero};
 use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_ratelimit::metrics::*;
 use bakawatch_ratelimit::nonzero;
@@ -86,8 +84,12 @@ async fn stacked_counters_attribute_to_the_innermost_limit() {
     let metrics = RateLimitMetrics::new();
     // Inner governor with a smaller burst rejects first; the outer
     // counter must skip the marked response (no double count).
-    let inner = keyed_limit(10, 2, ClientIpExtractor::new(), test_denial)
-        .expect("test constants are nonzero");
+    let inner = keyed_limit_nonzero(
+        nonzero(10),
+        nonzero(2),
+        ClientIpExtractor::new(),
+        test_denial,
+    );
     let app = axum::Router::new()
         .route(
             "/api/media/check",

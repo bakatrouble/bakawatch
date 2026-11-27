@@ -1,9 +1,9 @@
 //! Selectable-stream ladder (T19).
 //!
-//! Heights are capped by [`PLAYBACK_MAX_HEIGHT`] (1080). The same constant drives [`ytdlp_format_args`], so the
+//! Heights are capped by [`PLAYBACK_MAX_HEIGHT`] (1080). The same constant drives [`ytdlp_selection_args`], so the
 //! yt-dlp `-f`/`-S` selection and the ladder can never disagree.
 //!
-//! The format-args builder lives here, not in [`ytdlp`](crate::ytdlp): the ladder
+//! The selection-args builder lives here, not in [`ytdlp`](crate::ytdlp): the ladder
 //! cap ([`PLAYBACK_MAX_HEIGHT`]) drives both the `-f`/`-S` selection and the
 //! rung filter, so the two can never disagree. T16 applies the selection
 //! args per extract on a cloned downloader (the crate takes args at builder
@@ -21,9 +21,9 @@ pub const PLAYBACK_MAX_HEIGHT: u32 = 1080;
 pub const LADDER_HEIGHTS: [u32; 4] = [360, 480, 720, 1080];
 
 /// yt-dlp selection flags (no `--dump-single-json`, no URL): the per-extract
-/// args T16 applies on its cloned downloader. Kept separate from
-/// [`ytdlp_format_args`] because the crate appends the dump flag and the URL
-/// itself; passing them inside the args would duplicate the URL positionally.
+/// args T16 applies on its cloned downloader. The crate appends the dump flag
+/// and the URL itself; passing them inside the args would duplicate the URL
+/// positionally.
 #[must_use]
 pub fn ytdlp_selection_args(max_height: u32) -> Vec<String> {
     vec![
@@ -36,16 +36,6 @@ pub fn ytdlp_selection_args(max_height: u32) -> Vec<String> {
         // smallest 1080p file (AV1), which many browsers render as black video.
         format!("res:{max_height},codec:h264:vp9:av01,acodec:mp4a:opus,+size,+br"),
     ]
-}
-
-/// yt-dlp dump args.
-/// The caller appends nothing: `source_url` is already included last.
-#[must_use]
-pub fn ytdlp_format_args(source_url: &str, max_height: u32) -> Vec<String> {
-    let mut args = ytdlp_selection_args(max_height);
-    args.push("--dump-single-json".to_owned());
-    args.push(source_url.to_owned());
-    args
 }
 
 /// True for an explicit yt-dlp `none` codec marker (case-insensitive).

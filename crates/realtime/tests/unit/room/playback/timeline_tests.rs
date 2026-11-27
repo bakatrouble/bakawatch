@@ -16,17 +16,26 @@ use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::shared::AdvanceReason;
 use bakawatch_schema::shared::PlaybackOp;
-use bakawatch_schema::shared::playlist::command::decode_playlist_command;
+
+use crate::support::decode_playlist;
 
 /// Kept here (instead of `playback.rs`) to hold that file under the line
-/// cap: the C2S playback commands round-trip through their wire names.
+/// cap: the C2S playback commands carry their wire names.
 #[test]
-fn op_message_types_round_trip() {
+fn op_message_types_are_the_playback_wire_names() {
     assert_eq!(PlaybackOp::ALL.len(), 6);
-    for op in PlaybackOp::ALL {
-        assert_eq!(PlaybackOp::from_message_type(op.message_type()), Some(op));
+    let names: Vec<&str> = PlaybackOp::ALL.iter().map(|op| op.message_type()).collect();
+    for wire in [
+        "playback:play",
+        "playback:pause",
+        "playback:seek",
+        "playback:rate",
+        "sponsorblock:cancel",
+        "sponsorblock:undo",
+    ] {
+        assert!(names.contains(&wire), "missing {wire}");
     }
-    assert_eq!(PlaybackOp::from_message_type("playlist:select"), None);
+    assert!(!names.contains(&"playlist:select"));
 }
 
 const NOW: i64 = 1_700_000_000_000;
@@ -48,8 +57,7 @@ fn run_cmd(
         "type".to_owned(),
         serde_json::Value::String(msg_type.to_owned()),
     );
-    let cmd =
-        decode_playlist_command(msg_type, &envelope).map_err(|_| PlaylistCmdError::BadPayload)?;
+    let cmd = decode_playlist(msg_type, &envelope).map_err(|_| PlaylistCmdError::BadPayload)?;
     bakawatch_realtime::resolve::live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }
 

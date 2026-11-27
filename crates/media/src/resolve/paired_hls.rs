@@ -5,7 +5,7 @@
 //! in a generated master. The default
 //! (original-language, else first) rendition is the `DEFAULT=YES` alternate;
 //! the player switches the rest per-viewer via hls.js, so room playback
-//! state never changes. Parsing uses `m3u8-rs`; nothing here is handrolled.
+//! state never changes.
 //!
 //! The generated master is returned as content for proxy-token minting
 //! (T20); pairing returns source URLs and the plan, not tokens.
@@ -181,47 +181,4 @@ pub fn apply_paired_master(
     streams.push(auto);
     streams.extend(selected.streams);
     (anchor, streams, Some("auto".to_owned()))
-}
-
-/// One variant parsed from a master playlist (via `m3u8-rs`).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MasterVariant {
-    /// Variant playlist URI as listed in the master.
-    pub uri: String,
-    /// Frame height in px, when the variant declares a resolution.
-    pub height: Option<u64>,
-    /// Declared bandwidth.
-    pub bandwidth: u64,
-    /// CODECS attribute, when present.
-    pub codecs: Option<String>,
-}
-
-/// Parse errors from [`parse_master_playlist`].
-#[derive(Debug, thiserror::Error)]
-pub enum HlsParseError {
-    /// The bytes are not a parseable master playlist.
-    #[error("not a parseable HLS master playlist")]
-    NotMaster,
-}
-
-/// Parse an HLS master playlist with `m3u8-rs` (no handrolled parsing).
-pub fn parse_master_playlist(bytes: &[u8]) -> Result<Vec<MasterVariant>, HlsParseError> {
-    let playlist =
-        m3u8_rs::parse_master_playlist_res(bytes).map_err(|_| HlsParseError::NotMaster)?;
-    // The crate parser is lenient: a media playlist parses as a master with
-    // zero variants. That carries no renditions, so reject it as well.
-    if playlist.variants.iter().all(|v| v.is_i_frame) {
-        return Err(HlsParseError::NotMaster);
-    }
-    Ok(playlist
-        .variants
-        .into_iter()
-        .filter(|v| !v.is_i_frame)
-        .map(|v| MasterVariant {
-            uri: v.uri,
-            height: v.resolution.map(|r| r.height),
-            bandwidth: v.bandwidth,
-            codecs: v.codecs,
-        })
-        .collect())
 }

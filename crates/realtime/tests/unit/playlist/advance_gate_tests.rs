@@ -9,12 +9,12 @@
 //! the exact function both backends (Fake and Live) call, so Fake/Live
 //! parity holds by construction.
 
+use crate::support::decode_playlist;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
 use bakawatch_realtime::resolve::live::SyncOutcome;
 use bakawatch_realtime::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
-use bakawatch_schema::shared::playlist::command::decode_playlist_command;
 
 const NOW: i64 = 1_700_000_000_000;
 
@@ -40,8 +40,8 @@ fn run_advance(
         "itemId": item_id,
         "reason": reason,
     });
-    let cmd = decode_playlist_command("playlist:advance", &envelope)
-        .map_err(|_| PlaylistCmdError::BadPayload)?;
+    let cmd =
+        decode_playlist("playlist:advance", &envelope).map_err(|_| PlaylistCmdError::BadPayload)?;
     bakawatch_realtime::resolve::live::apply_sync_op(state, &cmd, &ctx(), can_mutate)
 }
 

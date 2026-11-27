@@ -1,32 +1,11 @@
 use std::time::Duration;
 
-use bakawatch_media::upstream::{
-    UPSTREAM_BUFFERED_TIMEOUT, upstream_buffered_client, upstream_client,
-};
-
-#[test]
-fn builds_and_constructs_requests_without_io() {
-    let client = upstream_client().unwrap();
-    // `RequestBuilder::build` performs no I/O; it only proves the client
-    // is usable. `.invalid.` never resolves, and nothing is sent.
-    let req = client
-        .get("http://example.invalid/media")
-        .build()
-        .expect("request builds");
-    assert_eq!(req.url().host_str(), Some("example.invalid"));
-    assert_eq!(req.method(), reqwest::Method::GET);
-}
-
-#[test]
-fn distinct_builds_are_independent_clients() {
-    let a = upstream_client().unwrap();
-    let b = upstream_client().unwrap();
-    // Separate `Client` values share no connection pool.
-    assert!(!std::ptr::eq(&raw const a, &raw const b));
-}
+use bakawatch_media::upstream::{UPSTREAM_BUFFERED_TIMEOUT, upstream_buffered_client};
 
 #[test]
 fn buffered_client_builds_requests_without_io() {
+    // `RequestBuilder::build` performs no I/O; it only proves the client
+    // is usable. `.invalid.` never resolves, and nothing is sent.
     let client = upstream_buffered_client().unwrap();
     let req = client
         .get("http://example.invalid/media")

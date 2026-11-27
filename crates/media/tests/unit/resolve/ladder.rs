@@ -19,16 +19,6 @@ fn format(id: &str, url: &str, height: Option<u32>) -> FormatInfo {
 }
 
 #[test]
-fn format_args_use_cap_in_format_and_sort() {
-    let args = ytdlp_format_args("https://example.com/v", PLAYBACK_MAX_HEIGHT);
-    let joined = args.join(" ");
-    assert!(joined.contains("bestvideo*[height<=1080]+bestaudio/best[height<=1080]/best"));
-    assert!(joined.contains("res:1080,codec:h264:vp9:av01,acodec:mp4a:opus,+size,+br"));
-    assert!(joined.contains("--no-playlist"));
-    assert!(args.last().unwrap().ends_with("/v"));
-}
-
-#[test]
 fn ladder_caps_at_1080() {
     let formats = vec![
         format("h360", "https://cdn.example/360.mp4", Some(360)),

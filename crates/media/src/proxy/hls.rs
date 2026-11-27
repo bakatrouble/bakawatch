@@ -69,13 +69,6 @@ impl<D> ProxyHls<D> {
             ttl: Duration::from_secs(HLS_REWRITE_CACHE_TTL_SECS),
         }
     }
-
-    /// Override the cache TTL (tests use `Duration::ZERO` for always-miss).
-    #[must_use]
-    pub fn with_ttl(mut self, ttl: Duration) -> Self {
-        self.ttl = ttl;
-        self
-    }
 }
 
 impl<D> HlsRewrite for ProxyHls<D>

@@ -235,7 +235,6 @@ fn removed_video_loop_has_no_handler() {
     let router = Router::new();
     let msg_type = "playback:loop:video";
     assert_eq!(HandlerId::for_message_type(msg_type), None);
-    assert_eq!(PlaybackOp::from_message_type(msg_type), None);
     let RouteOutcome::Reply(events) = router.route(
         msg_type,
         rate_kind(msg_type),

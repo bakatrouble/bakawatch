@@ -19,9 +19,19 @@
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use bakawatch_media::ffprobe::{ffprobe_available, probe_attached_pic};
+use bakawatch_media::ffprobe::probe_attached_pic;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
+
+/// True when the `ffprobe` binary runs. This binary stays separate from the
+/// unit tests (see the module docs), so it carries its own copy of the probe
+/// that `tests/unit/support.rs` also provides.
+fn ffprobe_available() -> bool {
+    std::process::Command::new("ffprobe")
+        .arg("-version")
+        .output()
+        .is_ok_and(|out| out.status.success())
+}
 
 /// Budget for the child to appear after the probe starts.
 const SPAWN_BUDGET: Duration = Duration::from_secs(5);
