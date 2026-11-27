@@ -5,9 +5,11 @@
 //! per-room [`RoomCache`](super::RoomCache) (fed by pub/sub) serves the
 //! state, so idle rooms cost nothing. Presence uses the fake-able
 //! [`should_emit_presence_batch`] cadence; `room:control` fires when the
-//! cached playlist differs from the last one announced (the baseline is the
-//! first cached playlist). Playback changes announce themselves, and presence
-//! moves the live revision on every update, so neither drives this frame.
+//! cached playlist or playback generation differs from the last one announced
+//! (the baseline is the first cached state). The generation covers the
+//! playback changes the ticker makes itself (buffering wait, SponsorBlock).
+//! Presence moves the live revision on every update, so it does not drive this
+//! frame.
 
 use std::convert::Infallible;
 use std::time::Duration;
@@ -77,6 +79,7 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
         let mut last_emit: Option<i64> = None;
         let mut baselined = false;
         let mut last_playlist: Option<Vec<PlaylistItem>> = None;
+        let mut last_generation: Option<u64> = None;
         loop {
             ticker.tick().await;
             if state.is_draining() {
@@ -101,6 +104,7 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
                 // Suppress the initial `room:control`: the baseline is the
                 // first cached playlist, like the earlier priming GET.
                 last_playlist = Some(cached.playlist.clone());
+                last_generation = Some(cached.generation);
                 baselined = true;
             }
             if wait_pending(&cached) {
@@ -117,8 +121,11 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
                     presence_batch_event(&room, presence_entries(&cached)),
                 ));
             }
-            if last_playlist.as_ref() != Some(&cached.playlist) {
+            if last_playlist.as_ref() != Some(&cached.playlist)
+                || last_generation != Some(cached.generation)
+            {
                 last_playlist = Some(cached.playlist.clone());
+                last_generation = Some(cached.generation);
                 state
                     .fanout()
                     .publish(FanoutEvent::room(&room, control_event(&cached)));

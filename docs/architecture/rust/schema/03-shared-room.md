@@ -191,8 +191,8 @@ Built by `of(state, server_wall_now_ms)`.
 
 `{ type, roomId, payload: RoomControlPayload }`. `structure(state)` and
 `playback(state, server_wall_now_ms)` build the two shapes. The structure shape
-is emitted on join, on a playlist change (the ticker compares the cached
-playlist), and the playback shape on each playback mutation. Both
+is emitted on join, when the cached playlist or generation changes (the ticker
+compares them), and the playback shape on each playback mutation. Both
 shapes carry `instanceId`; the web client drops frames of another instance and
 frames older than the newest it applied for the instance (see
 `flows/ws/07-server-state.md`).

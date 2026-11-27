@@ -190,3 +190,31 @@ async fn revision_only_commit_emits_no_control() {
     );
     state.drain();
 }
+
+/// A playback change the ticker makes itself (a buffering wait ending, a
+/// SponsorBlock skip) moves the generation: the ticker announces it.
+#[tokio::test]
+async fn control_fires_on_a_generation_change() {
+    let room = "ticker-cache-5";
+    let (state, _sock) = started_state(room).await;
+    let mut rx = state.subscribe();
+    ensure_started(room, state.clone());
+    assert!(next_of(&mut rx, "presence:batch", 500, 10).await.is_some());
+    for _ in 0..100 {
+        if state.room_cache().get(room).await.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let live = state.backend().store().live.clone();
+    let mut next = live.get_state(room).await.expect("read").expect("room");
+    next.revision = next.revision.saturating_add(1);
+    next.generation = next.generation.saturating_add(1);
+    live.put_state(&next).await.expect("write");
+    let control = next_of(&mut rx, "room:control", 500, 10).await;
+    assert_eq!(
+        control.expect("control event")["payload"]["state"]["revision"],
+        next.revision
+    );
+    state.drain();
+}

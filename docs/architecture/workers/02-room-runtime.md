@@ -85,8 +85,9 @@ Step detail:
 4. SponsorBlock skip (`tick_sponsor`): same copy-then-write shape.
 5. `presence:batch`: emitted when `should_emit_presence_batch(now, last_emit)`
    is true — always the first time, then at least 250 ms apart.
-6. `room:control`: emitted when the cached playlist differs from the last
-   emitted/baselined one. Presence and the live revision do not trigger it.
+6. `room:control`: emitted when the cached playlist or generation differs from
+   the last emitted/baselined one. Presence and the live revision alone do not
+   trigger it.
 
 ### Messages it sends
 

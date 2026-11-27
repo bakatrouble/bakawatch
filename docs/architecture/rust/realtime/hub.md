@@ -149,9 +149,10 @@ Started lazily by the first join, stopped when the room goes quiet or the
 server drains. The 250 ms interval drives emissions only — no Valkey reads; the
 room cache serves the state. `presence:batch` uses
 `dispatch::should_emit_presence_batch`; `room:control` fires when the cached
-playlist differs from the last one announced (the baseline is the first cached
-playlist). Presence moves the live revision on every update, so the revision
-is not the trigger. The buffering wait and the SponsorBlock skip are advanced
+playlist or the playback generation differs from the last one announced (the
+baseline is the first cached state). The generation covers the ticker's own
+playback changes (buffering wait, SponsorBlock). Presence moves the live
+revision on every update, so the revision is not the trigger. The buffering wait and the SponsorBlock skip are advanced
 on this cadence.
 
 | Item | Signature | Behaviour |
@@ -165,8 +166,7 @@ draining or when the registry says the room is empty; read the cache (`None` →
 continue); baseline `last_revision` on the first cached state (suppresses the
 initial `room:control`); run wait and sponsor ticks when pending; emit
 `presence:batch` on cadence; emit `room:control` when the live revision
-differs from the last announced playlist (playback commands publish their own
-frames and do not change the playlist). On an empty room: `room_cache.evict(room)`, then `release_ticker_if_empty`;
+differs from the last announced one (the playlist or the generation). On an empty room: `room_cache.evict(room)`, then `release_ticker_if_empty`;
 if a join raced in, the subscriber is restarted and the loop continues. On
 drain, the loop ends after `evict` and the `TickerClaim` drop releases the claim.
 

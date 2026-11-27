@@ -122,7 +122,8 @@ Every frame of a room carries the room instance and the ordering counters:
   gets a new one. It is the only identity of a room instance on the wire.
 - `revision` (structure shape) is the live fence: every commit moves it, the
   durable and the ephemeral ones alike, so it orders the commits of one room.
-  Presence and cursor updates move it too, but they do not change the playlist.
+  Presence and cursor updates move it too, but they change neither the playlist
+  nor the generation, so they emit no structure frame.
 - `generation` (playback shape) moves with every playback mutation.
 
 Nodes do not share an ordering, so a frame can arrive after a newer one from
@@ -139,7 +140,7 @@ join reply the clock holds no instance, and broadcast frames are dropped.
 | Emitter | Shape | Recipients | Trigger |
 | --- | --- | --- | --- |
 | `inbound::join::announce_join` | structure | room (sender included) | every accepted join |
-| `hub::ticker::ensure_started` loop | structure | room | cached playlist differs from the last one announced (250 ms tick) |
+| `hub::ticker::ensure_started` loop | structure | room | cached playlist or generation differs from the last one announced (250 ms tick) |
 | `inbound::playback::handle_playback` | playback | room | a playback command that changed state |
 | `inbound::playback::handle_playback` (no-op branch) | playback | sender only | play/pause already in the requested state |
 | `inbound::presence_media::handle_seek_preview` | playback | room | `seek:preview` accepted |
