@@ -115,7 +115,7 @@ where
 
     let now = now_ms();
     let (next, ()) = room_state_update(store, attempt.room_id, |state: &mut RoomState| {
-        state.remove_participant(target, now);
+        state.forget_participant(target, now);
         state.append_with_limit(
             participant_kick_entry(actor.user_id(), target, target_role, now),
             attempt.action_log_limit,

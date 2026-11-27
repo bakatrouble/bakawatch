@@ -46,16 +46,6 @@ pub fn room_pending_prunes() -> &'static str {
     "room:pending-prunes"
 }
 
-/// `user:{uid}:rooms` — SET of room ids owned by `uid` with
-/// `ownerKind == user`, maintained by the room-claim Lua script
-/// (`slugs.rs`) and cleared on delete (`delete_store.rs`). Anonymous-owned
-/// rooms are never members, so `/api/me/rooms` reads exactly this set.
-/// Rooms created before this set existed have no member (backfill gap).
-#[must_use]
-pub fn user_rooms(uid: &str) -> String {
-    format!("user:{uid}:rooms")
-}
-
 /// `viewer:{roomId}:{userId}` — viewer capability, TTL 3600 s.
 #[must_use]
 pub fn viewer_capability(room_id: &str, user_id: &str) -> String {

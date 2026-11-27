@@ -159,7 +159,7 @@ async fn create_refused_by_an_existing_claim_leaves_the_winner_and_retry_succeed
         .await
         .expect("live read")
         .expect("the winner's record stays");
-    assert_eq!(kept.owner_id, "someone-else");
+    assert_eq!(kept.owner_ids(), ["someone-else"]);
 
     store
         .live
@@ -176,6 +176,6 @@ async fn create_refused_by_an_existing_claim_leaves_the_winner_and_retry_succeed
         .await
         .expect("read")
         .expect("winner's record");
-    assert_eq!(state.owner_id, "user-1");
+    assert_eq!(state.owner_ids(), ["user-1"]);
     store.live.release_claim(&slug).await.expect("cleanup");
 }

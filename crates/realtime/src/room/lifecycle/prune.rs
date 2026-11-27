@@ -1,32 +1,30 @@
 //! Owner succession on prune.
 //!
-//! When the owner's last socket leaves a room, [`schedule_owner_prune`]
+//! When the last connected owner leaves a room, [`schedule_owner_prune`]
 //! queues the room in `room:pending-prunes` with a deadline
-//! [`OWNER_PRUNE_GRACE_MS`] ahead. A user owner whose account no longer
-//! exists is due at once. [`prune_once`] runs on a timer: each due room
-//! whose owner is still absent moves to [`prune_successor`] through
-//! [`transfer_ownership_on_prune`], written with the room-state CAS, so the
-//! log entry and the owner fields land together. Rooms whose owner came
-//! back, whose state is gone, or that have no successor leave the queue
-//! unchanged. A room whose CAS conflicts stays queued for the next pass.
+//! [`OWNER_PRUNE_GRACE_MS`] ahead. [`prune_once`] runs on a timer: each due
+//! room that still has no connected owner gets a new owner through
+//! [`RoomState::promote_successor`]: the oldest connected moderator, else the
+//! oldest connected guest. The change is written with the room-state CAS, so
+//! the log entry and the role land together. Rooms that have a connected
+//! owner again, whose state is gone, or with no connected candidate leave
+//! the queue unchanged. A room whose CAS conflicts stays queued for the next
+//! pass.
 //!
-//! [`prune_successor`]: bakawatch_schema::room::rules::ownership::prune_successor
+//! [`RoomState::promote_successor`]: bakawatch_schema::room::RoomState::promote_successor
 
-use std::future::Future;
 use std::time::Duration;
 
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
+use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::rules::actionlog::action_log_limit;
-use bakawatch_schema::room::rules::ownership::{OwnerKindResolver, transfer_ownership_on_prune};
 use bakawatch_schema::room::rules::state::now_ms;
-use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::live::CasOutcome;
-use bakawatch_store::sql::SqlStoreError;
 
-/// Grace between the owner leaving and the succession: 60 s.
+/// Grace between the last connected owner leaving and the succession: 60 s.
 pub const OWNER_PRUNE_GRACE_MS: i64 = 60_000;
 /// How often the prune pass runs. Short against the grace so a due room is
 /// handled soon after its deadline.
@@ -46,77 +44,28 @@ pub enum PruneError {
 pub struct PruneOutcome {
     /// Rooms taken from the queue (due at the pass time).
     pub due: usize,
-    /// Rooms whose ownership moved to a successor.
-    pub transferred: usize,
+    /// Rooms that gained an owner.
+    pub promoted: usize,
 }
 
 fn store_err(err: &dyn std::fmt::Debug) -> PruneError {
     PruneError::Store(format!("{err:?}"))
 }
 
-/// Production [`OwnerKindResolver`]: an identity with an account row is a
-/// user, anything else is anonymous. Reads SQL through the accounts repo.
-#[derive(Clone, Debug)]
-pub struct AccountKind {
-    store: Store,
-}
-
-impl AccountKind {
-    /// Resolver over the connected store.
-    #[must_use]
-    pub fn new(store: Store) -> Self {
-        Self { store }
-    }
-}
-
-impl OwnerKindResolver for AccountKind {
-    type Error = SqlStoreError;
-
-    fn resolve_owner_kind(
-        &self,
-        user_id: &str,
-    ) -> impl Future<Output = Result<OwnerKind, Self::Error>> + Send {
-        let store = self.store.clone();
-        let uid = user_id.to_owned();
-        async move {
-            let account = store.accounts.find_by_uid(&uid).await?;
-            Ok(if account.is_some() {
-                OwnerKind::User
-            } else {
-                OwnerKind::Anonymous
-            })
-        }
-    }
-}
-
-/// Queue `room_id` for owner succession after `owner_id` (of `owner_kind`)
-/// left it. A user owner whose account is gone is due now; anyone else gets
-/// [`OWNER_PRUNE_GRACE_MS`] from `now`.
+/// Queue `room_id` for owner succession after its last connected owner left.
+/// The room is due [`OWNER_PRUNE_GRACE_MS`] after `now`. Re-queuing moves
+/// the deadline.
 ///
 /// # Errors
-/// [`PruneError::Store`] when the account lookup or the queue write fails.
+/// [`PruneError::Store`] when the queue write fails.
 pub async fn schedule_owner_prune(
     store: &Store,
     room_id: &str,
-    owner_id: &str,
-    owner_kind: OwnerKind,
     now: i64,
 ) -> Result<(), PruneError> {
-    let account_gone = owner_kind == OwnerKind::User
-        && store
-            .accounts
-            .find_by_uid(owner_id)
-            .await
-            .map_err(|err| store_err(&err))?
-            .is_none();
-    let due_at = if account_gone {
-        now
-    } else {
-        now.saturating_add(OWNER_PRUNE_GRACE_MS)
-    };
     store
         .live
-        .mark_pending_prune(room_id, due_at)
+        .mark_pending_prune(room_id, now.saturating_add(OWNER_PRUNE_GRACE_MS))
         .await
         .map_err(|err| store_err(&err))
 }
@@ -138,23 +87,20 @@ pub async fn prune_once(
         .map_err(|err| store_err(&err))?;
     let mut outcome = PruneOutcome {
         due: due.len(),
-        transferred: 0,
+        promoted: 0,
     };
     for room_id in &due {
         if prune_room(store, room_id, now, configured_action_log_limit).await? {
-            outcome.transferred += 1;
+            outcome.promoted += 1;
         }
     }
-    if outcome.transferred > 0 {
-        tracing::info!(
-            transferred = outcome.transferred,
-            "owner succession applied"
-        );
+    if outcome.promoted > 0 {
+        tracing::info!(promoted = outcome.promoted, "owner succession applied");
     }
     Ok(outcome)
 }
 
-/// Settle one due room; `true` when its owner moved.
+/// Settle one due room; `true` when it gained an owner.
 async fn prune_room(
     store: &Store,
     room_id: &str,
@@ -170,12 +116,7 @@ async fn prune_room(
         dequeue(store, room_id).await?;
         return Ok(false);
     };
-    if state.participants.contains_key(&state.owner_id) {
-        dequeue(store, room_id).await?;
-        return Ok(false);
-    }
-    let next = successor_state(store, &state, now, configured_action_log_limit).await?;
-    let Some(next) = next else {
+    let Some(next) = successor_state(&state, now, configured_action_log_limit) else {
         dequeue(store, room_id).await?;
         return Ok(false);
     };
@@ -199,25 +140,16 @@ async fn prune_room(
     }
 }
 
-/// `state` with ownership moved to its successor, or `None` when no other
-/// participant can take it.
-async fn successor_state(
-    store: &Store,
+/// `state` with a successor promoted to owner, or `None` when no change is
+/// due (a connected owner exists, or no connected participant can take it).
+fn successor_state(
     state: &RoomState,
     now: i64,
     configured_action_log_limit: u32,
-) -> Result<Option<RoomState>, PruneError> {
+) -> Option<RoomState> {
     let mut next = state.clone();
-    let resolver = AccountKind::new(store.clone());
-    let moved = transfer_ownership_on_prune(
-        &mut next,
-        &resolver,
-        now,
-        action_log_limit(configured_action_log_limit),
-    )
-    .await
-    .map_err(|err| store_err(&err))?;
-    Ok(moved.map(|_| next))
+    next.promote_successor(now, action_log_limit(configured_action_log_limit))?;
+    Some(next)
 }
 
 async fn dequeue(store: &Store, room_id: &str) -> Result<(), PruneError> {

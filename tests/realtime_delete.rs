@@ -317,7 +317,7 @@ async fn delete_user_room_clears_only_its_owner_member() {
 
 #[tokio::test]
 async fn delete_anonymous_room_touches_no_owner_index() {
-    let (store, kv) = fixture().await;
+    let (store, _kv) = fixture().await;
     put_room(
         &store,
         &create_room_state("a1", "anon-1", OwnerKind::Anonymous, 1),
@@ -341,5 +341,4 @@ async fn delete_anonymous_room_touches_no_owner_index() {
     assert!(!indexed(&store, "a1").await);
     assert!(indexed(&store, "u1").await);
     assert!(owner_listed(&store, "owner-1", "u1").await);
-    assert!(!kv.has_key(&keys::user_rooms("anon-1")).await);
 }

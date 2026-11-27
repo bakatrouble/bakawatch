@@ -55,7 +55,7 @@ async fn owner_pause_fans_out_guest_pause_rejected() {
     let snapshot = h::next_of_type(&mut owner, "room:snapshot", TIMEOUT)
         .await
         .expect("owner snapshot");
-    assert_eq!(snapshot["payload"]["ownerId"], uid.as_str());
+    assert_eq!(snapshot["payload"]["owners"][0], uid.as_str());
 
     let mut guest = h::ws_connect(&e2e, None).await;
     guest

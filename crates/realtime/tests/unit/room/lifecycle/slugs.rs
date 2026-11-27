@@ -46,23 +46,22 @@ fn validation_table() {
     assert_eq!(SlugError::RetriesExhausted.reason(), "slug_taken");
 }
 
-/// The claim/release scripts parse the state JSON for `ownerId` /
-/// `ownerKind` (`user`), so the serialized field names are a contract:
-/// a rename here must update the store scripts
-/// ([`bakawatch_store::store::ops::RELEASE_SLUG_SCRIPT`]).
+/// The claim/release scripts parse the state JSON for the owner and creator
+/// fields, so the serialized field names are a contract.
 #[test]
-fn claim_scripts_owner_field_contract() {
+fn creator_record_carries_the_owner_as_a_role() {
     use bakawatch_schema::room::OwnerKind;
     use bakawatch_schema::room::create_room_state;
     let owned = create_room_state("r1", "u1", OwnerKind::User, 7);
     let json = serde_json::to_string(&owned).expect("serialize");
     let value: serde_json::Value = serde_json::from_str(&json).expect("parse");
-    assert_eq!(value["ownerId"], "u1");
-    assert_eq!(value["ownerKind"], "user");
+    assert!(value.get("ownerId").is_none(), "no single owner field");
+    assert_eq!(value["creator"]["kind"], "user");
+    assert_eq!(value["participants"]["u1"]["role"], "owner");
     let anon = create_room_state("r2", "a1", OwnerKind::Anonymous, 7);
     let json = serde_json::to_string(&anon).expect("serialize");
     let value: serde_json::Value = serde_json::from_str(&json).expect("parse");
-    assert_eq!(value["ownerKind"], "anonymous");
+    assert_eq!(value["creator"]["kind"], "anonymous");
 }
 
 fn unique_tag() -> String {

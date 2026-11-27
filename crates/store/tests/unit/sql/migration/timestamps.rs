@@ -16,7 +16,6 @@ pub(super) async fn check_timestamp_columns(db: &DatabaseConnection, backend: Db
                 ("rooms", "created_at"),
                 ("rooms", "updated_at"),
                 ("rooms", "empty_since"),
-                ("rooms", "owner_updated_at"),
                 ("rooms", "join_password_updated_at"),
                 ("accounts", "created_at"),
                 ("identities", "created_at"),

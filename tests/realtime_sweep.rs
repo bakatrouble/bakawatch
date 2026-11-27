@@ -22,7 +22,6 @@ use bakawatch_store::Store;
 use bakawatch_store::repos::rooms::generate_random_slug;
 use bakawatch_store::repos::rooms::is_permanent;
 use bakawatch_store::test_helpers::{Kv, live_valkey};
-use bakawatch_store::valkey::keys;
 
 const T0: i64 = 1_700_000_000_000;
 const HOUR_MS: i64 = 60 * 60 * 1000;
@@ -109,7 +108,7 @@ async fn sweepable_table() {
 
 #[tokio::test]
 async fn empty_temporary_room_kept_until_24h_then_deleted() {
-    let (store, kv) = fixture().await;
+    let (store, _kv) = fixture().await;
     let mut temp = create_room_state(&generate_random_slug(), "u1", OwnerKind::User, T0);
     temp.empty_since = Some(from_unix_millis(T0));
     put_room(&store, &temp).await;
@@ -142,10 +141,6 @@ async fn empty_temporary_room_kept_until_24h_then_deleted() {
     assert!(
         !store.live.slug_indexed(&room).await.expect("index read"),
         "index freed"
-    );
-    assert!(
-        kv.set_members(&keys::user_rooms("u1")).await.is_empty(),
-        "owner index cleaned"
     );
 }
 

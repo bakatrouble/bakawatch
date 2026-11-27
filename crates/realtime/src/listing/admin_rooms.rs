@@ -1,7 +1,6 @@
 //! The admin room listing: every room state, sorted by slug, one page at a
 //! time with the total.
 
-use bakawatch_schema::room::OwnerKind;
 use bakawatch_store::Store;
 use time::OffsetDateTime;
 
@@ -10,11 +9,9 @@ use time::OffsetDateTime;
 pub struct RoomSummary {
     /// Room slug.
     pub room_id: String,
-    /// Owner id (account uid or anonymous user id).
-    pub owner_id: String,
-    /// Whether the owner is an account or anonymous.
-    pub owner_kind: OwnerKind,
-    /// Participants in the room now.
+    /// User ids holding the owner role, sorted.
+    pub owners: Vec<String>,
+    /// Connected participants in the room now.
     pub participant_count: usize,
     /// When the room was created.
     pub created_at: OffsetDateTime,
@@ -44,9 +41,12 @@ pub async fn list_rooms(store: &Store, limit: u64, offset: u64) -> Option<RoomPa
         .iter()
         .map(|saved| RoomSummary {
             room_id: saved.room_id.clone(),
-            owner_id: saved.owner_id.clone(),
-            owner_kind: saved.owner_kind,
-            participant_count: saved.participants.len(),
+            owners: saved.owner_ids(),
+            participant_count: saved
+                .participants
+                .values()
+                .filter(|p| p.is_connected())
+                .count(),
             created_at: saved.created_at,
             updated_at: saved.updated_at,
         })

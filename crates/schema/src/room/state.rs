@@ -23,7 +23,8 @@ use crate::instant::from_unix_millis;
 #[cfg(feature = "sea-orm")]
 use sea_orm::{DeriveActiveEnum, EnumIter};
 
-/// Who owns a room: a logged-in user id, or an anonymous `userId` identity.
+/// The kind of account behind an identity: a logged-in user id, or an
+/// anonymous `userId` identity. Used for the creator audit record.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
@@ -44,7 +45,10 @@ pub enum OwnerKind {
     Anonymous,
 }
 
-/// Room role: owner/moderator may mutate, guest may not; security ops stay owner-only.
+/// Room role. Owners are equal: any owner may change settings, roles,
+/// kick, and manage the playlist, and the room always keeps at least one.
+/// Moderators may mutate; guests may not. Owner status is the role itself,
+/// stored per user id in the room's roles, so there is no single owner field.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
@@ -65,17 +69,16 @@ pub enum Role {
 }
 
 /// The persisted room record (`room:{id}:state`, no TTL).
+///
+/// Owners are the participants whose [`Role`] is [`Role::Owner`]. A
+/// participant who has left keeps its durable role (owner or moderator) with
+/// the offline placeholder from [`Participant::offline`]; only guests are
+/// dropped on departure.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RoomState {
     pub room_id: String,
-    /// Persisted owner; changed only via ownership transfer, never derived from presence.
-    pub owner_id: String,
-    pub owner_kind: OwnerKind,
-    /// When the owner last changed.
-    #[serde(with = "time::serde::rfc3339")]
-    pub owner_updated_at: OffsetDateTime,
-    /// Who created the room (audit); stable across ownership transfers.
+    /// Who created the room (audit); the creator starts as an owner.
     pub creator: Creator,
     /// Per-room YouTube IFrame override: `Some(on/off)` pins the
     /// room, `None` falls back to the `YOUTUBE_IFRAME_DEFAULT` server
@@ -187,9 +190,6 @@ impl RoomState {
             .collect();
         Self {
             room_id: durable.room_id,
-            owner_id: durable.owner_id,
-            owner_kind: durable.owner_kind,
-            owner_updated_at: durable.owner_updated_at,
             creator: durable.creator,
             youtube_iframe: durable.youtube_iframe,
             sponsor_block: durable.sponsor_block,
@@ -224,25 +224,24 @@ impl RoomState {
     }
 }
 
-/// Build a fresh room state: the creator is also the first owner. `now_ms` is
-/// the clock reading: the playback clock takes it as millis, the stamped
-/// instants take it as [`from_unix_millis`].
+/// Build a fresh room state: the creator starts as an owner, offline until
+/// its join. `now_ms` is the clock reading: the playback clock takes it as
+/// millis, the stamped instants take it as [`from_unix_millis`].
 #[must_use]
 pub fn create_room_state(
     room_id: &str,
-    owner_id: &str,
-    owner_kind: OwnerKind,
+    creator_id: &str,
+    creator_kind: OwnerKind,
     now_ms: i64,
 ) -> RoomState {
     let now = from_unix_millis(now_ms);
+    let mut participants = HashMap::new();
+    participants.insert(creator_id.to_owned(), Participant::offline(Role::Owner));
     RoomState {
         room_id: room_id.to_owned(),
-        owner_id: owner_id.to_owned(),
-        owner_kind,
-        owner_updated_at: now,
         creator: Creator {
-            id: owner_id.to_owned(),
-            kind: owner_kind,
+            id: creator_id.to_owned(),
+            kind: creator_kind,
         },
         youtube_iframe: None,
         sponsor_block: None,
@@ -256,7 +255,7 @@ pub fn create_room_state(
             server_now_ms: now_ms,
             ..Playback::default()
         },
-        participants: HashMap::new(),
+        participants,
         action_log: Vec::new(),
         room_security: RoomSecurity::default(),
         created_at: now,

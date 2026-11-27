@@ -67,4 +67,18 @@ impl Participant {
             presence: PresenceFields::default(),
         }
     }
+
+    /// The entry of a participant with no socket: it keeps its durable role,
+    /// carries no presence, and is stamped with the Unix epoch.
+    #[must_use]
+    pub fn offline(role: Role) -> Self {
+        Self::new(role, OffsetDateTime::UNIX_EPOCH)
+    }
+
+    /// `true` while the participant has a socket. An offline entry is stamped
+    /// with [`OffsetDateTime::UNIX_EPOCH`] (see [`Participant::offline`]).
+    #[must_use]
+    pub fn is_connected(&self) -> bool {
+        self.connected_at != OffsetDateTime::UNIX_EPOCH
+    }
 }

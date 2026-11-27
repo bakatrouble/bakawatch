@@ -48,7 +48,7 @@ fn refusal_response(refusal: RoleRefusal) -> Response {
         RoleRefusal::Unauthorized => err(StatusCode::FORBIDDEN, "unauthorized"),
         RoleRefusal::RoomNotFound => err(StatusCode::NOT_FOUND, "room_not_found"),
         RoleRefusal::TargetNotInRoom => err(StatusCode::NOT_FOUND, "target_not_in_room"),
-        RoleRefusal::CannotChangeOwner => err(StatusCode::BAD_REQUEST, "cannot_change_owner"),
+        RoleRefusal::LastOwner => err(StatusCode::BAD_REQUEST, "last_owner"),
         RoleRefusal::Internal => err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error"),
     }
 }

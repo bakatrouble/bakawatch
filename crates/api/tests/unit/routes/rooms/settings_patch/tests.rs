@@ -92,11 +92,11 @@ fn owner_may_change_everything() {
 #[test]
 fn auth_matrix_matches_the_ws_rules() {
     let saved = sample_state();
-    let anon_saved = RoomState {
-        owner_kind: OwnerKind::Anonymous,
-        owner_id: "anon-1".to_owned(),
-        ..sample_state()
-    };
+    let mut anon_saved = sample_state();
+    anon_saved.participants.clear();
+    anon_saved
+        .participants
+        .insert("anon-1".to_owned(), Participant::offline(Role::Owner));
     let anon = Caller::Anonymous {
         user_id: "anon-1".to_owned(),
         user_secret: "s3cret".to_owned(),

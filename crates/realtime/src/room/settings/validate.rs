@@ -6,7 +6,7 @@ use crate::room::settings::sponsor::set_sponsor_block;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::rules::display_name::set_display_name;
 use bakawatch_schema::room::rules::state::now_ms;
-use bakawatch_schema::room::{OwnerKind, Role, RoomState, SponsorBlockPatch};
+use bakawatch_schema::room::{Role, RoomState, SponsorBlockPatch};
 
 use super::{SettingsPatch, SettingsRefusal};
 
@@ -61,10 +61,7 @@ pub fn authorize_and_validate(
     if patch.slug.is_some() {
         // Slug changes are owner-only, and only for signed-in
         // account owners — anonymous owners get `unauthorized`.
-        if role != Role::Owner
-            || !matches!(actor, Caller::Account { .. })
-            || saved.owner_kind != OwnerKind::User
-        {
+        if role != Role::Owner || !matches!(actor, Caller::Account { .. }) {
             return Err(SettingsRefusal::Unauthorized);
         }
     }

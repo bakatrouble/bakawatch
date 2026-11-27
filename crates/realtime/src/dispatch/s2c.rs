@@ -105,8 +105,14 @@ pub fn room_kicked_event(room_id: &str) -> ServerMessage {
 #[must_use]
 pub fn presence_entries(state: &RoomState) -> Vec<PresenceEntry> {
     // Join order, then id: iterating the participant map alone reorders the
-    // list between batches, which made the viewers strip jump around.
-    let mut ids: Vec<&String> = state.participants.keys().collect();
+    // list between batches, which made the viewers strip jump around. Offline
+    // owners and moderators keep their role but are not viewers.
+    let mut ids: Vec<&String> = state
+        .participants
+        .iter()
+        .filter(|(_, p)| p.is_connected())
+        .map(|(id, _)| id)
+        .collect();
     ids.sort_by_key(|id| {
         (
             state

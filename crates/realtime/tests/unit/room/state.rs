@@ -10,15 +10,19 @@ fn sample_state() -> RoomState {
 }
 
 #[test]
-fn create_sets_owner_creator_and_counters() {
+fn create_sets_creator_as_offline_owner() {
     let s = sample_state();
-    assert_eq!(s.owner_id, "owner-1");
-    assert_eq!(s.owner_kind, OwnerKind::User);
+    assert_eq!(s.owner_ids(), ["owner-1"]);
+    assert!(!s.participants["owner-1"].is_connected());
     assert_eq!(s.creator.id, "owner-1");
     assert_eq!(s.creator.kind, OwnerKind::User);
     assert_eq!(s.generation, 1);
     assert_eq!(s.playlist, [] as [PlaylistItem; 0]);
-    assert!(s.participants.is_empty());
+    assert_eq!(
+        s.participants.len(),
+        1,
+        "the creator is the one offline owner"
+    );
     assert_eq!(s.action_log, [] as [ActionLogEntry; 0]);
     assert_eq!(s.youtube_iframe, None, "override unset by default");
     assert!(
@@ -73,7 +77,11 @@ fn add_remove_participant_leaves_owner_alone() {
     assert_eq!(s.participants.len(), 2);
     let removed = s.remove_participant("owner-1", 14);
     assert_eq!(removed.map(|p| p.role), Some(Role::Owner));
-    assert_eq!(s.owner_id, "owner-1", "presence must not move ownership");
+    assert_eq!(
+        s.owner_ids(),
+        ["owner-1"],
+        "a departed owner keeps the role"
+    );
     assert_eq!(s.empty_since, None, "one member left: still not empty");
     assert_eq!(s.remove_participant("nobody", 15), None);
     assert_eq!(s.empty_since, None, "miss changes nothing");
@@ -101,7 +109,6 @@ fn custom_slug_is_permanent_regardless_of_flag() {
 #[test]
 fn json_round_trip_uses_camel_case_names() {
     let mut s = sample_state();
-    s.owner_kind = OwnerKind::Anonymous;
     s.add_participant(
         "u1",
         Participant {
@@ -130,9 +137,6 @@ fn json_round_trip_uses_camel_case_names() {
     let json = serde_json::to_string(&s).expect("serialize room state");
     for name in [
         "roomId",
-        "ownerId",
-        "ownerKind",
-        "ownerUpdatedAt",
         "creator",
         "playlist",
         "playback",
@@ -162,6 +166,10 @@ fn json_round_trip_uses_camel_case_names() {
         assert!(json.contains(&format!("\"{name}\"")), "missing {name}");
     }
     assert!(!json.contains("owner_id"), "snake_case leaked");
+    assert!(
+        !json.contains("ownerId"),
+        "owner field is gone from the record"
+    );
 
     let back: RoomState = serde_json::from_str(&json).expect("deserialize room state");
     assert_eq!(back, s);

@@ -16,18 +16,6 @@ use super::sponsor::SponsorCategory;
 use super::state::Role;
 use crate::shared::playlist::AdvanceReason;
 
-/// Why ownership transferred. Serialized camelCase (`joinMissing`).
-/// @openapi
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum TransferReason {
-    Prune,
-    Cleanup,
-    JoinMissing,
-}
-
-crate::variant_name::variant_str!(TransferReason);
-
 /// Why a buffering wait ended: playback resumed, a stall outlived the cap,
 /// a user released the wait by playing, or a user pause cancelled it.
 /// @openapi
@@ -47,18 +35,6 @@ pub enum WaitEndReason {
 pub enum ResolveStatus {
     Ready,
     Error,
-}
-
-/// Ownership moved: the old and new owner ids, and why it moved. `reason` is
-/// absent on entries written before the reason was recorded.
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct OwnershipTransferredDetail {
-    pub previous_owner_id: String,
-    pub new_owner_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reason: Option<TransferReason>,
 }
 
 /// Moderation target: the affected user and the role the entry is about (the
@@ -246,7 +222,6 @@ pub struct PlaylistItemTitleDetail {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 #[serde(untagged)]
 pub enum ActionLogDetail {
-    OwnershipTransferred(OwnershipTransferredDetail),
     ParticipantKick(ParticipantTargetDetail),
     ParticipantRole(ParticipantTargetDetail),
     PlaybackPause(PlaybackPauseDetail),
@@ -274,7 +249,6 @@ impl ActionLogDetail {
     #[must_use]
     pub fn action(&self) -> &'static str {
         match self {
-            Self::OwnershipTransferred(_) => "ownership.transferred",
             Self::ParticipantKick(_) => "participant.kick",
             Self::ParticipantRole(_) => "participant.role",
             Self::PlaybackPause(_) => "playback:pause",
@@ -304,7 +278,6 @@ impl ActionLogDetail {
     #[must_use]
     pub fn decode(action: &str, detail: Value) -> Option<Self> {
         match action {
-            "ownership.transferred" => Self::known(detail, ActionLogDetail::OwnershipTransferred),
             "participant.kick" => Self::known(detail, ActionLogDetail::ParticipantKick),
             "participant.role" => Self::known(detail, ActionLogDetail::ParticipantRole),
             "playback:pause" => Self::known(detail, ActionLogDetail::PlaybackPause),

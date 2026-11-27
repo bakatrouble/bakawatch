@@ -166,7 +166,7 @@ async fn join_then_snapshot_over_real_socket() {
         .expect("snapshot");
     assert_eq!(snapshot["roomId"], room.as_str());
     // The creator owns the room and may mutate.
-    assert_eq!(snapshot["payload"]["ownerId"], "alice");
+    assert_eq!(snapshot["payload"]["owners"][0], "alice");
     let caps = events
         .iter()
         .find(|e| e["type"] == "session:capabilities")

@@ -2,9 +2,9 @@
 //!
 //! [`RoomState`] is the engine's working shape. Storage keeps three halves:
 //!
-//! * [`DurableRoom`]: the SQL room row and its child rows (owner, creator,
-//!   settings, join-password record, roles, durable playlist items, and the
-//!   empty-since mark the sweeper reads).
+//! * [`DurableRoom`]: the SQL room row and its child rows (creator, settings,
+//!   join-password record, roles including owners, durable playlist items,
+//!   and the empty-since mark the sweeper reads).
 //! * [`ResolvedItem`] per playlist item: the resolver output, one Valkey key
 //!   per item.
 //! * [`EphemeralRoom`]: the Valkey live record (playback, presence, action
@@ -27,9 +27,6 @@ use crate::room::{ActionLogEntry, Creator, Playback, Role, RoomSecurity, RoomSta
 #[derive(Clone, Debug, PartialEq)]
 pub struct DurableRoom {
     pub room_id: String,
-    pub owner_id: String,
-    pub owner_kind: crate::room::OwnerKind,
-    pub owner_updated_at: OffsetDateTime,
     pub creator: Creator,
     pub youtube_iframe: Option<bool>,
     /// SponsorBlock settings; `None` means the defaults.
@@ -115,6 +112,7 @@ impl From<&RoomState> for SplitRoom {
         let participants = state
             .participants
             .iter()
+            .filter(|(_, participant)| participant.is_connected())
             .map(|(uid, participant)| {
                 (
                     uid.clone(),
@@ -134,9 +132,6 @@ impl From<&RoomState> for SplitRoom {
         SplitRoom {
             durable: DurableRoom {
                 room_id: state.room_id.clone(),
-                owner_id: state.owner_id.clone(),
-                owner_kind: state.owner_kind,
-                owner_updated_at: state.owner_updated_at,
                 creator: state.creator.clone(),
                 youtube_iframe: state.youtube_iframe,
                 sponsor_block: state.sponsor_block.clone(),

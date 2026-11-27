@@ -87,20 +87,16 @@ where
             "anonymous identity does not match this room",
         ));
     }
-    // Room role: owner by id match, else the stored participant row the join
-    // and role-update paths persist, else the room's default join role (what
-    // a joined socket without a stored row would gate as). The final call is
-    // the shared gate decision, not a copy of it.
-    let role = if actor.user_id() == state.owner_id {
-        Role::Owner
-    } else {
-        state
-            .participants
-            .get(actor.user_id())
-            .map_or(state.room_security.default_join_role, |participant| {
-                participant.role
-            })
-    };
+    // Room role: the stored participant row (owners and moderators keep one
+    // while offline), else the room's default join role (what a joined socket
+    // without a stored row would gate as). The final call is the shared gate
+    // decision, not a copy of it.
+    let role = state
+        .participants
+        .get(actor.user_id())
+        .map_or(state.room_security.default_join_role, |participant| {
+            participant.role
+        });
     if !(SessionKind::Room).can_mutate(role) {
         return Err(AuthDeny::denied(
             "owner or moderator role required for playlist mutations",

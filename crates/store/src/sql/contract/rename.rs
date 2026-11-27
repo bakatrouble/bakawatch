@@ -16,8 +16,8 @@ impl SqlStore {
     pub(super) async fn check_room_rename(&self, uid: &str, other: &str) -> Result<(), String> {
         self.claim_room(RoomRegistration {
             slug: "rename-src",
-            owner_id: uid,
-            owner_kind: OwnerKind::User,
+            creator_id: uid,
+            creator_kind: OwnerKind::User,
             permanent: false,
             display_name: Some("Src"),
             now_ms: 1_700_000_000_010,
@@ -26,8 +26,8 @@ impl SqlStore {
         .map_err(|e| fail("rename_register", format!("{e:?}")))?;
         self.claim_room(RoomRegistration {
             slug: "rename-taken",
-            owner_id: other,
-            owner_kind: OwnerKind::User,
+            creator_id: other,
+            creator_kind: OwnerKind::User,
             permanent: true,
             display_name: None,
             now_ms: 1_700_000_000_011,
@@ -106,8 +106,8 @@ impl SqlStore {
                         "moved record must carry the new id permanently",
                     ));
                 }
-                if state.owner_id != uid || state.display_name.as_deref() != Some("Src") {
-                    return Err(fail("rename", "move must keep owner and name"));
+                if !state.is_owner(uid) || state.display_name.as_deref() != Some("Src") {
+                    return Err(fail("rename", "move must keep the owner and name"));
                 }
             }
             other => return Err(fail("rename", format!("expected Renamed, got {other:?}"))),
@@ -160,8 +160,8 @@ impl SqlStore {
                 let claimed = store
                     .claim_room(RoomRegistration {
                         slug: &src,
-                        owner_id: "conc-owner",
-                        owner_kind: OwnerKind::User,
+                        creator_id: "conc-owner",
+                        creator_kind: OwnerKind::User,
                         permanent: false,
                         display_name: None,
                         now_ms: 1_700_000_000_100,

@@ -16,17 +16,18 @@ use time::OffsetDateTime;
 
 use crate::sql::{SqlStore, SqlStoreError};
 
-/// Inputs for one room row: the room slug, owner, permanence, and display
-/// name. `now_ms` stamps the fresh record (owner/creation time and the initial
+/// Inputs for one room row: the room slug, creator, permanence, and display
+/// name. `now_ms` stamps the fresh record (creator/creation time and the initial
 /// empty age). Used by the SQL contract checks.
 #[derive(Debug, Clone, Copy)]
 pub struct RoomRegistration<'a> {
     /// Room slug (`room:{id}`); claimed atomically, first claim wins.
     pub slug: &'a str,
-    /// Owner id (account uid for users, browser id for anonymous owners).
-    pub owner_id: &'a str,
-    /// Whether the owner is a logged-in account or anonymous.
-    pub owner_kind: OwnerKind,
+    /// Creator id (account uid for users, browser id for anonymous creators).
+    /// The creator starts as the room's first owner.
+    pub creator_id: &'a str,
+    /// Whether the creator is a logged-in account or anonymous.
+    pub creator_kind: OwnerKind,
     /// Custom-slug rooms are permanent (never swept); random-slug rooms are
     /// temporary.
     pub permanent: bool,

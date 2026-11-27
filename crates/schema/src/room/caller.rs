@@ -49,7 +49,7 @@ impl Caller {
         )
     }
 
-    /// Id that becomes `owner_id` (and `creator.id`) of a created room.
+    /// Id that becomes the creator and first owner of a created room.
     #[must_use]
     pub fn user_id(&self) -> &str {
         match self {
@@ -73,7 +73,7 @@ impl Caller {
 pub enum Caller {
     /// Anonymous identity; owns created rooms as [`OwnerKind::Anonymous`].
     Anonymous {
-        /// Browser-kept user id (also the future owner id).
+        /// Browser-kept user id (also the future creator id).
         user_id: String,
         /// Browser-kept secret (stored only as a hash by identity keys;
         /// carried here so callers thread one value through).
@@ -81,7 +81,7 @@ pub enum Caller {
     },
     /// Logged-in account (local or OIDC); owns rooms as [`OwnerKind::User`].
     Account {
-        /// Account user id (also the future owner id).
+        /// Account user id (also the future creator id).
         user_id: String,
         /// Site role from the account session.
         site_role: SiteRole,

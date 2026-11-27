@@ -36,8 +36,8 @@ impl SqlStore {
             ..Default::default()
         };
         set_changed!(am, old, new;
-            owner_id, owner_kind, owner_updated_at, creator_id, creator_kind, youtube_iframe,
-            sponsor_block, display_name, permanent, empty_since,
+            creator_id, creator_kind, youtube_iframe, sponsor_block, display_name, permanent,
+            empty_since,
         );
         am
     }

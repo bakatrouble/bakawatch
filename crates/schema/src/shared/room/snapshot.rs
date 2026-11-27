@@ -82,8 +82,8 @@ impl From<&RoomState> for RoomStateView {
 pub struct RoomSnapshotPayload {
     /// Room the snapshot belongs to.
     pub room_id: String,
-    /// Persisted owner id.
-    pub owner_id: String,
+    /// User ids holding the owner role, sorted.
+    pub owners: Vec<String>,
     /// Display name, null when unset (falls back to the slug).
     pub display_name: Option<String>,
     /// Shared playlist + position + revision slice.
@@ -370,7 +370,7 @@ impl RoomSnapshotPayload {
     ) -> RoomSnapshotPayload {
         RoomSnapshotPayload {
             room_id: state.room_id.clone(),
-            owner_id: state.owner_id.clone(),
+            owners: state.owner_ids(),
             display_name: state.display_name.clone(),
             state: RoomStateView::from(state),
             participants: state.participants.clone(),

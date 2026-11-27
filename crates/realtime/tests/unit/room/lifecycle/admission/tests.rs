@@ -148,8 +148,8 @@ async fn live_valkey_create_room_custom_slug_race() {
         .await
         .expect("read")
         .expect("winner's record");
-    assert_eq!(state.owner_id, "user-1");
-    assert_eq!(state.owner_kind, OwnerKind::User);
+    assert_eq!(state.owner_ids(), ["user-1"]);
+    assert_eq!(state.creator.kind, OwnerKind::User);
     assert_eq!(state.room_id, slug);
 
     // Random creation lands a valid slug owned by the anonymous caller.
@@ -163,8 +163,8 @@ async fn live_valkey_create_room_custom_slug_race() {
         .await
         .expect("read")
         .expect("random record");
-    assert_eq!(random_state.owner_id, "anon-1");
-    assert_eq!(random_state.owner_kind, OwnerKind::Anonymous);
+    assert_eq!(random_state.owner_ids(), ["anon-1"]);
+    assert_eq!(random_state.creator.kind, OwnerKind::Anonymous);
 
     store.live.release_claim(&slug).await.expect("cleanup");
     store

@@ -40,8 +40,8 @@ async fn bad_roles_nack_invalid_payload() {
 
     put_room(&store, &owner_room_with_guest(&owner_uid, &guest_uid)).await;
 
-    // `owner` parses but is never assignable by role edit.
-    let (status, body) = put_role(
+    // `owner` is an ordinary role for the edit: it promotes the guest.
+    let (status, _) = put_role(
         app(store.clone(), &sessions),
         "room-1",
         &guest_uid,
@@ -49,8 +49,7 @@ async fn bad_roles_nack_invalid_payload() {
         Some(&cookie),
     )
     .await;
-    assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "invalid_payload");
+    assert_eq!(status, StatusCode::OK);
 
     // Unknown strings, missing roles, and non-object bodies fail the shape:
     // axum's `Json` rejection answers them (422). A role given as a number is
@@ -91,9 +90,10 @@ async fn bad_roles_nack_invalid_payload() {
         assert_eq!(got, status, "rejected {body} => {response}");
         assert_eq!(response["error"], code);
     }
+    // The promotion above stands: the bad roles changed nothing after it.
     assert_eq!(
         read_room(&store, "room-1").await.participants[&guest_uid].role,
-        Role::Guest
+        Role::Owner
     );
 }
 

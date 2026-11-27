@@ -1,10 +1,10 @@
 //! The `rooms` table: one row per durable room (the slug is the primary key).
 //!
-//! Every scalar of the durable half is a column: owner and creator (the
-//! owner pair is not a foreign key, because an anonymous owner is a browser
-//! id, not an account), the display settings, the join-password record, the
-//! admission and role settings, the revisions, and the empty-since mark the
-//! sweeper filters on. The SponsorBlock settings are the native JSON column
+//! Every scalar of the durable half is a column: the creator (a browser or
+//! account id, not a foreign key), the display settings, the join-password
+//! record, the admission and role settings, the revisions, and the
+//! empty-since mark the sweeper filters on. Owners are rows of `room_roles`
+//! with role `owner`, not a column of this table. The SponsorBlock settings are the native JSON column
 //! [`SponsorBlockJson`]. Roles and playlist items (and their chapter and
 //! segment rows) live in the child tables, which reference this row with
 //! `ON UPDATE CASCADE` and `ON DELETE CASCADE`.
@@ -22,11 +22,6 @@ use crate::sql::SqlStoreError;
 pub struct Model {
     #[sea_orm(primary_key, auto_increment = false)]
     pub slug: String,
-    pub owner_id: String,
-    /// `user` or `anonymous`.
-    pub owner_kind: OwnerKind,
-    /// When the owner last changed.
-    pub owner_updated_at: TimeDateTimeWithTimeZone,
     pub creator_id: String,
     /// `user` or `anonymous`.
     pub creator_kind: OwnerKind,
@@ -89,9 +84,6 @@ impl Model {
     pub fn from_record(record: &DurableRoom, revision: i64) -> Self {
         Self {
             slug: record.room_id.clone(),
-            owner_id: record.owner_id.clone(),
-            owner_kind: record.owner_kind,
-            owner_updated_at: record.owner_updated_at,
             creator_id: record.creator.id.clone(),
             creator_kind: record.creator.kind,
             youtube_iframe: record.youtube_iframe,

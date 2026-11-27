@@ -1,109 +1,108 @@
-//! Persisted ownership: the only path that changes a room's owner.
+//! Owners: every participant whose role is [`Role::Owner`].
 //!
-//! Ownership lives in the room record and moves to the earliest connected
-//! moderator, then the earliest connected guest, on prune/cleanup — never
-//! on transient disconnect, never derived from presence.
-//! [`transfer_ownership`] rewrites the owner fields and appends the
-//! action-log entry in one mutation so callers persist a single record.
+//! Owners are equal. The room record holds no single owner field; a user is
+//! an owner while its durable role says so. Owner roles are edited through
+//! [`RoomState::set_participant_role`](crate::room::RoomState::set_participant_role)
+//! (see `rules::security`), which refuses to demote the last owner.
+//!
+//! A departed owner keeps its role. When no connected owner remains while
+//! participants are still connected, [`RoomState::promote_successor`] gives
+//! the owner role to the oldest connected moderator, then the oldest
+//! connected guest.
+
+use std::cmp::Ordering;
 
 use crate::instant::from_unix_millis;
-
-use crate::room::action_detail::TransferReason;
-use crate::room::rules::actionlog::transfer_detail;
-use crate::room::{ActionLogEntry, OwnerKind, Role, RoomState};
-
-/// Action-log action recorded for every ownership change.
-pub const OWNERSHIP_TRANSFERRED_ACTION: &str = "ownership.transferred";
-
-/// Resolves a participant identity to its [`OwnerKind`] from the accounts
-/// schema: an identity with a `user:{uid}` row is a user, otherwise
-/// anonymous. Kept as a trait so tests use a fake and production reads
-/// Valkey through the store (`room::store`).
-pub trait OwnerKindResolver {
-    /// Lookup failure type.
-    type Error;
-
-    /// Resolve `user_id` to its owner kind.
-    fn resolve_owner_kind(
-        &self,
-        user_id: &str,
-    ) -> impl std::future::Future<Output = Result<OwnerKind, Self::Error>> + Send;
-}
-
-/// Run the prune succession: transfer to [`prune_successor`] when there is
-/// one, resolving the successor's [`OwnerKind`] through `resolver`.
-/// Returns the new owner's id, or `None` when nothing changed.
-pub async fn transfer_ownership_on_prune<R: OwnerKindResolver>(
-    state: &mut RoomState,
-    resolver: &R,
-    now_ms: i64,
-    action_log_limit: usize,
-) -> Result<Option<String>, R::Error> {
-    let Some(next) = state.prune_successor() else {
-        return Ok(None);
-    };
-    let kind = resolver.resolve_owner_kind(&next).await?;
-    state.transfer_ownership(&next, kind, TransferReason::Prune, now_ms, action_log_limit);
-    Ok(Some(next))
-}
+use crate::room::action_detail::{ActionLogDetail, ParticipantTargetDetail};
+use crate::room::{ActionLogEntry, Participant, Role, RoomState};
 
 impl RoomState {
-    /// Rewrite the persisted owner fields and log the transfer, with its
-    /// [`TransferReason`], in one mutation.
-    ///
-    /// Also promotes the new owner's participant entry to [`Role::Owner`] when
-    /// present; every other participant entry is untouched. The previous owner's
-    /// entry (if still present) keeps whatever role it has — demotion is a
-    /// separate role-change op, not implied here.
-    pub fn transfer_ownership(
-        &mut self,
-        new_owner_id: &str,
-        new_owner_kind: OwnerKind,
-        reason: TransferReason,
-        now_ms: i64,
-        action_log_limit: usize,
-    ) {
-        let previous_owner_id = std::mem::replace(&mut self.owner_id, new_owner_id.to_owned());
-        self.owner_kind = new_owner_kind;
-        self.owner_updated_at = from_unix_millis(now_ms);
-        self.updated_at = from_unix_millis(now_ms);
-        self.generation = self.generation.saturating_add(1);
+    /// Every user id holding the owner role, sorted.
+    #[must_use]
+    pub fn owner_ids(&self) -> Vec<String> {
+        let mut owners: Vec<String> = self
+            .participants
+            .iter()
+            .filter(|(_, p)| p.role == Role::Owner)
+            .map(|(id, _)| id.clone())
+            .collect();
+        owners.sort();
+        owners
+    }
 
-        if let Some(entry) = self.participants.get_mut(new_owner_id) {
+    /// Number of users holding the owner role, connected or not.
+    #[must_use]
+    pub fn owner_count(&self) -> usize {
+        self.participants
+            .values()
+            .filter(|p| p.role == Role::Owner)
+            .count()
+    }
+
+    /// `true` when `user_id` holds the owner role.
+    #[must_use]
+    pub fn is_owner(&self, user_id: &str) -> bool {
+        self.participants
+            .get(user_id)
+            .is_some_and(|p| p.role == Role::Owner)
+    }
+
+    /// `true` when an owner has a socket in the room.
+    #[must_use]
+    pub fn has_connected_owner(&self) -> bool {
+        self.participants
+            .values()
+            .any(|p| p.role == Role::Owner && p.is_connected())
+    }
+
+    /// When no connected owner remains, give the owner role to the successor
+    /// picked by [`Self::successor_candidate`] and log it. Returns the
+    /// promoted user id, or `None` when an owner is connected or no connected
+    /// participant can take the role.
+    pub fn promote_successor(&mut self, now_ms: i64, action_log_limit: usize) -> Option<String> {
+        if self.has_connected_owner() {
+            return None;
+        }
+        let next = self.successor_candidate()?;
+        if let Some(entry) = self.participants.get_mut(&next) {
             entry.role = Role::Owner;
         }
-
+        self.updated_at = from_unix_millis(now_ms);
+        self.generation = self.generation.saturating_add(1);
         self.append_action_log(
             ActionLogEntry::with_detail(
-                transfer_detail(&previous_owner_id, new_owner_id, Some(reason)),
-                Some(new_owner_id),
+                ActionLogDetail::ParticipantRole(ParticipantTargetDetail {
+                    target_id: next.clone(),
+                    role: Role::Owner,
+                }),
+                None,
                 from_unix_millis(now_ms),
             ),
             action_log_limit,
         );
+        Some(next)
     }
 
-    /// Pick the prune successor: earliest connected moderator first, then
-    /// earliest connected guest. The current owner never succeeds itself.
-    /// Returns `None` when no other participant can take ownership.
+    /// The connected moderator who joined first, else the connected guest
+    /// who joined first. Ties break on user id.
     #[must_use]
-    pub fn prune_successor(&self) -> Option<String> {
-        let mut moderators: Vec<(&String, _)> = self
-            .participants
-            .iter()
-            .filter(|(id, p)| id.as_str() != self.owner_id && p.role == Role::Moderator)
-            .collect();
-        moderators.sort_by_key(|(_, p)| p.connected_at);
-        if let Some((id, _)) = moderators.first() {
-            return Some((*id).clone());
-        }
-
-        let mut guests: Vec<(&String, _)> = self
-            .participants
-            .iter()
-            .filter(|(id, p)| id.as_str() != self.owner_id && p.role == Role::Guest)
-            .collect();
-        guests.sort_by_key(|(_, p)| p.connected_at);
-        guests.first().map(|(id, _)| (*id).clone())
+    pub fn successor_candidate(&self) -> Option<String> {
+        self.oldest_connected(Role::Moderator)
+            .or_else(|| self.oldest_connected(Role::Guest))
     }
+
+    fn oldest_connected(&self, role: Role) -> Option<String> {
+        self.participants
+            .iter()
+            .filter(|(_, p)| p.role == role && p.is_connected())
+            .min_by(|a, b| join_order(a.0, a.1, b.0, b.1))
+            .map(|(id, _)| id.clone())
+    }
+}
+
+/// Earliest join first, user id as the tie breaker.
+fn join_order(a_id: &str, a: &Participant, b_id: &str, b: &Participant) -> Ordering {
+    a.connected_at
+        .cmp(&b.connected_at)
+        .then_with(|| a_id.cmp(b_id))
 }

@@ -27,7 +27,7 @@ async fn account_custom_slug_creates_and_the_owner_joins() {
         .await
         .expect("registry read")
         .expect("registry row");
-    assert_eq!(stored.owner_id, uid);
+    assert_eq!(stored.owner_ids(), [uid.as_str()]);
     assert!(stored.permanent, "custom slugs are permanent");
 
     let mut owner = h::ws_connect(&e2e, Some(&cookie)).await;
@@ -36,7 +36,7 @@ async fn account_custom_slug_creates_and_the_owner_joins() {
         .await
         .expect("owner snapshot");
     assert_eq!(snapshot["roomId"], slug.as_str());
-    assert_eq!(snapshot["payload"]["ownerId"], uid.as_str());
+    assert_eq!(snapshot["payload"]["owners"][0], uid.as_str());
 }
 
 #[tokio::test]
@@ -58,7 +58,7 @@ async fn account_random_slug_creates_a_temporary_room() {
         .await
         .expect("registry read")
         .expect("registry row");
-    assert_eq!(stored.owner_id, uid);
+    assert_eq!(stored.owner_ids(), [uid.as_str()]);
     assert!(!stored.permanent, "random slugs are temporary");
 }
 

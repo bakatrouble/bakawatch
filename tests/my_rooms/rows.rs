@@ -31,10 +31,10 @@ async fn owner_sees_own_rooms_only() {
         &create_room_state("anon-room", "anon-1", OwnerKind::Anonymous, 4000),
     )
     .await;
-    // Same owner id but anonymous-owned: never listed.
+    // An anonymous owner is never the account that lists: never listed.
     put_room(
         &store,
-        &create_room_state("anon-mine", &uid, OwnerKind::Anonymous, 5000),
+        &create_room_state("anon-mine", "anon-2", OwnerKind::Anonymous, 5000),
     )
     .await;
 

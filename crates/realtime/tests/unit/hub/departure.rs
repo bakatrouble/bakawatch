@@ -40,7 +40,7 @@ async fn departure_drops_the_row_keeps_owner_and_announces_the_batch() {
         .expect("room");
     assert!(!stored.participants.contains_key("guest-1"));
     assert!(stored.participants.contains_key("owner-1"));
-    assert_eq!(stored.owner_id, "owner-1");
+    assert_eq!(stored.owner_ids(), ["owner-1"]);
 
     let mut batch = None;
     for _ in 0..10 {

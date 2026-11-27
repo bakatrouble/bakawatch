@@ -141,27 +141,54 @@ fn participant_role_update_guest_to_moderator() {
         .expect("promote");
     assert_eq!(s.participants["guest-1"].role, Role::Moderator);
     assert_eq!(s.updated_at, from_unix_millis(200));
-    assert_eq!(s.owner_id, "owner-1", "owner fields untouched");
+    assert_eq!(
+        s.owner_ids(),
+        ["owner-1"],
+        "role edits leave the owners alone"
+    );
     s.set_participant_role("guest-1", Role::Guest, 201)
         .expect("demote");
     assert_eq!(s.participants["guest-1"].role, Role::Guest);
 }
 
 #[test]
-fn participant_role_update_rejects_owner_self_demotion() {
+fn owner_role_edit_promotes_and_demotes_but_keeps_one_owner() {
     use bakawatch_schema::room::Participant;
 
     let mut s = sample_state();
     s.add_participant(
-        "owner-1",
-        Participant::new(Role::Owner, from_unix_millis(10)),
-        11,
+        "guest-1",
+        Participant::new(Role::Guest, from_unix_millis(12)),
+        13,
     );
+    s.set_participant_role("guest-1", Role::Owner, 20)
+        .expect("promote a guest to owner");
+    assert_eq!(s.owner_ids(), ["guest-1", "owner-1"]);
+    s.set_participant_role("owner-1", Role::Moderator, 21)
+        .expect("demote an offline owner while another owner exists");
+    assert_eq!(s.owner_ids(), ["guest-1"]);
     assert_eq!(
-        s.set_participant_role("owner-1", Role::Guest, 200),
-        Err(ParticipantRoleError::CannotChangeOwner)
+        s.set_participant_role("guest-1", Role::Guest, 22),
+        Err(ParticipantRoleError::LastOwner)
     );
-    assert_eq!(s.participants["owner-1"].role, Role::Owner);
+    assert_eq!(s.participants["guest-1"].role, Role::Owner);
+}
+
+#[test]
+fn demoting_an_offline_owner_to_guest_drops_its_entry() {
+    use bakawatch_schema::room::Participant;
+
+    let mut s = sample_state();
+    s.add_participant(
+        "guest-1",
+        Participant::new(Role::Guest, from_unix_millis(12)),
+        13,
+    );
+    s.set_participant_role("guest-1", Role::Owner, 20)
+        .expect("promote");
+    s.set_participant_role("owner-1", Role::Guest, 21)
+        .expect("demote");
+    assert!(!s.participants.contains_key("owner-1"));
 }
 
 #[test]

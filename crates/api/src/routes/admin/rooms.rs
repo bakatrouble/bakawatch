@@ -49,8 +49,7 @@ pub async fn list_rooms(
         .map(|room| AdminRoomRow {
             slug: room.room_id.clone(),
             id: room.room_id,
-            owner_id: room.owner_id,
-            owner_kind: room.owner_kind,
+            owners: room.owners,
             participant_count: room.participant_count,
             created_at: room.created_at,
             updated_at: room.updated_at,

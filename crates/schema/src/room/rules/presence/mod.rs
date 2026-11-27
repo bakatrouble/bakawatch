@@ -6,7 +6,7 @@
 //! nacks `invalid_payload` (`room_not_found` for unknown rooms at the call site).
 
 use crate::instant::from_unix_millis;
-use crate::room::RoomState;
+use crate::room::{Role, RoomState};
 use crate::shared::PresenceEntry;
 use crate::shared::playback::MAX_POSITION_MS;
 use crate::shared::{ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage};
@@ -60,15 +60,19 @@ pub fn presence_entry(user_id: &str, state: &RoomState) -> Option<PresenceEntry>
 pub const UNHEARTBEATED_GRACE_MS: i64 = 60_000;
 
 impl RoomState {
-    /// Participants that never sent a heartbeat (`updatedAt` still `0`) and
-    /// joined before `cutoff_ms`. A row like that is a leftover, not a viewer:
-    /// an unknown age is never hidden, so it would stay in the list forever.
+    /// Guests that never sent a heartbeat (`updatedAt` still `0`) and joined
+    /// before `cutoff_ms`. A row like that is a leftover, not a viewer: an
+    /// unknown age is never hidden, so it would stay in the list forever.
+    /// Owners and moderators keep their offline rows on purpose and are
+    /// never leftovers.
     #[must_use]
     pub fn unheartbeated_before(&self, cutoff_ms: i64) -> Vec<String> {
         let cutoff = from_unix_millis(cutoff_ms);
         self.participants
             .iter()
-            .filter(|(_, p)| p.presence.updated_at == 0 && p.connected_at < cutoff)
+            .filter(|(_, p)| {
+                p.role == Role::Guest && p.presence.updated_at == 0 && p.connected_at < cutoff
+            })
             .map(|(uid, _)| uid.clone())
             .collect()
     }

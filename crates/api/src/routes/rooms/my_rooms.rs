@@ -1,7 +1,6 @@
 //! `GET /api/me/rooms`: rooms owned by the logged-in account. Owned means
-//! the room state's `owner_id` equals the session
-//! account id with `ownerKind == user`; anonymous-owned rooms are never
-//! listed. Rows are sorted by `createdAt` descending, capped at 200.
+//! the account id holds the owner role in the room; anonymous owners are
+//! never listed, and a room with several owners is listed for each of them. Rows are sorted by `createdAt` descending, capped at 200.
 //! Anonymous callers (no session, unknown uid, disabled account) get `401`
 //! with the same `unauthenticated` shape as the admin routes.
 

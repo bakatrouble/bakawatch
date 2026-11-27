@@ -53,7 +53,7 @@ async fn anonymous_create_forbidden_but_join_allowed() {
         .await
         .expect("owner snapshot");
     assert_eq!(snapshot["roomId"], slug.as_str());
-    assert_eq!(snapshot["payload"]["ownerId"], uid.as_str());
+    assert_eq!(snapshot["payload"]["owners"][0], uid.as_str());
 
     // 3. An anonymous socket joins the existing room: allowed.
     let mut guest = h::ws_connect(&e2e, None).await;

@@ -1,6 +1,6 @@
 //! The rooms an account owns, shaped as the account page's cards read them.
 
-use bakawatch_schema::room::{OwnerKind, Role, RoomState};
+use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::rooms::is_permanent;
 
@@ -20,7 +20,7 @@ pub struct RoomCard {
     pub room_id: String,
     /// Display name from the live state.
     pub display_name: Option<String>,
-    /// The owner stamp: when the current owner took the room.
+    /// When the room was created.
     pub created_at: time::OffsetDateTime,
     /// Whether a join password is set.
     pub has_password: bool,
@@ -30,7 +30,7 @@ pub struct RoomCard {
     pub default_join_role: Role,
     /// The item at the current index, if any.
     pub current_item: Option<CurrentItemCard>,
-    /// Participants in the room now.
+    /// Connected participants in the room now.
     pub viewer_count: usize,
 }
 
@@ -40,12 +40,9 @@ pub struct RoomCard {
 pub async fn owned_room_cards(store: &Store, uid: &str, limit: usize) -> Option<Vec<RoomCard>> {
     let states = store.rooms.list_owned_rooms(uid).await.ok()?;
     let mut cards = Vec::with_capacity(states.len());
-    // `list_owned_rooms` returns only this account's user-owned rooms; the
-    // filter re-asserts that contract.
-    for saved in states
-        .into_iter()
-        .filter(|saved| saved.owner_kind == OwnerKind::User && saved.owner_id == uid)
-    {
+    // `list_owned_rooms` returns only the rooms this account holds the owner
+    // role in; the filter re-asserts that contract.
+    for saved in states.into_iter().filter(|saved| saved.is_owner(uid)) {
         let live = match store.rooms.live_room_state(&saved.room_id).await {
             Ok(Some(live)) => live,
             _ => saved.clone(),
@@ -62,18 +59,22 @@ pub async fn owned_room_cards(store: &Store, uid: &str, limit: usize) -> Option<
 }
 
 impl RoomCard {
-    /// The card for a room, from its saved owner record and its live state.
+    /// The card for a room, from its saved record and its live state.
     #[must_use]
     pub fn of(saved: &RoomState, live: &RoomState) -> Self {
         Self {
             room_id: saved.room_id.clone(),
             display_name: live.display_name.clone(),
-            created_at: saved.owner_updated_at,
+            created_at: saved.created_at,
             has_password: live.room_security.join_password_hash.is_some(),
             permanent: is_permanent(live),
             default_join_role: live.room_security.default_join_role,
             current_item: CurrentItemCard::of(live),
-            viewer_count: live.participants.len(),
+            viewer_count: live
+                .participants
+                .values()
+                .filter(|p| p.is_connected())
+                .count(),
         }
     }
 }

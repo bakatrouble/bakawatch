@@ -62,9 +62,6 @@ impl SqlStore {
         }
         Ok(DurableRoom {
             room_id: room.slug.clone(),
-            owner_id: room.owner_id.clone(),
-            owner_kind: room.owner_kind,
-            owner_updated_at: room.owner_updated_at,
             creator,
             youtube_iframe: room.youtube_iframe,
             sponsor_block: room.sponsor_block.clone().map(SponsorBlockSettings::from),

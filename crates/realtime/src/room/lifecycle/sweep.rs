@@ -5,7 +5,7 @@
 //! the SQL registry ([`RoomsRepo::sweep_candidates`] with a cutoff of
 //! `now - TTL`); permanence is the guard. Before deleting, each candidate is
 //! rechecked against live Valkey state (canonical): the room must still have
-//! no participants and its live `empty_since` must still be past the
+//! no connected participants and its live `empty_since` must still be past the
 //! cutoff. A room
 //! that gained a user since its registry write is kept (mechanism (b): the
 //! registry is an index, Valkey decides). Stale registry rows whose Valkey
@@ -55,14 +55,14 @@ pub enum SweepError {
 }
 
 /// Whether `state` is eligible for sweeping at `now_ms`: temporary, no
-/// participants, and empty for at least [`TEMP_ROOM_EMPTY_TTL_MS`]. Pure and
+/// connected participants, and empty for at least [`TEMP_ROOM_EMPTY_TTL_MS`]. Pure and
 /// unit-testable; [`sweep_once`] applies it to live Valkey state.
 #[must_use]
 pub fn sweepable(state: &RoomState, now_ms: i64) -> bool {
     if is_permanent(state) {
         return false;
     }
-    if !state.participants.is_empty() {
+    if state.has_connected_participants() {
         return false;
     }
     match state.empty_since {

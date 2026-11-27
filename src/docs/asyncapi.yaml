@@ -553,7 +553,6 @@ components:
   schemas:
     ActionLogDetail:
       anyOf:
-      - $ref: "#/components/schemas/OwnershipTransferredDetail"
       - $ref: "#/components/schemas/ParticipantTargetDetail"
       - $ref: "#/components/schemas/ParticipantTargetDetail"
       - $ref: "#/components/schemas/PlaybackPauseDetail"
@@ -911,22 +910,6 @@ components:
       - label
       - adaptive
       description: One selectable stream. `serde` is camelCase for later wire use.
-    OwnershipTransferredDetail:
-      type: object
-      properties:
-        previousOwnerId:
-          type: string
-        newOwnerId:
-          type: string
-        reason:
-          anyOf:
-          - $ref: "#/components/schemas/TransferReason"
-          - type: "null"
-      required:
-      - previousOwnerId
-      - newOwnerId
-      additionalProperties: false
-      description: "Ownership moved: the old and new owner ids, and why it moved. `reason` is absent on entries written before the reason was recorded."
     Participant:
       type: object
       properties:
@@ -1846,7 +1829,7 @@ components:
       - moderator
       - guest
       default: guest
-      description: "Room role: owner/moderator may mutate, guest may not; security ops stay owner-only."
+      description: "Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field."
     RoomControlMessage:
       type: object
       properties:
@@ -2155,9 +2138,11 @@ components:
         roomId:
           type: string
           description: Room the snapshot belongs to.
-        ownerId:
-          type: string
-          description: Persisted owner id.
+        owners:
+          type: array
+          items:
+            type: string
+          description: User ids holding the owner role, sorted.
         displayName:
           type:
           - string
@@ -2204,7 +2189,7 @@ components:
           description: Room generation.
       required:
       - roomId
-      - ownerId
+      - owners
       - displayName
       - state
       - participants
@@ -2605,13 +2590,6 @@ components:
       - captions
       - subtitles
       description: "Track kind: manual upload vs machine-generated caption."
-    TransferReason:
-      type: string
-      enum:
-      - prune
-      - cleanup
-      - joinMissing
-      description: Why ownership transferred. Serialized camelCase (`joinMissing`).
     ViewerMediaPreference:
       type: object
       properties:

@@ -5,26 +5,16 @@
 //! layout stays in `keys.rs`, so no other crate holds connections, key
 //! formats, or script text.
 
-/// Atomically removes the id from `room:index` and from its owner's
-/// `user:{uid}:rooms` set (owner parsed from the stored state JSON), then
-/// deletes `room:{id}:state`.
+/// Atomically removes the id from `room:index` and deletes
+/// `room:{id}:state`.
 pub const RELEASE_SLUG_SCRIPT: &str = r"
-local s = redis.call('GET', KEYS[1])
 redis.call('SREM', KEYS[2], ARGV[1])
 redis.call('DEL', KEYS[1])
-if s then
-  local ok, st = pcall(cjson.decode, s)
-  if ok and type(st) == 'table' and st.ownerKind == 'user' and st.ownerId then
-    redis.call('SREM', 'user:' .. st.ownerId .. ':rooms', ARGV[1])
-  end
-end
 return 1
 ";
 
-/// Remove the id from `room:index` and, when a second key is given, from
-/// that owner's `user:{uid}:rooms` set.
+/// Remove the id from the set at `KEYS[1]` (the room index or a session index).
 pub const INDEX_SREM_SCRIPT: &str = r"redis.call('SREM', KEYS[1], ARGV[1])
-if #KEYS > 1 then redis.call('SREM', KEYS[2], ARGV[1]) end
 return 1";
 
 /// Remove the id from `room:pending-prunes`.

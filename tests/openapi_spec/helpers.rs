@@ -161,9 +161,8 @@ pub(crate) const EXPECTED_PATHS: &[&str] = &[
 ///
 /// Gone vs the utoipa document: `CallbackQuery`, `ListQuery`
 /// and `LocalQuery` are query-only structs now expanded inline on their
-/// operations (no separate components), and `OwnerKind` lives in WS-owned
-/// `realtime::state` without an HTTP annotation, so its values are written
-/// out on `AdminRoomRow.ownerKind` instead of a component. New: the real
+/// operations (no separate components). `OwnerKind` is no longer reachable
+/// from a wire type, so it has no component. New: the real
 /// problem body (`ProblemBody`), the typed admin-rooms page
 /// (`AdminRoomsResponse`), the typed health and readiness reports
 /// (`HealthResponse`, `HealthYtDlp`, `YtDlpMetrics`, `ReadyResponse`),
@@ -245,8 +244,6 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "RoomSnapshotPayload",
     "ActionLogSnapshotEntry",
     "ActionLogDetail",
-    "OwnershipTransferredDetail",
-    "TransferReason",
     "ParticipantTargetDetail",
     "PlaybackPauseDetail",
     "PlaybackSeekDetail",
@@ -273,7 +270,6 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "PresenceFields",
     "Role",
     "SiteRole",
-    "OwnerKind",
     "RoomSecurityPublic",
     "CursorPointer",
     "SeekPreview",

@@ -1,11 +1,9 @@
 use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::OwnerKind;
-use bakawatch_schema::room::Role;
-use bakawatch_schema::room::RoomState;
-use bakawatch_schema::room::action_detail::TransferReason;
-use bakawatch_schema::room::rules::ownership::*;
-use bakawatch_schema::room::{Participant, create_room_state};
+use bakawatch_schema::room::action_detail::{ActionLogDetail, ParticipantTargetDetail};
+use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState, create_room_state};
 
+/// The creator `owner` (joined at 10), a moderator who joined at 20 and one
+/// at 30, and a guest who joined at 5.
 fn rigged_state() -> RoomState {
     let mut s = create_room_state("r1", "owner", OwnerKind::User, 1000);
     s.add_participant(
@@ -32,115 +30,80 @@ fn rigged_state() -> RoomState {
 }
 
 #[test]
-fn prune_prefers_earliest_moderator_over_earlier_guest() {
-    let s = rigged_state();
-    assert_eq!(s.prune_successor().as_deref(), Some("early-mod"));
+fn owner_ids_are_every_owner_sorted() {
+    let mut s = rigged_state();
+    assert_eq!(s.owner_ids(), ["owner"]);
+    s.set_participant_role("early-mod", Role::Owner, 2000)
+        .expect("promote");
+    assert_eq!(s.owner_ids(), ["early-mod", "owner"]);
+    assert_eq!(s.owner_count(), 2);
+    assert!(s.is_owner("early-mod"));
+    assert!(!s.is_owner("late-mod"));
 }
 
 #[test]
-fn prune_falls_back_to_earliest_guest() {
+fn a_departed_owner_keeps_the_role_and_is_not_a_connected_owner() {
     let mut s = rigged_state();
-    s.participants.remove("early-mod");
-    s.participants.remove("late-mod");
-    assert_eq!(s.prune_successor().as_deref(), Some("early-guest"));
+    s.remove_participant("owner", 3000);
+    assert_eq!(s.owner_ids(), ["owner"]);
+    assert!(!s.has_connected_owner());
 }
 
 #[test]
-fn prune_returns_none_without_candidates() {
-    let mut s = create_room_state("r1", "owner", OwnerKind::User, 1000);
-    assert_eq!(s.prune_successor(), None);
-    s.add_participant(
-        "owner",
-        Participant::new(Role::Owner, from_unix_millis(10)),
-        1001,
-    );
-    assert_eq!(s.prune_successor(), None);
+fn promotion_is_skipped_while_a_connected_owner_remains() {
+    let mut s = rigged_state();
+    assert_eq!(s.promote_successor(3000, 500), None);
+    assert_eq!(s.owner_ids(), ["owner"]);
 }
 
 #[test]
-fn transfer_rewrites_owner_and_logs_in_one_update() {
+fn successor_is_the_oldest_connected_moderator_before_any_guest() {
     let mut s = rigged_state();
-    let log_len = s.action_log.len();
-    s.transfer_ownership(
-        "early-mod",
-        OwnerKind::Anonymous,
-        TransferReason::Prune,
-        2000,
-        500,
-    );
+    s.remove_participant("owner", 3000);
+    assert_eq!(s.successor_candidate().as_deref(), Some("early-mod"));
 
-    assert_eq!(s.owner_id, "early-mod");
-    assert_eq!(s.owner_kind, OwnerKind::Anonymous);
-    assert_eq!(s.owner_updated_at, from_unix_millis(2000));
-    assert_eq!(s.creator.id, "owner", "creator is audit, not owner");
-    assert_eq!(s.participants["early-mod"].role, Role::Owner);
-    assert_eq!(s.participants["late-mod"].role, Role::Moderator);
-    assert_eq!(s.action_log.len(), log_len + 1);
-    let entry = s.action_log.last().expect("log entry");
-    assert_eq!(entry.action, OWNERSHIP_TRANSFERRED_ACTION);
-    assert_eq!(entry.actor_id.as_deref(), Some("early-mod"));
-}
-
-/// Fake accounts schema: only `early-mod` has a `user:{uid}` row.
-struct FakeResolver;
-#[allow(
-    clippy::unused_async_trait_impl,
-    reason = "fake resolver for an async trait; nothing to await."
-)]
-impl OwnerKindResolver for FakeResolver {
-    type Error = std::convert::Infallible;
-    async fn resolve_owner_kind(&self, user_id: &str) -> Result<OwnerKind, Self::Error> {
-        Ok(if user_id == "early-mod" {
-            OwnerKind::User
-        } else {
-            OwnerKind::Anonymous
-        })
-    }
-}
-
-#[tokio::test]
-async fn transfer_on_prune_resolves_kind_through_resolver() {
-    let mut s = rigged_state();
-    let next = transfer_ownership_on_prune(&mut s, &FakeResolver, 3000, 500)
-        .await
-        .expect("resolver cannot fail");
+    let next = s.promote_successor(3000, 500);
     assert_eq!(next.as_deref(), Some("early-mod"));
-    assert_eq!(s.owner_id, "early-mod");
-    assert_eq!(s.owner_kind, OwnerKind::User);
+    assert_eq!(s.owner_ids(), ["early-mod", "owner"]);
+    assert!(s.has_connected_owner());
+    assert_eq!(s.updated_at, from_unix_millis(3000));
 }
 
-#[tokio::test]
-async fn transfer_on_prune_marks_guest_successor_anonymous() {
+#[test]
+fn promotion_logs_a_participant_role_entry_with_no_actor() {
     let mut s = rigged_state();
-    s.participants.remove("early-mod");
-    s.participants.remove("late-mod");
-    let next = transfer_ownership_on_prune(&mut s, &FakeResolver, 3000, 500)
-        .await
-        .expect("resolver cannot fail");
-    assert_eq!(next.as_deref(), Some("early-guest"));
-    assert_eq!(s.owner_kind, OwnerKind::Anonymous);
-}
-
-#[tokio::test]
-async fn transfer_on_prune_without_candidates_changes_nothing() {
-    let mut s = create_room_state("r1", "owner", OwnerKind::User, 1000);
-    let next = transfer_ownership_on_prune(&mut s, &FakeResolver, 3000, 500)
-        .await
-        .expect("resolver cannot fail");
-    assert_eq!(next, None);
-    assert_eq!(s.owner_id, "owner");
+    s.remove_participant("owner", 3000);
+    s.promote_successor(3000, 500);
+    let entry = s.action_log.last().expect("entry");
+    assert_eq!(entry.actor_id, None);
     assert_eq!(
-        s.action_log,
-        [] as [bakawatch_schema::room::ActionLogEntry; 0]
+        entry.detail,
+        Some(ActionLogDetail::ParticipantRole(ParticipantTargetDetail {
+            target_id: "early-mod".to_owned(),
+            role: Role::Owner,
+        }))
     );
 }
 
 #[test]
-fn transient_disconnect_without_prune_keeps_owner() {
-    // Removing the owner's presence entry must not move ownership;
-    // only an explicit transfer does.
+fn successor_falls_back_to_the_oldest_connected_guest() {
     let mut s = rigged_state();
-    s.participants.remove("owner");
-    assert_eq!(s.owner_id, "owner");
-    assert_eq!(s.owner_kind, OwnerKind::User);
+    s.remove_participant("owner", 3000);
+    s.remove_participant("early-mod", 3001);
+    s.remove_participant("late-mod", 3002);
+    assert_eq!(
+        s.promote_successor(3003, 500).as_deref(),
+        Some("early-guest")
+    );
+}
+
+#[test]
+fn no_successor_when_nobody_is_connected() {
+    let mut s = rigged_state();
+    s.remove_participant("owner", 3000);
+    s.remove_participant("early-guest", 3001);
+    s.remove_participant("early-mod", 3002);
+    s.remove_participant("late-mod", 3003);
+    assert_eq!(s.promote_successor(3004, 500), None);
+    assert_eq!(s.owner_ids(), ["owner"]);
 }

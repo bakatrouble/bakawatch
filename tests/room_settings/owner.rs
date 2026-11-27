@@ -112,7 +112,7 @@ async fn bad_fields_reject_all_or_nothing() {
     assert_eq!(body["type"], "bakawatch:problem:slug_invalid");
     let stored = read_room(&store, "room-1").await;
     assert!(!stored.room_security.join_password_enabled);
-    assert_eq!(stored.owner_id, uid);
+    assert_eq!(stored.owner_ids(), [uid.as_str()]);
 
     // Range and rule failures are the settings validation's `invalid_payload`.
     // A value of the wrong JSON type (a boolean given as text) fails the

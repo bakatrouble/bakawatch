@@ -6,7 +6,6 @@ fn room_and_user_keys_match_plan_section_4() {
     assert_eq!(room_identity("abc"), "room:abc:identity");
     assert_eq!(room_index(), "room:index");
     assert_eq!(room_pending_prunes(), "room:pending-prunes");
-    assert_eq!(user_rooms("u1"), "user:u1:rooms");
 }
 
 #[test]
@@ -67,7 +66,6 @@ fn builders_do_not_collide_across_families() {
         room_identity("x"),
         room_index().to_owned(),
         room_pending_prunes().to_owned(),
-        user_rooms("x"),
         viewer_capability("x", "y"),
         playlist_preview("x"),
         media_proxy("x"),

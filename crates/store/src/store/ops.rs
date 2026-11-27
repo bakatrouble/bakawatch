@@ -35,7 +35,7 @@ impl Store {
     }
 
     /// Free a slug: remove the id from `room:index` and delete
-    /// `room:{id}:state` in one atomic step (owner index included).
+    /// `room:{id}:state` in one atomic step.
     pub async fn release_room_slug(&self, slug: &str) -> Result<(), crate::valkey::StoreError> {
         let state_key = keys::room_state(slug);
         let _: () = self
@@ -48,21 +48,12 @@ impl Store {
         Ok(())
     }
 
-    /// Remove the id from `room:index` and, when `owner` is a user, from
-    /// that owner's `user:{uid}:rooms` set. Anonymous owners were never
-    /// indexed, so `None` skips the owner set; no keyspace scan is needed.
+    /// Remove the id from `room:index`.
     pub async fn remove_room_from_index(
         &self,
         room_id: &str,
-        owner: Option<&str>,
     ) -> Result<(), crate::valkey::StoreError> {
-        let index = keys::room_index();
-        let owner_key = owner.map(keys::user_rooms);
-        let key_refs: Vec<&str> = match &owner_key {
-            Some(key) => vec![index, key.as_str()],
-            None => vec![index],
-        };
-        self.eval::<i64>(INDEX_SREM_SCRIPT, &key_refs, &[room_id])
+        self.eval::<i64>(INDEX_SREM_SCRIPT, &[keys::room_index()], &[room_id])
             .await
             .map(|_| ())
     }

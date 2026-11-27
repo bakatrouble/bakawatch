@@ -61,7 +61,7 @@ async fn slug_rules_random_custom_and_second_claim() {
         .await
         .expect("custom claim snapshot");
     assert_eq!(snapshot["roomId"], slug.as_str());
-    assert_eq!(snapshot["payload"]["ownerId"], uid_a.as_str());
+    assert_eq!(snapshot["payload"]["owners"][0], uid_a.as_str());
 
     // 4. The atomic claim for the same slug loses: `slug_taken`.
     let loser = bakawatch_schema::room::create_room_state(
@@ -95,7 +95,7 @@ async fn slug_rules_random_custom_and_second_claim() {
         .await
         .expect("second claim joins");
     assert_eq!(joined["roomId"], slug.as_str());
-    assert_eq!(joined["payload"]["ownerId"], uid_a.as_str());
+    assert_eq!(joined["payload"]["owners"][0], uid_a.as_str());
     let caps = h::next_of_type(&mut second, "session:capabilities", TIMEOUT)
         .await
         .expect("second capabilities");

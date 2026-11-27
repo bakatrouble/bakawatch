@@ -14,8 +14,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use thiserror::Error;
 
-use bakawatch_schema::room::rules::ownership::OwnerKindResolver;
-use bakawatch_schema::room::{OwnerKind, RoomState};
+use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 use bakawatch_store::repos::live::{CasOutcome, LockedUpdate, RoomStoreError};
 
@@ -167,35 +166,6 @@ pub async fn room_state_update<T, E>(
             LockedUpdate::Refused(err) => return Err(RoomStateUpdateError::Mutate(err)),
             LockedUpdate::Conflict | LockedUpdate::Busy => conflicts.record::<E>()?,
         }
-    }
-}
-
-/// [`OwnerKindResolver`] over the accounts schema: an identity with a
-/// `user:{uid}` row resolves to [`OwnerKind::User`], otherwise
-/// [`OwnerKind::Anonymous`].
-pub struct StoreOwnerKindResolver<'a> {
-    store: &'a Store,
-}
-
-impl<'a> StoreOwnerKindResolver<'a> {
-    /// Borrow a store for account lookups.
-    #[must_use]
-    pub fn new(store: &'a Store) -> Self {
-        Self { store }
-    }
-}
-
-impl OwnerKindResolver for StoreOwnerKindResolver<'_> {
-    type Error = bakawatch_store::sql::SqlStoreError;
-
-    async fn resolve_owner_kind(&self, user_id: &str) -> Result<OwnerKind, Self::Error> {
-        Ok(
-            if self.store.accounts.find_by_uid(user_id).await?.is_some() {
-                OwnerKind::User
-            } else {
-                OwnerKind::Anonymous
-            },
-        )
     }
 }
 

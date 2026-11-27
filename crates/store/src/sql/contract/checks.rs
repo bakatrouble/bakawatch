@@ -33,8 +33,8 @@ fn contract_sponsor_block() -> SponsorBlockSettings {
 fn reg<'a>(slug: &'a str, owner: &'a str, now_ms: i64) -> RoomRegistration<'a> {
     RoomRegistration {
         slug,
-        owner_id: owner,
-        owner_kind: OwnerKind::User,
+        creator_id: owner,
+        creator_kind: OwnerKind::User,
         permanent: true,
         display_name: Some("Lounge"),
         now_ms,
@@ -53,7 +53,7 @@ impl SqlStore {
         let Ok(slug) = normalize_custom_slug(reg.slug) else {
             return Ok(None);
         };
-        let mut fresh = create_room_state(&slug, reg.owner_id, reg.owner_kind, reg.now_ms);
+        let mut fresh = create_room_state(&slug, reg.creator_id, reg.creator_kind, reg.now_ms);
         fresh.permanent = reg.permanent;
         fresh.display_name = reg.display_name.map(str::to_owned);
         fresh.sponsor_block = Some(contract_sponsor_block());
@@ -280,7 +280,7 @@ impl SqlStore {
             .await
             .map_err(|e| fail("room_register", format!("{e:?}")))?
             .ok_or_else(|| fail("room_register", "first claim must win"))?;
-        if room.owner_id != uid || room.display_name.as_deref() != Some("Lounge") || !room.permanent
+        if !room.is_owner(uid) || room.display_name.as_deref() != Some("Lounge") || !room.permanent
         {
             return Err(fail("room_register", "record mismatch"));
         }
@@ -297,7 +297,7 @@ impl SqlStore {
             .await
             .map_err(|e| fail("room_find", format!("{e:?}")))?
             .ok_or_else(|| fail("room_find", "room missing"))?;
-        if found.owner_id != uid {
+        if !found.is_owner(uid) {
             return Err(fail("room_find", "owner mismatch"));
         }
         if found.sponsor_block != Some(contract_sponsor_block()) {
@@ -335,8 +335,8 @@ impl SqlStore {
     pub(super) async fn check_sweep(&self, uid: &str) -> Result<(), String> {
         self.claim_room(RoomRegistration {
             slug: "contract-temp-old",
-            owner_id: uid,
-            owner_kind: OwnerKind::User,
+            creator_id: uid,
+            creator_kind: OwnerKind::User,
             permanent: false,
             display_name: None,
             now_ms: 1_000,

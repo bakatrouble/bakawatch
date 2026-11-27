@@ -2,7 +2,6 @@
 
 use bakawatch_schema::room::SiteRole;
 use bakawatch_schema::room::SponsorCategory;
-use bakawatch_schema::room::action_detail::TransferReason;
 use bakawatch_schema::shared::playlist::AdvanceReason;
 use serde::Serialize;
 use serde_json::json;
@@ -14,18 +13,6 @@ fn assert_matches_serde<T: Serialize + Copy>(values: &[T], as_str: impl Fn(T) ->
             json!(as_str(value)),
         );
     }
-}
-
-#[test]
-fn transfer_reason_as_str_is_the_serde_name() {
-    assert_matches_serde(
-        &[
-            TransferReason::Prune,
-            TransferReason::Cleanup,
-            TransferReason::JoinMissing,
-        ],
-        TransferReason::as_str,
-    );
 }
 
 #[test]

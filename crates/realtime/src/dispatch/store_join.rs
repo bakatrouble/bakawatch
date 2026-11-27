@@ -19,8 +19,10 @@ use super::router::error_event;
 use crate::config::WsConfig;
 use crate::identity::argon::verify_secret_async;
 use crate::identity::store_identity;
+use crate::room::lifecycle::prune::schedule_owner_prune;
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
+use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::ws::MessageKind;
 use bakawatch_store::Store;
@@ -106,6 +108,17 @@ pub async fn handle_join_live<C: Clock>(
     }
 }
 
+/// A room with participants and no connected owner gets a successor once the
+/// grace passes; a join into such a room may be the one that can start it.
+async fn queue_succession_if_ownerless(store: &Store, state: &RoomState, now_ms: i64) {
+    if state.has_connected_owner() {
+        return;
+    }
+    if let Err(err) = schedule_owner_prune(store, &state.room_id, now_ms).await {
+        tracing::warn!("owner prune queue failed: {err:?}");
+    }
+}
+
 /// Verify-or-store the anonymous identity, gate on the room password, add
 /// the participant, persist, and build the success events. The decisions
 /// come from [`join_core`]; this function only performs the Valkey I/O.
@@ -164,5 +177,6 @@ async fn join_room(
         // rather than joining a phantom room.
         Err(_) => return vec![internal_error()],
     };
+    queue_succession_if_ownerless(store, &state, now_ms).await;
     join_core::join_events(&state, room_id, caller, role, youtube_iframe_default)
 }

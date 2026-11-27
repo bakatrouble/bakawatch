@@ -220,8 +220,7 @@ async fn row_shape_matches_the_contract() {
         serde_json::json!([{
             "id": "my-room",
             "slug": "my-room",
-            "ownerId": "owner-9",
-            "ownerKind": "anonymous",
+            "owners": ["owner-9"],
             "participantCount": 2,
             "createdAt": "2023-11-14T22:13:20.111Z",
             "updatedAt": "2023-11-14T22:13:20.113Z",

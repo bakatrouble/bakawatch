@@ -43,11 +43,10 @@ pub enum ParticipantRoleError {
     /// The target is not a participant of the room (WS `target_not_in_room`).
     #[error("target is not a participant of the room")]
     UnknownParticipant,
-    /// The target is the persisted room owner, whose role is ownership
-    /// itself (WS `cannot_change_owner`). Ownership moves only via
-    /// [`crate::room::rules::ownership::transfer_ownership`], never by role edit.
-    #[error("cannot change the owner's role")]
-    CannotChangeOwner,
+    /// The edit would demote the last owner: a room keeps at least one owner
+    /// while it has participants.
+    #[error("cannot demote the last owner")]
+    LastOwner,
 }
 
 impl RoomState {
@@ -92,27 +91,30 @@ impl RoomState {
     /// /api/rooms/{id}/participants/{userId}/role`).
     ///
     /// The caller must already be authorized (owner-only, enforced by the REST
-    /// handler before calling here). The target must
-    /// be a participant of the room, and it must not be the persisted owner:
-    /// the owner's role is ownership itself, so demotion (or any edit) is
-    /// rejected with [`ParticipantRoleError::CannotChangeOwner`]. Any valid
-    /// [`Role`] may be assigned to a non-owner target; the REST handler rejects
-    /// `owner` as `invalid_payload` before calling here. Touches `updated_at`
-    /// only; the admission view is untouched. See the module
-    /// docs for the authorization boundary.
+    /// handler before calling here). The target must be a participant of the
+    /// room. Any [`Role`] may be assigned, including [`Role::Owner`]
+    /// (promotion). Demoting an owner is refused with
+    /// [`ParticipantRoleError::LastOwner`] when it is the only owner. A
+    /// demoted offline participant is dropped, since an offline guest is not
+    /// in the room. Touches `updated_at` only; the admission view is
+    /// untouched.
     pub fn set_participant_role(
         &mut self,
         target_id: &str,
         role: Role,
         now_ms: i64,
     ) -> Result<(), ParticipantRoleError> {
-        let Some(entry) = self.participants.get_mut(target_id) else {
+        let Some(current) = self.participants.get(target_id) else {
             return Err(ParticipantRoleError::UnknownParticipant);
         };
-        if target_id == self.owner_id {
-            return Err(ParticipantRoleError::CannotChangeOwner);
+        if current.role == Role::Owner && role != Role::Owner && self.owner_count() <= 1 {
+            return Err(ParticipantRoleError::LastOwner);
         }
-        entry.role = role;
+        if role == Role::Guest && !current.is_connected() {
+            self.participants.remove(target_id);
+        } else if let Some(entry) = self.participants.get_mut(target_id) {
+            entry.role = role;
+        }
         self.updated_at = from_unix_millis(now_ms);
         Ok(())
     }

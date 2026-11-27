@@ -25,12 +25,8 @@ impl LiveRoomsRepo {
         Ok(self.cache.sweep_room_media(room_id).await?)
     }
 
-    pub async fn remove_from_index(
-        &self,
-        room_id: &str,
-        owner: Option<&str>,
-    ) -> Result<(), SqlStoreError> {
-        Ok(self.cache.remove_room_from_index(room_id, owner).await?)
+    pub async fn remove_from_index(&self, room_id: &str) -> Result<(), SqlStoreError> {
+        Ok(self.cache.remove_room_from_index(room_id).await?)
     }
 
     pub async fn remove_from_pending(&self, room_id: &str) -> Result<(), SqlStoreError> {

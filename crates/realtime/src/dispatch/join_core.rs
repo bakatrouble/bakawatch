@@ -60,10 +60,11 @@ pub fn apply_join(
         return Err(JoinReject::InvalidPassword);
     }
     password.verdict?;
-    let role = if caller.user_id() == state.owner_id {
-        Role::Owner
-    } else {
-        state.room_security.default_join_role
+    // A user who still holds a durable owner or moderator role joins with it;
+    // everyone else joins with the room's default role.
+    let role = match state.participants.get(caller.user_id()) {
+        Some(entry) if entry.role != Role::Guest => entry.role,
+        _ => state.room_security.default_join_role,
     };
     let mut participant = Participant::new(role, from_unix_millis(now_ms));
     participant.username = join_username(state, caller, payload.username.as_deref());

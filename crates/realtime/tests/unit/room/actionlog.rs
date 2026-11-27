@@ -3,11 +3,10 @@ use std::collections::BTreeSet;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::action_detail::{
-    ActionLogDetail, OwnershipTransferredDetail, PlaybackSeekDetail, PlaylistItemTitleDetail,
-    PlaylistResolveDetail, ResolveStatus, TransferReason,
+    ActionLogDetail, ParticipantTargetDetail, PlaybackSeekDetail, PlaylistItemTitleDetail,
+    PlaylistResolveDetail, ResolveStatus,
 };
 use bakawatch_schema::room::rules::actionlog::*;
-use bakawatch_schema::room::rules::ownership::OWNERSHIP_TRANSFERRED_ACTION;
 use bakawatch_schema::room::{
     ActionLogEntry, ActionLogSnapshotEntry, Participant, Role, RoomState, create_room_state,
 };
@@ -79,37 +78,21 @@ fn newest_first_ordering() {
 }
 
 #[test]
-fn transfer_entry_carries_old_new_and_reason() {
-    for reason in [
-        TransferReason::Prune,
-        TransferReason::Cleanup,
-        TransferReason::JoinMissing,
-    ] {
-        let mut s = rigged_state();
-        s.transfer_ownership("mod-1", OwnerKind::User, reason, 2000, 500);
-        let entry = s.action_log.last().expect("transfer entry");
-        assert_eq!(entry.action, OWNERSHIP_TRANSFERRED_ACTION);
-        assert_eq!(
-            entry.detail,
-            Some(ActionLogDetail::OwnershipTransferred(
-                OwnershipTransferredDetail {
-                    previous_owner_id: "owner-0".to_owned(),
-                    new_owner_id: "mod-1".to_owned(),
-                    reason: Some(reason),
-                }
-            ))
-        );
-        assert_eq!(entry.action, "ownership.transferred");
-
-        // Snapshot projection keeps ids, reason, actor, and username.
-        let snap = Vec::<ActionLogSnapshotEntry>::from(&s);
-        assert_eq!(snap.len(), 1);
-        assert_eq!(snap[0].actor_user_id.as_deref(), Some("mod-1"));
-        assert_eq!(snap[0].actor_username.as_deref(), Some("mod-name"));
-        assert_eq!(snap[0].payload, entry.detail);
-    }
+fn role_entry_carries_actor_target_and_the_new_role() {
+    let mut s = rigged_state();
+    let entry = participant_role_entry("owner-0", "mod-1", Role::Owner, 2000);
+    s.append_with_limit(entry, 500);
+    let entry = s.action_log.last().expect("role entry");
+    assert_eq!(entry.action, "participant.role");
+    assert_eq!(entry.actor_id.as_deref(), Some("owner-0"));
+    assert_eq!(
+        entry.detail,
+        Some(ActionLogDetail::ParticipantRole(ParticipantTargetDetail {
+            target_id: "mod-1".to_owned(),
+            role: Role::Owner,
+        }))
+    );
 }
-
 #[test]
 fn snapshot_payload_is_the_typed_detail() {
     let mut s = rigged_state();
@@ -183,7 +166,11 @@ fn fixture_loads_and_round_trips() {
     let raw = include_str!("../../fixtures/action_log_mixed.json");
     let original: Value = serde_json::from_str(raw).expect("fixture is JSON");
     let entries = fixture_entries();
-    assert_eq!(entries.len(), 29, "entries 28 to 31 do not decode");
+    assert_eq!(
+        entries.len(),
+        27,
+        "the two legacy transfers and entries 28 to 31 do not decode"
+    );
 
     // Every kept entry round-trips value for value: typed variants normalize
     // to the same objects the writer produced.
@@ -192,7 +179,7 @@ fn fixture_loads_and_round_trips() {
         .expect("fixture is an array")
         .iter()
         .enumerate()
-        .filter(|(index, _)| !(28..=31).contains(index))
+        .filter(|(index, _)| !(0..=1).contains(index) && !(28..=31).contains(index))
         .map(|(_, value)| value.clone())
         .collect();
     assert_eq!(
@@ -202,7 +189,7 @@ fn fixture_loads_and_round_trips() {
 
     // Every kept action decodes into its typed variant, and the variant names
     // the action it was decoded from. The fixture covers every action code
-    // this server records (21 distinct codes, with repeats for the
+    // this server records (20 distinct codes, with repeats for the
     // optional-field cases).
     let mut known_actions = BTreeSet::new();
     for entry in &entries {
@@ -216,24 +203,23 @@ fn fixture_loads_and_round_trips() {
             );
         }
     }
-    assert_eq!(known_actions.len(), 21, "fixture covers every action code");
+    assert_eq!(known_actions.len(), 20, "fixture covers every action code");
 }
 
 #[test]
 fn fixture_keeps_only_matching_shapes() {
     let entries = fixture_entries();
+    // The two legacy `ownership.transferred` entries at the head of the
+    // fixture are not decoded any more, so the kept list starts at the kick.
     assert_eq!(
         entries[0].detail,
-        Some(ActionLogDetail::OwnershipTransferred(
-            OwnershipTransferredDetail {
-                previous_owner_id: "owner-0".to_owned(),
-                new_owner_id: "mod-1".to_owned(),
-                reason: None,
-            }
-        ))
+        Some(ActionLogDetail::ParticipantKick(ParticipantTargetDetail {
+            target_id: "guest-1".to_owned(),
+            role: Role::Guest,
+        }))
     );
     assert_eq!(
-        entries[6].detail,
+        entries[4].detail,
         Some(ActionLogDetail::PlaybackSeek(PlaybackSeekDetail {
             from_ms: 0,
             to_ms: 60_000,
@@ -303,7 +289,10 @@ fn unknown_action_entry_is_dropped() {
 #[test]
 fn snapshot_json_is_camel_case() {
     let mut s = rigged_state();
-    s.transfer_ownership("mod-1", OwnerKind::User, TransferReason::Prune, 2000, 500);
+    s.append_with_limit(
+        participant_role_entry("mod-1", "mod-1", Role::Owner, 2000),
+        500,
+    );
     let snap = Vec::<ActionLogSnapshotEntry>::from(&s);
     let json = serde_json::to_string(&snap).expect("serialize snapshot log");
     for name in [

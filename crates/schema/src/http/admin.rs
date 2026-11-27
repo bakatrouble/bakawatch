@@ -4,7 +4,6 @@ use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 use crate::account::LoginMethod;
-use crate::room::OwnerKind;
 use crate::room::caller::SiteRole;
 
 // Admin room listing DTOs (`GET /api/admin/rooms`).
@@ -17,9 +16,8 @@ use crate::room::caller::SiteRole;
 pub struct AdminRoomRow {
     pub id: String,
     pub slug: String,
-    pub owner_id: String,
-    /// Owner kind (`user` or `anonymous`).
-    pub owner_kind: OwnerKind,
+    /// User ids holding the owner role, sorted.
+    pub owners: Vec<String>,
     pub participant_count: usize,
     /// When the room was created.
     #[serde(with = "time::serde::rfc3339")]

@@ -66,9 +66,6 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
         room.try_get::<Option<OffsetDateTime>>("", name)
             .expect(name)
     };
-    assert_eq!(text("owner_id"), "u-owner");
-    assert_eq!(text("owner_kind"), "user");
-    assert_eq!(at("owner_updated_at"), millis(1_700_000_000_000));
     assert_eq!(text("creator_id"), "u-owner");
     assert_eq!(text("creator_kind"), "user");
     assert_eq!(
@@ -120,10 +117,6 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
     assert_eq!(at("updated_at"), millis(1_700_000_200_000));
 
     let bare = query_one(db, backend, "SELECT * FROM rooms WHERE slug = 'bare'").await;
-    assert_eq!(
-        bare.try_get::<String>("", "owner_kind").expect("kind"),
-        "anonymous"
-    );
     assert_eq!(
         bare.try_get::<Option<OffsetDateTime>>("", "empty_since")
             .expect("empty"),
@@ -317,4 +310,21 @@ pub(super) async fn check_item_source_kinds(db: &DatabaseConnection, backend: Db
     .await;
     assert!(remote > 0, "no remoteUrl item after the migration");
     assert!(local > 0, "no localFile item after the migration");
+}
+
+/// Owners are `room_roles` rows with role `owner`. The seeded owner keeps its
+/// row, a room without one gets the row from its old `owner_id`, and the
+/// seeded moderator row stays a moderator row.
+pub(super) async fn check_owner_roles(db: &DatabaseConnection, backend: DbBackend) {
+    for (slug, user, role) in [
+        ("lounge", "u-owner", "owner"),
+        ("bare", "anon-browser", "owner"),
+        ("lounge", "u-mod", "moderator"),
+    ] {
+        let sql = format!(
+            "SELECT COUNT(*) AS n FROM room_roles \
+             WHERE slug = '{slug}' AND user_id = '{user}' AND role = '{role}'"
+        );
+        assert_eq!(count(db, backend, &sql).await, 1, "{slug} {user} {role}");
+    }
 }

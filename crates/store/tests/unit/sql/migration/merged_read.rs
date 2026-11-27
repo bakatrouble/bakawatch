@@ -25,7 +25,7 @@ pub(super) async fn check_merged_read(url: &str) {
         .await
         .expect("read")
         .expect("room");
-    assert_eq!(room.owner_id, "u-owner");
+    assert_eq!(room.owner_ids(), ["u-owner"]);
     assert_eq!(room.display_name.as_deref(), Some("Lounge"));
     assert!(room.permanent);
     assert_eq!(room.youtube_iframe, Some(true));

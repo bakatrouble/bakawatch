@@ -10,9 +10,7 @@
 //!   (newest entry first).
 
 use crate::instant::from_unix_millis;
-use crate::room::action_detail::{
-    ActionLogDetail, OwnershipTransferredDetail, ParticipantTargetDetail, TransferReason,
-};
+use crate::room::action_detail::{ActionLogDetail, ParticipantTargetDetail};
 use crate::room::{ActionLogEntry, Role, RoomState};
 
 /// Convert the configured `ROOM_ACTION_LOG_LIMIT` value into the `usize`
@@ -24,23 +22,6 @@ use crate::room::{ActionLogEntry, Role, RoomState};
 #[must_use]
 pub fn action_log_limit(configured_limit: u32) -> usize {
     configured_limit.clamp(1, 1000) as usize
-}
-
-/// Detail for an ownership transfer: old id, new id, reason.
-///
-/// Keys `previousOwnerId` / `newOwnerId` match the entry for cross-version
-/// agreement; `reason` is the addition.
-#[must_use]
-pub fn transfer_detail(
-    old_owner_id: &str,
-    new_owner_id: &str,
-    reason: Option<TransferReason>,
-) -> ActionLogDetail {
-    ActionLogDetail::OwnershipTransferred(OwnershipTransferredDetail {
-        previous_owner_id: old_owner_id.to_owned(),
-        new_owner_id: new_owner_id.to_owned(),
-        reason,
-    })
 }
 
 /// Action-log entry for a kick (`participant.kick`): the acting user, and the

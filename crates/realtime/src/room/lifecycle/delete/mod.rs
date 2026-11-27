@@ -9,9 +9,8 @@
 //! partial state remains and no keyspace SCAN is needed), and the room's
 //! local-media viewer capabilities (swept via the `viewer:{room}:members`
 //! index). It then removes the id
-//! from `room:index` (which frees the slug), from the owner's
-//! `user:{uid}:rooms` entry for user-owned rooms (anonymous owners were
-//! never indexed), from `room:pending-prunes`, and from the SQL registry
+//! from `room:index` (which frees the slug), from `room:pending-prunes`, and
+//! from the SQL registry
 //! ([`RoomsRepo::remove_room`](bakawatch_store::repos::RoomsRepo::remove_room)).
 //! Proxy tokens need no sweep: the media proxy checks the room state key
 //! through [`LiveRoomsRepo`](bakawatch_store::repos::LiveRoomsRepo), so a
@@ -26,8 +25,8 @@ use std::fmt::Debug;
 
 use crate::identity::stored_identity_matches;
 use bakawatch_schema::audit::AuditAction;
+use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::audit::AuditEntry;
 use bakawatch_store::valkey::keys;
@@ -85,14 +84,14 @@ pub fn delete_audit_entry(
     }
 }
 
-/// Whether `actor` owns `state`: id match, plus the secret check for
+/// Whether `actor` holds the owner role in `state`: id match, plus the secret check for
 /// anonymous owners. Store failures map to [`DeleteError::Store`].
 pub async fn check_owner(
     store: &Store,
     state: &RoomState,
     actor: &Caller,
 ) -> Result<bool, DeleteError> {
-    if actor.user_id() != state.owner_id {
+    if !state.is_owner(actor.user_id()) {
         return Ok(false);
     }
     match actor {
@@ -139,7 +138,7 @@ pub async fn delete_room(
         .remove_room(room_id)
         .await
         .map_err(|err| DeleteError::Store(format!("{err:?}")))?;
-    if admin && actor.user_id() != state.owner_id {
+    if admin && !state.is_owner(actor.user_id()) {
         let entry = delete_audit_entry(actor.user_id(), room_id, time::OffsetDateTime::now_utc());
         store
             .audit
@@ -160,10 +159,8 @@ pub async fn delete_room(
 /// ownership check: the state JSON, the identity hash, the local-media
 /// meta/block/owner sets, playlist previews and local-media viewer
 /// capabilities (swept via their per-room index sets, never SCAN), the
-/// `room:index` member, the owner's `user:{uid}:rooms` member for user-owned
-/// rooms, and the `room:pending-prunes` member. The caller loads the state
-/// first (the owner kind decides the owner-set removal) and audits when its
-/// own path requires it.
+/// `room:index` member, and the `room:pending-prunes` member. The caller
+/// loads the state first and audits when its own path requires it.
 pub async fn remove_room_data(
     store: &Store,
     room_id: &str,
@@ -204,17 +201,9 @@ pub async fn remove_room_data(
         .viewer_delete_room(room_id)
         .await
         .map_err(|err| store_err(&err))?;
-    // The state was loaded by the caller, so the owner uid is still known
-    // even though the state key is already gone. Anonymous owners were never
-    // indexed (`None` skips the owner set).
-    let owner_uid = if state.owner_kind == OwnerKind::User {
-        Some(state.owner_id.as_str())
-    } else {
-        None
-    };
     store
         .live
-        .remove_from_index(room_id, owner_uid)
+        .remove_from_index(room_id)
         .await
         .map_err(|err| store_err(&err))?;
     store

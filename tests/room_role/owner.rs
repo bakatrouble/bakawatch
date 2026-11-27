@@ -61,7 +61,7 @@ async fn owner_promotes_guest_and_fans_out_snapshot_and_admission() {
 }
 
 #[tokio::test]
-async fn owner_cannot_change_their_own_entry() {
+async fn last_owner_cannot_demote_themselves() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
     let (cookie, owner_uid) = register(&sessions, &store, "Owner").await;
@@ -78,7 +78,7 @@ async fn owner_cannot_change_their_own_entry() {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(body["error"], "cannot_change_owner");
+    assert_eq!(body["error"], "last_owner");
     assert_eq!(
         read_room(&store, "room-1").await.participants[&owner_uid].role,
         Role::Owner

@@ -14,11 +14,10 @@ use super::room_load::DurableRow;
 use crate::repos::room_record::load_states;
 use crate::repos::rooms::RenameOutcome;
 use crate::repos::rooms::normalize_custom_slug;
-use crate::sql::entities::room;
+use crate::sql::entities::{room, room_role};
 use crate::sql::{SqlStore, SqlStoreError, is_unique_violation};
-use bakawatch_schema::room::OwnerKind;
-use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::split::DurableRoom;
+use bakawatch_schema::room::{Role, RoomState};
 
 impl SqlStore {
     /// Durable rows of every room matching `condition`, in slug order. A row
@@ -95,16 +94,22 @@ impl SqlStore {
         Ok(self.merge_rows(vec![row]).await?.pop())
     }
 
+    /// Rooms where `uid` holds the owner role: one `room_roles` row per
+    /// owner, so a room with several owners is listed for each of them.
     pub(crate) async fn list_owned_rooms(
         &self,
         uid: &str,
     ) -> Result<Vec<RoomState>, SqlStoreError> {
+        let slugs: Vec<String> = room_role::Entity::find()
+            .filter(room_role::Column::UserId.eq(uid.to_owned()))
+            .filter(room_role::Column::Role.eq(Role::Owner))
+            .all(&self.db)
+            .await?
+            .into_iter()
+            .map(|row| row.slug)
+            .collect();
         let rows = self
-            .load_durable(
-                Condition::all()
-                    .add(room::Column::OwnerId.eq(uid.to_owned()))
-                    .add(room::Column::OwnerKind.eq(OwnerKind::User)),
-            )
+            .load_durable(Condition::all().add(room::Column::Slug.is_in(slugs)))
             .await?;
         self.merge_rows(rows).await
     }

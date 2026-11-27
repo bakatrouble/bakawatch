@@ -17,7 +17,7 @@ use bakawatch_store::Store;
 /// Why a role change was refused or failed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoleRefusal {
-    /// `owner` as the new role, or a blank target.
+    /// A blank target.
     InvalidPayload,
     /// No session and no anonymous pair.
     Forbidden,
@@ -27,8 +27,8 @@ pub enum RoleRefusal {
     RoomNotFound,
     /// The target is not a participant.
     TargetNotInRoom,
-    /// The target is the room owner.
-    CannotChangeOwner,
+    /// The edit would demote the last owner of the room.
+    LastOwner,
     /// A store or session-backend failure.
     Internal,
 }
@@ -85,11 +85,6 @@ where
     if !owner {
         return Err(RoleRefusal::Unauthorized);
     }
-    // Only `moderator` and `guest` may be assigned; `owner` never moves by
-    // role edit (ownership moves only via transfer).
-    if attempt.role == Role::Owner {
-        return Err(RoleRefusal::InvalidPayload);
-    }
     let target = attempt.target.trim();
     if target.is_empty() {
         return Err(RoleRefusal::InvalidPayload);
@@ -108,9 +103,7 @@ where
         RoomStateUpdateError::Mutate(ParticipantRoleError::UnknownParticipant) => {
             RoleRefusal::TargetNotInRoom
         }
-        RoomStateUpdateError::Mutate(ParticipantRoleError::CannotChangeOwner) => {
-            RoleRefusal::CannotChangeOwner
-        }
+        RoomStateUpdateError::Mutate(ParticipantRoleError::LastOwner) => RoleRefusal::LastOwner,
         RoomStateUpdateError::NotFound => RoleRefusal::RoomNotFound,
         _ => RoleRefusal::Internal,
     })?;

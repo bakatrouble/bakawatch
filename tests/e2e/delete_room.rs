@@ -117,7 +117,7 @@ async fn owner_delete_kicks_sockets_and_frees_slug() {
         .await
         .expect("re-claim snapshot");
     assert_eq!(snapshot["roomId"], slug.as_str());
-    assert_eq!(snapshot["payload"]["ownerId"], uid.as_str());
+    assert_eq!(snapshot["payload"]["owners"][0], uid.as_str());
 
     h::cleanup_room(&e2e.store, &slug).await;
     h::cleanup_user(&e2e.store, &uid, &username);

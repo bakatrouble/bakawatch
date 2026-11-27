@@ -91,7 +91,7 @@ async fn owned_rooms_come_from_the_registry() {
         create_room_state("r1", "u1", OwnerKind::User, 1000),
         create_room_state("r4", "u1", OwnerKind::User, 4000),
         create_room_state("r2", "u2", OwnerKind::User, 2000),
-        create_room_state("r3", "u1", OwnerKind::Anonymous, 3000),
+        create_room_state("r3", "a9", OwnerKind::Anonymous, 3000),
     ];
     for state in &rooms {
         put_room(&store, state).await;
@@ -161,10 +161,6 @@ async fn delete_clears_the_room_and_its_owner_index_member() {
         put_room(&store, state).await;
     }
     assert!(owner_listed(&store, "u1", "r1").await);
-    assert!(
-        !owner_listed(&store, "a9", "r3").await,
-        "anonymous rooms are never indexed"
-    );
 
     let actor = Caller::Account {
         user_id: "u1".to_owned(),
