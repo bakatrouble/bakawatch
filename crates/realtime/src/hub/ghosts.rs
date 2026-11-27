@@ -1,23 +1,20 @@
-//! Leftover participants: a row that never sent a heartbeat and has no live
-//! socket on this instance is removed, so the viewers list stops showing it.
-//!
-//! Runs from the room ticker, which exists only while the room has sockets,
-//! so the check per user is `has_user`. The write re-checks the heartbeat
-//! inside the compare-and-set, so a heartbeat that lands meanwhile wins.
-
-use std::convert::Infallible;
+//! Leftover participants on live rooms: the ticker's share of the prune. A
+//! row that never heartbeated, joined more than the grace ago, and holds no
+//! socket on this instance is removed; the write is shared with the sweep
+//! ([`crate::room::lifecycle::leftovers`]).
 
 use super::RoomHub;
 use crate::dispatch::presence_batch_event;
 use crate::dispatch::s2c::presence_entries;
+use crate::room::lifecycle::leftovers::prune_leftovers;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::rules::presence::UNHEARTBEATED_GRACE_MS;
 use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::FanoutEvent;
 
 impl RoomHub {
-    /// Remove participants that never heartbeated, joined more than the grace
-    /// ago, and hold no socket here; fan out `presence:batch` when one went.
+    /// Remove this room's leftover participants that hold no socket here, and
+    /// fan out `presence:batch` when one went.
     pub async fn prune_unheartbeated(&self, room: &str, cached: &RoomState) {
         let now = now_ms();
         let mut candidates = Vec::new();
@@ -29,23 +26,9 @@ impl RoomHub {
         if candidates.is_empty() {
             return;
         }
-        let outcome = self
-            .backend()
-            .update_room(room, |live| {
-                let mut removed = false;
-                for uid in &candidates {
-                    let still_leftover = live
-                        .participants
-                        .get(uid)
-                        .is_some_and(|p| p.presence.updated_at == 0);
-                    if still_leftover {
-                        removed |= live.remove_participant(uid, now).is_some();
-                    }
-                }
-                Ok::<bool, Infallible>(removed)
-            })
-            .await;
-        if let Ok((state, true)) = outcome {
+        if let Ok(Some(state)) =
+            prune_leftovers(self.backend().store(), room, &candidates, now).await
+        {
             self.fanout().publish(FanoutEvent::room(
                 room,
                 presence_batch_event(room, presence_entries(&state)),

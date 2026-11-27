@@ -24,7 +24,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::room::lifecycle::delete::{DeleteError, remove_room_data};
+use crate::room::lifecycle::leftovers::prune_leftovers;
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::presence::UNHEARTBEATED_GRACE_MS;
 use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_store::Store;
 use bakawatch_store::repos::rooms::is_permanent;
@@ -134,9 +136,31 @@ async fn sweep_candidate(
         return Ok(false);
     }
     match load_live_state(store, room_id).await? {
-        Some(live) => delete_if_sweepable(store, room_id, &live, now_ms).await,
+        Some(live) => {
+            let live = clear_leftovers(store, room_id, live, now_ms).await?;
+            delete_if_sweepable(store, room_id, &live, now_ms).await
+        }
         None => drop_stale_row(store, room_id).await,
     }
+}
+
+/// Remove the room's leftover participants (no heartbeat, joined past the
+/// grace). The room has no sockets here, so every such row is a leftover.
+/// Returns the state after the removal, or `live` unchanged when none went.
+async fn clear_leftovers(
+    store: &Store,
+    room_id: &str,
+    live: RoomState,
+    now_ms: i64,
+) -> Result<RoomState, SweepError> {
+    let leftovers = live.unheartbeated_before(now_ms - UNHEARTBEATED_GRACE_MS);
+    if leftovers.is_empty() {
+        return Ok(live);
+    }
+    let pruned = prune_leftovers(store, room_id, &leftovers, now_ms)
+        .await
+        .map_err(|err| SweepError::Store(DeleteError::Store(format!("{err:?}"))))?;
+    Ok(pruned.unwrap_or(live))
 }
 
 /// One sweep pass at `now_ms`: read candidates from `registry`, recheck each
