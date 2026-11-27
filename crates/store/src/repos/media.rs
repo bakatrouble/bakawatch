@@ -30,11 +30,7 @@ impl MediaCacheRepo {
     }
 
     pub async fn meta_put(&self, meta: &LocalMediaMeta) -> Result<(), MetaError> {
-        let json =
-            serde_json::to_string(meta).map_err(|e| MetaError::Unavailable(e.to_string()))?;
-        self.cache
-            .local_meta_put(&meta.id, &meta.room_id, &json)
-            .await?;
+        self.cache.local_meta_put(meta).await?;
         Ok(())
     }
 
@@ -109,10 +105,8 @@ impl MediaCacheRepo {
     ) -> Result<(), ViewerError> {
         // The capability and its room index membership land together, so a
         // room sweep never misses a stored key.
-        let json =
-            serde_json::to_string(cap).map_err(|e| ViewerError::Unavailable(e.to_string()))?;
         self.cache
-            .viewer_put_capability(room_id, user_id, &json, ttl_secs)
+            .viewer_put_capability(room_id, user_id, cap, ttl_secs)
             .await?;
         Ok(())
     }

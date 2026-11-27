@@ -9,6 +9,7 @@
 use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 use serde::Serialize;
 
+use crate::media::{LocalMediaMeta, ViewerCapability};
 use crate::valkey::Store;
 use crate::valkey::keys;
 pub use crate::valkey::scripts::{
@@ -163,20 +164,19 @@ impl Store {
         .map(|_| ())
     }
 
-    /// Persist one local-media meta JSON under `media:local:{id}` (no TTL)
-    /// and index the id under `media:local:room:{room}:ids`, atomically.
+    /// Persist one local-media meta under `media:local:{id}` (no TTL) and
+    /// index the id under `media:local:room:{room}:ids`, atomically.
     pub async fn local_meta_put(
         &self,
-        id: &str,
-        room_id: &str,
-        json: &str,
+        meta: &LocalMediaMeta,
     ) -> Result<(), crate::valkey::StoreError> {
-        let meta_key = keys::local_media(id);
-        let ids_key = keys::local_media_room_ids(room_id);
+        let json = crate::json_codec::encode(meta, "local media meta")?;
+        let meta_key = keys::local_media(&meta.id);
+        let ids_key = keys::local_media_room_ids(&meta.room_id);
         self.eval::<i64>(
             LOCAL_META_PUT_SCRIPT,
             &[meta_key.as_str(), ids_key.as_str()],
-            &[json, id],
+            &[json.as_str(), meta.id.as_str()],
         )
         .await
         .map(|_| ())
@@ -223,9 +223,10 @@ impl Store {
         &self,
         room_id: &str,
         user_id: &str,
-        json: &str,
+        cap: &ViewerCapability,
         ttl_secs: u64,
     ) -> Result<(), crate::valkey::StoreError> {
+        let json = crate::json_codec::encode(cap, "viewer capability")?;
         let ttl = ttl_secs.to_string();
         self.eval::<i64>(
             VIEWER_PUT_SCRIPT,
@@ -233,7 +234,7 @@ impl Store {
                 keys::viewer_capability(room_id, user_id).as_str(),
                 keys::viewer_room_members(room_id).as_str(),
             ],
-            &[json, ttl.as_str(), user_id],
+            &[json.as_str(), ttl.as_str(), user_id],
         )
         .await
         .map(|_| ())
