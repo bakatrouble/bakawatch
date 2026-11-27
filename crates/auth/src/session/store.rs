@@ -136,7 +136,6 @@ impl SessionStore for ValkeySessionStore {
         // of overwriting another session.
         let index_ttl = USER_SESSIONS_TTL_SECS;
         for _ in 0..8 {
-            let json = serde_json::to_string(record).map_err(backend_error)?;
             let ttl = record_ttl_secs(record);
             let key = session_key(&record.id);
             let (index, sid) = match record_uid(record) {
@@ -148,7 +147,7 @@ impl SessionStore for ValkeySessionStore {
             let claimed = self
                 .store
                 .sessions
-                .create_record(&key, &index, &json, ttl, &sid, index_ttl)
+                .create_record(&key, &index, &*record, ttl, &sid, index_ttl)
                 .await
                 .map_err(backend_error)?;
             if claimed {
@@ -162,7 +161,6 @@ impl SessionStore for ValkeySessionStore {
 
     async fn save(&self, record: &Record) -> session_store::Result<()> {
         let index_ttl = USER_SESSIONS_TTL_SECS;
-        let json = serde_json::to_string(record).map_err(backend_error)?;
         let key = session_key(&record.id);
         let (index, sid) = match record_uid(record) {
             Some(uid) => (user_sessions_key(uid), record.id.to_string()),
@@ -173,7 +171,7 @@ impl SessionStore for ValkeySessionStore {
             .save_record(
                 &key,
                 &index,
-                &json,
+                record,
                 record_ttl_secs(record),
                 &sid,
                 index_ttl,
@@ -185,16 +183,15 @@ impl SessionStore for ValkeySessionStore {
 
     async fn load(&self, session_id: &Id) -> session_store::Result<Option<Record>> {
         let key = session_key(session_id);
-        let json: Option<String> = self
+        let Some(record): Option<Record> = self
             .store
             .sessions
-            .get_raw(&key)
+            .load_record(&key)
             .await
-            .map_err(backend_error)?;
-        let Some(json) = json else {
+            .map_err(backend_error)?
+        else {
             return Ok(None);
         };
-        let record: Record = serde_json::from_str(&json).map_err(backend_error)?;
         if record.expiry_date <= OffsetDateTime::now_utc() {
             let _ = self.store.sessions.delete_key(&key).await;
             tracing::debug!("session expired");

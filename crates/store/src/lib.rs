@@ -33,6 +33,7 @@ pub mod config;
 pub mod contract;
 mod contract_checks;
 mod contract_rename;
+mod json_codec;
 pub mod leases;
 pub mod media;
 pub mod password;

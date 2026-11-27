@@ -6,6 +6,8 @@
 //! [`scripts`](crate::valkey::scripts), so no other crate holds connections, key
 //! formats, or script text.
 
+use serde::Serialize;
+
 use crate::valkey::Store;
 use crate::valkey::keys;
 pub use crate::valkey::scripts::{
@@ -289,21 +291,22 @@ impl Store {
     /// owner's `user:{uid}:sessions` index and refresh that index's TTL.
     /// Pass an empty `sid` (with any index key) when the record carries no
     /// uid — the index step is skipped. Returns `true` when the claim won.
-    pub async fn session_create_record(
+    pub async fn session_create_record<T: Serialize + ?Sized>(
         &self,
         key: &str,
         index_key: &str,
-        json: &str,
+        record: &T,
         ttl_secs: u64,
         sid: &str,
         index_ttl_secs: u64,
     ) -> Result<bool, crate::valkey::StoreError> {
+        let json = crate::json_codec::encode(record, "session record")?;
         let claimed: i64 = self
             .eval(
                 SESSION_WRITE_SCRIPT,
                 &[key, index_key],
                 &[
-                    json,
+                    json.as_str(),
                     ttl_secs.to_string().as_str(),
                     sid,
                     index_ttl_secs.to_string().as_str(),
@@ -316,20 +319,21 @@ impl Store {
     /// Atomically overwrite a session record and track it (`SETEX`, then
     /// the same conditional index `SADD` + `EXPIRE` as
     /// [`session_create_record`](Self::session_create_record)).
-    pub async fn session_save_record(
+    pub async fn session_save_record<T: Serialize + ?Sized>(
         &self,
         key: &str,
         index_key: &str,
-        json: &str,
+        record: &T,
         ttl_secs: u64,
         sid: &str,
         index_ttl_secs: u64,
     ) -> Result<(), crate::valkey::StoreError> {
+        let json = crate::json_codec::encode(record, "session record")?;
         self.eval::<i64>(
             SESSION_SAVE_SCRIPT,
             &[key, index_key],
             &[
-                json,
+                json.as_str(),
                 ttl_secs.to_string().as_str(),
                 sid,
                 index_ttl_secs.to_string().as_str(),

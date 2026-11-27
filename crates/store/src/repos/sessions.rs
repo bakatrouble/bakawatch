@@ -1,6 +1,9 @@
 //! Session repo: the tower-sessions records and their per-user index, in
 //! Valkey. Each method is one atomic script or one command.
 
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+
 use crate::valkey::{self, StoreError};
 
 /// Session records and the `user:{uid}:sessions` index.
@@ -19,17 +22,17 @@ impl SessionsRepo {
     /// # Errors
     ///
     /// A Valkey failure.
-    pub async fn create_record(
+    pub async fn create_record<T: Serialize + ?Sized>(
         &self,
         key: &str,
         index_key: &str,
-        json: &str,
+        record: &T,
         ttl_secs: u64,
         sid: &str,
         index_ttl_secs: u64,
     ) -> Result<bool, StoreError> {
         self.cache
-            .session_create_record(key, index_key, json, ttl_secs, sid, index_ttl_secs)
+            .session_create_record(key, index_key, record, ttl_secs, sid, index_ttl_secs)
             .await
     }
 
@@ -38,27 +41,33 @@ impl SessionsRepo {
     /// # Errors
     ///
     /// A Valkey failure.
-    pub async fn save_record(
+    pub async fn save_record<T: Serialize + ?Sized>(
         &self,
         key: &str,
         index_key: &str,
-        json: &str,
+        record: &T,
         ttl_secs: u64,
         sid: &str,
         index_ttl_secs: u64,
     ) -> Result<(), StoreError> {
         self.cache
-            .session_save_record(key, index_key, json, ttl_secs, sid, index_ttl_secs)
+            .session_save_record(key, index_key, record, ttl_secs, sid, index_ttl_secs)
             .await
     }
 
-    /// The raw record JSON, or `None` when absent.
+    /// The stored record, or `None` when absent.
     ///
     /// # Errors
     ///
-    /// A Valkey failure.
-    pub async fn get_raw(&self, key: &str) -> Result<Option<String>, StoreError> {
-        self.cache.get(key).await
+    /// A Valkey failure, or a stored value that does not decode as `T`.
+    pub async fn load_record<T: DeserializeOwned>(
+        &self,
+        key: &str,
+    ) -> Result<Option<T>, StoreError> {
+        match self.cache.get(key).await? {
+            Some(raw) => crate::json_codec::decode(&raw, "session record").map(Some),
+            None => Ok(None),
+        }
     }
 
     /// Delete one key; absent keys are ignored.
