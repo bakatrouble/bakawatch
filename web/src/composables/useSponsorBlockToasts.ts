@@ -8,10 +8,10 @@ import { type Ref, watch } from 'vue';
 import { type SponsorPlaybackView, sponsorCategoryLabel } from '../player/sponsorblock';
 import type { SponsorCommandType } from './useRoomPlayback';
 
-export const SPONSOR_SKIPPING_TOAST_ID = 'sponsorblock-skipping';
-export const SPONSOR_SKIPPED_TOAST_ID = 'sponsorblock-skipped';
+const SPONSOR_SKIPPING_TOAST_ID = 'sponsorblock-skipping';
+const SPONSOR_SKIPPED_TOAST_ID = 'sponsorblock-skipped';
 // How long the "Skipped" toast stays up for its Undo action.
-export const SPONSOR_SKIPPED_TOAST_MS = 8000;
+const SPONSOR_SKIPPED_TOAST_MS = 8000;
 
 interface SponsorToastOptions {
     // The room's skip state (`sponsor` in the store); null when nothing is pending or skipped.

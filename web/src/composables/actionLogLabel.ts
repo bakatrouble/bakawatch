@@ -5,7 +5,7 @@
 import type { ActionLogEntry } from './actionLogParse';
 
 /** Milliseconds as m:ss (or h:mm:ss past an hour). */
-export function formatPosition(ms: number | null): string {
+function formatPosition(ms: number | null): string {
     if (ms === null || !Number.isFinite(ms) || ms < 0) {
         return '--:--';
     }
@@ -21,7 +21,7 @@ export function formatPosition(ms: number | null): string {
 }
 
 /** Humanize an unknown code: `local-media:ready` -> `Local media ready`. */
-export function humanizeCode(code: string): string {
+function humanizeCode(code: string): string {
     const words = code.replace(/[:._-]+/g, ' ').trim();
     return words.charAt(0).toUpperCase() + words.slice(1);
 }

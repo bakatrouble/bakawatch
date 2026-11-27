@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick, ref } from 'vue';
 import type { RoomPlayback } from '../player/sync';
-import { useBufferingWaitToast, WAIT_TOAST_ID } from './useBufferingWaitToast';
+import { useBufferingWaitToast } from './useBufferingWaitToast';
 
 interface ToastRecord {
     id?: string | number;
@@ -87,7 +87,7 @@ describe('useBufferingWaitToast', () => {
         await show(playback, playbackWith({ wait: { viewers: ['u1'], capped: [] } }));
         expect(fake.toasts).toHaveLength(1);
         expect(fake.toasts[0]).toMatchObject({
-            id: WAIT_TOAST_ID,
+            id: 'room-wait',
             title: 'Playback is waiting',
             description: 'Waiting for Ada…',
         });

@@ -18,7 +18,7 @@ function asFiniteNumber(value: unknown): number | null {
 // room:error. Server error codes are unchanged — only the display text is
 // mapped here. `rate_limited` appends the retry wait when the server sends
 // `retryAfterMs`; every other code renders as a readable sentence.
-export function describeRoomErrorToast(message: WireMessage): string | null {
+function describeRoomErrorToast(message: WireMessage): string | null {
     const frame = unwrapPayload(message);
     if (frame.type !== 'room:error') {
         return null;

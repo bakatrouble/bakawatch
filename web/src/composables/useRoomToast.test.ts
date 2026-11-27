@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
-import { PROGRESS_TOAST_ICON, useRoomToast } from './useRoomToast';
+import { useRoomToast } from './useRoomToast';
 
 interface ToastRecord {
     id: string | number;
@@ -81,7 +81,7 @@ describe('useRoomToast', () => {
             id: 'room-wait',
             title: 'Playback is waiting',
             description: 'Waiting for Ada…',
-            icon: PROGRESS_TOAST_ICON,
+            icon: 'i-lucide-loader-circle',
             duration: 0,
             close: false,
             ui: { icon: 'animate-spin' },

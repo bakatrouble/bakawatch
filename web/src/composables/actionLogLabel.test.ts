@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeAction, formatPosition, humanizeCode } from './actionLogLabel';
+import { describeAction } from './actionLogLabel';
 import type {
     ActionLogEntry,
     ActionPayloadMap,
@@ -35,20 +35,40 @@ function unknown(action: string, payload: unknown = {}): UnknownActionLogEntry {
     };
 }
 
-describe('formatPosition', () => {
-    it('formats m:ss and h:mm:ss', () => {
-        expect(formatPosition(0)).toBe('0:00');
-        expect(formatPosition(62_000)).toBe('1:02');
-        expect(formatPosition(3_725_000)).toBe('1:02:05');
-        expect(formatPosition(null)).toBe('--:--');
-        expect(formatPosition(Number.NaN)).toBe('--:--');
-    });
-});
-
 describe('describeAction', () => {
     it('translates seek with the target position', () => {
         expect(describeAction(known('playback:seek', { fromMs: 0, toMs: 42_000 }))).toBe(
             'Seeked to 0:42',
+        );
+    });
+
+    it('translates pause and resume with the position', () => {
+        expect(describeAction(known('playback:pause', { atMs: 0 }))).toBe('Paused at 0:00');
+        expect(describeAction(known('playback:unpause', { atMs: 62_000 }))).toBe(
+            'Playing from 1:02',
+        );
+    });
+
+    it('formats positions as m:ss, and as h:mm:ss from one hour', () => {
+        const paused = (atMs: number) => describeAction(known('playback:pause', { atMs }));
+        expect(paused(59_999)).toBe('Paused at 0:59');
+        expect(paused(60_000)).toBe('Paused at 1:00');
+        expect(paused(3_599_999)).toBe('Paused at 59:59');
+        expect(paused(3_600_000)).toBe('Paused at 1:00:00');
+        expect(paused(3_725_000)).toBe('Paused at 1:02:05');
+    });
+
+    it('shows a position it cannot read as --:--', () => {
+        expect(describeAction(known('playback:pause', { atMs: Number.NaN }))).toBe(
+            'Paused at --:--',
+        );
+        expect(describeAction(known('playback:pause', { atMs: Number.POSITIVE_INFINITY }))).toBe(
+            'Paused at --:--',
+        );
+        expect(describeAction(known('playback:pause', { atMs: -1 }))).toBe('Paused at --:--');
+        // The wire payload is cast, not validated: a null position arrives as-is.
+        expect(describeAction(known('playback:pause', { atMs: null as unknown as number }))).toBe(
+            'Paused at --:--',
         );
     });
 
@@ -83,6 +103,12 @@ describe('describeAction', () => {
     it('falls back to a humanized code for unknown actions', () => {
         expect(describeAction(unknown('local-media:ready'))).toBe('Local media ready');
         expect(describeAction(unknown('playlist.select', { index: 1 }))).toBe('Playlist select');
-        expect(humanizeCode('room.cas')).toBe('Room cas');
+    });
+
+    it('humanizes separators in unknown codes and trims the ends', () => {
+        expect(describeAction(unknown('room.cas'))).toBe('Room cas');
+        expect(describeAction(unknown('room_cas-x.y'))).toBe('Room cas x y');
+        expect(describeAction(unknown('.:room'))).toBe('Room');
+        expect(describeAction(unknown('room-'))).toBe('Room');
     });
 });

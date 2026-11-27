@@ -8,7 +8,7 @@ import { serverNowEstimateMs } from '../player/server-clock';
 import type { RoomPlayback } from '../player/sync';
 import { useRoomToast } from './useRoomToast';
 
-export const WAIT_TOAST_ID = 'room-wait';
+const WAIT_TOAST_ID = 'room-wait';
 
 interface BufferingWaitToastOptions {
     playback: () => RoomPlayback | null;

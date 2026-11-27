@@ -9,7 +9,7 @@ import type { RoomSocket } from '../realtime/ws';
 type SourceRetryAction = 'remint-and-retry' | 'give-up';
 
 // Pure decision: only a 403 with no retry used yet remints and retries.
-export function decideSourceRetry(status: number | null, retriesUsed: number): SourceRetryAction {
+function decideSourceRetry(status: number | null, retriesUsed: number): SourceRetryAction {
     if (status === 403 && retriesUsed < 1) {
         return 'remint-and-retry';
     }

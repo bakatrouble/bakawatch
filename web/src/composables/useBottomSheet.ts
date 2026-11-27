@@ -14,9 +14,9 @@ import { useMediaQuery } from '@vueuse/core';
 import { computed, nextTick, onBeforeUnmount, type Ref, ref, watch } from 'vue';
 
 // Release past this share of the sheet's height closes it.
-export const SHEET_CLOSE_FRACTION = 0.4;
+const SHEET_CLOSE_FRACTION = 0.4;
 // A downward release faster than this (px per ms) closes it whatever the distance.
-export const SHEET_FLICK_PX_PER_MS = 0.5;
+const SHEET_FLICK_PX_PER_MS = 0.5;
 // A drag up from the closed sheet's pill starts after this many px.
 const PILL_DRAG_PX = 8;
 
@@ -30,7 +30,7 @@ interface SheetRelease {
 }
 
 /** Snap decision: close when dragged far enough down or flicked down. */
-export function shouldCloseSheet({ offset, height, velocity }: SheetRelease): boolean {
+function shouldCloseSheet({ offset, height, velocity }: SheetRelease): boolean {
     if (offset <= 0) {
         return false;
     }
@@ -39,7 +39,7 @@ export function shouldCloseSheet({ offset, height, velocity }: SheetRelease): bo
 
 /** Snap decision for a closed sheet dragged up from its pill: open when it is
  * pulled up far enough, or flicked up. */
-export function shouldOpenSheet({ offset, height, velocity }: SheetRelease): boolean {
+function shouldOpenSheet({ offset, height, velocity }: SheetRelease): boolean {
     return offset <= height * (1 - SHEET_CLOSE_FRACTION) || velocity < -SHEET_FLICK_PX_PER_MS;
 }
 

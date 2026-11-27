@@ -8,7 +8,7 @@ import { useToast } from '@nuxt/ui/composables';
 import { nextTick } from 'vue';
 
 // Watching glyph; the toast's icon slot class spins it.
-export const PROGRESS_TOAST_ICON = 'i-lucide-loader-circle';
+const PROGRESS_TOAST_ICON = 'i-lucide-loader-circle';
 
 // An in-progress toast action, e.g. the owner's "Play anyway".
 interface RoomToastAction {

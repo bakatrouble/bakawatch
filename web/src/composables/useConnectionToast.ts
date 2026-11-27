@@ -5,9 +5,9 @@
 import type { SocketStatus } from '../realtime/ws';
 import { useRoomToast } from './useRoomToast';
 
-export const CONNECTION_TOAST_ID = 'room-connection';
+const CONNECTION_TOAST_ID = 'room-connection';
 // A first connect that succeeds faster than this never speaks.
-export const FIRST_CONNECT_NOTICE_MS = 1000;
+const FIRST_CONNECT_NOTICE_MS = 1000;
 
 interface ConnectionToastOptions {
     // What the description says the socket belongs to, e.g. "the room".
