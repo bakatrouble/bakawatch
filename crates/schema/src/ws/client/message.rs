@@ -26,6 +26,7 @@ use crate::shared::{
     PlaylistAdvanceMessage, PlaylistItemDurationMessage, PlaylistItemErrorMessage,
     PlaylistItemTitleMessage,
 };
+use crate::ws::Envelope;
 use crate::ws::MessageKind;
 use crate::ws::PlaylistPreviewMessage;
 use crate::ws::{LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage};
@@ -122,6 +123,33 @@ impl ClientMessage {
         }
     }
 
+    /// The shared envelope, when the variant carries one. The chunk variant
+    /// keeps its own fields and returns `None`.
+    #[must_use]
+    pub fn envelope(&self) -> Option<&Envelope> {
+        match self {
+            Self::LocalMediaChunk(_) => None,
+            Self::RoomJoin(msg) => Some(&msg.envelope),
+            Self::PlaybackPlay(msg) => Some(&msg.envelope),
+            Self::PlaybackPause(msg) => Some(&msg.envelope),
+            Self::PlaybackSeek(msg) => Some(&msg.envelope),
+            Self::PlaybackRate(msg) => Some(&msg.envelope),
+            Self::SponsorBlockCancel(msg) => Some(&msg.envelope),
+            Self::SponsorBlockUndo(msg) => Some(&msg.envelope),
+            Self::PlaylistAdvance(msg) => Some(&msg.envelope),
+            Self::PlaylistItemError(msg) => Some(&msg.envelope),
+            Self::PlaylistItemDuration(msg) => Some(&msg.envelope),
+            Self::PlaylistItemTitle(msg) => Some(&msg.envelope),
+            Self::PlaylistPreview(msg) => Some(&msg.envelope),
+            Self::ParticipantUpdate(msg) => Some(&msg.envelope),
+            Self::SeekPreview(msg) => Some(&msg.envelope),
+            Self::CursorPoint(msg) => Some(&msg.envelope),
+            Self::ViewerMediaPreferences(msg) => Some(&msg.envelope),
+            Self::LocalMediaReady(msg) => Some(&msg.envelope),
+            Self::ViewerRemint(msg) => Some(&msg.envelope),
+        }
+    }
+
     /// Client-supplied dedupe id, when present. The chunk variant requires
     /// it (it addresses the parked read); every other variant carries the
     /// shared optional envelope field.
@@ -129,24 +157,7 @@ impl ClientMessage {
     pub fn request_id(&self) -> Option<&str> {
         match self {
             Self::LocalMediaChunk(msg) => Some(msg.request_id.as_str()),
-            Self::RoomJoin(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaybackPlay(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaybackPause(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaybackSeek(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaybackRate(msg) => msg.envelope.request_id.as_deref(),
-            Self::SponsorBlockCancel(msg) => msg.envelope.request_id.as_deref(),
-            Self::SponsorBlockUndo(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaylistAdvance(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaylistItemError(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaylistItemDuration(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaylistItemTitle(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaylistPreview(msg) => msg.envelope.request_id.as_deref(),
-            Self::ParticipantUpdate(msg) => msg.envelope.request_id.as_deref(),
-            Self::SeekPreview(msg) => msg.envelope.request_id.as_deref(),
-            Self::CursorPoint(msg) => msg.envelope.request_id.as_deref(),
-            Self::ViewerMediaPreferences(msg) => msg.envelope.request_id.as_deref(),
-            Self::LocalMediaReady(msg) => msg.envelope.request_id.as_deref(),
-            Self::ViewerRemint(msg) => msg.envelope.request_id.as_deref(),
+            _ => self.envelope().and_then(|env| env.request_id.as_deref()),
         }
     }
 
@@ -155,27 +166,7 @@ impl ClientMessage {
     /// room.
     #[must_use]
     pub fn room_slug(&self) -> Option<String> {
-        match self {
-            Self::LocalMediaChunk(_) => None,
-            Self::RoomJoin(msg) => msg.envelope.room_slug(),
-            Self::PlaybackPlay(msg) => msg.envelope.room_slug(),
-            Self::PlaybackPause(msg) => msg.envelope.room_slug(),
-            Self::PlaybackSeek(msg) => msg.envelope.room_slug(),
-            Self::PlaybackRate(msg) => msg.envelope.room_slug(),
-            Self::SponsorBlockCancel(msg) => msg.envelope.room_slug(),
-            Self::SponsorBlockUndo(msg) => msg.envelope.room_slug(),
-            Self::PlaylistAdvance(msg) => msg.envelope.room_slug(),
-            Self::PlaylistItemError(msg) => msg.envelope.room_slug(),
-            Self::PlaylistItemDuration(msg) => msg.envelope.room_slug(),
-            Self::PlaylistItemTitle(msg) => msg.envelope.room_slug(),
-            Self::PlaylistPreview(msg) => msg.envelope.room_slug(),
-            Self::ParticipantUpdate(msg) => msg.envelope.room_slug(),
-            Self::SeekPreview(msg) => msg.envelope.room_slug(),
-            Self::CursorPoint(msg) => msg.envelope.room_slug(),
-            Self::ViewerMediaPreferences(msg) => msg.envelope.room_slug(),
-            Self::LocalMediaReady(msg) => msg.envelope.room_slug(),
-            Self::ViewerRemint(msg) => msg.envelope.room_slug(),
-        }
+        self.envelope().and_then(Envelope::room_slug)
     }
 
     /// Sender identity from the shared envelope, when present.
@@ -188,24 +179,7 @@ impl ClientMessage {
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .map(str::to_owned),
-            Self::RoomJoin(msg) => msg.envelope.source_user(),
-            Self::PlaybackPlay(msg) => msg.envelope.source_user(),
-            Self::PlaybackPause(msg) => msg.envelope.source_user(),
-            Self::PlaybackSeek(msg) => msg.envelope.source_user(),
-            Self::PlaybackRate(msg) => msg.envelope.source_user(),
-            Self::SponsorBlockCancel(msg) => msg.envelope.source_user(),
-            Self::SponsorBlockUndo(msg) => msg.envelope.source_user(),
-            Self::PlaylistAdvance(msg) => msg.envelope.source_user(),
-            Self::PlaylistItemError(msg) => msg.envelope.source_user(),
-            Self::PlaylistItemDuration(msg) => msg.envelope.source_user(),
-            Self::PlaylistItemTitle(msg) => msg.envelope.source_user(),
-            Self::PlaylistPreview(msg) => msg.envelope.source_user(),
-            Self::ParticipantUpdate(msg) => msg.envelope.source_user(),
-            Self::SeekPreview(msg) => msg.envelope.source_user(),
-            Self::CursorPoint(msg) => msg.envelope.source_user(),
-            Self::ViewerMediaPreferences(msg) => msg.envelope.source_user(),
-            Self::LocalMediaReady(msg) => msg.envelope.source_user(),
-            Self::ViewerRemint(msg) => msg.envelope.source_user(),
+            _ => self.envelope().and_then(Envelope::source_user),
         }
     }
 
