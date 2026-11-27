@@ -1144,7 +1144,7 @@ export type RoomSnapshotPayload = {
 };
 
 /**
- * Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance.
+ * Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `instance_id` identifies the room instance: a frame of another instance (a room deleted and created again under the same slug) is never applied to this one.
  */
 export type RoomStateView = {
     /**
@@ -1160,9 +1160,9 @@ export type RoomStateView = {
      */
     revision: number;
     /**
-     * Unix millis when this room record was created; identifies the room instance.
+     * The room instance id: a uuid fixed at creation and kept across renames.
      */
-    createdAt: number;
+    instanceId: string;
 };
 
 /**
@@ -1566,7 +1566,7 @@ export type RoomSnapshotPayloadWritable = {
 };
 
 /**
- * Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance.
+ * Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `instance_id` identifies the room instance: a frame of another instance (a room deleted and created again under the same slug) is never applied to this one.
  */
 export type RoomStateViewWritable = {
     /**
@@ -1582,9 +1582,9 @@ export type RoomStateViewWritable = {
      */
     revision: number;
     /**
-     * Unix millis when this room record was created; identifies the room instance.
+     * The room instance id: a uuid fixed at creation and kept across renames.
      */
-    createdAt: number;
+    instanceId: string;
 };
 
 /**

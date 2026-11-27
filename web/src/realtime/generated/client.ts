@@ -442,7 +442,7 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
   payload: ({
     /** Room the state belongs to. */
     roomId: string;
-    /** Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance. */
+    /** Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `instance_id` identifies the room instance: a frame of another instance (a room deleted and created again under the same slug) is never applied to this one. */
     state: {
       /** Playlist items in order. */
       playlist: ({
@@ -631,8 +631,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
       };
       /** Live revision of the commit that produced this view; the ordering key within one room instance. */
       revision: number;
-      /** Unix millis when this room record was created; identifies the room instance. */
-      createdAt: number;
+      /** The room instance id: a uuid fixed at creation and kept across renames. */
+      instanceId: string;
     };
   } | {
     /** Room generation. */
@@ -717,8 +717,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
     updatedAt: number;
     /** Server wall clock (ms) when the event was published. */
     serverWallNowMs: number;
-    /** Unix millis when the room record was created; identifies the room instance. */
-    createdAt: number;
+    /** The room instance id: a frame of another instance is never applied. */
+    instanceId: string;
   });
 };
 
@@ -869,7 +869,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     ownerId: string;
     /** Display name, null when unset (falls back to the slug). */
     displayName?: (string | null);
-    /** Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance. */
+    /** Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `instance_id` identifies the room instance: a frame of another instance (a room deleted and created again under the same slug) is never applied to this one. */
     state: {
       /** Playlist items in order. */
       playlist: ({
@@ -1058,8 +1058,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       };
       /** Live revision of the commit that produced this view; the ordering key within one room instance. */
       revision: number;
-      /** Unix millis when this room record was created; identifies the room instance. */
-      createdAt: number;
+      /** The room instance id: a uuid fixed at creation and kept across renames. */
+      instanceId: string;
     };
     /** Participants keyed by user id. */
     participants: {

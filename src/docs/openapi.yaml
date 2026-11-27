@@ -3167,16 +3167,16 @@ components:
           description: >-
             Live revision of the commit that produced this view; the ordering key within
             one room instance.
-        createdAt:
-          type: integer
-          format: int64
-          description: Unix millis when this room record was created; identifies the room instance.
+        instanceId:
+          type: string
+          format: uuid
+          description: "The room instance id: a uuid fixed at creation and kept across renames."
       required:
       - playlist
       - position
       - revision
-      - createdAt
-      description: "Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance."
+      - instanceId
+      description: "Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `instance_id` identifies the room instance: a frame of another instance (a room deleted and created again under the same slug) is never applied to this one."
     SeekPreview:
       type: object
       properties:

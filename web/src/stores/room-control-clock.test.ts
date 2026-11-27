@@ -1,154 +1,116 @@
-import { createPinia, setActivePinia } from 'pinia';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import type { WireMessage } from '../realtime/ws';
-import { useRoomStore } from './room';
+import {
+    acceptJoinReply,
+    advanceControlClock,
+    type ControlClock,
+    emptyControlClock,
+    isStaleControl,
+} from './control-clock';
 
-// A room:control frame as the transport hands it to the store (already
-// flattened): playback fields at the top level, the clock from the emitter.
-function control(generation: number, paused: boolean, positionMs: number): WireMessage {
-    return {
-        type: 'room:control',
-        paused,
-        positionMs,
-        serverNowMs: 1000 + generation,
-        generation,
-    } as unknown as WireMessage;
+const INSTANCE_A = '6f1c2d3e-0000-4000-8000-00000000000a';
+const INSTANCE_B = '6f1c2d3e-0000-4000-8000-00000000000b';
+
+// A join or ticker structure frame of one room instance at a revision.
+function structure(instanceId: string, revision: number): WireMessage {
+    return { type: 'room:control', instanceId, revision, playlist: [] } as WireMessage;
 }
 
-function structure(revision: number, paused: boolean): WireMessage {
-    return {
-        type: 'room:control',
-        paused,
-        positionMs: 0,
-        serverNowMs: 1000,
-        revision,
-    } as unknown as WireMessage;
+// A playback-mutation frame of one room instance at a generation.
+function playback(instanceId: string, generation: number): WireMessage {
+    return { type: 'room:control', instanceId, generation, paused: false } as WireMessage;
 }
 
-// A structure frame of one room instance (createdAt) at a revision.
-function instanced(createdAt: number, revision: number, paused: boolean): WireMessage {
-    return {
-        type: 'room:control',
-        paused,
-        positionMs: 0,
-        serverNowMs: 1000,
-        createdAt,
-        revision,
-    } as unknown as WireMessage;
+// The room:snapshot that answers a join (or a broadcast snapshot).
+function snapshot(instanceId: string, revision: number, generation: number): WireMessage {
+    return { type: 'room:snapshot', instanceId, revision, generation } as WireMessage;
 }
 
-// A flattened room:snapshot with one playlist row per name.
-function snapshot(revision: number, createdAt: number, names: string[]): WireMessage {
-    return {
-        type: 'room:snapshot',
-        roomId: 'room-a',
-        revision,
-        createdAt,
-        playlist: names.map((name) => ({
-            id: `id-${name}`,
-            name,
-            ingestStatus: 'ready',
-            ingestError: null,
-            isLive: false,
-            sourceUrl: `https://example.com/${name}`,
-            playableUrl: '',
-            thumbnailUrl: null,
-            author: null,
-            mimeType: null,
-        })),
-        participants: [],
-        actionLog: [],
-    } as unknown as WireMessage;
+// Applies a frame that the guard accepts, the way the store does.
+function apply(clock: ControlClock, frame: WireMessage): ControlClock {
+    if (isStaleControl(clock, frame)) {
+        throw new Error('the guard dropped a frame the test applies');
+    }
+    return advanceControlClock(clock, frame);
 }
 
-describe('room control clock', () => {
-    beforeEach(() => {
-        setActivePinia(createPinia());
+// Joins room instance `instanceId`: the join reply is authoritative.
+function joined(clock: ControlClock, reply: WireMessage): ControlClock {
+    const next = acceptJoinReply(clock, reply);
+    if (next === null) {
+        throw new Error('the join reply was refused');
+    }
+    return next;
+}
+
+describe('control clock before the join reply', () => {
+    it('drops broadcast frames: no instance is adopted yet', () => {
+        const clock = emptyControlClock();
+        expect(isStaleControl(clock, structure(INSTANCE_A, 1))).toBe(true);
+        expect(isStaleControl(clock, playback(INSTANCE_A, 1))).toBe(true);
     });
 
-    it('applies frames that move the generation forward', () => {
-        const store = useRoomStore();
-        store.onControl(control(4, false, 1000), null);
-        store.onControl(control(5, true, 2000), null);
+    it('adopts the instance of the join reply and its counters', () => {
+        const clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 5, 2));
+        expect(clock).toEqual({ instanceId: INSTANCE_A, generation: 2, revision: 5 });
+    });
+});
 
-        expect(store.playback?.paused).toBe(true);
-        expect(store.playback?.positionSec).toBe(2);
+describe('control clock within one instance', () => {
+    it('drops a structure frame older than the applied revision', () => {
+        const clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 5, 1));
+        expect(isStaleControl(clock, structure(INSTANCE_A, 4))).toBe(true);
+        expect(isStaleControl(clock, structure(INSTANCE_A, 6))).toBe(false);
     });
 
-    it('drops an older frame that arrives late', () => {
-        const store = useRoomStore();
-        store.onControl(control(5, true, 2000), null);
-        // A stale "playing" frame from before the pause must not regress it.
-        store.onControl(control(4, false, 1000), null);
-
-        expect(store.playback?.paused).toBe(true);
-        expect(store.playback?.positionSec).toBe(2);
+    it('never moves the revision back after a newer frame', () => {
+        let clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 5, 1));
+        clock = apply(clock, structure(INSTANCE_A, 7));
+        expect(isStaleControl(clock, structure(INSTANCE_A, 6))).toBe(true);
+        expect(clock.revision).toBe(7);
     });
 
-    it('accepts an equal generation (idempotent re-send)', () => {
-        const store = useRoomStore();
-        store.onControl(control(5, true, 2000), null);
-        store.onControl(control(5, true, 2000), null);
-
-        expect(store.playback?.paused).toBe(true);
+    it('orders playback frames by generation', () => {
+        let clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 5, 1));
+        clock = apply(clock, playback(INSTANCE_A, 2));
+        expect(isStaleControl(clock, playback(INSTANCE_A, 1))).toBe(true);
+        expect(clock.generation).toBe(2);
     });
 
-    it('drops a stale revision', () => {
-        const store = useRoomStore();
-        store.onControl(structure(9, false), null);
-        store.onControl(structure(8, true), null);
+    it('refuses a join reply older than the applied revision of its own instance', () => {
+        const clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 9, 1));
+        expect(acceptJoinReply(clock, snapshot(INSTANCE_A, 8, 1))).toBeNull();
+    });
+});
 
-        expect(store.playback?.paused).toBe(false);
+describe('room instance changes', () => {
+    it('drops a frame of another instance: it never switches the clock', () => {
+        const clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 9, 1));
+        expect(isStaleControl(clock, structure(INSTANCE_B, 1))).toBe(true);
+        expect(isStaleControl(clock, playback(INSTANCE_B, 99))).toBe(true);
     });
 
-    it('applies a newer structure frame after an older one was dropped', () => {
-        const store = useRoomStore();
-        store.onControl(structure(9, false), null);
-        store.onControl(structure(8, true), null);
-        store.onControl(structure(10, true), null);
-
-        expect(store.playback?.paused).toBe(true);
+    it('does not flip back when an old instance frame arrives after the new join', () => {
+        let clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 9, 1));
+        clock = joined(clock, snapshot(INSTANCE_B, 0, 1));
+        expect(clock.instanceId).toBe(INSTANCE_B);
+        expect(isStaleControl(clock, structure(INSTANCE_A, 10))).toBe(true);
+        expect(isStaleControl(clock, playback(INSTANCE_A, 3))).toBe(true);
+        expect(clock.instanceId).toBe(INSTANCE_B);
     });
 
-    it('applies the first frame of a recreated room under the same slug', () => {
-        const store = useRoomStore();
-        store.onControl(instanced(1000, 9, false), null);
-        // Deleted and recreated under the same slug: revision restarts at 1.
-        store.onControl(instanced(2000, 1, true), null);
-
-        expect(store.playback?.paused).toBe(true);
+    it('accepts the new instance through its join reply and applies its frames', () => {
+        let clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 9, 1));
+        clock = joined(clock, snapshot(INSTANCE_B, 0, 1));
+        expect(isStaleControl(clock, structure(INSTANCE_B, 1))).toBe(false);
+        clock = apply(clock, structure(INSTANCE_B, 1));
+        expect(clock).toEqual({ instanceId: INSTANCE_B, generation: 1, revision: 1 });
     });
 
-    it('drops a late frame from the deleted instance after the recreated room is applied', () => {
-        const store = useRoomStore();
-        store.onControl(instanced(2000, 1, true), null);
-        store.onControl(instanced(1000, 10, false), null);
-
-        expect(store.playback?.paused).toBe(true);
-    });
-
-    it('drops a stale snapshot so the playlist is not rolled back', () => {
-        const store = useRoomStore();
-        store.onSnapshot(snapshot(9, 1000, ['newer']));
-        store.onSnapshot(snapshot(8, 1000, ['older']));
-
-        expect(store.panelItems.map((item) => item.name)).toEqual(['newer']);
-    });
-
-    it('applies a snapshot of a recreated room under the same slug', () => {
-        const store = useRoomStore();
-        store.onSnapshot(snapshot(9, 1000, ['deleted']));
-        store.onSnapshot(snapshot(1, 2000, ['recreated']));
-
-        expect(store.panelItems.map((item) => item.name)).toEqual(['recreated']);
-    });
-
-    it('leaving the room clears the clock, so a recreated room starts from its own numbers', () => {
-        const store = useRoomStore();
-        store.onControl(control(50, true, 2000), null);
-        store.resetRoom();
-        store.onControl(control(3, false, 500), null);
-
-        expect(store.playback?.paused).toBe(false);
+    it('resets the counters on a new instance, so its low revision is not stale', () => {
+        let clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 40, 7));
+        clock = joined(clock, snapshot(INSTANCE_B, 0, 1));
+        expect(clock.revision).toBe(0);
+        expect(clock.generation).toBe(1);
     });
 });

@@ -45,8 +45,8 @@ Server frames nest their fields under `payload`. `flattenMessage` deletes
 - `payload.position.playback` / `payload.state.position.playback` /
   `payload.playback`: the playback block is merged flat and
   `timelineAnchorMs` becomes `positionMs`.
-- `payload.state.revision` and `payload.state.playlist` are copied
-  flat.
+- `payload.state.revision`, `payload.state.instanceId` and
+  `payload.state.playlist` are copied flat.
 - `payload.security` and `payload.outcome` are merged flat *and* kept as
   nested objects.
 

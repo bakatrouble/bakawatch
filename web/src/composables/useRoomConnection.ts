@@ -22,7 +22,7 @@ import { useSessionLoad } from './useSessionLoad';
 
 // S2C frames the room feed owns, handed in by the page.
 export interface RoomFeedHandlers {
-    onSnapshot: (message: WireMessage) => string | null;
+    onSnapshot: (message: WireMessage, joinReply: boolean) => string | null;
     onControl: MessageHandler;
     onPresence: MessageHandler;
     onClock: MessageHandler;
@@ -75,14 +75,19 @@ export function useRoomConnection(options: RoomConnectionOptions) {
 
     // The page's feature handlers, bound once during setup (before mount).
     let bindings: RoomConnectionBindings | null = null;
+    // True from each socket open until the snapshot that answers its join.
+    let awaitingJoinReply = true;
 
     function handleSnapshot(message: WireMessage): void {
         if (bindings === null) {
             return;
         }
+        // The first snapshot after each connect answers this socket's join.
+        const joinReply = awaitingJoinReply;
+        awaitingJoinReply = false;
         bindings.join.onSnapshotSeen();
         snapshotSeen.value = true;
-        const snapshotId = bindings.feed.onSnapshot(message);
+        const snapshotId = bindings.feed.onSnapshot(message, joinReply);
         if (snapshotId !== null && snapshotId !== roomId.value && room.value !== null) {
             // The room moved (slug upgrade): adopt the new slug.
             adoptRoomId(snapshotId);
@@ -206,6 +211,9 @@ export function useRoomConnection(options: RoomConnectionOptions) {
             }
             socket.onStatusChange = (status) => {
                 connected.value = status === 'open';
+                if (status === 'open') {
+                    awaitingJoinReply = true;
+                }
                 connectionToast.onStatus(status);
             };
             socket.on('room:snapshot', handleSnapshot);

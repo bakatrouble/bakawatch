@@ -1,75 +1,91 @@
-// Ordering guard for room:control frames and room snapshots. The server bumps
-// `revision` (and `generation` on playback changes) on every change
-// to a room record, and stamps every frame with the record's `createdAt`.
-// Nodes do not share an ordering, so a frame older than what this client
-// already applied can only be late (another node, a throttled tab, a stale
-// echo). Such a frame must not regress the room.
+// Ordering guard for room:control frames and room snapshots.
 //
-// `createdAt` names the room instance: a room deleted and recreated under the
-// same slug starts again at revision 1, so a frame with a later `createdAt`
-// replaces the clock instead of being compared against the old instance. A
-// frame with an earlier `createdAt` belongs to a deleted instance and is stale.
+// A frame names the room instance it belongs to (`instanceId`, a uuid set when
+// the room is created and kept across renames), the live `revision` (moved by
+// every commit), and for playback frames the room `generation`. Nodes do not
+// share an ordering: within one instance a frame older than what this client
+// already applied can only be late (another node, a throttled tab, a stale
+// echo), so it must not regress the room.
+//
+// The instance changes only through a join reply: the server's answer to this
+// socket's own join (the first room:snapshot after each connect). A broadcast
+// frame of another instance is dropped, so a late frame of a deleted instance
+// cannot move the page back to it, and a broadcast cannot introduce a new
+// instance either. A join reply of another instance replaces the clock: the
+// page follows the room that exists now. Before the first join reply the clock
+// holds no instance, and every broadcast frame is dropped.
 
 import type { WireMessage } from '../realtime/ws';
 
 export interface ControlClock {
-    // Creation time (ms) of the room record the clock belongs to; null until
-    // a frame carries one.
-    createdAt: number | null;
-    // Highest room generation applied; null until one is seen.
+    // The room instance the clock belongs to; null until a join reply sets it.
+    instanceId: string | null;
+    // Highest room generation applied within the instance; null until one is seen.
     generation: number | null;
-    // Highest revision applied; null until one is seen.
+    // Highest live revision applied within the instance; null until one is seen.
     revision: number | null;
 }
 
 export function emptyControlClock(): ControlClock {
-    return { createdAt: null, generation: null, revision: null };
+    return { instanceId: null, generation: null, revision: null };
 }
 
-type Counter = 'createdAt' | 'generation' | 'revision';
+type Counter = 'generation' | 'revision';
 
-function field(frame: WireMessage, key: Counter): number | null {
+function counter(frame: WireMessage, key: Counter): number | null {
     const value = frame[key];
     return typeof value === 'number' ? value : null;
 }
 
-// True when the frame's room instance is newer than the clock's.
-function isNewerInstance(clock: ControlClock, createdAt: number | null): boolean {
-    return createdAt !== null && (clock.createdAt === null || createdAt > clock.createdAt);
+function instanceOf(frame: WireMessage): string | null {
+    const value = frame.instanceId;
+    return typeof value === 'string' && value !== '' ? value : null;
 }
 
-// True when the frame is older than the clock: from an earlier room instance,
-// or from the same instance with a lower generation or revision.
+// True when a broadcast frame must not be applied: no instance is adopted yet,
+// the frame belongs to another instance, or it is older than the clock within
+// the clock's instance.
 export function isStaleControl(clock: ControlClock, frame: WireMessage): boolean {
-    const createdAt = field(frame, 'createdAt');
-    if (createdAt !== null && clock.createdAt !== null && createdAt < clock.createdAt) {
+    if (clock.instanceId === null) {
         return true;
     }
-    if (isNewerInstance(clock, createdAt)) {
-        return false;
+    const instance = instanceOf(frame);
+    if (instance !== null && instance !== clock.instanceId) {
+        return true;
     }
-    const generation = field(frame, 'generation');
-    const revision = field(frame, 'revision');
+    const generation = counter(frame, 'generation');
+    const revision = counter(frame, 'revision');
     return (
         (generation !== null && clock.generation !== null && generation < clock.generation) ||
         (revision !== null && clock.revision !== null && revision < clock.revision)
     );
 }
 
-// Advances the clock with a frame that was not stale. A newer room instance
-// replaces the clock; within one instance the counters only move forward.
+// Advances the clock with a frame that passed `isStaleControl`: the counters
+// only move forward within the instance.
 export function advanceControlClock(clock: ControlClock, frame: WireMessage): ControlClock {
-    const createdAt = field(frame, 'createdAt');
-    const generation = field(frame, 'generation');
-    const revision = field(frame, 'revision');
-    if (isNewerInstance(clock, createdAt)) {
-        return { createdAt, generation, revision: revision };
-    }
     return {
-        createdAt: clock.createdAt ?? createdAt,
-        generation: pick(clock.generation, generation),
-        revision: pick(clock.revision, revision),
+        instanceId: clock.instanceId,
+        generation: pick(clock.generation, counter(frame, 'generation')),
+        revision: pick(clock.revision, counter(frame, 'revision')),
     };
+}
+
+// Applies a join reply. Another instance replaces the clock; the same instance
+// is checked like any frame. Returns null when the reply is stale.
+export function acceptJoinReply(clock: ControlClock, frame: WireMessage): ControlClock | null {
+    const instance = instanceOf(frame);
+    if (instance !== null && instance !== clock.instanceId) {
+        return {
+            instanceId: instance,
+            generation: counter(frame, 'generation'),
+            revision: counter(frame, 'revision'),
+        };
+    }
+    if (isStaleControl(clock, frame)) {
+        return null;
+    }
+    return advanceControlClock(clock, frame);
 }
 
 function pick(current: number | null, next: number | null): number | null {

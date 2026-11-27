@@ -49,6 +49,8 @@ pub struct Model {
     pub revision: i64,
     /// Unix millis of room creation.
     pub created_at: TimeDateTimeWithTimeZone,
+    /// The room instance id (a uuid, fixed at creation, kept across renames).
+    pub instance_id: String,
     /// Unix millis of the last durable write.
     pub updated_at: TimeDateTimeWithTimeZone,
 }

@@ -144,6 +144,8 @@ async fn claim(
     // inside the claimed JSON so the winner's record reads back with it.
     let make_state = |slug: &str, permanent: bool| {
         let mut state = create_room_state(slug, &owner_id, owner_kind, now_ms());
+        // A new room instance: a recreated room under the same slug gets a new id.
+        state.instance_id = uuid::Uuid::new_v4();
         state.permanent = permanent;
         state
     };

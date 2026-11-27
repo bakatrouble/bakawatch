@@ -245,7 +245,8 @@ for outgoing frames.
    `flat.positionSec` are both `undefined` and the object has a numeric
    `timelineAnchorMs`, set `flat.positionMs = timelineAnchorMs`.
 5. From `payload.state` (if object): copy `state.revision` to
-   `flat.revision` and `state.playlist` to `flat.playlist` when those
+   `flat.revision`, `state.instanceId` to `flat.instanceId` and
+   `state.playlist` to `flat.playlist` when those
    flat keys are still absent.
 6. Merge each candidate record in list order; a key is copied only when it is
    not already in `flat`.

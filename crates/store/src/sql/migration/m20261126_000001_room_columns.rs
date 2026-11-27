@@ -1,7 +1,8 @@
 //! Room state dissolved into columns and tables.
 //!
 //! * `rooms` gains the durable scalars as columns (creator, owner timestamp,
-//!   join-password record, admission and role settings).
+//!   join-password record, admission and role settings, and the room instance
+//!   id). Every converted row gets its own fresh instance id.
 //!   The owner and join-password timestamps are `timestamp with time zone`
 //!   columns. The SponsorBlock settings become one native JSON column
 //!   (`jsonb` on Postgres; a text-affinity JSON column on SQLite), holding the
@@ -72,6 +73,7 @@ impl MigrationTrait for Migration {
 enum Rooms {
     Table,
     Slug,
+    InstanceId,
     OwnerId,
     OwnerKind,
     OwnerUpdatedAt,
@@ -203,6 +205,11 @@ async fn add_room_columns(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
             .string()
             .not_null()
             .default("guest")
+            .to_owned(),
+        ColumnDef::new(Rooms::InstanceId)
+            .string()
+            .not_null()
+            .default("")
             .to_owned(),
     ];
     for column in columns {
@@ -596,6 +603,10 @@ async fn convert_row(manager: &SchemaManager<'_>, row: &QueryResult) -> Result<(
     let update = Query::update()
         .table(Rooms::Table)
         .values([
+            (
+                Rooms::InstanceId,
+                SqlValue::from(uuid::Uuid::new_v4().to_string()).into(),
+            ),
             (
                 Rooms::OwnerId,
                 SqlValue::from(record.owner_id.clone()).into(),

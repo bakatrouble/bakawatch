@@ -46,10 +46,13 @@ export function useRoomFeed(
         },
     );
 
-    function onSnapshot(message: Parameters<typeof store.onSnapshot>[0]): string | null {
+    function onSnapshot(
+        message: Parameters<typeof store.onSnapshot>[0],
+        joinReply: Parameters<typeof store.onSnapshot>[1],
+    ): string | null {
         store.setSelfUid(getSelfUid());
         store.setFallbackItems(getFallbackItems());
-        return store.onSnapshot(message);
+        return store.onSnapshot(message, joinReply);
     }
 
     function onControl(message: Parameters<typeof store.onControl>[0]): void {

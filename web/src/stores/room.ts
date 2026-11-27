@@ -36,6 +36,7 @@ import {
     logSyncSkipped,
 } from '../telemetry/events';
 import {
+    acceptJoinReply,
     advanceControlClock,
     type ControlClock,
     emptyControlClock,
@@ -221,22 +222,32 @@ export const useRoomStore = defineStore('room', () => {
     // Returns the snapshot room id so the page can adopt a
     // server-generated slug after a random create. The first snapshot per
     // room logs the accepted join plus counts; every snapshot logs counts.
-    function onSnapshot(message: WireMessage): string | null {
+    // `joinReply` marks the room:snapshot answering this socket's join: only
+    // that one may move the page to another room instance (see control-clock).
+    function onSnapshot(message: WireMessage, joinReply: boolean): string | null {
         const frame = unwrapPayload(message);
         const id = frame.roomId;
         const snapshotRoomId = typeof id === 'string' && id !== '' ? id : null;
         // A snapshot older than the state already applied (a late frame from
-        // another node) must not roll the playlist back. A recreated room
-        // under the same slug has a later createdAt and is applied.
-        if (isStaleControl(controlClock, frame)) {
+        // another node) must not roll the playlist back. A join reply of a
+        // recreated room names another instance and replaces the clock.
+        let next: ControlClock | null;
+        if (joinReply) {
+            next = acceptJoinReply(controlClock, frame);
+        } else if (isStaleControl(controlClock, frame)) {
+            next = null;
+        } else {
+            next = advanceControlClock(controlClock, frame);
+        }
+        if (next === null) {
             playerLog('control', 'snapshot-stale-dropped', {
-                createdAt: frame.createdAt,
+                instanceId: frame.instanceId,
                 revision: frame.revision,
                 applied: controlClock,
             });
             return snapshotRoomId;
         }
-        controlClock = advanceControlClock(controlClock, frame);
+        controlClock = next;
         const items = parseSnapshotItems(frame);
         snapshotItems.value = items;
         actionLogEntries.value = parseActionLog(frame);
@@ -278,7 +289,7 @@ export const useRoomStore = defineStore('room', () => {
         }
         if (isStaleControl(controlClock, message)) {
             playerLog('control', 'stale-dropped', {
-                createdAt: message.createdAt,
+                instanceId: message.instanceId,
                 generation: message.generation,
                 revision: message.revision,
                 applied: controlClock,

@@ -97,7 +97,7 @@ every connected socket receives them and `FanoutEvent::delivers_to`
 | Message | Constructor | Payload |
 |---------|-------------|---------|
 | `presence:batch` | `dispatch::presence_batch_event` + `dispatch::s2c::presence_entries` | one entry per participant, ordered by `connected_at` then id |
-| `room:control` | `dispatch::control_event` → `RoomControlMessage::structure` | `{roomId, state: {playlist, position, revision, createdAt}}` — the join/ticker shape, not the playback shape |
+| `room:control` | `dispatch::control_event` → `RoomControlMessage::structure` | `{roomId, state: {playlist, position, revision, instanceId}}` — the join/ticker shape, not the playback shape |
 
 No HTTP calls, no pub/sub publishes, no subprocesses.
 

@@ -11,6 +11,7 @@ bakawatch-telemetry.workspace = true
 bakawatch-schema = { workspace = true, features = ["sea-orm"] }
 base64.workspace = true
 rand.workspace = true
+uuid.workspace = true
 serde.workspace = true
 time.workspace = true
 redis.workspace = true

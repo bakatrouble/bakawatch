@@ -15,6 +15,43 @@ pub(super) fn millis(ms: i128) -> OffsetDateTime {
     OffsetDateTime::from_unix_timestamp_nanos(ms * 1_000_000).expect("in range")
 }
 
+/// Every converted room got its own fresh instance id: a version-4 uuid in
+/// canonical form, distinct from the others.
+pub(super) async fn check_instance_ids(db: &DatabaseConnection, backend: DbBackend) {
+    let rows = query_all(
+        db,
+        backend,
+        "SELECT slug, instance_id FROM rooms ORDER BY slug",
+    )
+    .await;
+    let ids: Vec<String> = rows
+        .iter()
+        .map(|row| {
+            row.try_get::<String>("", "instance_id")
+                .expect("instance_id")
+        })
+        .collect();
+    assert_eq!(ids.len(), 2, "both converted rooms are read back");
+    for id in &ids {
+        let bytes = id.as_bytes();
+        assert_eq!(bytes.len(), 36, "instance id {id:?} is not a uuid");
+        for (at, byte) in bytes.iter().enumerate() {
+            let dash = matches!(at, 8 | 13 | 18 | 23);
+            assert!(
+                (dash && *byte == b'-') || (!dash && byte.is_ascii_hexdigit()),
+                "instance id {id:?} is not canonical at {at}"
+            );
+        }
+        assert_eq!(bytes[14], b'4', "instance id {id:?} is not version 4");
+        assert_eq!(
+            id.to_ascii_lowercase(),
+            *id,
+            "instance id {id:?} is not lowercase"
+        );
+    }
+    assert_ne!(ids[0], ids[1], "two converted rooms share an instance id");
+}
+
 #[allow(
     clippy::cognitive_complexity,
     reason = "a table of field assertions; one failing field is named by its assert message"

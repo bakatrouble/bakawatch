@@ -170,7 +170,8 @@ The working record. Storage splits it: see the split section below.
 | `participants` | `participants` | `HashMap<userId, Participant>` |
 | `action_log` | `actionLog` | Append order (oldest first) |
 | `room_security` | `roomSecurity` | |
-| `created_at` | `createdAt` | Unix millis of creation (durable, never changes) |
+| `created_at` | (not on the wire) | Unix millis of creation (durable, never changes) |
+| `instance_id` | `instanceId` | The room instance uuid; set at creation, kept across renames. `Uuid::nil()` only for a record built in memory without a creator |
 | `updated_at` | `updatedAt` | Last write, durable or ephemeral |
 | `generation` | `generation` | |
 | `revision` | `revision` | Live fence, default `0`; bumped on every commit (durable or ephemeral) |
@@ -190,7 +191,7 @@ security, `updated_at = now_ms`, `generation: 1`, `revision: 0`.
 `roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`, `creator`, `youtubeIframe?`,
 `sponsorBlock?`, `displayName?`, `permanent`, `emptySinceMs?`, `playlist:
 Vec<DurableItem>`, `roles: BTreeMap<String, Role>`, `roomSecurity`,
-`createdAt`, `updatedAt`.
+`instanceId`, `createdAt`, `updatedAt`.
 
 `DurableItem`: the durable fields of a `PlaylistItem` (the list above, minus the
 resolver fields).

@@ -25,6 +25,12 @@ pub(crate) fn sql_int(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
 
+/// The room instance id as stored (its canonical text).
+fn parse_instance_id(text: &str) -> Result<uuid::Uuid, SqlStoreError> {
+    uuid::Uuid::parse_str(text)
+        .map_err(|_| SqlStoreError::Corrupt(format!("room instance id {text:?} is not a uuid")))
+}
+
 fn rust_int(value: i64, what: &str) -> Result<u64, SqlStoreError> {
     u64::try_from(value).map_err(|_| SqlStoreError::Corrupt(format!("{what} is negative")))
 }
@@ -61,6 +67,7 @@ pub(crate) fn room_model(
         default_join_role: record.room_security.default_join_role,
         revision,
         created_at: instants::from_millis(record.created_at)?,
+        instance_id: record.instance_id.to_string(),
         updated_at: instants::from_millis(record.updated_at)?,
     })
 }
@@ -227,6 +234,7 @@ pub(crate) fn record_from_rows(
             join_password_salt: room.join_password_salt.clone(),
         },
         created_at: instants::to_millis(room.created_at),
+        instance_id: parse_instance_id(&room.instance_id)?,
         updated_at: instants::to_millis(room.updated_at),
     })
 }

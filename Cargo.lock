@@ -751,6 +751,7 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "uuid",
  "yt-dlp",
 ]
 
@@ -762,6 +763,7 @@ dependencies = [
  "sea-orm",
  "serde",
  "serde_json",
+ "uuid",
 ]
 
 [[package]]
@@ -788,6 +790,7 @@ dependencies = [
  "tokio",
  "tracing",
  "url",
+ "uuid",
 ]
 
 [[package]]

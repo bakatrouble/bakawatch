@@ -45,6 +45,8 @@ pub struct DurableRoom {
     pub room_security: RoomSecurity,
     /// Unix millis of room creation.
     pub created_at: i64,
+    /// The room instance id (see [`RoomState::instance_id`]).
+    pub instance_id: uuid::Uuid,
     /// Last durable write (unix millis).
     pub updated_at: i64,
 }
@@ -141,6 +143,7 @@ pub fn split(state: &RoomState) -> SplitRoom {
             roles,
             room_security: state.room_security.clone(),
             created_at: state.created_at,
+            instance_id: state.instance_id,
             updated_at: state.updated_at,
         },
         ephemeral: EphemeralRoom {
@@ -220,5 +223,6 @@ pub fn merge<S: std::hash::BuildHasher>(
         generation: ephemeral.generation,
         revision: ephemeral.revision,
         created_at: durable.created_at,
+        instance_id: durable.instance_id,
     }
 }

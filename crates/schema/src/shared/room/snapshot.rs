@@ -41,8 +41,9 @@ impl PlaybackPosition {
 /// join/ticker `room:control` shape, and the REST playlist state response, so
 /// the three carry one definition. `revision` is the live fence: every commit
 /// moves it, durable or ephemeral, and it is the ordering key clients compare
-/// within one room instance. `created_at` is informational (the creation time
-/// of the record); it does not identify the instance.
+/// within one room instance. `instance_id` identifies the room instance: a
+/// frame of another instance (a room deleted and created again under the same
+/// slug) is never applied to this one.
 /// @openapi
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -54,8 +55,8 @@ pub struct RoomStateView {
     /// Live revision of the commit that produced this view; the ordering key
     /// within one room instance.
     pub revision: u64,
-    /// Unix millis when this room record was created; identifies the room instance.
-    pub created_at: i64,
+    /// The room instance id: a uuid fixed at creation and kept across renames.
+    pub instance_id: uuid::Uuid,
 }
 
 impl RoomStateView {
@@ -66,7 +67,7 @@ impl RoomStateView {
             playlist: state.playlist.clone(),
             position: PlaybackPosition::of(state),
             revision: state.revision,
-            created_at: state.created_at,
+            instance_id: state.instance_id,
         }
     }
 }
@@ -225,8 +226,8 @@ pub struct RoomPlaybackPayload {
     pub updated_at: i64,
     /// Server wall clock (ms) when the event was published.
     pub server_wall_now_ms: i64,
-    /// Unix millis when the room record was created; identifies the room instance.
-    pub created_at: i64,
+    /// The room instance id: a frame of another instance is never applied.
+    pub instance_id: uuid::Uuid,
 }
 
 impl RoomPlaybackPayload {
@@ -238,7 +239,7 @@ impl RoomPlaybackPayload {
             position: PlaybackPosition::of(state),
             updated_at: state.updated_at,
             server_wall_now_ms,
-            created_at: state.created_at,
+            instance_id: state.instance_id,
         }
     }
 }
@@ -259,12 +260,14 @@ pub enum RoomControlPayload {
 /// Emitted when the playlist changes (join included), and by the ticker when
 /// the cached playlist differs from the last one it saw. The join and ticker
 /// shape carries `{roomId, state: {playlist, position: {playback}, revision,
-/// createdAt}}`; the playback-mutation shape carries `{generation, position:
-/// {playback}, updatedAt, serverWallNowMs, createdAt}`.
+/// instanceId}}`; the playback-mutation shape carries `{generation, position:
+/// {playback}, updatedAt, serverWallNowMs, instanceId}`.
 ///
 /// Ordering: a client keeps the highest `revision` (and `generation`) it
-/// applied for the room record, and drops any frame older than that, whichever
-/// node or path sent it.
+/// applied for the room instance identified by `instanceId`, and drops any frame
+/// older than that, whichever node or path sent it. A frame of another instance
+/// is dropped too: the instance changes only by a join reply (see the web
+/// client's control clock).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi

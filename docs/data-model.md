@@ -27,7 +27,7 @@ classDiagram
         +i64 updatedAt
         +u64 generation
         +u64 revision
-        +u64 revision
+        +Uuid instanceId
     }
 
     class Creator {
@@ -227,7 +227,7 @@ erDiagram
 ## Notes
 
 - Room state changes go through compare-and-set Lua scripts (`revision`,
-  `generation`, `revision`).
+  `generation`).
 - `playlist[].extra` is a flat map: durations, ingest errors and thumbnail
   URLs live there, not in dedicated fields.
 - The action log is capped (`ROOM_ACTION_LOG_LIMIT`, default 500).

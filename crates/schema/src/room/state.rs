@@ -223,6 +223,11 @@ pub struct RoomState {
     pub room_security: RoomSecurity,
     /// Unix millis of room creation (never changes).
     pub created_at: i64,
+    /// The room instance: a random uuid set once when the room is created and
+    /// kept across renames. A room deleted and created again under the same
+    /// slug gets a new one. Nil only for a record built in memory without the
+    /// creator (see [`create_room_state`]).
+    pub instance_id: uuid::Uuid,
     pub updated_at: i64,
     pub generation: u64,
     /// CAS fencing counter: `0` for records stored before fencing (`serde(default)` backfills); bumped on
@@ -272,6 +277,7 @@ pub fn create_room_state(
         action_log: Vec::new(),
         room_security: RoomSecurity::default(),
         created_at: now_ms,
+        instance_id: uuid::Uuid::nil(),
         updated_at: now_ms,
         generation: 1,
         revision: 0,

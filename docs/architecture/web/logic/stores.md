@@ -9,7 +9,7 @@ Source files (`web/src/stores/`):
 | `room-local-source.ts` | — | Pure functions: viewer capability and local-file source URL |
 | `room-pointers.ts` | — | Composable: other viewers' shared pointers with TTL fade |
 | `room-seek-preview.ts` | — | Composable: another viewer's live scrub overlay |
-| `control-clock.ts` | — | Pure functions: ordering guard for `room:control` frames and room snapshots. Keeps the highest `revision`/`generation` per room instance (`createdAt`); drops older frames, replaces the clock on a newer instance |
+| `control-clock.ts` | — | Pure functions: ordering guard for `room:control` frames and room snapshots. Keeps the highest `revision`/`generation` per room instance (`instanceId`); drops older frames and frames of another instance. Only a join reply (the first `room:snapshot` after the socket's join) changes the instance (`acceptJoinReply`) |
 | `device-prefs.ts` | `devicePrefs` | Device-local preferences in localStorage |
 | `session.ts` | `session` | `GET /api/me` session, seeded into the Pinia Colada cache |
 | `my-rooms.ts` | `myRooms` | Owned rooms list and its dialog flag |
@@ -206,7 +206,7 @@ Internal helpers:
 
 | Symbol | Purpose | Inputs | Output |
 | --- | --- | --- | --- |
-| `ControlClock` (interface) | `{ generation: number \| null; revision: number \| null }`. | — | — |
+| `ControlClock` (interface) | `{ instanceId: string \| null; generation: number \| null; revision: number \| null }`. | — | — |
 | `emptyControlClock()` | Fresh clock with both counters `null`. | — | `ControlClock` |
 | `isStaleControl(clock, frame)` | True when a counter the frame carries is **lower** than the clock's. Absent counters (`null`) never make a frame stale. | `ControlClock`, `WireMessage` | `boolean` |
 | `advanceControlClock(clock, frame, baseline)` | With `baseline` (snapshot) or a `null` current value, the frame's counter replaces it; otherwise `Math.max(current, next)`. Absent counters keep the current value. | `ControlClock`, `WireMessage`, `boolean` | new `ControlClock` |

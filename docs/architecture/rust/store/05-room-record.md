@@ -40,7 +40,9 @@ From `crates/schema/src/room/split.rs` and `items.rs`:
 `creator`, `youtubeIframe`, `sponsorBlock` (one native JSON column), `displayName`,
 `permanent`, `emptySinceMs`, `playlist` (`Vec<DurableItem>`), `roles` (map
 `uid → Role`), `roomSecurity` (join-password record, admission version,
-default join role), `revision`, `createdAt`, `updatedAt`.
+default join role), `instanceId` (the room instance uuid), `createdAt`,
+`updatedAt`. The SQL fence `revision` is a column of the row, not a field of
+the record.
 
 **`DurableItem` (SQL, one `playlist_items` row plus chapter and segment rows)**:
 `id`, `name`, `sourceKind`, `sourceUrl`, `durationSeconds`, `durationMs`,

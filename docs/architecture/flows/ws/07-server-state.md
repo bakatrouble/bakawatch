@@ -101,13 +101,13 @@ shapes (`RoomControlPayload`, `#[serde(untagged)]`):
 Structure shape (join and ticker):
 
 ```
-{ roomId, state: { playlist, position: { playback }, revision, createdAt } }
+{ roomId, state: { playlist, position: { playback }, revision, instanceId } }
 ```
 
 Playback shape (playback mutations, seek preview, pointer):
 
 ```
-{ generation, position: { playback }, updatedAt, serverWallNowMs, createdAt }
+{ generation, position: { playback }, updatedAt, serverWallNowMs, instanceId }
 ```
 
 The two are told apart by their keys; the structure shape carries `state`, the
@@ -115,26 +115,24 @@ playback shape carries `generation` and `serverWallNowMs`.
 
 ### Ordering and room instance
 
-Every frame of a room carries the ordering counters and the room instance:
+Every frame of a room carries the room instance and the ordering counters:
 
-- `revision` (structure shape) is the record's durable mutation
-  counter. It starts at 1 when the record is created and every writer bumps it
-  under the CAS: playlist edits, local and thumbnail writes, resolver
-  write-backs, playback commands. A rename keeps the record, so it keeps the
-  counter. Nodes do not share an ordering, so a frame can arrive after a newer
-  one from another node.
+- `instanceId` is a uuid (version 4), set once when the room is created and
+  kept across renames. A room deleted and created again under the same slug
+  gets a new one. It is the only identity of a room instance on the wire.
+- `revision` (structure shape) is the live fence: every commit moves it, the
+  durable and the ephemeral ones alike, so it orders the commits of one room.
+  Presence and cursor updates move it too, but they do not change the playlist.
 - `generation` (playback shape) moves with every playback mutation.
-- `createdAt` (both shapes) is the record's creation time. A room deleted and
-  recreated under the same slug starts again at revision 1 with a later
-  `createdAt`.
 
-The web client keeps the highest `revision` and `generation` it
-applied for the instance named by `createdAt`, and drops any older frame or
-snapshot (`web/src/stores/control-clock.ts`). A frame with a later `createdAt`
-is a recreated room: it replaces the clock instead of being compared against
-the old instance. A frame with an earlier `createdAt` belongs to a deleted
-instance and is dropped. Frames from a single node are still ordered by the
-client guard is the one that holds across nodes.
+Nodes do not share an ordering, so a frame can arrive after a newer one from
+another node. The web client (`web/src/stores/control-clock.ts`) keeps the
+highest `revision` and `generation` it applied, per instance, and drops any
+older frame or snapshot. The instance changes only through a join reply: the
+first `room:snapshot` after the socket's own join. A broadcast frame of another
+instance is dropped, so a late frame of a deleted instance cannot move the page
+back to it. A join reply of another instance replaces the clock. Until the first
+join reply the clock holds no instance, and broadcast frames are dropped.
 
 ### Emitters
 

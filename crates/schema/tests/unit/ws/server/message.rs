@@ -88,7 +88,7 @@ fn room_id_accessor_matches_envelope() {
 }
 
 /// Structure frames sent out of order still carry their revisions, so a
-/// client can order them; the room instance (`createdAt`) is the same for
+/// client can order them; the room instance (`instanceId`) is the same for
 /// every frame of one record.
 #[test]
 fn structure_frames_carry_revisions_and_room_instance() {
@@ -98,6 +98,7 @@ fn structure_frames_carry_revisions_and_room_instance() {
         bakawatch_schema::room::OwnerKind::User,
         100,
     );
+    state.instance_id = uuid::Uuid::from_u128(3);
     let mut frames = Vec::new();
     for revision in [1_u64, 2, 3] {
         state.revision = revision;
@@ -110,16 +111,22 @@ fn structure_frames_carry_revisions_and_room_instance() {
         .collect();
     assert_eq!(delivered, vec![3, 2, 1]);
     for frame in &frames {
-        assert_eq!(frame["payload"]["state"]["createdAt"], 100);
+        assert_eq!(
+            frame["payload"]["state"]["instanceId"],
+            uuid::Uuid::from_u128(3).to_string()
+        );
     }
     let playback = ServerMessage::room_control_playback(&state, 150).into_value();
-    assert_eq!(playback["payload"]["createdAt"], 100);
+    assert_eq!(
+        playback["payload"]["instanceId"],
+        uuid::Uuid::from_u128(3).to_string()
+    );
 }
 
-/// A recreated room under the same slug starts at revision 1 with a later
-/// `createdAt`; the frame identifies it as a new instance.
+/// A recreated room under the same slug starts at revision 0 with a new
+/// `instanceId`; the frame identifies it as another instance.
 #[test]
-fn recreated_room_frame_has_a_later_created_at_and_a_low_revision() {
+fn recreated_room_frame_carries_a_new_instance_id() {
     let mut old_live = bakawatch_schema::room::create_room_state(
         "room-4",
         "owner-1",
@@ -127,17 +134,24 @@ fn recreated_room_frame_has_a_later_created_at_and_a_low_revision() {
         100,
     );
     old_live.revision = 9;
-    let recreated = bakawatch_schema::room::create_room_state(
+    old_live.instance_id = uuid::Uuid::from_u128(0x01d);
+    let mut recreated = bakawatch_schema::room::create_room_state(
         "room-4",
         "owner-1",
         bakawatch_schema::room::OwnerKind::User,
         500,
     );
+    recreated.instance_id = uuid::Uuid::from_u128(0x0e0);
     let old_frame = ServerMessage::room_control_structure(&old_live).into_value();
     let new_frame = ServerMessage::room_control_structure(&recreated).into_value();
     assert_eq!(old_frame["payload"]["state"]["revision"], 9);
     assert_eq!(new_frame["payload"]["state"]["revision"], 0);
-    let later = new_frame["payload"]["state"]["createdAt"].as_i64().unwrap();
-    let earlier = old_frame["payload"]["state"]["createdAt"].as_i64().unwrap();
-    assert!(later > earlier);
+    assert_eq!(
+        old_frame["payload"]["state"]["instanceId"],
+        uuid::Uuid::from_u128(0x01d).to_string()
+    );
+    assert_eq!(
+        new_frame["payload"]["state"]["instanceId"],
+        uuid::Uuid::from_u128(0x0e0).to_string()
+    );
 }
