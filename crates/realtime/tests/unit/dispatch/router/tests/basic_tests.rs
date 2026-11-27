@@ -57,11 +57,13 @@ fn unknown_and_removed_types_have_no_handler() {
         ) else {
             panic!("{msg_type} must reply, not dispatch");
         };
-        assert_eq!(reply[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
+        let (code, _) = reply_error(&reply[0]);
+        assert_eq!(code, INVALID_PAYLOAD_CODE);
     }
     // The transport reply for a failed parse keeps today's code.
     let reply = error_event(INVALID_PAYLOAD_CODE, None);
-    assert_eq!(reply["payload"]["code"], INVALID_PAYLOAD_CODE);
+    let (code, _) = reply_error(&reply);
+    assert_eq!(code, INVALID_PAYLOAD_CODE);
 }
 
 #[test]
@@ -94,7 +96,7 @@ fn seek_preview_routes_then_bucket_denies_after_burst() {
     );
     let key = RoomUser::new("room-a", "user-1");
     for _ in 0..SEEK_PREVIEW_CELLS {
-        assert_eq!(
+        assert!(matches!(
             router.route(
                 "seek:preview",
                 rate_kind("seek:preview"),
@@ -103,7 +105,7 @@ fn seek_preview_routes_then_bucket_denies_after_burst() {
                 Role::Owner
             ),
             RouteOutcome::SeekPreview
-        );
+        ));
     }
     let RouteOutcome::Reply(denied) = router.route(
         "seek:preview",
@@ -114,36 +116,36 @@ fn seek_preview_routes_then_bucket_denies_after_burst() {
     ) else {
         panic!("exhausted bucket must reply");
     };
-    assert_eq!(denied[0]["payload"]["code"], RATE_LIMITED_CODE);
-    assert!(denied[0]["payload"]["retryAfterMs"].is_number());
+    let (code, retry_after_ms) = reply_error(&denied[0]);
+    assert_eq!(code, RATE_LIMITED_CODE);
+    assert!(retry_after_ms.is_some());
 }
 
 #[test]
 fn presence_handlers_route_for_mutators_and_reject_guests() {
     let router = Router::new();
-    for (msg_type, outcome) in [
-        ("participant:update", RouteOutcome::ParticipantUpdate),
-        ("seek:preview", RouteOutcome::SeekPreview),
-        ("viewer:media:preferences", RouteOutcome::ViewerPreferences),
+    for (msg_type, handler) in [
+        ("participant:update", HandlerId::ParticipantUpdate),
+        ("seek:preview", HandlerId::SeekPreview),
+        ("viewer:media:preferences", HandlerId::ViewerPreferences),
     ] {
-        assert_eq!(
-            HandlerId::for_message_type(msg_type),
-            match outcome {
-                RouteOutcome::ParticipantUpdate => Some(HandlerId::ParticipantUpdate),
-                RouteOutcome::SeekPreview => Some(HandlerId::SeekPreview),
-                RouteOutcome::ViewerPreferences => Some(HandlerId::ViewerPreferences),
-                _ => unreachable!(),
-            }
-        );
+        assert_eq!(HandlerId::for_message_type(msg_type), Some(handler));
         for role in [Role::Owner, Role::Moderator] {
-            assert_eq!(
-                router.route(msg_type, rate_kind(msg_type), None, SessionKind::Room, role),
-                outcome
-            );
+            let decision =
+                router.route(msg_type, rate_kind(msg_type), None, SessionKind::Room, role);
+            let matched = match handler {
+                HandlerId::ParticipantUpdate => matches!(decision, RouteOutcome::ParticipantUpdate),
+                HandlerId::SeekPreview => matches!(decision, RouteOutcome::SeekPreview),
+                HandlerId::ViewerPreferences => {
+                    matches!(decision, RouteOutcome::ViewerPreferences)
+                }
+                _ => unreachable!(),
+            };
+            assert!(matched, "{msg_type} must route for {role:?}");
         }
-        if matches!(outcome, RouteOutcome::ParticipantUpdate) {
+        if handler == HandlerId::ParticipantUpdate {
             // Presence is open to every joined member, guests included.
-            assert_eq!(
+            assert!(matches!(
                 router.route(
                     msg_type,
                     rate_kind(msg_type),
@@ -151,8 +153,8 @@ fn presence_handlers_route_for_mutators_and_reject_guests() {
                     SessionKind::Room,
                     Role::Guest
                 ),
-                outcome
-            );
+                RouteOutcome::ParticipantUpdate
+            ));
             continue;
         }
         let RouteOutcome::Reply(events) = router.route(
@@ -164,71 +166,8 @@ fn presence_handlers_route_for_mutators_and_reject_guests() {
         ) else {
             panic!("{msg_type} by guest must nack, not dispatch");
         };
-        assert_eq!(events[0]["payload"]["code"], UNAUTHORIZED_CODE);
-    }
-}
-
-#[test]
-fn every_known_type_has_a_handler_or_a_transport_intercept() {
-    // Every wire `type` the transport parses either routes to a handler or
-    // is intercepted by the transport before routing (and so maps to `None`
-    // here). No type may silently fall through.
-    let variants = [
-        "room:join",
-        "room:delete",
-        "playback:play",
-        "playback:pause",
-        "playback:seek",
-        "playback:rate",
-        "sponsorblock:cancel",
-        "sponsorblock:undo",
-        "playlist:select",
-        "playlist:advance",
-        "playlist:item:error",
-        "playlist:item:duration",
-        "playlist:item:title",
-        "playlist:preview",
-        "participant:update",
-        "seek:preview",
-        "viewer:media:preferences",
-        "cursor:point",
-        "local-media:chunk",
-        "local-media:ready",
-        "viewer:remint",
-        "local-media:webrtc:signal",
-    ];
-    assert_eq!(variants.len(), 22, "one type per client message");
-    for msg_type in variants {
-        match msg_type {
-            // Intercepted by the transport before routing.
-            "room:delete" | "local-media:chunk" | "local-media:ready" | "viewer:remint" => {
-                assert_eq!(HandlerId::for_message_type(msg_type), None, "{msg_type}");
-            }
-            _ => {
-                assert!(
-                    HandlerId::for_message_type(msg_type).is_some(),
-                    "{msg_type} must have a handler"
-                );
-            }
-        }
-    }
-}
-
-#[test]
-fn guest_mutation_nacks_unauthorized() {
-    let router = Router::new();
-    for msg_type in ["playback:play", "playlist:select"] {
-        let RouteOutcome::Reply(events) = router.route(
-            msg_type,
-            rate_kind(msg_type),
-            None,
-            SessionKind::Room,
-            Role::Guest,
-        ) else {
-            panic!("{msg_type} by guest must reply, not dispatch");
-        };
-        assert_eq!(events[0]["type"], "room:error");
-        assert_eq!(events[0]["payload"]["code"], UNAUTHORIZED_CODE);
+        let (code, _) = reply_error(&events[0]);
+        assert_eq!(code, UNAUTHORIZED_CODE);
     }
 }
 
@@ -247,13 +186,15 @@ fn owner_only_op_rejects_moderator_but_not_owner() {
     ) else {
         panic!("moderator must not pass the security gate");
     };
-    assert_eq!(denied[0]["payload"]["code"], UNAUTHORIZED_CODE);
+    let (code, _) = reply_error(&denied[0]);
+    assert_eq!(code, UNAUTHORIZED_CODE);
     let RouteOutcome::Reply(events) =
         router.route("room:delete", None, None, SessionKind::Room, Role::Owner)
     else {
         panic!("owner passes the gate to the downstream nack");
     };
-    assert_eq!(events[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
+    let (code, _) = reply_error(&events[0]);
+    assert_eq!(code, INVALID_PAYLOAD_CODE);
 }
 
 #[test]
@@ -282,7 +223,8 @@ fn removed_socket_commands_have_no_handler() {
         ) else {
             panic!("{msg_type} must reply, not dispatch");
         };
-        assert_eq!(events[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
+        let (code, _) = reply_error(&events[0]);
+        assert_eq!(code, INVALID_PAYLOAD_CODE);
     }
 }
 
@@ -303,7 +245,8 @@ fn removed_video_loop_has_no_handler() {
     ) else {
         panic!("{msg_type} must reply, not dispatch");
     };
-    assert_eq!(events[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
+    let (code, _) = reply_error(&events[0]);
+    assert_eq!(code, INVALID_PAYLOAD_CODE);
 }
 
 #[test]
@@ -357,7 +300,8 @@ fn removed_playlist_mutations_have_no_handler() {
             ) else {
                 panic!("{msg_type} must reply, not dispatch");
             };
-            assert_eq!(events[0]["payload"]["code"], INVALID_PAYLOAD_CODE);
+            let (code, _) = reply_error(&events[0]);
+            assert_eq!(code, INVALID_PAYLOAD_CODE);
         } else {
             assert!(live, "{msg_type}");
         }
@@ -387,10 +331,57 @@ fn playback_ops_route_for_owner_and_moderator() {
             SessionKind::Embed,
         ] {
             for role in [Role::Owner, Role::Moderator] {
-                assert_eq!(
-                    router.route(msg_type, rate_kind(msg_type), None, session, role),
-                    RouteOutcome::Playback(op),
+                assert!(
+                    matches!(
+                        router.route(msg_type, rate_kind(msg_type), None, session, role),
+                        RouteOutcome::Playback(actual) if actual == op
+                    ),
                     "{msg_type} {session:?} {role:?}"
+                );
+            }
+        }
+    }
+}
+#[test]
+fn every_known_type_has_a_handler_or_a_transport_intercept() {
+    // Every wire `type` the transport parses either routes to a handler or
+    // is intercepted by the transport before routing (and so maps to `None`
+    // here). No type may silently fall through.
+    let variants = [
+        "room:join",
+        "room:delete",
+        "playback:play",
+        "playback:pause",
+        "playback:seek",
+        "playback:rate",
+        "sponsorblock:cancel",
+        "sponsorblock:undo",
+        "playlist:select",
+        "playlist:advance",
+        "playlist:item:error",
+        "playlist:item:duration",
+        "playlist:item:title",
+        "playlist:preview",
+        "participant:update",
+        "seek:preview",
+        "viewer:media:preferences",
+        "cursor:point",
+        "local-media:chunk",
+        "local-media:ready",
+        "viewer:remint",
+        "local-media:webrtc:signal",
+    ];
+    assert_eq!(variants.len(), 22, "one type per client message");
+    for msg_type in variants {
+        match msg_type {
+            // Intercepted by the transport before routing.
+            "room:delete" | "local-media:chunk" | "local-media:ready" | "viewer:remint" => {
+                assert_eq!(HandlerId::for_message_type(msg_type), None, "{msg_type}");
+            }
+            _ => {
+                assert!(
+                    HandlerId::for_message_type(msg_type).is_some(),
+                    "{msg_type} must have a handler"
                 );
             }
         }

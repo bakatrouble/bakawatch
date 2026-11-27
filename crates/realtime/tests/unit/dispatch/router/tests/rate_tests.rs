@@ -30,8 +30,9 @@ fn guest_playback_rejected_by_gate_before_any_handler() {
             else {
                 panic!("guest {} must reply, not dispatch", op.message_type());
             };
-            assert_eq!(events[0]["type"], "room:error");
-            assert_eq!(events[0]["payload"]["code"], UNAUTHORIZED_CODE);
+            assert_eq!(events[0].message_type(), "room:error");
+            let (code, _) = reply_error(&events[0]);
+            assert_eq!(code, UNAUTHORIZED_CODE);
         }
     }
 }
@@ -44,7 +45,7 @@ fn playback_seek_bucket_rate_limits_before_handler() {
     let msg_type = "playback:seek";
     let key = RoomUser::new("room-a", "user-1");
     for _ in 0..PLAYBACK_SEEK_CELLS {
-        assert_eq!(
+        assert!(matches!(
             router.route(
                 msg_type,
                 rate_kind(msg_type),
@@ -53,7 +54,7 @@ fn playback_seek_bucket_rate_limits_before_handler() {
                 Role::Owner
             ),
             RouteOutcome::Playback(PlaybackOp::Seek)
-        );
+        ));
     }
     let RouteOutcome::Reply(denied) = router.route(
         msg_type,
@@ -64,8 +65,9 @@ fn playback_seek_bucket_rate_limits_before_handler() {
     ) else {
         panic!("exhausted playback:seek bucket must reply");
     };
-    assert_eq!(denied[0]["payload"]["code"], RATE_LIMITED_CODE);
-    assert!(denied[0]["payload"]["retryAfterMs"].is_number());
+    let (code, retry_after_ms) = reply_error(&denied[0]);
+    assert_eq!(code, RATE_LIMITED_CODE);
+    assert!(retry_after_ms.is_some());
 }
 
 #[test]
@@ -88,7 +90,8 @@ fn playlist_preview_routes_and_buckets_before_handler() {
     ) else {
         panic!("guest preview must nack, not dispatch");
     };
-    assert_eq!(events[0]["payload"]["code"], UNAUTHORIZED_CODE);
+    let (code, _) = reply_error(&events[0]);
+    assert_eq!(code, UNAUTHORIZED_CODE);
     // Owner passes the gate and the bucket, and routes to the preview.
     let key = RoomUser::new("room-a", "user-1");
     for _ in 0..PLAYLIST_PREVIEW_CELLS {
@@ -112,7 +115,8 @@ fn playlist_preview_routes_and_buckets_before_handler() {
     ) else {
         panic!("exhausted preview bucket must reply");
     };
-    assert_eq!(denied[0]["payload"]["code"], RATE_LIMITED_CODE);
+    let (code, _) = reply_error(&denied[0]);
+    assert_eq!(code, RATE_LIMITED_CODE);
 }
 
 #[test]
@@ -125,7 +129,8 @@ fn playlist_import_has_no_socket_handler() {
     // in tests/playlist_rest.rs.
     assert_eq!(HandlerId::for_message_type("playlist:import"), None);
     let reply = error_event(INVALID_PAYLOAD_CODE, None);
-    assert_eq!(reply["payload"]["code"], INVALID_PAYLOAD_CODE);
+    let (code, _) = reply_error(&reply);
+    assert_eq!(code, INVALID_PAYLOAD_CODE);
 }
 
 #[test]
@@ -172,8 +177,9 @@ fn signal_routes_for_guests_and_buckets_after_its_burst() {
     ) else {
         panic!("exhausted webrtc:signal bucket must reply");
     };
-    assert_eq!(denied[0]["payload"]["code"], RATE_LIMITED_CODE);
-    assert!(denied[0]["payload"]["retryAfterMs"].is_number());
+    let (code, retry_after_ms) = reply_error(&denied[0]);
+    assert_eq!(code, RATE_LIMITED_CODE);
+    assert!(retry_after_ms.is_some());
 }
 
 #[test]
@@ -235,7 +241,8 @@ fn playlist_types_route_to_playlist_for_mutators() {
         ) else {
             panic!("{msg_type} by guest must nack, not dispatch");
         };
-        assert_eq!(events[0]["payload"]["code"], UNAUTHORIZED_CODE);
+        let (code, _) = reply_error(&events[0]);
+        assert_eq!(code, UNAUTHORIZED_CODE);
     }
 }
 
@@ -249,5 +256,6 @@ fn removed_room_setting_messages_have_no_handler() {
     // And the router itself answers `invalid_payload` for them.
     let _ = router;
     let reply = error_event("invalid_payload", None);
-    assert_eq!(reply["payload"]["code"], "invalid_payload");
+    let (code, _) = reply_error(&reply);
+    assert_eq!(code, "invalid_payload");
 }

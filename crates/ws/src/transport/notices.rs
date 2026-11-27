@@ -6,10 +6,9 @@
 //! room events reach it), and `session:capabilities` refreshes the socket's
 //! role, which the server-side gate reads for every later command.
 
-use serde_json::Value;
-
 use bakawatch_realtime::hub::rooms::RoomRegistry;
-use bakawatch_schema::shared::{FanoutEvent, SessionCapabilitiesMessage};
+use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_schema::ws::ServerMessage;
 
 use crate::inbound::SocketState;
 
@@ -24,17 +23,13 @@ pub async fn apply_targeted_notice(
     let (Some(room), Some(_)) = (event.room_id.as_deref(), event.target_user_id.as_deref()) else {
         return;
     };
-    match event.value.get("type").and_then(Value::as_str) {
-        Some("room:kicked") => {
+    match &event.value {
+        ServerMessage::RoomKicked(_) => {
             sock.rooms.remove(room);
             registry.leave(room, sock.id).await;
         }
-        Some("session:capabilities") => {
-            if let Ok(capabilities) =
-                serde_json::from_value::<SessionCapabilitiesMessage>(event.value.clone())
-            {
-                sock.role = capabilities.payload.role;
-            }
+        ServerMessage::SessionCapabilities(capabilities) => {
+            sock.role = capabilities.payload.role;
         }
         _ => {}
     }

@@ -20,7 +20,7 @@ fn cursor_point_routes_for_guests_then_bucket_denies() {
     );
     let key = RoomUser::new("room-a", "guest-1");
     for _ in 0..CURSOR_POINT_CELLS {
-        assert_eq!(
+        assert!(matches!(
             router.route(
                 "cursor:point",
                 rate_kind("cursor:point"),
@@ -29,7 +29,7 @@ fn cursor_point_routes_for_guests_then_bucket_denies() {
                 Role::Guest,
             ),
             RouteOutcome::CursorPoint
-        );
+        ));
     }
     let RouteOutcome::Reply(denied) = router.route(
         "cursor:point",
@@ -40,5 +40,6 @@ fn cursor_point_routes_for_guests_then_bucket_denies() {
     ) else {
         panic!("exhausted bucket must reply");
     };
-    assert_eq!(denied[0]["payload"]["code"], RATE_LIMITED_CODE);
+    let (code, _) = reply_error(&denied[0]);
+    assert_eq!(code, RATE_LIMITED_CODE);
 }

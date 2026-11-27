@@ -5,7 +5,7 @@ Modules: `crates/ws/src/lib.rs`, `crates/ws/src/signal.rs`.
 | Module | Dependencies |
 | --- | --- |
 | `lib.rs` | `axum`, `tower_sessions`, `std::{ops::Deref, sync::Arc}`, `bakawatch_auth::session::accounts::{AccountResolver, AccountSession}`, `bakawatch_realtime::{config::WsConfig, hub::RoomHub}`, `bakawatch_schema::shared::FanoutEvent` |
-| `signal.rs` | `serde_json`, `tokio::sync::mpsc`, `bakawatch_realtime::dispatch::router::error_event`, `bakawatch_schema::{shared::FanoutEvent, ws}`, `super::{WsState, inbound::SocketState}` |
+| `signal.rs` | `tokio::sync::mpsc`, `bakawatch_realtime::dispatch::router::error_event`, `bakawatch_schema::{shared::FanoutEvent, ws}`, `super::{WsState, inbound::SocketState}` |
 
 ## `lib.rs` — `WsState` and the router
 
@@ -56,7 +56,7 @@ cost 4 cells per message) runs in the router first.
 | `bounded_str` | `fn bounded_str(raw: &str, max: usize) -> Option<String>` (private) | Trim; empty or over the bound → `None`. | None. |
 | `parse_signal_message` | `pub fn parse_signal_message(msg: &LocalMediaSignalMessage) -> Result<ParsedSignal, SignalError>` | Validates the inline fields; unknown fields were already ignored by the struct decode. | None. |
 | `parse_signal_fields` | `fn parse_signal_fields(local_media_id, target_user_id, signal: &SignalBody) -> Result<ParsedSignal, SignalError>` (private) | Bounds each optional field; `sdp_mline_index` must be `0..=64`. | None. |
-| `signal_event` | `pub fn signal_event(room_id: &str, from_user_id: &str, parsed: &ParsedSignal) -> Value` | Rebuilds the S2C envelope from the validated fields with the sender as `fromUserId` (unknown C2S fields stripped). | None. |
+| `signal_event` | `pub fn signal_event(room_id: &str, from_user_id: &str, parsed: &ParsedSignal) -> ServerMessage` | Rebuilds the typed S2C message from the validated fields with the sender as `fromUserId` (unknown C2S fields stripped). | None. |
 | `target_in_room` | `pub async fn target_in_room(state: &WsState, room: &str, target: &str) -> bool` | Read-only: loads the room and checks `participants.contains_key(target)`; unknown rooms and non-participants both `false`. Never writes. | One store read. |
 | `reply` | `fn reply(out_tx, event: &Value) -> bool` (private) | `try_send` a text frame; `false` on a full queue. | Queue write. |
 | `handle_webrtc_signal` | `pub async fn handle_webrtc_signal(state: &WsState, out_tx, sock: &mut SocketState, msg: &LocalMediaSignalMessage) -> bool` | Validates, resolves the room (envelope slug, else first joined room) and sender, checks the target is a participant, then publishes `FanoutEvent::room_target` to the target user. Replies `invalid_payload` / `target_not_in_room` only on rejection; accepted signals are fire-and-forget. | Fan-out publish, one store read, possible direct nack. |

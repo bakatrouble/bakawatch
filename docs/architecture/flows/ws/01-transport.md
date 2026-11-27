@@ -194,19 +194,26 @@ click"; the constants above are what runs.
 
 Two mechanisms carry everything the server sends:
 
-1. **Direct reply** — `send_values(out_tx, &[Value])` writes each value as a
-   text frame into the socket's own queue. Used for `room:error` nacks,
-   `session:clock`, `room:snapshot` and `session:capabilities` on join,
+Both carry typed `ServerMessage` values, never JSON built ad hoc: every
+emitter constructs a variant and the transport serialises it with
+`ServerMessage::into_text()`.
+
+1. **Direct reply** — `send_values(out_tx, Vec<ServerMessage>)` writes each
+   message as a text frame into the socket's own queue. Used for `room:error`
+   nacks, `session:clock`, `room:snapshot` and `session:capabilities` on join,
    `room:join:rejected`, `playlist:preview:result`, and the
    `local-media:ready` / `session:capabilities` replies. `send_values` records
-   a nack counter (`bakawatch_telemetry::ws_span::record_nack`) when the value
-   is a `room:error` with a `payload.code`.
+   a nack counter (`bakawatch_telemetry::ws_span::record_nack`) when the
+   message is `ServerMessage::RoomError` (`payload.code`), and `reply_code`
+   reads the router's reply code off the same variant.
 2. **Fan-out** — handlers build a `FanoutEvent` and publish it on the hub's
    in-process `tokio::sync::broadcast` channel
    (`crates/realtime/src/hub/fanout.rs`). Every socket holds one receiver; the
    sender's own socket is a subscriber too, so it sees its own room events.
 
 `FanoutEvent` (`crates/schema/src/shared/fanout.rs`):
+
+`value` is a `ServerMessage`; the constructors take it by value.
 
 | Constructor | `room_id` | `target_user_id` | Reach |
 | --- | --- | --- | --- |
@@ -224,15 +231,17 @@ the room, or when `target_user_id` is set and differs from the socket's
    `Closed` → close 1000.
 2. `delivers_to` filter.
 3. `notices::apply_targeted_notice` (`crates/ws/src/transport/notices.rs`) —
-   only for events that carry both a room and a target user:
-   - `room:kicked` → remove the room from `sock.rooms` and
+   only for events that carry both a room and a target user, matched on the
+   `ServerMessage` variant:
+   - `ServerMessage::RoomKicked` → remove the room from `sock.rooms` and
      `registry.leave(room, socket)` *before* the frame is forwarded, so no
      later room event reaches the socket.
-   - `session:capabilities` → decode and set `sock.role`, so the server-side
-     gate for later commands uses the new role.
-4. If the event is `room:deleted`, queue it and then end the socket with close
-   code 1000 "room deleted". That frame is the last one the socket sends.
-5. Otherwise queue the text frame.
+   - `ServerMessage::SessionCapabilities` → set `sock.role` from the typed
+     payload, so the server-side gate for later commands uses the new role.
+4. If the event is `ServerMessage::RoomDeleted`, queue `value.into_text()` and
+   then end the socket with close code 1000 "room deleted". That frame is the
+   last one the socket sends.
+5. Otherwise queue `value.into_text()`.
 
 Every producer uses `try_send`; a full queue ends the socket with close code
 1013 "outbound queue full" (`send_or_close`, `SocketExit::queue_full`).

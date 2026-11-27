@@ -103,7 +103,7 @@ async fn pause_then_repeat_pause_publishes_once_and_answers_sender_on_repeat() {
     let events = drain(&mut rx);
     let types: Vec<&str> = events
         .iter()
-        .map(|event| event.value["type"].as_str().unwrap_or_default())
+        .map(|event| event.value.message_type())
         .collect();
     assert_eq!(types, vec!["room:control", "room:snapshot"]);
     assert!(out_rx.try_recv().is_err(), "a real change answers nothing");

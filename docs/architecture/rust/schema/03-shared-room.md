@@ -21,7 +21,7 @@ the channel itself is in `bakawatch-realtime` (`fanout`).
 | --- | --- | --- |
 | `room_id` | `Option<String>` | Delivers only to sockets that joined the room; `None` broadcasts |
 | `target_user_id` | `Option<String>` | Narrows to one user's sockets (P2P signaling) |
-| `value` | `serde_json::Value` | The S2C JSON payload |
+| `value` | `ServerMessage` | The typed S2C message (`crate::ws::ServerMessage`) |
 
 | Constructor | Result |
 | --- | --- |
@@ -254,8 +254,8 @@ to every socket; the transport then closes member sockets.
 
 `RoomRenamedPayload { roomId, nextRoomId }`;
 `RoomRenamedMessage` — `room:renamed`: `{ type, roomId, payload }`. Fanned out
-on the old slug's channel; clients re-join `nextRoomId`. Defined here but not a
-`ServerMessage` variant; emitted directly by `room_renamed_event` in
+on the old slug's channel; clients re-join `nextRoomId`. Wrapped by
+`ServerMessage::RoomRenamed` and built by `room_renamed_event` in
 `crates/realtime/src/dispatch/s2c.rs` (see
 [02-ws-server.md](02-ws-server.md)).
 

@@ -1,20 +1,18 @@
 //! Playlist commands on the hub: the sync op under the room CAS, then, on
 //! the live store only, a queued resolve and its background probes.
 
-use serde_json::Value;
-
 use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::Store;
 
 use super::RoomHub;
 use crate::config::WsConfig;
-use crate::dispatch::build_snapshot_value;
+use crate::dispatch::build_snapshot_message;
 use crate::hub::fanout::Fanout;
 use crate::resolve::duration::{self, DurationJob};
 use crate::resolve::live::{self, SyncOutcome};
 use crate::resolve::thumbnail::{self, ThumbnailJob};
 use bakawatch_schema::shared::PlaylistCommand;
-use bakawatch_schema::shared::RoomErrorMessage;
 
 /// One lazy item waiting for its resolve in the process-wide queue. It
 /// carries the store, fan-out and config it needs, so the worker holds no
@@ -44,17 +42,17 @@ pub async fn run_playlist_command(
     actor: Option<&str>,
     now: i64,
     can_mutate: bool,
-) -> Vec<Value> {
+) -> Vec<ServerMessage> {
     let (room_state, outcome) =
         match live::begin_playlist_live(hub.backend(), serve, cmd, room, actor, now, can_mutate)
             .await
         {
             Ok(ok) => ok,
-            Err(event) => return vec![event],
+            Err(event) => return vec![*event],
         };
     hub.fanout().publish(FanoutEvent::room(
         room,
-        build_snapshot_value(&room_state, serve.youtube_iframe_default),
+        build_snapshot_message(&room_state, serve.youtube_iframe_default),
     ));
     if let SyncOutcome::Resolve { item_id, .. } = outcome {
         hub.resolve_queue().enqueue(ResolveJob {
@@ -99,9 +97,8 @@ pub async fn run_resolve_job(job: ResolveJob) {
 
 /// Route one resolve outcome: `room:error` to the actor when there is one,
 /// every other event to the room.
-fn room_event(room: &str, actor: Option<&str>, event: Value) -> FanoutEvent {
-    let is_error = serde_json::from_value::<RoomErrorMessage>(event.clone())
-        .is_ok_and(|msg| msg.msg_type == "room:error");
+fn room_event(room: &str, actor: Option<&str>, event: ServerMessage) -> FanoutEvent {
+    let is_error = matches!(event, ServerMessage::RoomError(_));
     match (is_error, actor) {
         (true, Some(actor)) => FanoutEvent::room_target(room, actor, event),
         _ => FanoutEvent::room(room, event),
@@ -132,7 +129,7 @@ fn spawn_background_jobs(
             if let Some(saved) = duration::run_duration_job(&store, &serve, &duration_job).await {
                 fanout.publish(FanoutEvent::room(
                     &room,
-                    build_snapshot_value(&saved, serve.youtube_iframe_default),
+                    build_snapshot_message(&saved, serve.youtube_iframe_default),
                 ));
                 thumbnail_job = thumbnail::thumbnail_job_for(&saved, &room_id, &item_id);
             }
@@ -142,7 +139,7 @@ fn spawn_background_jobs(
         {
             fanout.publish(FanoutEvent::room(
                 &room,
-                build_snapshot_value(&saved, serve.youtube_iframe_default),
+                build_snapshot_message(&saved, serve.youtube_iframe_default),
             ));
         }
     });

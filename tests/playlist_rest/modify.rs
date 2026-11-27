@@ -137,13 +137,7 @@ async fn import_adds_entries_and_enforces_binding() {
     assert_eq!(body["outcome"]["failed"][0]["entryId"], "entry-1");
     assert_eq!(body["outcome"]["skipped"][0]["reason"], "unknown_entry");
     let snapshot = snapshot_of(&mut rx);
-    assert_eq!(
-        snapshot["payload"]["state"]["playlist"]
-            .as_array()
-            .unwrap()
-            .len(),
-        1
-    );
+    assert_eq!(snapshot.state.playlist.len(), 1);
 
     // Unknown preview is 404.
     let (status, body) = call(

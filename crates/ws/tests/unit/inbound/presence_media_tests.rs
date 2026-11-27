@@ -17,6 +17,8 @@ use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
+use bakawatch_schema::shared::RoomControlPayload;
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_ws::WsState;
 use bakawatch_ws::inbound::dispatch_inbound_envelope;
 
@@ -117,17 +119,18 @@ async fn participant_update_stored_and_broadcast_as_presence_batch() {
     assert_eq!(presence["currentTimeMs"], 1234.0);
     let events = drain(&mut rx);
     assert_eq!(events.len(), 1, "heartbeat fans out exactly one batch");
-    assert_eq!(events[0].value["type"], "presence:batch");
-    let entries = events[0].value["payload"]["entries"]
-        .as_array()
-        .expect("entries array")
-        .clone();
-    let entry = entries
+    assert_eq!(events[0].value.message_type(), "presence:batch");
+    let ServerMessage::PresenceBatch(batch) = &events[0].value else {
+        panic!("expected presence:batch");
+    };
+    let entry = batch
+        .payload
+        .entries
         .iter()
-        .find(|e| e["userId"] == "mod-1")
+        .find(|entry| entry.user_id == "mod-1")
         .expect("sender entry");
-    assert_eq!(entry["presence"]["currentTimeMs"], 1234.0);
-    assert_eq!(entry["presence"]["loading"], true);
+    assert_eq!(entry.presence.current_time_ms, 1234.0);
+    assert!(entry.presence.loading);
 }
 
 #[tokio::test]
@@ -162,15 +165,21 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
     assert!(ok);
     let events = drain(&mut rx);
     assert_eq!(events.len(), 1, "preview fans out exactly one control");
-    assert_eq!(events[0].value["type"], "room:control");
-    assert_eq!(
-        events[0].value["payload"]["position"]["playback"]["seekPreview"]["targetMs"],
-        5000.0
-    );
-    assert_eq!(
-        events[0].value["payload"]["position"]["playback"]["seekPreview"]["userId"],
-        "owner-1"
-    );
+    assert_eq!(events[0].value.message_type(), "room:control");
+    let ServerMessage::RoomControl(control) = &events[0].value else {
+        panic!("expected room:control");
+    };
+    let RoomControlPayload::Playback(payload) = &control.payload else {
+        panic!("expected the playback shape");
+    };
+    let preview = payload
+        .position
+        .playback
+        .seek_preview
+        .as_ref()
+        .expect("seek preview");
+    assert_eq!(preview.target_ms, 5000.0);
+    assert_eq!(preview.user_id, "owner-1");
 
     let ok = Box::pin(dispatch_inbound_envelope(
         &state,
@@ -183,11 +192,13 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
     assert!(ok);
     let events = drain(&mut rx);
     assert_eq!(events.len(), 1, "clear fans out exactly one control");
-    assert!(
-        events[0].value["payload"]["position"]["playback"]
-            .get("seekPreview")
-            .is_none()
-    );
+    let ServerMessage::RoomControl(control) = &events[0].value else {
+        panic!("expected room:control");
+    };
+    let RoomControlPayload::Playback(payload) = &control.payload else {
+        panic!("expected the playback shape");
+    };
+    assert!(payload.position.playback.seek_preview.is_none());
     let now = state
         .hub()
         .store()

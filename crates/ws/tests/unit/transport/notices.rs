@@ -2,11 +2,11 @@ use bakawatch_realtime::hub::rooms::RoomRegistry;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_schema::shared::{RoomKickedMessage, SessionCapabilitiesMessage};
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_ws::inbound::SocketState;
 use bakawatch_ws::transport::notices::*;
-use serde_json::Value;
 
-fn targeted(room: &str, user: &str, value: Value) -> FanoutEvent {
+fn targeted(room: &str, user: &str, value: ServerMessage) -> FanoutEvent {
     FanoutEvent::room_target(room, user, value)
 }
 
@@ -22,7 +22,7 @@ async fn kicked_notice_drops_the_room_from_the_socket_and_the_registry() {
     let notice = targeted(
         "room-1",
         "guest-1",
-        serde_json::to_value(RoomKickedMessage::new("room-1")).expect("json"),
+        ServerMessage::RoomKicked(RoomKickedMessage::new("room-1")),
     );
     apply_targeted_notice(&notice, &mut sock, &registry).await;
 
@@ -42,13 +42,12 @@ async fn capabilities_notice_updates_the_gate_role() {
     let notice = targeted(
         "room-1",
         "guest-1",
-        serde_json::to_value(SessionCapabilitiesMessage::new(
+        ServerMessage::SessionCapabilities(SessionCapabilitiesMessage::new(
             "room-1",
             "guest-1",
             Role::Moderator,
             None,
-        ))
-        .expect("json"),
+        )),
     );
     apply_targeted_notice(&notice, &mut sock, &registry).await;
 
@@ -63,7 +62,7 @@ async fn room_wide_events_leave_the_socket_alone() {
     sock.rooms.insert("room-1".to_owned());
     let broadcast = FanoutEvent::room(
         "room-1",
-        serde_json::json!({ "type": "room:kicked", "payload": { "roomId": "room-1" } }),
+        ServerMessage::RoomKicked(RoomKickedMessage::new("room-1")),
     );
     apply_targeted_notice(&broadcast, &mut sock, &registry).await;
     assert!(sock.rooms.contains("room-1"));

@@ -2,19 +2,20 @@ use bakawatch_schema::room::Role;
 use bakawatch_schema::ws::client::signal::SignalBody;
 use bakawatch_schema::ws::server::message::*;
 
-#[test]
-fn every_variant_reports_its_wire_type() {
+/// One constructed message per `ServerMessage` variant.
+fn all_variants() -> Vec<ServerMessage> {
     let state = bakawatch_schema::room::create_room_state(
         "room-1",
         "owner-1",
         bakawatch_schema::room::OwnerKind::User,
         100,
     );
-    let messages = [
+    vec![
         ServerMessage::room_snapshot(&state, false, false),
         ServerMessage::room_control_structure(&state),
         ServerMessage::room_control_playback(&state, 101),
         ServerMessage::room_deleted("room-1"),
+        ServerMessage::room_renamed("room-1", "room-2"),
         ServerMessage::room_kicked("room-1"),
         ServerMessage::join_rejected("slug_taken", Some("room-1")),
         ServerMessage::admission_changed(&state),
@@ -37,12 +38,17 @@ fn every_variant_reports_its_wire_type() {
                 sdp_mline_index: None,
             },
         ),
-    ];
+    ]
+}
+
+#[test]
+fn every_variant_reports_its_wire_type() {
     let expected = [
         "room:snapshot",
         "room:control",
         "room:control",
         "room:deleted",
+        "room:renamed",
         "room:kicked",
         "room:join:rejected",
         "room:admission:changed",
@@ -55,11 +61,39 @@ fn every_variant_reports_its_wire_type() {
         "local-media:read",
         "local-media:webrtc:signal",
     ];
+    let messages = all_variants();
     assert_eq!(messages.len(), expected.len());
     for (message, want) in messages.into_iter().zip(expected) {
         assert_eq!(message.message_type(), want);
         let value = message.into_value();
         assert_eq!(value["type"], want, "wire type for {want}");
+    }
+}
+
+/// The AsyncAPI document is generated from these structs, so every wire type
+/// the enum can emit must appear in it: one channel message `name:` and one
+/// schema `const:` per type.
+#[test]
+fn every_wire_type_is_declared_in_the_asyncapi_document() {
+    let doc = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../src/docs/asyncapi.yaml"
+    ))
+    .expect("committed AsyncAPI document");
+    let mut types: Vec<&str> = all_variants()
+        .iter()
+        .map(ServerMessage::message_type)
+        .collect();
+    types.dedup();
+    for wire in types {
+        assert!(
+            doc.contains(&format!("name: {wire}\n")),
+            "channel message {wire} is missing from the AsyncAPI document"
+        );
+        assert!(
+            doc.contains(&format!("const: {wire}\n")),
+            "the AsyncAPI schema const for {wire} is missing"
+        );
     }
 }
 

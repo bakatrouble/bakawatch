@@ -22,6 +22,6 @@ async fn publish_carries_snapshot_and_admission() {
         events.push(event.value);
     }
     assert_eq!(events.len(), 2, "snapshot plus admission_changed");
-    assert_eq!(events[0]["type"], "room:snapshot");
-    assert_eq!(events[1]["type"], "room:admission:changed");
+    assert_eq!(events[0].message_type(), "room:snapshot");
+    assert_eq!(events[1].message_type(), "room:admission:changed");
 }

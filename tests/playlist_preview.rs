@@ -27,6 +27,7 @@ use bakawatch_realtime::playlist::preview::{
 };
 use bakawatch_realtime::playlist::rest::persist::load_import_preview;
 use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::test_helpers::live_store;
 
 struct FakeDns;
@@ -151,10 +152,23 @@ async fn preview_round_trips_and_binds_caller_and_room() {
 
     // Result event shape: previewId + entries[], no stored URLs.
     let event = preview_result_event(&loaded);
-    assert_eq!(event["type"], "playlist:preview:result");
-    assert_eq!(event["previewId"], loaded.preview_id);
-    assert_eq!(event["entries"].as_array().unwrap().len(), 1);
-    assert!(event["entries"][0].get("url").is_none());
+    assert_eq!(event.message_type(), "playlist:preview:result");
+    let ServerMessage::PreviewResult(result) = event else {
+        panic!("expected playlist:preview:result");
+    };
+    assert_eq!(result.preview_id, loaded.preview_id);
+    assert_eq!(result.entries.len(), 1);
+    let entry = result.entries[0].clone();
+    let entry_json = serde_json::to_value(entry).expect("entry serializes");
+    assert!(entry_json.get("url").is_none());
+}
+
+/// The typed payload of a `room:error` event.
+fn room_error(event: &ServerMessage) -> &bakawatch_schema::shared::RoomErrorPayload {
+    let ServerMessage::RoomError(error) = event else {
+        panic!("expected room:error");
+    };
+    &error.payload
 }
 
 #[tokio::test]
@@ -187,18 +201,14 @@ async fn ssrf_rejection_carries_the_reason() {
     // Literal private IP: blocked before DNS.
     let err = validate_preview_url("http://10.1.2.3/x", &FakeDns, &allow).unwrap_err();
     let event = err.event();
-    assert_eq!(event["payload"]["code"], "ssrf_blocked");
-    assert!(
-        event["payload"]["reason"]
-            .as_str()
-            .unwrap()
-            .contains("10.1.2.3")
-    );
+    let error = room_error(&event);
+    assert_eq!(error.code, "ssrf_blocked");
+    assert!(error.reason.as_deref().unwrap().contains("10.1.2.3"));
 
     // Hostname resolving to private space: blocked at re-resolution.
     let err = validate_preview_url("https://private.test/list", &FakeDns, &allow).unwrap_err();
     assert!(matches!(err, PreviewError::Ssrf(_)));
-    assert!(err.event()["payload"]["reason"].is_string());
+    assert!(room_error(&err.event()).reason.is_some());
 
     // Public host passes.
     assert!(validate_preview_url("https://videos.test/list", &FakeDns, &allow).is_ok());
@@ -207,16 +217,12 @@ async fn ssrf_rejection_carries_the_reason() {
 #[tokio::test]
 async fn enumeration_timeout_maps_to_timeout_reason() {
     let event = fetch_error_event(&YtDlpError::Timeout { timeout_ms: 30_000 });
-    assert_eq!(event["type"], "room:error");
-    assert_eq!(event["payload"]["code"], PREVIEW_TIMEOUT_CODE);
-    assert!(event["payload"]["reason"].is_string());
+    let error = room_error(&event);
+    assert_eq!(error.code, PREVIEW_TIMEOUT_CODE);
+    assert!(error.reason.is_some());
 
     let event = fetch_error_event(&YtDlpError::Extract("nope".to_owned()));
-    assert_eq!(event["payload"]["code"], "resolve_failed");
-    assert!(
-        event["payload"]["reason"]
-            .as_str()
-            .unwrap()
-            .contains("nope")
-    );
+    let error = room_error(&event);
+    assert_eq!(error.code, "resolve_failed");
+    assert!(error.reason.as_deref().unwrap().contains("nope"));
 }

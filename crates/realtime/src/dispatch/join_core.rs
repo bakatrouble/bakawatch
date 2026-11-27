@@ -7,13 +7,13 @@
 //! decisions and the events, so production and tests share one decision path.
 
 use bakawatch_schema::instant::from_unix_millis;
-use serde_json::Value;
 
 use super::join::{JoinPayload, JoinReject, PasswordCheck, capabilities_event, control_event};
-use super::snapshot::build_snapshot_value;
+use super::snapshot::build_snapshot_message;
 use crate::room::state::add_participant;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Participant, Role, RoomState};
+use bakawatch_schema::ws::ServerMessage;
 
 /// Display name for a joining participant. An explicit username wins. A guest
 /// with none keeps the name it already has in this room, otherwise gets a
@@ -81,9 +81,9 @@ pub fn join_events(
     caller: &Caller,
     role: Role,
     youtube_iframe_default: bool,
-) -> Vec<Value> {
+) -> Vec<ServerMessage> {
     vec![
-        build_snapshot_value(state, youtube_iframe_default),
+        build_snapshot_message(state, youtube_iframe_default),
         capabilities_event(room_id, caller.user_id(), role),
         control_event(state),
     ]

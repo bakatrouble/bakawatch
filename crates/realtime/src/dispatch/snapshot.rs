@@ -7,13 +7,10 @@
 //! action log uses the T13 newest-first helper
 //! ([`bakawatch_schema::room::action_log_newest_first`]).
 
-use serde_json::Value;
-
 use bakawatch_schema::room::RoomState;
-use bakawatch_schema::shared::RoomSnapshotMessage;
-use bakawatch_schema::shared::room::snapshot::snapshot_payload;
+use bakawatch_schema::ws::ServerMessage;
 
-// Build the `room:snapshot` S2C envelope for `state`.
+// Build the `room:snapshot` S2C event for `state`.
 //
 // Shape: `{type: "room:snapshot", roomId, payload: {...}}`. The payload
 // carries the public security view (no hash/salt), the effective YouTube
@@ -31,14 +28,10 @@ use bakawatch_schema::shared::room::snapshot::snapshot_payload;
 /// @openapi message RoomSnapshot
 /// name: room:snapshot
 #[must_use]
-pub fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> Value {
-    serde_json::to_value(RoomSnapshotMessage::new(
-        state.room_id.clone(),
-        snapshot_payload(
-            state,
-            youtube_iframe_default,
-            bakawatch_store::slugs::is_permanent(state),
-        ),
-    ))
-    .unwrap_or(Value::Null)
+pub fn build_snapshot_message(state: &RoomState, youtube_iframe_default: bool) -> ServerMessage {
+    ServerMessage::room_snapshot(
+        state,
+        youtube_iframe_default,
+        bakawatch_store::slugs::is_permanent(state),
+    )
 }

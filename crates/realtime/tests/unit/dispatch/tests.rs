@@ -1,5 +1,6 @@
 use bakawatch_realtime::dispatch::*;
 use bakawatch_schema::instant::from_unix_millis;
+use bakawatch_schema::ws::ServerMessage;
 
 #[test]
 fn presence_cadence_with_fake_clock() {
@@ -36,7 +37,10 @@ fn presence_batch_envelope_shape() {
         },
     };
     let event = presence_batch_event("room-1", vec![entry]);
-    assert_eq!(event["type"], "presence:batch");
-    assert_eq!(event["roomId"], "room-1");
-    assert_eq!(event["payload"]["entries"][0]["userId"], "u1");
+    assert_eq!(event.message_type(), "presence:batch");
+    assert_eq!(event.room_id(), Some("room-1"));
+    let ServerMessage::PresenceBatch(batch) = event else {
+        panic!("expected presence:batch");
+    };
+    assert_eq!(batch.payload.entries[0].user_id, "u1");
 }

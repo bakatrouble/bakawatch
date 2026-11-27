@@ -36,7 +36,7 @@ The full verified inventory is in [unused-code.md](unused-code.md): 4 items unus
 
 ## Published documents versus code
 
-**Fixed in `0d22ab5`.** AsyncAPI: seven descriptions now describe the code. Both `room:delete` items (who may delete, and the order of steps) were one fix. The `send`/`receive` direction and the binary `local-media:chunk` form stay as they are, because the WS client generator builds `ClientMessage`/`ServerMessage` from them. OpenAPI: all six description deviations are corrected, and `GET /api/thumbnails/{key}` is now documented. The served documents, `/api/ws` and the OTLP proxy stay out of the REST document on purpose. Still open: `room:renamed` has no `ServerMessage` variant, which needs a code change. The pre-fix analysis is kept in [flows/ws/11-asyncapi-check.md](flows/ws/11-asyncapi-check.md) and [flows/http/README.md](flows/http/README.md).
+**Fixed in `0d22ab5`.** AsyncAPI: seven descriptions now describe the code. Both `room:delete` items (who may delete, and the order of steps) were one fix. The `send`/`receive` direction and the binary `local-media:chunk` form stay as they are, because the WS client generator builds `ClientMessage`/`ServerMessage` from them. OpenAPI: all six description deviations are corrected, and `GET /api/thumbnails/{key}` is now documented. The served documents, `/api/ws` and the OTLP proxy stay out of the REST document on purpose. `room:renamed` now has a `ServerMessage` variant too, so the S2C union and the receive operations match one to one. The pre-fix analysis is kept in [flows/ws/11-asyncapi-check.md](flows/ws/11-asyncapi-check.md) and [flows/http/README.md](flows/http/README.md).
 
 ## Stale comments
 

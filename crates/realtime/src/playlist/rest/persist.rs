@@ -1,5 +1,5 @@
 use crate::config::WsConfig;
-use crate::dispatch::snapshot::build_snapshot_value;
+use crate::dispatch::snapshot::build_snapshot_message;
 use crate::hub::RoomHub;
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
 use crate::resolve::live;
@@ -20,7 +20,7 @@ pub fn fan_out_snapshot(hub: Option<&RoomHub>, youtube_iframe_default: bool, sta
     if let Some(hub) = hub {
         hub.fanout().publish(FanoutEvent::room(
             &state.room_id,
-            build_snapshot_value(state, youtube_iframe_default),
+            build_snapshot_message(state, youtube_iframe_default),
         ));
     }
 }

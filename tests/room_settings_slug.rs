@@ -284,7 +284,7 @@ async fn success_fans_out_snapshot_and_admission() {
     assert_eq!(status, StatusCode::OK);
     let mut kinds = Vec::new();
     while let Ok(event) = rx.try_recv() {
-        kinds.push(event.value["type"].as_str().unwrap_or("").to_owned());
+        kinds.push(event.value.message_type().to_owned());
     }
     assert_eq!(kinds, vec!["room:snapshot", "room:admission:changed"]);
 }

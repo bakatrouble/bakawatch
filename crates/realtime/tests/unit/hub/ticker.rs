@@ -3,6 +3,8 @@ use bakawatch_realtime::hub::ticker::*;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_schema::shared::RoomControlPayload;
+use bakawatch_schema::ws::ServerMessage;
 use std::time::Duration;
 
 fn sample(room: &str, revision: u64) -> bakawatch_schema::room::RoomState {
@@ -33,14 +35,25 @@ async fn next_of(
     want: &str,
     timeout_each_ms: u64,
     tries: usize,
-) -> Option<serde_json::Value> {
+) -> Option<ServerMessage> {
     for _ in 0..tries {
         match tokio::time::timeout(Duration::from_millis(timeout_each_ms), rx.recv()).await {
-            Ok(Ok(ev)) if ev.value["type"] == want => return Some(ev.value),
+            Ok(Ok(ev)) if ev.value.message_type() == want => return Some(ev.value),
             _ => {}
         }
     }
     None
+}
+
+/// The structure `revision` of a `room:control` event.
+fn control_revision(event: &ServerMessage) -> u64 {
+    match event {
+        ServerMessage::RoomControl(control) => match &control.payload {
+            RoomControlPayload::Structure(structure) => structure.state.revision,
+            RoomControlPayload::Playback(_) => panic!("expected the structure shape"),
+        },
+        other => panic!("expected room:control, got {other:?}"),
+    }
 }
 
 #[tokio::test]
@@ -108,7 +121,7 @@ async fn control_fires_on_playlist_change() {
     live.put_state(&next).await.expect("write");
     let control = next_of(&mut rx, "room:control", 500, 10).await;
     assert_eq!(
-        control.expect("control event")["payload"]["state"]["revision"],
+        control_revision(&control.expect("control event")),
         next.revision
     );
     state.drain();
@@ -213,7 +226,7 @@ async fn control_fires_on_a_generation_change() {
     live.put_state(&next).await.expect("write");
     let control = next_of(&mut rx, "room:control", 500, 10).await;
     assert_eq!(
-        control.expect("control event")["payload"]["state"]["revision"],
+        control_revision(&control.expect("control event")),
         next.revision
     );
     state.drain();

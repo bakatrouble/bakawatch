@@ -1,4 +1,5 @@
 use bakawatch_media::local::relay::*;
+use bakawatch_schema::ws::ServerMessage;
 
 use base64::Engine as _;
 
@@ -67,21 +68,23 @@ fn socket_gone_reports_only_zeroed_media() {
 #[test]
 fn read_event_targets_the_owner() {
     let event = local_media_read_event_for("r", "owner", "q1", "m", 0, 100);
-    assert_eq!(event["type"], "local-media:read");
-    assert_eq!(event["roomId"], "r");
-    assert_eq!(event["requestId"], "q1");
-    assert_eq!(event["targetUserId"], "owner");
-    assert_eq!(event["localMediaId"], "m");
-    assert_eq!(event["start"], 0);
-    assert_eq!(event["end"], 100);
+    assert_eq!(event.message_type(), "local-media:read");
+    let ServerMessage::LocalMediaRead(read) = event else {
+        panic!("expected local-media:read");
+    };
+    assert_eq!(read.room_id, "r");
+    assert_eq!(read.request_id, "q1");
+    assert_eq!(read.target_user_id, "owner");
+    assert_eq!(read.local_media_id, "m");
+    assert_eq!(read.start, 0);
+    assert_eq!(read.end, 100);
 }
 
 #[test]
 fn emitted_events_match_the_ws_wire_shapes() {
-    // Pinned end-to-end (captured from the WS schema serialization before
-    // the split): the direct JSON builders must emit exactly this.
+    // Pinned end-to-end: the typed event must serialize to exactly this.
     assert_eq!(
-        local_media_read_event("r", "q", "m", 0, 4),
+        local_media_read_event("r", "q", "m", 0, 4).into_value(),
         serde_json::json!({
             "type": "local-media:read",
             "roomId": "r",

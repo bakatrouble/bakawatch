@@ -12,9 +12,8 @@ use bakawatch_realtime::room::lifecycle::delete::delete_room;
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_schema::shared::{RoomControlMessage, RoomSnapshotMessage};
 use bakawatch_schema::shared::{RoomDeleteMessage, RoomJoinMessage};
-use bakawatch_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
+use bakawatch_schema::ws::ServerMessage;
 
 // Run `room:delete` from the owner only (T25): confirm check, store
 // deletion, `room:deleted` fan-out to every socket in the room (the
@@ -37,19 +36,19 @@ pub(crate) async fn handle_room_delete(
     msg: &RoomDeleteMessage,
 ) -> bool {
     let Some(room) = delete_target_room(sock, msg) else {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+        return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
     };
     if !gate::authorize(sock.session_kind, sock.role, "room:delete") {
-        return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
+        return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     let confirm = msg.confirm.as_deref().unwrap_or_default();
     let actor = match authorize_delete(state, sock, &room, confirm).await {
         Ok(actor) => actor,
-        Err(code) => return send_values(out_tx, &[error_event(code, None)]).await,
+        Err(code) => return send_values(out_tx, vec![error_event(code, None)]).await,
     };
     match delete_and_announce(state, &room, &actor).await {
         Ok(()) => true,
-        Err(code) => send_values(out_tx, &[error_event(code, None)]).await,
+        Err(code) => send_values(out_tx, vec![error_event(code, None)]).await,
     }
 }
 
@@ -108,29 +107,25 @@ async fn authorize_delete(
 /// and everything answered directly on the joining socket.
 struct JoinReply {
     room_id: Option<String>,
-    control: Option<Value>,
-    direct: Vec<Value>,
+    control: Option<ServerMessage>,
+    direct: Vec<ServerMessage>,
 }
 
 /// Split the triple: snapshot + capabilities answer the sender directly,
 /// `room:control` is fanned out so the whole room sees the new member.
-/// Events are classified through their typed S2C structs.
-fn split_join_events(events: &[Value]) -> JoinReply {
+/// Events are classified by their typed variant.
+fn split_join_events(events: Vec<ServerMessage>) -> JoinReply {
+    let room_id = events.iter().find_map(|event| match event {
+        ServerMessage::RoomSnapshot(snapshot) => Some(snapshot.room_id.clone()),
+        _ => None,
+    });
     let mut direct = Vec::with_capacity(events.len());
-    let mut room_id: Option<String> = None;
-    let mut control: Option<Value> = None;
+    let mut control = None;
     for event in events {
-        if let Ok(snapshot) = serde_json::from_value::<RoomSnapshotMessage>(event.clone())
-            && snapshot.msg_type == "room:snapshot"
-        {
-            room_id = Some(snapshot.room_id);
-            direct.push(event.clone());
-        } else if let Ok(control_msg) = serde_json::from_value::<RoomControlMessage>(event.clone())
-            && control_msg.msg_type == "room:control"
-        {
-            control = Some(event.clone());
+        if matches!(event, ServerMessage::RoomControl(_)) {
+            control = Some(event);
         } else {
-            direct.push(event.clone());
+            direct.push(event);
         }
     }
     JoinReply {
@@ -164,7 +159,7 @@ pub(crate) async fn handle_join(
     // overlong display fields use the `invalid_payload` path below — every
     // other rejection follows the `room:join:rejected` flow.
     if !join_display_fields_valid(msg.username.as_deref()) {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+        return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
     }
     // The backend decodes its `JoinPayload` from this value; unknown fields
     // (the `type` tag, the envelope meta) are ignored there.
@@ -179,18 +174,20 @@ pub(crate) async fn handle_join(
             now_ms(),
         )
         .await;
-    let mut reply = split_join_events(&events);
+    let mut reply = split_join_events(events);
     attach_viewer_token(state, account.as_ref(), &msg, &mut reply).await;
-    if !send_values(out_tx, &reply.direct).await {
-        return false;
-    }
-    let Some(room) = reply.room_id else {
-        // Join rejected: the direct reply already carries the reason.
+    // The gate context is read off the direct reply before it is handed to
+    // the socket (sending consumes the messages).
+    let Some(room_id) = reply.room_id.clone() else {
+        // Join rejected: the direct reply carries the reason.
         log_join_rejection(&reply.direct);
-        return true;
+        return send_values(out_tx, reply.direct).await;
     };
     record_join_identity(sock, &msg, account.as_ref(), &reply.direct, &payload);
-    announce_join(state, sock, &room, reply.control).await;
+    if !send_values(out_tx, std::mem::take(&mut reply.direct)).await {
+        return false;
+    }
+    announce_join(state, sock, &room_id, reply.control).await;
     true
 }
 
@@ -222,7 +219,7 @@ async fn announce_join(
     state: &WsState,
     sock: &mut SocketState,
     room: &str,
-    control: Option<Value>,
+    control: Option<ServerMessage>,
 ) {
     sock.rooms.insert(room.to_owned());
     state
@@ -280,12 +277,10 @@ async fn attach_viewer_token(
 }
 
 /// Log a rejected join with the reason carried by the direct reply.
-fn log_join_rejection(direct: &[Value]) {
-    let reason = direct.iter().find_map(|event| {
-        serde_json::from_value::<RoomJoinRejectedMessage>(event.clone())
-            .ok()
-            .filter(|rejected| rejected.msg_type == "room:join:rejected")
-            .map(|rejected| rejected.payload.reason)
+fn log_join_rejection(direct: &[ServerMessage]) {
+    let reason = direct.iter().find_map(|event| match event {
+        ServerMessage::RoomJoinRejected(rejected) => Some(rejected.payload.reason.as_str()),
+        _ => None,
     });
     if let Some(reason) = reason {
         tracing::debug!(outcome = "rejected", reason = %reason, "room join");
@@ -293,14 +288,14 @@ fn log_join_rejection(direct: &[Value]) {
 }
 
 /// The identity's room role from the `session:capabilities` reply.
-fn joined_role(direct: &[Value]) -> Role {
+fn joined_role(direct: &[ServerMessage]) -> Role {
     direct
         .iter()
-        .filter_map(|event| {
-            serde_json::from_value::<SessionCapabilitiesMessage>(event.clone()).ok()
+        .find_map(|event| match event {
+            ServerMessage::SessionCapabilities(capabilities) => Some(capabilities.payload.role),
+            _ => None,
         })
-        .find(|capabilities| capabilities.msg_type == "session:capabilities")
-        .map_or(Role::Guest, |capabilities| capabilities.payload.role)
+        .unwrap_or(Role::Guest)
 }
 
 /// Remember the gate context for later mutations: the joined surface and the
@@ -310,7 +305,7 @@ fn record_join_identity(
     sock: &mut SocketState,
     msg: &RoomJoinMessage,
     account: Option<&Caller>,
-    direct: &[Value],
+    direct: &[ServerMessage],
     payload: &Value,
 ) {
     sock.session_kind = msg.session_kind;

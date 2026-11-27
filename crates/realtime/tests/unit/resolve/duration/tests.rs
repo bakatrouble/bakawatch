@@ -2,13 +2,14 @@
 
 use serde_json::json;
 
-use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
+use bakawatch_realtime::dispatch::snapshot::build_snapshot_message;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::resolve::duration::{
     duration_job_for, known_duration_secs, stamp_duration,
 };
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
+use bakawatch_schema::ws::ServerMessage;
 
 fn stamp_ctx() -> PlaylistCtx<'static> {
     PlaylistCtx {
@@ -158,10 +159,13 @@ fn probe_result_is_stored_as_duration_seconds() {
     );
     assert_eq!(known_duration_secs(&state.playlist[0]), Some(10.0));
     // The stamp fans out with the next snapshot like other playlist writes.
-    let snap = build_snapshot_value(&state, false);
+    let snap = build_snapshot_message(&state, false);
+    let ServerMessage::RoomSnapshot(snapshot) = snap else {
+        panic!("expected room:snapshot");
+    };
     assert_eq!(
-        snap["payload"]["state"]["playlist"][0]["durationSeconds"],
-        json!(10.0)
+        snapshot.payload.state.playlist[0].duration_seconds,
+        Some(10.0)
     );
     // Once known, the item is never probed or stamped again: one probe max.
     assert!(duration_job_for(&state, "room-1", "item-1").is_none());

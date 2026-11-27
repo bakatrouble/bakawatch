@@ -1,13 +1,12 @@
 //! Pure coverage for the thumbnail trigger and stamp.
 
-use serde_json::json;
-
-use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
+use bakawatch_realtime::dispatch::snapshot::build_snapshot_message;
 use bakawatch_realtime::resolve::thumbnail::{
     apply_thumbnail_result, item_thumbnail_url, thumbnail_job_for,
 };
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
+use bakawatch_schema::ws::ServerMessage;
 
 fn ready_item(id: &str, source: &str, playable: &str) -> PlaylistItem {
     PlaylistItem {
@@ -122,11 +121,14 @@ fn snapshot_carries_thumbnail_after_a_generation_result() {
     assert!(apply_thumbnail_result(
         &mut state, "item-1", &key, true, 200
     ));
-    let snap = build_snapshot_value(&state, false);
-    let row = &snap["payload"]["state"]["playlist"][0];
+    let snap = build_snapshot_message(&state, false);
+    let ServerMessage::RoomSnapshot(snapshot) = snap else {
+        panic!("expected room:snapshot");
+    };
+    let row = &snapshot.payload.state.playlist[0];
     assert_eq!(
-        row["thumbnailUrl"],
-        json!(format!("/api/thumbnails/{key}")),
+        row.thumbnail_url.as_deref(),
+        Some(format!("/api/thumbnails/{key}").as_str()),
         "snapshot carries the served thumbnail url"
     );
     // A repeat stamp is a no-op: the first url wins, no revision churn.

@@ -2,6 +2,7 @@ use serde_json::json;
 
 use bakawatch_realtime::dispatch::join::*;
 use bakawatch_schema::room::Caller;
+use bakawatch_schema::ws::ServerMessage;
 
 #[test]
 fn ignores_unknown_fields_and_applies_defaults() {
@@ -100,10 +101,14 @@ fn reject_wire_codes_cover_section_2_3() {
         (JoinReject::IdentityMismatch, "identity_mismatch"),
     ] {
         assert_eq!(reject.reason(), code);
-        assert_eq!(rejected_event(reject, None)["payload"]["reason"], code);
-        assert_eq!(
-            rejected_event(reject, Some("r1"))["payload"]["roomId"],
-            "r1"
-        );
+        let ServerMessage::RoomJoinRejected(notice) = rejected_event(reject, None) else {
+            panic!("expected room:join:rejected");
+        };
+        assert_eq!(notice.payload.reason, code);
+        assert!(notice.payload.room_id.is_none());
+        let ServerMessage::RoomJoinRejected(notice) = rejected_event(reject, Some("r1")) else {
+            panic!("expected room:join:rejected");
+        };
+        assert_eq!(notice.payload.room_id.as_deref(), Some("r1"));
     }
 }

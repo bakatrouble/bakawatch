@@ -136,9 +136,11 @@ pub(crate) async fn call(
 
 pub(crate) fn snapshot_of(
     rx: &mut tokio::sync::broadcast::Receiver<bakawatch_schema::shared::FanoutEvent>,
-) -> Value {
+) -> bakawatch_schema::shared::RoomSnapshotPayload {
     let event = rx.try_recv().expect("snapshot fanned out");
     assert_eq!(event.room_id.as_deref(), Some("room-1"));
-    assert_eq!(event.value["type"], "room:snapshot");
-    event.value
+    let bakawatch_schema::ws::ServerMessage::RoomSnapshot(snapshot) = event.value else {
+        panic!("expected room:snapshot");
+    };
+    snapshot.payload
 }

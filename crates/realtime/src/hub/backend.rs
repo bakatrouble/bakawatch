@@ -12,6 +12,7 @@ use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_ratelimit::room::RoomLimits;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::Store;
 
 /// Where room joins and room state read and write: the live store.
@@ -50,7 +51,7 @@ impl RoomBackend {
         limits: &RoomLimits,
         config: &WsConfig,
         now_ms: i64,
-    ) -> Vec<Value> {
+    ) -> Vec<ServerMessage> {
         store_join::handle_join_live(&self.store, payload, account, limits, config, now_ms).await
     }
 

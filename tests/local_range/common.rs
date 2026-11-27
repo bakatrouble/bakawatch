@@ -79,15 +79,12 @@ pub(crate) fn spawn_provider(
     tokio::spawn(async move {
         let _ = ready_tx.send(());
         while let Ok(event) = rx.recv().await {
-            if event.value["type"].as_str() != Some("local-media:read") {
+            let bakawatch_schema::ws::ServerMessage::LocalMediaRead(read) = &event.value else {
                 continue;
-            }
-            let request_id = event.value["requestId"]
-                .as_str()
-                .unwrap_or_default()
-                .to_owned();
-            let start = event.value["start"].as_u64().unwrap_or(0) as usize;
-            let end = event.value["end"].as_u64().unwrap_or(0) as usize;
+            };
+            let request_id = read.request_id.clone();
+            let start = read.start as usize;
+            let end = read.end as usize;
             counter.fetch_add(1, Ordering::SeqCst);
             let end = end.min(data.len().saturating_sub(1));
             let bytes = if start <= end {

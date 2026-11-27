@@ -2,6 +2,7 @@ use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, create_room_state};
+use bakawatch_schema::ws::ServerMessage;
 use std::time::Duration;
 
 #[tokio::test]
@@ -47,7 +48,7 @@ async fn departure_drops_the_row_keeps_owner_and_announces_the_batch() {
     let mut batch = None;
     for _ in 0..10 {
         match tokio::time::timeout(Duration::from_millis(500), rx.recv()).await {
-            Ok(Ok(event)) if event.value["type"] == "presence:batch" => {
+            Ok(Ok(event)) if event.value.message_type() == "presence:batch" => {
                 batch = Some(event.value);
                 break;
             }
@@ -55,11 +56,14 @@ async fn departure_drops_the_row_keeps_owner_and_announces_the_batch() {
         }
     }
     let batch = batch.expect("presence:batch after departure");
-    let ids: Vec<&str> = batch["payload"]["entries"]
-        .as_array()
-        .expect("entries")
+    let ServerMessage::PresenceBatch(batch) = batch else {
+        panic!("expected presence:batch");
+    };
+    let ids: Vec<&str> = batch
+        .payload
+        .entries
         .iter()
-        .filter_map(|entry| entry["userId"].as_str())
+        .map(|entry| entry.user_id.as_str())
         .collect();
     assert_eq!(ids, ["owner-1"]);
 }

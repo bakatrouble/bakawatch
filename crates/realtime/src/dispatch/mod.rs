@@ -31,11 +31,10 @@ pub use join::{
 pub use router::{
     HandlerId, INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, RouteOutcome, Router, error_event,
 };
-pub use snapshot::build_snapshot_value;
+pub use snapshot::build_snapshot_message;
 
-use serde_json::Value;
-
-use bakawatch_schema::shared::{PresenceBatchMessage, PresenceEntry};
+use bakawatch_schema::shared::PresenceEntry;
+use bakawatch_schema::ws::ServerMessage;
 
 /// `presence:batch` cadence in millis (~250 ms clocks).
 pub const PRESENCE_BATCH_INTERVAL_MS: i64 = 250;
@@ -62,6 +61,6 @@ pub fn should_emit_presence_batch(now_ms: i64, last_emit_ms: Option<i64>) -> boo
 /// @openapi message PresenceBatch
 /// name: presence:batch
 #[must_use]
-pub fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> Value {
-    serde_json::to_value(PresenceBatchMessage::new(room_id, entries)).unwrap_or(Value::Null)
+pub fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> ServerMessage {
+    ServerMessage::presence_batch(room_id, entries)
 }

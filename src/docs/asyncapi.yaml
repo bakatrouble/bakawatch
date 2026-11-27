@@ -332,7 +332,7 @@ operations:
     description: The socket left the room; the client shows the notice and leaves the page.
     tags:
     - name: room
-  build_snapshot_value:
+  build_snapshot_message:
     action: receive
     channel:
       $ref: "#/channels/api_ws"
@@ -2384,7 +2384,7 @@ components:
       description: |-
         `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
 
-        Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
+        Matches [`crate::realtime::dispatch::snapshot::build_snapshot_message`]: the payload repeats `roomId` alongside the nested projection.
     RoomStateView:
       type: object
       properties:

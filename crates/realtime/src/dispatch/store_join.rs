@@ -10,6 +10,7 @@
 //! fail closed with a `room:error` `internal` event — never a silent
 //! anonymous join.
 
+use bakawatch_schema::ws::ServerMessage;
 use serde_json::Value;
 
 use super::join::{
@@ -28,7 +29,7 @@ use bakawatch_store::Store;
 use governor::clock::Clock;
 
 /// `room:error` for Valkey failures during join (fail-closed).
-fn internal_error() -> Value {
+fn internal_error() -> ServerMessage {
     error_event("internal", None)
 }
 
@@ -41,7 +42,7 @@ async fn join_existing_room(
     caller: &Caller,
     config: &WsConfig,
     now_ms: i64,
-) -> Result<Option<Vec<Value>>, ()> {
+) -> Result<Option<Vec<ServerMessage>>, ()> {
     match store.live.get_state(room_key).await {
         Ok(Some(_)) => Ok(Some(
             join_room(
@@ -81,7 +82,7 @@ pub async fn handle_join_live<C: Clock>(
     limits: &RoomLimits<C>,
     config: &WsConfig,
     now_ms: i64,
-) -> Vec<Value> {
+) -> Vec<ServerMessage> {
     let Ok(parsed) = parse_join_payload(payload) else {
         return vec![rejected_event(JoinReject::InvalidPayload, None)];
     };
@@ -117,7 +118,7 @@ async fn join_room(
     caller: &Caller,
     youtube_iframe_default: bool,
     now_ms: i64,
-) -> Vec<Value> {
+) -> Vec<ServerMessage> {
     if let Caller::Anonymous {
         user_id,
         user_secret,

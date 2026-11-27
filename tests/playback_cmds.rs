@@ -30,7 +30,8 @@ use bakawatch_schema::room::action_detail::{
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::playback::command::decode_command;
-use bakawatch_schema::shared::{PlaybackCommand, PlaybackError};
+use bakawatch_schema::shared::{PlaybackCommand, PlaybackError, RoomControlPayload};
+use bakawatch_schema::ws::ServerMessage;
 
 fn rig() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1000)
@@ -309,16 +310,16 @@ fn control_event_carries_section_2_3_shape() {
     let mut s = rig();
     run(&mut s, "playback:play", json!({}), "u", 7000).expect("play");
     let event = control_event(&s, 7001);
-    assert_eq!(
-        (event["type"].as_str(), event["roomId"].as_str()),
-        (Some("room:control"), Some("room-1"))
-    );
-    assert_eq!(event["payload"]["generation"], 2);
-    assert!(
-        event["payload"]["position"].get("currentIndex").is_none(),
-        "the position carries no index: the head is current"
-    );
-    assert_eq!(event["payload"]["updatedAt"], "1970-01-01T00:00:07Z");
-    assert_eq!(event["payload"]["serverWallNowMs"], 7001);
-    assert_eq!(event["payload"]["position"]["playback"]["paused"], false);
+    assert_eq!(event.message_type(), "room:control");
+    assert_eq!(event.room_id(), Some("room-1"));
+    let ServerMessage::RoomControl(control) = event else {
+        panic!("expected room:control");
+    };
+    let RoomControlPayload::Playback(payload) = control.payload else {
+        panic!("expected the playback shape");
+    };
+    assert_eq!(payload.generation, 2);
+    assert_eq!(payload.updated_at.unix_timestamp(), 7);
+    assert_eq!(payload.server_wall_now_ms, 7001);
+    assert!(!payload.position.playback.paused);
 }

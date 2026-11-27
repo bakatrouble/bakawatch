@@ -24,7 +24,7 @@ fn resolve_room(sock: &SocketState, room: Option<String>) -> Option<String> {
 }
 
 async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> bool {
-    send_values(out_tx, &[error_event(code, None)]).await
+    send_values(out_tx, vec![error_event(code, None)]).await
 }
 
 // Run `cursor:point`: set or clear the sender's pointer, persist, and fan

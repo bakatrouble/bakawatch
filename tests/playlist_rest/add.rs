@@ -37,13 +37,7 @@ async fn add_local_returns_created_item_and_fans_out() {
     assert_eq!(body["sourceKind"], "local_file");
     assert_eq!(body["ingestStatus"], "resolving");
     let snapshot = snapshot_of(&mut rx);
-    assert_eq!(
-        snapshot["payload"]["state"]["playlist"]
-            .as_array()
-            .unwrap()
-            .len(),
-        1
-    );
+    assert_eq!(snapshot.state.playlist.len(), 1);
 
     // A bad uuid is a 400 invalid_payload, like the socket decode was.
     let (status, body) = call(

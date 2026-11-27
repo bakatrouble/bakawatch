@@ -2,8 +2,6 @@
 //! (yt-dlp, or the Jellyfin API for a configured series or season link),
 //! and store the preview record on the live store.
 
-use serde_json::Value;
-
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::resolve::jellyfin;
 use bakawatch_media::ytdlp::YtDlp;
@@ -16,6 +14,7 @@ use crate::playlist::preview_jellyfin;
 use crate::resolve::live;
 use crate::room::state::now_ms;
 use bakawatch_schema::shared::playlist::preview::PreviewRecord;
+use bakawatch_schema::ws::ServerMessage;
 
 /// Run one preview for `room` and return the events for the sender's socket.
 ///
@@ -26,7 +25,7 @@ pub async fn run_preview(
     room: &str,
     caller_id: &str,
     url: &str,
-) -> Vec<Value> {
+) -> Vec<ServerMessage> {
     let allow = live::allowlist(serve);
     // A Jellyfin link is checked, enumerated and stored as its key-free item
     // page link; a keyed link in another shape never gets this far.
@@ -52,7 +51,7 @@ pub async fn run_preview(
     };
     let raw = match fetch_raw(serve, &url).await {
         Ok(raw) => raw,
-        Err(event) => return vec![event],
+        Err(event) => return vec![*event],
     };
     let cap = usize::try_from(serve.playlist_import_max_items).unwrap_or(usize::MAX);
     let (mut entries, truncated) = preview::build_preview_entries(&raw, &existing, cap);
@@ -83,17 +82,17 @@ pub async fn run_preview(
 
 /// Enumerate `url`: a configured Jellyfin link through the API, anything
 /// else through yt-dlp. The error is the `room:error` event to send.
-async fn fetch_raw(serve: &WsConfig, url: &str) -> Result<Vec<RawEntry>, Value> {
+async fn fetch_raw(serve: &WsConfig, url: &str) -> Result<Vec<RawEntry>, Box<ServerMessage>> {
     if let Some(link) = jellyfin::classify(url, &serve.jellyfin) {
         return match preview_jellyfin::collection_raw_entries(&link).await {
             Ok(raw) => Ok(raw),
-            Err(err) => Err(err.event()),
+            Err(err) => Err(Box::new(err.event())),
         };
     }
     let Ok(ytdlp) = YtDlp::build(&serve.ytdlp).await else {
-        return Err(error_event("internal", None));
+        return Err(Box::new(error_event("internal", None)));
     };
     preview::fetch_flat_entries(&ytdlp, url)
         .await
-        .map_err(|err| preview::fetch_error_event(&err))
+        .map_err(|err| Box::new(preview::fetch_error_event(&err)))
 }

@@ -8,6 +8,7 @@ use tower_sessions::MemoryStore;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::action_detail::{ActionLogDetail, StoredActionLogDetail};
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::test_helpers::live_store;
 
 use super::common::*;
@@ -47,13 +48,16 @@ async fn owner_promotes_guest_and_fans_out_snapshot_and_admission() {
         3,
         "snapshot, admission_changed, and the target's capabilities"
     );
-    assert_eq!(events[0]["type"], "room:snapshot");
+    assert_eq!(events[0].message_type(), "room:snapshot");
+    let ServerMessage::RoomSnapshot(snapshot) = &events[0] else {
+        panic!("expected room:snapshot");
+    };
     assert_eq!(
-        events[0]["payload"]["participants"][&guest_uid]["role"],
-        "moderator"
+        snapshot.payload.participants[&guest_uid].role,
+        Role::Moderator
     );
-    assert_eq!(events[1]["type"], "room:admission:changed");
-    assert_eq!(events[2]["type"], "session:capabilities");
+    assert_eq!(events[1].message_type(), "room:admission:changed");
+    assert_eq!(events[2].message_type(), "session:capabilities");
 }
 
 #[tokio::test]
@@ -116,7 +120,7 @@ async fn role_change_is_logged_and_sent_to_the_target_as_capabilities() {
 
     let mut capabilities = None;
     while let Ok(event) = rx.try_recv() {
-        if event.value["type"] == "session:capabilities" {
+        if event.value.message_type() == "session:capabilities" {
             capabilities = Some(event);
         }
     }
@@ -126,6 +130,9 @@ async fn role_change_is_logged_and_sent_to_the_target_as_capabilities() {
         capabilities.target_user_id.as_deref(),
         Some(guest_uid.as_str())
     );
-    assert_eq!(capabilities.value["payload"]["role"], "moderator");
-    assert_eq!(capabilities.value["payload"]["canMutate"], true);
+    let ServerMessage::SessionCapabilities(capabilities) = &capabilities.value else {
+        panic!("expected session:capabilities");
+    };
+    assert_eq!(capabilities.payload.role, Role::Moderator);
+    assert!(capabilities.payload.can_mutate);
 }

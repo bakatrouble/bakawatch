@@ -26,7 +26,6 @@ use std::collections::HashSet;
 use axum::extract::FromRequestParts;
 use axum::extract::ws::Message;
 use axum::http::request::Parts;
-use serde_json::Value;
 use tokio::sync::mpsc;
 
 use bakawatch_realtime::hub::rooms::SocketId;
@@ -36,8 +35,7 @@ use bakawatch_ratelimit::room::RoomUser;
 use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_realtime::dispatch::router::{RouteOutcome, error_event};
 use bakawatch_schema::room::Role;
-use bakawatch_schema::shared::RoomErrorMessage;
-use bakawatch_schema::ws::ClientMessage;
+use bakawatch_schema::ws::{ClientMessage, ServerMessage};
 
 use cursor_point::handle_cursor_point;
 use join::{handle_join, handle_room_delete};
@@ -119,18 +117,17 @@ pub(crate) fn room_for_message(sock: &SocketState, msg: &ClientMessage) -> Optio
 
 /// Queue-cap shutdown: `false` when `out_tx` is full and the socket must die
 /// with close code 1013 (see `transport`).
-async fn send_values(out_tx: &mpsc::Sender<axum::extract::ws::Message>, events: &[Value]) -> bool {
+async fn send_values(
+    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
+    events: Vec<ServerMessage>,
+) -> bool {
     use axum::extract::ws::Message;
     for event in events {
-        let refusal = event.get("type").and_then(Value::as_str) == Some("room:error");
-        if let Some(code) = refusal
-            .then(|| event.pointer("/payload/code").and_then(Value::as_str))
-            .flatten()
-        {
-            bakawatch_telemetry::ws_span::record_nack(code);
+        if let ServerMessage::RoomError(error) = &event {
+            bakawatch_telemetry::ws_span::record_nack(&error.payload.code);
         }
         if out_tx
-            .try_send(Message::Text(event.to_string().into()))
+            .try_send(Message::Text(event.into_text().into()))
             .is_err()
         {
             return false;
@@ -139,15 +136,18 @@ async fn send_values(out_tx: &mpsc::Sender<axum::extract::ws::Message>, events: 
     true
 }
 
-/// `room:error` code of a direct router reply, read through the typed S2C
-/// struct. Every `Reply` outcome is built by [`error_event`], so this decode
-/// always succeeds; anything else reports as a plain reply.
+/// `room:error` code of a direct router reply, read off the typed variant.
+/// Every `Reply` outcome is built by [`error_event`], so this matches; any
+/// other reply reports as a plain reply.
 #[must_use]
-pub fn reply_code(events: &[Value]) -> String {
-    events
-        .first()
-        .and_then(|event| serde_json::from_value::<RoomErrorMessage>(event.clone()).ok())
-        .map_or_else(|| "reply".to_owned(), |msg| msg.payload.code)
+pub fn reply_code(events: &[ServerMessage]) -> String {
+    events.first().map_or_else(
+        || "reply".to_owned(),
+        |event| match event {
+            ServerMessage::RoomError(error) => error.payload.code.clone(),
+            _ => "reply".to_owned(),
+        },
+    )
 }
 
 /// Direct replies for a routed message: the socket-survival flag and the
@@ -178,7 +178,7 @@ async fn run_route(
         RouteOutcome::Reply(events) => {
             let code = reply_code(&events);
             RouteReply::Completed(RouteRun {
-                ok: send_values(out_tx, &events).await,
+                ok: send_values(out_tx, events).await,
                 outcome: code,
             })
         }
@@ -351,7 +351,7 @@ pub async fn dispatch_inbound_envelope(
     let (ok, outcome) = match routed {
         RouteReply::Completed(run) => (run.ok, run.outcome),
         RouteReply::InvalidPayload => {
-            return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+            return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
         }
     };
     tracing::Span::current().record("ws_outcome", &outcome);

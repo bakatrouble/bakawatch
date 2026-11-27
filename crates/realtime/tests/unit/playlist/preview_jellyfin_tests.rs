@@ -6,6 +6,7 @@
 
 use bakawatch_media::config::{JellyfinApiKey, JellyfinServer};
 use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
+use bakawatch_schema::ws::ServerMessage;
 
 use bakawatch_realtime::playlist::preview::{
     NOT_A_PLAYLIST_CODE, PreviewError, RawEntry, build_preview_entries, canonical_existing,
@@ -86,9 +87,12 @@ fn the_cap_truncates_and_total_count_keeps_the_listed_size() {
         total_count: entries.len(),
     };
     let wire = preview_result_event(&record);
-    assert_eq!(wire["truncated"], true);
-    assert_eq!(wire["totalCount"], 5);
-    assert_eq!(wire["entries"].as_array().map(Vec::len), Some(2));
+    let ServerMessage::PreviewResult(result) = wire else {
+        panic!("expected playlist:preview:result");
+    };
+    assert!(result.truncated);
+    assert_eq!(result.total_count, 5);
+    assert_eq!(result.entries.len(), 2);
 }
 
 #[test]
@@ -106,7 +110,7 @@ fn a_minted_thumbnail_is_the_only_image_on_the_wire() {
         truncated: false,
         total_count: 1,
     };
-    let wire = preview_result_event(&record).to_string();
+    let wire = preview_result_event(&record).into_text();
     assert!(wire.contains("/api/media/proxy/tok123"));
     assert!(!wire.contains(KEY));
     let stored = serde_json::to_string(&record.entries).expect("serializes");

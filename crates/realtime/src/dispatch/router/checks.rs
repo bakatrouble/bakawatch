@@ -5,9 +5,7 @@
 //! `room:error` S2C envelope. [`Router::route`] consults both before reaching
 //! the handler match.
 
-use serde_json::Value;
-
-use bakawatch_schema::shared::RoomErrorMessage;
+use bakawatch_schema::ws::ServerMessage;
 
 /// `room:error` code for messages with no handler (or a bad envelope).
 pub const INVALID_PAYLOAD_CODE: &str = "invalid_payload";
@@ -25,13 +23,13 @@ pub const RATE_LIMITED_CODE: &str = "rate_limited";
 /// @openapi message RoomError
 /// name: room:error
 #[must_use]
-pub fn error_event(code: &str, retry_after_ms: Option<u64>) -> Value {
-    serde_json::to_value(RoomErrorMessage::new(code, retry_after_ms)).unwrap_or(Value::Null)
+pub fn error_event(code: &str, retry_after_ms: Option<u64>) -> ServerMessage {
+    ServerMessage::room_error(code, retry_after_ms)
 }
 
 /// `room:error` S2C envelope with a failure reason (resolver/preview
 /// failures). Built through the same [`RoomErrorMessage`] struct.
 #[must_use]
-pub fn error_event_with_reason(code: &str, reason: &str) -> Value {
-    serde_json::to_value(RoomErrorMessage::with_reason(code, reason)).unwrap_or(Value::Null)
+pub fn error_event_with_reason(code: &str, reason: &str) -> ServerMessage {
+    ServerMessage::room_error_with_reason(code, reason)
 }

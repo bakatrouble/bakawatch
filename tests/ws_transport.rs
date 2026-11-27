@@ -118,10 +118,12 @@ async fn queue_cap_closes_socket() {
 
     // Flood without reading: TCP buffers must fill, the 64-slot queue must
     // overflow, and the socket must die with close code 1013.
+    // Every fan-out event is a typed `ServerMessage`; a `room:error` with a
+    // 4 KiB reason fills the peer's buffers the same as the old test frame.
     let pad = "x".repeat(4096);
-    for seq in 0..3000 {
+    for _ in 0..3000 {
         state.fanout().publish(FanoutEvent::broadcast(
-            serde_json::json!({"type": "test:flood", "seq": seq, "pad": pad}),
+            bakawatch_schema::ws::ServerMessage::room_error_with_reason("invalid_payload", &pad),
         ));
     }
 

@@ -20,7 +20,7 @@ use std::net::IpAddr;
 
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
-use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
+use bakawatch_realtime::dispatch::snapshot::build_snapshot_message;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::playlist::import::{
     AddedItem, DUPLICATE_REASON, EntryIssue, PREVIEW_NOT_FOUND_CODE, UNKNOWN_ENTRY_REASON,
@@ -34,6 +34,7 @@ use bakawatch_schema::room::action_detail::{ActionLogDetail, StoredActionLogDeta
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::test_helpers::live_store;
 
 struct FakeDns;
@@ -155,14 +156,11 @@ async fn full_import_adds_everything_resolving_with_preview_id() {
     assert!(view["skipped"].as_array().unwrap().is_empty());
     assert!(view["failed"].as_array().unwrap().is_empty());
 
-    let snapshot = build_snapshot_value(&s, false);
-    assert_eq!(
-        snapshot["payload"]["state"]["playlist"]
-            .as_array()
-            .unwrap()
-            .len(),
-        3
-    );
+    let snapshot = build_snapshot_message(&s, false);
+    let ServerMessage::RoomSnapshot(snapshot) = snapshot else {
+        panic!("expected room:snapshot");
+    };
+    assert_eq!(snapshot.payload.state.playlist.len(), 3);
 }
 
 #[tokio::test]
@@ -312,9 +310,11 @@ async fn wrong_caller_or_room_is_rejected_without_revealing_the_record() {
         let Err(event) = authorize_import(&rec, room, caller) else {
             panic!("{room}/{caller} must be rejected");
         };
-        assert_eq!(event["type"], "room:error");
-        assert_eq!(event["payload"]["code"], "unauthorized");
-        let text = event.to_string();
+        let ServerMessage::RoomError(error) = &*event else {
+            panic!("expected room:error");
+        };
+        assert_eq!(error.payload.code, "unauthorized");
+        let text = event.into_text();
         assert!(!text.contains("videos.test"), "record must not leak");
         assert!(!text.contains("preview-1"), "record must not leak");
     }
@@ -328,8 +328,11 @@ async fn expired_preview_is_not_found() {
         Err(PlaylistRestError::PreviewNotFound)
     ));
     let event = preview_not_found_event();
-    assert_eq!(event["type"], "room:error");
-    assert_eq!(event["payload"]["code"], PREVIEW_NOT_FOUND_CODE);
+    assert_eq!(event.message_type(), "room:error");
+    let ServerMessage::RoomError(error) = &event else {
+        panic!("expected room:error");
+    };
+    assert_eq!(error.payload.code, PREVIEW_NOT_FOUND_CODE);
 }
 
 #[tokio::test]
@@ -384,8 +387,8 @@ async fn import_payload_parsing_rejects_bad_shapes() {
     assert!(parse_import_payload("", Vec::new()).is_none());
     assert!(parse_import_payload("  ", Vec::new()).is_none());
     assert!(parse_import_payload("p1", vec![String::new()]).is_none());
-    assert_eq!(
-        invalid_payload_event()["payload"]["code"],
-        "invalid_payload"
-    );
+    let ServerMessage::RoomError(error) = invalid_payload_event() else {
+        panic!("expected room:error");
+    };
+    assert_eq!(error.payload.code, "invalid_payload");
 }

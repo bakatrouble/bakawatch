@@ -8,6 +8,7 @@ use bakawatch_realtime::room::lifecycle::admission::create_room;
 use bakawatch_realtime::room::settings::{SettingsAttempt, SettingsPatch, patch_settings};
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::test_helpers::live_store;
 
 fn owner() -> Caller {
@@ -59,13 +60,16 @@ async fn rename_tells_sockets_on_the_old_slug_about_the_move() {
     }
     let renamed: Vec<&FanoutEvent> = events
         .iter()
-        .filter(|event| event.value["type"] == "room:renamed")
+        .filter(|event| event.value.message_type() == "room:renamed")
         .collect();
     assert_eq!(renamed.len(), 1, "one move notice per rename");
     let notice = renamed[0];
     assert_eq!(notice.room_id.as_deref(), Some(old.as_str()));
-    assert_eq!(notice.value["payload"]["roomId"], old);
-    assert_eq!(notice.value["payload"]["nextRoomId"], new);
+    let ServerMessage::RoomRenamed(moved) = &notice.value else {
+        panic!("expected room:renamed");
+    };
+    assert_eq!(moved.payload.room_id, old);
+    assert_eq!(moved.payload.next_room_id, new);
 
     // A socket joined to the old slug receives it; one on the new slug alone
     // does not need it, and a socket on some other room never sees it.

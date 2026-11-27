@@ -1,4 +1,4 @@
-use bakawatch_schema::ws::SignalType;
+use bakawatch_schema::ws::{ServerMessage, SignalType};
 use serde_json::{Value, json};
 
 use bakawatch_realtime::dispatch::join::SessionKind;
@@ -99,12 +99,21 @@ fn event_echoes_sender_and_strips_unknown_fields() {
     payload["signal"] = json!({ "type": "offer", "sdp": "v=0", "future": true });
     let parsed = decode(&payload).expect("valid");
     let event = signal_event("room-1", "viewer-9", &parsed);
-    assert_eq!(event["type"], SIGNAL_MESSAGE_TYPE);
-    assert_eq!(event["localMediaId"], parsed.local_media_id);
-    assert_eq!(event["fromUserId"], "viewer-9");
-    assert!(event.get("targetUserId").is_none(), "target is routing");
-    assert_eq!(event["signal"]["type"], "offer");
-    assert!(event["signal"].get("future").is_none(), "unknown stripped");
+    assert_eq!(event.message_type(), SIGNAL_MESSAGE_TYPE);
+    let ServerMessage::LocalMediaSignalReceive(signal) = event else {
+        panic!("expected local-media:webrtc:signal");
+    };
+    assert_eq!(signal.local_media_id, parsed.local_media_id);
+    assert_eq!(signal.from_user_id, "viewer-9");
+    assert_eq!(signal.signal.signal_type, SignalType::Offer);
+    assert_eq!(signal.signal.sdp.as_deref(), Some("v=0"));
+    // Unknown fields are stripped: the typed body has no `future`.
+    let json = ServerMessage::LocalMediaSignalReceive(signal).into_value();
+    assert!(json["signal"].get("future").is_none(), "unknown stripped");
+    assert!(
+        json.get("targetUserId").is_none(),
+        "target is routing, not payload"
+    );
 }
 
 #[test]

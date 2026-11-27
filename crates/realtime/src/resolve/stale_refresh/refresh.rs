@@ -1,4 +1,4 @@
-use crate::dispatch::snapshot::build_snapshot_value;
+use crate::dispatch::snapshot::build_snapshot_message;
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolved};
 use crate::resolve::mint::{MintTarget, mint_resolved};
 use crate::room::store::{RoomStateUpdateError, room_state_update};
@@ -71,7 +71,7 @@ where
         tracing::info!(room = %room_id, item = %item_id, "stale refresh: playable URL refreshed");
         self.target.fanout.publish(FanoutEvent::room(
             &room_id,
-            build_snapshot_value(&state, self.target.youtube_iframe_default),
+            build_snapshot_message(&state, self.target.youtube_iframe_default),
         ));
     }
 

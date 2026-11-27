@@ -11,9 +11,10 @@ Sources: `crates/schema/src/shared/room/snapshot.rs`,
 `web/src/stores/room.ts`, `web/src/realtime/envelope.ts`.
 
 Three message types carry the room's live state. All three are built from typed
-structs in `crates/schema/src/shared/room/snapshot.rs` (and wrapped by
-`ServerMessage` in `crates/schema/src/ws/server/message.rs`, except where a
-handler serialises the struct directly).
+structs in `crates/schema/src/shared/room/snapshot.rs` and wrapped by a
+`ServerMessage` variant (`crates/schema/src/ws/server/message.rs`); the
+in-process fan-out carries that typed message, and the transport serialises it
+on the way out.
 
 ## `room:snapshot`
 

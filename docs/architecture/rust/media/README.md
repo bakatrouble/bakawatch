@@ -21,7 +21,7 @@ layers out:
 | Error rendering | handler returns `proxy::ProxyError`; `map_error` is injected | API crate (`problem_response`, RFC 9457) |
 | yt-dlp settings | `config::MediaArgs::ytdlp_config` fills `ytdlp::YtDlpConfig` | binary |
 | Egress endpoint | `bakawatch_egress::endpoint` records the address once | binary, before any client is built |
-| Local-media WS messages | S2C JSON built directly; C2S parsed from media-owned view structs | WS transport adapts its schema structs |
+| Local-media WS messages | S2C built as typed `ServerMessage` variants from `bakawatch-schema`; C2S parsed from media-owned view structs | WS transport adapts its schema structs |
 | Telemetry redaction | `bakawatch_telemetry::redact::redact` | shared crate |
 
 No `unsafe`. Workspace lint policy applies (`[lints] workspace = true`).

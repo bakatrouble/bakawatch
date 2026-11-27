@@ -29,7 +29,7 @@ pub(crate) async fn handle_local_chunk(
     msg: &bakawatch_schema::ws::LocalMediaChunkMessage,
 ) -> bool {
     if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
-        return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
+        return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     let events = local_media::accept_chunk_json(
         state.hub(),
@@ -39,7 +39,7 @@ pub(crate) async fn handle_local_chunk(
         msg.data.as_deref(),
         msg.error.as_deref(),
     );
-    send_values(out_tx, &events).await
+    send_values(out_tx, events).await
 }
 
 /// Run a binary-frame `local-media:chunk` (G03 fast path). Malformed frames
@@ -51,7 +51,7 @@ pub(crate) async fn handle_binary_chunk(
     frame: &[u8],
 ) -> bool {
     if !gate::authorize(sock.session_kind, sock.role, "local-media:chunk") {
-        return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
+        return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     local_media::accept_chunk_frame(state.hub(), sock.id, frame);
     true
@@ -75,14 +75,14 @@ pub(crate) async fn handle_local_ready(
     msg: &bakawatch_schema::ws::LocalMediaReadyMessage,
 ) -> bool {
     if !gate::authorize(sock.session_kind, sock.role, "local-media:ready") {
-        return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
+        return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     let media_id = msg.local_media_id.trim().to_owned();
     if media_id.is_empty() {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+        return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
     }
     let Some((room, owner)) = room_and_owner(sock, msg.envelope.room_slug()) else {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+        return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
     };
     if !msg.ready.unwrap_or(true) {
         local_media::mark_unready(state.hub(), &room, &media_id, sock.id);
@@ -95,7 +95,7 @@ pub(crate) async fn handle_local_ready(
     };
     let events =
         local_media::mark_ready(state.hub(), &room, &owner, sock.id, &media_id, meta).await;
-    send_values(out_tx, &events).await
+    send_values(out_tx, events).await
 }
 
 // Run a C2S `viewer:remint` (L01): rotate the range-route capability for the
@@ -127,7 +127,7 @@ pub(crate) async fn handle_viewer_remint(
         sock.role,
     )
     .await;
-    send_values(out_tx, &events).await
+    send_values(out_tx, events).await
 }
 
 /// The room and the sender's identity for a local-media message, or `None`

@@ -37,7 +37,7 @@ shared `Envelope` (`requestId`, `roomId`, `sourceUserId`).
 Signal body types: `SignalBody { type: SignalType, sdp?, candidate?, sdpMid?,
 sdpMLineIndex? }`, `SignalType = offer|answer|ice|hangup`.
 
-## WebSocket server → client (14 in the enum, 1 emitted outside it)
+## WebSocket server → client (14)
 
 All `ServerMessage` variants (`ws/server/message.rs`) are serialized only.
 
@@ -46,6 +46,7 @@ All `ServerMessage` variants (`ws/server/message.rs`) are serialized only.
 | `room:snapshot` | `RoomSnapshotMessage` | `{type, roomId, payload}` | [03](03-shared-room.md) |
 | `room:control` | `RoomControlMessage` | `{type, roomId, payload}` (untagged: structure or playback) | [03](03-shared-room.md) |
 | `room:deleted` | `RoomDeletedMessage` | `{type, roomId, payload}` | [03](03-shared-room.md) |
+| `room:renamed` | `RoomRenamedMessage` | `{type, roomId, payload: {roomId, nextRoomId}}` | [03](03-shared-room.md) |
 | `room:kicked` | `RoomKickedMessage` | `{type, roomId, payload}` | [03](03-shared-room.md) |
 | `room:join:rejected` | `RoomJoinRejectedMessage` | `{type, payload}` | [03](03-shared-room.md) |
 | `room:admission:changed` | `AdmissionChangedMessage` | `{type, roomId, payload}` | [03](03-shared-room.md) |
@@ -56,11 +57,9 @@ All `ServerMessage` variants (`ws/server/message.rs`) are serialized only.
 | `playlist:preview:result` | `PreviewResultMessage` | `{type, previewId, truncated, totalCount, entries}` | [04](04-shared-playback-playlist.md) |
 | `local-media:read` | `LocalMediaReadMessage` | `{type, roomId, requestId, targetUserId, localMediaId, start, end}` | [02](02-ws-server.md) |
 | `local-media:webrtc:signal` | `LocalMediaSignalReceiveMessage` | `{type, roomId, localMediaId, fromUserId, signal}` | [02](02-ws-server.md) |
-| `room:renamed` (outside the enum) | `RoomRenamedMessage` | `{type, roomId, payload: {roomId, nextRoomId}}` | [03](03-shared-room.md) |
 
-`room:renamed` is emitted by `room_renamed_event` in
-`crates/realtime/src/dispatch/s2c.rs` as a raw `Value`; the other 14 go through
-`ServerMessage`.
+Every S2C type goes through a `ServerMessage` variant; the fan-out carries the
+typed message and the transport serializes it with `into_text`.
 
 S2C message types have a `TYPE` constant used by
 `ServerMessage::message_type()`, except the notice structs, whose `TYPE`

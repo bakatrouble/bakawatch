@@ -46,10 +46,10 @@ No `Result` is returned: every exit path is a close frame plus logging.
 | `FrameContext` | `pub(super) struct` | Borrowed per-socket pieces: state, out queue, session, dedupe, heartbeat. | — |
 | `FrameContext::text_frame` | `async fn text_frame(&mut self, sock, text: &str) -> Option<SocketExit>` (private) | Parses JSON; unparsable frame with no `type` is ignored; a typed decode failure with a `type` is nacked; dedupes `requestId`; opens a `ws.inbound` span; calls `dispatch_inbound_envelope`. Queue overflow → `SocketExit::queue_full`. | Parses, may queue a nack, runs handlers. |
 | `FrameContext::binary_frame` | `async fn binary_frame(&self, sock, data: &[u8]) -> Option<SocketExit>` (private) | Calls `handle_binary_chunk` under a `local-media:chunk` span. Malformed frames are dropped inside the handler; only a full queue closes. | May deliver a parked provider read. |
-| `FrameContext::fanout` | `async fn fanout(&self, sock, event: Result<FanoutEvent, RecvError>) -> Option<SocketExit>` (private) | `Lagged` → ignore; `Closed` → `1000 "bye"`; drops events that do not `deliver_to` this socket's rooms/user; applies targeted notices; forwards the event. A `room:deleted` event is forwarded, then the socket exits `1000 "room deleted"`. | Queues fan-out text frames. |
+| `FrameContext::fanout` | `async fn fanout(&self, sock, event: Result<FanoutEvent, RecvError>) -> Option<SocketExit>` (private) | `Lagged` → ignore; `Closed` → `1000 "bye"`; drops events that do not `deliver_to` this socket's rooms/user; applies targeted notices; forwards `event.value.into_text()`. A `ServerMessage::RoomDeleted` event is forwarded, then the socket exits `1000 "room deleted"`. | Queues fan-out text frames. |
 | `FrameContext::frame` | `async fn frame(&mut self, sock, message: Message) -> Option<SocketExit>` (private) | Text → `text_frame`; Binary → `binary_frame`; Ping → queue `Pong`; Pong → queue the clock message; Close → `peer_gone()`. | Queue writes. |
-| `is_room_deleted` | `fn is_room_deleted(&FanoutEvent) -> bool` (private) | Decodes `RoomDeletedMessage` and checks `type == "room:deleted"`. | None. |
-| `LoopEvent` | `pub(super) enum` | `Frame(Option<Result<Message, axum::Error>>)`, `Tick`, `Fanout(Result<FanoutEvent, RecvError>)`, `Shutdown`. | — |
+| `is_room_deleted` | `fn is_room_deleted(&FanoutEvent) -> bool` (private) | Matches the `ServerMessage::RoomDeleted` variant (no JSON decode). | None. |
+| `LoopEvent` | `pub(super) enum` | `Frame(Option<Result<Message, axum::Error>>)`, `Tick`, `Fanout(Box<Result<FanoutEvent, RecvError>>)` (boxed: the typed message is large), `Shutdown`. | — |
 | `next_event` | `pub(super) async fn next_event(stream, ticker, fanout_rx, shutdown_rx) -> LoopEvent` | `tokio::select!` over the four wakeups. | Waits. |
 | `impl LoopEvent::run` | `pub(super) async fn run(self, ctx: &mut FrameContext, sock: &mut SocketState, pong_timeout: Duration) -> Option<SocketExit>` | Frame `Ok` → `ctx.frame`; frame `Err`/end-of-stream → `peer_gone`; Tick → `heartbeat.tick` or queue a `Ping` with payload `bakawatch`; Fanout → `ctx.fanout`; Shutdown → `1012 "server draining"`. | Queue writes. |
 
@@ -94,7 +94,7 @@ No `Result` is returned: every exit path is a close frame plus logging.
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
-| `apply_targeted_notice` | `pub async fn apply_targeted_notice(event: &FanoutEvent, sock: &mut SocketState, registry: &RoomRegistry)` | Only events with both a room and a target user are considered. `room:kicked` removes the room from `sock.rooms` and calls `registry.leave`; `session:capabilities` updates `sock.role` from the payload. Everything else is left alone. | Registry write for kicks. |
+| `apply_targeted_notice` | `pub async fn apply_targeted_notice(event: &FanoutEvent, sock: &mut SocketState, registry: &RoomRegistry)` | Only events with both a room and a target user are considered. `ServerMessage::RoomKicked` removes the room from `sock.rooms` and calls `registry.leave`; `ServerMessage::SessionCapabilities` updates `sock.role` from the payload. Everything else is left alone. | Registry write for kicks. |
 
 ## Socket state diagram
 

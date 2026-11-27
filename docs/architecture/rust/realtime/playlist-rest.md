@@ -11,7 +11,7 @@ their own path (`crate::resolve::live`).
 
 Depends on: `crate::playlist::cmd`, `crate::resolve::live`,
 `crate::resolve::mint`, `crate::hub::RoomHub`, `crate::room::gate::can_mutate`,
-`crate::dispatch::snapshot::build_snapshot_value`,
+`crate::dispatch::snapshot::build_snapshot_message`,
 `bakawatch_store::Store`, `bakawatch_schema`, `bakawatch_egress`.
 
 ---

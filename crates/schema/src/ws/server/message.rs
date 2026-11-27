@@ -2,10 +2,11 @@
 //!
 //! The wire stays exactly as the `s2c*` structs define (flat envelopes with
 //! a `type` discriminator): every emitter builds a [`ServerMessage`] variant
-//! through its constructor and serializes it with [`ServerMessage::into_value`],
-//! so the JSON the server sends matches the AsyncAPI schema by construction
-//! instead of an ad hoc `json!` literal. The per-variant `@receive` channel
-//! blocks in [`crate::ws::channels`] keep one AsyncAPI operation per message.
+//! through its constructor, the in-process fan-out carries the typed message,
+//! and the transport serializes it with [`ServerMessage::into_text`], so the
+//! JSON the server sends matches the AsyncAPI schema by construction instead
+//! of an ad hoc `json!` literal. The per-variant `@receive` channel blocks on
+//! the emitters keep one AsyncAPI operation per message.
 //!
 //! The enum is serialize-only on purpose: the inner structs own the `type`
 //! field the AsyncAPI document pins with `const`, so a tagged round-trip
@@ -19,7 +20,7 @@ use crate::room::{Role, RoomState};
 use crate::shared::room::snapshot::snapshot_payload;
 use crate::shared::{
     AdmissionChangedMessage, RoomDeletedMessage, RoomErrorMessage, RoomJoinRejectedMessage,
-    RoomKickedMessage, SessionCapabilitiesMessage, SessionClockMessage,
+    RoomKickedMessage, RoomRenamedMessage, SessionCapabilitiesMessage, SessionClockMessage,
 };
 use crate::shared::{PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage};
 use crate::shared::{PreviewEntryView, PreviewResultMessage};
@@ -43,6 +44,9 @@ pub enum ServerMessage {
     /// The room is gone.
     #[serde(rename = "room:deleted")]
     RoomDeleted(RoomDeletedMessage),
+    /// The room moved to a new slug (fanned out on the old slug).
+    #[serde(rename = "room:renamed")]
+    RoomRenamed(RoomRenamedMessage),
     /// The socket was removed from the room.
     #[serde(rename = "room:kicked")]
     RoomKicked(RoomKickedMessage),
@@ -101,6 +105,12 @@ impl ServerMessage {
     #[must_use]
     pub fn room_deleted(room_id: &str) -> Self {
         Self::RoomDeleted(RoomDeletedMessage::new(room_id))
+    }
+
+    /// Move notice from the old slug to the slug the room re-joins.
+    #[must_use]
+    pub fn room_renamed(old_room_id: &str, next_room_id: &str) -> Self {
+        Self::RoomRenamed(RoomRenamedMessage::new(old_room_id, next_room_id))
     }
 
     /// Removal notice for `room_id` (sent to the removed user's sockets).
@@ -222,6 +232,7 @@ impl ServerMessage {
             Self::RoomSnapshot(_) => RoomSnapshotMessage::TYPE,
             Self::RoomControl(_) => RoomControlMessage::TYPE,
             Self::RoomDeleted(_) => RoomDeletedMessage::TYPE,
+            Self::RoomRenamed(_) => RoomRenamedMessage::TYPE,
             Self::RoomKicked(_) => RoomKickedMessage::TYPE,
             Self::RoomJoinRejected(_) => RoomJoinRejectedMessage::TYPE,
             Self::AdmissionChanged(_) => AdmissionChangedMessage::TYPE,
@@ -246,6 +257,7 @@ impl ServerMessage {
             Self::RoomSnapshot(msg) => Some(msg.room_id.as_str()),
             Self::RoomControl(msg) => Some(msg.room_id.as_str()),
             Self::RoomDeleted(msg) => Some(msg.room_id.as_str()),
+            Self::RoomRenamed(msg) => Some(msg.room_id.as_str()),
             Self::RoomKicked(msg) => Some(msg.room_id.as_str()),
             Self::AdmissionChanged(msg) => Some(msg.room_id.as_str()),
             Self::SessionCapabilities(msg) => Some(msg.room_id.as_str()),

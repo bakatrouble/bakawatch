@@ -1,6 +1,6 @@
 # Cross-check: message inventory vs `src/docs/asyncapi.yaml`
 
-> **Status:** this page records the drift found before the spec fix in commit `0d22ab5`, which corrected the description and security mismatches and documented `GET /api/thumbnails/{key}` (34 paths now). See [findings.md](../../findings.md).
+> **Status:** this page records the drift found before the spec fix in commit `0d22ab5`, which corrected the description and security mismatches and documented `GET /api/thumbnails/{key}` (34 paths now), and the last gap it found — `room:renamed` outside `ServerMessage` — closed when the S2C union became the typed fan-out payload. See [findings.md](../../findings.md).
 
 
 The AsyncAPI document is generated at build time by `build.rs` (oas-forge,
@@ -20,17 +20,16 @@ sets:
   `channels.api_ws.messages` map.
 - code: `#[serde(rename = ...)]` on every variant of `ClientMessage`
   (`crates/schema/src/ws/client/message.rs`) and `ServerMessage`
-  (`crates/schema/src/ws/server/message.rs`), plus `room:renamed`, which is
-  emitted from `RoomRenamedMessage` without a `ServerMessage` variant.
+  (`crates/schema/src/ws/server/message.rs`).
 
 ```text
-document: 39 component messages, 37 distinct wire names, 39 operations
-          (24 send, 15 receive), 39 channel entries, 75 schemas
-code:     24 ClientMessage variants, 14 ServerMessage variants,
-          15 distinct S2C names with room:renamed
-result:   C2S set == send set                       (exact, 24/24)
-          S2C set == receive set                    (exact, 15/15)
-          all wire names == union of both sets      (exact, 37/37)
+document: 36 component messages, 35 distinct wire names, 36 operations
+          (22 send, 14 receive), 107 schemas
+code:     22 ClientMessage variants, 14 ServerMessage variants,
+          14 distinct S2C names
+result:   C2S set == send set                       (exact, 22/22)
+          S2C set == receive set                    (exact, 14/14)
+          all wire names == union of both sets      (exact, 35/35)
 ```
 
 No message type is missing from either side. One wire name appears once per
@@ -70,7 +69,7 @@ direction:
 | RoomJoin | `room:join` | send | `ClientMessage::RoomJoin` |
 | RoomJoinRejected | `room:join:rejected` | receive | `ServerMessage::RoomJoinRejected` |
 | RoomKicked | `room:kicked` | receive | `ServerMessage::RoomKicked` |
-| RoomRenamed | `room:renamed` | receive | `RoomRenamedMessage` (no `ServerMessage` variant) |
+| RoomRenamed | `room:renamed` | receive | `ServerMessage::RoomRenamed` |
 | RoomSnapshot | `room:snapshot` | receive | `ServerMessage::RoomSnapshot` |
 | SeekPreview | `seek:preview` | send | `ClientMessage::SeekPreview` |
 | SessionCapabilities | `session:capabilities` | receive | `ServerMessage::SessionCapabilities` |
@@ -89,15 +88,15 @@ names match.
 Names, directions and counts match exactly. The following deviations were
 found while reading both sides. None of them hides a message type.
 
-### 1. `room:renamed` has no `ServerMessage` variant
+### 1. `room:renamed` had no `ServerMessage` variant (fixed)
 
-`crates/schema/src/ws/server/message.rs` documents itself as "every
-server-to-client message, one variant per wire `type`" and its module docs say
-every emitter builds a `ServerMessage` and serialises it with `into_value`.
-`room:renamed` breaks that: `dispatch::s2c::room_renamed_event` serialises
-`RoomRenamedMessage` directly, so the union has 14 variants while the AsyncAPI
-document (and the generated web `ServerMessage` union, 15 members) has 15.
-Static analysis over `ServerMessage` alone would miss `room:renamed`.
+Found before the typed fan-out change: `crates/schema/src/ws/server/message.rs`
+documents itself as "every server-to-client message, one variant per wire
+`type`", yet `dispatch::s2c::room_renamed_event` serialised
+`RoomRenamedMessage` directly, so the union had 13 variants against the
+document's 14 receive operations. Now `ServerMessage::RoomRenamed` exists, the
+fan-out carries `ServerMessage`, and `crates/schema/tests/unit/ws/server/message.rs`
+asserts every variant's wire type appears in the documented AsyncAPI messages.
 
 ### 2. `action` is inverted relative to the AsyncAPI specification
 

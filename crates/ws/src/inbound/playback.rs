@@ -5,7 +5,7 @@ use bakawatch_schema::shared::FanoutEvent;
 use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
-use bakawatch_realtime::dispatch::snapshot::build_snapshot_value;
+use bakawatch_realtime::dispatch::snapshot::build_snapshot_message;
 use bakawatch_realtime::room::playback;
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_realtime::room::store::RoomStateUpdateError;
@@ -82,7 +82,7 @@ pub(crate) async fn handle_playback(
     op: PlaybackOp,
 ) -> bool {
     let Some(room) = command_room(sock, msg) else {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+        return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
     };
     // Post-gate sockets joined with an identity, so this is only empty for
     // paths the gate already rejected (which never reach this handler).
@@ -105,13 +105,13 @@ pub(crate) async fn handle_playback(
     .await
     {
         Ok(updated) => updated,
-        Err(code) => return send_values(out_tx, &[error_event(code, None)]).await,
+        Err(code) => return send_values(out_tx, vec![error_event(code, None)]).await,
     };
     if !updated.changed {
         // Already in the requested state: nothing to announce to the room.
         // The sender gets the current control so a stale view self-corrects.
         tracing::debug!(op = ?op, "playback command was a no-op");
-        return send_values(out_tx, &[playback::control_event(&updated.state, now)]).await;
+        return send_values(out_tx, vec![playback::control_event(&updated.state, now)]).await;
     }
     state.fanout().publish(FanoutEvent::room(
         &room,
@@ -119,7 +119,7 @@ pub(crate) async fn handle_playback(
     ));
     state.fanout().publish(FanoutEvent::room(
         &room,
-        build_snapshot_value(&updated.state, serve.youtube_iframe_default),
+        build_snapshot_message(&updated.state, serve.youtube_iframe_default),
     ));
     log_playback(op, &room, updated.state.revision);
     true

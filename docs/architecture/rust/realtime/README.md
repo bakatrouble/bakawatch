@@ -295,8 +295,9 @@ transfers. The store assigns the stored `revision`; helpers here only set
 **Fan-out.** All S2C events go through `hub::fanout::Fanout`, an in-process
 `tokio::sync::broadcast` (capacity 1024, no Valkey pub/sub for S2C). Valkey
 pub/sub is used only to feed `hub::room_cache` with room state. Events are
-`FanoutEvent::room(room, value)` or `FanoutEvent::room_target(room, user,
-value)`; each socket filters by its joined rooms.
+`FanoutEvent::room(room, message)` or `FanoutEvent::room_target(room, user,
+message)`, where `message` is a typed `ServerMessage`; each socket filters by
+its joined rooms, and the transport serialises the message on the way out.
 
 **Errors.** Each layer has its own refusal enum mapped by the caller to a wire
 code: `RoomStateUpdateError`, `SlugError`, `AdmissionError`, `KickRefusal`,

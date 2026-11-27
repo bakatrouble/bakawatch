@@ -112,7 +112,8 @@ Per-socket behaviour (`handle_socket`):
   closes with `1012`; the closing handshake gets 2 s before the socket is dropped;
 - `requestId` dedupe remembers 256 ids per socket;
 - fan-out delivery is filtered by `FanoutEvent::delivers_to` (room membership and optional
-  target user).
+  target user); the event carries a typed `ServerMessage`, which the transport serialises with
+  `into_text()`.
 
 WS fan-out sources relevant to the HTTP routes: `room:snapshot`, `room:admission:changed`,
 `room:renamed`, `room:deleted`, `room:kicked`, `session:capabilities`, `presence:batch`

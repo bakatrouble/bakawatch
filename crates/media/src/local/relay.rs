@@ -21,9 +21,9 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
+use bakawatch_schema::ws::ServerMessage;
 use base64::Engine as _;
 use rand::RngExt as _;
-use serde_json::Value;
 use tokio::sync::oneshot;
 
 /// Provider socket id. Mirrors the WS `SocketId` in `bakawatch-ws`: both are `u64`,
@@ -228,8 +228,8 @@ impl ProviderTable {
 
 // S2C `local-media:read`: ask the provider for `[start, end]` (inclusive).
 // `targetUserId` addresses the owner's socket; other members ignore it.
-// Built directly as JSON (same shape the WS schema serializes; pinned by
-// unit tests) so this crate does not depend on the WS transport.
+// Built through the schema's `ServerMessage`, so this crate depends on the
+// message types but not on the WS transport.
 //
 /// @channel /api/ws
 /// Read a byte range of a provider-held file.
@@ -245,20 +245,11 @@ pub fn local_media_read_event(
     local_media_id: &str,
     start: u64,
     end: u64,
-) -> Value {
-    serde_json::json!({
-        "type": "local-media:read",
-        "roomId": room_id,
-        "requestId": request_id,
-        "targetUserId": "",
-        "localMediaId": local_media_id,
-        "start": start,
-        "end": end,
-    })
+) -> ServerMessage {
+    ServerMessage::local_media_read(room_id, request_id, "", local_media_id, start, end)
 }
 
-/// Same event with the owner filled in as the target, built through the
-/// same direct JSON (no index writes into built JSON).
+/// Same event with the owner filled in as the target.
 #[must_use]
 pub fn local_media_read_event_for(
     room_id: &str,
@@ -267,16 +258,15 @@ pub fn local_media_read_event_for(
     local_media_id: &str,
     start: u64,
     end: u64,
-) -> Value {
-    serde_json::json!({
-        "type": "local-media:read",
-        "roomId": room_id,
-        "requestId": request_id,
-        "targetUserId": owner_user_id,
-        "localMediaId": local_media_id,
-        "start": start,
-        "end": end,
-    })
+) -> ServerMessage {
+    ServerMessage::local_media_read(
+        room_id,
+        request_id,
+        owner_user_id,
+        local_media_id,
+        start,
+        end,
+    )
 }
 
 /// Decoded C2S `local-media:chunk` fields the WS transport hands over.

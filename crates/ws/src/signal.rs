@@ -14,7 +14,6 @@
 //! [`Router::route`](bakawatch_realtime::dispatch::router::Router) before this
 //! handler.
 
-use serde_json::Value;
 use tokio::sync::mpsc;
 
 use bakawatch_schema::shared::FanoutEvent;
@@ -138,7 +137,7 @@ fn parse_signal_fields(
 /// @openapi message LocalMediaSignalReceive
 /// name: local-media:webrtc:signal
 #[must_use]
-pub fn signal_event(room_id: &str, from_user_id: &str, parsed: &ParsedSignal) -> Value {
+pub fn signal_event(room_id: &str, from_user_id: &str, parsed: &ParsedSignal) -> ServerMessage {
     ServerMessage::local_media_signal_receive(
         room_id,
         from_user_id,
@@ -151,7 +150,6 @@ pub fn signal_event(room_id: &str, from_user_id: &str, parsed: &ParsedSignal) ->
             sdp_mline_index: parsed.sdp_mline_index,
         },
     )
-    .into_value()
 }
 
 /// Whether `target` is a participant of `room`: read-only over the backend.
@@ -167,10 +165,10 @@ pub async fn target_in_room(state: &WsState, room: &str, target: &str) -> bool {
         .is_some_and(|live| live.participants.contains_key(target))
 }
 
-fn reply(out_tx: &mpsc::Sender<axum::extract::ws::Message>, event: &Value) -> bool {
+fn reply(out_tx: &mpsc::Sender<axum::extract::ws::Message>, event: ServerMessage) -> bool {
     use axum::extract::ws::Message;
     out_tx
-        .try_send(Message::Text(event.to_string().into()))
+        .try_send(Message::Text(event.into_text().into()))
         .is_ok()
 }
 
@@ -195,17 +193,17 @@ pub async fn handle_webrtc_signal(
     // The message already parsed once at the transport; only the bound
     // checks can still fail, nacking `invalid_payload` the same way.
     let Ok(parsed) = parse_signal_message(msg) else {
-        return reply(out_tx, &error_event("invalid_payload", None));
+        return reply(out_tx, error_event("invalid_payload", None));
     };
     let room = msg
         .envelope
         .room_slug()
         .or_else(|| sock.rooms.iter().next().cloned());
     let (Some(room), Some(sender)) = (room, sock.user_id.clone()) else {
-        return reply(out_tx, &error_event("invalid_payload", None));
+        return reply(out_tx, error_event("invalid_payload", None));
     };
     if !target_in_room(state, &room, &parsed.target_user_id).await {
-        return reply(out_tx, &error_event(TARGET_NOT_IN_ROOM_CODE, None));
+        return reply(out_tx, error_event(TARGET_NOT_IN_ROOM_CODE, None));
     }
     state.fanout().publish(FanoutEvent::room_target(
         &room,

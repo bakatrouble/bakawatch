@@ -5,6 +5,7 @@ use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::ws::ServerMessage;
 
 fn sample_state() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 100)
@@ -15,10 +16,13 @@ fn admission_changed_carries_public_view_only() {
     let mut state = sample_state();
     set_join_password(&mut state, "s3cret-password", 200).expect("set password");
     let event = admission_changed_event(&state);
-    assert_eq!(event["type"], "room:admission:changed");
-    assert_eq!(event["payload"]["security"]["admissionVersion"], 2);
-    assert_eq!(event["payload"]["security"]["joinPasswordEnabled"], true);
-    let text = serde_json::to_string(&event).expect("serialize");
+    assert_eq!(event.message_type(), "room:admission:changed");
+    let ServerMessage::AdmissionChanged(notice) = event else {
+        panic!("expected room:admission:changed");
+    };
+    assert_eq!(notice.payload.security.admission_version, 2);
+    assert!(notice.payload.security.join_password_enabled);
+    let text = ServerMessage::AdmissionChanged(notice).into_text();
     assert!(!text.contains("joinPasswordHash"), "hash leaked");
     assert!(!text.contains("joinPasswordSalt"), "salt leaked");
 }
@@ -26,19 +30,28 @@ fn admission_changed_carries_public_view_only() {
 #[test]
 fn capabilities_token_optional() {
     let bare = capabilities_event_full("r", "u", Role::Guest, None);
-    assert!(bare["payload"].get("viewerToken").is_none());
-    assert_eq!(bare["payload"]["canMutate"], false);
+    let ServerMessage::SessionCapabilities(bare) = bare else {
+        panic!("expected session:capabilities");
+    };
+    assert!(bare.payload.viewer_token.is_none());
+    assert!(!bare.payload.can_mutate);
     let tokened = capabilities_event_full("r", "u", Role::Owner, Some("vt-1"));
-    assert_eq!(tokened["payload"]["viewerToken"], "vt-1");
-    assert_eq!(tokened["payload"]["canMutate"], true);
+    let ServerMessage::SessionCapabilities(tokened) = tokened else {
+        panic!("expected session:capabilities");
+    };
+    assert_eq!(tokened.payload.viewer_token.as_deref(), Some("vt-1"));
+    assert!(tokened.payload.can_mutate);
 }
 
 #[test]
 fn deleted_event_shape() {
     let event = room_deleted_event("room-9");
-    assert_eq!(event["type"], "room:deleted");
-    assert_eq!(event["roomId"], "room-9");
-    assert_eq!(event["payload"]["roomId"], "room-9");
+    assert_eq!(event.message_type(), "room:deleted");
+    assert_eq!(event.room_id(), Some("room-9"));
+    let ServerMessage::RoomDeleted(notice) = event else {
+        panic!("expected room:deleted");
+    };
+    assert_eq!(notice.payload.room_id, "room-9");
 }
 
 #[test]

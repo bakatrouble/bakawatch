@@ -27,8 +27,6 @@
 
 use std::collections::{HashMap, HashSet};
 
-use serde_json::Value;
-
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use crate::playlist::cmd::{PLAYLIST_LIMIT_CODE, PlaylistCmdError, PlaylistCtx, add_resolving};
 use crate::playlist::preview::canonical_video_url;
@@ -38,6 +36,7 @@ use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::action_detail::{ActionLogDetail, StoredActionLogDetail};
 use bakawatch_schema::shared::playlist::preview::PreviewRecord;
 use bakawatch_schema::shared::{AddedItemView, EntryIssueView, ImportOutcome as OutcomeView};
+use bakawatch_schema::ws::ServerMessage;
 
 /// `room:error` code when the preview id is unknown or expired.
 pub const PREVIEW_NOT_FOUND_CODE: &str = "preview_not_found";
@@ -102,23 +101,23 @@ pub fn authorize_import(
     record: &PreviewRecord,
     room_id: &str,
     caller_id: &str,
-) -> Result<(), Value> {
+) -> Result<(), Box<ServerMessage>> {
     if record.room_id == room_id && record.caller_id == caller_id {
         Ok(())
     } else {
-        Err(error_event(UNAUTHORIZED_CODE, None))
+        Err(Box::new(error_event(UNAUTHORIZED_CODE, None)))
     }
 }
 
 /// `room:error` for a missing or expired preview id.
 #[must_use]
-pub fn preview_not_found_event() -> Value {
+pub fn preview_not_found_event() -> ServerMessage {
     error_event(PREVIEW_NOT_FOUND_CODE, None)
 }
 
 /// `room:error` for a malformed import payload.
 #[must_use]
-pub fn invalid_payload_event() -> Value {
+pub fn invalid_payload_event() -> ServerMessage {
     error_event(INVALID_PAYLOAD_CODE, None)
 }
 

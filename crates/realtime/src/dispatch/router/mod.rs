@@ -17,14 +17,12 @@
 
 mod checks;
 
-use serde_json::Value;
-
 use crate::room::gate::{self, UNAUTHORIZED_CODE};
 use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::PlaybackOp;
 use bakawatch_schema::shared::SessionKind;
-use bakawatch_schema::ws::MessageKind;
+use bakawatch_schema::ws::{MessageKind, ServerMessage};
 pub use checks::{INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, error_event, error_event_with_reason};
 use governor::clock::{Clock, QuantaClock};
 
@@ -91,7 +89,7 @@ impl HandlerId {
 }
 
 /// What [`Router::route`] decided for one inbound message.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub enum RouteOutcome {
     /// Run the `room:join` flow (needs the store + config; see
     /// [`super::store_join`]).
@@ -124,7 +122,7 @@ pub enum RouteOutcome {
     /// (validated against the playlist, bounded), persist, answer nothing.
     ViewerPreferences,
     /// Reply immediately with these S2C events (fan them out as-is).
-    Reply(Vec<Value>),
+    Reply(Vec<ServerMessage>),
 }
 
 /// Typed message → handler dispatch plus the WS bucket check.

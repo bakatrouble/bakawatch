@@ -41,7 +41,7 @@ fn actor(sock: &SocketState) -> String {
 }
 
 async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> bool {
-    send_values(out_tx, &[error_event(code, None)]).await
+    send_values(out_tx, vec![error_event(code, None)]).await
 }
 
 // Run `participant:update`: patch the sender's presence fields, persist,

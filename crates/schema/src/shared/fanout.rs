@@ -1,6 +1,8 @@
 //! The server-to-client event carried on the in-process fan-out. The channel
 //! itself lives in `bakawatch-realtime` (`fanout`).
 
+use crate::ws::ServerMessage;
+
 /// Server-to-client event carried on the in-process fan-out channel.
 ///
 /// `room_id` scopes delivery: the transport forwards an event to a socket
@@ -14,14 +16,14 @@ pub struct FanoutEvent {
     pub room_id: Option<String>,
     /// Target user, or `None` for every socket in the room.
     pub target_user_id: Option<String>,
-    /// The S2C JSON payload.
-    pub value: serde_json::Value,
+    /// The typed S2C message.
+    pub value: ServerMessage,
 }
 
 impl FanoutEvent {
     /// An event for every socket.
     #[must_use]
-    pub fn broadcast(value: serde_json::Value) -> Self {
+    pub fn broadcast(value: ServerMessage) -> Self {
         Self {
             room_id: None,
             target_user_id: None,
@@ -31,7 +33,7 @@ impl FanoutEvent {
 
     /// An event for the members of `room_id` only.
     #[must_use]
-    pub fn room(room_id: &str, value: serde_json::Value) -> Self {
+    pub fn room(room_id: &str, value: ServerMessage) -> Self {
         Self {
             room_id: Some(room_id.to_owned()),
             target_user_id: None,
@@ -42,7 +44,7 @@ impl FanoutEvent {
     /// An event for one user's sockets in `room_id` only (L02 signaling).
     /// Sockets of other users skip it server-side; it never reaches them.
     #[must_use]
-    pub fn room_target(room_id: &str, user_id: &str, value: serde_json::Value) -> Self {
+    pub fn room_target(room_id: &str, user_id: &str, value: ServerMessage) -> Self {
         Self {
             room_id: Some(room_id.to_owned()),
             target_user_id: Some(user_id.to_owned()),

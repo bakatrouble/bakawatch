@@ -15,6 +15,7 @@ use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::room::{TextTrack, TrackKind};
 use bakawatch_schema::shared::PlaybackMode;
+use bakawatch_schema::ws::ServerMessage;
 
 use bakawatch_realtime::hub::fanout::Fanout;
 
@@ -199,11 +200,11 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
         playable.starts_with(bakawatch_store::tokens::PROXY_PATH_PREFIX),
         "same-origin proxy playable: {playable}"
     );
-    assert_eq!(event["type"], "room:snapshot");
-    assert_eq!(
-        event["payload"]["state"]["playlist"][0]["playableUrl"],
-        playable
-    );
+    assert_eq!(event.message_type(), "room:snapshot");
+    let ServerMessage::RoomSnapshot(snapshot) = event else {
+        panic!("expected room:snapshot");
+    };
+    assert_eq!(snapshot.payload.state.playlist[0].playable_url, playable);
 }
 
 #[tokio::test]

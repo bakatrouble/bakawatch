@@ -31,7 +31,7 @@ pub(crate) async fn handle_playlist(
         .room_slug()
         .or_else(|| sock.rooms.iter().next().cloned());
     let Some(room) = room else {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+        return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
     };
     let actor = sock.user_id.clone().unwrap_or_default();
     let actor_opt = (!actor.is_empty()).then_some(actor.as_str());
@@ -43,7 +43,7 @@ pub(crate) async fn handle_playlist(
     let Ok(cmd) = playlist_command_from_message(msg) else {
         return send_values(
             out_tx,
-            &[bakawatch_realtime::playlist::cmd::PlaylistCmdError::BadPayload.event()],
+            vec![bakawatch_realtime::playlist::cmd::PlaylistCmdError::BadPayload.event()],
         )
         .await;
     };
@@ -59,7 +59,7 @@ pub(crate) async fn handle_playlist(
     if let PlaylistCommand::Advance(msg) = &cmd
         && !authorize_advance(sock.role, msg.reason.as_str())
     {
-        return send_values(out_tx, &[error_event(UNAUTHORIZED_CODE, None)]).await;
+        return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
     }
     // The sender's mutation permission, enforced by the advance op for
     // `skip` and for uncorroborated `ended` reports. Threaded
@@ -72,7 +72,7 @@ pub(crate) async fn handle_playlist(
     if direct.is_empty() {
         true
     } else {
-        send_values(out_tx, &direct).await
+        send_values(out_tx, direct).await
     }
 }
 
@@ -106,7 +106,7 @@ pub(crate) async fn handle_playlist_preview(
         .room_slug()
         .or_else(|| sock.rooms.iter().next().cloned());
     let Some(room) = room else {
-        return send_values(out_tx, &[error_event("invalid_payload", None)]).await;
+        return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
     };
     // The message already parsed once at the transport; a shape violation
     // nacks `invalid_payload` there, like the earlier `url` read did
@@ -121,5 +121,5 @@ pub(crate) async fn handle_playlist_preview(
         &url,
     )
     .await;
-    send_values(out_tx, &events).await
+    send_values(out_tx, events).await
 }

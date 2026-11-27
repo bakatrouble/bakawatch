@@ -35,8 +35,8 @@ what the in-memory join shell is today.
 | --- | --- | --- |
 | `PRESENCE_BATCH_INTERVAL_MS` | `pub const i64 = 250` | Cadence (~250 ms clocks). |
 | `should_emit_presence_batch` | `fn should_emit_presence_batch(now_ms: i64, last_emit_ms: Option<i64>) -> bool` | `None` always emits; otherwise `now - last >= 250`. A backwards clock emits nothing until time catches up. |
-| `presence_batch_event` | `fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> Value` | `presence:batch` envelope. |
-| Re-exports | `join::{JoinPayload, JoinReject, SessionKind, capabilities_event, control_event, parse_join_payload, rejected_event, resolve_caller}`, `router::{HandlerId, INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, RouteOutcome, Router, error_event}`, `snapshot::build_snapshot_value` | Public surface for the transport and the API. |
+| `presence_batch_event` | `fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> ServerMessage` | `presence:batch` envelope. |
+| Re-exports | `join::{JoinPayload, JoinReject, SessionKind, capabilities_event, control_event, parse_join_payload, rejected_event, resolve_caller}`, `router::{HandlerId, INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, RouteOutcome, Router, error_event}`, `snapshot::build_snapshot_message` | Public surface for the transport and the API. |
 
 The module doc lists S2C events "not yet emitted on a timer" (structure ticks,
 local-media relay, preview/import results, `room:deleted` emission). That list
@@ -57,9 +57,9 @@ is stale: the ticker emits structure/control, preview results are emitted by
 | `JoinReject` | `enum { PasswordRequired, InvalidPassword, RoomNotFound, InvalidPayload, RateLimited, IdentityMismatch }` | `reason()` → snake_case wire codes (`password_required`, `invalid_password`, `room_not_found`, `invalid_payload`, `rate_limited`, `identity_mismatch`). Creation refusals are not join reasons (they are `RejectReason` on `POST /api/rooms`). |
 | `resolve_caller` | `fn resolve_caller(payload: &JoinPayload, account: Option<Caller>) -> Result<Caller, JoinReject>` | A pre-authenticated account caller wins (the WS layer supplies it); otherwise `admission::anonymous_caller(userId, userSecret)`; otherwise `IdentityMismatch` (never a silent anonymous join). |
 | `check_password` | `pub(crate) fn check_password(state: &RoomState, given: Option<&str>) -> Result<(), JoinReject>` | No password set → `Ok`. Otherwise a non-empty candidate is required (`PasswordRequired`) and verified with the sync argon2 path (`InvalidPassword`). |
-| `rejected_event` | `fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> Value` | `room:join:rejected`. |
-| `capabilities_event` | `fn capabilities_event(room_id, user_id, role: Role) -> Value` | `session:capabilities` without a viewer token. |
-| `control_event` | `fn control_event(state: &RoomState) -> Value` | `room:control` structure payload. |
+| `rejected_event` | `fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> ServerMessage` | `room:join:rejected`. |
+| `capabilities_event` | `fn capabilities_event(room_id, user_id, role: Role) -> ServerMessage` | `session:capabilities` without a viewer token. |
+| `control_event` | `fn control_event(state: &RoomState) -> ServerMessage` | `room:control` structure payload. |
 | `SessionKind` | re-export from schema | `room`, `player`, `control`, `embed`. |
 
 ---
@@ -73,7 +73,7 @@ The shells do identity and persistence, then call these.
 | --- | --- | --- |
 | `join_username` | `fn join_username(state: &RoomState, caller: &Caller, requested: Option<&str>) -> Option<String>` | Explicit username wins. An anonymous caller with none keeps the name it already has in this room, else gets a random petname slug. Accounts without a username get `None`. |
 | `apply_join` | `fn apply_join(state: &mut RoomState, caller: &Caller, payload: &JoinPayload, now_ms: i64) -> Result<Role, JoinReject>` | Password gate first (`Err` leaves the state untouched). Role: owner by id match, else `default_join_role`. Builds a participant (`Participant::new(role, now)`, username above) and `add_participant` (clears `empty_since`). Returns the role. |
-| `join_events` | `fn join_events(state, room_id, caller, role, youtube_iframe_default) -> Vec<Value>` | The three success events: snapshot, capabilities, control. |
+| `join_events` | `fn join_events(state, room_id, caller, role, youtube_iframe_default) -> Vec<ServerMessage>` | The three success events: snapshot, capabilities, control. |
 
 ---
 
@@ -84,11 +84,11 @@ Join only. Creation is `POST /api/rooms`
 
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
-| `internal_error` (private) | `fn -> Value` | `room:error` `internal`. |
-| `join_existing_room` (private) | `async fn -> Result<Option<Vec<Value>>, ()>` | `get_state`: present → `join_room`; absent → `Ok(None)`; error → `Err(())`. |
+| `internal_error` (private) | `fn -> ServerMessage` | `room:error` `internal`. |
+| `join_existing_room` (private) | `async fn -> Result<Option<Vec<ServerMessage>>, ()>` | `get_state`: present → `join_room`; absent → `Ok(None)`; error → `Err(())`. |
 | `join_attempt_allowed` (private) | `fn(&RoomLimits, room, user) -> bool` | Spends one `room:join` cell for `(room, user)` before any verify. |
-| `handle_join_live` | `async fn handle_join_live(store, payload: &Value, account: Option<Caller>, limits: &RoomLimits, config: &WsConfig, now_ms) -> Vec<Value>` | Parse (failure → `rejected_event(InvalidPayload, None)`); trim `roomId`; resolve the caller (`IdentityMismatch`); blank `roomId` → `RoomNotFound` with no room id; a named attempt over the `room:join` bucket → `RateLimited`; a live room → `join_room`; a missing room → `RoomNotFound` with the room id, nothing written; store error → `internal`. Returns exactly one failure event or snapshot + capabilities + control. |
-| `join_room` (private) | `async fn -> Vec<Value>` | Anonymous identity: read the hash; `Some` → verify (`Ok(false)` → `IdentityMismatch`; task error → `internal`); `None` → `store_identity` (failure → `internal`). Then CAS `room_state_update` with `join_core::apply_join`; `Mutate(reason)` → the rejection event; any other error → `internal` (a room deleted or raced between the existence check and the update fails closed). Then `join_events`. |
+| `handle_join_live` | `async fn handle_join_live(store, payload: &Value, account: Option<Caller>, limits: &RoomLimits, config: &WsConfig, now_ms) -> Vec<ServerMessage>` | Parse (failure → `rejected_event(InvalidPayload, None)`); trim `roomId`; resolve the caller (`IdentityMismatch`); blank `roomId` → `RoomNotFound` with no room id; a named attempt over the `room:join` bucket → `RateLimited`; a live room → `join_room`; a missing room → `RoomNotFound` with the room id, nothing written; store error → `internal`. Returns exactly one failure event or snapshot + capabilities + control. |
+| `join_room` (private) | `async fn -> Vec<ServerMessage>` | Anonymous identity: read the hash; `Some` → verify (`Ok(false)` → `IdentityMismatch`; task error → `internal`); `None` → `store_identity` (failure → `internal`). Then CAS `room_state_update` with `join_core::apply_join`; `Mutate(reason)` → the rejection event; any other error → `internal` (a room deleted or raced between the existence check and the update fails closed). Then `join_events`. |
 
 ```mermaid
 flowchart TD
@@ -145,7 +145,7 @@ and local-media provider messages are intercepted by the transport) → `None`.
 
 `RouteOutcome` (`Clone, Debug, PartialEq`): `Join`, `Playback(PlaybackOp)`,
 `Playlist`, `PlaylistPreview`, `Signal`, `ParticipantUpdate`, `SeekPreview`,
-`CursorPoint`, `ViewerPreferences`, `Reply(Vec<Value>)`.
+`CursorPoint`, `ViewerPreferences`, `Reply(Vec<ServerMessage>)`.
 
 `Router` — `struct { limits: RoomLimits }`, `Debug`. Owns the WS buckets
 (per `(room, user)` spend).
@@ -162,8 +162,8 @@ and local-media provider messages are intercepted by the transport) → `None`.
 | --- | --- | --- |
 | `INVALID_PAYLOAD_CODE` | `pub const &str = "invalid_payload"` | |
 | `RATE_LIMITED_CODE` | `pub const &str = "rate_limited"` | |
-| `error_event` | `fn error_event(code: &str, retry_after_ms: Option<u64>) -> Value` | `room:error` with optional backoff. |
-| `error_event_with_reason` | `fn error_event_with_reason(code: &str, reason: &str) -> Value` | Same struct with a failure reason (resolver/preview failures). |
+| `error_event` | `fn error_event(code: &str, retry_after_ms: Option<u64>) -> ServerMessage` | `room:error` with optional backoff. |
+| `error_event_with_reason` | `fn error_event_with_reason(code: &str, reason: &str) -> ServerMessage` | Same message with a failure reason (resolver/preview failures). |
 
 ---
 
@@ -171,15 +171,15 @@ and local-media provider messages are intercepted by the transport) → `None`.
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `admission_changed_event` | `fn admission_changed_event(&RoomState) -> Value` | `room:admission:changed`; the public admission view only (no hash/salt). |
-| `capabilities_event_full` | `fn capabilities_event_full(room_id, user_id, role: Role, viewer_token: Option<&str>) -> Value` | `session:capabilities` with an optional `viewerToken`. |
-| `room_deleted_event` | `fn room_deleted_event(room_id: &str) -> Value` | `room:deleted`; the transport treats it as a close signal for member sockets. |
-| `room_renamed_event` | `fn room_renamed_event(old_room_id, next_room_id) -> Value` | `room:renamed`, published on the old slug's channel. |
-| `room_kicked_event` | `fn room_kicked_event(room_id: &str) -> Value` | `room:kicked`; always published with a room target. |
+| `admission_changed_event` | `fn admission_changed_event(&RoomState) -> ServerMessage` | `room:admission:changed`; the public admission view only (no hash/salt). |
+| `capabilities_event_full` | `fn capabilities_event_full(room_id, user_id, role: Role, viewer_token: Option<&str>) -> ServerMessage` | `session:capabilities` with an optional `viewerToken`. |
+| `room_deleted_event` | `fn room_deleted_event(room_id: &str) -> ServerMessage` | `room:deleted`; the transport treats it as a close signal for member sockets. |
+| `room_renamed_event` | `fn room_renamed_event(old_room_id, next_room_id) -> ServerMessage` | `room:renamed`, published on the old slug's channel. |
+| `room_kicked_event` | `fn room_kicked_event(room_id: &str) -> ServerMessage` | `room:kicked`; always published with a room target. |
 | `presence_entries` | `fn presence_entries(&RoomState) -> Vec<PresenceEntry>` | One entry per participant, sorted by `(connected_at, user id)` so batches do not reorder the viewer strip. Uses `room::presence::presence_entry`. |
 
-All constructors return `Value::Null` on a serialization failure (they never
-panic).
+Every constructor returns a typed `ServerMessage` variant; nothing here
+serializes, so a failure mode at this layer does not exist.
 
 ---
 
@@ -187,7 +187,7 @@ panic).
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `build_snapshot_value` | `fn build_snapshot_value(state: &RoomState, youtube_iframe_default: bool) -> Value` | `room:snapshot` with `snapshot_payload(state, default, is_permanent(state))`: public security block (no hash/salt), effective YouTube IFrame (room override over the default), display name, permanence, action log newest-first. |
+| `build_snapshot_message` | `fn build_snapshot_message(state: &RoomState, youtube_iframe_default: bool) -> ServerMessage` | `room:snapshot` with `snapshot_payload(state, default, is_permanent(state))`: public security block (no hash/salt), effective YouTube IFrame (room override over the default), display name, permanence, action log newest-first. |
 
 No store reads: permanence and the payload come from the record and schema
-helpers. `Value::Null` on serialization failure.
+helpers; the result is `ServerMessage::RoomSnapshot`.

@@ -97,10 +97,10 @@ async fn binary_chunk_completes_pending_read() {
     tokio::spawn(async move {
         let _ = ready_tx.send(());
         while let Ok(event) = rx.recv().await {
-            if event.value["type"].as_str() != Some("local-media:read") {
+            let bakawatch_schema::ws::ServerMessage::LocalMediaRead(read) = &event.value else {
                 continue;
-            }
-            let request_id = event.value["requestId"].as_str().unwrap_or_default();
+            };
+            let request_id = read.request_id.as_str();
             // Provider serializes the block as a binary frame; the server
             // parses it back into the same chunk input the JSON path uses.
             let frame = encode_chunk_frame(request_id, &worker_data);

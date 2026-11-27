@@ -25,7 +25,6 @@ use std::collections::HashSet;
 
 use base64::Engine as _;
 use rand::RngExt as _;
-use serde_json::Value;
 use url::Url;
 
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event, error_event_with_reason};
@@ -36,8 +35,8 @@ use bakawatch_egress::guard::{
 use bakawatch_media::config::JellyfinServer;
 use bakawatch_media::resolve::jellyfin::normalize_pasted;
 use bakawatch_media::ytdlp::{YtDlp, YtDlpError};
-use bakawatch_schema::shared::PreviewResultMessage;
 use bakawatch_schema::shared::playlist::preview::{PreviewEntry, PreviewRecord};
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::Store;
 
 /// `room:error` code when flat enumeration exceeds its wall-clock budget.
@@ -121,7 +120,7 @@ impl PreviewError {
 
     /// `room:error` event; SSRF/timeout/fetch failures carry the reason.
     #[must_use]
-    pub fn event(&self) -> Value {
+    pub fn event(&self) -> ServerMessage {
         match self {
             Self::InvalidPayload | Self::NotAPlaylist => error_event(self.code(), None),
             Self::Ssrf(reason) | Self::FetchFailed(reason) => {
@@ -235,7 +234,7 @@ pub async fn fetch_flat_entries(ytdlp: &YtDlp, url: &str) -> Result<Vec<RawEntry
 /// Map an enumeration failure to its `room:error` (timeout gets the
 /// timeout code, everything else `resolve_failed` with the reason).
 #[must_use]
-pub fn fetch_error_event(err: &YtDlpError) -> Value {
+pub fn fetch_error_event(err: &YtDlpError) -> ServerMessage {
     match err {
         YtDlpError::Timeout { .. } => PreviewError::Timeout.event(),
         other => PreviewError::FetchFailed(other.to_string()).event(),
@@ -252,14 +251,13 @@ pub fn fetch_error_event(err: &YtDlpError) -> Value {
 /// @openapi message PreviewResult
 /// name: playlist:preview:result
 #[must_use]
-pub fn preview_result_event(record: &PreviewRecord) -> Value {
-    serde_json::to_value(PreviewResultMessage::new(
+pub fn preview_result_event(record: &PreviewRecord) -> ServerMessage {
+    ServerMessage::preview_result(
         record.preview_id.clone(),
         record.truncated,
         record.total_count,
         record.entries.iter().map(PreviewEntry::view).collect(),
-    ))
-    .unwrap_or(Value::Null)
+    )
 }
 
 /// Persist a preview record under `playlist:preview:{previewId}` with a

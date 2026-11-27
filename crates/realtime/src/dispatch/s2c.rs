@@ -9,14 +9,9 @@
 //! tickets; the transport only forwards what it is given (and closes the
 //! socket on `room:deleted`).
 
-use serde_json::Value;
-
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::PresenceEntry;
-use bakawatch_schema::shared::{
-    AdmissionChangedMessage, RoomDeletedMessage, RoomKickedMessage, RoomRenamedMessage,
-    SessionCapabilitiesMessage,
-};
+use bakawatch_schema::ws::ServerMessage;
 
 // `room:admission:changed`: emitted when the join password or the default
 // role changes. Carries the public admission view only — never the
@@ -30,8 +25,8 @@ use bakawatch_schema::shared::{
 /// @openapi message AdmissionChanged
 /// name: room:admission:changed
 #[must_use]
-pub fn admission_changed_event(state: &RoomState) -> Value {
-    serde_json::to_value(AdmissionChangedMessage::of(state)).unwrap_or(Value::Null)
+pub fn admission_changed_event(state: &RoomState) -> ServerMessage {
+    ServerMessage::admission_changed(state)
 }
 
 // `session:capabilities` with an optional `viewerToken`. The token is
@@ -51,14 +46,8 @@ pub fn capabilities_event_full(
     user_id: &str,
     role: Role,
     viewer_token: Option<&str>,
-) -> Value {
-    serde_json::to_value(SessionCapabilitiesMessage::new(
-        room_id,
-        user_id,
-        role,
-        viewer_token,
-    ))
-    .unwrap_or(Value::Null)
+) -> ServerMessage {
+    ServerMessage::capabilities(room_id, user_id, role, viewer_token)
 }
 
 // `room:deleted`: the room is gone (T25 owns the deletion itself). Sockets
@@ -73,8 +62,8 @@ pub fn capabilities_event_full(
 /// @openapi message RoomDeleted
 /// name: room:deleted
 #[must_use]
-pub fn room_deleted_event(room_id: &str) -> Value {
-    serde_json::to_value(RoomDeletedMessage::new(room_id)).unwrap_or(Value::Null)
+pub fn room_deleted_event(room_id: &str) -> ServerMessage {
+    ServerMessage::room_deleted(room_id)
 }
 
 // `room:renamed`: the owner moved the room to a new slug. Fanned out on the
@@ -89,8 +78,8 @@ pub fn room_deleted_event(room_id: &str) -> Value {
 /// @openapi message RoomRenamed
 /// name: room:renamed
 #[must_use]
-pub fn room_renamed_event(old_room_id: &str, next_room_id: &str) -> Value {
-    serde_json::to_value(RoomRenamedMessage::new(old_room_id, next_room_id)).unwrap_or(Value::Null)
+pub fn room_renamed_event(old_room_id: &str, next_room_id: &str) -> ServerMessage {
+    ServerMessage::room_renamed(old_room_id, next_room_id)
 }
 
 // `room:kicked`: this socket's user was removed from the room by a moderator
@@ -105,8 +94,8 @@ pub fn room_renamed_event(old_room_id: &str, next_room_id: &str) -> Value {
 /// @openapi message RoomKicked
 /// name: room:kicked
 #[must_use]
-pub fn room_kicked_event(room_id: &str) -> Value {
-    serde_json::to_value(RoomKickedMessage::new(room_id)).unwrap_or(Value::Null)
+pub fn room_kicked_event(room_id: &str) -> ServerMessage {
+    ServerMessage::room_kicked(room_id)
 }
 
 /// Presence entries for `presence:batch`: one per participant with the

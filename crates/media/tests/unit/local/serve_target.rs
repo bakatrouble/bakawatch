@@ -71,8 +71,11 @@ async fn provider_read_is_addressed_to_the_owner_only() {
     let event = rx.try_recv().expect("the read was published");
     assert_eq!(event.room_id.as_deref(), Some(room.as_str()));
     assert_eq!(event.target_user_id.as_deref(), Some(OWNER));
-    assert_eq!(event.value["type"], "local-media:read");
-    assert_eq!(event.value["targetUserId"], OWNER);
+    assert_eq!(event.value.message_type(), "local-media:read");
+    let bakawatch_schema::ws::ServerMessage::LocalMediaRead(read) = &event.value else {
+        panic!("expected local-media:read");
+    };
+    assert_eq!(read.target_user_id, OWNER);
 
     let members = HashSet::from([room.clone()]);
     assert!(event.delivers_to(&members, Some(OWNER)));

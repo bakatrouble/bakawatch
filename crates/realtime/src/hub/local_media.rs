@@ -2,8 +2,6 @@
 //! capabilities. Functions return the events for the sender; room changes
 //! publish through the hub.
 
-use serde_json::Value;
-
 use crate::room::gate::UNAUTHORIZED_CODE;
 use crate::room::state::now_ms;
 use bakawatch_media::local::relay::{
@@ -12,13 +10,14 @@ use bakawatch_media::local::relay::{
 use bakawatch_media::local::viewer::issue_viewer_capability;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::media::LocalMediaMeta;
 
 use super::RoomHub;
 use super::rooms::SocketId;
 use crate::dispatch::router::error_event;
 use crate::dispatch::s2c::capabilities_event_full;
-use crate::dispatch::snapshot::build_snapshot_value;
+use crate::dispatch::snapshot::build_snapshot_message;
 use crate::playlist::cmd::PlaylistCtx;
 use crate::playlist::local;
 use crate::room::store::RoomStateUpdateError;
@@ -45,7 +44,7 @@ pub fn accept_chunk_json(
     local_media_id: Option<&str>,
     data: Option<&str>,
     error: Option<&str>,
-) -> Vec<Value> {
+) -> Vec<ServerMessage> {
     match parse_chunk_payload(ChunkMessage {
         request_id,
         local_media_id,
@@ -101,7 +100,7 @@ pub async fn mark_ready(
     sock: SocketId,
     media_id: &str,
     meta: ReadyMeta,
-) -> Vec<Value> {
+) -> Vec<ServerMessage> {
     let meta = LocalMediaMeta {
         id: media_id.to_owned(),
         room_id: room.to_owned(),
@@ -152,7 +151,7 @@ pub async fn mark_ready(
         Ok((saved, ())) => {
             hub.fanout().publish(FanoutEvent::room(
                 room,
-                build_snapshot_value(&saved, serve.youtube_iframe_default),
+                build_snapshot_message(&saved, serve.youtube_iframe_default),
             ));
             Vec::new()
         }
@@ -185,7 +184,7 @@ pub async fn viewer_remint(
     room: Option<&str>,
     user: Option<&str>,
     role: Role,
-) -> Vec<Value> {
+) -> Vec<ServerMessage> {
     let (Some(room), Some(user)) = (room, user) else {
         return vec![error_event("invalid_payload", None)];
     };
@@ -197,20 +196,18 @@ pub async fn viewer_remint(
 
 /// Attach a fresh viewer capability to the `session:capabilities` events of
 /// a join reply. Does nothing without a store or when minting fails.
-pub async fn attach_viewer_token(hub: &RoomHub, room: &str, user: &str, direct: &mut [Value]) {
+pub async fn attach_viewer_token(
+    hub: &RoomHub,
+    room: &str,
+    user: &str,
+    direct: &mut [ServerMessage],
+) {
     let Ok(viewer_token) = issue_viewer_capability(hub.store(), room, user).await else {
         return;
     };
     for event in direct {
-        if let Ok(mut capabilities) = serde_json::from_value::<
-            bakawatch_schema::shared::SessionCapabilitiesMessage,
-        >(event.clone())
-            && capabilities.msg_type == "session:capabilities"
-        {
+        if let ServerMessage::SessionCapabilities(capabilities) = event {
             capabilities.payload.viewer_token = Some(viewer_token.clone());
-            if let Ok(rebuilt) = serde_json::to_value(&capabilities) {
-                *event = rebuilt;
-            }
         }
     }
 }

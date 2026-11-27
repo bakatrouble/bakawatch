@@ -83,7 +83,7 @@ viewer capability, local relay), `crate::config`, `crate::dispatch`,
 | `RoomBackend` | `struct { store: Store }`, `Clone, Debug` | Where joins and room state read/write. Failures fail closed; no in-memory stand-in. |
 | `RoomLoadError` | `enum { Store(#[from] RoomStoreError) }` | Transparent. |
 | `RoomBackend::new`, `store` | | |
-| `handle_join` | `async fn handle_join(&self, payload: &Value, account: Option<Caller>, config: &WsConfig, now_ms: i64) -> Vec<Value>` | Delegates to `dispatch::store_join::handle_join_live`; a fresh claim also registers the room in the SQL registry. |
+| `handle_join` | `async fn handle_join(&self, payload: &Value, account: Option<Caller>, config: &WsConfig, now_ms: i64) -> Vec<ServerMessage>` | Delegates to `dispatch::store_join::handle_join_live`; a fresh claim also registers the room in the SQL registry. |
 | `load` | `async fn load(&self, room_id: &str) -> Option<RoomState>` | `get_state(...).ok().flatten()`; store errors read as absent (the ticker skips the tick). |
 | `note_room_quiet` | `async fn note_room_quiet(&self, room_id: &str, now_ms: i64)` | CAS write setting `empty_since`; best-effort (a deleted room simply misses). |
 | `load_room` | `async fn load_room(&self, room_id) -> Result<Option<RoomState>, RoomLoadError>` | Distinct absent (`None`) vs failure. |
@@ -200,9 +200,9 @@ flowchart TD
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
 | `ResolveJob` | `struct { store: Store, fanout: Fanout, serve: WsConfig, room: String, actor: Option<String>, item_id: String }`, `Clone, Debug` | A lazy item waiting for its resolve. Carries its own handles so the worker never reads hub state a builder could replace. |
-| `run_playlist_command` | `async fn(hub: &RoomHub, serve: &WsConfig, cmd: &PlaylistCommand, room: &str, actor: Option<&str>, now: i64, can_mutate: bool) -> Vec<Value>` | `live::begin_playlist_live`; error → that one event. Publishes the snapshot; on `SyncOutcome::Resolve` enqueues a `ResolveJob`. Returns `Vec::new()` on success (the sender gets nothing direct). |
+| `run_playlist_command` | `async fn(hub: &RoomHub, serve: &WsConfig, cmd: &PlaylistCommand, room: &str, actor: Option<&str>, now: i64, can_mutate: bool) -> Vec<ServerMessage>` | `live::begin_playlist_live`; error → that one event. Publishes the snapshot; on `SyncOutcome::Resolve` enqueues a `ResolveJob`. Returns `Vec::new()` on success (the sender gets nothing direct). |
 | `run_resolve_job` | `async fn(job: ResolveJob)` | Worker side: `live::finish_playlist_resolve` (boxed); spawns the background duration/thumbnail jobs when present; routes each final event through `room_event`. |
-| `room_event` (private) | `fn room_event(room, actor: Option<&str>, event: Value) -> FanoutEvent` | A `room:error` goes to the actor when there is one; everything else to the room. |
+| `room_event` (private) | `fn room_event(room, actor: Option<&str>, event: ServerMessage) -> FanoutEvent` | A `ServerMessage::RoomError` goes to the actor when there is one; everything else to the room. |
 | `spawn_background_jobs` (private) | `fn spawn_background_jobs(store, fanout, serve, room, duration_job, thumbnail_job)` | Spawns one task: run the duration probe first; on success publish its snapshot and derive the thumbnail job from the saved state (a failed probe falls back to the job derived at resolve time); then run the thumbnail job and publish its snapshot. |
 
 ---
@@ -211,8 +211,8 @@ flowchart TD
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `run_preview` | `async fn run_preview(hub: &RoomHub, serve: &WsConfig, room: &str, caller_id: &str, url: &str) -> Vec<Value>` | Allow list; `preview::normalize_preview_input` (Jellyfin link → item page link); `validate_preview_url` with `SystemDns`; load the room (`room_not_found`/`internal` events) and canonicalize existing playlist URLs; `fetch_raw`; cap from `playlist_import_max_items`; `build_preview_entries`; `preview_jellyfin::mint_thumbnails`; new preview id; store the record (room, caller, entries, truncated, total); `save_preview` → `playlist:preview:result` or `internal`. Returns the events for the sender only. |
-| `fetch_raw` (private) | `async fn fetch_raw(serve, url) -> Result<Vec<RawEntry>, Value>` | A configured Jellyfin link → `collection_raw_entries` (error mapped to its event); otherwise build `YtDlp` (`internal` on failure) and `fetch_flat_entries` (`fetch_error_event`). |
+| `run_preview` | `async fn run_preview(hub: &RoomHub, serve: &WsConfig, room: &str, caller_id: &str, url: &str) -> Vec<ServerMessage>` | Allow list; `preview::normalize_preview_input` (Jellyfin link → item page link); `validate_preview_url` with `SystemDns`; load the room (`room_not_found`/`internal` events) and canonicalize existing playlist URLs; `fetch_raw`; cap from `playlist_import_max_items`; `build_preview_entries`; `preview_jellyfin::mint_thumbnails`; new preview id; store the record (room, caller, entries, truncated, total); `save_preview` → `playlist:preview:result` or `internal`. Returns the events for the sender only. |
+| `fetch_raw` (private) | `async fn fetch_raw(serve, url) -> Result<Vec<RawEntry>, Box<ServerMessage>>` | A configured Jellyfin link → `collection_raw_entries` (error mapped to its event); otherwise build `YtDlp` (`internal` on failure) and `fetch_flat_entries` (`fetch_error_event`). |
 
 ---
 
@@ -221,11 +221,11 @@ flowchart TD
 | Item | Shape / signature | Behaviour |
 | --- | --- | --- |
 | `ReadyMeta` | `struct { name: String, size_bytes: Option<u64>, content_type: Option<String> }` | Metadata of `local-media:ready`. |
-| `accept_chunk_json` | `fn accept_chunk_json(hub, request_id, local_media_id, data, error) -> Vec<Value>` | `parse_chunk_payload`; delivers to the parked read; malformed → `invalid_payload` event. |
+| `accept_chunk_json` | `fn accept_chunk_json(hub, request_id, local_media_id, data, error) -> Vec<ServerMessage>` | `parse_chunk_payload`; delivers to the parked read; malformed → `invalid_payload` event. |
 | `accept_chunk_frame` | `fn accept_chunk_frame(hub, frame: &[u8])` | `parse_chunk_frame`; malformed frames are dropped silently. |
 | `deliver` (private) | `fn deliver(hub, outcome: ChunkOutcome)` | Completes the pending read with bytes or a provider error. |
-| `mark_ready` | `async fn mark_ready(hub, room, owner, sock: SocketId, media_id, meta: ReadyMeta) -> Vec<Value>` | Writes `LocalMediaMeta` (`ready: true`), `media.owner_add`; failure → `internal`. Marks the provider table. Then CAS-updates the room with `local::apply_local_ready`; success publishes a snapshot; `Mutate(())`/`NotFound`/`Unavailable` are silent; other errors → `internal`. |
+| `mark_ready` | `async fn mark_ready(hub, room, owner, sock: SocketId, media_id, meta: ReadyMeta) -> Vec<ServerMessage>` | Writes `LocalMediaMeta` (`ready: true`), `media.owner_add`; failure → `internal`. Marks the provider table. Then CAS-updates the room with `local::apply_local_ready`; success publishes a snapshot; `Mutate(())`/`NotFound`/`Unavailable` are silent; other errors → `internal`. |
 | `mark_unready` | `fn mark_unready(hub, room, media_id, sock)` | `providers.mark_unready`; viewer capabilities are kept (410 while offline). |
 | `provider_socket_closed` | `fn provider_socket_closed(hub, sock)` | `providers.socket_gone(sock)` so a closed owner tab reads as offline. |
-| `viewer_remint` | `async fn viewer_remint(hub, room: Option<&str>, user: Option<&str>, role: Role) -> Vec<Value>` | Missing room/user → `invalid_payload`. `issue_viewer_capability` → `session:capabilities` with the new `viewerToken`, or `internal`. |
-| `attach_viewer_token` | `async fn attach_viewer_token(hub, room, user, direct: &mut [Value])` | Mints a viewer capability and patches every `session:capabilities` event in `direct`; silently does nothing on a mint failure or non-matching events. |
+| `viewer_remint` | `async fn viewer_remint(hub, room: Option<&str>, user: Option<&str>, role: Role) -> Vec<ServerMessage>` | Missing room/user → `invalid_payload`. `issue_viewer_capability` → `session:capabilities` with the new `viewerToken`, or `internal`. |
+| `attach_viewer_token` | `async fn attach_viewer_token(hub, room, user, direct: &mut [ServerMessage])` | Mints a viewer capability and patches the payload of every `ServerMessage::SessionCapabilities` in `direct`; silently does nothing on a mint failure or non-matching events. |

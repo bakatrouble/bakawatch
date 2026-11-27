@@ -7,6 +7,7 @@ use bakawatch_realtime::identity::argon::set_join_password;
 use bakawatch_realtime::room::lifecycle::admission::create_room;
 use bakawatch_realtime::room::store::room_state_update;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
+use bakawatch_schema::ws::ServerMessage;
 use governor::clock::FakeRelativeClock;
 
 fn join_payload(room: Option<&str>, user: &str, password: Option<&str>) -> Value {
@@ -43,12 +44,11 @@ async fn room_with_password(store: &bakawatch_store::Store, password: &str) -> S
     room_id
 }
 
-fn rejected_reason(events: &[Value]) -> Option<&str> {
+fn rejected_reason(events: &[ServerMessage]) -> Option<&str> {
     assert_eq!(events.len(), 1, "one reply: {events:?}");
-    if events[0]["type"] == "room:join:rejected" {
-        events[0]["payload"]["reason"].as_str()
-    } else {
-        None
+    match &events[0] {
+        ServerMessage::RoomJoinRejected(rejected) => Some(rejected.payload.reason.as_str()),
+        _ => None,
     }
 }
 
@@ -70,7 +70,10 @@ async fn live_join_on_missing_slug_is_refused_and_creates_nothing() {
 
     let events = handle_join_live(&store, &payload, None, &limits, &config, 1000).await;
     assert_eq!(rejected_reason(&events), Some("room_not_found"));
-    assert_eq!(events[0]["payload"]["roomId"], slug);
+    let ServerMessage::RoomJoinRejected(rejected) = &events[0] else {
+        panic!("expected room:join:rejected");
+    };
+    assert_eq!(rejected.payload.room_id.as_deref(), Some(slug));
 
     assert!(
         store
@@ -118,7 +121,10 @@ async fn live_join_on_missing_slug_is_refused_and_creates_nothing() {
     });
     let events = handle_join_live(&store, &blank, None, &limits, &config, 1002).await;
     assert_eq!(rejected_reason(&events), Some("room_not_found"));
-    assert!(events[0]["payload"]["roomId"].is_null());
+    let ServerMessage::RoomJoinRejected(rejected) = &events[0] else {
+        panic!("expected room:join:rejected");
+    };
+    assert!(rejected.payload.room_id.is_none());
 }
 
 /// An account join on a missing slug is refused the same way, and the
@@ -167,7 +173,7 @@ async fn live_join_of_created_room_succeeds() {
         "sessionKind": "room",
     });
     let events = handle_join_live(&store, &owner_join, None, &limits, &config, 2000).await;
-    assert_eq!(events[0]["type"], "room:snapshot", "{events:?}");
+    assert_eq!(events[0].message_type(), "room:snapshot", "{events:?}");
 
     // The stored identity refuses a different secret for the same user id.
     let impostor = json!({
@@ -196,7 +202,7 @@ async fn live_join_password_accepts_and_rejects() {
         4000,
     )
     .await;
-    assert_eq!(accepted[0]["type"], "room:snapshot", "{accepted:?}");
+    assert_eq!(accepted[0].message_type(), "room:snapshot", "{accepted:?}");
 
     let wrong = handle_join_live(
         &store,
@@ -279,5 +285,5 @@ async fn live_join_rate_limit_rejects_after_wrong_passwords() {
         6001,
     )
     .await;
-    assert_eq!(other[0]["type"], "room:snapshot", "{other:?}");
+    assert_eq!(other[0].message_type(), "room:snapshot", "{other:?}");
 }

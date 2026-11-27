@@ -6,9 +6,10 @@ Files: `crates/schema/src/ws/server/mod.rs`,
 
 `ServerMessage` is serialize-only: the inner structs own the `type` field, so a
 tagged round-trip would erase it on decode. Emitters build a variant through a
-constructor and serialize with `into_value`/`into_text`, so the emitted JSON
-matches the AsyncAPI schema by construction instead of an ad hoc `json!`
-literal.
+constructor, the in-process fan-out (`FanoutEvent::value`) and the direct
+replies carry the typed message, and the transport serializes with
+`into_text`, so the emitted JSON matches the AsyncAPI schema by construction
+instead of an ad hoc `json!` literal.
 
 ## `ServerMessage` (`server/message.rs`)
 
@@ -26,6 +27,7 @@ pub enum ServerMessage { ... }
 | `RoomSnapshot` | `room:snapshot` | `Box<RoomSnapshotMessage>` | yes |
 | `RoomControl` | `room:control` | `RoomControlMessage` | yes |
 | `RoomDeleted` | `room:deleted` | `RoomDeletedMessage` | yes |
+| `RoomRenamed` | `room:renamed` | `RoomRenamedMessage` | yes (old slug) |
 | `RoomKicked` | `room:kicked` | `RoomKickedMessage` | yes |
 | `RoomJoinRejected` | `room:join:rejected` | `RoomJoinRejectedMessage` | payload only |
 | `AdmissionChanged` | `room:admission:changed` | `AdmissionChangedMessage` | yes |
@@ -37,10 +39,9 @@ pub enum ServerMessage { ... }
 | `LocalMediaRead` | `local-media:read` | `LocalMediaReadMessage` | yes |
 | `LocalMediaSignalReceive` | `local-media:webrtc:signal` | `LocalMediaSignalReceiveMessage` | yes |
 
-`RoomRenamedMessage` (`room:renamed`) is defined in
-`shared/room/notices/lifecycle.rs` but is **not** a `ServerMessage` variant.
-The realtime dispatcher emits it directly as a raw `Value`: `room_renamed_event`
-in `crates/realtime/src/dispatch/s2c.rs`.
+`room_renamed(old_room_id, next_room_id)` is the move notice, fanned out on
+the old slug (`room_renamed_event` in `crates/realtime/src/dispatch/s2c.rs`);
+the client re-joins `nextRoomId`.
 
 ### Constructors
 
@@ -50,6 +51,7 @@ in `crates/realtime/src/dispatch/s2c.rs`.
 | `room_control_structure(state)` | `room:control` with the join/ticker shape |
 | `room_control_playback(state, server_wall_now_ms)` | `room:control` with the playback shape |
 | `room_deleted(room_id)` | `room:deleted` |
+| `room_renamed(old_room_id, next_room_id)` | `room:renamed` |
 | `room_kicked(room_id)` | `room:kicked` |
 | `join_rejected(reason, room_id: Option<&str>)` | `room:join:rejected`; `roomId` null when unresolved |
 | `admission_changed(state)` | `room:admission:changed` from the public view |

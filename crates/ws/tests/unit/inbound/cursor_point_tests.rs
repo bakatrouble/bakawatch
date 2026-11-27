@@ -12,6 +12,8 @@ use bakawatch_realtime::dispatch::join::SessionKind;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
+use bakawatch_schema::shared::RoomControlPayload;
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_ws::WsState;
 use bakawatch_ws::inbound::SocketState;
 use bakawatch_ws::inbound::dispatch_inbound_envelope;
@@ -103,10 +105,21 @@ async fn point_fans_out_room_control_and_keeps_the_anchor() {
     assert!(ok);
     let events = drain(&mut rx);
     assert_eq!(events.len(), 1, "one point fans out exactly one control");
-    assert_eq!(events[0].value["type"], "room:control");
-    let pointer = &events[0].value["payload"]["position"]["playback"]["pointers"]["owner-1"];
-    assert_eq!(pointer["x"], 0.25);
-    assert_eq!(pointer["y"], 0.75);
+    assert_eq!(events[0].value.message_type(), "room:control");
+    let ServerMessage::RoomControl(control) = &events[0].value else {
+        panic!("expected room:control");
+    };
+    let RoomControlPayload::Playback(payload) = &control.payload else {
+        panic!("expected the playback shape");
+    };
+    let pointer = payload
+        .position
+        .playback
+        .pointers
+        .get("owner-1")
+        .expect("pointer");
+    assert_eq!(pointer.x, 0.25);
+    assert_eq!(pointer.y, 0.75);
     assert_eq!(
         anchor(&state).await,
         before,

@@ -4,6 +4,7 @@ use bakawatch_media::local::relay::encode_chunk_frame;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::hub::local_media::{self, ReadyMeta};
 use bakawatch_schema::room::{OwnerKind, create_room_state};
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::media::LocalMediaMeta;
 
 const OWNER_SOCKET: u64 = 1;
@@ -75,8 +76,11 @@ async fn a_guest_cannot_announce_another_users_media() {
     };
     let reply = local_media::mark_ready(&hub, &room, "guest", GUEST_SOCKET, &media, meta).await;
     assert_eq!(reply.len(), 1);
-    assert_eq!(reply[0]["type"], "room:error");
-    assert_eq!(reply[0]["payload"]["code"], "unauthorized");
+    assert_eq!(reply[0].message_type(), "room:error");
+    let ServerMessage::RoomError(error) = &reply[0] else {
+        panic!("expected room:error");
+    };
+    assert_eq!(error.payload.code, "unauthorized");
     assert!(!hub.providers().is_online(&room, &media));
     let stored = store
         .media

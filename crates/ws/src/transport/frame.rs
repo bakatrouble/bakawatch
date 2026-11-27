@@ -14,7 +14,7 @@ use tracing::Instrument as _;
 
 use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_schema::ws::ClientMessage;
+use bakawatch_schema::ws::{ClientMessage, ServerMessage};
 
 use crate::WsState;
 use crate::inbound::{SocketState, dispatch_inbound_envelope, room_for_message};
@@ -59,7 +59,7 @@ fn nack_unparsable(
     bakawatch_telemetry::ws_span::record_nack("invalid_payload");
     out_tx
         .try_send(Message::Text(
-            error_event("invalid_payload", None).to_string().into(),
+            error_event("invalid_payload", None).into_text().into(),
         ))
         .is_ok()
 }
@@ -192,13 +192,13 @@ impl FrameContext<'_> {
         // last frame this socket sends.
         if is_room_deleted(&event) {
             if let Some(exit) =
-                send_or_close(self.out_tx, Message::Text(event.value.to_string().into()))
+                send_or_close(self.out_tx, Message::Text(event.value.into_text().into()))
             {
                 return Some(exit);
             }
             return Some(SocketExit::new(1000, "room deleted", true));
         }
-        send_or_close(self.out_tx, Message::Text(event.value.to_string().into()))
+        send_or_close(self.out_tx, Message::Text(event.value.into_text().into()))
     }
 
     async fn frame(&mut self, sock: &mut SocketState, message: Message) -> Option<SocketExit> {
@@ -214,15 +214,16 @@ impl FrameContext<'_> {
 }
 
 fn is_room_deleted(event: &FanoutEvent) -> bool {
-    serde_json::from_value::<bakawatch_schema::shared::RoomDeletedMessage>(event.value.clone())
-        .is_ok_and(|msg| msg.msg_type == "room:deleted")
+    matches!(event.value, ServerMessage::RoomDeleted(_))
 }
 
 /// One thing the forwarder loop woke up for.
 pub(super) enum LoopEvent {
     Frame(Option<Result<Message, axum::Error>>),
     Tick,
-    Fanout(Result<FanoutEvent, tokio::sync::broadcast::error::RecvError>),
+    /// Boxed: a `FanoutEvent` carries the typed message, so the enum arm would
+    /// outweigh the others.
+    Fanout(Box<Result<FanoutEvent, tokio::sync::broadcast::error::RecvError>>),
     Shutdown,
 }
 
@@ -236,7 +237,7 @@ pub(super) async fn next_event(
     tokio::select! {
         message = stream.next() => LoopEvent::Frame(message),
         _ = ticker.tick() => LoopEvent::Tick,
-        event = fanout_rx.recv() => LoopEvent::Fanout(event),
+        event = fanout_rx.recv() => LoopEvent::Fanout(Box::new(event)),
         _ = shutdown_rx.changed() => LoopEvent::Shutdown,
     }
 }
@@ -256,7 +257,7 @@ impl LoopEvent {
             LoopEvent::Tick => ctx.heartbeat.tick(pong_timeout).or_else(|| {
                 send_or_close(ctx.out_tx, Message::Ping(Bytes::from_static(b"bakawatch")))
             }),
-            LoopEvent::Fanout(event) => ctx.fanout(sock, event).await,
+            LoopEvent::Fanout(event) => ctx.fanout(sock, *event).await,
             LoopEvent::Shutdown => Some(SocketExit::new(CLOSE_DRAINING, "server draining", true)),
         }
     }

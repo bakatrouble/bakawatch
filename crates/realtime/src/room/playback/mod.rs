@@ -10,7 +10,6 @@
 //! every success bumps `generation` and logs.
 
 use bakawatch_schema::instant::from_unix_millis;
-use serde_json::Value;
 
 use crate::room::actionlog::append_with_limit;
 use bakawatch_schema::room::action_detail::{
@@ -18,7 +17,7 @@ use bakawatch_schema::room::action_detail::{
 };
 use bakawatch_schema::room::{ActionLogEntry, PlaylistItem, RoomState};
 use bakawatch_schema::shared::PlaybackCommand;
-use bakawatch_schema::shared::RoomControlMessage;
+use bakawatch_schema::ws::ServerMessage;
 
 /// Projected playhead: frozen at the anchor while paused, else advanced by
 /// elapsed wall-clock × rate, capped at the
@@ -287,9 +286,8 @@ pub fn apply_command(
 /// playback state, current index, update time, and the wall-clock publish
 /// time — never the playback timeline stamp.
 #[must_use]
-pub fn control_event(state: &RoomState, server_wall_now_ms: i64) -> Value {
-    serde_json::to_value(RoomControlMessage::playback(state, server_wall_now_ms))
-        .unwrap_or(Value::Null)
+pub fn control_event(state: &RoomState, server_wall_now_ms: i64) -> ServerMessage {
+    ServerMessage::room_control_playback(state, server_wall_now_ms)
 }
 
 pub mod sponsor;

@@ -10,11 +10,9 @@
 //! `room:error` goes back to the sender only. On the Fake (in-memory test)
 //! backend the resolver never runs: add/retry leave the item `resolving`.
 
-use serde_json::Value;
-
 use crate::config::WsConfig;
 use crate::dispatch::router::error_event;
-use crate::dispatch::snapshot::build_snapshot_value;
+use crate::dispatch::snapshot::build_snapshot_message;
 use crate::playlist::advance::{ADVANCE_MESSAGE_TYPE, AdvanceOutcome, advance};
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
 use crate::playlist::player_writeback::{item_duration, item_error, item_title};
@@ -30,6 +28,7 @@ use bakawatch_media::sponsorblock::enrich_resolved;
 use bakawatch_media::ytdlp::{YtDlp, YtDlpConfig};
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PlaylistCommand;
+use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::Store;
 
 /// What [`apply_sync_op`] did: finished, or needs the resolver run for an item.
@@ -214,7 +213,7 @@ pub async fn begin_playlist_live(
     actor_id: Option<&str>,
     now_ms: i64,
     can_mutate: bool,
-) -> Result<(RoomState, SyncOutcome), Value> {
+) -> Result<(RoomState, SyncOutcome), Box<ServerMessage>> {
     let ctx = PlaylistCtx {
         actor_id,
         now_ms,
@@ -233,9 +232,9 @@ pub async fn begin_playlist_live(
             );
             Ok(ok)
         }
-        Err(RoomStateUpdateError::Mutate(e)) => Err(e.event()),
-        Err(RoomStateUpdateError::NotFound) => Err(error_event("room_not_found", None)),
-        Err(_) => Err(error_event("internal", None)),
+        Err(RoomStateUpdateError::Mutate(e)) => Err(Box::new(e.event())),
+        Err(RoomStateUpdateError::NotFound) => Err(Box::new(error_event("room_not_found", None))),
+        Err(_) => Err(Box::new(error_event("internal", None))),
     }
 }
 
@@ -253,7 +252,11 @@ pub async fn finish_playlist_resolve(
     room_id: &str,
     actor_id: Option<&str>,
     item_id: &str,
-) -> (Vec<Value>, Option<DurationJob>, Option<ThumbnailJob>) {
+) -> (
+    Vec<ServerMessage>,
+    Option<DurationJob>,
+    Option<ThumbnailJob>,
+) {
     let allow = allowlist(serve);
     let resolve_allow = allow.clone();
     let target = crate::resolve::first_play::FirstPlayTarget {
@@ -277,7 +280,7 @@ pub async fn finish_playlist_resolve(
             let duration = duration_job_for(&saved, room_id, item_id);
             let job = thumbnail_job_for(&saved, room_id, item_id);
             (
-                vec![build_snapshot_value(&saved, serve.youtube_iframe_default)],
+                vec![build_snapshot_message(&saved, serve.youtube_iframe_default)],
                 duration,
                 job,
             )

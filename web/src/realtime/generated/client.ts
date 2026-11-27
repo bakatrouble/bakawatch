@@ -860,7 +860,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
   /**
    * `room:snapshot` payload: the full public room projection. `displayName` is null when unset; unknown future state fields never ride along.
    * 
-   * Matches [`crate::realtime::dispatch::snapshot::build_snapshot_value`]: the payload repeats `roomId` alongside the nested projection.
+   * Matches [`crate::realtime::dispatch::snapshot::build_snapshot_message`]: the payload repeats `roomId` alongside the nested projection.
    */
   payload: {
     /** Room the snapshot belongs to. */

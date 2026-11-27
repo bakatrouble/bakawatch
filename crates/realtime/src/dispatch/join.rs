@@ -18,8 +18,7 @@ use crate::room::lifecycle::admission::anonymous_caller;
 use crate::room::security::RoomSecurityError;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
-use bakawatch_schema::shared::RoomControlMessage;
-use bakawatch_schema::shared::{RoomJoinRejectedMessage, SessionCapabilitiesMessage};
+use bakawatch_schema::ws::ServerMessage;
 
 pub use bakawatch_schema::shared::SessionKind;
 
@@ -151,18 +150,14 @@ pub(crate) async fn check_password(
 /// @openapi message RoomJoinRejected
 /// name: room:join:rejected
 #[must_use]
-pub fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> Value {
-    serde_json::to_value(RoomJoinRejectedMessage::new(reason.reason(), room_id))
-        .unwrap_or(Value::Null)
+pub fn rejected_event(reason: JoinReject, room_id: Option<&str>) -> ServerMessage {
+    ServerMessage::join_rejected(reason.reason(), room_id)
 }
 
 /// `session:capabilities` S2C envelope for the joined user.
 #[must_use]
-pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
-    serde_json::to_value(SessionCapabilitiesMessage::new(
-        room_id, user_id, role, None,
-    ))
-    .unwrap_or(Value::Null)
+pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> ServerMessage {
+    ServerMessage::capabilities(room_id, user_id, role, None)
 }
 
 // `room:control` S2C envelope: emitted whenever the structure changes
@@ -176,6 +171,6 @@ pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
 /// @openapi message RoomControl
 /// name: room:control
 #[must_use]
-pub fn control_event(state: &RoomState) -> Value {
-    serde_json::to_value(RoomControlMessage::structure(state)).unwrap_or(Value::Null)
+pub fn control_event(state: &RoomState) -> ServerMessage {
+    ServerMessage::room_control_structure(state)
 }

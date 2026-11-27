@@ -11,7 +11,9 @@ Sources: `crates/schema/src/shared/room/notices/*`,
 `web/src/composables/{useRoomConnection,useJoinPassword,useRoomErrorToast,useRoomSecurity}.ts`.
 
 Eight message types that announce a lifecycle, capability, clock or refusal
-event rather than room state.
+event rather than room state. Each is a `ServerMessage` variant; the fan-out
+carries the typed message and the transport serialises it with
+`ServerMessage::into_text()`.
 
 | Type | Room scoped | Recipients | Built by |
 | --- | --- | --- | --- |
@@ -86,9 +88,9 @@ after `store.rooms.rename_room` returned `RenameOutcome::Renamed`:
 A `RenameOutcome::Taken` / `NotFound` / store error rolls the record back and
 returns an HTTP error; no socket event is sent.
 
-`room:renamed` is not a `ServerMessage` variant (see
-[11-asyncapi-check.md](11-asyncapi-check.md)); it is serialised from
-`RoomRenamedMessage` directly.
+`room:renamed` is `ServerMessage::RoomRenamed`, built by
+`s2c::room_renamed_event` from `RoomRenamedMessage` (see
+[11-asyncapi-check.md](11-asyncapi-check.md)).
 
 ### Client reaction
 

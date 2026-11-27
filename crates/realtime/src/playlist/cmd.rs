@@ -7,7 +7,6 @@
 //! lives in [`crate::resolve::live`].
 
 use bakawatch_schema::instant::from_unix_millis;
-use serde_json::Value;
 
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
 use crate::room::actionlog::append_with_limit;
@@ -20,6 +19,7 @@ use bakawatch_schema::room::action_detail::{
     PlaylistResolveDetail, ResolveStatus,
 };
 use bakawatch_schema::room::{ActionLogEntry, PlaylistItem, RoomState};
+use bakawatch_schema::ws::ServerMessage;
 
 /// `room:error` codes for playlist ops.
 pub const PLAYLIST_LIMIT_CODE: &str = "playlist_limit";
@@ -61,7 +61,7 @@ impl PlaylistCmdError {
     }
 
     #[must_use]
-    pub fn event(&self) -> Value {
+    pub fn event(&self) -> ServerMessage {
         error_event(self.code(), None)
     }
 }
