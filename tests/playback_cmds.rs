@@ -25,7 +25,7 @@ use serde_json::{Value, json};
 
 use bakawatch_realtime::room::playback::{apply_command, control_event};
 use bakawatch_schema::room::action_detail::{
-    ActionLogDetail, PlaybackPauseDetail, PlaybackSeekDetail, StoredActionLogDetail,
+    ActionLogDetail, PlaybackPauseDetail, PlaybackSeekDetail,
 };
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, RoomState};
@@ -97,12 +97,10 @@ fn pause_freezes_projected_playhead_and_logs() {
     );
     assert_eq!(
         entry.detail,
-        Some(StoredActionLogDetail::Known(
-            ActionLogDetail::PlaybackPause(PlaybackPauseDetail {
-                at_ms: 3000,
-                client_current_time_ms: Some(1234.0),
-            })
-        ))
+        Some(ActionLogDetail::PlaybackPause(PlaybackPauseDetail {
+            at_ms: 3000,
+            client_current_time_ms: Some(1234.0),
+        }))
     );
 }
 
@@ -145,12 +143,10 @@ fn seek_clamps_to_item_duration_and_advances_clock() {
     assert_eq!(entry.action, "playback:seek");
     assert_eq!(
         entry.detail,
-        Some(StoredActionLogDetail::Known(ActionLogDetail::PlaybackSeek(
-            PlaybackSeekDetail {
-                from_ms: 0,
-                to_ms: 60_000,
-            }
-        )))
+        Some(ActionLogDetail::PlaybackSeek(PlaybackSeekDetail {
+            from_ms: 0,
+            to_ms: 60_000,
+        }))
     );
 }
 

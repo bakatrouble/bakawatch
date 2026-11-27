@@ -244,7 +244,6 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "RoomSettingsPatch",
     "RoomSnapshotPayload",
     "ActionLogSnapshotEntry",
-    "StoredActionLogDetail",
     "ActionLogDetail",
     "OwnershipTransferredDetail",
     "TransferReason",

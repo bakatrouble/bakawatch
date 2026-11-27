@@ -68,7 +68,7 @@ classDiagram
         +String action
         +Option~String~ actorId
         +i64 at
-        +Option~StoredActionLogDetail~ detail
+        +Option~ActionLogDetail~ detail
     }
 
     class ActionLogDetail {
@@ -139,9 +139,9 @@ classDiagram
 Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `moderator`,
 `guest`), `TransferReason` (`prune`, `cleanup`, `join-missing`),
 `WaitEndReason` (`resumed`, `capped`, `released`, `cancelled`), `ResolveStatus`
-(`ready`, `error`). An action-log `detail` is `ActionLogDetail` when this
-version models the action code and an untouched JSON value otherwise
-(`StoredActionLogDetail::Unstructured`). Playlist item ids are
+(`ready`, `error`). An action-log `detail` is an `ActionLogDetail` that decodes
+against its action code; an entry whose detail does not decode is dropped on
+read. Playlist item ids are
 `item-{revision}` (`playlist/cmd.rs`), unique within a room.
 
 ## 2. Valkey keys

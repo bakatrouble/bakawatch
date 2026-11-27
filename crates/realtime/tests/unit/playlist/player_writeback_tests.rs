@@ -8,9 +8,7 @@ use serde_json::json;
 use crate::support::decode_playlist;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::resolve::live::apply_sync_op;
-use bakawatch_schema::room::action_detail::{
-    ActionLogDetail, PlaylistItemErrorDetail, StoredActionLogDetail,
-};
+use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaylistItemErrorDetail};
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState, create_room_state};
 use bakawatch_schema::ws::ClientMessage;
 
@@ -93,11 +91,11 @@ fn item_error_is_logged_with_item_and_message() {
     assert_eq!(entry.action, "playlist.item_error");
     assert_eq!(
         entry.detail,
-        Some(StoredActionLogDetail::Known(
-            ActionLogDetail::PlaylistItemError(PlaylistItemErrorDetail {
+        Some(ActionLogDetail::PlaylistItemError(
+            PlaylistItemErrorDetail {
                 item_id: "item-1".to_owned(),
                 error: "boom".to_owned(),
-            })
+            }
         ))
     );
 }

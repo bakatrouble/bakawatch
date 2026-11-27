@@ -1014,9 +1014,9 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       actorUsername?: string;
       action: string;
       /**
-       * The stored `detail` of one log entry: a known action's shape, or JSON from another server version kept verbatim.
+       * Detail of one action this server records, keyed by the action code.
        * 
-       * Serialized untagged, so `Known` writes the detail object and `Unstructured` writes the value it holds unchanged. The enum exists only for the persisted record and the snapshot payload; writers construct [`ActionLogDetail`].
+       * Serialized untagged: the variant's struct *is* the `detail` object, and [`ActionLogDetail::action`] is the code the entry stores beside it.
        */
       payload?: ({
         previousOwnerId: string;

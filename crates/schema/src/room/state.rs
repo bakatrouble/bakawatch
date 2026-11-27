@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use serde::{Deserialize, Deserializer, Serialize};
 use time::OffsetDateTime;
 
-use super::action_detail::{ActionLogDetail, StoredActionLogDetail};
+use super::action_detail::ActionLogDetail;
 use super::playback::Playback;
 use super::playlist::PlaylistItem;
 use super::presence::PresenceFields;
@@ -137,7 +137,7 @@ pub struct ActionLogEntry {
     #[serde(with = "time::serde::rfc3339")]
     pub at: OffsetDateTime,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub detail: Option<StoredActionLogDetail>,
+    pub detail: Option<ActionLogDetail>,
 }
 
 impl ActionLogEntry {
@@ -164,7 +164,7 @@ impl ActionLogEntry {
             action: detail.action().to_owned(),
             actor_id: actor_id.map(str::to_owned),
             at,
-            detail: Some(StoredActionLogDetail::Known(detail)),
+            detail: Some(detail),
         }
     }
 }
@@ -187,13 +187,17 @@ impl<'de> Deserialize<'de> for ActionLogEntry {
         }
 
         let raw = Raw::deserialize(deserializer)?;
+        let detail = match raw.detail {
+            None => None,
+            Some(value) => Some(ActionLogDetail::decode(&raw.action, value).ok_or_else(|| {
+                serde::de::Error::custom(format!("detail does not match action {}", raw.action))
+            })?),
+        };
         Ok(Self {
-            action: raw.action.clone(),
+            action: raw.action,
             actor_id: raw.actor_id,
             at: raw.at,
-            detail: raw
-                .detail
-                .map(|detail| StoredActionLogDetail::decode(&raw.action, detail)),
+            detail,
         })
     }
 }
@@ -281,6 +285,7 @@ pub struct RoomState {
     pub playlist: Vec<PlaylistItem>,
     pub playback: Playback,
     pub participants: HashMap<String, Participant>,
+    #[serde(deserialize_with = "crate::room::actionlog::deserialize_action_log")]
     pub action_log: Vec<ActionLogEntry>,
     pub room_security: RoomSecurity,
     /// When the room was created (never changes).

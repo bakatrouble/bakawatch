@@ -58,6 +58,7 @@ pub struct DurableRoom {
 pub struct EphemeralRoom {
     pub playback: Playback,
     pub generation: u64,
+    #[serde(deserialize_with = "crate::room::actionlog::deserialize_action_log")]
     pub action_log: Vec<ActionLogEntry>,
     #[serde(default)]
     pub participants: HashMap<String, EphemeralParticipant>,

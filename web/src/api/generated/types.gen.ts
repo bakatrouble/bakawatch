@@ -25,7 +25,7 @@ export type ActionLogSnapshotEntry = {
     /**
      * The entry's detail, already typed per action (or kept verbatim for a code this version does not model).
      */
-    payload?: StoredActionLogDetail;
+    payload?: ActionLogDetail;
 };
 
 /**
@@ -1495,13 +1495,6 @@ export type StallNotice = {
      */
     atMs: number;
 };
-
-/**
- * The stored `detail` of one log entry: a known action's shape, or JSON from another server version kept verbatim.
- *
- * Serialized untagged, so `Known` writes the detail object and `Unstructured` writes the value it holds unchanged. The enum exists only for the persisted record and the snapshot payload; writers construct [`ActionLogDetail`].
- */
-export type StoredActionLogDetail = ActionLogDetail;
 
 /**
  * One playlist text track. `serde` is camelCase for later wire use.

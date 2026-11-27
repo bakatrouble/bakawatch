@@ -5,11 +5,9 @@
 //! instead of JSON maps and the snapshot projection has nothing to lift out.
 //!
 //! The wire spelling is unchanged: every variant serializes as the same
-//! camelCase object the untyped writer used to build. A detail that does not
-//! fit its action — an older code this server no longer records, a future
-//! code, a non-object, or an object carrying fields this version does not
-//! know — becomes [`StoredActionLogDetail::Unstructured`] and round-trips
-//! verbatim, so a log written before this type existed still loads.
+//! camelCase object the writer builds. A stored detail that does not decode
+//! against its action code (a code this server does not record, or a shape
+//! with fields this version does not know) is dropped when the log is read.
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -311,30 +309,12 @@ impl ActionLogDetail {
     }
 }
 
-/// The stored `detail` of one log entry: a known action's shape, or JSON
-/// from another server version kept verbatim.
-///
-/// Serialized untagged, so `Known` writes the detail object and
-/// `Unstructured` writes the value it holds unchanged. The enum exists only
-/// for the persisted record and the snapshot payload; writers construct
-/// [`ActionLogDetail`].
-/// @openapi
-#[derive(Clone, Debug, PartialEq, Serialize)]
-#[serde(untagged)]
-pub enum StoredActionLogDetail {
-    Known(ActionLogDetail),
-    /// JSON from an action this version does not model (older or future
-    /// code, a non-object, or a known code with fields this version does not
-    /// know). Never dropped, so a deploy never loses log rows.
-    /// @openapi skip
-    Unstructured(Value),
-}
-
-impl StoredActionLogDetail {
-    /// Decode a stored `detail` against its action code. A value the action's
-    /// shape does not accept (or an unknown action) is kept verbatim.
+impl ActionLogDetail {
+    /// Decode a stored `detail` against its action code. `None` when the
+    /// action is not one this version records, or the value does not match
+    /// the action's shape: the log reader drops such entries.
     #[must_use]
-    pub fn decode(action: &str, detail: Value) -> Self {
+    pub fn decode(action: &str, detail: Value) -> Option<Self> {
         match action {
             "ownership.transferred" => Self::known(detail, ActionLogDetail::OwnershipTransferred),
             "participant.kick" => Self::known(detail, ActionLogDetail::ParticipantKick),
@@ -359,18 +339,15 @@ impl StoredActionLogDetail {
             "playlist.item_error" => Self::known(detail, ActionLogDetail::PlaylistItemError),
             "playlist.item_duration" => Self::known(detail, ActionLogDetail::PlaylistItemDuration),
             "playlist.item_title" => Self::known(detail, ActionLogDetail::PlaylistItemTitle),
-            _ => Self::Unstructured(detail),
+            _ => None,
         }
     }
 
-    /// Strict decode into `variant`; any shape mismatch keeps the raw value.
-    fn known<T>(detail: Value, variant: fn(T) -> ActionLogDetail) -> Self
+    /// Strict decode into `variant`; `None` on any shape mismatch.
+    fn known<T>(detail: Value, variant: fn(T) -> ActionLogDetail) -> Option<Self>
     where
         T: serde::de::DeserializeOwned,
     {
-        match serde_json::from_value(detail.clone()) {
-            Ok(parsed) => Self::Known(variant(parsed)),
-            Err(_) => Self::Unstructured(detail),
-        }
+        serde_json::from_value(detail).ok().map(variant)
     }
 }

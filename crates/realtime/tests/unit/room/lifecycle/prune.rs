@@ -6,7 +6,7 @@ use bakawatch_realtime::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
 use bakawatch_realtime::room::state::{add_participant, now_ms};
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::action_detail::{
-    ActionLogDetail, OwnershipTransferredDetail, StoredActionLogDetail, TransferReason,
+    ActionLogDetail, OwnershipTransferredDetail, TransferReason,
 };
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState, create_room_state};
 use bakawatch_store::Store;
@@ -101,12 +101,12 @@ async fn owner_gone_past_grace_hands_over_to_moderator_and_logs_it() {
     assert_eq!(entry.action, OWNERSHIP_TRANSFERRED_ACTION);
     assert_eq!(
         entry.detail,
-        Some(StoredActionLogDetail::Known(
-            ActionLogDetail::OwnershipTransferred(OwnershipTransferredDetail {
+        Some(ActionLogDetail::OwnershipTransferred(
+            OwnershipTransferredDetail {
                 previous_owner_id: "owner-1".to_owned(),
                 new_owner_id: "mod-1".to_owned(),
                 reason: Some(TransferReason::Prune),
-            })
+            }
         )),
         "the prune path logs the transfer detail"
     );

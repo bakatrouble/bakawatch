@@ -6,7 +6,7 @@ use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::action_detail::{
     ActionLogDetail, OwnershipTransferredDetail, PlaybackSeekDetail, PlaylistItemTitleDetail,
-    PlaylistResolveDetail, ResolveStatus, StoredActionLogDetail, TransferReason,
+    PlaylistResolveDetail, ResolveStatus, TransferReason,
 };
 use bakawatch_schema::room::{
     ActionLogEntry, ActionLogSnapshotEntry, Participant, Role, RoomState, create_room_state,
@@ -94,12 +94,12 @@ fn transfer_entry_carries_old_new_and_reason() {
         assert_eq!(entry.action, OWNERSHIP_TRANSFERRED_ACTION);
         assert_eq!(
             entry.detail,
-            Some(StoredActionLogDetail::Known(
-                ActionLogDetail::OwnershipTransferred(OwnershipTransferredDetail {
+            Some(ActionLogDetail::OwnershipTransferred(
+                OwnershipTransferredDetail {
                     previous_owner_id: "owner-0".to_owned(),
                     new_owner_id: "mod-1".to_owned(),
                     reason: Some(reason),
-                })
+                }
             ))
         );
         assert_eq!(entry.action, "ownership.transferred");
@@ -129,11 +129,11 @@ fn snapshot_payload_is_the_typed_detail() {
     assert_eq!(snap.action, "playlist.item_title");
     assert_eq!(
         snap.payload,
-        Some(StoredActionLogDetail::Known(
-            ActionLogDetail::PlaylistItemTitle(PlaylistItemTitleDetail {
+        Some(ActionLogDetail::PlaylistItemTitle(
+            PlaylistItemTitleDetail {
                 item_id: "item-1".to_owned(),
                 title: "A better title".to_owned(),
-            })
+            }
         ))
     );
     let value = serde_json::to_value(&snap).expect("serialize snapshot entry");
@@ -146,114 +146,9 @@ fn snapshot_payload_is_the_typed_detail() {
 }
 
 #[test]
-fn unknown_action_keeps_its_raw_payload() {
+fn fixture_snapshot_carries_the_payloads() {
     let mut s = rigged_state();
-    s.action_log.push(ActionLogEntry {
-        action: "playlist.select".to_owned(),
-        actor_id: None,
-        at: from_unix_millis(1),
-        detail: Some(StoredActionLogDetail::Unstructured(json!({"index": 2}))),
-    });
-    let snap = ActionLogSnapshotEntry::of(&s, s.action_log.last().expect("entry"));
-    let value = serde_json::to_value(&snap).expect("serialize snapshot entry");
-    assert_eq!(value["payload"], json!({"index": 2}));
-    assert!(
-        value["payload"].get("value").is_none(),
-        "no non-object lifting wrapper"
-    );
-}
-
-/// The pre-change fixture as stored entries.
-fn legacy_entries() -> Vec<ActionLogEntry> {
-    let raw = include_str!("../../fixtures/action_log_legacy.json");
-    serde_json::from_str(raw).expect("legacy entries decode")
-}
-
-#[test]
-fn legacy_fixture_loads_and_round_trips() {
-    let raw = include_str!("../../fixtures/action_log_legacy.json");
-    let original: Value = serde_json::from_str(raw).expect("fixture is JSON");
-    let entries = legacy_entries();
-    assert_eq!(entries.len(), 33);
-
-    // Value-for-value round trip: typed variants normalize to the same
-    // objects the old writer produced, and every opaque detail is kept
-    // exactly as stored.
-    assert_eq!(
-        serde_json::to_value(&entries).expect("re-serialize"),
-        original
-    );
-
-    // Every recorded action decoded into its typed variant, the variant
-    // names the action it was decoded from, and decoding the re-serialized
-    // detail again lands on the same variant. The fixture covers every action
-    // code this server records (21 distinct codes, with repeats for the
-    // optional-field cases).
-    let mut known_actions = BTreeSet::new();
-    for entry in &entries {
-        if let Some(StoredActionLogDetail::Known(detail)) = &entry.detail {
-            assert_eq!(entry.action, detail.action());
-            known_actions.insert(entry.action.as_str());
-            let wire = serde_json::to_value(detail).expect("detail serializes");
-            assert_eq!(
-                StoredActionLogDetail::decode(&entry.action, wire),
-                *entry.detail.as_ref().expect("detail")
-            );
-        }
-    }
-    assert_eq!(known_actions.len(), 21, "fixture covers every action code");
-}
-
-#[test]
-fn legacy_fixture_keeps_old_and_future_shapes() {
-    let entries = legacy_entries();
-    assert_eq!(
-        entries[0].detail,
-        Some(StoredActionLogDetail::Known(
-            ActionLogDetail::OwnershipTransferred(OwnershipTransferredDetail {
-                previous_owner_id: "owner-0".to_owned(),
-                new_owner_id: "mod-1".to_owned(),
-                reason: None,
-            })
-        ))
-    );
-    assert_eq!(
-        entries[6].detail,
-        Some(StoredActionLogDetail::Known(ActionLogDetail::PlaybackSeek(
-            PlaybackSeekDetail {
-                from_ms: 0,
-                to_ms: 60_000,
-            }
-        )))
-    );
-    assert!(
-        matches!(
-            entries[28].detail,
-            Some(StoredActionLogDetail::Unstructured(_))
-        ),
-        "a removed action keeps its raw detail"
-    );
-    assert_eq!(
-        entries[30].detail,
-        Some(StoredActionLogDetail::Unstructured(
-            json!({"itemId": "item-9", "reason": "future-field"})
-        )),
-        "a known action with an unknown field is kept verbatim"
-    );
-    assert_eq!(
-        entries[31].detail,
-        Some(StoredActionLogDetail::Unstructured(Value::String(
-            "a bare string from an older writer".to_owned()
-        )))
-    );
-    assert_eq!(entries[32].action, "room.delete");
-    assert_eq!(entries[32].detail, None);
-}
-
-#[test]
-fn legacy_fixture_snapshot_carries_the_payloads() {
-    let mut s = rigged_state();
-    s.action_log = legacy_entries();
+    s.action_log = fixture_entries();
     let snap = Vec::<ActionLogSnapshotEntry>::from(&s);
     let payloads: Vec<_> = snap.iter().map(|entry| entry.payload.clone()).collect();
     assert_eq!(
@@ -274,30 +169,132 @@ fn legacy_fixture_snapshot_carries_the_payloads() {
     assert_eq!(back, snap);
 }
 
-#[test]
-fn known_action_with_malformed_detail_stays_raw() {
-    let detail = json!({"itemId": "item-1", "status": "sideways"});
-    let decoded = StoredActionLogDetail::decode("playlist.resolve", detail.clone());
-    assert_eq!(decoded, StoredActionLogDetail::Unstructured(detail));
+/// The entries of `action_log_mixed.json` as a room reads them: the reader
+/// drops the four entries that do not decode (indices 28 to 31).
+fn fixture_entries() -> Vec<ActionLogEntry> {
+    #[derive(serde::Deserialize)]
+    struct Log {
+        #[serde(deserialize_with = "bakawatch_schema::room::actionlog::deserialize_action_log")]
+        entries: Vec<ActionLogEntry>,
+    }
+    let raw = include_str!("../../fixtures/action_log_mixed.json");
+    let wrapped = format!("{{\"entries\": {raw}}}");
+    serde_json::from_str::<Log>(&wrapped)
+        .expect("fixture is a log")
+        .entries
+}
 
-    let no_status = json!({"itemId": "item-1"});
+#[test]
+fn fixture_loads_and_round_trips() {
+    let raw = include_str!("../../fixtures/action_log_mixed.json");
+    let original: Value = serde_json::from_str(raw).expect("fixture is JSON");
+    let entries = fixture_entries();
+    assert_eq!(entries.len(), 29, "entries 28 to 31 do not decode");
+
+    // Every kept entry round-trips value for value: typed variants normalize
+    // to the same objects the writer produced.
+    let kept: Vec<Value> = original
+        .as_array()
+        .expect("fixture is an array")
+        .iter()
+        .enumerate()
+        .filter(|(index, _)| !(28..=31).contains(index))
+        .map(|(_, value)| value.clone())
+        .collect();
     assert_eq!(
-        StoredActionLogDetail::decode("playlist.resolve", no_status.clone()),
-        StoredActionLogDetail::Unstructured(no_status),
-        "a required field is missing"
+        serde_json::to_value(&entries).expect("re-serialize"),
+        Value::Array(kept)
     );
 
+    // Every kept action decodes into its typed variant, and the variant names
+    // the action it was decoded from. The fixture covers every action code
+    // this server records (21 distinct codes, with repeats for the
+    // optional-field cases).
+    let mut known_actions = BTreeSet::new();
+    for entry in &entries {
+        if let Some(detail) = &entry.detail {
+            assert_eq!(entry.action, detail.action());
+            known_actions.insert(entry.action.as_str());
+            let wire = serde_json::to_value(detail).expect("detail serializes");
+            assert_eq!(
+                ActionLogDetail::decode(&entry.action, wire),
+                Some(detail.clone())
+            );
+        }
+    }
+    assert_eq!(known_actions.len(), 21, "fixture covers every action code");
+}
+
+#[test]
+fn fixture_keeps_only_matching_shapes() {
+    let entries = fixture_entries();
     assert_eq!(
-        StoredActionLogDetail::decode(
+        entries[0].detail,
+        Some(ActionLogDetail::OwnershipTransferred(
+            OwnershipTransferredDetail {
+                previous_owner_id: "owner-0".to_owned(),
+                new_owner_id: "mod-1".to_owned(),
+                reason: None,
+            }
+        ))
+    );
+    assert_eq!(
+        entries[6].detail,
+        Some(ActionLogDetail::PlaybackSeek(PlaybackSeekDetail {
+            from_ms: 0,
+            to_ms: 60_000,
+        }))
+    );
+    assert!(
+        entries.iter().all(|entry| entry.action != "legacy.value"
+            && entry.action != "playlist.select"
+            && entry.action != "playback:loop"),
+        "codes this server does not record are dropped"
+    );
+    let last = entries.last().expect("entries");
+    assert_eq!(last.action, "room.delete");
+    assert_eq!(last.detail, None, "an entry without a detail is kept");
+}
+
+#[test]
+fn known_action_with_malformed_detail_is_dropped() {
+    assert_eq!(
+        ActionLogDetail::decode(
+            "playlist.resolve",
+            json!({"itemId": "item-1", "status": "sideways"})
+        ),
+        None,
+        "a status outside the enum"
+    );
+    assert_eq!(
+        ActionLogDetail::decode("playlist.resolve", json!({"itemId": "item-1"})),
+        None,
+        "a required field is missing"
+    );
+    assert_eq!(
+        ActionLogDetail::decode(
             "playlist.resolve",
             json!({"itemId": "item-1", "status": "ready"})
         ),
-        StoredActionLogDetail::Known(ActionLogDetail::PlaylistResolve(PlaylistResolveDetail {
+        Some(ActionLogDetail::PlaylistResolve(PlaylistResolveDetail {
             item_id: "item-1".to_owned(),
             status: ResolveStatus::Ready,
             error: None,
             local_media_id: None,
         }))
+    );
+}
+
+#[test]
+fn unknown_action_does_not_decode() {
+    let raw = json!({
+        "action": "playlist.select",
+        "at": "2024-01-01T00:00:00Z",
+        "detail": {"index": 2}
+    });
+    assert!(
+        serde_json::from_value::<ActionLogEntry>(raw).is_err(),
+        "an unknown action with a detail is not a log entry"
     );
 }
 

@@ -21,8 +21,7 @@ Re-exports: `ActionLogSnapshotEntry`, `Caller`, `SiteRole`, `Playback`,
 
 The typed action detail is not re-exported from `room`: writers and readers
 name it through `bakawatch_schema::room::action_detail` (the enum, the
-per-action detail structs, `TransferReason`, `WaitEndReason`, `ResolveStatus`,
-and `StoredActionLogDetail`).
+per-action detail structs, `TransferReason`, `WaitEndReason`, `ResolveStatus`).
 
 ### `RoomSecurityPublic` (moved to `shared/room/security.rs`)
 
@@ -135,15 +134,17 @@ presence.
 ### `ActionLogEntry`
 
 Persisted entry shape: `{ action, actorId?, at, detail? }`. `at` is the
-RFC 3339 instant of the entry; `detail` is `Option<StoredActionLogDetail>`
+RFC 3339 instant of the entry; `detail` is `Option<ActionLogDetail>`
 (see the action-detail section below). `new(action, actor_id, at)` leaves
 `detail` as `None`; `with_detail(detail, actor_id, at)` takes the action code
 from the typed detail, so the two can never disagree.
 
 Deserialization is action-aware: the raw JSON `detail` is decoded against the
-entry's `action` through `StoredActionLogDetail::decode`. A value the action's
-shape does not accept (an older or future code, a non-object, an extra field)
-stays `Unstructured` and round-trips verbatim.
+entry's `action` through `ActionLogDetail::decode`. A detail the action's shape
+does not accept (a code this version does not record, an extra field) fails
+the entry's decode. The room's log reader (`room::actionlog::deserialize_action_log`,
+used by `RoomState::action_log` and `EphemeralRoom::action_log`) drops such
+entries and logs a warning, so one stale row never breaks a room read.
 
 ### `RoomSecurity`
 
@@ -345,17 +346,11 @@ a JSON map and never repeat the code. The two moderation actions share
 `ParticipantTargetDetail` but keep separate variants; `playlist.remove` and
 `playlist.retry` do the same with `PlaylistItemDetail`.
 
-`StoredActionLogDetail` is the persisted wrapper:
-
-* `Known(ActionLogDetail)` — a shape this version models.
-* `Unstructured(Value)` — JSON from another server version, kept verbatim.
-
-`StoredActionLogDetail::decode(action, value)` dispatches on the action code
-and decodes with `deny_unknown_fields`; any mismatch returns
-`Unstructured(value)`. Older entries therefore load (the code that wrote them
-used the same keys), and removed/future codes are never dropped. Decoding
-happens in `ActionLogEntry`'s `Deserialize` impl; `Unstructured` is skipped in
-the generated OpenAPI components, so the wire schema lists the known shapes.
+`ActionLogDetail::decode(action, value) -> Option<ActionLogDetail>` dispatches
+on the action code and decodes with `deny_unknown_fields`. `None` means the
+code is not recorded or the shape does not match, and the entry is dropped on
+read. The stored detail and the snapshot payload are both `ActionLogDetail`;
+no wrapper type and no verbatim fallback exist.
 
 `TransferReason` (`prune`, `cleanup`, `join-missing`), `WaitEndReason`
 (`resumed`, `capped`, `released`, `cancelled`) and `ResolveStatus` (`ready`,
@@ -373,7 +368,7 @@ the generated OpenAPI components, so the wire schema lists the known shapes.
 | `actor_user_id` | `actorUserId` | optional |
 | `actor_username` | `actorUsername` | optional; resolved from the room's participants |
 | `action` | `action` | |
-| `payload` | `payload` | optional; the entry's `StoredActionLogDetail` |
+| `payload` | `payload` | optional; the entry's `ActionLogDetail` |
 
 `ActionLogSnapshotEntry::of(state, entry)` copies the entry's detail into `payload` and
 resolves `actor_username` from the room's participants when the actor still

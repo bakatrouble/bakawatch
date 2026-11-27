@@ -38,9 +38,9 @@ fn an_action_log_entry_carries_its_instant_as_rfc3339() {
 }
 
 #[test]
-fn a_legacy_integer_instant_no_longer_parses() {
-    let legacy = serde_json::json!({ "action": "room.created", "at": MILLIS });
-    assert!(serde_json::from_value::<ActionLogEntry>(legacy).is_err());
+fn integer_instant_is_rejected() {
+    let raw = serde_json::json!({ "action": "room.created", "at": MILLIS });
+    assert!(serde_json::from_value::<ActionLogEntry>(raw).is_err());
 }
 
 #[test]

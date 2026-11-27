@@ -5,7 +5,6 @@ use num_traits::ToPrimitive;
 
 use bakawatch_realtime::room::playback::projected_ms;
 use bakawatch_realtime::room::playback::sponsor::{cancel, evaluate_skip, sponsor_pending, undo};
-use bakawatch_schema::room::action_detail::StoredActionLogDetail;
 use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaybackSkipDetail};
 use bakawatch_schema::room::{
     OwnerKind, PlaylistItem, RoomState, SponsorBlockSettings, SponsorCategory, SponsorMode,
@@ -96,14 +95,12 @@ fn entering_a_skip_segment_waits_for_the_grace_then_seeks_to_its_end() {
     assert_eq!(skips, 1);
     assert_eq!(
         state.action_log[0].detail,
-        Some(StoredActionLogDetail::Known(ActionLogDetail::PlaybackSkip(
-            PlaybackSkipDetail {
-                category: SponsorCategory::Sponsor,
-                start_ms: 10_000,
-                from_ms: 12_000,
-                to_ms: 20_000,
-            }
-        )))
+        Some(ActionLogDetail::PlaybackSkip(PlaybackSkipDetail {
+            category: SponsorCategory::Sponsor,
+            start_ms: 10_000,
+            from_ms: 12_000,
+            to_ms: 20_000,
+        }))
     );
 }
 

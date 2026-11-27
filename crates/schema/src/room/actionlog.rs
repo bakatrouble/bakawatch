@@ -4,8 +4,28 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use time::OffsetDateTime;
 
-use super::action_detail::StoredActionLogDetail;
+use super::action_detail::ActionLogDetail;
 use super::state::{ActionLogEntry, RoomState};
+
+/// Read a room's action log, dropping every entry whose detail does not
+/// match its action code: a code this version does not record, or a detail
+/// whose shape changed. Each drop is logged at warn.
+pub fn deserialize_action_log<'de, D>(deserializer: D) -> Result<Vec<ActionLogEntry>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let raw = Vec::<serde_json::Value>::deserialize(deserializer)?;
+    Ok(raw
+        .into_iter()
+        .filter_map(|value| match ActionLogEntry::deserialize(value) {
+            Ok(entry) => Some(entry),
+            Err(err) => {
+                tracing::warn!(error = %err, "dropped an action-log entry that does not match its shape");
+                None
+            }
+        })
+        .collect())
+}
 
 /// `room:snapshot` view of one log entry (the `actionLog` field).
 ///
@@ -28,7 +48,7 @@ pub struct ActionLogSnapshotEntry {
     /// The entry's detail, already typed per action (or kept verbatim for a
     /// code this version does not model).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub payload: Option<StoredActionLogDetail>,
+    pub payload: Option<ActionLogDetail>,
 }
 
 impl<'de> Deserialize<'de> for ActionLogSnapshotEntry {
@@ -58,9 +78,17 @@ impl<'de> Deserialize<'de> for ActionLogSnapshotEntry {
             actor_user_id: raw.actor_user_id,
             actor_username: raw.actor_username,
             action: raw.action.clone(),
-            payload: raw
-                .payload
-                .map(|payload| StoredActionLogDetail::decode(&raw.action, payload)),
+            payload: match raw.payload {
+                None => None,
+                Some(value) => {
+                    Some(ActionLogDetail::decode(&raw.action, value).ok_or_else(|| {
+                        serde::de::Error::custom(format!(
+                            "payload does not match action {}",
+                            raw.action
+                        ))
+                    })?)
+                }
+            },
         })
     }
 }
