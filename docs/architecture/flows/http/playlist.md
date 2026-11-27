@@ -78,7 +78,7 @@ Chain (`crates/api/src/routes/playlist/add.rs:add_url_handler`):
    - `assert_public_http_url_resolved_with_allowlist(url, SystemDns, allowlist)` — the SSRF
      gate; failure → `Ssrf(reason)`;
    - push an item with id `item-{revision}`, name = `name` (non-blank) or the URL,
-     `sourceKind: remote_url`, `ingestStatus: resolving`, and one `playlist.add` action-log
+     `sourceKind: remoteUrl`, `ingestStatus: resolving`, and one `playlist.add` action-log
      entry `{itemId, url}`;
    - return the item id plus a `FollowUp` so the item is resolved before the response.
 4. The response serializes the item found in the post-resolve state.
@@ -135,7 +135,7 @@ Chain (`crates/api/src/routes/playlist/add.rs:add_local_handler`):
    whitespace, max 256); `mimeType` trimmed, 1–128 chars; `sizeBytes` 1..=1 TiB;
    `durationSeconds`, when present, finite, > 0, ≤ 24 h.
 2. `mutate(..., op = add_local)`: limit check, push an item with id `item-{revision}`,
-   `sourceKind: local_file`, `playbackMode: relay`, `ingestStatus: resolving`, and extras
+   `sourceKind: localFile`, `playbackMode: relay`, `ingestStatus: resolving`, and extras
    `localMediaId`, `localOriginUserId` (the caller), `localMimeType`, `localSizeBytes`,
    `durationSeconds`; one `playlist.add` entry `{itemId, localMediaId}`.
 3. No resolve follow-up: the item stays `resolving` until the provider announces the file

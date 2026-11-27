@@ -31,8 +31,8 @@ fn enum_string_values_are_the_stored_text() {
     assert_eq!(Role::Guest.to_value(), "guest");
     assert_eq!(SiteRole::User.to_value(), "user");
     assert_eq!(SiteRole::Admin.to_value(), "admin");
-    assert_eq!(ItemSourceKind::RemoteUrl.to_value(), "remote_url");
-    assert_eq!(ItemSourceKind::LocalFile.to_value(), "local_file");
+    assert_eq!(ItemSourceKind::RemoteUrl.to_value(), "remoteUrl");
+    assert_eq!(ItemSourceKind::LocalFile.to_value(), "localFile");
     assert_eq!(SponsorActionType::Skip.to_value(), "skip");
     assert_eq!(SponsorCategory::MusicOfftopic.to_value(), "music_offtopic");
 }

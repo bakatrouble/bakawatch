@@ -367,8 +367,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
       playlist: ({
         id: string;
         name?: string;
-        /** Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the snake_case names. */
-        sourceKind?: ("remote_url" | "local_file");
+        /** Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the camelCase names. */
+        sourceKind?: ("remoteUrl" | "localFile");
         sourceUrl?: string;
         /** Resolver: `direct`, `relay`, or empty until resolved. */
         playbackMode?: string;
@@ -388,7 +388,7 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
         author?: (string | null);
         /** Playlist id this item was imported from (durable). */
         importedFromPlaylistId?: (string | null);
-        /** Provider's local media id for `local_file` items (durable). */
+        /** Provider's local media id for `localFile` items (durable). */
         localMediaId?: (string | null);
         /** Provider-declared MIME type of a local file (durable). */
         localMimeType?: (string | null);
@@ -794,8 +794,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       playlist: ({
         id: string;
         name?: string;
-        /** Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the snake_case names. */
-        sourceKind?: ("remote_url" | "local_file");
+        /** Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the camelCase names. */
+        sourceKind?: ("remoteUrl" | "localFile");
         sourceUrl?: string;
         /** Resolver: `direct`, `relay`, or empty until resolved. */
         playbackMode?: string;
@@ -815,7 +815,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
         author?: (string | null);
         /** Playlist id this item was imported from (durable). */
         importedFromPlaylistId?: (string | null);
-        /** Provider's local media id for `local_file` items (durable). */
+        /** Provider's local media id for `localFile` items (durable). */
         localMediaId?: (string | null);
         /** Provider-declared MIME type of a local file (durable). */
         localMimeType?: (string | null);
@@ -1021,7 +1021,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       payload?: ({
         previousOwnerId: string;
         newOwnerId: string;
-        reason?: (("prune" | "cleanup" | "join-missing") | null);
+        reason?: (("prune" | "cleanup" | "joinMissing") | null);
       } | {
         targetId: string;
         /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */

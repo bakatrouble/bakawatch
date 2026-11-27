@@ -68,7 +68,7 @@ verified against the room's stored identity hash.
      over `SystemDns` and the configured allow list) → `ssrf_blocked` with the
      reason as `detail`;
    - appends `PlaylistItem {id: "item-{revision}", source_kind:
-     "remote_url", ingest_status: "resolving", source_url}` and logs
+     "remoteUrl", ingest_status: "resolving", source_url}` and logs
      `playlist.add {itemId, url}`.
 4. `update_and_fanout` persists with the fenced CAS write and publishes
    `room:snapshot`.
@@ -281,7 +281,7 @@ and its MIME is video/audio (`resolveShareableMimeType`).
 1. `add_local_handler` → `rest::mutation::mutate` → `playlist::local::
    parse_add_local` (UUID id, sanitized title ≤256 chars, MIME ≤128, size
    1 B–1 TiB, duration ≤24 h) → `add_local` appends
-   `source_kind:"local_file"`, `playback_mode:"relay"`,
+   `source_kind:"localFile"`, `playback_mode:"relay"`,
    `ingest_status:"resolving"`, extras `localMediaId`,
    `localOriginUserId`, `localMimeType`, `localSizeBytes`,
    `durationSeconds?`; saves and fans out a snapshot.

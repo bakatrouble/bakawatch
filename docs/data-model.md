@@ -137,7 +137,7 @@ classDiagram
 ```
 
 Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `moderator`,
-`guest`), `TransferReason` (`prune`, `cleanup`, `join-missing`),
+`guest`), `TransferReason` (`prune`, `cleanup`, `joinMissing`),
 `WaitEndReason` (`resumed`, `capped`, `released`, `cancelled`), `ResolveStatus`
 (`ready`, `error`). An action-log `detail` is an `ActionLogDetail` that decodes
 against its action code; an entry whose detail does not decode is dropped on

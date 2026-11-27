@@ -487,9 +487,9 @@ export type ImportResponse = {
 };
 
 /**
- * Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the snake_case names.
+ * Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the camelCase names.
  */
-export type ItemSourceKind = 'remote_url' | 'local_file';
+export type ItemSourceKind = 'remoteUrl' | 'localFile';
 
 /**
  * Rejection count for one limit name: `{rejected: n}`.
@@ -991,7 +991,7 @@ export type PlaylistItem = {
      */
     importedFromPlaylistId?: string | null;
     /**
-     * Provider's local media id for `local_file` items (durable).
+     * Provider's local media id for `localFile` items (durable).
      */
     localMediaId?: string | null;
     /**
@@ -1536,9 +1536,9 @@ export type TextTrack = {
 export type TrackKind = 'captions' | 'subtitles';
 
 /**
- * Why ownership transferred. Serialized kebab-case (`join-missing`).
+ * Why ownership transferred. Serialized camelCase (`joinMissing`).
  */
-export type TransferReason = 'prune' | 'cleanup' | 'join-missing';
+export type TransferReason = 'prune' | 'cleanup' | 'joinMissing';
 
 /**
  * Success body for `DELETE /api/auth/oidc/link`.
@@ -1645,7 +1645,7 @@ export type PlaylistItemWritable = {
      */
     importedFromPlaylistId?: string | null;
     /**
-     * Provider's local media id for `local_file` items (durable).
+     * Provider's local media id for `localFile` items (durable).
      */
     localMediaId?: string | null;
     /**

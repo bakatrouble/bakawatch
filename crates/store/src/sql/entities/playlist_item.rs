@@ -23,7 +23,7 @@ pub struct Model {
     /// Index in the queue (0 is the head).
     pub position: i64,
     pub name: String,
-    /// `remote_url` or `local_file`.
+    /// `remoteUrl` or `localFile`.
     pub source_kind: ItemSourceKind,
     pub source_url: String,
     pub duration_seconds: Option<f64>,

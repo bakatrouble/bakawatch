@@ -291,3 +291,30 @@ pub(super) async fn check_children(db: &DatabaseConnection, backend: DbBackend) 
         0
     );
 }
+
+/// `playlist_items.source_kind` holds the camelCase spelling after the head:
+/// no legacy value remains, and both new values are present (the fixture has
+/// a remote item and a local one).
+pub(super) async fn check_item_source_kinds(db: &DatabaseConnection, backend: DbBackend) {
+    let legacy = count(
+        db,
+        backend,
+        "SELECT COUNT(*) AS n FROM playlist_items WHERE source_kind IN ('remote_url', 'local_file')",
+    )
+    .await;
+    assert_eq!(legacy, 0, "legacy source_kind values remain");
+    let remote = count(
+        db,
+        backend,
+        "SELECT COUNT(*) AS n FROM playlist_items WHERE source_kind = 'remoteUrl'",
+    )
+    .await;
+    let local = count(
+        db,
+        backend,
+        "SELECT COUNT(*) AS n FROM playlist_items WHERE source_kind = 'localFile'",
+    )
+    .await;
+    assert!(remote > 0, "no remoteUrl item after the migration");
+    assert!(local > 0, "no localFile item after the migration");
+}

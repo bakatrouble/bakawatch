@@ -756,10 +756,10 @@ components:
     ItemSourceKind:
       type: string
       enum:
-      - remote_url
-      - local_file
-      default: remote_url
-      description: "Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the snake_case names."
+      - remoteUrl
+      - localFile
+      default: remoteUrl
+      description: "Where a playlist item's media comes from: a remote URL the resolver fetches, or a local file its provider serves. The stored text (`playlist_items.source_kind`) and the wire text are the camelCase names."
     LocalMediaChunkMessage:
       type: object
       properties:
@@ -1388,7 +1388,7 @@ components:
           type: string
         sourceKind:
           $ref: "#/components/schemas/ItemSourceKind"
-          default: remote_url
+          default: remoteUrl
         sourceUrl:
           type: string
         playbackMode:
@@ -1436,7 +1436,7 @@ components:
           type:
           - string
           - "null"
-          description: Provider's local media id for `local_file` items (durable).
+          description: Provider's local media id for `localFile` items (durable).
         localMimeType:
           type:
           - string
@@ -2610,8 +2610,8 @@ components:
       enum:
       - prune
       - cleanup
-      - join-missing
-      description: Why ownership transferred. Serialized kebab-case (`join-missing`).
+      - joinMissing
+      description: Why ownership transferred. Serialized camelCase (`joinMissing`).
     ViewerMediaPreference:
       type: object
       properties:

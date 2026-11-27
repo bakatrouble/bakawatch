@@ -2,7 +2,7 @@
 
 Files: `crates/store/src/sql/mod.rs`,
 `crates/store/src/sql/entities/{mod,account,identity,room,room_role,playlist_item,playlist_chapter,playlist_segment,audit,sponsor_block}.rs`,
-`crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns,m20261127_000001_typed_columns,m20261128_000001_rename_empty_since}.rs`,
+`crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns,m20261127_000001_typed_columns,m20261128_000001_rename_empty_since,m20261129_000001_camel_item_source_kind}.rs`,
 `crates/store/src/sql/helpers/{mod,accounts,identities,rooms,room_load,room_rows,room_write,audit_log}.rs`
 (one module per entity; the room's internals split into load, rows, and write).
 Under tests or the `test-helpers` feature, `crates/store/src/sql/contract/`
@@ -144,8 +144,13 @@ since migration 4, and the `_ms` suffix named the integer it replaced. Rename
 only; the values are unchanged and the `idx_rooms_empty_since` index follows its
 column on both backends.
 
+Migration 6 (`m20261129_000001_camel_item_source_kind`) rewrites the stored
+`playlist_items.source_kind` values from `remote_url` and `local_file` to
+`remoteUrl` and `localFile`, the camelCase wire spelling of `ItemSourceKind`.
+Only the values change; `down` reverses them.
+
 Nothing is written to Valkey by the migrations. Every remote item reads as
-`resolving` and resolves again on its first play. A `local_file` item reads as
+`resolving` and resolves again on its first play. A `localFile` item reads as
 `resolving` until its provider publishes `local-media:ready` again.
 
 The migration is the only place the old JSON shapes are read; a rollback is not
@@ -224,7 +229,7 @@ section below.
 | `item_id` | TEXT | primary key (part) |
 | `position` | BIGINT | not null; queue index, index `idx_playlist_items_position (slug, position)` |
 | `name`, `source_url` | TEXT | not null |
-| `source_kind` | TEXT | not null; `ItemSourceKind` (`remote_url` or `local_file`) |
+| `source_kind` | TEXT | not null; `ItemSourceKind` (`remoteUrl` or `localFile`) |
 | `duration_seconds`, `duration_ms` | DOUBLE | nullable |
 | `thumbnail_url`, `author`, `imported_from_playlist_id` | TEXT | nullable |
 | `local_media_id`, `local_mime_type` | TEXT | nullable |
@@ -283,7 +288,7 @@ on SeaORM otherwise.
 | `rooms.owner_kind`, `rooms.creator_kind` | `OwnerKind` (`bakawatch_schema::room`) | `user`, `anonymous` |
 | `rooms.default_join_role`, `room_roles.role` | `Role` | `owner`, `moderator`, `guest` |
 | `accounts.site_role` | `SiteRole` (`bakawatch_schema::room::caller`) | `user`, `admin` |
-| `playlist_items.source_kind` | `ItemSourceKind` (`bakawatch_schema::room`) | `remote_url`, `local_file` |
+| `playlist_items.source_kind` | `ItemSourceKind` (`bakawatch_schema::room`) | `remoteUrl`, `localFile` |
 | `playlist_item_sponsor_segments.category` | `SponsorCategory` | `sponsor`, `selfpromo`, `interaction`, `intro`, `outro`, `preview`, `filler`, `music_offtopic` |
 | `playlist_item_sponsor_segments.action_type` | `SponsorActionType` | `skip` |
 | `audits.action` | `AuditAction` (`bakawatch_schema::audit`) | `admin.create`, `admin.promote`, `admin.set_role`, `admin.disable`, `admin.enable`, `room.delete` |

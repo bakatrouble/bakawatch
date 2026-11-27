@@ -17,7 +17,7 @@ use super::sponsor::SponsorSegment;
 
 /// Where a playlist item's media comes from: a remote URL the resolver
 /// fetches, or a local file its provider serves. The stored text
-/// (`playlist_items.source_kind`) and the wire text are the snake_case names.
+/// (`playlist_items.source_kind`) and the wire text are the camelCase names.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
@@ -25,16 +25,16 @@ use super::sponsor::SponsorSegment;
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
-        rename_all = "snake_case",
+        rename_all = "camelCase",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "camelCase")]
 pub enum ItemSourceKind {
     /// A URL the resolver fetches (YouTube, direct links, Jellyfin).
     #[default]
     RemoteUrl,
-    /// A file the media provider serves under `local_media_id`.
+    /// A file the media provider serves under `localMediaId`.
     LocalFile,
 }
 
@@ -106,7 +106,7 @@ pub struct PlaylistItem {
     /// Playlist id this item was imported from (durable).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub imported_from_playlist_id: Option<String>,
-    /// Provider's local media id for `local_file` items (durable).
+    /// Provider's local media id for `localFile` items (durable).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_media_id: Option<String>,
     /// Provider-declared MIME type of a local file (durable).

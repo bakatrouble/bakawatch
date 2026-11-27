@@ -16,10 +16,10 @@ use super::sponsor::SponsorCategory;
 use super::state::Role;
 use crate::shared::playlist::command::AdvanceReason;
 
-/// Why ownership transferred. Serialized kebab-case (`join-missing`).
+/// Why ownership transferred. Serialized camelCase (`joinMissing`).
 /// @openapi
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
+#[serde(rename_all = "camelCase")]
 pub enum TransferReason {
     Prune,
     Cleanup,

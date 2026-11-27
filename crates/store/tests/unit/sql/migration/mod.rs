@@ -11,7 +11,7 @@ use sea_orm::DbBackend;
 use audit::{check_audits, seed_audits};
 use fixtures::seed;
 use merged_read::check_merged_read;
-use rooms::{check_children, check_instance_ids, check_room_columns};
+use rooms::{check_children, check_instance_ids, check_item_source_kinds, check_room_columns};
 use schema::check_schema_and_identities;
 use timestamps::{check_empty_index, check_timestamp_columns};
 
@@ -52,6 +52,7 @@ async fn check_migrated(url: &str, backend: DbBackend) {
     check_room_columns(&db, backend).await;
     check_instance_ids(&db, backend).await;
     check_children(&db, backend).await;
+    check_item_source_kinds(&db, backend).await;
     check_schema_and_identities(&db, backend).await;
     check_timestamp_columns(&db, backend).await;
     check_empty_index(&db, backend).await;

@@ -19,6 +19,7 @@ mod m20261120_000001_account_display_name;
 mod m20261126_000001_room_columns;
 mod m20261127_000001_typed_columns;
 mod m20261128_000001_rename_empty_since;
+mod m20261129_000001_camel_item_source_kind;
 
 use sea_orm_migration::prelude::*;
 
@@ -33,6 +34,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261126_000001_room_columns::Migration),
             Box::new(m20261127_000001_typed_columns::Migration),
             Box::new(m20261128_000001_rename_empty_since::Migration),
+            Box::new(m20261129_000001_camel_item_source_kind::Migration),
         ]
     }
 }

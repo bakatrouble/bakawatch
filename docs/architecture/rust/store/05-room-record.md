@@ -56,7 +56,7 @@ the record.
 `ingestError`, `playbackMode`, `playableUrl`, `mediaStreams`, `textTracks`,
 `audioTracks`, `unavailableTextTracks`, `defaultStreamId`, `isLive`.
 `ResolvedItem::pending(source_kind)` is the state of an item with no key:
-`ingestStatus: "resolving"`, `playbackMode: "relay"` for a `local_file` item
+`ingestStatus: "resolving"`, `playbackMode: "relay"` for a `localFile` item
 and `""` otherwise, everything else empty.
 
 **`EphemeralRoom` (Valkey `room:{id}:state`)**: `playback`, `generation`,

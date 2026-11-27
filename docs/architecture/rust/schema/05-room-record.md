@@ -72,7 +72,7 @@ are stored in SQL and the resolver ones in one Valkey key per item (see
 | --- | --- | --- | --- |
 | `id` | `id` | durable | |
 | `name` | `name` | durable | default `""` |
-| `source_kind` | `sourceKind` | durable | `remote_url` or `local_file` |
+| `source_kind` | `sourceKind` | durable | `remoteUrl` or `localFile` |
 | `source_url` | `sourceUrl` | durable | empty for local files |
 | `duration_seconds` | `durationSeconds?` | durable | |
 | `duration_ms` | `durationMs?` | durable | read as an alias of `durationSeconds` |
@@ -352,7 +352,7 @@ code is not recorded or the shape does not match, and the entry is dropped on
 read. The stored detail and the snapshot payload are both `ActionLogDetail`;
 no wrapper type and no verbatim fallback exist.
 
-`TransferReason` (`prune`, `cleanup`, `join-missing`), `WaitEndReason`
+`TransferReason` (`prune`, `cleanup`, `joinMissing`), `WaitEndReason`
 (`resumed`, `capped`, `released`, `cancelled`) and `ResolveStatus` (`ready`,
 `error`) live here; they were previously a `TransferReason` enum in
 `bakawatch-realtime` and plain strings in the detail objects.

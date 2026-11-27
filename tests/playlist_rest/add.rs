@@ -34,7 +34,7 @@ async fn add_local_returns_created_item_and_fans_out() {
     )
     .await;
     assert_eq!(status, StatusCode::CREATED, "{body}");
-    assert_eq!(body["sourceKind"], "local_file");
+    assert_eq!(body["sourceKind"], "localFile");
     assert_eq!(body["ingestStatus"], "resolving");
     let snapshot = snapshot_of(&mut rx);
     assert_eq!(snapshot.state.playlist.len(), 1);
