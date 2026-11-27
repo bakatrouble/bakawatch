@@ -160,7 +160,7 @@ On login `login_session` cycles the id before inserting `uid`; on logout
 ```mermaid
 sequenceDiagram
     participant C as client
-    participant H as "api::account_routes"
+    participant H as "api::account"
     participant A as "auth::account"
     participant BP as "spawn_blocking (argon2)"
     participant DB as Store

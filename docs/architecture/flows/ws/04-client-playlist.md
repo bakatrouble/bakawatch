@@ -82,7 +82,7 @@ Store: one CAS update per command (plus the resolve job's own update). Bumps
 | `itemId` | string | the item the sender believes is current |
 | `reason` | `"skip"` \| `"ended"` | serde enforces the spelling |
 
-- Hops: `handle_playlist` → `run_playlist_command` → `begin_playlist_live` → `apply_sync_op` → `playlist/advance.rs::advance` → `playlist/cmd.rs::touch` (and `reset_timeline`).
+- Hops: `handle_playlist` → `run_playlist_command` → `begin_playlist_live` → `apply_sync_op` → `rooms/playlist/advance.rs::advance` → `rooms/playlist/cmd.rs::touch` (and `reset_timeline`).
 - Gate: not role-gated in the router (`op_class_for` returns `None`); the
   reason split runs in `handle_playlist` (step 4). Bucket: none.
 - Reducer (`advance`, `crates/realtime/src/playlist/advance.rs`):
@@ -116,7 +116,7 @@ Store: one CAS update per command (plus the resolve job's own update). Bumps
 | `itemId` | string | item to mark |
 | `error` | string | player error text, stored verbatim |
 
-- Hops: `handle_playlist` → `run_playlist_command` → `begin_playlist_live` → `apply_sync_op` → `playlist/player_writeback.rs::item_error`.
+- Hops: `handle_playlist` → `run_playlist_command` → `begin_playlist_live` → `apply_sync_op` → `rooms/playlist/player_writeback.rs::item_error`.
 - Gate: mutate. Bucket: none.
 - Reducer (`player_writeback::item_error`): `find(itemId)` → `item_not_found`
   when absent; sets `ingestStatus = "error"` and `ingestError`, logs

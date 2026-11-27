@@ -10,12 +10,12 @@ Module declarations only: `app`, `config`, `ratelimit_layers`, `routes`,
 
 | Module | Dependencies |
 | --- | --- |
-| `app.rs` | `axum`, `crate::config`, `crate::routes` (16 submodules), `routes::http_problem`, `crate::session`, `bakawatch_auth::{config, session::store}`, `bakawatch_ratelimit::metrics`, `bakawatch_realtime::{config, hub}`, `bakawatch_store` |
+| `app.rs` | `axum`, `crate::config`, `crate::routes` (16 submodules), `routes::transport::problem`, `crate::session`, `bakawatch_auth::{config, session::store}`, `bakawatch_ratelimit::metrics`, `bakawatch_realtime::{config, hub}`, `bakawatch_store` |
 | `config.rs` | `serde`, `bakawatch_auth::config::AuthArgs`, `bakawatch_media::config::MediaArgs` |
 | `session.rs` | `tower_sessions`, `bakawatch_auth::session::{SESSION_TTL_DAYS, store::ValkeySessionStore}`, `bakawatch_store`, `time` |
 | `ws_config.rs` | `bakawatch_auth::config`, `bakawatch_media::config`, `bakawatch_realtime::config`, `bakawatch_store::config` |
 | `routes/mod.rs` | none (module list) |
-| `ratelimit_layers.rs` | `tower_governor`, `bakawatch_ratelimit::{http, keys, nonzero}`, `routes::http_problem` |
+| `ratelimit_layers.rs` | `tower_governor`, `bakawatch_ratelimit::{http, keys, nonzero}`, `routes::transport::problem` |
 
 The module doc names a `login_throttle` module that does not exist in this
 crate (throttling is in `crates/auth/src/throttle.rs`).
@@ -33,8 +33,8 @@ Dependencies: `axum`, all `routes` submodules, `session_layer`,
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
 | `api_not_found` | `async fn api_not_found() -> axum::response::Response` | The `/api` nest's fallback: a `404` problem body. | None. |
-| `auth_group` | `fn auth_group(api: &ApiArgs, auth_args: &AuthArgs, ws_config: &WsConfig, store: &Store, hub: &RoomHub) -> Router` (private) | Builds the nine session-gated router groups (`auth`, `me`, `my_rooms`, `account_routes`, `oidc_routes`, `rooms`, `playlist`, `admin`, `admin_rooms`), each with its own state, merges them and applies `session_layer` to the merged group only. | Clones `Store`, builds `ValkeySessionStore`, `OidcConfig`, room/playlist state with `RoomHub`. No I/O. |
-| `build_api_router` | `pub fn build_api_router(config: &ApiConfig, ws_config: &WsConfig, store: &Store, ytdlp: Option<bakawatch_media::ytdlp::YtDlp>, hub: &RoomHub, rate_metrics: &RateLimitMetrics, docs: Router) -> Result<Router, String>` | Assembles the nest: health + docs + proxy + thumbnails + local upload; media check only when a yt-dlp handle exists; local range + HLS only when `local_range::live_range_service(hub)` returns `Some`; then the session-gated group; then the `/api` 404 fallback. Nests everything under `/api`. | Builds the proxy router (fails on bad config), builds a media-check router (fails on bad allowlist/Jellyfin config/client build). Returns `Err(String)` prefixed `media proxy disabled:` / `media check disabled:` for the caller to log and exit. |
+| `auth_group` | `fn auth_group(api: &ApiArgs, auth_args: &AuthArgs, ws_config: &WsConfig, store: &Store, hub: &RoomHub) -> Router` (private) | Builds the nine session-gated router groups (`auth`, `me`, `my_rooms`, `account`, `auth::oidc`, `rooms`, `playlist`, `admin`, `admin::rooms`), each with its own state, merges them and applies `session_layer` to the merged group only. | Clones `Store`, builds `ValkeySessionStore`, `OidcConfig`, room/playlist state with `RoomHub`. No I/O. |
+| `build_api_router` | `pub fn build_api_router(config: &ApiConfig, ws_config: &WsConfig, store: &Store, ytdlp: Option<bakawatch_media::ytdlp::YtDlp>, hub: &RoomHub, rate_metrics: &RateLimitMetrics, docs: Router) -> Result<Router, String>` | Assembles the nest: health + docs + proxy + thumbnails + local upload; media check only when a yt-dlp handle exists; local range + HLS only when `local::range::live_range_service(hub)` returns `Some`; then the session-gated group; then the `/api` 404 fallback. Nests everything under `/api`. | Builds the proxy router (fails on bad config), builds a media-check router (fails on bad allowlist/Jellyfin config/client build). Returns `Err(String)` prefixed `media proxy disabled:` / `media check disabled:` for the caller to log and exit. |
 | `surface` | `pub fn surface(api: &ApiArgs, router: Router) -> Router` | Wraps the API+WS router in the origin guard, then in the problem normalizer (normalizer outermost so guard answers are normalized). | Logs once whether the origin guard is on (`OriginGuard::from_public_domain`). |
 
 Ratchet details:
@@ -76,12 +76,12 @@ and socket transport never read the environment.
 
 ## `routes/mod.rs`
 
-Module list only: `account_delete`, `account_display`, `account_routes`,
-`admin`, `admin_rooms`, `auth`, `health`, `http_problem`, `local`,
-`local_gate`, `local_range`, `me`, `media_check`, `my_rooms`,
-`oidc_link`, `oidc_routes`, `origin_guard`, `otlp`, `playlist`,
-`playlist_access`, `proxy`, `rooms`, `thumbnails`, plus
-`pub use health::HealthState;`. No other items.
+Module list only: `account`, `admin`, `auth`, `local`, `media`, `rooms`,
+`transport`. No other items. The area modules declare their children
+(`account::{delete, display, me}`, `auth::{oidc, oidc_link}`,
+`local::{gate, range}`, `media::{check, proxy, thumbnails}`,
+`admin::rooms`, `rooms::{create, my_rooms, playlist}`,
+`rooms::playlist::access`, `transport::{health, origin_guard, otlp, problem}`).
 
 ## `ratelimit_layers.rs` — governor constructors and denial mapping
 
@@ -90,7 +90,7 @@ built in `bakawatch-ratelimit`.
 
 Dependencies: `tower_governor::GovernorError`,
 `bakawatch_ratelimit::{http, keys, nonzero}`,
-`routes::http_problem::{problem_response, problem_response_with_headers, status_code}`.
+`routes::transport::problem::{problem_response, problem_response_with_headers, status_code}`.
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |

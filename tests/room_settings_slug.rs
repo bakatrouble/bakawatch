@@ -239,7 +239,10 @@ async fn unknown_room_is_404_and_malformed_body_is_422() {
 
     // A JSON array is not the settings object: axum's shape refusal (422).
     let (status, body) = patch(
-        bakawatch_api::routes::http_problem::with_problem_layer(app(store.clone(), &sessions)),
+        bakawatch_api::routes::transport::problem::with_problem_layer(app(
+            store.clone(),
+            &sessions,
+        )),
         "missing",
         json!([1, 2]),
         Some(&cookie),

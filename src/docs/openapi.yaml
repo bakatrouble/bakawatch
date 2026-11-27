@@ -95,6 +95,27 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
+  /api/me:
+    get:
+      summary: Read your identity and room rights.
+      description: Always `200` except for a backend failure (`500`).
+      operationId: me
+      tags:
+      - Account
+      security: []
+      responses:
+        "200":
+          description: Current user or anonymous rights
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MeResponse"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
   /api/account/password:
     post:
       summary: Add or change your password.
@@ -470,52 +491,223 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthPolicy"
-  /api/health:
+  /api/auth/oidc/login:
     get:
-      summary: Liveness probe.
+      summary: Start OIDC login.
       description: |-
-        `200` when the process is up and Valkey answers `PING`, `503` when
-        Valkey is down. The metrics block is included in both cases.
-      operationId: health
+        Discovers the provider, stashes the pending login in the session, and
+        redirects (302) to the IdP. `404` when OIDC is disabled, `502` when the
+        IdP is unreachable, `500` when the session is unwritable.
+      operationId: oidc_login
       tags:
-      - Health
+      - Auth
+      security: []
+      responses:
+        "302":
+          description: Redirect to the identity provider
+          headers:
+            Location:
+              schema:
+                type: string
+              required: true
+              description: IdP authorize URL
+        "404":
+          description: OIDC login is not configured
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Session unwritable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Identity provider unreachable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/oidc/callback:
+    get:
+      summary: Finish OIDC login.
+      description: |-
+        Validates `state`, exchanges the code, and verifies the ID token
+        (signature + `nonce`); then attaches the identity to the link target
+        or finds-or-creates the account and creates the session. `404` when
+        OIDC is disabled.
+      operationId: oidc_callback
+      tags:
+      - Auth
+      parameters:
+      - name: code
+        in: query
+        required: false
+        description: Authorization code on success.
+        schema:
+          type: string
+      - name: state
+        in: query
+        required: false
+        description: Must equal the pending login's `state`.
+        schema:
+          type: string
+      - name: error
+        in: query
+        required: false
+        description: IdP-side failure (e.g. `access_denied`).
+        schema:
+          type: string
       security: []
       responses:
         "200":
-          description: Process is up and Valkey answers PING
+          description: Logged in, linked, or found account
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/HealthResponse"
-        "503":
-          description: Valkey is down; body still carries the metrics
+                $ref: "#/components/schemas/AuthUser"
+        "400":
+          description: Missing code/state or state mismatch
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/HealthResponse"
-  /api/ready:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: Provider refused, or session changed mid-link
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Account disabled, or identity linked elsewhere
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: OIDC login is not configured
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: Identity already linked to another account
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Backend or session failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Code exchange failed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/auth/oidc/link:
     get:
-      summary: Readiness probe.
+      summary: Link an OIDC identity.
       description: |-
-        `200` when ready to serve traffic, `503` while draining or when Valkey
-        is down.
-      operationId: ready
+        Requires a session. Records the user as the link target, then starts
+        the same PKCE redirect as login.
+      operationId: oidc_link
       tags:
-      - Health
-      security: []
+      - Auth
+      security:
+      - sessionCookie: []
+      responses:
+        "302":
+          description: Redirect to the identity provider
+          headers:
+            Location:
+              schema:
+                type: string
+              required: true
+              description: IdP authorize URL
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: OIDC login is not configured
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Session unwritable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "502":
+          description: Identity provider unreachable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+    delete:
+      summary: Unlink an OIDC identity.
+      description: |-
+        Requires a session. `400` when the unlink would leave no login method,
+        `404` when the provider is unknown or nothing is linked.
+      operationId: oidc_unlink
+      tags:
+      - Auth
+      parameters:
+      - name: provider
+        in: query
+        required: false
+        description: Identity provider; defaults to oidc
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderSelect"
+        required: false
+        description: Provider selector as a JSON body
       responses:
         "200":
-          description: Ready to serve traffic
+          description: Identity unlinked
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ReadyResponse"
-        "503":
-          description: Draining or Valkey is down
+                $ref: "#/components/schemas/UnlinkResponse"
+        "400":
+          description: Unlinking would leave no login method
           content:
-            application/json:
+            application/problem+json:
               schema:
-                $ref: "#/components/schemas/ReadyResponse"
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: No session
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown provider, nothing linked, or OIDC disabled
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Authentication backend unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
   /api/media/local:
     post:
       summary: Local upload (always disabled).
@@ -682,27 +874,6 @@ paths:
           description: Provider answered with an error
         "504":
           description: Provider read timed out
-  /api/me:
-    get:
-      summary: Read your identity and room rights.
-      description: Always `200` except for a backend failure (`500`).
-      operationId: me
-      tags:
-      - Account
-      security: []
-      responses:
-        "200":
-          description: Current user or anonymous rights
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MeResponse"
-        "500":
-          description: Authentication backend unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
   /api/media/check:
     post:
       summary: Probe a media URL for playability.
@@ -757,6 +928,219 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
+  "/api/thumbnails/{key}":
+    get:
+      summary: Serve a cached thumbnail JPEG.
+      description: |-
+        Answers one cached JPEG, or a `404` problem when the key is malformed or
+        uncached. Keys are `sha256(source_url)` hex, so a frame never reveals its
+        source URL. Served frames carry `Cache-Control: public, max-age=31536000,
+        immutable`.
+      operationId: serve_thumbnail
+      tags:
+      - Media
+      parameters:
+      - name: key
+        in: path
+        required: true
+        description: sha256(source_url) hex cache key
+        schema:
+          type: string
+      security: []
+      responses:
+        "200":
+          description: Cached thumbnail JPEG
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: Malformed or uncached key
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  /api/rooms:
+    post:
+      summary: Create a room.
+      description: |-
+        Logged-in callers may pick a custom slug or take a random one. Anonymous
+        callers (with `identity`) get a random slug while anonymous creation is on.
+      operationId: create_room_handler
+      tags:
+      - Rooms
+      security:
+      - sessionCookie: []
+      - {}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateRoomRequest"
+        required: true
+        description: Optional custom slug plus the anonymous owner pair when there is no session
+      responses:
+        "201":
+          description: Room created; join it over the socket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateRoomResponse"
+        "400":
+          description: Custom slug is malformed or reserved
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "401":
+          description: No session and no anonymous identity
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Creation disabled for guests, or a custom slug from an anonymous caller
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "409":
+          description: The slug is already claimed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "429":
+          description: Over the 120/min per-IP limit
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}/participants/{userId}/kick":
+    post:
+      summary: Remove one participant from the room.
+      description: |-
+        Owner may kick anyone but themself; a moderator may kick guests only.
+        The removed user's sockets get `room:kicked` and leave the room; they may
+        rejoin at once.
+      operationId: kick_participant
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      - name: userId
+        in: path
+        required: true
+        description: Participant to remove
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      - {}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ParticipantKickRequest"
+        required: false
+        description: Anonymous caller pair when there is no session; may be empty
+      responses:
+        "200":
+          description: Updated room state without the removed participant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RoomSnapshotPayload"
+        "400":
+          description: Bad JSON shape, or the caller's own entry
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Missing identity, or a caller that may not kick this participant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room or unknown participant
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+  "/api/rooms/{id}":
+    delete:
+      summary: Delete a room.
+      description: |-
+        Auth (403) is checked before confirm (400): a non-owner always gets 403
+        regardless of the confirm value. Anonymous owners authenticate with
+        their browser-kept pair in the body.
+      operationId: delete_room_handler
+      tags:
+      - Rooms
+      parameters:
+      - name: id
+        in: path
+        required: true
+        description: Room slug
+        schema:
+          type: string
+      security:
+      - sessionCookie: []
+      - {}
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeleteRequest"
+        required: true
+        description: Confirm plus the anonymous owner pair when there is no session
+      responses:
+        "204":
+          description: Room deleted
+        "400":
+          description: Confirm does not match the slug
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "403":
+          description: Neither owner nor admin
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "404":
+          description: Unknown room
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
+        "500":
+          description: Store failure
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemBody"
   /api/me/rooms:
     get:
       summary: List the rooms you own, newest first.
@@ -783,223 +1167,6 @@ paths:
                 $ref: "#/components/schemas/ProblemBody"
         "500":
           description: Authentication backend unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  /api/auth/oidc/link:
-    get:
-      summary: Link an OIDC identity.
-      description: |-
-        Requires a session. Records the user as the link target, then starts
-        the same PKCE redirect as login.
-      operationId: oidc_link
-      tags:
-      - Auth
-      security:
-      - sessionCookie: []
-      responses:
-        "302":
-          description: Redirect to the identity provider
-          headers:
-            Location:
-              schema:
-                type: string
-              required: true
-              description: IdP authorize URL
-        "401":
-          description: No session
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "404":
-          description: OIDC login is not configured
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Session unwritable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "502":
-          description: Identity provider unreachable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-    delete:
-      summary: Unlink an OIDC identity.
-      description: |-
-        Requires a session. `400` when the unlink would leave no login method,
-        `404` when the provider is unknown or nothing is linked.
-      operationId: oidc_unlink
-      tags:
-      - Auth
-      parameters:
-      - name: provider
-        in: query
-        required: false
-        description: Identity provider; defaults to oidc
-        schema:
-          type: string
-      security:
-      - sessionCookie: []
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ProviderSelect"
-        required: false
-        description: Provider selector as a JSON body
-      responses:
-        "200":
-          description: Identity unlinked
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/UnlinkResponse"
-        "400":
-          description: Unlinking would leave no login method
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "401":
-          description: No session
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "404":
-          description: Unknown provider, nothing linked, or OIDC disabled
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Authentication backend unavailable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  /api/auth/oidc/login:
-    get:
-      summary: Start OIDC login.
-      description: |-
-        Discovers the provider, stashes the pending login in the session, and
-        redirects (302) to the IdP. `404` when OIDC is disabled, `502` when the
-        IdP is unreachable, `500` when the session is unwritable.
-      operationId: oidc_login
-      tags:
-      - Auth
-      security: []
-      responses:
-        "302":
-          description: Redirect to the identity provider
-          headers:
-            Location:
-              schema:
-                type: string
-              required: true
-              description: IdP authorize URL
-        "404":
-          description: OIDC login is not configured
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Session unwritable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "502":
-          description: Identity provider unreachable
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  /api/auth/oidc/callback:
-    get:
-      summary: Finish OIDC login.
-      description: |-
-        Validates `state`, exchanges the code, and verifies the ID token
-        (signature + `nonce`); then attaches the identity to the link target
-        or finds-or-creates the account and creates the session. `404` when
-        OIDC is disabled.
-      operationId: oidc_callback
-      tags:
-      - Auth
-      parameters:
-      - name: code
-        in: query
-        required: false
-        description: Authorization code on success.
-        schema:
-          type: string
-      - name: state
-        in: query
-        required: false
-        description: Must equal the pending login's `state`.
-        schema:
-          type: string
-      - name: error
-        in: query
-        required: false
-        description: IdP-side failure (e.g. `access_denied`).
-        schema:
-          type: string
-      security: []
-      responses:
-        "200":
-          description: Logged in, linked, or found account
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthUser"
-        "400":
-          description: Missing code/state or state mismatch
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "401":
-          description: Provider refused, or session changed mid-link
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "403":
-          description: Account disabled, or identity linked elsewhere
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "404":
-          description: OIDC login is not configured
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "409":
-          description: Identity already linked to another account
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Backend or session failure
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "502":
-          description: Code exchange failed
           content:
             application/problem+json:
               schema:
@@ -1375,186 +1542,6 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
-  /api/rooms:
-    post:
-      summary: Create a room.
-      description: |-
-        Logged-in callers may pick a custom slug or take a random one. Anonymous
-        callers (with `identity`) get a random slug while anonymous creation is on.
-      operationId: create_room_handler
-      tags:
-      - Rooms
-      security:
-      - sessionCookie: []
-      - {}
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/CreateRoomRequest"
-        required: true
-        description: Optional custom slug plus the anonymous owner pair when there is no session
-      responses:
-        "201":
-          description: Room created; join it over the socket
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/CreateRoomResponse"
-        "400":
-          description: Custom slug is malformed or reserved
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "401":
-          description: No session and no anonymous identity
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "403":
-          description: Creation disabled for guests, or a custom slug from an anonymous caller
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "409":
-          description: The slug is already claimed
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "429":
-          description: Over the 120/min per-IP limit
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Store failure
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  "/api/rooms/{id}/participants/{userId}/kick":
-    post:
-      summary: Remove one participant from the room.
-      description: |-
-        Owner may kick anyone but themself; a moderator may kick guests only.
-        The removed user's sockets get `room:kicked` and leave the room; they may
-        rejoin at once.
-      operationId: kick_participant
-      tags:
-      - Rooms
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: Room slug
-        schema:
-          type: string
-      - name: userId
-        in: path
-        required: true
-        description: Participant to remove
-        schema:
-          type: string
-      security:
-      - sessionCookie: []
-      - {}
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/ParticipantKickRequest"
-        required: false
-        description: Anonymous caller pair when there is no session; may be empty
-      responses:
-        "200":
-          description: Updated room state without the removed participant
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/RoomSnapshotPayload"
-        "400":
-          description: Bad JSON shape, or the caller's own entry
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "403":
-          description: Missing identity, or a caller that may not kick this participant
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "404":
-          description: Unknown room or unknown participant
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Store failure
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-  "/api/rooms/{id}":
-    delete:
-      summary: Delete a room.
-      description: |-
-        Auth (403) is checked before confirm (400): a non-owner always gets 403
-        regardless of the confirm value. Anonymous owners authenticate with
-        their browser-kept pair in the body.
-      operationId: delete_room_handler
-      tags:
-      - Rooms
-      parameters:
-      - name: id
-        in: path
-        required: true
-        description: Room slug
-        schema:
-          type: string
-      security:
-      - sessionCookie: []
-      - {}
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/DeleteRequest"
-        required: true
-        description: Confirm plus the anonymous owner pair when there is no session
-      responses:
-        "204":
-          description: Room deleted
-        "400":
-          description: Confirm does not match the slug
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "403":
-          description: Neither owner nor admin
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "404":
-          description: Unknown room
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
-        "500":
-          description: Store failure
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemBody"
   "/api/rooms/{id}/participants/{userId}/role":
     put:
       summary: Change one participant's role.
@@ -1685,39 +1672,52 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemBody"
-  "/api/thumbnails/{key}":
+  /api/health:
     get:
-      summary: Serve a cached thumbnail JPEG.
+      summary: Liveness probe.
       description: |-
-        Answers one cached JPEG, or a `404` problem when the key is malformed or
-        uncached. Keys are `sha256(source_url)` hex, so a frame never reveals its
-        source URL. Served frames carry `Cache-Control: public, max-age=31536000,
-        immutable`.
-      operationId: serve_thumbnail
+        `200` when the process is up and Valkey answers `PING`, `503` when
+        Valkey is down. The metrics block is included in both cases.
+      operationId: health
       tags:
-      - Media
-      parameters:
-      - name: key
-        in: path
-        required: true
-        description: sha256(source_url) hex cache key
-        schema:
-          type: string
+      - Health
       security: []
       responses:
         "200":
-          description: Cached thumbnail JPEG
+          description: Process is up and Valkey answers PING
           content:
-            image/jpeg:
+            application/json:
               schema:
-                type: string
-                format: binary
-        "404":
-          description: Malformed or uncached key
+                $ref: "#/components/schemas/HealthResponse"
+        "503":
+          description: Valkey is down; body still carries the metrics
           content:
-            application/problem+json:
+            application/json:
               schema:
-                $ref: "#/components/schemas/ProblemBody"
+                $ref: "#/components/schemas/HealthResponse"
+  /api/ready:
+    get:
+      summary: Readiness probe.
+      description: |-
+        `200` when ready to serve traffic, `503` while draining or when Valkey
+        is down.
+      operationId: ready
+      tags:
+      - Health
+      security: []
+      responses:
+        "200":
+          description: Ready to serve traffic
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+        "503":
+          description: Draining or Valkey is down
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
   "/api/media/proxy/{token}":
     get:
       summary: Fetch media bytes through a one-time proxy token.

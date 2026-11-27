@@ -54,7 +54,7 @@ One `RoomSocket` instance is created per room page (the room page calls
 | Symbol | Purpose | Inputs | Output | Side effects |
 | --- | --- | --- | --- | --- |
 | `ensureAnonymousIdentity()` | Return the browser's anonymous identity, creating and storing it on first use. | — | `{ uid: string; secret: string }` | Reads `window.localStorage` (`bakawatch.anon.uid`, `bakawatch.anon.secret`); writes both when either is missing or empty. `uid` comes from `crypto.randomUUID()`, `secret` from `randomSecret()`. |
-| `readAnonymousIdentity()` | Read the stored pair without creating one. Used by REST playlist/room calls when the socket never joined anonymously (logged-in callers have no pair and use the session cookie). | — | `{ uid, secret } \| null` | Reads localStorage only. |
+| `readAnonymousIdentity()` | Read the stored pair without creating one. Used by REST rooms/playlist/room calls when the socket never joined anonymously (logged-in callers have no pair and use the session cookie). | — | `{ uid, secret } \| null` | Reads localStorage only. |
 | `randomSecret()` (internal) | 24 random bytes → base64url without padding. | — | `string` | `crypto.getRandomValues`. |
 | `backoffDelayMs(attempt)` (internal) | Exponential backoff with jitter: `min(10_000, 500 * 2**attempt) * (0.8 + Math.random() * 0.4)`. | `attempt: number` (0-based) | `number` (ms, fractional) | `Math.random()`. |
 
@@ -259,7 +259,7 @@ for outgoing frames.
 
 Consequences worth knowing:
 
-- `room:control` arrives in two shapes (playlist/state change vs.
+- `room:control` arrives in two shapes (rooms/playlist/state change vs.
   position/generation heartbeat); both end up with `positionMs`,
   `revision`, `generation`, `paused`, `playbackRate` and the
   `sponsor`/`seekPreview`/`pointers`/`wait` extras flat.

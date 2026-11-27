@@ -1,20 +1,20 @@
 # API routes: health, local media, proxy, thumbnails, OTLP
 
-Modules: `routes/health.rs`, `local.rs`, `local_gate.rs`, `local_range.rs`,
-`media_check.rs`, `proxy.rs`, `thumbnails.rs`, `otlp.rs`.
+Modules: `routes/transport/health.rs`, `local.rs`, `local/gate.rs`, `local/range.rs`,
+`media/check.rs`, `media/proxy.rs`, `media/thumbnails.rs`, `transport/otlp.rs`.
 
 | Module | Dependencies |
 | --- | --- |
-| `health.rs` | `axum`, `serde_json`, `bakawatch_schema::http`, `bakawatch_media::ytdlp`, `bakawatch_ratelimit::metrics`, `bakawatch_realtime::hub::RoomHub`, `bakawatch_store` |
-| `local.rs` | `axum`, `routes::http_problem` |
-| `local_gate.rs` | `axum`, `tower_governor`, `http`, `std::net` |
-| `local_range.rs` | `axum`, `bakawatch_media::local::{serve, MAX_AGE_SECS, content_range_value}`, `bakawatch_realtime::hub::RoomHub`, `bakawatch_schema::http::LocalQuery`, `crate::ratelimit_layers`, `local_gate`, `http_problem` |
-| `media_check.rs` | `axum`, `serde_json`, `bakawatch_egress::{dns, guard}`, `bakawatch_media::{config, resolve::{check, cors_probe}, ytdlp}`, `bakawatch_ratelimit::metrics`, `bakawatch_schema::http`, `crate::ratelimit_layers`, `http_problem` |
-| `proxy.rs` | `axum`, `bakawatch_egress::{dns, guard}`, `bakawatch_media::{config, proxy}`, `bakawatch_ratelimit::metrics`, `bakawatch_realtime::{config, hub::fanout, resolve::stale_refresh}`, `bakawatch_store`, `crate::ratelimit_layers`, `http_problem` |
-| `thumbnails.rs` | `axum`, `bakawatch_media::thumbnail`, `http_problem` |
-| `otlp.rs` | `axum`, `axum-reverse-proxy`, `rustls`, `bakawatch_telemetry::otlp_headers`, `http_problem`, `crate::ratelimit_layers` |
+| `transport/health.rs` | `axum`, `serde_json`, `bakawatch_schema::http`, `bakawatch_media::ytdlp`, `bakawatch_ratelimit::metrics`, `bakawatch_realtime::hub::RoomHub`, `bakawatch_store` |
+| `local/mod.rs` | `axum`, `routes::transport::problem` |
+| `local/gate.rs` | `axum`, `tower_governor`, `http`, `std::net` |
+| `local/range.rs` | `axum`, `bakawatch_media::local::{serve, MAX_AGE_SECS, content_range_value}`, `bakawatch_realtime::hub::RoomHub`, `bakawatch_schema::http::LocalQuery`, `crate::ratelimit_layers`, `local::gate`, `transport::problem` |
+| `media/check.rs` | `axum`, `serde_json`, `bakawatch_egress::{dns, guard}`, `bakawatch_media::{config, resolve::{check, cors_probe}, ytdlp}`, `bakawatch_ratelimit::metrics`, `bakawatch_schema::http`, `crate::ratelimit_layers`, `transport::problem` |
+| `media/proxy.rs` | `axum`, `bakawatch_egress::{dns, guard}`, `bakawatch_media::{config, proxy}`, `bakawatch_ratelimit::metrics`, `bakawatch_realtime::{config, hub::fanout, resolve::stale_refresh}`, `bakawatch_store`, `crate::ratelimit_layers`, `transport::problem` |
+| `media/thumbnails.rs` | `axum`, `bakawatch_media::thumbnail`, `transport::problem` |
+| `transport/otlp.rs` | `axum`, `axum-reverse-proxy`, `rustls`, `bakawatch_telemetry::otlp_headers`, `transport::problem`, `crate::ratelimit_layers` |
 
-## `routes/health.rs` — liveness and readiness
+## `routes/transport/health.rs` — liveness and readiness
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -36,14 +36,14 @@ Modules: `routes/health.rs`, `local.rs`, `local_gate.rs`, `local_range.rs`,
 Both paths are exempt from the problem normalizer (`PROBLEM_EXEMPT_PATHS`), so
 their `503` bodies stay status reports. No rate limit and no session.
 
-## `routes/local.rs` — upload endpoint (always disabled)
+## `routes/local/mod.rs` — upload endpoint (always disabled)
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
 | `local_upload_disabled` | `async fn local_upload_disabled() -> Response` (private) | `POST /api/media/local` → `410` problem code `upload-disabled`. Local media is never uploaded; the provider browser holds the `File` and serves ranges over WS. | None. |
 | `router` | `pub fn router() -> Router` | `/media/local` POST. | None. |
 
-## `routes/local_gate.rs` — shared gate pieces for local-file routes
+## `routes/local/gate.rs` — shared gate pieces for local-file routes
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@ their `503` bodies stay status reports. No rate limit and no session.
 | `LocalViewerExtractor` | `#[derive(Clone, Debug, Default)] pub struct` | Governor key extractor keyed on the `uid` query value. | — |
 | `impl KeyExtractor for LocalViewerExtractor` | `fn extract<T>(&self, req: &http::Request<T>) -> Result<String, GovernorError>` | First non-empty `uid` query parameter, trimmed; missing/empty → `GovernorError::Other` with 400. | None. |
 
-## `routes/local_range.rs` — `GET`/`HEAD /api/media/local/{id}`
+## `routes/local/range.rs` — `GET`/`HEAD /api/media/local/{id}`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -70,7 +70,7 @@ their `503` bodies stay status reports. No rate limit and no session.
 | `local_range_handler` | `async fn local_range_handler(State, Path(media_id), Query(LocalQuery), method: Method, headers: HeaderMap, MaybePeer) -> Response` (private) | Reads the `Range` header, resolves the client with `client_address(&state.client_ip, …)`, calls `serve_local_range`, `head_only = method == HEAD`. | As above. |
 | `router` | `pub fn router(state: RangeService) -> Router` | `/media/local/{id}` GET + HEAD, layered with the per-viewer limit (1200/min) then the per-IP `proxy_ip_limit` (2400/min, outermost). | Installs governor layers. |
 
-## `routes/media_check.rs` — `POST /api/media/check`
+## `routes/media/check.rs` — `POST /api/media/check`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@ their `503` bodies stay status reports. No rate limit and no session.
 
 The route is mounted only when a yt-dlp handle exists (`app.rs`).
 
-## `routes/proxy.rs` — media proxy wiring
+## `routes/media/proxy.rs` — media proxy wiring
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -95,7 +95,7 @@ The route itself (`/media/proxy/{token}`, GET + HEAD) is created in
 `crates/media/src/proxy/routes.rs`; under the `/api` nest it is
 `/api/media/proxy/{token}`.
 
-## `routes/thumbnails.rs` — `GET /api/thumbnails/{key}`
+## `routes/media/thumbnails.rs` — `GET /api/thumbnails/{key}`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -105,7 +105,7 @@ The route itself (`/media/proxy/{token}`, GET + HEAD) is created in
 
 Keys are `sha256(source_url)` hex; only keys present in the cache are served.
 
-## `routes/otlp.rs` — same-origin OTLP proxy
+## `routes/transport/otlp.rs` — same-origin OTLP proxy
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |

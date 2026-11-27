@@ -1,6 +1,6 @@
 //! The anonymous viewer governor keys on the `uid` query parameter.
 
-use bakawatch_api::routes::local_gate::LocalViewerExtractor;
+use bakawatch_api::routes::local::gate::LocalViewerExtractor;
 
 #[test]
 fn viewer_extractor_keys_on_uid() {

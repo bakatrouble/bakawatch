@@ -4,9 +4,12 @@
 //! the `File` and serves byte ranges on demand over WebSocket, proxied by
 //! `GET /api/media/local/{id}`.
 
+pub mod gate;
+pub mod range;
+
 use axum::{Router, http::StatusCode, response::Response, routing::post};
 
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 
 /// Local upload (always disabled).
 /// The provider browser holds the file; the server takes no upload.

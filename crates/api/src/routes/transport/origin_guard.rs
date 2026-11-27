@@ -20,7 +20,7 @@ use axum::{
     response::Response,
 };
 
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 
 /// State-changing methods subject to the check. `GET`, `HEAD` and `OPTIONS`
 /// are never checked.

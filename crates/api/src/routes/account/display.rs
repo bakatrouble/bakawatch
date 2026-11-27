@@ -10,8 +10,8 @@ use axum::{
 };
 use tower_sessions::Session;
 
-use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
-use crate::routes::http_problem::problem_response;
+use super::{PasswordState, internal_error_response, unauthenticated_response};
+use crate::routes::transport::problem::problem_response;
 use bakawatch_auth::account::DisplayNameError;
 use bakawatch_schema::http::DisplayNameBody;
 

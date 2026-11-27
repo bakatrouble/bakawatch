@@ -153,7 +153,7 @@ async fn import_adds_entries_and_enforces_binding() {
 
     // Missing `entryIds` is a body shape refusal (axum's 422, normalized).
     let (status, body) = call(
-        bakawatch_api::routes::http_problem::with_problem_layer(app(
+        bakawatch_api::routes::transport::problem::with_problem_layer(app(
             store.clone(),
             &sessions,
             plain_hub(&store),

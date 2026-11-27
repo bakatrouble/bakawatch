@@ -53,7 +53,7 @@ bakawatch_realtime (lib.rs)
 ├── identity                   anonymous userId+userSecret, argon2id
 │   └── argon                  spawn_blocking wrappers, join passwords
 ├── listing                    room listings
-│   ├── admin_rooms            admin table page
+│   ├── admin::rooms            admin table page
 │   └── owned_rooms            account room cards
 ├── playlist                   playlist ops
 │   ├── advance                playlist:advance (skip / ended)
@@ -279,15 +279,15 @@ External crates: `tokio`, `tracing`, `serde`, `serde_json`, `thiserror`,
 
 **Pure reducers + fenced persistence.** Most mutations are pure functions over
 `RoomState` (`room/state.rs`, `room/playback/*`, `room/presence/*`,
-`room/security.rs`, `playlist/cmd.rs`, `playlist/advance.rs`,
-`playlist/local.rs`). Persistence goes through `room::store::room_state_update`
+`room/security.rs`, `rooms/playlist/cmd.rs`, `rooms/playlist/advance.rs`,
+`rooms/playlist/local.rs`). Persistence goes through `room::store::room_state_update`
 (load → mutate a clone → compare-and-set on `revision`, up to
 `ROOM_STATE_CAS_MAX_ATTEMPTS` = 8 attempts) or, on the HTTP paths,
 the fenced CAS write directly. Both publish the merged record on the room's
 state channel inside the store.
 
 **Revision semantics.** `RoomState::revision` is the CAS fence and the pub/sub
-ordering key. `revision` moves on playlist/structural changes and
+ordering key. `revision` moves on rooms/playlist/structural changes and
 drives `room:control`. `generation` moves on playback commands and on ownership
 transfers. The store assigns the stored `revision`; helpers here only set
 `expected + 1` before a CAS.

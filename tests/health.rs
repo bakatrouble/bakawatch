@@ -14,8 +14,8 @@ use axum::http::{Request, StatusCode};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
-use bakawatch_api::routes::HealthState;
-use bakawatch_api::routes::health::router;
+use bakawatch_api::routes::transport::health::HealthState;
+use bakawatch_api::routes::transport::health::router;
 use bakawatch_media::ytdlp::{YtDlp, YtDlpConfig};
 use bakawatch_ratelimit::metrics::RateLimitMetrics;
 use bakawatch_schema::http::system::YtDlpMetrics;

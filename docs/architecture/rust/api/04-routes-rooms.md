@@ -1,9 +1,9 @@
 # API routes: rooms and playlist
 
 Modules: `routes/rooms/mod.rs`, `rooms/kick.rs`, `rooms/role.rs`,
-`rooms/settings.rs`, `rooms/settings_patch.rs`, `routes/playlist/mod.rs`,
-`playlist/add.rs`, `playlist/edit.rs`, `playlist/import.rs`,
-`routes/playlist_access.rs`.
+`rooms/settings.rs`, `rooms/settings_patch.rs`, `routes/rooms/playlist/mod.rs`,
+`rooms/playlist/add.rs`, `rooms/playlist/edit.rs`, `rooms/playlist/import.rs`,
+`routes/rooms/playlist/access.rs`.
 
 The handlers are thin HTTP adapters. Authorization, validation, persistence and
 fan-out live in `bakawatch-realtime` (room lifecycle, settings, participant
@@ -12,16 +12,16 @@ from the anonymous `userId`/`userSecret` pair in the body.
 
 | Module | Dependencies |
 | --- | --- |
-| `rooms/mod.rs` | `axum`, `tower_sessions`, `http_problem`, `bakawatch_auth::caller`, `bakawatch_realtime::{hub::RoomHub, room::lifecycle::delete::request}`, `bakawatch_schema::http::DeleteRequest`, `bakawatch_store` |
-| `rooms/kick.rs` | `axum`, `tower_sessions`, `super::RoomsState`, `http_problem`, `bakawatch_auth::caller`, `bakawatch_realtime::{config::RealtimeArgs, room::participant_kick}`, `bakawatch_schema::{http::ParticipantKickRequest, shared::room::snapshot::snapshot_payload}`, `bakawatch_store::repos::rooms` |
+| `rooms/mod.rs` | `axum`, `tower_sessions`, `transport::problem`, `bakawatch_auth::caller`, `bakawatch_realtime::{hub::RoomHub, room::lifecycle::delete::request}`, `bakawatch_schema::http::DeleteRequest`, `bakawatch_store` |
+| `rooms/kick.rs` | `axum`, `tower_sessions`, `super::RoomsState`, `transport::problem`, `bakawatch_auth::caller`, `bakawatch_realtime::{config::RealtimeArgs, room::participant_kick}`, `bakawatch_schema::{http::ParticipantKickRequest, shared::room::snapshot::snapshot_payload}`, `bakawatch_store::repos::rooms` |
 | `rooms/role.rs` | as `kick.rs` with `room::participant_role` and `http::ParticipantRoleRequest` |
-| `rooms/settings.rs` | `axum`, `tower_sessions`, `super::{RoomsState, settings_patch}`, `http_problem`, `bakawatch_auth::caller`, `bakawatch_realtime::room::settings`, `bakawatch_schema::{http::RoomSettingsPatch, shared::room::snapshot::snapshot_payload}`, `bakawatch_store::repos::rooms` |
+| `rooms/settings.rs` | `axum`, `tower_sessions`, `super::{RoomsState, settings_patch}`, `transport::problem`, `bakawatch_auth::caller`, `bakawatch_realtime::room::settings`, `bakawatch_schema::{http::RoomSettingsPatch, shared::room::snapshot::snapshot_payload}`, `bakawatch_store::repos::rooms` |
 | `rooms/settings_patch.rs` | `bakawatch_realtime::room::settings::SettingsPatch`, `bakawatch_schema::http::RoomSettingsPatch` |
-| `playlist/mod.rs` | `axum`, `serde_json`, `http_problem`, `bakawatch_realtime::{config::WsConfig, hub::RoomHub, playlist::rest::PlaylistRestError}`, `bakawatch_schema::{http::PlaylistStateResponse, room::RoomState, shared::RoomStateView}`, `bakawatch_store` |
-| `playlist/add.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `playlist_access`, `bakawatch_egress::dns::SystemDns`, `bakawatch_media::resolve::jellyfin::normalize_pasted`, `bakawatch_realtime::{playlist::{cmd::add_resolving, local, preview_jellyfin, rest::mutation}, resolve::live::allowlist, room::state::now_ms}`, `bakawatch_schema::http::{AddLocalRequest, AddUrlRequest}` |
-| `playlist/edit.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `playlist_access`, `bakawatch_realtime::{playlist::{cmd, rest::mutation}, room::state::now_ms}`, `bakawatch_schema::http::{MoveRequest, PlaylistAuthBody, }` |
-| `playlist/import.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `playlist_access`, `bakawatch_realtime::{playlist::{import, rest::{PlaylistRestError, mutation::import_preview}}, room::state::now_ms}`, `bakawatch_schema::http::{ImportRequest, ImportResponse}` |
-| `playlist_access.rs` | `tower_sessions`, `bakawatch_auth::caller`, `bakawatch_schema::room::caller::Caller`, `bakawatch_store` |
+| `rooms/playlist/mod.rs` | `axum`, `serde_json`, `transport::problem`, `bakawatch_realtime::{config::WsConfig, hub::RoomHub, playlist::rest::PlaylistRestError}`, `bakawatch_schema::{http::PlaylistStateResponse, room::RoomState, shared::RoomStateView}`, `bakawatch_store` |
+| `rooms/playlist/add.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `rooms::playlist::access`, `bakawatch_egress::dns::SystemDns`, `bakawatch_media::resolve::jellyfin::normalize_pasted`, `bakawatch_realtime::{playlist::{cmd::add_resolving, local, preview_jellyfin, rest::mutation}, resolve::live::allowlist, room::state::now_ms}`, `bakawatch_schema::http::{AddLocalRequest, AddUrlRequest}` |
+| `rooms/playlist/edit.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `rooms::playlist::access`, `bakawatch_realtime::{playlist::{cmd, rest::mutation}, room::state::now_ms}`, `bakawatch_schema::http::{MoveRequest, PlaylistAuthBody, }` |
+| `rooms/playlist/import.rs` | `axum`, `serde_json`, `tower_sessions`, `super`, `rooms::playlist::access`, `bakawatch_realtime::{playlist::{import, rest::{PlaylistRestError, mutation::import_preview}}, room::state::now_ms}`, `bakawatch_schema::http::{ImportRequest, ImportResponse}` |
+| `rooms/playlist/access.rs` | `tower_sessions`, `bakawatch_auth::caller`, `bakawatch_schema::room::caller::Caller`, `bakawatch_store` |
 
 ## `routes/rooms/mod.rs` — room deletion and the rooms router
 
@@ -64,7 +64,7 @@ from the anonymous `userId`/`userSecret` pair in the body.
 | --- | --- | --- | --- |
 | `into_settings_patch` | `pub fn into_settings_patch(patch: &RoomSettingsPatch) -> SettingsPatch` | Copies `join_password`, `default_role`, `youtube_iframe`, `display_name`, `slug`, `sponsor_block` into the realtime patch type. | None; no validation here. |
 
-## `routes/playlist/mod.rs` — playlist REST state and errors
+## `routes/rooms/playlist/mod.rs` — playlist REST state and errors
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ from the anonymous `userId`/`userSecret` pair in the body.
 Submodules `add`, `edit`, `import` are private (`mod add;`); their handlers are
 only reachable through `router`.
 
-## `playlist/add.rs`
+## `rooms/playlist/add.rs`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -90,7 +90,7 @@ only reachable through `router`.
 Both build `RestMutation { hub, serve, session_actor }` and `RestIdentity` from
 the anonymous pair in the body.
 
-## `playlist/edit.rs`
+## `rooms/playlist/edit.rs`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -98,13 +98,13 @@ the anonymous pair in the body.
 | `retry_handler` | `pub async fn retry_handler(...) -> Response` | `retry_reset` then a `FollowUp {item_id, url, name}` from the stored item, so the resolver runs again. `200`. | Persists, resolver follow-up, fan-out. |
 | `move_handler` | `pub async fn move_handler(...) -> Response` | Finds the item index, converts `to_index` (`usize::try_from`, failure → `BadPayload`), calls `reorder`. `200`. | Persists, fan-out. |
 
-## `playlist/import.rs`
+## `rooms/playlist/import.rs`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
 | `import_handler` | `pub async fn import_handler(State, session, Path(room_id): Path<String>, body: Option<Json<Value>>) -> Response` | Validates through the socket's parser (`parse_import_payload_value`, envelope `type` filled in) and calls `import_preview`. `200 ImportResponse {outcome}`. | Adds the preview entries, persists, fans `room:snapshot`. Unknown ids are skipped; duplicates and a full playlist spill to `skipped`; unavailable/rejected entries land in `failed`. Errors: 400/403/404/500. |
 
-## `routes/playlist_access.rs`
+## `routes/rooms/playlist/access.rs`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |

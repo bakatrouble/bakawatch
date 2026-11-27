@@ -1,4 +1,4 @@
-# playlist/preview — URL preview and enumeration
+# rooms/playlist/preview — URL preview and enumeration
 
 Files: `crates/realtime/src/playlist/preview.rs` (386 lines),
 `crates/realtime/src/playlist/preview_jellyfin.rs` (86 lines).
@@ -21,7 +21,7 @@ Depends on: `bakawatch_egress::guard` (SSRF), `bakawatch_media::resolve::jellyfi
 
 ---
 
-## playlist/preview.rs
+## rooms/playlist/preview.rs
 
 ### Constants
 
@@ -56,12 +56,12 @@ Depends on: `bakawatch_egress::guard` (SSRF), `bakawatch_media::resolve::jellyfi
 | `fetch_error_event` | `fn fetch_error_event(&YtDlpError) -> ServerMessage` | `Timeout` → timeout code, else `resolve_failed` with the message. |
 | `preview_result_event` | `fn preview_result_event(&PreviewRecord) -> ServerMessage` | `playlist:preview:result` with preview id, `truncated`, `totalCount`, entry views. |
 | `save_preview` | `async fn save_preview(store: &Store, record: &PreviewRecord) -> Result<(), String>` | Serializes, then `store.live.preview_put_indexed(preview_id, room_id, json, PLAYLIST_PREVIEW_TTL_SECS)` — one Lua step that also indexes under `playlist:room:{room}:previews`, so room deletion never SCANs. Errors are message strings. |
-| `load_import_preview` (in `playlist/rest/persist.rs`, not this file) | `pub async fn load_import_preview(store: &Store, preview_id: &str, room_id: &str, caller_id: &str) -> Result<PreviewRecord, PlaylistRestError>` | REST import read: `store.live.preview_json` (raw record). `PreviewNotFound` when absent; `Internal` on a store or parse failure; then `authorize_import`. |
-| `authorize_import` (in `playlist/import.rs`, not this file) | `pub fn authorize_import(record: &PreviewRecord, room_id: &str, caller_id: &str) -> Result<(), Value>` | Room and caller binding. `Err` is the `unauthorized` event. |
+| `load_import_preview` (in `rooms/playlist/rest/persist.rs`, not this file) | `pub async fn load_import_preview(store: &Store, preview_id: &str, room_id: &str, caller_id: &str) -> Result<PreviewRecord, PlaylistRestError>` | REST import read: `store.live.preview_json` (raw record). `PreviewNotFound` when absent; `Internal` on a store or parse failure; then `authorize_import`. |
+| `authorize_import` (in `rooms/playlist/import.rs`, not this file) | `pub fn authorize_import(record: &PreviewRecord, room_id: &str, caller_id: &str) -> Result<(), Value>` | Room and caller binding. `Err` is the `unauthorized` event. |
 
 ---
 
-## playlist/preview_jellyfin.rs
+## rooms/playlist/preview_jellyfin.rs
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |

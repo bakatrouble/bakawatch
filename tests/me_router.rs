@@ -19,7 +19,7 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakawatch_api::routes::me::{MeConfig, MeState, router};
+use bakawatch_api::routes::account::me::{MeConfig, MeState, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_store::Store;

@@ -15,8 +15,8 @@ use tower_sessions::Session;
 
 use bakawatch_auth::account::DeleteError;
 
-use super::account_routes::{PasswordState, internal_error_response, unauthenticated_response};
-use crate::routes::http_problem::{problem_response, problem_response_typed, problem_type};
+use super::{PasswordState, internal_error_response, unauthenticated_response};
+use crate::routes::transport::problem::{problem_response, problem_response_typed, problem_type};
 use bakawatch_schema::http::DeleteAccountRequest;
 use bakawatch_schema::http::ProblemBody;
 

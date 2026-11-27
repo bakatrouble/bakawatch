@@ -31,7 +31,7 @@ change the gate.
    `userId !== null`, else `anonymous`) and is seeded into the Pinia Colada
    query cache under `queryKeys.me`.
 
-**Backend chain.** `crates/api/src/routes/me.rs:me` resolves the session
+**Backend chain.** `crates/api/src/routes/account/me.rs:me` resolves the session
 account through `crates/auth/src/caller.rs:session_account`, then answers
 `{user, loginMethods, canCreateRooms, canChooseSlug}`.
 
@@ -195,7 +195,7 @@ logged-in callers send none. On `201` the page navigates to
 `router.push({name:'room', params:{id: roomId}})`; the room page then joins
 that id like action 5.
 
-**Backend chain.** `POST /api/rooms` (`crates/api/src/routes/room_create.rs`):
+**Backend chain.** `POST /api/rooms` (`crates/api/src/routes/rooms/create.rs`):
 the session caller, else `anonymous_caller(identity)`. `create_room`
 (`crates/realtime/src/room/lifecycle/admission/create.rs`): `decide` →
 `SlugMode::Random`; `slugs::claim_random_slug` generates and retries a slug,
@@ -390,7 +390,7 @@ never reconnects, and a reopened URL of a deleted room is refused the same way.
 gives the wire strings; `crates/realtime/src/dispatch/store_join.rs` builds
 `rejected_event`. Creation refusals use `RejectReason`
 (`crates/realtime/src/room/lifecycle/admission/mod.rs`) and map to problems in
-`crates/api/src/routes/room_create.rs`.
+`crates/api/src/routes/rooms/create.rs`.
 
 **Embed-only reasons.** `web/src/pages/Embed.vue:onJoinRejected` also maps
 `media_unsupported` / `media_url_unsupported` to

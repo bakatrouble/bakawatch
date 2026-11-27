@@ -3,7 +3,7 @@
 Module: `src/main.rs` (the binary; `src/lib.rs` exposes `cli`, `config`,
 `error`, `openapi`, `shutdown`, `web`).
 
-Dependencies: `std`, `clap`, `bakawatch_api::{app, config, routes::otlp,
+Dependencies: `std`, `clap`, `bakawatch_api::{app, config, routes::transport::otlp,
 session, ws_config}`, `bakawatch_auth::session::accounts::SessionAccounts`,
 `bakawatch_realtime::{config, hub::RoomHub}`, `bakawatch_store::Store`,
 `bakawatch_egress`, `bakawatch_media`, `bakawatch_ws`,

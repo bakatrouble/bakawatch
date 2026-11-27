@@ -17,7 +17,7 @@ use bakawatch_schema::instant::from_unix_millis;
 use serde_json::Value;
 
 use bakawatch_api::routes::admin::AdminState;
-use bakawatch_api::routes::admin_rooms::list_rooms;
+use bakawatch_api::routes::admin::rooms::list_rooms;
 use bakawatch_auth::session::store::ValkeySessionStore;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_schema::http::ListQuery;

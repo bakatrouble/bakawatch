@@ -39,7 +39,7 @@ use tower_sessions::Session;
 
 use super::RoomsState;
 use super::settings_patch::into_settings_patch;
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_auth::caller;
 use bakawatch_realtime::room::settings::{SettingsAttempt, SettingsRefusal, patch_settings};
 use bakawatch_schema::http::RoomSettingsPatch;

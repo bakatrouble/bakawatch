@@ -59,6 +59,13 @@ export const setDisplayName = <ThrowOnError extends boolean = false>(options: Op
 });
 
 /**
+ * Read your identity and room rights.
+ *
+ * Always `200` except for a backend failure (`500`).
+ */
+export const me = <ThrowOnError extends boolean = false>(options?: Options<MeData, ThrowOnError>): RequestResult<MeResponses, MeErrors, ThrowOnError> => (options?.client ?? client).get<MeResponses, MeErrors, ThrowOnError>({ url: '/api/me', ...options });
+
+/**
  * Add or change your password.
  *
  * Adds one for OIDC-only accounts, changes it for local ones. `204` on
@@ -179,87 +186,23 @@ export const logout = <ThrowOnError extends boolean = false>(options?: Options<L
 export const policy = <ThrowOnError extends boolean = false>(options?: Options<PolicyData, ThrowOnError>): RequestResult<PolicyResponses, unknown, ThrowOnError> => (options?.client ?? client).get<PolicyResponses, unknown, ThrowOnError>({ url: '/api/auth/policy', ...options });
 
 /**
- * Liveness probe.
+ * Start OIDC login.
  *
- * `200` when the process is up and Valkey answers `PING`, `503` when
- * Valkey is down. The metrics block is included in both cases.
+ * Discovers the provider, stashes the pending login in the session, and
+ * redirects (302) to the IdP. `404` when OIDC is disabled, `502` when the
+ * IdP is unreachable, `500` when the session is unwritable.
  */
-export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, HealthErrors, ThrowOnError> => (options?.client ?? client).get<HealthResponses, HealthErrors, ThrowOnError>({ url: '/api/health', ...options });
+export const oidcLogin = <ThrowOnError extends boolean = false>(options?: Options<OidcLoginData, ThrowOnError>): RequestResult<unknown, OidcLoginErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLoginErrors, ThrowOnError>({ url: '/api/auth/oidc/login', ...options });
 
 /**
- * Readiness probe.
+ * Finish OIDC login.
  *
- * `200` when ready to serve traffic, `503` while draining or when Valkey
- * is down.
+ * Validates `state`, exchanges the code, and verifies the ID token
+ * (signature + `nonce`); then attaches the identity to the link target
+ * or finds-or-creates the account and creates the session. `404` when
+ * OIDC is disabled.
  */
-export const ready = <ThrowOnError extends boolean = false>(options?: Options<ReadyData, ThrowOnError>): RequestResult<ReadyResponses, ReadyErrors, ThrowOnError> => (options?.client ?? client).get<ReadyResponses, ReadyErrors, ThrowOnError>({ url: '/api/ready', ...options });
-
-/**
- * Local upload (always disabled).
- *
- * The provider browser holds the file; the server takes no upload.
- */
-export const localUploadDisabled = <ThrowOnError extends boolean = false>(options?: Options<LocalUploadDisabledData, ThrowOnError>): RequestResult<unknown, LocalUploadDisabledErrors, ThrowOnError> => (options?.client ?? client).post<unknown, LocalUploadDisabledErrors, ThrowOnError>({ url: '/api/media/local', ...options });
-
-/**
- * Read a local file as capability-gated byte ranges.
- *
- * Serves cached 256 KiB blocks (`private, max-age=15`). The `vt`/`uid`
- * query pair is required; the viewer id keys the per-viewer limit
- * (missing answers 400 like the governor's own denial).
- */
-export const localRangeHandlerGetApiMediaLocalId = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandlerGetApiMediaLocalIdData, ThrowOnError>): RequestResult<LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerGetApiMediaLocalIdErrors, ThrowOnError> => (options.client ?? client).get<LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerGetApiMediaLocalIdErrors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
-
-/**
- * Read a local file's headers as capability-gated byte ranges.
- *
- * The `HEAD` form of [`local_range_handler`]: status and headers only. Every
- * answer is bodiless, including failures (the handler returns a bare status
- * for `HEAD`); a `416` still carries `Content-Range`.
- */
-export const localRangeHandlerHeadApiMediaLocalId = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandlerHeadApiMediaLocalIdData, ThrowOnError>): RequestResult<LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdErrors, ThrowOnError> => (options.client ?? client).head<LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdErrors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
-
-/**
- * Read your identity and room rights.
- *
- * Always `200` except for a backend failure (`500`).
- */
-export const me = <ThrowOnError extends boolean = false>(options?: Options<MeData, ThrowOnError>): RequestResult<MeResponses, MeErrors, ThrowOnError> => (options?.client ?? client).get<MeResponses, MeErrors, ThrowOnError>({ url: '/api/me', ...options });
-
-/**
- * Probe a media URL for playability.
- *
- * `{url}` in, verdict shape out. A body that is not the `{url}` JSON
- * object is refused by the `Json` extractor (axum's 400, 415 or 422
- * problem); a missing or unusable URL is 400 `invalid_url`. Resolver failures are 200 with
- * `playable: false` (SSRF denials included: a failure, not a 500).
- * The route is mounted only when yt-dlp was available at startup; without
- * it the path is not mounted and the `/api` fallback answers 404.
- */
-export const checkHandler = <ThrowOnError extends boolean = false>(options: Options<CheckHandlerData, ThrowOnError>): RequestResult<CheckHandlerResponses, CheckHandlerErrors, ThrowOnError> => (options.client ?? client).post<CheckHandlerResponses, CheckHandlerErrors, ThrowOnError>({
-    url: '/api/media/check',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * List the rooms you own, newest first.
- *
- * `401` without a logged-in account, `500` on a backend failure, else
- * `200` with the owned rooms.
- */
-export const listMyRooms = <ThrowOnError extends boolean = false>(options?: Options<ListMyRoomsData, ThrowOnError>): RequestResult<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'bakawatch_session',
-            type: 'apiKey'
-        }],
-    url: '/api/me/rooms',
-    ...options
-});
+export const oidcCallback = <ThrowOnError extends boolean = false>(options?: Options<OidcCallbackData, ThrowOnError>): RequestResult<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError> => (options?.client ?? client).get<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError>({ url: '/api/auth/oidc/callback', ...options });
 
 /**
  * Unlink an OIDC identity.
@@ -298,23 +241,136 @@ export const oidcLink = <ThrowOnError extends boolean = false>(options?: Options
 });
 
 /**
- * Start OIDC login.
+ * Local upload (always disabled).
  *
- * Discovers the provider, stashes the pending login in the session, and
- * redirects (302) to the IdP. `404` when OIDC is disabled, `502` when the
- * IdP is unreachable, `500` when the session is unwritable.
+ * The provider browser holds the file; the server takes no upload.
  */
-export const oidcLogin = <ThrowOnError extends boolean = false>(options?: Options<OidcLoginData, ThrowOnError>): RequestResult<unknown, OidcLoginErrors, ThrowOnError> => (options?.client ?? client).get<unknown, OidcLoginErrors, ThrowOnError>({ url: '/api/auth/oidc/login', ...options });
+export const localUploadDisabled = <ThrowOnError extends boolean = false>(options?: Options<LocalUploadDisabledData, ThrowOnError>): RequestResult<unknown, LocalUploadDisabledErrors, ThrowOnError> => (options?.client ?? client).post<unknown, LocalUploadDisabledErrors, ThrowOnError>({ url: '/api/media/local', ...options });
 
 /**
- * Finish OIDC login.
+ * Read a local file as capability-gated byte ranges.
  *
- * Validates `state`, exchanges the code, and verifies the ID token
- * (signature + `nonce`); then attaches the identity to the link target
- * or finds-or-creates the account and creates the session. `404` when
- * OIDC is disabled.
+ * Serves cached 256 KiB blocks (`private, max-age=15`). The `vt`/`uid`
+ * query pair is required; the viewer id keys the per-viewer limit
+ * (missing answers 400 like the governor's own denial).
  */
-export const oidcCallback = <ThrowOnError extends boolean = false>(options?: Options<OidcCallbackData, ThrowOnError>): RequestResult<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError> => (options?.client ?? client).get<OidcCallbackResponses, OidcCallbackErrors, ThrowOnError>({ url: '/api/auth/oidc/callback', ...options });
+export const localRangeHandlerGetApiMediaLocalId = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandlerGetApiMediaLocalIdData, ThrowOnError>): RequestResult<LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerGetApiMediaLocalIdErrors, ThrowOnError> => (options.client ?? client).get<LocalRangeHandlerGetApiMediaLocalIdResponses, LocalRangeHandlerGetApiMediaLocalIdErrors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
+
+/**
+ * Read a local file's headers as capability-gated byte ranges.
+ *
+ * The `HEAD` form of [`local_range_handler`]: status and headers only. Every
+ * answer is bodiless, including failures (the handler returns a bare status
+ * for `HEAD`); a `416` still carries `Content-Range`.
+ */
+export const localRangeHandlerHeadApiMediaLocalId = <ThrowOnError extends boolean = false>(options: Options<LocalRangeHandlerHeadApiMediaLocalIdData, ThrowOnError>): RequestResult<LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdErrors, ThrowOnError> => (options.client ?? client).head<LocalRangeHandlerHeadApiMediaLocalIdResponses, LocalRangeHandlerHeadApiMediaLocalIdErrors, ThrowOnError>({ url: '/api/media/local/{id}', ...options });
+
+/**
+ * Probe a media URL for playability.
+ *
+ * `{url}` in, verdict shape out. A body that is not the `{url}` JSON
+ * object is refused by the `Json` extractor (axum's 400, 415 or 422
+ * problem); a missing or unusable URL is 400 `invalid_url`. Resolver failures are 200 with
+ * `playable: false` (SSRF denials included: a failure, not a 500).
+ * The route is mounted only when yt-dlp was available at startup; without
+ * it the path is not mounted and the `/api` fallback answers 404.
+ */
+export const checkHandler = <ThrowOnError extends boolean = false>(options: Options<CheckHandlerData, ThrowOnError>): RequestResult<CheckHandlerResponses, CheckHandlerErrors, ThrowOnError> => (options.client ?? client).post<CheckHandlerResponses, CheckHandlerErrors, ThrowOnError>({
+    url: '/api/media/check',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Serve a cached thumbnail JPEG.
+ *
+ * Answers one cached JPEG, or a `404` problem when the key is malformed or
+ * uncached. Keys are `sha256(source_url)` hex, so a frame never reveals its
+ * source URL. Served frames carry `Cache-Control: public, max-age=31536000,
+ * immutable`.
+ */
+export const serveThumbnail = <ThrowOnError extends boolean = false>(options: Options<ServeThumbnailData, ThrowOnError>): RequestResult<ServeThumbnailResponses, ServeThumbnailErrors, ThrowOnError> => (options.client ?? client).get<ServeThumbnailResponses, ServeThumbnailErrors, ThrowOnError>({ url: '/api/thumbnails/{key}', ...options });
+
+/**
+ * Create a room.
+ *
+ * Logged-in callers may pick a custom slug or take a random one. Anonymous
+ * callers (with `identity`) get a random slug while anonymous creation is on.
+ */
+export const createRoomHandler = <ThrowOnError extends boolean = false>(options: Options<CreateRoomHandlerData, ThrowOnError>): RequestResult<CreateRoomHandlerResponses, CreateRoomHandlerErrors, ThrowOnError> => (options.client ?? client).post<CreateRoomHandlerResponses, CreateRoomHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakawatch_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Remove one participant from the room.
+ *
+ * Owner may kick anyone but themself; a moderator may kick guests only.
+ * The removed user's sockets get `room:kicked` and leave the room; they may
+ * rejoin at once.
+ */
+export const kickParticipant = <ThrowOnError extends boolean = false>(options: Options<KickParticipantData, ThrowOnError>): RequestResult<KickParticipantResponses, KickParticipantErrors, ThrowOnError> => (options.client ?? client).post<KickParticipantResponses, KickParticipantErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakawatch_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}/participants/{userId}/kick',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a room.
+ *
+ * Auth (403) is checked before confirm (400): a non-owner always gets 403
+ * regardless of the confirm value. Anonymous owners authenticate with
+ * their browser-kept pair in the body.
+ */
+export const deleteRoomHandler = <ThrowOnError extends boolean = false>(options: Options<DeleteRoomHandlerData, ThrowOnError>): RequestResult<DeleteRoomHandlerResponses, DeleteRoomHandlerErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRoomHandlerResponses, DeleteRoomHandlerErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakawatch_session',
+            type: 'apiKey'
+        }],
+    url: '/api/rooms/{id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the rooms you own, newest first.
+ *
+ * `401` without a logged-in account, `500` on a backend failure, else
+ * `200` with the owned rooms.
+ */
+export const listMyRooms = <ThrowOnError extends boolean = false>(options?: Options<ListMyRoomsData, ThrowOnError>): RequestResult<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError> => (options?.client ?? client).get<ListMyRoomsResponses, ListMyRoomsErrors, ThrowOnError>({
+    security: [{
+            in: 'cookie',
+            name: 'bakawatch_session',
+            type: 'apiKey'
+        }],
+    url: '/api/me/rooms',
+    ...options
+});
 
 /**
  * Queue a remote URL.
@@ -433,68 +489,6 @@ export const importHandler = <ThrowOnError extends boolean = false>(options: Opt
 });
 
 /**
- * Create a room.
- *
- * Logged-in callers may pick a custom slug or take a random one. Anonymous
- * callers (with `identity`) get a random slug while anonymous creation is on.
- */
-export const createRoomHandler = <ThrowOnError extends boolean = false>(options: Options<CreateRoomHandlerData, ThrowOnError>): RequestResult<CreateRoomHandlerResponses, CreateRoomHandlerErrors, ThrowOnError> => (options.client ?? client).post<CreateRoomHandlerResponses, CreateRoomHandlerErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'bakawatch_session',
-            type: 'apiKey'
-        }],
-    url: '/api/rooms',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Remove one participant from the room.
- *
- * Owner may kick anyone but themself; a moderator may kick guests only.
- * The removed user's sockets get `room:kicked` and leave the room; they may
- * rejoin at once.
- */
-export const kickParticipant = <ThrowOnError extends boolean = false>(options: Options<KickParticipantData, ThrowOnError>): RequestResult<KickParticipantResponses, KickParticipantErrors, ThrowOnError> => (options.client ?? client).post<KickParticipantResponses, KickParticipantErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'bakawatch_session',
-            type: 'apiKey'
-        }],
-    url: '/api/rooms/{id}/participants/{userId}/kick',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
- * Delete a room.
- *
- * Auth (403) is checked before confirm (400): a non-owner always gets 403
- * regardless of the confirm value. Anonymous owners authenticate with
- * their browser-kept pair in the body.
- */
-export const deleteRoomHandler = <ThrowOnError extends boolean = false>(options: Options<DeleteRoomHandlerData, ThrowOnError>): RequestResult<DeleteRoomHandlerResponses, DeleteRoomHandlerErrors, ThrowOnError> => (options.client ?? client).delete<DeleteRoomHandlerResponses, DeleteRoomHandlerErrors, ThrowOnError>({
-    security: [{
-            in: 'cookie',
-            name: 'bakawatch_session',
-            type: 'apiKey'
-        }],
-    url: '/api/rooms/{id}',
-    ...options,
-    headers: {
-        'Content-Type': 'application/json',
-        ...options.headers
-    }
-});
-
-/**
  * Change one participant's role.
  *
  * Owner only; the owner's own entry cannot change. Anonymous callers pass
@@ -537,14 +531,20 @@ export const patchRoomSettings = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
- * Serve a cached thumbnail JPEG.
+ * Liveness probe.
  *
- * Answers one cached JPEG, or a `404` problem when the key is malformed or
- * uncached. Keys are `sha256(source_url)` hex, so a frame never reveals its
- * source URL. Served frames carry `Cache-Control: public, max-age=31536000,
- * immutable`.
+ * `200` when the process is up and Valkey answers `PING`, `503` when
+ * Valkey is down. The metrics block is included in both cases.
  */
-export const serveThumbnail = <ThrowOnError extends boolean = false>(options: Options<ServeThumbnailData, ThrowOnError>): RequestResult<ServeThumbnailResponses, ServeThumbnailErrors, ThrowOnError> => (options.client ?? client).get<ServeThumbnailResponses, ServeThumbnailErrors, ThrowOnError>({ url: '/api/thumbnails/{key}', ...options });
+export const health = <ThrowOnError extends boolean = false>(options?: Options<HealthData, ThrowOnError>): RequestResult<HealthResponses, HealthErrors, ThrowOnError> => (options?.client ?? client).get<HealthResponses, HealthErrors, ThrowOnError>({ url: '/api/health', ...options });
+
+/**
+ * Readiness probe.
+ *
+ * `200` when ready to serve traffic, `503` while draining or when Valkey
+ * is down.
+ */
+export const ready = <ThrowOnError extends boolean = false>(options?: Options<ReadyData, ThrowOnError>): RequestResult<ReadyResponses, ReadyErrors, ThrowOnError> => (options?.client ?? client).get<ReadyResponses, ReadyErrors, ThrowOnError>({ url: '/api/ready', ...options });
 
 /**
  * Fetch media bytes through a one-time proxy token.

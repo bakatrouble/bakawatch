@@ -36,7 +36,7 @@ Create a local account and log it in.
 
 Handler chain:
 
-1. `crates/api/src/routes/auth.rs:register` → `flow::register`.
+1. `crates/api/src/routes/auth/mod.rs:register` → `flow::register`.
 2. `crates/auth/src/local/flow.rs:register`: refuses when disabled, runs
    `check_registration` (`validate_username` + `effective_password_min`), hashes off-thread.
 3. `create_and_login` → `store.accounts.create_account(username, hash)`.
@@ -94,7 +94,7 @@ Username and password login.
 
 Handler chain:
 
-1. `crates/api/src/routes/auth.rs:login` reads the socket peer via the never-failing
+1. `crates/api/src/routes/auth/mod.rs:login` reads the socket peer via the never-failing
    `ClientIp` extractor and resolves it through `AuthState::client_ip` (the forwarded client
    behind a trusted proxy). `"unknown"` when it cannot be resolved, then calls `flow::login`.
 2. `crates/auth/src/local/flow.rs:login`: `check_throttle`, then `authenticate`.
@@ -146,7 +146,7 @@ sequenceDiagram
 - **Auth**: handler level; `403 local_auth_disabled` when local accounts are off.
 - **Request**: no body. **Responses**: `200 {ok:true}`; `403 local_auth_disabled`;
   `500 internal_error` when the session cannot be deleted.
-- Chain: `crates/api/src/routes/auth.rs:logout` → `flow::logout` →
+- Chain: `crates/api/src/routes/auth/mod.rs:logout` → `flow::logout` →
   `crates/auth/src/session/mod.rs:destroy_session` (`session.delete()`), which is the
   `SESSION_DELETE_SCRIPT` step (delete `session:{id}`, `SREM` from `user:{uid}:sessions`).
 - Web: `useLogoutMutation` → `web/src/components/dialogs/AccountDialog.vue` ("Log out").
@@ -158,7 +158,7 @@ sequenceDiagram
 - **Auth**: anonymous. **Rate limit**: none.
 - **Response**: `200 AuthPolicy {passwordMinLength}`; `passwordMinLength` is
   `effective_password_min(AUTH__PASSWORD_MIN_LENGTH)`, i.e. never below 8. Always 200.
-- Chain: `crates/api/src/routes/auth.rs:policy` (pure).
+- Chain: `crates/api/src/routes/auth/mod.rs:policy` (pure).
 - Web: `web/src/api/http/auth.ts:getPasswordPolicy` → `useAuthPolicyQuery` (key
   `['auth','policy']`) → `web/src/composables/usePasswordMinLength.ts`, used by the register
   and password forms for client-side validation.
@@ -177,7 +177,7 @@ sequenceDiagram
   AUTH__ALLOW_ANONYMOUS` and `canChooseSlug = false`. `loginMethods` is `["local"]` when a
   password is set, plus `["oidc"]` when the identities list contains `oidc`.
   Problem: `500 internal_error`.
-- Chain: `crates/api/src/routes/me.rs:me` → `bakawatch_auth::account::me_view`
+- Chain: `crates/api/src/routes/account/me.rs:me` → `bakawatch_auth::account::me_view`
   (`crates/auth/src/account/mod.rs`), which reads the session account and, when present,
   `store.identities.load_identities(uid)` (SQL).
 - Store: SQL account row and identity links (read only).
@@ -201,7 +201,7 @@ Add a password (OIDC-only account) or change it (local account).
 
 Handler chain:
 
-1. `crates/api/src/routes/account_routes.rs:change_password` → `account::change_password`.
+1. `crates/api/src/routes/account/mod.rs:change_password` → `account::change_password`.
 2. `crates/auth/src/account/mod.rs:change_password`: session account; `verify_current_password`
    (skipped when the account has no password, otherwise reads the hash and verifies argon2id);
    length check against `effective_password_min`; hash off-thread;
@@ -247,7 +247,7 @@ sequenceDiagram
 - **Request**: `DisplayNameBody {displayName: string | null}`.
 - **Responses**: `200 {displayName}` with the stored value (`null` when cleared).
   Problems: `400 invalid_display_name`, `401 unauthenticated`, `500 internal_error`.
-- Chain: `crates/api/src/routes/account_display.rs:set_display_name` →
+- Chain: `crates/api/src/routes/account/display.rs:set_display_name` →
   `account::set_display_name` → `validate_account_display_name`
   (`crates/auth/src/account/display.rs`: trim, blank clears, max 64 chars, no control characters) →
   `store.accounts.set_display_name` (SQL).
@@ -269,7 +269,7 @@ sequenceDiagram
 
 Handler chain:
 
-1. `crates/api/src/routes/account_delete.rs:delete_account` (optional JSON body defaulting to
+1. `crates/api/src/routes/account/delete.rs:delete_account` (optional JSON body defaulting to
    no confirmations) → `account::delete_account`.
 2. `crates/auth/src/account/mod.rs:delete_account`: session account;
    `store.rooms.list_owned_rooms(uid)`; a non-empty result returns

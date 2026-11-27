@@ -20,7 +20,7 @@ use axum::{
 use tower_sessions::Session;
 
 use super::RoomsState;
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_auth::caller;
 use bakawatch_realtime::config::RealtimeArgs;
 use bakawatch_realtime::room::participant_kick::{KickAttempt, KickRefusal, apply_kick};

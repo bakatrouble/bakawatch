@@ -123,7 +123,7 @@ emit `$ProblemBody` with `application/problem+json` instead.
 | Type | JSON | Notes |
 | --- | --- | --- |
 | `LimitRejections` | `{rejected}` | 429s counted for one limit |
-| `RateLimitLimits` | `{proxy_ip, proxy_token, media_check, playlist_preview}` | **No `rename_all`**, so these keys are snake_case on the wire, unlike the rest of this module. All four names are always present |
+| `RateLimitLimits` | `{proxy_ip, proxy_token, media::check, playlist_preview}` | **No `rename_all`**, so these keys are snake_case on the wire, unlike the rest of this module. All four names are always present |
 | `RateLimitSnapshot` | `{limits}` | |
 
 Each limit maps to: proxy per-IP `GET/HEAD /api/media/proxy/{token}`; proxy

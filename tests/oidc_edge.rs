@@ -22,7 +22,7 @@ use serde_json::json;
 use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
-use bakawatch_api::routes::oidc_routes::{OidcState, callback, login, router};
+use bakawatch_api::routes::auth::oidc::{OidcState, callback, login, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::oidc::flow::{OidcConfig, PendingLogin, save_pending};
 use bakawatch_auth::session::test_session;

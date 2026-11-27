@@ -13,7 +13,7 @@ use axum::{
 use tower_sessions::Session;
 
 use super::{PlaylistState, error_response};
-use crate::routes::playlist_access::session_actor;
+use crate::routes::rooms::playlist::access::session_actor;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::mutation::{RestIdentity, RestMutation, import_preview};
 use bakawatch_schema::http::{ImportRequest, ImportResponse};

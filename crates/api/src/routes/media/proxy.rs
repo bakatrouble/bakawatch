@@ -12,7 +12,7 @@ use axum::Router;
 use axum::response::Response;
 
 use crate::ratelimit_layers::{proxy_ip_limit, proxy_token_limit};
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::config::MediaArgs;

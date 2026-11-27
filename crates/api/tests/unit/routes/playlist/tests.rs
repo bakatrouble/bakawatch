@@ -1,7 +1,7 @@
 use axum::http::StatusCode;
 use serde_json::Value;
 
-use bakawatch_api::routes::playlist::*;
+use bakawatch_api::routes::rooms::playlist::*;
 use bakawatch_realtime::playlist::cmd::PlaylistCmdError;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::auth::AuthDeny;
@@ -66,7 +66,7 @@ fn denials_render_403_unauthorized_problems() {
     assert_eq!(response.status(), StatusCode::FORBIDDEN);
     assert_eq!(
         response.headers()["content-type"],
-        bakawatch_api::routes::http_problem::PROBLEM_CONTENT_TYPE
+        bakawatch_api::routes::transport::problem::PROBLEM_CONTENT_TYPE
     );
     let body = tokio::runtime::Builder::new_current_thread()
         .build()

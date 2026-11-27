@@ -2,7 +2,7 @@
 //!
 //! Every mutation appends one action-log
 //! entry. The caller fans out `room:snapshot`. The socket path gates in
-//! router/gate first; the REST path authorizes in its `playlist_access`
+//! router/gate first; the REST path authorizes in its `rooms::playlist::access`
 //! module first. Live store + resolver wiring
 //! lives in [`crate::resolve::live`].
 

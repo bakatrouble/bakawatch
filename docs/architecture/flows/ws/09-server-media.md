@@ -5,7 +5,7 @@ Sources: `crates/schema/src/ws/server.rs`,
 `crates/realtime/src/playlist/preview.rs`,
 `crates/realtime/src/hub/preview.rs`,
 `crates/media/src/local/{relay,serve}.rs`,
-`crates/api/src/routes/local_range.rs`,
+`crates/api/src/routes/local/range.rs`,
 `crates/ws/src/signal.rs`,
 `web/src/composables/{usePlaylist,useLocalShare}.ts`.
 
@@ -79,7 +79,7 @@ the owner the request is addressed to; `start`/`end` are inclusive byte offsets.
    32-hex-char `requestId`.
 2. It sends `FanoutEvent::room_target(room, owner, local_media_read_event_for(...))`
    through the hub's fan-out sender (`RangeService { events: hub.fanout().sender(), … }`,
-   wired in `crates/api/src/routes/local_range.rs`). `FanoutEvent::delivers_to`
+   wired in `crates/api/src/routes/local/range.rs`). `FanoutEvent::delivers_to`
    passes it only to sockets of the owner; other members never receive it.
 3. It waits `provider_timeout` for the chunk; on timeout it cancels the parked
    read and the HTTP route answers 504.

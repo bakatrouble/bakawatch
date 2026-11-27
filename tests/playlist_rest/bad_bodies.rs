@@ -11,7 +11,7 @@ use serde_json::Value;
 use tower::ServiceExt as _;
 use tower_sessions::MemoryStore;
 
-use bakawatch_api::routes::http_problem::with_problem_layer;
+use bakawatch_api::routes::transport::problem::with_problem_layer;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_store::test_helpers::live_store;
 

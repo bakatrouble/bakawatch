@@ -2,7 +2,7 @@ use axum::Router;
 use axum::http::StatusCode;
 use tower::ServiceExt as _;
 
-use bakawatch_api::routes::thumbnails::*;
+use bakawatch_api::routes::media::thumbnails::*;
 use bakawatch_media::thumbnail::keys::thumbnail_key;
 use bakawatch_media::thumbnail::{THUMBNAIL_CACHE_CONTROL, ThumbnailCache};
 

@@ -9,6 +9,9 @@
 //! `invalid_credentials` body so enumeration learns nothing. Disabled
 //! accounts are refused with `403`. Any store error denies (fail-closed).
 
+pub mod oidc;
+pub mod oidc_link;
+
 use bakawatch_schema::http::{AuthPolicy, LogoutResponse};
 use std::net::IpAddr;
 
@@ -22,7 +25,7 @@ use axum::{
 use serde::Serialize;
 use tower_sessions::Session;
 
-use crate::routes::http_problem::{problem_response, problem_response_with_headers};
+use crate::routes::transport::problem::{problem_response, problem_response_with_headers};
 use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::local::effective_password_min;
 use bakawatch_auth::local::flow::{self, LoginRefusal, RegisterRefusal};
@@ -85,7 +88,7 @@ impl AuthState {
 }
 
 /// Response type of the auth handlers: a JSON success or an RFC 9457
-/// problem (see [`crate::routes::http_problem`]).
+/// problem (see [`crate::routes::transport::problem`]).
 pub type AuthResponse = Response;
 
 fn ok<T: Serialize>(status: StatusCode, body: T) -> AuthResponse {

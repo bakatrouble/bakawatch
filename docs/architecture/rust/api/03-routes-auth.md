@@ -1,9 +1,9 @@
 # API routes: account, admin and OIDC
 
-Modules: `routes/auth.rs`, `routes/me.rs`, `routes/my_rooms.rs`,
-`routes/account_routes.rs`, `routes/account_display.rs`,
-`routes/account_delete.rs`, `routes/admin.rs`, `routes/admin_rooms.rs`,
-`routes/oidc_routes.rs`, `routes/oidc_link.rs`.
+Modules: `routes/auth/mod.rs`, `routes/account/me.rs`, `routes/rooms/my_rooms.rs`,
+`routes/account/mod.rs`, `routes/account/display.rs`,
+`routes/account/delete.rs`, `routes/admin/mod.rs`, `routes/admin/rooms.rs`,
+`routes/auth/oidc.rs`, `routes/auth/oidc_link.rs`.
 
 All of these are mounted inside `app.rs::auth_group` and therefore under the
 `bakawatch_session` cookie layer. The procedures they call live in
@@ -11,18 +11,18 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 
 | Module | Dependencies |
 | --- | --- |
-| `auth.rs` | `axum`, `tower_sessions`, `crate::routes::http_problem`, `bakawatch_auth::{config, local::{effective_password_min, flow}}`, `bakawatch_schema::http`, `bakawatch_store` |
-| `me.rs` | `axum`, `tower_sessions`, `http_problem`, `bakawatch_auth::{config, account}`, `bakawatch_schema::http`, `bakawatch_store` |
-| `my_rooms.rs` | `axum`, `serde_json`, `tower_sessions`, `super::admin`, `bakawatch_auth::caller`, `bakawatch_realtime::listing::owned_rooms`, `bakawatch_schema::http`, `bakawatch_store` |
-| `account_routes.rs` | `axum`, `tower_sessions`, `http_problem`, `super::auth::AuthConfig`, `bakawatch_auth::{account::ChangeError, session::store::ValkeySessionStore}`, `bakawatch_schema::http`, `bakawatch_store` |
-| `account_display.rs` | `axum`, `tower_sessions`, `super::account_routes`, `http_problem`, `bakawatch_auth::account::DisplayNameError`, `bakawatch_schema::http::DisplayNameBody` |
-| `account_delete.rs` | `axum`, `tower_sessions`, `bakawatch_schema::http`, `bakawatch_auth::account::DeleteError`, `super::account_routes`, `http_problem` |
-| `admin.rs` | `axum`, `tower_sessions`, `http_problem`, `bakawatch_auth::admin`, `bakawatch_schema::http`, `bakawatch_store` |
-| `admin_rooms.rs` | `axum`, `serde_json`, `super::admin`, `bakawatch_realtime::listing::admin_rooms`, `bakawatch_schema::http::{AdminRoomRow, ListQuery, admin::ADMIN_LIST_MAX_LIMIT}` |
-| `oidc_routes.rs` | `axum`, `tower_sessions`, `super::oidc_link`, `http_problem`, `bakawatch_auth::{config, oidc::{complete, flow::OidcConfig, provider::OidcFailure}}`, `bakawatch_schema::http::{AuthUser, CallbackQuery}`, `bakawatch_store` |
-| `oidc_link.rs` | `axum`, `tower_sessions`, `bakawatch_schema::http::{UnlinkResponse, ProviderSelect}`, `bakawatch_auth::oidc::complete`, `bakawatch_store::identities::OIDC_PROVIDER`, `super::oidc_routes` |
+| `auth.rs` | `axum`, `tower_sessions`, `crate::routes::transport::problem`, `bakawatch_auth::{config, local::{effective_password_min, flow}}`, `bakawatch_schema::http`, `bakawatch_store` |
+| `account/me.rs` | `axum`, `tower_sessions`, `transport::problem`, `bakawatch_auth::{config, account}`, `bakawatch_schema::http`, `bakawatch_store` |
+| `rooms/my_rooms.rs` | `axum`, `serde_json`, `tower_sessions`, `super::admin`, `bakawatch_auth::caller`, `bakawatch_realtime::listing::owned_rooms`, `bakawatch_schema::http`, `bakawatch_store` |
+| `account/mod.rs` | `axum`, `tower_sessions`, `transport::problem`, `super::auth::AuthConfig`, `bakawatch_auth::{account::ChangeError, session::store::ValkeySessionStore}`, `bakawatch_schema::http`, `bakawatch_store` |
+| `account/display.rs` | `axum`, `tower_sessions`, `super`, `transport::problem`, `bakawatch_auth::account::DisplayNameError`, `bakawatch_schema::http::DisplayNameBody` |
+| `account/delete.rs` | `axum`, `tower_sessions`, `bakawatch_schema::http`, `bakawatch_auth::account::DeleteError`, `super`, `transport::problem` |
+| `admin.rs` | `axum`, `tower_sessions`, `transport::problem`, `bakawatch_auth::admin`, `bakawatch_schema::http`, `bakawatch_store` |
+| `admin/rooms.rs` | `axum`, `serde_json`, `super`, `bakawatch_realtime::listing::admin_rooms`, `bakawatch_schema::http::{AdminRoomRow, ListQuery, admin::ADMIN_LIST_MAX_LIMIT}` |
+| `auth/oidc.rs` | `axum`, `tower_sessions`, `super::oidc_link`, `transport::problem`, `bakawatch_auth::{config, oidc::{complete, flow::OidcConfig, provider::OidcFailure}}`, `bakawatch_schema::http::{AuthUser, CallbackQuery}`, `bakawatch_store` |
+| `auth/oidc_link.rs` | `axum`, `tower_sessions`, `bakawatch_schema::http::{UnlinkResponse, ProviderSelect}`, `bakawatch_auth::oidc::complete`, `bakawatch_store::identities::OIDC_PROVIDER`, `super::oidc` |
 
-## `routes/auth.rs` — local register / login / logout / policy
+## `routes/auth/mod.rs` — local register / login / logout / policy
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 | `policy` | `pub async fn policy(State(state): State<AuthState>) -> Json<AuthPolicy>` | `200` with the effective minimum password length. | None; no session needed. |
 | `router` | `pub fn router(state: AuthState) -> Router` | `/auth/register` POST, `/auth/login` POST, `/auth/logout` POST, `/auth/policy` GET. | None. |
 
-## `routes/me.rs` — `GET /api/me`
+## `routes/account/me.rs` — `GET /api/me`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -59,7 +59,7 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 | `backend_unavailable` | `fn backend_unavailable() -> Response` (private) | 500 problem. | None. |
 | `router` | `pub fn router(state: MeState) -> Router` | `/me` GET. | None. |
 
-## `routes/my_rooms.rs` — `GET /api/me/rooms`
+## `routes/rooms/my_rooms.rs` — `GET /api/me/rooms`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -69,7 +69,7 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 | `row_of` | `fn row_of(card: RoomCard) -> MyRoomRow` (private) | Maps a card: room id, display name, created at, has-password, permanent, default join role, current item `{name, thumbnailUrl}`, viewer count. | None. |
 | `router` | `pub fn router(state: MyRoomsState) -> Router` | `/me/rooms` GET. | None. |
 
-## `routes/account_routes.rs` — password change and the account router
+## `routes/account/mod.rs` — password change and the account router
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -83,14 +83,14 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 | `change_password` | `pub async fn change_password(State(state): State<PasswordState>, session: Session, Json(body): Json<PasswordRequest>) -> Response` | `204` on success. Calls `bakawatch_auth::account::change_password`. | Writes the new argon2id hash, deletes every other session of the user, re-tracks the current one, audit log line. Errors: 403 `local_auth_disabled` when off, plus the mapping above. |
 | `router` | `pub fn router(state: PasswordState) -> Router` | `/account/password` POST, `/account/display-name` POST (`account_display::set_display_name`), `/account` DELETE (`account_delete::delete_account`). | None. |
 
-## `routes/account_display.rs` — `POST /api/account/display-name`
+## `routes/account/display.rs` — `POST /api/account/display-name`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
 | `invalid` | `fn invalid(code: &str, message: &str) -> Response` (private) | 400 problem. | None. |
 | `set_display_name` | `pub async fn set_display_name(State(state): State<PasswordState>, session: Session, Json(body): Json<DisplayNameBody>) -> Response` | Stores the trimmed name (`null` clears); `200` with the stored value. Calls `bakawatch_auth::account::set_display_name`. | Writes the account row; audit log line. Errors: 401, 400 `invalid_display_name` (too long / control characters), 500. |
 
-## `routes/account_delete.rs` — `DELETE /api/account`
+## `routes/account/delete.rs` — `DELETE /api/account`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -98,7 +98,7 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 | `delete_error_response` | `fn delete_error_response(DeleteError) -> Response` (private) | Maps: 401; 400 `current_password_required`; 403 `invalid_current_password`; 403 `confirmation_mismatch`; `OwnedRooms(rooms)` → 400 `owned_rooms` problem with a `rooms` member built through `problem_response_typed`; 500. | None. |
 | `delete_account` | `pub async fn delete_account(State(state): State<PasswordState>, session: Session, body: Option<Json<DeleteAccountRequest>>) -> Response` | Optional body `{currentPassword?, typedUsername?}`. `200 {ok:true}` on success. Calls `bakawatch_auth::account::delete_account`. | Refuses while the account owns rooms; deletes sessions, the account row, name key and identities; deletes the cookie session; audit log line with the hashed uid. |
 
-## `routes/admin.rs` — user listing and patching
+## `routes/admin/mod.rs` — user listing and patching
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -114,7 +114,7 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 | `patch_user` | `pub async fn patch_user(State, session: Session, Path(uid): Path<String>, Json(body): Json<PatchUser>) -> Response` | `200` updated `AdminUserRow`. Calls `bakawatch_auth::admin::update_user`. | Writes role/disabled, appends one SQL `audits` row per applied change, revokes all sessions when disabling. Errors: 400/401/403/404/500. |
 | `router` | `pub fn router(state: AdminState) -> Router` | `/admin/users` GET, `/admin/users/{uid}` PATCH. | None. |
 
-## `routes/admin_rooms.rs` — `GET /api/admin/rooms`
+## `routes/admin/rooms.rs` — `GET /api/admin/rooms`
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -125,7 +125,7 @@ All of these are mounted inside `app.rs::auth_group` and therefore under the
 instants (`ownerUpdatedAt` semantics for the former); the handler maps the
 engine fields unchanged.
 
-## `routes/oidc_routes.rs` — login and callback
+## `routes/auth/oidc.rs` — login and callback
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
@@ -144,7 +144,7 @@ engine fields unchanged.
 | `callback` | `pub async fn callback(State(state): State<OidcState>, session: Session, Query(query): Query<CallbackQuery>) -> OidcResponse` | 404 when disabled; otherwise `complete_callback` → `200 AuthUser` for `SignedIn` or `Linked`. | Code exchange, ID-token verify, identity link or account find/create, session login; provider network calls. Errors per the mapping. |
 | `router` | `pub fn router(state: OidcState) -> Router` | `/auth/oidc/login` GET, `/auth/oidc/callback` GET, `/auth/oidc/link` GET + DELETE. | None. |
 
-## `routes/oidc_link.rs` — link and unlink
+## `routes/auth/oidc_link.rs` — link and unlink
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |

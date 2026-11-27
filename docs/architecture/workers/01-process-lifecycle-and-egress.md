@@ -41,7 +41,7 @@ Facts behind the diagram:
   binary itself starts. Both receive `hub.shutdown_watcher()`.
 - `build_app` constructs the media proxy route, whose `ProxyState.stale_hook`
   is `StaleRefresh::live(store, fanout, ws_config)`
-  (`crates/api/src/routes/proxy.rs`). That is a plain struct, not a task; it
+  (`crates/api/src/routes/media/proxy.rs`). That is a plain struct, not a task; it
   spawns a task per stale response later.
 - The WebSocket `WsState` is built here too, but sockets start only on
   `GET /api/ws` upgrades.

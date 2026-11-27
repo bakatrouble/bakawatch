@@ -92,7 +92,7 @@ Thumbnail:
 401/403/404/410, and calls the injected `StaleRefreshHook`
 (`crates/media/src/proxy/handler.rs`). The production hook is
 `bakawatch_realtime::resolve::stale_refresh::StaleRefresh::live`
-(`crates/api/src/routes/proxy.rs`).
+(`crates/api/src/routes/media/proxy.rs`).
 
 - `on_stale_upstream` requires both `room_id` and `media_id` on the token payload; a payload
   without them never refreshes (the `409` stands).

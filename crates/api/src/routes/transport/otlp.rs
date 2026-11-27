@@ -26,7 +26,7 @@ use axum::{Router, middleware};
 use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_telemetry::otlp_headers::Signal;
 
-use crate::routes::http_problem::problem_for_status;
+use crate::routes::transport::problem::problem_for_status;
 
 /// Same-origin browser proxy paths.
 pub const OTLP_TRACES_PATH: &str = "/api/otlp/v1/traces";

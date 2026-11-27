@@ -8,7 +8,7 @@ use axum::extract::ConnectInfo;
 use http::{Request, StatusCode};
 use tower::ServiceExt as _;
 
-use bakawatch_api::routes::media_check::router;
+use bakawatch_api::routes::media::check::router;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::{DnsLookup, DnsLookupError};
 use bakawatch_media::resolve::check::{CheckDeps as MediaCheckDeps, normalize_check_url};

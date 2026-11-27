@@ -28,7 +28,7 @@ flowchart TD
     api --> metrics["metrics.rs"]
     ws["bakawatch-realtime::dispatch::router"] --> room
     ws --> metrics
-    health["bakawatch-api::routes::health"] --> metrics
+    health["bakawatch-api::routes::transport::health"] --> metrics
 ```
 
 ## Dependencies

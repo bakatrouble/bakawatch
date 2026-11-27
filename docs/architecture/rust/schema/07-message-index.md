@@ -142,7 +142,7 @@ view with `StoredAccount::into_view`.
 | Username charset/length (3–32) | `crates/auth/src/local/mod.rs::validate_username` |
 | Password minimum | `bakawatch-auth` (`effective_password_min`), reflected by `AuthPolicy` |
 | Display-name 64 chars, no control characters | API route `account_display` |
-| Admin list limit 50/200 clamp, `siteRole` values | `crates/api/src/routes/admin.rs` |
-| Media-check URL length 2048 | `crates/api/src/routes/media_check.rs` |
+| Admin list limit 50/200 clamp, `siteRole` values | `crates/api/src/routes/admin/mod.rs` |
+| Media-check URL length 2048 | `crates/api/src/routes/media/check.rs` |
 | Playlist item/entry limits, SSRF, membership | `bakawatch-realtime` / `bakawatch-media` |
 | Room record field backfill (`serde(default)`) | types in `room/state.rs`, `room/split.rs` |

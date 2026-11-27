@@ -38,7 +38,7 @@ least the server minimum (`usePasswordMinLength`, loaded from
 {username, password}` → on success `fetchMe()` (refresh the session) and
 `emit('success')`; the modal closes, the page stays.
 
-**Backend chain.** `crates/api/src/routes/auth.rs:register` →
+**Backend chain.** `crates/api/src/routes/auth/mod.rs:register` →
 `crates/auth/src/local/flow.rs:register`: refuse when disabled; validate the
 username and password length; hash off-thread; `accounts.create_account`
 (atomic, case-insensitive name claim); `login_session` writes the session
@@ -70,7 +70,7 @@ remembers the page (`LoginForm.vue`).
 `emit('success')` (modal closes; when a guarded route opened the
 modal, the modal pushes that route, see `auth-modal.ts:takeAfterLogin`).
 
-**Backend chain.** `crates/api/src/routes/auth.rs:login` →
+**Backend chain.** `crates/api/src/routes/auth/mod.rs:login` →
 `crates/auth/src/local/flow.rs:login`: throttle check first (per client IP and
 username; client IP resolved through the trusted-proxy policy, `"unknown"` when absent); look up and
 verify (uniform failure); disabled account → `403`; `login_session`.
@@ -93,7 +93,7 @@ presence name when the client sends none).
 `api.auth.startOidcLogin` (`web/src/api/http/auth.ts`), which does a plain
 navigation (not fetch): `window.location.assign('/api/auth/oidc/login')`.
 
-**Backend chain.** `crates/api/src/routes/oidc_routes.rs:login` (404 when OIDC
+**Backend chain.** `crates/api/src/routes/auth/oidc.rs:login` (404 when OIDC
 is disabled) → `begin_authorize` → `bakawatch_auth::oidc::complete::begin_login`:
 discovery from `OIDC_ISSUER`, PKCE S256 authorize URL with fresh `state` and
 `nonce`, pending login stored in the session, `302` to the IdP.
@@ -126,7 +126,7 @@ problem JSON on the callback page.
 `POST /api/auth/logout` → `fetchMe()` (now anonymous) →
 `router.push('/')` (the dialog also closes).
 
-**Backend chain.** `crates/api/src/routes/auth.rs:logout` (403 when local auth
+**Backend chain.** `crates/api/src/routes/auth/mod.rs:logout` (403 when local auth
 is disabled) → `crates/auth/src/local/flow.rs:logout` → `destroy_session`;
 answer `200 {ok:true}`.
 
@@ -146,7 +146,7 @@ id is the account uid, so an anonymous rejoin is no longer the owner).
 **Where it starts.** `AccountDialog` → `Link OIDC` / `Unlink OIDC`.
 
 **Link.** `api.auth.startOidcLink()` → `GET /api/auth/oidc/link`
-(`crates/api/src/routes/oidc_link.rs:link`). Requires a session; when OIDC is
+(`crates/api/src/routes/auth/oidc_link.rs:link`). Requires a session; when OIDC is
 disabled → `404 oidc_disabled`. `begin_link` records the current uid as the
 link target, then the same authorize redirect as login. The callback branches
 on that target: it attaches the identity to the account
@@ -158,7 +158,7 @@ JSON (same manual-return shape as action 3).
 accepted; default `oidc`). Provider = the first `/api/me` login method that is
 not `local`, else `oidc`. Then `fetchMe()`.
 
-**Backend chain (unlink).** `oidc_link.rs:unlink` → `oidc::complete::unlink`:
+**Backend chain (unlink).** `auth/oidc_link.rs:unlink` → `oidc::complete::unlink`:
 requires a session (`401`), provider must be known (`404 unknown_provider`),
 identity must be linked (`404 identity_not_linked`), and unlinking the **last**
 login method is refused (`400 last_login_method`, "add a password before
@@ -186,7 +186,7 @@ confirm; all three validated client-side, confirm must match.
 `POST /api/account/password {currentPassword?, newPassword}` → success clears
 the fields and shows `Password changed.` / `Password added.`, then `fetchMe`.
 
-**Backend chain.** `crates/api/src/routes/account_routes.rs:change_password`
+**Backend chain.** `crates/api/src/routes/account/mod.rs:change_password`
 (403 when local auth is disabled) → `crates/auth/src/account/mod.rs:
 change_password`: session required (`401`); when the account already has a
 password the current one must verify (`400 current_password_required`, `403
@@ -216,7 +216,7 @@ out. The dialog's labels switch from "Add password" to "Change password".
 returned value, shows `Display name saved.` / `Display name cleared.`, then
 `fetchMe`.
 
-**Backend chain.** `crates/api/src/routes/account_display.rs` →
+**Backend chain.** `crates/api/src/routes/account/display.rs` →
 `crates/auth/src/account/mod.rs:set_display_name`: session required; trimmed; at
 most 64 chars and no control characters (`invalid_display_name`); `null`
 clears. The username stays fixed.
@@ -245,7 +245,7 @@ owns rooms.
 the dialog lists (`Owned rooms: a, b. Delete or transfer them first.`) and
 keeps the confirmation open.
 
-**Backend chain.** `crates/api/src/routes/account_delete.rs:delete_account` →
+**Backend chain.** `crates/api/src/routes/account/delete.rs:delete_account` →
 `crates/auth/src/account/mod.rs:delete_account`:
 
 1. resolve the account (`401` when anonymous);

@@ -4,7 +4,7 @@
 //! The user-driven mutations — add url, add local, reorder (by item),
 //! remove, retry, move, import — live here.
 //! Each handler loads the room, authorizes through
-//! [`authorize_playlist_mutation`](super::playlist_access::authorize_playlist_mutation)
+//! [`authorize_playlist_mutation`](self::access::authorize_playlist_mutation)
 //! (session account or anonymous pair, owner-or-moderator via the shared
 //! gate), runs the same pure reducer the WS path ran
 //! ([`playlist_cmd`](bakawatch_realtime::playlist::cmd),
@@ -16,6 +16,8 @@
 //! `playlist:item:title`), `playlist:select`, `playlist:advance`, and
 //! `playlist:preview` stay on the socket.
 
+pub mod access;
+
 use axum::{
     Router,
     http::StatusCode,
@@ -23,7 +25,7 @@ use axum::{
     routing::{delete, post},
 };
 
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;

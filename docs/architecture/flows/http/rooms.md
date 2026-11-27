@@ -25,7 +25,7 @@ after a delete never recreates the room.
 - **Rate limit**: `room_create_limit`, 120/min per client IP, burst 60
   (`crates/ratelimit/src/http.rs`). Not counted in `/api/health`.
 
-Handler chain (`crates/api/src/routes/room_create.rs:create_room_handler`):
+Handler chain (`crates/api/src/routes/rooms/create.rs:create_room_handler`):
 
 1. The session caller (`bakawatch_auth::caller::session_caller`), else
    `anonymous_caller(identity.userId, identity.userSecret)`; neither is `401`.

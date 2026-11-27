@@ -15,7 +15,7 @@ middleware placed **outer** to its governor layer. The middleware increments one
 | --- | --- | --- | --- |
 | `PROXY_IP` | `pub const &str = "proxy_ip"` | Counter name for the per-IP proxy limit. | — |
 | `PROXY_TOKEN` | `pub const &str = "proxy_token"` | Counter name for the per-token proxy limit. | — |
-| `MEDIA_CHECK` | `pub const &str = "media_check"` | Counter name for the media-check limit. | — |
+| `MEDIA_CHECK` | `pub const &str = "media::check"` | Counter name for the media-check limit. | — |
 | `PLAYLIST_PREVIEW` | `pub const &str = "playlist_preview"` | Counter name for the playlist-preview limit (documented as "no route wires it yet"). | — |
 | `Counters` | `#[derive(Debug, Default)] struct` (private) | Four `AtomicU64` fields. | — |
 | `RateLimitMetrics` | `#[derive(Debug, Clone, Default)] pub struct` | `Arc<Counters>`; clone shares the counters. | — |

@@ -12,7 +12,7 @@ Depends on: `bakawatch_store::Store` (`store.admin.list_room_states`,
 `bakawatch_store::repos::rooms::is_permanent`, `bakawatch_schema::room`,
 `crate::resolve::thumbnail::item_thumbnail_url`.
 
-## admin_rooms.rs
+## admin/rooms.rs
 
 ### Types
 

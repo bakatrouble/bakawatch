@@ -75,7 +75,7 @@ through `HTTP(S)_PROXY` or the media upstream client. Discovery runs per login
 ```mermaid
 sequenceDiagram
     participant B as browser
-    participant API as "api::oidc_routes"
+    participant API as "api::auth::oidc"
     participant CC as "complete"
     participant P as "provider"
     participant IdP as "identity provider"

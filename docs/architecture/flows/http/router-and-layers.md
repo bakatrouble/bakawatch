@@ -13,7 +13,7 @@ the served router:
 3. `bakawatch_ws::router(ws_state)` adds `GET /api/ws`.
 4. `surface(&config.api, api.merge(ws))` wraps both in the origin guard
    (`crates/api/src/app.rs:surface`). It applies no problem normalizer.
-5. `routes::otlp::router(...)` is merged after the guard (only when the OTLP endpoint is set).
+5. `routes::transport::otlp::router(...)` is merged after the guard (only when the OTLP endpoint is set).
 6. `bakawatch::web::spa_router()` is merged.
 7. `with_problem_layer` wraps everything merged so far (API, WS, OTLP and SPA), so every error
    answer is a problem body.
@@ -34,32 +34,32 @@ the served router:
 | `proxy::router_with_metrics` | `GET`/`HEAD /media/proxy/{token}` | `ProxyState` + rate layers | no |
 | `thumbnails::router` | `GET /thumbnails/{key}` | `ThumbnailCache::shared()` | no |
 | `local::router` | `POST /media/local` | none | no |
-| `media_check::production_router_with_metrics` | `POST /media/check` | `ProductionDeps` + rate layer | no |
-| `local_range::router` | `GET`/`HEAD /media/local/{id}` | `RangeService` + rate layers | no |
+| `media::check::production_router_with_metrics` | `POST /media/check` | `ProductionDeps` + rate layer | no |
+| `local::range::router` | `GET`/`HEAD /media/local/{id}` | `RangeService` + rate layers | no |
 | the auth group | 27 routes (see below) | per-router state | **yes** |
 
 The media-check router is merged only when a `bakawatch_media::ytdlp::YtDlp` handle was
 built in `src/main.rs:build_ytdlp`; without yt-dlp the route is absent and `/api/media/check`
 falls through to the `/api` 404 fallback. The local range router is merged when
-`local_range::live_range_service(hub)` returns `Some`; the function returns `Some`
+`local::range::live_range_service(hub)` returns `Some`; the function returns `Some`
 unconditionally.
 
 The auth group (`crates/api/src/app.rs:auth_group`) merges `auth`, `me`, `my_rooms`,
-`account_routes`, `oidc_routes`, `room_create`, `rooms`, `playlist`, `admin`, and `admin_rooms`,
+`account`, `auth::oidc`, `rooms::create`, `rooms`, `playlist`, `admin`, and `admin::rooms`,
 then applies `session_layer(store, api.public_domain)`. Its routes:
 
 - `auth`: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/policy`
 - `me`: `GET /me`
 - `my_rooms`: `GET /me/rooms`
-- `account_routes`: `POST /account/password`, `POST /account/display-name`, `DELETE /account`
-- `oidc_routes`: `GET /auth/oidc/login`, `GET /auth/oidc/callback`,
+- `account`: `POST /account/password`, `POST /account/display-name`, `DELETE /account`
+- `auth::oidc`: `GET /auth/oidc/login`, `GET /auth/oidc/callback`,
   `GET`/`DELETE /auth/oidc/link`
 - `rooms`: `DELETE /rooms/{id}`, `PATCH /rooms/{id}/settings`,
   `PUT /rooms/{id}/participants/{userId}/role`,
   `POST /rooms/{id}/participants/{userId}/kick`
 - `playlist`: seven `/rooms/{id}/playlist/...` routes
 - `admin`: `GET /admin/users`, `PATCH /admin/users/{uid}`
-- `admin_rooms`: `GET /admin/rooms`
+- `admin::rooms`: `GET /admin/rooms`
 
 Handlers read configuration once at startup: `AuthConfig` (`local_auth_enabled`,
 `password_min_length`), `MeConfig` (`allow_anonymous`), `OidcConfig` (four OIDC values and
@@ -118,7 +118,7 @@ check inline.
 
 ## RFC 9457 problem responses
 
-`crates/api/src/routes/http_problem.rs` is the only place problem bodies are built:
+`crates/api/src/routes/transport/problem.rs` is the only place problem bodies are built:
 
 - `Content-Type: application/problem+json`;
 - `type: bakawatch:problem:<code>` (`PROBLEM_TYPE_PREFIX`), the code percent-encoded when it
@@ -161,7 +161,7 @@ the web branches on.
 
 ## Origin guard
 
-`crates/api/src/routes/origin_guard.rs`:
+`crates/api/src/routes/transport/origin_guard.rs`:
 
 - active only when `PUBLIC_DOMAIN` resolves to an origin (`expected_origin`); a schemeless
   value becomes `https://<host>`;
@@ -176,7 +176,7 @@ Quota constants live in `crates/ratelimit/src/http.rs`; the named layers and the
 mapping live in `crates/api/src/ratelimit_layers.rs`. Layers are `tower-governor` keyed
 buckets; keys come from `crates/ratelimit/src/keys.rs` (`ClientIpExtractor`,
 `ProxyTokenExtractor`, `SessionUserExtractor`, and the range viewer extractor in
-`crates/api/src/routes/local_gate.rs`). The IP key is `ClientIpExtractor::resolve`: the socket peer address,
+`crates/api/src/routes/local/gate.rs`). The IP key is `ClientIpExtractor::resolve`: the socket peer address,
 or the leftmost `X-Forwarded-For` entry when the peer is inside `[api] trusted_proxies`
 (default empty: no proxy trusted, the header ignored). The extractor is built once from
 config in `build_api_router` (and in `main` for the OTLP route) and handed to the constructors.
@@ -187,7 +187,7 @@ The same resolver serves the login throttle and the local-media gate. The proxy 
 | `proxy_ip_limit` | client IP | 2400/min | 2400 | `GET`/`HEAD /api/media/proxy/{token}`, `GET`/`HEAD /api/media/local/{id}` | `proxy_ip` |
 | `proxy_token_limit` | `{token}` path value | 1200/min | 1200 | `GET`/`HEAD /api/media/proxy/{token}` | `proxy_token` |
 | viewer limit (`keyed_limit_nonzero`) | `uid` query value | 1200/min | 1200 | `GET`/`HEAD /api/media/local/{id}` | not counted |
-| `media_check_limit` | client IP | 10/min | 10 | `POST /api/media/check` | `media_check` |
+| `media_check_limit` | client IP | 10/min | 10 | `POST /api/media/check` | `media::check` |
 | `room_create_limit` | client IP | 120/min | 60 | `POST /api/rooms` | not counted |
 | `otlp_ip_limit` | client IP | 120/min | 120 | both OTLP POST paths | not counted |
 
@@ -203,7 +203,7 @@ window, at most 10 failures per IP and 5 per username (`bakawatch_store::repos::
 counter is consulted before any account lookup and a store error denies.
 
 `/api/health` reports the four 429 counters (`rateLimit.limits.{proxy_ip,proxy_token,
-media_check,playlist_preview}.rejected`), fed by `RejectionCounter` middleware that sits
+media::check,playlist_preview}.rejected`), fed by `RejectionCounter` middleware that sits
 outside each governor.
 
 ## Response conventions

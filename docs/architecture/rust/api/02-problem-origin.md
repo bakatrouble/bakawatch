@@ -1,14 +1,14 @@
 # Problem details and the origin guard
 
-Modules: `crates/api/src/routes/http_problem.rs`,
-`crates/api/src/routes/origin_guard.rs`.
+Modules: `crates/api/src/routes/transport/problem.rs`,
+`crates/api/src/routes/transport/origin_guard.rs`.
 
 | Module | Dependencies |
 | --- | --- |
-| `http_problem.rs` | `axum` (Router, middleware, response), `problemdetails`, `serde::Serialize`, `serde_json::Value` |
-| `origin_guard.rs` | `axum` (middleware, `Request`, `State`), `routes::http_problem::problem_response` |
+| `transport/problem.rs` | `axum` (Router, middleware, response), `problemdetails`, `serde::Serialize`, `serde_json::Value` |
+| `transport/origin_guard.rs` | `axum` (middleware, `Request`, `State`), `routes::transport::problem::problem_response` |
 
-## `routes/http_problem.rs` — RFC 9457 bodies
+## `routes/transport/problem.rs` — RFC 9457 bodies
 
 Purpose: one place for every non-2xx body the backend emits. Shape:
 `Content-Type: application/problem+json`, `type = bakawatch:problem:<code>`,
@@ -37,7 +37,7 @@ Dependencies: `axum` (Router, middleware, response), `problemdetails`,
 | `with_problem_layer` | `pub fn with_problem_layer(router: Router) -> Router` | Wraps a router in `problem_normalizer` with the exemption list as state. Applied once by `src/app.rs:build_app` over the whole assembled router (API, WS, OTLP, SPA), not by `surface`. | None. |
 | `problem_normalizer` | `pub async fn problem_normalizer(State(exempt): State<&'static [&'static str]>, request: Request, next: Next) -> Response` | Middleware: runs the inner stack, then normalizes errors. Skips `HEAD` (bodiless answers) and exempt paths. | Runs `normalize_error_response` on non-skipped responses. |
 
-## `routes/origin_guard.rs` — CSRF origin guard
+## `routes/transport/origin_guard.rs` — CSRF origin guard
 
 Purpose: reject cross-origin state-changing requests (`POST`, `PUT`, `PATCH`,
 `DELETE`) whose `Origin` (else `Referer`) names a different origin than
@@ -45,7 +45,7 @@ Purpose: reject cross-origin state-changing requests (`POST`, `PUT`, `PATCH`,
 top-level navigations, which is the attack this blocks. Non-browser clients send
 neither header and are allowed. The guard is off when `PUBLIC_DOMAIN` is unset.
 
-Dependencies: `axum` (middleware, `Request`, `State`), `http_problem::problem_response`.
+Dependencies: `axum` (middleware, `Request`, `State`), `transport::problem::problem_response`.
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |

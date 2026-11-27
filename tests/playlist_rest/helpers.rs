@@ -9,7 +9,7 @@ use tower::ServiceExt as _;
 use tower_sessions::{MemoryStore, SessionManagerLayer, cookie::SameSite};
 
 use bakawatch::cli::Cli;
-use bakawatch_api::routes::playlist::{PlaylistState, router};
+use bakawatch_api::routes::rooms::playlist::{PlaylistState, router};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_realtime::hub::RoomHub;

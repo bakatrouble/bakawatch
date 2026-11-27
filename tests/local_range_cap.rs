@@ -22,7 +22,7 @@ use axum::extract::ConnectInfo;
 use http::{Method, Request, StatusCode};
 use tower::ServiceExt as _;
 
-use bakawatch_api::routes::local_range;
+use bakawatch_api::routes::local::range;
 use bakawatch_media::local::serve::RangeService;
 use bakawatch_media::local::{BLOCK_BYTES, MAX_SINGLE_READ_BYTES, viewer::issue_viewer_capability};
 use bakawatch_realtime::hub::RoomHub;
@@ -65,7 +65,7 @@ async fn ready_state() -> (RangeService, Store, String, Vec<u8>) {
     }
     let hub = RoomHub::new(store.clone());
     let mut state =
-        local_range::live_range_service(&hub, bakawatch_ratelimit::keys::ClientIpExtractor::new())
+        range::live_range_service(&hub, bakawatch_ratelimit::keys::ClientIpExtractor::new())
             .expect("live range service");
     state.provider_timeout = Duration::from_secs(5);
     state.providers.mark_ready("room-1", "m1", "owner-1", 7);
@@ -88,7 +88,7 @@ async fn get(state: RangeService, vt: &str, range: &str) -> (StatusCode, http::H
         4433,
     )));
     let response = axum::Router::new()
-        .nest("/api", local_range::router(state))
+        .nest("/api", range::router(state))
         .oneshot(req)
         .await
         .unwrap();

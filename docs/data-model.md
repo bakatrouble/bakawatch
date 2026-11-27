@@ -142,7 +142,7 @@ Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `moderator`,
 (`ready`, `error`). An action-log `detail` is an `ActionLogDetail` that decodes
 against its action code; an entry whose detail does not decode is dropped on
 read. Playlist item ids are
-`item-{revision}` (`playlist/cmd.rs`), unique within a room.
+`item-{revision}` (`rooms/playlist/cmd.rs`), unique within a room.
 
 ## 2. Valkey keys
 

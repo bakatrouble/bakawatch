@@ -24,9 +24,9 @@ normalizer, so a `503` keeps its JSON body).
     `active_downloads`, `recent_downloads`; `Duration` as `{secs, nanos}`), or
     `null` when no handle is attached. The shape belongs to the crate, so the
     schema documents it as a free-form object;
-  - `rateLimit.limits.{proxy_ip, proxy_token, media_check, playlist_preview}.rejected` —
+  - `rateLimit.limits.{proxy_ip, proxy_token, media::check, playlist_preview}.rejected` —
     the 429 counters; all four keys are always present.
-- Handler chain: `crates/api/src/routes/health.rs:health` over `HealthState::live(store, hub,
+- Handler chain: `crates/api/src/routes/transport/health.rs:health` over `HealthState::live(store, hub,
   ytdlp)` with `.with_rate_metrics(rate_metrics)` (`crates/api/src/app.rs`):
   `ping_valkey` → `Store::is_healthy` (Valkey ping through the throttle repo handle);
   `is_draining` → `RoomHub::is_draining` (the watch channel);
@@ -43,7 +43,7 @@ Readiness.
 - **Response body** (`ReadyResponse`): `{ok, ready, draining, valkey}`; `ready = !draining &&
   valkey_up` and `ok` repeats it. `200` when ready, `503` while draining or when Valkey is
   down. Same exemption from the problem normalizer.
-- Chain: `crates/api/src/routes/health.rs:ready` over the same `HealthState`.
+- Chain: `crates/api/src/routes/transport/health.rs:ready` over the same `HealthState`.
 - The drain flag is set by `RoomHub::drain` from the shutdown path in `src/main.rs`, which
   also closes every socket.
 
@@ -154,7 +154,7 @@ sequenceDiagram
 Same-origin browser proxy to the OTLP collector.
 
 - **Mounted only** when `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` is a valid http(s) base URL
-  (`crates/api/src/routes/otlp.rs:router`); otherwise the paths do not exist and answer the
+  (`crates/api/src/routes/transport/otlp.rs:router`); otherwise the paths do not exist and answer the
   `/api` 404 fallback. Merged after `surface`, so the origin guard does not apply; the problem
   normalizer does (`src/app.rs:build_app`).
 - **Auth**: anonymous. The proxy attaches the collector headers from
@@ -166,7 +166,7 @@ Same-origin browser proxy to the OTLP collector.
 - **Responses**: whatever the collector answers (relayed); `413` for an oversized body;
   `429` over the limit. Exactly two paths are forwarded to `{endpoint}/v1/traces` and
   `{endpoint}/v1/logs`; there is no path parameter, so no path traversal.
-- Chain: `crates/api/src/routes/otlp.rs:build_router` builds one `axum_reverse_proxy::
+- Chain: `crates/api/src/routes/transport/otlp.rs:build_router` builds one `axum_reverse_proxy::
   ReverseProxy` per signal, adds the header middleware, then the `cap_body` middleware and
   the IP governor.
 - Web: `web/src/telemetry/browser.ts` exports its spans and logs to

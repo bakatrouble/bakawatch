@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use http::{Method, StatusCode};
 
-use bakawatch_api::routes::local_range;
+use bakawatch_api::routes::local::range;
 
 use super::common::*;
 
@@ -19,7 +19,7 @@ async fn block_cache_hit_avoids_a_provider_read() {
     ready.await.unwrap();
 
     for _ in 0..2 {
-        let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+        let app = axum::Router::new().nest("/api", range::router(state.clone()));
         let (status, _, body) = request(
             app,
             Method::GET,
@@ -44,7 +44,7 @@ async fn provider_timeout_gives_504() {
     let (state, store) = test_state(Duration::from_millis(100)).await;
     let vt = seed_ready(&store, &state.providers, 7).await;
     // No provider task: nobody answers the parked read.
-    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+    let app = axum::Router::new().nest("/api", range::router(state.clone()));
     let (status, _, body) = request(app, Method::GET, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::GATEWAY_TIMEOUT);
     assert!(String::from_utf8_lossy(&body).contains("provider_timeout"));

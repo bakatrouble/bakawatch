@@ -5,14 +5,14 @@ use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use tower::ServiceExt;
 
-use bakawatch_api::routes::HealthState;
+use bakawatch_api::routes::transport::health::HealthState;
 use bakawatch_schema::http::system::YtDlpMetrics;
 
 pub(crate) fn app() -> axum::Router {
     let state = HealthState::fake(false, false, YtDlpMetrics::default(), None);
     axum::Router::new().nest(
         "/api",
-        bakawatch_api::routes::health::router(state).merge(bakawatch::openapi::router()),
+        bakawatch_api::routes::transport::health::router(state).merge(bakawatch::openapi::router()),
     )
 }
 

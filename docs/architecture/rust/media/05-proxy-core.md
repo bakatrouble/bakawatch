@@ -27,7 +27,7 @@ is explicit, never ambient.
 | Item | Value / Signature | Purpose |
 | --- | --- | --- |
 | `UPSTREAM_CONNECT_TIMEOUT` | `Duration = 5 s` | TCP connect budget |
-| `UPSTREAM_BUFFERED_TIMEOUT` | `Duration = 30 s` | Total budget for buffered playlist/metadata fetches only |
+| `UPSTREAM_BUFFERED_TIMEOUT` | `Duration = 30 s` | Total budget for buffered rooms/playlist/metadata fetches only |
 | `egress_client_builder` | `pub(crate) () -> Result<reqwest::ClientBuilder, reqwest::Error>` | `Client::builder().no_proxy()` (disables system proxy detection: `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, both cases), then `Proxy::all(proxy_url)?` when `bakawatch_egress::endpoint::proxy_url()` is set. Callers add their own timeouts and redirect policy |
 | `build_upstream_client` | `(connect: Duration, total: Option<Duration>) -> Result<reqwest::Client, reqwest::Error>` | Connect timeout plus optional total timeout |
 | `upstream_buffered_client` | `() -> Result<reqwest::Client, reqwest::Error>` | Connect + 30 s total; never for media segment streams |

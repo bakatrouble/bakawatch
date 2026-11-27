@@ -27,7 +27,7 @@ reach the server (copy links, open embeds, panel/tab/sheet controls).
 4. `partitionRooms` splits rows into `Permanent Rooms` and `Temporary Rooms`,
    preserving the server's newest-first order.
 
-**Backend chain.** `crates/api/src/routes/my_rooms.rs:list_my_rooms`: session
+**Backend chain.** `crates/api/src/routes/rooms/my_rooms.rs:list_my_rooms`: session
 account required (`401 unauthenticated`), `owned_room_cards(store, uid,
 MY_ROOMS_MAX)` reads the owner's registry rows and live state; each row
 carries `roomId`, `displayName`, `createdAt`, `hasPassword`,
@@ -65,7 +65,7 @@ admins only.`
 3. Success invalidates the admin-users query (the table re-renders); failure
    sets the section's inline error and clears on the next attempt.
 
-**Backend chain.** `crates/api/src/routes/admin.rs:patch_user`:
+**Backend chain.** `crates/api/src/routes/admin/mod.rs:patch_user`:
 `require_admin` (`401` anonymous/disabled, `403` non-admin) →
 `bakawatch_auth::admin::update_user`: validate the role
 (`invalid_site_role`), reject self-disable or self-demote
@@ -101,7 +101,7 @@ through this table.
    and invalidates the My-rooms and admin-rooms queries (the table refetches);
    failures stay inline in the dialog.
 
-**Backend chain.** `crates/api/src/routes/admin_rooms.rs:list_rooms`
+**Backend chain.** `crates/api/src/routes/admin/rooms.rs:list_rooms`
 (admin-only; reads `listing::admin_rooms::list_rooms`) and the room deletion
 path described in `01-room-entry.md` §11. A site admin may delete a room they
 do not own; that appends one SQL `audits` row
@@ -129,7 +129,7 @@ delete rooms.`, `You are not allowed to delete rooms.`, `Room not found.`
 `400` is surfaced as `playable:false, reason:'invalid-url'` rather than an
 error; network/other failures show `Check failed.` or the problem detail.
 
-**Backend chain.** `crates/api/src/routes/media_check.rs:check_handler`
+**Backend chain.** `crates/api/src/routes/media/check.rs:check_handler`
 (10/min per IP, answered by the layer): normalize a bare host to `https://`,
 then `bakawatch_media::resolve::check::check` runs the resolver with relay
 minting disabled and a CORS probe. SSRF rejections are a normal

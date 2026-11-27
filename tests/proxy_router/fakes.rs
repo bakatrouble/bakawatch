@@ -169,7 +169,7 @@ pub(crate) async fn fetch(
         "/api",
         bakawatch_media::proxy::routes::router(
             state,
-            bakawatch_api::routes::proxy::proxy_error_response,
+            bakawatch_api::routes::media::proxy::proxy_error_response,
         ),
     );
     let mut builder = Request::builder()

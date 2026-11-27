@@ -1,4 +1,4 @@
-# playlist/rest — the REST playlist pipeline
+# rooms/playlist/rest — the REST playlist pipeline
 
 Files: `crates/realtime/src/playlist/rest/mod.rs` (61 lines),
 `crates/realtime/src/playlist/rest/auth.rs` (139 lines),

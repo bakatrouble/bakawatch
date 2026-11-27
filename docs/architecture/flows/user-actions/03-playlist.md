@@ -49,7 +49,7 @@ verified against the room's stored identity hash.
 
 **Backend chain.**
 
-1. `crates/api/src/routes/playlist/add.rs:add_url_handler` decodes
+1. `crates/api/src/routes/rooms/playlist/add.rs:add_url_handler` decodes
    `AddUrlRequest`, normalizes Jellyfin links with
    `bakawatch_media::resolve::jellyfin::normalize_pasted` (invalid shape →
    `400 invalid_payload`), and refuses a series/season link with
@@ -186,7 +186,7 @@ dialog stays open until dismissed, so the result stays visible.
 
 **Backend chain.**
 
-1. `crates/api/src/routes/playlist/import.rs:import_handler` parses the body
+1. `crates/api/src/routes/rooms/playlist/import.rs:import_handler` parses the body
    through the same parser the socket used (`parse_import_payload_value`).
 2. `rest/mutation.rs:import_preview`: authorize; `load_import_preview` reads
    the record and checks it belongs to this room and caller (`404
@@ -302,7 +302,7 @@ media index sets (owner/ids) used for deletion sweeps.
    `session:capabilities` become `src` through
    `stores/room-local-source.ts:buildLocalSource` →
    `/api/media/local/{id}?vt=…&uid=…`.
-2. `GET`/`HEAD` range request → `crates/api/src/routes/local_range.rs` →
+2. `GET`/`HEAD` range request → `crates/api/src/routes/local/range.rs` →
    `bakawatch_media::local::serve::serve`: capability check, meta lookup,
    provider presence, block fetch.
 3. The server asks the provider over the socket: targeted
@@ -381,7 +381,7 @@ and not starting on a button/link/input
 4. The optimistic order is dropped when the server snapshot changes the item
    list.
 
-**Backend chain.** `crates/api/src/routes/playlist/edit.rs:move_handler` →
+**Backend chain.** `crates/api/src/routes/rooms/playlist/edit.rs:move_handler` →
 `mutate` → finds the item's index by id (`404 item_not_found` if gone) →
 `playlist::cmd::reorder(room, from, to)`:
 bounds-check (`invalid_payload` outside the list), remove + insert, and if

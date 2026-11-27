@@ -11,8 +11,8 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::Response;
 use axum::routing::get;
 
-use crate::routes::http_problem::problem_response;
-use crate::routes::local_gate::{LocalViewerExtractor, MaybePeer, client_address};
+use crate::routes::local::gate::{LocalViewerExtractor, MaybePeer, client_address};
+use crate::routes::transport::problem::problem_response;
 use bakawatch_media::local::serve::{RangeKind, RangeRefusal, RangeService, ServedRange};
 use bakawatch_media::local::{MAX_AGE_SECS, content_range_value};
 use bakawatch_ratelimit::keys::ClientIpExtractor;

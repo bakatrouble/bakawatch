@@ -10,7 +10,7 @@ use axum::{
     routing::get,
 };
 
-use super::admin::{AdminState, internal_error, require_admin};
+use super::{AdminState, internal_error, require_admin};
 use bakawatch_schema::http::AdminRoomRow;
 use bakawatch_schema::http::AdminRoomsResponse;
 use bakawatch_schema::http::ListQuery;

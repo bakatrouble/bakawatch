@@ -5,7 +5,7 @@ use serde_json::Value;
 
 // Typed mirrors of the RFC 9457 problem bodies the server really sends.
 //
-// The builders in `bakawatch_api::routes::http_problem` emit exactly this shape
+// The builders in `bakawatch_api::routes::transport::problem` emit exactly this shape
 // (`Content-Type: application/problem+json`):
 //
 // - `type`: `bakawatch:problem:<code>` (the stable code)

@@ -10,7 +10,7 @@ use bakawatch_telemetry::otlp_headers::{GENERIC_HEADERS_VAR, Signal};
 use http::{Request, StatusCode};
 use tower::ServiceExt as _;
 
-use bakawatch_api::routes::otlp::*;
+use bakawatch_api::routes::transport::otlp::*;
 
 fn endpoint(raw: Option<&str>) -> Option<String> {
     raw.map(str::to_owned)

@@ -1,5 +1,5 @@
-// GET/PATCH /api/admin/users and GET /api/admin/rooms (src/routes/admin.rs,
-// src/routes/admin_rooms.rs), through the generated SDK.
+// GET/PATCH /api/admin/users and GET /api/admin/rooms (src/routes/admin/mod.rs,
+// src/routes/admin/rooms.rs), through the generated SDK.
 
 import { logApiFailure } from '../../telemetry/events';
 import {
@@ -12,7 +12,7 @@ import { type AdminUser, ApiError } from '../types';
 import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 import { networkError } from './shared';
 
-// PATCH /api/admin/users/{uid} body (PatchUser in src/routes/admin.rs).
+// PATCH /api/admin/users/{uid} body (PatchUser in src/routes/admin/mod.rs).
 export interface UpdateUserPatch {
     siteRole?: 'user' | 'admin';
     disabled?: boolean;
@@ -104,7 +104,7 @@ function toAdminUser(data: AdminUserRow): AdminUser {
     };
 }
 
-// Shared 401/403/404 mapping for the admin endpoints (src/routes/admin.rs:
+// Shared 401/403/404 mapping for the admin endpoints (src/routes/admin/mod.rs:
 // no session is 401, non-admin is 403, unknown uid is 404 user_not_found).
 // The status comes from the problem body; the answer's `status` member
 // always matches the HTTP status.

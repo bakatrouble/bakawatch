@@ -1906,6 +1906,31 @@ export type SetDisplayNameResponses = {
 
 export type SetDisplayNameResponse = SetDisplayNameResponses[keyof SetDisplayNameResponses];
 
+export type MeData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/me';
+};
+
+export type MeErrors = {
+    /**
+     * Authentication backend unavailable
+     */
+    500: ProblemBody;
+};
+
+export type MeError = MeErrors[keyof MeErrors];
+
+export type MeResponses = {
+    /**
+     * Current user or anonymous rights
+     */
+    200: MeResponse;
+};
+
+export type MeResponse2 = MeResponses[keyof MeResponses];
+
 export type ChangePasswordData = {
     /**
      * Current and new password
@@ -2208,55 +2233,164 @@ export type PolicyResponses = {
 
 export type PolicyResponse = PolicyResponses[keyof PolicyResponses];
 
-export type HealthData = {
+export type OidcLoginData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/health';
+    url: '/api/auth/oidc/login';
 };
 
-export type HealthErrors = {
+export type OidcLoginErrors = {
     /**
-     * Valkey is down; body still carries the metrics
+     * OIDC login is not configured
      */
-    503: HealthResponse;
-};
-
-export type HealthError = HealthErrors[keyof HealthErrors];
-
-export type HealthResponses = {
+    404: ProblemBody;
     /**
-     * Process is up and Valkey answers PING
+     * Session unwritable
      */
-    200: HealthResponse;
+    500: ProblemBody;
+    /**
+     * Identity provider unreachable
+     */
+    502: ProblemBody;
 };
 
-export type HealthResponse2 = HealthResponses[keyof HealthResponses];
+export type OidcLoginError = OidcLoginErrors[keyof OidcLoginErrors];
 
-export type ReadyData = {
+export type OidcCallbackData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Authorization code on success.
+         */
+        code?: string;
+        /**
+         * Must equal the pending login's `state`.
+         */
+        state?: string;
+        /**
+         * IdP-side failure (e.g. `access_denied`).
+         */
+        error?: string;
+    };
+    url: '/api/auth/oidc/callback';
+};
+
+export type OidcCallbackErrors = {
+    /**
+     * Missing code/state or state mismatch
+     */
+    400: ProblemBody;
+    /**
+     * Provider refused, or session changed mid-link
+     */
+    401: ProblemBody;
+    /**
+     * Account disabled, or identity linked elsewhere
+     */
+    403: ProblemBody;
+    /**
+     * OIDC login is not configured
+     */
+    404: ProblemBody;
+    /**
+     * Identity already linked to another account
+     */
+    409: ProblemBody;
+    /**
+     * Backend or session failure
+     */
+    500: ProblemBody;
+    /**
+     * Code exchange failed
+     */
+    502: ProblemBody;
+};
+
+export type OidcCallbackError = OidcCallbackErrors[keyof OidcCallbackErrors];
+
+export type OidcCallbackResponses = {
+    /**
+     * Logged in, linked, or found account
+     */
+    200: AuthUser;
+};
+
+export type OidcCallbackResponse = OidcCallbackResponses[keyof OidcCallbackResponses];
+
+export type OidcUnlinkData = {
+    /**
+     * Provider selector as a JSON body
+     */
+    body?: ProviderSelect;
+    path?: never;
+    query?: {
+        /**
+         * Identity provider; defaults to oidc
+         */
+        provider?: string;
+    };
+    url: '/api/auth/oidc/link';
+};
+
+export type OidcUnlinkErrors = {
+    /**
+     * Unlinking would leave no login method
+     */
+    400: ProblemBody;
+    /**
+     * No session
+     */
+    401: ProblemBody;
+    /**
+     * Unknown provider, nothing linked, or OIDC disabled
+     */
+    404: ProblemBody;
+    /**
+     * Authentication backend unavailable
+     */
+    500: ProblemBody;
+};
+
+export type OidcUnlinkError = OidcUnlinkErrors[keyof OidcUnlinkErrors];
+
+export type OidcUnlinkResponses = {
+    /**
+     * Identity unlinked
+     */
+    200: UnlinkResponse;
+};
+
+export type OidcUnlinkResponse = OidcUnlinkResponses[keyof OidcUnlinkResponses];
+
+export type OidcLinkData = {
     body?: never;
     path?: never;
     query?: never;
-    url: '/api/ready';
+    url: '/api/auth/oidc/link';
 };
 
-export type ReadyErrors = {
+export type OidcLinkErrors = {
     /**
-     * Draining or Valkey is down
+     * No session
      */
-    503: ReadyResponse;
-};
-
-export type ReadyError = ReadyErrors[keyof ReadyErrors];
-
-export type ReadyResponses = {
+    401: ProblemBody;
     /**
-     * Ready to serve traffic
+     * OIDC login is not configured
      */
-    200: ReadyResponse;
+    404: ProblemBody;
+    /**
+     * Session unwritable
+     */
+    500: ProblemBody;
+    /**
+     * Identity provider unreachable
+     */
+    502: ProblemBody;
 };
 
-export type ReadyResponse2 = ReadyResponses[keyof ReadyResponses];
+export type OidcLinkError = OidcLinkErrors[keyof OidcLinkErrors];
 
 export type LocalUploadDisabledData = {
     body?: never;
@@ -2420,31 +2554,6 @@ export type LocalRangeHandlerHeadApiMediaLocalIdResponses = {
     206: unknown;
 };
 
-export type MeData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/me';
-};
-
-export type MeErrors = {
-    /**
-     * Authentication backend unavailable
-     */
-    500: ProblemBody;
-};
-
-export type MeError = MeErrors[keyof MeErrors];
-
-export type MeResponses = {
-    /**
-     * Current user or anonymous rights
-     */
-    200: MeResponse;
-};
-
-export type MeResponse2 = MeResponses[keyof MeResponses];
-
 export type CheckHandlerData = {
     /**
      * URL to check for playability
@@ -2486,6 +2595,178 @@ export type CheckHandlerResponses = {
 
 export type CheckHandlerResponse = CheckHandlerResponses[keyof CheckHandlerResponses];
 
+export type ServeThumbnailData = {
+    body?: never;
+    path: {
+        /**
+         * sha256(source_url) hex cache key
+         */
+        key: string;
+    };
+    query?: never;
+    url: '/api/thumbnails/{key}';
+};
+
+export type ServeThumbnailErrors = {
+    /**
+     * Malformed or uncached key
+     */
+    404: ProblemBody;
+};
+
+export type ServeThumbnailError = ServeThumbnailErrors[keyof ServeThumbnailErrors];
+
+export type ServeThumbnailResponses = {
+    /**
+     * Cached thumbnail JPEG
+     */
+    200: Blob | File;
+};
+
+export type ServeThumbnailResponse = ServeThumbnailResponses[keyof ServeThumbnailResponses];
+
+export type CreateRoomHandlerData = {
+    /**
+     * Optional custom slug plus the anonymous owner pair when there is no session
+     */
+    body: CreateRoomRequest;
+    path?: never;
+    query?: never;
+    url: '/api/rooms';
+};
+
+export type CreateRoomHandlerErrors = {
+    /**
+     * Custom slug is malformed or reserved
+     */
+    400: ProblemBody;
+    /**
+     * No session and no anonymous identity
+     */
+    401: ProblemBody;
+    /**
+     * Creation disabled for guests, or a custom slug from an anonymous caller
+     */
+    403: ProblemBody;
+    /**
+     * The slug is already claimed
+     */
+    409: ProblemBody;
+    /**
+     * Over the 120/min per-IP limit
+     */
+    429: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type CreateRoomHandlerError = CreateRoomHandlerErrors[keyof CreateRoomHandlerErrors];
+
+export type CreateRoomHandlerResponses = {
+    /**
+     * Room created; join it over the socket
+     */
+    201: CreateRoomResponse;
+};
+
+export type CreateRoomHandlerResponse = CreateRoomHandlerResponses[keyof CreateRoomHandlerResponses];
+
+export type KickParticipantData = {
+    /**
+     * Anonymous caller pair when there is no session; may be empty
+     */
+    body?: ParticipantKickRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+        /**
+         * Participant to remove
+         */
+        userId: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}/participants/{userId}/kick';
+};
+
+export type KickParticipantErrors = {
+    /**
+     * Bad JSON shape, or the caller's own entry
+     */
+    400: ProblemBody;
+    /**
+     * Missing identity, or a caller that may not kick this participant
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room or unknown participant
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type KickParticipantError = KickParticipantErrors[keyof KickParticipantErrors];
+
+export type KickParticipantResponses = {
+    /**
+     * Updated room state without the removed participant
+     */
+    200: RoomSnapshotPayload;
+};
+
+export type KickParticipantResponse = KickParticipantResponses[keyof KickParticipantResponses];
+
+export type DeleteRoomHandlerData = {
+    /**
+     * Confirm plus the anonymous owner pair when there is no session
+     */
+    body: DeleteRequest;
+    path: {
+        /**
+         * Room slug
+         */
+        id: string;
+    };
+    query?: never;
+    url: '/api/rooms/{id}';
+};
+
+export type DeleteRoomHandlerErrors = {
+    /**
+     * Confirm does not match the slug
+     */
+    400: ProblemBody;
+    /**
+     * Neither owner nor admin
+     */
+    403: ProblemBody;
+    /**
+     * Unknown room
+     */
+    404: ProblemBody;
+    /**
+     * Store failure
+     */
+    500: ProblemBody;
+};
+
+export type DeleteRoomHandlerError = DeleteRoomHandlerErrors[keyof DeleteRoomHandlerErrors];
+
+export type DeleteRoomHandlerResponses = {
+    /**
+     * Room deleted
+     */
+    204: void;
+};
+
+export type DeleteRoomHandlerResponse = DeleteRoomHandlerResponses[keyof DeleteRoomHandlerResponses];
+
 export type ListMyRoomsData = {
     body?: never;
     path?: never;
@@ -2514,165 +2795,6 @@ export type ListMyRoomsResponses = {
 };
 
 export type ListMyRoomsResponse = ListMyRoomsResponses[keyof ListMyRoomsResponses];
-
-export type OidcUnlinkData = {
-    /**
-     * Provider selector as a JSON body
-     */
-    body?: ProviderSelect;
-    path?: never;
-    query?: {
-        /**
-         * Identity provider; defaults to oidc
-         */
-        provider?: string;
-    };
-    url: '/api/auth/oidc/link';
-};
-
-export type OidcUnlinkErrors = {
-    /**
-     * Unlinking would leave no login method
-     */
-    400: ProblemBody;
-    /**
-     * No session
-     */
-    401: ProblemBody;
-    /**
-     * Unknown provider, nothing linked, or OIDC disabled
-     */
-    404: ProblemBody;
-    /**
-     * Authentication backend unavailable
-     */
-    500: ProblemBody;
-};
-
-export type OidcUnlinkError = OidcUnlinkErrors[keyof OidcUnlinkErrors];
-
-export type OidcUnlinkResponses = {
-    /**
-     * Identity unlinked
-     */
-    200: UnlinkResponse;
-};
-
-export type OidcUnlinkResponse = OidcUnlinkResponses[keyof OidcUnlinkResponses];
-
-export type OidcLinkData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/auth/oidc/link';
-};
-
-export type OidcLinkErrors = {
-    /**
-     * No session
-     */
-    401: ProblemBody;
-    /**
-     * OIDC login is not configured
-     */
-    404: ProblemBody;
-    /**
-     * Session unwritable
-     */
-    500: ProblemBody;
-    /**
-     * Identity provider unreachable
-     */
-    502: ProblemBody;
-};
-
-export type OidcLinkError = OidcLinkErrors[keyof OidcLinkErrors];
-
-export type OidcLoginData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/api/auth/oidc/login';
-};
-
-export type OidcLoginErrors = {
-    /**
-     * OIDC login is not configured
-     */
-    404: ProblemBody;
-    /**
-     * Session unwritable
-     */
-    500: ProblemBody;
-    /**
-     * Identity provider unreachable
-     */
-    502: ProblemBody;
-};
-
-export type OidcLoginError = OidcLoginErrors[keyof OidcLoginErrors];
-
-export type OidcCallbackData = {
-    body?: never;
-    path?: never;
-    query?: {
-        /**
-         * Authorization code on success.
-         */
-        code?: string;
-        /**
-         * Must equal the pending login's `state`.
-         */
-        state?: string;
-        /**
-         * IdP-side failure (e.g. `access_denied`).
-         */
-        error?: string;
-    };
-    url: '/api/auth/oidc/callback';
-};
-
-export type OidcCallbackErrors = {
-    /**
-     * Missing code/state or state mismatch
-     */
-    400: ProblemBody;
-    /**
-     * Provider refused, or session changed mid-link
-     */
-    401: ProblemBody;
-    /**
-     * Account disabled, or identity linked elsewhere
-     */
-    403: ProblemBody;
-    /**
-     * OIDC login is not configured
-     */
-    404: ProblemBody;
-    /**
-     * Identity already linked to another account
-     */
-    409: ProblemBody;
-    /**
-     * Backend or session failure
-     */
-    500: ProblemBody;
-    /**
-     * Code exchange failed
-     */
-    502: ProblemBody;
-};
-
-export type OidcCallbackError = OidcCallbackErrors[keyof OidcCallbackErrors];
-
-export type OidcCallbackResponses = {
-    /**
-     * Logged in, linked, or found account
-     */
-    200: AuthUser;
-};
-
-export type OidcCallbackResponse = OidcCallbackResponses[keyof OidcCallbackResponses];
 
 export type AddUrlHandlerData = {
     /**
@@ -2964,148 +3086,6 @@ export type ImportHandlerResponses = {
 
 export type ImportHandlerResponse = ImportHandlerResponses[keyof ImportHandlerResponses];
 
-export type CreateRoomHandlerData = {
-    /**
-     * Optional custom slug plus the anonymous owner pair when there is no session
-     */
-    body: CreateRoomRequest;
-    path?: never;
-    query?: never;
-    url: '/api/rooms';
-};
-
-export type CreateRoomHandlerErrors = {
-    /**
-     * Custom slug is malformed or reserved
-     */
-    400: ProblemBody;
-    /**
-     * No session and no anonymous identity
-     */
-    401: ProblemBody;
-    /**
-     * Creation disabled for guests, or a custom slug from an anonymous caller
-     */
-    403: ProblemBody;
-    /**
-     * The slug is already claimed
-     */
-    409: ProblemBody;
-    /**
-     * Over the 120/min per-IP limit
-     */
-    429: ProblemBody;
-    /**
-     * Store failure
-     */
-    500: ProblemBody;
-};
-
-export type CreateRoomHandlerError = CreateRoomHandlerErrors[keyof CreateRoomHandlerErrors];
-
-export type CreateRoomHandlerResponses = {
-    /**
-     * Room created; join it over the socket
-     */
-    201: CreateRoomResponse;
-};
-
-export type CreateRoomHandlerResponse = CreateRoomHandlerResponses[keyof CreateRoomHandlerResponses];
-
-export type KickParticipantData = {
-    /**
-     * Anonymous caller pair when there is no session; may be empty
-     */
-    body?: ParticipantKickRequest;
-    path: {
-        /**
-         * Room slug
-         */
-        id: string;
-        /**
-         * Participant to remove
-         */
-        userId: string;
-    };
-    query?: never;
-    url: '/api/rooms/{id}/participants/{userId}/kick';
-};
-
-export type KickParticipantErrors = {
-    /**
-     * Bad JSON shape, or the caller's own entry
-     */
-    400: ProblemBody;
-    /**
-     * Missing identity, or a caller that may not kick this participant
-     */
-    403: ProblemBody;
-    /**
-     * Unknown room or unknown participant
-     */
-    404: ProblemBody;
-    /**
-     * Store failure
-     */
-    500: ProblemBody;
-};
-
-export type KickParticipantError = KickParticipantErrors[keyof KickParticipantErrors];
-
-export type KickParticipantResponses = {
-    /**
-     * Updated room state without the removed participant
-     */
-    200: RoomSnapshotPayload;
-};
-
-export type KickParticipantResponse = KickParticipantResponses[keyof KickParticipantResponses];
-
-export type DeleteRoomHandlerData = {
-    /**
-     * Confirm plus the anonymous owner pair when there is no session
-     */
-    body: DeleteRequest;
-    path: {
-        /**
-         * Room slug
-         */
-        id: string;
-    };
-    query?: never;
-    url: '/api/rooms/{id}';
-};
-
-export type DeleteRoomHandlerErrors = {
-    /**
-     * Confirm does not match the slug
-     */
-    400: ProblemBody;
-    /**
-     * Neither owner nor admin
-     */
-    403: ProblemBody;
-    /**
-     * Unknown room
-     */
-    404: ProblemBody;
-    /**
-     * Store failure
-     */
-    500: ProblemBody;
-};
-
-export type DeleteRoomHandlerError = DeleteRoomHandlerErrors[keyof DeleteRoomHandlerErrors];
-
-export type DeleteRoomHandlerResponses = {
-    /**
-     * Room deleted
-     */
-    204: void;
-};
-
-export type DeleteRoomHandlerResponse = DeleteRoomHandlerResponses[keyof DeleteRoomHandlerResponses];
-
 export type UpdateParticipantRoleData = {
     /**
      * New role plus the anonymous pair when there is no session
@@ -3204,35 +3184,55 @@ export type PatchRoomSettingsResponses = {
 
 export type PatchRoomSettingsResponse = PatchRoomSettingsResponses[keyof PatchRoomSettingsResponses];
 
-export type ServeThumbnailData = {
+export type HealthData = {
     body?: never;
-    path: {
-        /**
-         * sha256(source_url) hex cache key
-         */
-        key: string;
-    };
+    path?: never;
     query?: never;
-    url: '/api/thumbnails/{key}';
+    url: '/api/health';
 };
 
-export type ServeThumbnailErrors = {
+export type HealthErrors = {
     /**
-     * Malformed or uncached key
+     * Valkey is down; body still carries the metrics
      */
-    404: ProblemBody;
+    503: HealthResponse;
 };
 
-export type ServeThumbnailError = ServeThumbnailErrors[keyof ServeThumbnailErrors];
+export type HealthError = HealthErrors[keyof HealthErrors];
 
-export type ServeThumbnailResponses = {
+export type HealthResponses = {
     /**
-     * Cached thumbnail JPEG
+     * Process is up and Valkey answers PING
      */
-    200: Blob | File;
+    200: HealthResponse;
 };
 
-export type ServeThumbnailResponse = ServeThumbnailResponses[keyof ServeThumbnailResponses];
+export type HealthResponse2 = HealthResponses[keyof HealthResponses];
+
+export type ReadyData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/ready';
+};
+
+export type ReadyErrors = {
+    /**
+     * Draining or Valkey is down
+     */
+    503: ReadyResponse;
+};
+
+export type ReadyError = ReadyErrors[keyof ReadyErrors];
+
+export type ReadyResponses = {
+    /**
+     * Ready to serve traffic
+     */
+    200: ReadyResponse;
+};
+
+export type ReadyResponse2 = ReadyResponses[keyof ReadyResponses];
 
 export type ProxyHandlerGetApiMediaProxyTokenData = {
     body?: never;

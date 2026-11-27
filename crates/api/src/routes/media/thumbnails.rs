@@ -14,7 +14,7 @@ use axum::{
     routing::get,
 };
 
-use crate::routes::http_problem::problem_for_status;
+use crate::routes::transport::problem::problem_for_status;
 use bakawatch_media::thumbnail::{THUMBNAIL_CACHE_CONTROL, ThumbnailCache};
 
 /// Production route over the shared disk cache.

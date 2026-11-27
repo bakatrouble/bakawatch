@@ -51,14 +51,17 @@ async fn create_owned_room(store: &Store, owner: &str) -> String {
 type WsStream = tokio_tungstenite::WebSocketStream<MaybeTlsStream<tokio::net::TcpStream>>;
 
 async fn spawn(state: WsState) -> SocketAddr {
-    let health = bakawatch_api::routes::HealthState::fake(
+    let health = bakawatch_api::routes::transport::health::HealthState::fake(
         true,
         false,
         bakawatch_schema::http::system::YtDlpMetrics::default(),
         None,
     );
     let app = axum::Router::new()
-        .nest("/api", bakawatch_api::routes::health::router(health))
+        .nest(
+            "/api",
+            bakawatch_api::routes::transport::health::router(health),
+        )
         .merge(bakawatch_ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

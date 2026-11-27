@@ -19,9 +19,9 @@ use serde_json::{Value, json};
 use tower::ServiceExt as _;
 use tower_sessions::{SessionManagerLayer, cookie::SameSite};
 
-use bakawatch_api::routes::account_routes::{PasswordState, router};
+use bakawatch_api::routes::account::me::{MeConfig, MeState};
+use bakawatch_api::routes::account::{PasswordState, router};
 use bakawatch_api::routes::auth::AuthConfig;
-use bakawatch_api::routes::me::{MeConfig, MeState};
 use bakawatch_api::session::SESSION_COOKIE_NAME;
 use bakawatch_auth::account::display::{presence_name, validate_account_display_name};
 use bakawatch_auth::session::store::ValkeySessionStore;
@@ -61,7 +61,7 @@ fn me_app(backend: Store) -> axum::Router {
     axum::Router::new()
         .nest(
             "/api",
-            bakawatch_api::routes::me::router(MeState::new(
+            bakawatch_api::routes::account::me::router(MeState::new(
                 backend,
                 MeConfig {
                     allow_anonymous: true,

@@ -48,46 +48,46 @@ on the route, if any.
 
 | # | Method | Path | Purpose | Auth | Rate | Handler entry | In openapi.yaml |
 |---|--------|------|---------|------|------|---------------|-----------------|
-| 1 | POST | `/api/auth/register` | Create a local account and log in | anonymous (`LOCAL_AUTH_ENABLED`) | — (register is not throttled) | `routes/auth.rs:register` | yes |
-| 2 | POST | `/api/auth/login` | Username + password login | anonymous | login throttle (10/IP, 5/user per 900 s) | `routes/auth.rs:login` | yes |
-| 3 | POST | `/api/auth/logout` | Destroy the session | anonymous handler | — | `routes/auth.rs:logout` | yes |
-| 4 | GET | `/api/auth/policy` | Password minimum | anonymous | — | `routes/auth.rs:policy` | yes |
-| 5 | GET | `/api/me` | Session identity and rights | session or anonymous | — | `routes/me.rs:me` | yes |
-| 6 | GET | `/api/me/rooms` | Rooms owned by the account | session | — | `routes/my_rooms.rs:list_my_rooms` | yes |
-| 7 | POST | `/api/account/password` | Add/change password, revoke other sessions | session | — | `routes/account_routes.rs:change_password` | yes |
-| 8 | POST | `/api/account/display-name` | Set/clear account display name | session | — | `routes/account_display.rs:set_display_name` | yes |
-| 9 | DELETE | `/api/account` | Delete the account | session | — | `routes/account_delete.rs:delete_account` | yes |
-| 10 | GET | `/api/auth/oidc/login` | Start OIDC login, 302 to IdP | anonymous | — | `routes/oidc_routes.rs:login` | yes |
-| 11 | GET | `/api/auth/oidc/callback` | Finish OIDC login or link | anonymous (session holds state) | — | `routes/oidc_routes.rs:callback` | yes |
-| 12 | GET | `/api/auth/oidc/link` | Start linking an identity, 302 to IdP | session | — | `routes/oidc_link.rs:link` | yes |
-| 13 | DELETE | `/api/auth/oidc/link` | Unlink an identity | session | — | `routes/oidc_link.rs:unlink` | yes |
-| 14 | GET | `/api/admin/users` | Admin user list | session, site admin | — | `routes/admin.rs:list_users` | yes |
-| 15 | PATCH | `/api/admin/users/{uid}` | Set site role / disabled | session, site admin | — | `routes/admin.rs:patch_user` | yes |
-| 16 | GET | `/api/admin/rooms` | Admin room list | session, site admin | — | `routes/admin_rooms.rs:list_rooms` | yes |
+| 1 | POST | `/api/auth/register` | Create a local account and log in | anonymous (`LOCAL_AUTH_ENABLED`) | — (register is not throttled) | `routes/auth/mod.rs:register` | yes |
+| 2 | POST | `/api/auth/login` | Username + password login | anonymous | login throttle (10/IP, 5/user per 900 s) | `routes/auth/mod.rs:login` | yes |
+| 3 | POST | `/api/auth/logout` | Destroy the session | anonymous handler | — | `routes/auth/mod.rs:logout` | yes |
+| 4 | GET | `/api/auth/policy` | Password minimum | anonymous | — | `routes/auth/mod.rs:policy` | yes |
+| 5 | GET | `/api/me` | Session identity and rights | session or anonymous | — | `routes/account/me.rs:me` | yes |
+| 6 | GET | `/api/me/rooms` | Rooms owned by the account | session | — | `routes/rooms/my_rooms.rs:list_my_rooms` | yes |
+| 7 | POST | `/api/account/password` | Add/change password, revoke other sessions | session | — | `routes/account/mod.rs:change_password` | yes |
+| 8 | POST | `/api/account/display-name` | Set/clear account display name | session | — | `routes/account/display.rs:set_display_name` | yes |
+| 9 | DELETE | `/api/account` | Delete the account | session | — | `routes/account/delete.rs:delete_account` | yes |
+| 10 | GET | `/api/auth/oidc/login` | Start OIDC login, 302 to IdP | anonymous | — | `routes/auth/oidc.rs:login` | yes |
+| 11 | GET | `/api/auth/oidc/callback` | Finish OIDC login or link | anonymous (session holds state) | — | `routes/auth/oidc.rs:callback` | yes |
+| 12 | GET | `/api/auth/oidc/link` | Start linking an identity, 302 to IdP | session | — | `routes/auth/oidc_link.rs:link` | yes |
+| 13 | DELETE | `/api/auth/oidc/link` | Unlink an identity | session | — | `routes/auth/oidc_link.rs:unlink` | yes |
+| 14 | GET | `/api/admin/users` | Admin user list | session, site admin | — | `routes/admin/mod.rs:list_users` | yes |
+| 15 | PATCH | `/api/admin/users/{uid}` | Set site role / disabled | session, site admin | — | `routes/admin/mod.rs:patch_user` | yes |
+| 16 | GET | `/api/admin/rooms` | Admin room list | session, site admin | — | `routes/admin/rooms.rs:list_rooms` | yes |
 | 17 | DELETE | `/api/rooms/{id}` | Delete a room | session owner, anonymous owner pair, or site admin | — | `routes/rooms/mod.rs:delete_room_handler` | yes |
 | 18 | PATCH | `/api/rooms/{id}/settings` | Change room settings, rename slug | per-field room role | — | `routes/rooms/settings.rs:patch_room_settings` | yes |
 | 19 | PUT | `/api/rooms/{id}/participants/{userId}/role` | Change a participant role | room owner | — | `routes/rooms/role.rs:update_participant_role` | yes |
 | 20 | POST | `/api/rooms/{id}/participants/{userId}/kick` | Remove a participant | room owner, or moderator for guests | — | `routes/rooms/kick.rs:kick_participant` | yes |
-| 21 | POST | `/api/rooms/{id}/playlist/items` | Queue a remote URL | room owner/moderator | — | `routes/playlist/add.rs:add_url_handler` | yes |
-| 22 | POST | `/api/rooms/{id}/playlist/items/local` | Queue a provider-held local file | room owner/moderator | — | `routes/playlist/add.rs:add_local_handler` | yes |
-| 23 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | Remove an item | room owner/moderator | — | `routes/playlist/edit.rs:remove_handler` | yes |
-| 24 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | Re-run the resolver | room owner/moderator | — | `routes/playlist/edit.rs:retry_handler` | yes |
-| 25 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | Move an item | room owner/moderator | — | `routes/playlist/edit.rs:move_handler` | yes |
-| 26 | POST | `/api/rooms/{id}/playlist/import` | Import preview entries | room owner/moderator | — | `routes/playlist/import.rs:import_handler` | yes |
+| 21 | POST | `/api/rooms/{id}/playlist/items` | Queue a remote URL | room owner/moderator | — | `routes/rooms/playlist/add.rs:add_url_handler` | yes |
+| 22 | POST | `/api/rooms/{id}/playlist/items/local` | Queue a provider-held local file | room owner/moderator | — | `routes/rooms/playlist/add.rs:add_local_handler` | yes |
+| 23 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | Remove an item | room owner/moderator | — | `routes/rooms/playlist/edit.rs:remove_handler` | yes |
+| 24 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | Re-run the resolver | room owner/moderator | — | `routes/rooms/playlist/edit.rs:retry_handler` | yes |
+| 25 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | Move an item | room owner/moderator | — | `routes/rooms/playlist/edit.rs:move_handler` | yes |
+| 26 | POST | `/api/rooms/{id}/playlist/import` | Import preview entries | room owner/moderator | — | `routes/rooms/playlist/import.rs:import_handler` | yes |
 | 27 | GET | `/api/media/proxy/{token}` | Fetch upstream media through a proxy token | token capability | IP 2400/min + token 1200/min | `media/proxy/handler.rs:proxy_handler` | yes |
 | 28 | HEAD | `/api/media/proxy/{token}` | Same, headers only | token capability | IP 2400/min + token 1200/min | `media/proxy/handler.rs:proxy_handler` | yes |
-| 29 | GET | `/api/media/local/{id}` | Local-file byte range | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_range.rs:local_range_handler` | yes |
-| 30 | HEAD | `/api/media/local/{id}` | Same, headers only | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local_range.rs:local_range_handler` | yes |
-| 31 | POST | `/api/media/check` | Playability probe | anonymous | IP 10/min | `routes/media_check.rs:check_handler` | yes |
-| 32 | POST | `/api/media/local` | Always `410` (no uploads) | anonymous | — | `routes/local.rs:local_upload_disabled` | yes |
-| 33 | GET | `/api/health` | Liveness + metrics | anonymous | — | `routes/health.rs:health` | yes |
-| 34 | GET | `/api/ready` | Readiness (drain + Valkey) | anonymous | — | `routes/health.rs:ready` | yes |
-| 35 | GET | `/api/thumbnails/{key}` | Serve a cached thumbnail JPEG | anonymous (cache key) | — | `routes/thumbnails.rs:serve_thumbnail` | **no** |
+| 29 | GET | `/api/media/local/{id}` | Local-file byte range | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local/range.rs:local_range_handler` | yes |
+| 30 | HEAD | `/api/media/local/{id}` | Same, headers only | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local/range.rs:local_range_handler` | yes |
+| 31 | POST | `/api/media/check` | Playability probe | anonymous | IP 10/min | `routes/media/check.rs:check_handler` | yes |
+| 32 | POST | `/api/media/local` | Always `410` (no uploads) | anonymous | — | `routes/local/mod.rs:local_upload_disabled` | yes |
+| 33 | GET | `/api/health` | Liveness + metrics | anonymous | — | `routes/transport/health.rs:health` | yes |
+| 34 | GET | `/api/ready` | Readiness (drain + Valkey) | anonymous | — | `routes/transport/health.rs:ready` | yes |
+| 35 | GET | `/api/thumbnails/{key}` | Serve a cached thumbnail JPEG | anonymous (cache key) | — | `routes/media/thumbnails.rs:serve_thumbnail` | **no** |
 | 36 | GET | `/api/openapi.yaml` | The HTTP document | anonymous | — | `src/openapi.rs:openapi_yaml` | **no** (serves itself) |
 | 37 | GET | `/api/asyncapi.yaml` | The WebSocket document | anonymous | — | `src/openapi.rs:asyncapi_yaml` | **no** (serves itself) |
 | 38 | GET | `/api/ws` | WebSocket upgrade | anonymous, session optional | — (per-message buckets are in-process) | `crates/ws/src/lib.rs:router` → `transport::ws_handler` | **no** (in asyncapi.yaml) |
-| 39 | POST | `/api/otlp/v1/traces` | Browser OTLP traces proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
-| 40 | POST | `/api/otlp/v1/logs` | Browser OTLP logs proxy | anonymous | IP 120/min | `routes/otlp.rs:build_router` | **no** |
+| 39 | POST | `/api/otlp/v1/traces` | Browser OTLP traces proxy | anonymous | IP 120/min | `routes/transport/otlp.rs:build_router` | **no** |
+| 40 | POST | `/api/otlp/v1/logs` | Browser OTLP logs proxy | anonymous | IP 120/min | `routes/transport/otlp.rs:build_router` | **no** |
 | 41 | any | every other path | SPA bundle (release) or Vite dev proxy (debug) | anonymous | — | `src/web.rs:spa_router` | n/a |
 
 Not an endpoint: `api_not_found` (`crates/api/src/app.rs`) is the `/api` fallback; every
@@ -122,11 +122,11 @@ Order of execution for one request (outermost first):
 
 1. `bakawatch_telemetry::http_span::http_span_middleware` — one `http.server` span
    (`src/main.rs`, outermost, so it covers every route).
-2. `problem_normalizer` with `PROBLEM_EXEMPT_PATHS` (`crates/api/src/routes/http_problem.rs`),
+2. `problem_normalizer` with `PROBLEM_EXEMPT_PATHS` (`crates/api/src/routes/transport/problem.rs`),
    applied in `src/app.rs:build_app` over the API, WS, OTLP and SPA routes:
    rewrites non-problem error bodies into problem bodies; skips `HEAD` and `/api/health`,
    `/api/ready`.
-3. `origin_guard::guard_middleware` (`crates/api/src/routes/origin_guard.rs`): rejects
+3. `origin_guard::guard_middleware` (`crates/api/src/routes/transport/origin_guard.rs`): rejects
    cross-origin `POST`/`PUT`/`PATCH`/`DELETE` when `PUBLIC_DOMAIN` is set.
 4. Route match. The auth group additionally runs `session_layer`
    (`crates/api/src/session.rs`), and each media route runs its governor layers before the
@@ -157,7 +157,7 @@ method, path shape, and parameter names. Differences found:
 | Endpoint | Finding |
 |----------|---------|
 | `GET /api/media/proxy/{token}`, `HEAD` | Code answers `403` for an SSRF-blocked upstream URL (`Forbidden upstream`) and for a blocked redirect (`Forbidden redirect`); the document lists no `403` for these operations. |
-| `GET`/`HEAD /api/media/local/{id}` | The document lists `application/problem+json` bodies for the error statuses of `HEAD`. For handler-level errors the handler returns a bodiless status (`crates/api/src/routes/local_range.rs:error`) and the normalizer skips `HEAD`, so those answers have no body. |
+| `GET`/`HEAD /api/media/local/{id}` | The document lists `application/problem+json` bodies for the error statuses of `HEAD`. For handler-level errors the handler returns a bodiless status (`crates/api/src/routes/local/range.rs:error`) and the normalizer skips `HEAD`, so those answers have no body. |
 | `HEAD /api/media/proxy/{token}` | Same as above: handler-level errors are bare statuses (`proxy_error_response` with `head_only`), while the document describes problem bodies. |
 | `POST /api/rooms/{id}/participants/{userId}/kick` | The document marks `requestBody` `required: true`; the handler accepts an absent body (`Bytes` empty → `ParticipantKickRequest::default()`). |
 | `PATCH /api/rooms/{id}/settings` | The document marks `requestBody` `required: true`; the handler also accepts an empty body and reads it as `{}`. |
@@ -166,7 +166,7 @@ method, path shape, and parameter names. Differences found:
 | `GET /api/thumbnails/{key}` | Mounted (`crates/api/src/app.rs` merges `thumbnails::router()`), not in the document. |
 | `GET /api/openapi.yaml`, `GET /api/asyncapi.yaml` | Mounted by `src/openapi.rs`, not described in the document itself. |
 | `GET /api/ws` | Mounted by the binary (`crates/ws/src/lib.rs`), documented in `src/docs/asyncapi.yaml` channel `api_ws`, not in the OpenAPI document. |
-| `POST /api/otlp/v1/traces`, `POST /api/otlp/v1/logs` | Mounted by the binary when `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` is set (`routes/otlp.rs`), not in the document. |
+| `POST /api/otlp/v1/traces`, `POST /api/otlp/v1/logs` | Mounted by the binary when `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` is set (`routes/transport/otlp.rs`), not in the document. |
 | `POST /api/media/check` | Documented unconditionally; mounted only when a yt-dlp handle was built (otherwise `/api/media/check` is a `404` problem). |
 | SPA catch-all | Serves `index.html` (release) or proxies the Vite dev server (debug) for every non-`/api` path; not part of the API document. |
 

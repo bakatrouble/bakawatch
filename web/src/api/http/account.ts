@@ -1,5 +1,5 @@
 // POST /api/account/password (src/auth/account_routes.rs) and GET /api/me
-// (src/routes/me.rs), both through the generated SDK.
+// (src/routes/account/me.rs), both through the generated SDK.
 
 import { logApiFailure, logAuthOutcome } from '../../telemetry/events';
 import {

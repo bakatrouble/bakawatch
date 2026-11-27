@@ -8,7 +8,7 @@ names one upstream URL (minted earlier by the resolver), and the local-file rout
 viewer capability `vt` bound to `uid` and to the first client IP that used it.
 
 All media routes live in `crates/media`; the API crate supplies the error rendering
-(`crates/api/src/routes/http_problem.rs`), the rate-layer constructors
+(`crates/api/src/routes/transport/problem.rs`), the rate-layer constructors
 (`crates/api/src/ratelimit_layers.rs`), and the route wiring.
 
 ---
@@ -24,7 +24,7 @@ Fetch media bytes through a one-time proxy token.
 - **Rate limit**: per-IP 2400/min and per-token 1200/min (both burst 1200/2400). Layer order
   outermost to innermost: 429 counter for `proxy_ip`, IP governor, 429 counter for
   `proxy_token`, token governor
-  (`crates/api/src/routes/proxy.rs:router_with_metrics`,
+  (`crates/api/src/routes/media/proxy.rs:router_with_metrics`,
   `crates/media/src/proxy/routes.rs:router_with`).
 - **Request**: path `token`; optional `Range` header.
 - **Responses** (GET: problem bodies; HEAD: bare statuses for handler-level failures,
@@ -72,7 +72,7 @@ Handler chain:
      `#EXT-X-PROXY-BLOCKED` comment, and caches the rewritten body in-process (bounded LRU,
      short TTL);
    - everything else is returned with `passthrough_headers`.
-3. `proxy_error_response` (`crates/api/src/routes/proxy.rs`) renders `ProxyError`: a bare
+3. `proxy_error_response` (`crates/api/src/routes/media/proxy.rs`) renders `ProxyError`: a bare
    status for `HEAD`, an RFC 9457 problem otherwise.
 
 Store: token read and TTL refresh (Valkey), room-existence read. Background: on `409`, the
@@ -139,7 +139,7 @@ the owner's browser serves blocks over the room socket.
 
 Handler chain:
 
-1. `crates/api/src/routes/local_range.rs:local_range_handler` reads `Path(id)`,
+1. `crates/api/src/routes/local/range.rs:local_range_handler` reads `Path(id)`,
    `Query<LocalQuery>`, the method, the `Range` header, and the peer IP (`MaybePeer`), resolves the client
    address with `client_address` (trusted-proxy aware), then `serve_local_range`.
 2. `crates/media/src/local/serve.rs:serve` → `gate`:
@@ -204,7 +204,7 @@ Serve a server-generated playlist thumbnail.
   `cache-control: public, max-age=31536000, immutable`. A malformed key (not 64 hex chars)
   or an uncached key answers `404 not_found` (problem body) — the handler never touches a
   path outside the cache directory.
-- Chain: `crates/api/src/routes/thumbnails.rs:serve_thumbnail` →
+- Chain: `crates/api/src/routes/media/thumbnails.rs:serve_thumbnail` →
   `ThumbnailCache::shared().read_cached(key)` (`crates/media/src/thumbnail/mod.rs`), which
   validates the key, maps it to `<dir>/<key>.jpg`, and reads the file. The cache directory is
   `THUMBNAIL_CACHE_DIR` or `bakawatch-thumbnails` in the OS temp dir.
@@ -219,7 +219,7 @@ Serve a server-generated playlist thumbnail.
 
 Probe a URL for playability without touching a room.
 
-- **Auth**: none. **Rate limit**: 10/min per IP (429 counter `media_check`). Mounted only
+- **Auth**: none. **Rate limit**: 10/min per IP (429 counter `media::check`). Mounted only
   when a yt-dlp handle exists.
 - **Request**: `{url: string}`; the URL may be a bare host, which is upgraded to `https://`.
   Input longer than `MEDIA_CHECK_URL_MAX_BYTES` (2048) is invalid.
@@ -231,7 +231,7 @@ Probe a URL for playability without touching a room.
   `metadata_failed`. Problems: `400 invalid_json` (body is not JSON), `400 invalid_url`
   (missing/non-http(s) URL, unsupported Jellyfin link shape), `429`.
 - SSRF denials are a `200 playable: false` answer, never a 500.
-- Chain: `crates/api/src/routes/media_check.rs:check_handler` parses the body as
+- Chain: `crates/api/src/routes/media/check.rs:check_handler` parses the body as
   `MediaCheckBody {url?}`, then `crates/media/src/resolve/check.rs:check`:
   1. length and URL shape checks; a configured Jellyfin link is normalized to its key-free
      item page (`jellyfin::normalize_pasted`);
@@ -271,6 +271,6 @@ sequenceDiagram
 
 Always `410 Gone` with problem code `upload-disabled` ("Uploads are disabled; the provider
 browser holds the file"). Anonymous, no rate limit, no store access. Chain:
-`crates/api/src/routes/local.rs:local_upload_disabled`. Nothing in the web app calls it;
+`crates/api/src/routes/local/mod.rs:local_upload_disabled`. Nothing in the web app calls it;
 `LocalFilePicker.vue` reads the file locally and the flow continues through
 `POST /api/rooms/{id}/playlist/items/local` plus the socket's `local-media:ready`.

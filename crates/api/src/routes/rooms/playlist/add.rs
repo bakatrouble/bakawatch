@@ -15,7 +15,7 @@ use bakawatch_realtime::playlist::local::ParsedAddLocal;
 use tower_sessions::Session;
 
 use super::{PlaylistState, error_response};
-use crate::routes::playlist_access::session_actor;
+use crate::routes::rooms::playlist::access::session_actor;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::resolve::jellyfin::normalize_pasted;

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use axum::Router;
 
 use bakawatch_api::config::ApiConfig;
-use bakawatch_api::routes::http_problem::with_problem_layer;
+use bakawatch_api::routes::transport::problem::with_problem_layer;
 use bakawatch_api::session::session_layer;
 use bakawatch_auth::session::accounts::SessionAccounts;
 use bakawatch_media::ytdlp::YtDlp;
@@ -62,7 +62,10 @@ pub fn build_app(
     // collector. Mounted only when the endpoint is set; otherwise 404.
     // Merged after the origin guard, so it stays unguarded like before.
     let client_ip = config.api.client_ip()?;
-    match bakawatch_api::routes::otlp::router(config.telemetry.otlp_endpoint(), client_ip) {
+    match bakawatch_api::routes::transport::otlp::router(
+        config.telemetry.otlp_endpoint(),
+        client_ip,
+    ) {
         Some(otlp) => app = app.merge(otlp),
         None => {
             tracing::info!("otlp proxy disabled: TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT unset");

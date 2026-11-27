@@ -1,10 +1,10 @@
 //! Shared auth pieces for the capability-gated local-file routes (local-media,
 //! The peer-address extractor and the per-viewer rate-limit key.
 //!
-//! Split from [`super::local_range`] to keep both range files under the
+//! Split from [`super::range`] to keep both range files under the
 //! 400-line cap. Both the range route and the HLS routes gate on the same
 //! `vt`/`uid` viewer capability and key their per-viewer limit the same way.
-//! (Named `local_gate`, not `local_auth`: it has nothing to do with the
+//! (Named `local::gate`, not `local_auth`: it has nothing to do with the
 //! password-login `local_auth_enabled` setting.)
 
 use std::net::IpAddr;

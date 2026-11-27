@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use serde_json::Value;
 use tower_sessions::{MemoryStore, Session};
 
-use bakawatch_api::routes::my_rooms::{MyRoomsState, list_my_rooms};
+use bakawatch_api::routes::rooms::my_rooms::{MyRoomsState, list_my_rooms};
 use bakawatch_auth::session::{login_session, test_session};
 use bakawatch_store::repos::accounts::RegisterOutcome;
 

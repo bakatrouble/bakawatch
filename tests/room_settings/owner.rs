@@ -150,7 +150,10 @@ async fn bad_fields_reject_all_or_nothing() {
         ),
     ] {
         let (got, response) = patch(
-            bakawatch_api::routes::http_problem::with_problem_layer(app(store.clone(), &sessions)),
+            bakawatch_api::routes::transport::problem::with_problem_layer(app(
+                store.clone(),
+                &sessions,
+            )),
             "room-1",
             body.clone(),
             Some(&cookie),

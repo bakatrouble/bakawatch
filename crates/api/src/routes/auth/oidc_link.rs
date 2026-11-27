@@ -14,7 +14,7 @@ use tower_sessions::Session;
 use bakawatch_auth::oidc::complete::{CallbackError, UnlinkError, begin_link};
 use bakawatch_store::repos::identities::OIDC_PROVIDER;
 
-use super::oidc_routes::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
+use super::oidc::{OidcResponse, OidcState, begin_authorize, err, oidc_missing};
 use bakawatch_schema::http::ProviderSelect;
 
 fn internal_error() -> OidcResponse {

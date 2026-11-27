@@ -9,6 +9,10 @@
 //! stores the new argon2id hash, revokes every other session of the user,
 //! and keeps the current session. Logged-in only: no session is `401`.
 
+pub mod delete;
+pub mod display;
+pub mod me;
+
 use axum::{
     Json, Router,
     extract::State,
@@ -17,7 +21,7 @@ use axum::{
     routing::{delete, post},
 };
 
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use tower_sessions::Session;
 
 use super::auth::AuthConfig;
@@ -143,8 +147,8 @@ pub fn router(state: PasswordState) -> Router {
         .route("/account/password", post(change_password))
         .route(
             "/account/display-name",
-            post(super::account_display::set_display_name),
+            post(self::display::set_display_name),
         )
-        .route("/account", delete(super::account_delete::delete_account))
+        .route("/account", delete(self::delete::delete_account))
         .with_state(state)
 }

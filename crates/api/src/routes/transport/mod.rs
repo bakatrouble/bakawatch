@@ -1,0 +1,7 @@
+//! Transport plumbing shared by every route: problem responses, origin guard,
+//! health and the OTLP proxy.
+
+pub mod health;
+pub mod origin_guard;
+pub mod otlp;
+pub mod problem;

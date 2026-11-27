@@ -1,5 +1,5 @@
 //! OIDC identity-link session markers. The HTTP handlers live in
-//! [`crate::routes::oidc_link`].
+//! [`crate::routes::auth::oidc_link`].
 
 use tower_sessions::{Session, session::Error as SessionError};
 

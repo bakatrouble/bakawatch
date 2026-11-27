@@ -14,6 +14,8 @@
 //!
 //! The admin data access lives in [`bakawatch_store::repos::AdminRepo`].
 
+pub mod rooms;
+
 use axum::{
     Json, Router,
     extract::{Path, Query, State},
@@ -23,7 +25,7 @@ use axum::{
 };
 use tower_sessions::Session;
 
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_auth::admin::{
     AccessError, UpdateError, UserChange, UserView, admin_actor, update_user,
 };

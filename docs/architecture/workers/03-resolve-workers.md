@@ -241,7 +241,7 @@ failure during the stamp logs `debug` and drops the result.
 ## Stale upstream refresh
 
 File: `crates/realtime/src/resolve/stale_refresh/` (`mod.rs`, `refresh.rs`),
-wired in `crates/api/src/routes/proxy.rs` as `ProxyState.stale_hook =
+wired in `crates/api/src/routes/media/proxy.rs` as `ProxyState.stale_hook =
 StaleRefresh::live(...)`.
 
 ### Trigger

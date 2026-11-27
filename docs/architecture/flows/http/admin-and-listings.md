@@ -6,7 +6,7 @@
 The three admin routes share `AdminState { store }` and the same gate:
 
 ```rust
-// crates/api/src/routes/admin.rs
+// crates/api/src/routes/admin/mod.rs
 require_admin(store, session) -> Result<String, Box<Response>>
 ```
 
@@ -30,7 +30,7 @@ All three are inside the session layer and carry no rate-limit layer.
   as `{provider, linkedAt}`, `linkedAt` being the link instant from `identities.created_at`
   (RFC 3339), oldest first. Problems: `401 unauthenticated`, `403 forbidden`, `500
   internal_error`.
-- Handler chain: `crates/api/src/routes/admin.rs:list_users` → `require_admin` →
+- Handler chain: `crates/api/src/routes/admin/mod.rs:list_users` → `require_admin` →
   `bakawatch_auth::admin::list_users`:
   1. `store.admin.list_accounts()` (SQL) sorted by lowercase username then uid;
   2. slice `offset..offset+limit` in memory (offset past the end gives an empty array, limit
@@ -55,7 +55,7 @@ Set the site role and/or the disabled flag.
 - **Response**: `200 AdminUserRow`. Problems: `400 invalid_site_role`, `400
   self_action_forbidden`, `401 unauthenticated`, `403 forbidden`, `404 user_not_found`,
   `500 internal_error`.
-- Handler chain: `crates/api/src/routes/admin.rs:patch_user` → `require_admin` →
+- Handler chain: `crates/api/src/routes/admin/mod.rs:patch_user` → `require_admin` →
   `bakawatch_auth::admin::update_user(store, actor, uid, change)`:
   1. `validate_role_change`: role must be absent, `user`, or `admin`.
   2. `load_account` → `store.admin.find_by_uid`; missing → `NotFound`.
@@ -113,7 +113,7 @@ sequenceDiagram
 - **Response**: `200 {rooms: AdminRoomRow[], total}` where each row is `{id, slug,
   ownerId, ownerKind, participantCount, createdAt}`; `slug` and `id` both carry the room id.
   Problems: `401`, `403`, `500 internal_error` (a store read failure or unreadable rows).
-- Handler chain: `crates/api/src/routes/admin_rooms.rs:list_rooms` → `require_admin` →
+- Handler chain: `crates/api/src/routes/admin/rooms.rs:list_rooms` → `require_admin` →
   `bakawatch_realtime::listing::admin_rooms::list_rooms`
   (`crates/realtime/src/listing/admin_rooms.rs`):
   1. `store.admin.list_room_states()` — every durable room row merged with its live half;
@@ -140,7 +140,7 @@ sequenceDiagram
   instant), `hasPassword`, `permanent`, `defaultJoinRole`, `currentItem` (`null`, or
   `{name, thumbnailUrl}`), `viewerCount`. Problems: `401 unauthenticated`, `500
   internal_error`.
-- Handler chain: `crates/api/src/routes/my_rooms.rs:list_my_rooms`:
+- Handler chain: `crates/api/src/routes/rooms/my_rooms.rs:list_my_rooms`:
   1. `caller::session_account` (SQL account read);
   2. `bakawatch_realtime::listing::owned_rooms::owned_room_cards(store, uid, 200)`;
   3. map `RoomCard` → `MyRoomRow`.

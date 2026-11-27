@@ -11,7 +11,7 @@ Files:
 | `crates/realtime/src/playlist/local.rs` | 238 |
 | `crates/realtime/src/playlist/player_writeback.rs` | 90 |
 
-`playlist/mod.rs` declares `advance`, `cmd`, `import`, `local`,
+`rooms/playlist/mod.rs` declares `advance`, `cmd`, `import`, `local`,
 `player_writeback`, `preview`, `preview_jellyfin`, `rest`. Preview and REST
 have their own pages ([playlist-preview.md](playlist-preview.md),
 [playlist-rest.md](playlist-rest.md)).
@@ -29,7 +29,7 @@ path gates in `dispatch::router`, the REST path authorizes in
 
 ---
 
-## playlist/cmd.rs
+## rooms/playlist/cmd.rs
 
 ### Constants
 
@@ -69,7 +69,7 @@ remain on the socket; the router registers those message types by literal in
 
 ---
 
-## playlist/advance.rs
+## rooms/playlist/advance.rs
 
 The queue has no click-to-play. `playlist:advance {itemId, reason}` is the only
 way the playing item changes besides removal.
@@ -85,7 +85,7 @@ The last item is never removed by advance.
 
 ---
 
-## playlist/import.rs
+## rooms/playlist/import.rs
 
 `playlist:import {previewId, entryIds[]}` (owner/moderator; gated in the
 router). The preview is loaded by id, the room id and caller id must both match
@@ -116,7 +116,7 @@ Constants: `PREVIEW_NOT_FOUND_CODE` (`preview_not_found`),
 
 ---
 
-## playlist/local.rs — local-file add and ready flip
+## rooms/playlist/local.rs — local-file add and ready flip
 
 Reached over REST (`POST /api/rooms/{id}/playlist/items/local`) with
 `{localMediaId, name, mimeType, sizeBytes, durationSeconds?}`. The item stays
@@ -146,7 +146,7 @@ Constants: `MAX_NAME_CHARS` 256, `MAX_MIME_CHARS` 128, `MAX_SIZE_BYTES`
 
 ---
 
-## playlist/player_writeback.rs
+## rooms/playlist/player_writeback.rs
 
 Three socket write-backs for the current item; each logs one action entry.
 

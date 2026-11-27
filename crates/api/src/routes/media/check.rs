@@ -23,7 +23,7 @@ use axum::{
 };
 
 use crate::ratelimit_layers::media_check_limit;
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::DnsLookup;

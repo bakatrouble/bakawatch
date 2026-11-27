@@ -21,7 +21,7 @@ use axum::{
 use tower_sessions::Session;
 
 use crate::ratelimit_layers::room_create_limit;
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_auth::caller;
 use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_realtime::config::WsConfig;

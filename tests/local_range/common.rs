@@ -12,7 +12,7 @@ use axum::extract::ConnectInfo;
 use http::{HeaderMap, Method, Request, StatusCode};
 use tower::ServiceExt as _;
 
-use bakawatch_api::routes::local_range;
+use bakawatch_api::routes::local::range;
 use bakawatch_media::local::serve::RangeService;
 use bakawatch_media::local::{relay::ProviderTable, viewer::issue_viewer_capability};
 use bakawatch_ratelimit::keys::ClientIpExtractor;
@@ -35,8 +35,8 @@ pub(crate) fn fixture() -> Vec<u8> {
 pub(crate) async fn test_state(timeout: Duration) -> (RangeService, Store) {
     let store = bakawatch_store::test_helpers::live_store().await;
     let hub = RoomHub::new(store.clone());
-    let mut state = local_range::live_range_service(&hub, ClientIpExtractor::new())
-        .expect("live range service");
+    let mut state =
+        range::live_range_service(&hub, ClientIpExtractor::new()).expect("live range service");
     state.provider_timeout = timeout;
     (state, store)
 }

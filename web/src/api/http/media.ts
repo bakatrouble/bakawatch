@@ -1,4 +1,4 @@
-// POST /api/media/check (src/routes/media_check.rs) through the generated
+// POST /api/media/check (src/routes/media/check.rs) through the generated
 // SDK, adapted to the shared MediaCheckResult shape.
 
 import { logApiFailure } from '../../telemetry/events';
@@ -8,7 +8,7 @@ import { ApiError, type MediaCheckResult } from '../types';
 import { problemFrom, problemText } from './problem';
 import { networkError } from './shared';
 
-// POST /api/media/check request shape (src/routes/media_check.rs reads `url`).
+// POST /api/media/check request shape (src/routes/media/check.rs reads `url`).
 export interface MediaCheckRequest {
     url: string;
 }

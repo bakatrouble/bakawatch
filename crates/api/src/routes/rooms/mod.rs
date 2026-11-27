@@ -11,6 +11,10 @@
 //! Room settings live next door at `PATCH /api/rooms/{id}/settings` (see
 //! [`settings`]).
 
+pub mod create;
+pub mod my_rooms;
+pub mod playlist;
+
 use axum::{
     Json, Router,
     extract::{Path, State},
@@ -20,7 +24,7 @@ use axum::{
 };
 use tower_sessions::Session;
 
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_auth::caller;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::room::lifecycle::delete::request::{

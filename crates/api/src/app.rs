@@ -11,11 +11,14 @@ use axum::Router;
 use axum::http::StatusCode;
 
 use crate::config::{ApiArgs, ApiConfig};
-use crate::routes::http_problem::problem_for_status;
-use crate::routes::{
-    account_routes, admin, admin_rooms, auth, health, local, local_range, me, media_check,
-    my_rooms, oidc_routes, origin_guard, playlist, proxy, room_create, rooms, thumbnails,
-};
+use crate::routes::account::{self as account, me};
+use crate::routes::admin::{self, rooms as admin_rooms};
+use crate::routes::auth::{self as auth, oidc};
+use crate::routes::local::{self as local, range as local_range};
+use crate::routes::media::{check as media_check, proxy, thumbnails};
+use crate::routes::rooms::{self as rooms, create as room_create, my_rooms, playlist};
+use crate::routes::transport::problem::problem_for_status;
+use crate::routes::transport::{health, origin_guard};
 use crate::session::session_layer;
 use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::session::store::ValkeySessionStore;
@@ -44,12 +47,12 @@ impl ApiArgs {
             auth::AuthState::new(store.clone(), auth_args.into()).with_client_ip(client_ip.clone());
         let me_state = me::MeState::new(store.clone(), auth_args.into());
         let my_rooms_state = my_rooms::MyRoomsState::new(store.clone());
-        let password_state = account_routes::PasswordState::new(
+        let password_state = account::PasswordState::new(
             store.clone(),
             ValkeySessionStore::new(store.clone()),
             auth_args.into(),
         );
-        let oidc_state = oidc_routes::OidcState::new(
+        let oidc_state = oidc::OidcState::new(
             store.clone(),
             bakawatch_auth::oidc::flow::OidcConfig::from(auth_args),
         );
@@ -62,8 +65,8 @@ impl ApiArgs {
             .merge(auth::router(auth_state))
             .merge(me::router(me_state))
             .merge(my_rooms::router(my_rooms_state))
-            .merge(account_routes::router(password_state))
-            .merge(oidc_routes::router(oidc_state))
+            .merge(account::router(password_state))
+            .merge(oidc::router(oidc_state))
             .merge(room_create::router(room_create_state, client_ip.clone()))
             .merge(rooms::router(rooms_state))
             .merge(playlist::router(playlist_state))

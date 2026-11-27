@@ -20,7 +20,7 @@ the pair is ignored. `hub` is `Some` in production.
 
 `crates/realtime/src/playlist/rest`:
 
-1. **Decode** (`crates/api/src/routes/playlist/mod.rs:decode_body`): the handler takes
+1. **Decode** (`crates/api/src/routes/rooms/playlist/mod.rs:decode_body`): the handler takes
    `Option<Json<Value>>`, so the body is effectively required; an absent body or a shape
    mismatch is `400 invalid_payload`.
 2. **Load and authorize** (`auth.rs:load_and_authorize` → `authorize_playlist_mutation`):
@@ -48,7 +48,7 @@ the pair is ignored. `hub` is `Some` in production.
    (which calls `playlist::cmd::apply_resolved` or `apply_resolve_error`), then
    `update_and_fanout` again. An empty source URL (local file) skips the run.
 
-Error mapping (`crates/api/src/routes/playlist/mod.rs:error_response`):
+Error mapping (`crates/api/src/routes/rooms/playlist/mod.rs:error_response`):
 `invalid_payload` → 400, `room_not_found`/`item_not_found`/`preview_not_found` → 404,
 `playlist_limit` → 409, `playlist_preview_required` → 409, `ssrf_blocked` → 400 (detail is
 the public gate reason), `unauthorized` → 403, otherwise `internal_error` → 500.
@@ -65,7 +65,7 @@ Queue a remote URL.
   unauthorized`, `404 room_not_found`, `409 playlist_limit`, `409
   playlist_preview_required`, `500 internal_error`.
 
-Chain (`crates/api/src/routes/playlist/add.rs:add_url_handler`):
+Chain (`crates/api/src/routes/rooms/playlist/add.rs:add_url_handler`):
 
 1. `normalize_pasted(req.url.trim(), &serve.jellyfin)` — a configured Jellyfin link is
    stored, logged, and resolved as its key-free item-page link; an unsupported keyed form is
@@ -127,7 +127,7 @@ Queue a file held by the provider browser (no upload).
 - **Responses**: `201 PlaylistItem`. Problems: `400 invalid_payload`, `403 unauthorized`,
   `404 room_not_found`, `409 playlist_limit`, `500 internal_error`.
 
-Chain (`crates/api/src/routes/playlist/add.rs:add_local_handler`):
+Chain (`crates/api/src/routes/rooms/playlist/add.rs:add_local_handler`):
 
 1. `parse_add_local` (`crates/realtime/src/playlist/local.rs`): `localMediaId` must be a
    36-character `8-4-4-4-12` hex uuid; `name` passes `sanitize_media_title` (rejects
@@ -211,7 +211,7 @@ Add entries of a stored preview to the playlist.
 
 Chain:
 
-1. `crates/api/src/routes/playlist/import.rs:import_handler` validates the payload through
+1. `crates/api/src/routes/rooms/playlist/import.rs:import_handler` validates the payload through
    `playlist::import::parse_import_payload_value` (non-blank `previewId`, entry ids an array
    of non-empty strings; an envelope `type` is filled in for the parser).
 2. `mutation.rs:import_preview`: `load_and_authorize`, then `load_import_preview`:

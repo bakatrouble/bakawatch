@@ -2,7 +2,7 @@ use axum::http::StatusCode;
 use axum::{Router, middleware, routing::get};
 use tower::ServiceExt as _;
 
-use bakawatch_api::routes::origin_guard::*;
+use bakawatch_api::routes::transport::origin_guard::*;
 
 const DOMAIN: Option<&str> = Some("sync.example.com");
 

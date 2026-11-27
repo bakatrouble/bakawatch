@@ -19,7 +19,7 @@ use futures_util::{SinkExt, StreamExt};
 use tokio::net::TcpListener;
 use tokio_tungstenite::{connect_async, tungstenite::Message};
 
-use bakawatch_api::routes::HealthState;
+use bakawatch_api::routes::transport::health::HealthState;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::test_helpers::live_store;
@@ -48,7 +48,10 @@ async fn spawn(state: WsState) -> SocketAddr {
         None,
     );
     let app = axum::Router::new()
-        .nest("/api", bakawatch_api::routes::health::router(health))
+        .nest(
+            "/api",
+            bakawatch_api::routes::transport::health::router(health),
+        )
         .merge(bakawatch_ws::router(state));
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();

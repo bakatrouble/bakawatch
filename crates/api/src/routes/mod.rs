@@ -1,28 +1,9 @@
-//! HTTP endpoints (REST): route handlers. Wire DTOs live under [`schema`].
+//! HTTP endpoints (REST): route handlers, grouped by area. Wire DTOs live under [`schema`].
 
-pub mod account_delete;
-pub mod account_display;
-pub mod account_routes;
+pub mod account;
 pub mod admin;
-pub mod admin_rooms;
 pub mod auth;
-pub mod health;
-pub mod http_problem;
 pub mod local;
-pub mod local_gate;
-pub mod local_range;
-pub mod me;
-pub mod media_check;
-pub mod my_rooms;
-pub mod oidc_link;
-pub mod oidc_routes;
-pub mod origin_guard;
-pub mod otlp;
-pub mod playlist;
-pub mod playlist_access;
-pub mod proxy;
-pub mod room_create;
+pub mod media;
 pub mod rooms;
-pub mod thumbnails;
-
-pub use health::HealthState;
+pub mod transport;

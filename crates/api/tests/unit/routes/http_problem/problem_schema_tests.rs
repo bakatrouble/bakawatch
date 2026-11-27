@@ -3,7 +3,7 @@
 use axum::http::{HeaderMap, StatusCode};
 use serde_json::{Value, json};
 
-use bakawatch_api::routes::http_problem::{problem_response, problem_response_with_members};
+use bakawatch_api::routes::transport::problem::{problem_response, problem_response_with_members};
 use bakawatch_schema::http::system::*;
 
 async fn body_of(response: axum::response::Response) -> Value {

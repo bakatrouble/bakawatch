@@ -3,7 +3,7 @@ use axum::http::{HeaderMap, Method, Request, StatusCode, header};
 use axum::response::Response;
 use serde_json::{Value, json};
 
-use bakawatch_api::routes::http_problem::*;
+use bakawatch_api::routes::transport::problem::*;
 
 async fn parts(response: Response) -> (StatusCode, HeaderMap, Value) {
     let (parts, body) = response.into_parts();

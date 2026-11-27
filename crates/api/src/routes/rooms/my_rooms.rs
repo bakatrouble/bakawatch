@@ -14,7 +14,7 @@ use axum::{
 };
 use tower_sessions::Session;
 
-use super::admin::{err, internal_error};
+use crate::routes::admin::{err, internal_error};
 use bakawatch_auth::caller;
 use bakawatch_realtime::listing::owned_rooms::{RoomCard, owned_room_cards};
 use bakawatch_schema::http::rooms::MY_ROOMS_MAX;

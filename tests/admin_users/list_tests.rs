@@ -123,7 +123,7 @@ async fn invalid_site_role_is_422_without_audit() {
     let target = register_user(&backend, "Bob", "hash").await;
     let (admin_cookie, _) = admin(&backend, "Root").await;
     let (status, body) = request(
-        bakawatch_api::routes::http_problem::with_problem_layer(test_app(backend.clone())),
+        bakawatch_api::routes::transport::problem::with_problem_layer(test_app(backend.clone())),
         "PATCH",
         &format!("/api/admin/users/{target}"),
         Some(serde_json::json!({ "siteRole": "superuser" })),

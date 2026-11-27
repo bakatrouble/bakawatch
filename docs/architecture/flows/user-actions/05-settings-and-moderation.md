@@ -40,7 +40,7 @@ patch_settings`:
 **Common frontend result.** `useRoomSecurity.sendPatch` merges the PATCH
 answer locally (`mergePatchResponse`) and the socket's
 `room:admission:changed` clears `settingsPending` and any inline error. The
-snapshot also updates `web/src/stores/room.ts` (playlist/display name/etc.), so every
+snapshot also updates `web/src/stores/room.ts` (rooms/playlist/display name/etc.), so every
 member sees the change. `settingsError` renders under the form.
 
 **Permission matrix** (`crates/realtime/src/room/settings/validate.rs:

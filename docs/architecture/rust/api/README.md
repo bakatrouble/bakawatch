@@ -18,10 +18,10 @@ no such module exists. The throttle lives in `bakawatch-auth`
 | File | Contents |
 | --- | --- |
 | [01-core.md](01-core.md) | `app.rs` (router assembly), `config.rs`, `session.rs`, `ws_config.rs`, `ratelimit_layers.rs` |
-| [02-problem-origin.md](02-problem-origin.md) | `routes/http_problem.rs` (RFC 9457 bodies), `routes/origin_guard.rs` (CSRF guard) |
-| [03-routes-auth.md](03-routes-auth.md) | `routes/auth.rs`, `me.rs`, `my_rooms.rs`, `account_routes.rs`, `account_display.rs`, `account_delete.rs`, `admin.rs`, `admin_rooms.rs`, `oidc_routes.rs`, `oidc_link.rs` |
-| [04-routes-rooms.md](04-routes-rooms.md) | `routes/rooms/*`, `routes/playlist/*`, `routes/playlist_access.rs` |
-| [05-routes-media.md](05-routes-media.md) | `routes/health.rs`, `local.rs`, `local_gate.rs`, `local_range.rs`, `media_check.rs`, `proxy.rs`, `thumbnails.rs`, `otlp.rs` |
+| [02-problem-origin.md](02-problem-origin.md) | `routes/transport/problem.rs` (RFC 9457 bodies), `routes/transport/origin_guard.rs` (CSRF guard) |
+| [03-routes-auth.md](03-routes-auth.md) | `routes/auth/mod.rs`, `account/me.rs`, `rooms/my_rooms.rs`, `account/mod.rs`, `account/display.rs`, `account/delete.rs`, `admin.rs`, `admin/rooms.rs`, `auth/oidc.rs`, `auth/oidc_link.rs` |
+| [04-routes-rooms.md](04-routes-rooms.md) | `routes/rooms/*`, `routes/rooms/playlist/*`, `routes/rooms/playlist/access.rs` |
+| [05-routes-media.md](05-routes-media.md) | `routes/transport/health.rs`, `local.rs`, `local/gate.rs`, `local/range.rs`, `media/check.rs`, `media/proxy.rs`, `media/thumbnails.rs`, `transport/otlp.rs` |
 | [06-routes.md](06-routes.md) | every HTTP route as a table, plus the router/middleware layering diagram |
 
 ## Module map
@@ -37,17 +37,17 @@ flowchart TD
     app --> routes
     app --> rl
     app --> session
-    routes --> problem["routes/http_problem.rs"]
-    routes --> origin["routes/origin_guard.rs"]
-    routes --> health["routes/health.rs"]
-    routes --> auth["routes/auth.rs"]
-    routes --> account["routes/account_*.rs"]
-    routes --> admin["routes/admin*.rs"]
-    routes --> oidc["routes/oidc_*.rs"]
+    routes --> problem["routes/transport/problem.rs"]
+    routes --> origin["routes/transport/origin_guard.rs"]
+    routes --> health["routes/transport/health.rs"]
+    routes --> auth["routes/auth/mod.rs"]
+    routes --> account["routes/account/*"]
+    routes --> admin["routes/admin/*"]
+    routes --> oidc["routes/auth/*"]
     routes --> rooms["routes/rooms/*"]
-    routes --> playlist["routes/playlist/*"]
-    routes --> media["routes/local*.rs, media_check.rs, proxy.rs"]
-    routes --> otlp["routes/otlp.rs"]
+    routes --> playlist["routes/rooms/playlist/*"]
+    routes --> media["routes/local/*, routes/media/*"]
+    routes --> otlp["routes/transport/otlp.rs"]
 ```
 
 ## Dependencies
@@ -65,7 +65,7 @@ listing. The WS socket itself is not in this crate.
 ## Facts worth knowing
 
 - Every non-2xx body under the normalizer is an RFC 9457 problem body
-  (`application/problem+json`), produced in `routes/http_problem.rs`.
+  (`application/problem+json`), produced in `routes/transport/problem.rs`.
 - The session layer wraps only the nine session-gated router groups in
   `app.rs::auth_group`, not the whole `/api` nest.
 - `/api/media/local` always answers `410`; local files are served by the

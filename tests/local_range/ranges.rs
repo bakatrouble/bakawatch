@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use http::{Method, StatusCode};
 
-use bakawatch_api::routes::local_range;
+use bakawatch_api::routes::local::range;
 
 use super::common::*;
 
@@ -19,7 +19,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     let size = SIZE as u64;
 
     // No range: 200 with the whole object and private max-age=15.
-    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+    let app = axum::Router::new().nest("/api", range::router(state.clone()));
     let (status, headers, body) = request(app, Method::GET, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body, data);
@@ -29,7 +29,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(headers["content-type"], "video/mp4");
 
     // Valid range: 206 with content-range.
-    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+    let app = axum::Router::new().nest("/api", range::router(state.clone()));
     let (status, headers, body) = request(
         app,
         Method::GET,
@@ -43,7 +43,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(body, data[..100]);
 
     // Open-ended and suffix ranges.
-    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+    let app = axum::Router::new().nest("/api", range::router(state.clone()));
     let (status, _, body) = request(
         app,
         Method::GET,
@@ -55,7 +55,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(status, StatusCode::PARTIAL_CONTENT);
     assert_eq!(body, data[599_990..]);
 
-    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+    let app = axum::Router::new().nest("/api", range::router(state.clone()));
     let (status, headers, body) = request(
         app,
         Method::GET,
@@ -72,7 +72,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(body, data[SIZE - 50..]);
 
     // Invalid range header is ignored: 200 full.
-    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+    let app = axum::Router::new().nest("/api", range::router(state.clone()));
     let (status, _, body) = request(
         app,
         Method::GET,
@@ -85,7 +85,7 @@ async fn range_rules_cover_full_valid_invalid_and_out_of_range() {
     assert_eq!(body, data);
 
     // Out of range: 416 with the */size form.
-    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+    let app = axum::Router::new().nest("/api", range::router(state.clone()));
     let (status, headers, _) = request(
         app,
         Method::GET,
@@ -106,7 +106,7 @@ async fn head_returns_headers_without_body() {
     let (_reads, ready) = spawn_provider(&state, data);
     ready.await.unwrap();
 
-    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+    let app = axum::Router::new().nest("/api", range::router(state.clone()));
     let (status, headers, body) = request(
         app,
         Method::HEAD,
@@ -123,7 +123,7 @@ async fn head_returns_headers_without_body() {
     );
     assert_eq!(body, [] as [u8; 0]);
 
-    let app = axum::Router::new().nest("/api", local_range::router(state.clone()));
+    let app = axum::Router::new().nest("/api", range::router(state.clone()));
     let (status, headers, body) =
         request(app, Method::HEAD, &get_uri(Some(&vt)), ip(7), None).await;
     assert_eq!(status, StatusCode::OK);

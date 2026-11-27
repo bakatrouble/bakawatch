@@ -10,7 +10,7 @@ All four are mounted under the session layer and answer `404 oidc_disabled`
 non-empty; a partial set is not a startup error, it just leaves the routes disabled.
 
 Config is copied once into `OidcConfig` by
-`crates/api/src/routes/oidc_routes.rs:oidc_config`. The state struct is
+`crates/api/src/routes/auth/oidc.rs:oidc_config`. The state struct is
 `OidcState { store, config }`.
 
 Provider traffic goes through `NoProxyAdapter` (`crates/auth/src/oidc/provider.rs`), a
@@ -18,7 +18,7 @@ reqwest client built with `.no_proxy()` (`crates/auth/src/oidc/mod.rs:oidc_clien
 discovery, token exchange, and JWKS fetches never use `HTTP(S)_PROXY`. Discovery runs on
 every login; there is no metadata cache.
 
-Failure mapping (`failure_status` in `crates/api/src/routes/oidc_routes.rs`):
+Failure mapping (`failure_status` in `crates/api/src/routes/auth/oidc.rs`):
 `BadConfig` and `Client` → `500`; `Discovery`, `Exchange`, `MissingIdToken` → `502`;
 `InvalidToken` → `401`. Each maps to a stable code via `OidcFailure::code()`:
 `oidc_misconfigured`, `oidc_client_error`, `oidc_unavailable`, `oidc_exchange_failed`,
@@ -43,7 +43,7 @@ Session state used by the flow (all in the `bakawatch_session` record):
   Problems: `404 oidc_disabled`, `500 internal_error` (session unwritable),
   `500 oidc_client_error`/`500 oidc_misconfigured` (HTTP client or config), `502
   oidc_unavailable` (discovery failed, or the authorize URL is not a valid header value).
-- Handler chain: `crates/api/src/routes/oidc_routes.rs:login` →
+- Handler chain: `crates/api/src/routes/auth/oidc.rs:login` →
   `begin_authorize` → `crates/auth/src/oidc/complete.rs:begin_login`:
   1. build `NoProxyAdapter` and run `discover_client` against `OIDC_ISSUER`;
   2. `PkceCodeChallenge::new_random_sha256`, random `CsrfToken` (state) and `Nonce`;
@@ -90,7 +90,7 @@ Finishes a login or an identity link, depending on whether `oidc_link_for` was s
   (store/session failure, username exhaustion), `502` (discovery, code exchange, or no ID
   token in the answer).
 
-Handler chain: `crates/api/src/routes/oidc_routes.rs:callback` builds `CallbackInput
+Handler chain: `crates/api/src/routes/auth/oidc.rs:callback` builds `CallbackInput
 {provider_error: query.error.is_some(), code, state}` and calls
 `crates/auth/src/oidc/complete.rs:complete_callback`:
 
@@ -149,7 +149,7 @@ sequenceDiagram
 - **Responses**: `302 Location` to the IdP. Problems: `401 unauthenticated`, `404
   oidc_disabled`, `500 internal_error` (account lookup or session write failed), plus the
   same provider/config codes as login from the authorize step.
-- Chain: `crates/api/src/routes/oidc_link.rs:link` → `complete::begin_link`
+- Chain: `crates/api/src/routes/auth/oidc_link.rs:link` → `complete::begin_link`
   (`caller::session_account`; `save_link_for(session, uid)`) → the same `begin_authorize`
   as login, so the pending PKCE secrets are stored and the redirect is identical.
 - Store: session record (`oidc_link_for` + the three pending keys).
@@ -167,7 +167,7 @@ sequenceDiagram
 - **Responses**: `200 {ok:true}`. Problems: `400 last_login_method`, `401 unauthenticated`,
   `404 unknown_provider` (provider not `oidc`), `404 identity_not_linked`, `404
   oidc_disabled`, `500 internal_error`.
-- Chain: `crates/api/src/routes/oidc_link.rs:unlink` →
+- Chain: `crates/api/src/routes/auth/oidc_link.rs:unlink` →
   `crates/auth/src/oidc/complete.rs:unlink`:
   1. provider must be `oidc`;
   2. session account (else `Unauthenticated`);

@@ -24,7 +24,7 @@ use axum::{
 use tower_sessions::Session;
 
 use super::oidc_link;
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_auth::oidc::complete::{BeginError, CallbackError, CallbackInput, CallbackSuccess};
 use bakawatch_auth::oidc::flow::OidcConfig;
 use bakawatch_auth::oidc::provider::OidcFailure;

@@ -20,7 +20,7 @@ use axum::{
 };
 use tower_sessions::Session;
 
-use crate::routes::http_problem::problem_response;
+use crate::routes::transport::problem::problem_response;
 use bakawatch_auth::config::AuthArgs;
 use bakawatch_schema::http::{MeResponse, MeUser};
 use bakawatch_store::Store;

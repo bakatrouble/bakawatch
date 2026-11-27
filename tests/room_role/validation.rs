@@ -78,7 +78,10 @@ async fn bad_roles_nack_invalid_payload() {
         ),
     ] {
         let (got, response) = put_role(
-            bakawatch_api::routes::http_problem::with_problem_layer(app(store.clone(), &sessions)),
+            bakawatch_api::routes::transport::problem::with_problem_layer(app(
+                store.clone(),
+                &sessions,
+            )),
             "room-1",
             &guest_uid,
             body.clone(),
