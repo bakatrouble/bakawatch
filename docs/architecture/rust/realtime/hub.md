@@ -58,7 +58,7 @@ viewer capability, local relay), `crate::config`, `crate::dispatch`,
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `RoomHub::note_participants_left` | `async fn(&self, departed: &[Departure])` | For each `(room, user)`: CAS update removing the participant row (`Infallible` mutation); when a row was removed, publishes a fresh `presence:batch` immediately (no wait for the ticker). Rooms that are gone or no longer hold the row are skipped. |
+| `RoomHub::note_participants_left` | `async fn(&self, departed: &[Departure])` | For each `(room, user)`: skips the user when the registry already holds a socket for them again (a fast rejoin beat this write); otherwise a CAS update removes the participant row (`Infallible` mutation). When a row was removed, publishes a fresh `presence:batch` immediately (no wait for the ticker). Rooms that are gone or no longer hold the row are skipped. |
 
 ---
 
@@ -106,6 +106,7 @@ Types: `SocketId = u64`, private `Members = HashMap<SocketId, Option<String>>`,
 | `alloc_socket` | `fn alloc_socket(&self) -> SocketId` | `fetch_add(1, Relaxed)`. |
 | `join` | `async fn join(&self, room, socket, user_id: Option<&str>)` | Insert; takes the write lock. |
 | `leave_all` | `async fn leave_all(&self, socket) -> Vec<Departure>` | Removes the socket from every room; returns rooms where the user has no other socket left; drops empty room entries. |
+| `has_user` | `async fn has_user(&self, room, user) -> bool` | True when any socket in the room joined as `user`. |
 | `is_empty` | `async fn is_empty(&self, room) -> bool` | True when absent or empty. |
 | `live_rooms` | `async fn live_rooms(&self) -> HashSet<String>` | Rooms with at least one member. |
 | `leave` | `async fn leave(&self, room, socket)` | One room; drops the entry when empty. |

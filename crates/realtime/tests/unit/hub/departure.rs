@@ -83,3 +83,45 @@ async fn departure_of_an_unknown_room_or_row_is_a_no_op() {
             .is_none()
     );
 }
+
+#[tokio::test]
+async fn a_departure_keeps_the_row_when_the_user_rejoined_first() {
+    // The disconnect built its departure list before the rejoin registered a
+    // socket; the departure write then lands after the join's state write.
+    let room = "departure-rejoin";
+    let hub = RoomHub::new(bakawatch_store::test_helpers::live_store().await);
+    let mut record = create_room_state(room, "owner-1", OwnerKind::User, 1_700_000_000_000);
+    add_participant(
+        &mut record,
+        "owner-1",
+        Participant::new(Role::Owner, from_unix_millis(10)),
+        1,
+    );
+    add_participant(
+        &mut record,
+        "guest-1",
+        Participant::new(Role::Guest, from_unix_millis(20)),
+        2,
+    );
+    hub.backend()
+        .store()
+        .live
+        .put_state(&record)
+        .await
+        .expect("seed");
+    let socket = hub.registry().alloc_socket();
+    hub.registry().join(room, socket, Some("guest-1")).await;
+
+    hub.note_participants_left(&[(room.to_owned(), "guest-1".to_owned())])
+        .await;
+
+    let stored = hub
+        .backend()
+        .store()
+        .live
+        .get_state(room)
+        .await
+        .expect("read")
+        .expect("room");
+    assert!(stored.participants.contains_key("guest-1"));
+}

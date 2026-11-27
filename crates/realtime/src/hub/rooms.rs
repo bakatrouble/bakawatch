@@ -68,6 +68,15 @@ impl RoomRegistry {
         departed
     }
 
+    /// Whether `user` still holds a socket in `room`.
+    pub async fn has_user(&self, room: &str, user: &str) -> bool {
+        self.inner
+            .read()
+            .await
+            .get(room)
+            .is_some_and(|members| members.values().any(|id| id.as_deref() == Some(user)))
+    }
+
     /// Whether `room` currently has members.
     pub async fn is_empty(&self, room: &str) -> bool {
         self.inner

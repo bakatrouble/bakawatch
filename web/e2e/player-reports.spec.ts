@@ -22,6 +22,7 @@ test('a player that cannot load the current item marks it failed for the room', 
     const roomId = await createRandomRoom(page);
     const viewer = await browser.newContext();
     const viewerPage = await viewer.newPage();
+    const viewerFrames = recordSocketFrames(viewerPage);
     await joinRoom(viewerPage, roomId);
 
     // The URL resolves as a direct file, then the browser refuses its bytes.
@@ -31,6 +32,9 @@ test('a player that cannot load the current item marks it failed for the room', 
     await expectErrorRow(page, 0);
     // The viewer, who cannot retry, sees the item failed with the player's error.
     await expect(playlistRows(viewerPage).nth(0)).toContainText('code 4');
+    // The viewer's own presence heartbeat carries the same failed state; it must
+    // never be nacked (SYNC-300 finding).
+    expect(await viewerFrames.filter((frame) => frame.includes('invalid_payload'))).toEqual([]);
 });
 
 test('an item without a known duration gets one from the owner player', async ({ page }) => {
