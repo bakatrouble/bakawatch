@@ -16,7 +16,7 @@ import {
     readVolume,
 } from '../../../player/youtube-api';
 
-export type YoutubePlayer = YTPlayer | null;
+type YoutubePlayer = YTPlayer | null;
 
 // The IFrame API only accepts this range (the playback-rate docs call it
 // out: YouTube plays 0.25 through 2). The store intersects its default
@@ -169,7 +169,7 @@ export function clampPlaybackRate(rate: number): number {
     return Math.round(clamped * 1e5) / 1e5;
 }
 
-export type YoutubeMediaEvent =
+type YoutubeMediaEvent =
     | 'play'
     | 'playing'
     | 'pause'

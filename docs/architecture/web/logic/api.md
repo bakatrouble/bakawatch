@@ -60,9 +60,7 @@ anonymous pair | null)` → the claimed id, through the generated
 | `api.playlist` | `checkMedia` |
 | `api.rooms` | `deleteRoom`, `listMyRooms` |
 
-Re-exported types: `AdminApiUser`, `AdminRoomRow`, `AuthApiUser`,
-`AuthCredentials`, `DeleteAccountInput`, `MeApiResponse`, `MeApiUser`,
-`MediaCheckApiResponse`, `MediaCheckRequest`, `MyRoomRow`,
+Re-exported types: `AuthCredentials`, `MediaCheckRequest`, `MyRoomRow`,
 `PasswordChangeRequest` (from `./http`); `AdminUser`, `ApiErrorType` (alias of
 `ApiError`), `MediaCheckResult`, `MeResponse`, `RoomDetail` (from `./types`).
 `ApiError` is re-exported as a value.
@@ -184,13 +182,12 @@ throw).
 | Symbol | Behaviour |
 | --- | --- |
 | `MediaCheckRequest` | `{url}`. |
-| `MediaCheckSuccess` | `{playable: true, url, title, playbackMode, durationSeconds, isLive, native, streamCount, message}`. |
-| `MediaCheckFailure` | `{playable: false, url, title, failureReason, message}`. |
-| `MediaCheckApiResponse` | Union of the two (resolver failures answer 200 with `playable: false`, so the verdict is narrowed at runtime). |
 | `checkMedia(input)` | `POST /api/media/check` → `MediaCheckResult`. 400 (not a URL at all) maps to `{playable: false, reason: 'invalid-url', title: url, playbackMode: 'direct', message: problem text or 'Paste a valid http(s) URL.'}` **without** throwing and without a failure log. Network → `network-error`; other failures → `ApiError('check-failed', …)`; both of those log `logApiFailure`. |
 
-Internal `toResult(data)` maps success/failure to the shared shape (failure uses
-`playbackMode: 'direct'` and `reason: failureReason`).
+Internal `toResult(data)` takes the generated `CheckSuccess | CheckFailure`
+(the server answers resolver failures with 200, so the verdict is narrowed at
+runtime) and maps it to the shared shape (failure uses `playbackMode: 'direct'`
+and `reason: failureReason`).
 
 ## `http/playlist.ts`
 
@@ -261,20 +258,17 @@ with the problem text.
 
 ## `http/index.ts`
 
-Barrel that re-exports every name the original single-file client exported:
+Barrel that re-exports the names the rest of the app imports:
 
-- types: `DeleteAccountInput`, `MeApiResponse`, `MeApiUser`,
-  `PasswordChangeRequest`, `AdminApiUser`, `AdminRoomRow`, `UpdateUserPatch`,
-  `AuthApiUser`, `AuthCredentials`, `MediaCheckApiResponse`,
-  `MediaCheckFailure`, `MediaCheckRequest`, `MediaCheckSuccess`, `ProblemError`,
-  `MyRoomRow`;
+- types: `PasswordChangeRequest`, `UpdateUserPatch`, `AuthCredentials`,
+  `MediaCheckRequest`, `MyRoomRow`;
 - values: `changePassword`, `deleteAccount`, `getMe`, `setDisplayName`,
-  `listAllRooms`, `listUsers`, `updateUser`, `getPasswordPolicy`, `isAuthUser`,
+  `listAllRooms`, `listUsers`, `updateUser`, `getPasswordPolicy`,
   `login`, `logout`, `register`, `startOidcLink`, `startOidcLogin`, `unlinkOidc`,
   `checkMedia`, `addPlaylistLocal`, `addPlaylistUrl`, `importPlaylist`,
   `movePlaylistItem`, `removePlaylistItem`,
   `retryPlaylistItem`, `PROBLEM_TYPE`, `problemFrom`, `problemText`, `API_BASE`,
-  `networkError`, `deleteRoom`, `listMyRooms`.
+  `networkError`, `createRoom`, `deleteRoom`, `listMyRooms`.
 
 Not re-exported there but public in their modules: `updateParticipantRole`,
 `patchRoomSettings`, `kickParticipant`, `AnonymousRoomPair`, `ParticipantRole`,

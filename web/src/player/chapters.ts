@@ -13,7 +13,7 @@ export interface ChapterMark {
 // One seekbar segment: a chapter (or the whole timeline when there are none)
 // as a share of the duration. Gaps are the pixels kept clear at each side that
 // touches a neighbour, so boundaries read as separate segments.
-export interface SeekSegment {
+interface SeekSegment {
     index: number;
     startSec: number;
     endSec: number;
@@ -24,7 +24,7 @@ export interface SeekSegment {
 }
 
 // Width of the clear gap at each chapter boundary, in CSS pixels (half per side).
-export const CHAPTER_GAP_PX = 1;
+const CHAPTER_GAP_PX = 1;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
     return typeof value === 'object' && value !== null && !Array.isArray(value)

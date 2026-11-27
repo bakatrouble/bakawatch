@@ -35,7 +35,7 @@ export interface YTPlayer {
     destroy(): void;
 }
 
-export interface YTNamespace {
+interface YTNamespace {
     Player: new (
         element: HTMLElement,
         options: {
@@ -120,7 +120,7 @@ export function readVideoTitle(player: YTPlayer | null): string | null {
     }
 }
 
-export interface PlayerClock {
+interface PlayerClock {
     timeSec: number;
     rate: number;
 }
@@ -173,12 +173,12 @@ export function readVolume(player: YTPlayer | null): { volume: number; muted: bo
     }
 }
 
-export interface CaptionTrackInfo {
+interface CaptionTrackInfo {
     code: string;
     name: string;
 }
 
-export interface CaptionSnapshot {
+interface CaptionSnapshot {
     tracks: CaptionTrackInfo[];
     selected: string | null;
 }
@@ -234,12 +234,12 @@ export function setCaptionTrack(player: YTPlayer | null, code: string | null): b
     }
 }
 
-export interface QualityLevelInfo {
+interface QualityLevelInfo {
     id: string;
     label: string;
 }
 
-export interface QualitySnapshot {
+interface QualitySnapshot {
     levels: QualityLevelInfo[];
     selected: string | null;
 }

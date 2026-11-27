@@ -4,7 +4,7 @@
 // positioner's boundary offset (--media-popover-boundary-offset).
 // Layout values are used (offsetLeft/offsetWidth), not transformed rects, so an element in the
 // middle of its scale/fade transition is placed exactly as it will be when the transition ends.
-export const BOUNDARY_PAD = 12;
+const BOUNDARY_PAD = 12;
 
 export function fitInsidePlayer(el: HTMLElement, centred: boolean): void {
     const bounds = el.closest<HTMLElement>('.video-skin');

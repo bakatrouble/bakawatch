@@ -18,9 +18,9 @@ export const SHEET_CLOSE_FRACTION = 0.4;
 // A downward release faster than this (px per ms) closes it whatever the distance.
 export const SHEET_FLICK_PX_PER_MS = 0.5;
 // A drag up from the closed sheet's pill starts after this many px.
-export const PILL_DRAG_PX = 8;
+const PILL_DRAG_PX = 8;
 
-export interface SheetRelease {
+interface SheetRelease {
     /** How far the sheet is pulled down from its open position, in px. */
     offset: number;
     /** The sheet's height, in px. */
@@ -43,7 +43,7 @@ export function shouldOpenSheet({ offset, height, velocity }: SheetRelease): boo
     return offset <= height * (1 - SHEET_CLOSE_FRACTION) || velocity < -SHEET_FLICK_PX_PER_MS;
 }
 
-export interface BottomSheetOptions {
+interface BottomSheetOptions {
     /** The sidebar element that is the sheet. */
     sheetEl: Ref<HTMLElement | null>;
     /** The layout element that carries --sheet-drag and transitions it. */

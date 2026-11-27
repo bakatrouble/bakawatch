@@ -11,9 +11,9 @@ export const AMBIENT_SAMPLE_HEIGHT = 9;
 export const AMBIENT_SAMPLE_INTERVAL_MS = 200;
 
 /** A frame whose brightest channel stays under this is black: it leaves no glow. */
-export const AMBIENT_DARK_THRESHOLD = 8;
+const AMBIENT_DARK_THRESHOLD = 8;
 
-export interface SamplerState {
+interface SamplerState {
     /** The device setting (Settings dialog). */
     enabled: boolean;
     /** The page is visible; a hidden tab does no work. */
@@ -92,7 +92,7 @@ export function frameHasLight(pixels: Uint8ClampedArray): boolean {
 }
 
 /** The part of a 2D context the sampler reads. */
-export interface PixelSource {
+interface PixelSource {
     getImageData(x: number, y: number, width: number, height: number): { data: Uint8ClampedArray };
 }
 

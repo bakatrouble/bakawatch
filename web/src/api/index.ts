@@ -40,10 +40,7 @@ export const api = {
 };
 
 export type {
-    AuthApiUser,
     AuthCredentials,
-    DeleteAccountInput,
-    MediaCheckApiResponse,
     MediaCheckRequest,
     MyRoomRow,
     PasswordChangeRequest,

@@ -4,7 +4,7 @@
 import { computed, ref } from 'vue';
 import { formatMs } from './room-presence';
 
-export interface ActiveSeekPreview {
+interface ActiveSeekPreview {
     userId: string;
     name: string;
     targetMs: number;

@@ -13,7 +13,7 @@ export const SPONSOR_SKIPPED_TOAST_ID = 'sponsorblock-skipped';
 // How long the "Skipped" toast stays up for its Undo action.
 export const SPONSOR_SKIPPED_TOAST_MS = 8000;
 
-export interface SponsorToastOptions {
+interface SponsorToastOptions {
     // The room's skip state (`sponsor` in the store); null when nothing is pending or skipped.
     sponsor: Readonly<Ref<SponsorPlaybackView | null>>;
     // Owner or moderator: gets the Cancel and Undo actions.

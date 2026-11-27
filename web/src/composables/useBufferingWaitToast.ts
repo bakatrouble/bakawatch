@@ -10,7 +10,7 @@ import { useRoomToast } from './useRoomToast';
 
 export const WAIT_TOAST_ID = 'room-wait';
 
-export interface BufferingWaitToastOptions {
+interface BufferingWaitToastOptions {
     playback: () => RoomPlayback | null;
     // Room viewers with their display names, in the order the strip lists them.
     presence: () => { userId: string; name: string }[];

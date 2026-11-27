@@ -9,7 +9,7 @@ import { type ComputedRef, computed, nextTick, type Ref, ref, watch } from 'vue'
 import { extractYouTubeVideoId } from '../player/youtube';
 
 // YouTube thumbnails come from the video id; other sources get no thumbnail.
-export function thumbnailFor(sourceUrl: string | null | undefined): string | null {
+function thumbnailFor(sourceUrl: string | null | undefined): string | null {
     const id = sourceUrl ? extractYouTubeVideoId(sourceUrl) : null;
     return id === null ? null : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
 }
@@ -17,7 +17,7 @@ export function thumbnailFor(sourceUrl: string | null | undefined): string | nul
 // One playlist row's thumbnail: the server frame wins when the item has
 // one, YouTube falls back to the video-id image, anything else gets the
 // placeholder (null).
-export interface ThumbnailItem {
+interface ThumbnailItem {
     thumbnailUrl?: string | null;
     sourceUrl?: string | null;
 }
@@ -33,7 +33,7 @@ export function thumbnailForItem(item: ThumbnailItem | null | undefined): string
     return thumbnailFor(item?.sourceUrl);
 }
 
-export interface PlaylistRow<T> {
+interface PlaylistRow<T> {
     item: T;
     index: number;
 }

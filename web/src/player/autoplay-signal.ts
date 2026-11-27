@@ -6,9 +6,9 @@
 //   means blocked; `true` says nothing about the user's own autoplay setting.
 // Anything else is `unknown`, and the caller keeps the play-then-muted-retry path.
 
-export type AutoplaySignal = 'allowed' | 'blocked' | 'unknown';
+type AutoplaySignal = 'allowed' | 'blocked' | 'unknown';
 
-export interface AutoplayEnv {
+interface AutoplayEnv {
     permissions?: { query(descriptor: { name: string }): Promise<{ state: string }> };
     featurePolicy?: { allowsFeature(feature: string): boolean };
 }

@@ -32,7 +32,7 @@ export type {
 
 // GET /api/me/rooms row: every room the logged-in account owns, newest
 // first, at most 200.
-export interface MyRoomCurrentItem {
+interface MyRoomCurrentItem {
     // Item name, or the source URL when the item has no name.
     name: string;
     // Server thumbnail, null when the item has none yet.

@@ -184,14 +184,14 @@ export function resolveShareableMimeType(file: File): string | null {
     return EXTENSION_MIME[ext] ?? null;
 }
 
-export interface ProbedMedia {
+interface ProbedMedia {
     durationSeconds: number | null;
     height: number | null;
 }
 
 // Metadata probe: hidden video element, metadata
 // only. Height is null for audio files (videoHeight 0) or probe failures.
-export function probeLocalMedia(file: File): Promise<ProbedMedia> {
+function probeLocalMedia(file: File): Promise<ProbedMedia> {
     return new Promise((resolve) => {
         const url = URL.createObjectURL(file);
         const video = document.createElement('video');
@@ -238,7 +238,7 @@ export interface PickedLocalFile {
 
 // The page-mounted LocalFilePicker registers its open function here. The
 // composables reach the input through it, so no <input> is created ad hoc.
-export type FileInputOpen = (accept: string, multiple: boolean) => Promise<File[]>;
+type FileInputOpen = (accept: string, multiple: boolean) => Promise<File[]>;
 
 let openFileInput: FileInputOpen | null = null;
 
@@ -262,7 +262,7 @@ const PICKER_ACCEPT = [{ description: 'Video or audio', accept: { 'video/*': [],
 
 // FSA picker when available, plain <input type=file> fallback. Returns
 // null when the user cancels; otherwise up to maxCount picked files.
-export async function pickLocalMediaFiles(maxCount: number): Promise<PickedLocalFile[] | null> {
+async function pickLocalMediaFiles(maxCount: number): Promise<PickedLocalFile[] | null> {
     const pick = pickerOf(window).showOpenFilePicker;
     if (pick) {
         try {

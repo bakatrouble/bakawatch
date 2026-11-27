@@ -12,7 +12,7 @@ export interface HlsJsMedia extends PlayableMedia {
     source: { src: string; type?: string } | null;
 }
 
-export interface VideoSourceOptions {
+interface VideoSourceOptions {
     /** The source to play. */
     src: () => string;
     /** Extension-based HLS decision (the probe's answer for proxy URLs). */

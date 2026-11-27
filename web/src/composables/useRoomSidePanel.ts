@@ -10,9 +10,9 @@ import { computed, nextTick, type Ref, watch } from 'vue';
 export const WIDE_LAYOUT_QUERY = '(min-width: 1024px)';
 
 // Minimum horizontal travel, in px, that counts as a swipe.
-export const SWIPE_THRESHOLD_PX = 60;
+const SWIPE_THRESHOLD_PX = 60;
 
-export interface RoomSidePanelOptions {
+interface RoomSidePanelOptions {
     layoutEl: Ref<HTMLElement | null>;
     panelEl: Ref<HTMLElement | null>;
     // true while the sidebar is hidden.

@@ -2,14 +2,13 @@
 // Split by area; this barrel re-exports every name the original http.ts
 // module exported so nothing outside this folder changes.
 
-export type { DeleteAccountInput, PasswordChangeRequest } from './account';
+export type { PasswordChangeRequest } from './account';
 export { changePassword, deleteAccount, getMe, setDisplayName } from './account';
 export type { UpdateUserPatch } from './admin';
 export { listAllRooms, listUsers, updateUser } from './admin';
-export type { AuthApiUser, AuthCredentials } from './auth';
+export type { AuthCredentials } from './auth';
 export {
     getPasswordPolicy,
-    isAuthUser,
     login,
     logout,
     register,
@@ -17,12 +16,7 @@ export {
     startOidcLogin,
     unlinkOidc,
 } from './auth';
-export type {
-    MediaCheckApiResponse,
-    MediaCheckFailure,
-    MediaCheckRequest,
-    MediaCheckSuccess,
-} from './media';
+export type { MediaCheckRequest } from './media';
 export { checkMedia } from './media';
 export {
     addPlaylistLocal,
@@ -32,7 +26,6 @@ export {
     removePlaylistItem,
     retryPlaylistItem,
 } from './playlist';
-export type { ProblemError } from './problem';
 export { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 export type { MyRoomRow } from './rooms';
 export { createRoom, deleteRoom, listMyRooms } from './rooms';

@@ -5,7 +5,7 @@
 // player reports `playlist:advance` with the ended item's id; otherwise
 // (stale end, last item, empty list) the room keeps its seek+pause stop.
 
-export interface AdvanceCandidate {
+interface AdvanceCandidate {
     id: string;
 }
 

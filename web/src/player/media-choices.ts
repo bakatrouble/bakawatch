@@ -40,7 +40,7 @@ export interface AudioChoice {
     src: string | null;
 }
 
-export interface ItemMediaChoices {
+interface ItemMediaChoices {
     streams: StreamChoice[];
     captions: CaptionChoice[];
     audios: AudioChoice[];

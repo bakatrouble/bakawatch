@@ -2,9 +2,9 @@
 // Shapes mirror HTTP endpoints and WS messages so the real
 // client can replace the mock without changing call sites.
 
-export type SiteRole = 'user' | 'admin';
+type SiteRole = 'user' | 'admin';
 
-export type PlaybackMode = 'direct' | 'relay';
+type PlaybackMode = 'direct' | 'relay';
 
 export class ApiError extends Error {
     code: string;
@@ -37,7 +37,7 @@ export interface PlaylistPreviewEntry {
     thumbnailUrl?: string;
 }
 
-export interface RoomSummary {
+interface RoomSummary {
     id: string;
     slug: string;
     isOwner: boolean;
@@ -57,7 +57,7 @@ export interface RoomDetail extends RoomSummary {
 
 // One linked OIDC identity of an account, with its link time (unix seconds).
 // The wire is an RFC 3339 instant; the list shows it as a local date.
-export interface AdminIdentityLink {
+interface AdminIdentityLink {
     provider: string;
     linkedAt: string;
 }

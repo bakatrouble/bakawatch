@@ -148,7 +148,7 @@ export async function setDisplayName(displayName: string | null): Promise<string
 // DELETE /api/account: local accounts send the current password,
 // OIDC-only accounts send the typed username. 200 answers {ok:true};
 // 400 owned_rooms carries {rooms}; 403 is a bad confirmation.
-export interface DeleteAccountInput {
+interface DeleteAccountInput {
     currentPassword?: string;
     typedUsername?: string;
 }

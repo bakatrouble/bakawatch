@@ -27,7 +27,7 @@ const MEDIA_EVENTS = [
     'error',
 ] as const;
 
-export function playerDebugEnabled(): boolean {
+function playerDebugEnabled(): boolean {
     if (import.meta.env.DEV) {
         return true;
     }

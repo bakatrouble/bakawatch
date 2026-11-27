@@ -6,7 +6,7 @@
 import { watch } from 'vue';
 import type { RoomSocket } from '../realtime/ws';
 
-export type SourceRetryAction = 'remint-and-retry' | 'give-up';
+type SourceRetryAction = 'remint-and-retry' | 'give-up';
 
 // Pure decision: only a 403 with no retry used yet remints and retries.
 export function decideSourceRetry(status: number | null, retriesUsed: number): SourceRetryAction {

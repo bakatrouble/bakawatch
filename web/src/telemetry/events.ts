@@ -25,7 +25,7 @@ function roomAttr(roomId?: string): Record<string, string> {
 }
 
 /** Drift magnitude bucket label (ms) for sync corrections. */
-export function driftBucket(driftMs: number): string {
+function driftBucket(driftMs: number): string {
     const absolute = Math.abs(driftMs);
     if (absolute < 100) return 'under-100ms';
     if (absolute < 250) return '100-250ms';
@@ -37,12 +37,12 @@ export function driftBucket(driftMs: number): string {
 }
 
 /** Seek-preview target bucketed to 5 s. */
-export function seekBucketSec(targetMs: number): number {
+function seekBucketSec(targetMs: number): number {
     return Math.floor(Math.max(0, targetMs) / 5000) * 5;
 }
 
 /** Current time rounded to the second for player transition logs. */
-export function roundedTimeSec(timeSec: number): number {
+function roundedTimeSec(timeSec: number): number {
     return Math.max(0, Math.round(Number.isFinite(timeSec) ? timeSec : 0));
 }
 
@@ -73,7 +73,7 @@ export function logReconnectAttempt(attempt: number, delayMs: number): void {
     );
 }
 
-export type RoomJoinOutcome = 'accepted' | 'password_required' | 'invalid_password' | 'rejected';
+type RoomJoinOutcome = 'accepted' | 'password_required' | 'invalid_password' | 'rejected';
 
 /** Room join outcome; reason code only, never names or passwords. */
 export function logRoomJoin(outcome: RoomJoinOutcome, reasonCode?: string, roomId?: string): void {
@@ -141,7 +141,7 @@ export function logBufferEvent(itemId: string | null, roomId?: string): void {
 }
 
 /** Drift correction applied: action plus drift size in ms (bucketed label and 50 ms-rounded value). */
-export function logDriftCorrection(action: string, driftSec: number | null, roomId?: string): void {
+function logDriftCorrection(action: string, driftSec: number | null, roomId?: string): void {
     const driftMs = driftSec === null ? 0 : Math.round(driftSec * 1000);
     emitTelemetryEvent(
         'sync.drift-correction',
@@ -156,11 +156,7 @@ export function logDriftCorrection(action: string, driftSec: number | null, room
 }
 
 /** Remote seek applied by the sync engine (target rounded to the second). */
-export function logRemoteSeekApplied(
-    targetSec: number,
-    driftSec: number | null,
-    roomId?: string,
-): void {
+function logRemoteSeekApplied(targetSec: number, driftSec: number | null, roomId?: string): void {
     emitTelemetryEvent(
         'sync.remote-seek-applied',
         {
@@ -181,7 +177,7 @@ export function logSyncSkipped(reason: string, roomId?: string): void {
     );
 }
 
-export interface SyncDecisionLike {
+interface SyncDecisionLike {
     actions: { kind: string; targetSec?: number }[];
     driftSec: number | null;
 }
@@ -277,13 +273,7 @@ export function logApiFailure(
     );
 }
 
-export type AuthFlow =
-    | 'login'
-    | 'register'
-    | 'logout'
-    | 'password-change'
-    | 'oidc-login'
-    | 'oidc-link';
+type AuthFlow = 'login' | 'register' | 'logout' | 'password-change' | 'oidc-login' | 'oidc-link';
 
 /** Auth flow outcome: outcome and HTTP status only, never usernames or passwords. */
 export function logAuthOutcome(

@@ -4,7 +4,7 @@
 // address bar with history.replaceState right after reading so a later
 // reload, share, or pasted URL carries no secret. The pair is only ever
 // sent inside the room:join message body.
-export interface HashIdentity {
+interface HashIdentity {
     uid: string | null;
     secret: string | null;
 }

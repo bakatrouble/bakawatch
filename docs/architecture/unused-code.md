@@ -115,25 +115,7 @@ No feature is defined without being enabled. Every `test-helpers` feature is ena
 
 ## Web — exported symbols never imported
 
-Evidence for every row: the declaration is exported, but no file under `web/src` (generated code excluded) imports or otherwise consumes it. Class (a) has no reference even in tests; (b) is referenced only by `*.test.ts`; (c) is used only inside its defining module, so the export is unnecessary. Each declaration was checked with ripgrep over `web/src` and `web/e2e`; barrel re-exports count as no use.
-
-### API layer (`web/src/api`)
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `PROBLEM_TYPE_PREFIX` | const | web/src/api/http/problem.ts:7 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `ProblemError` | class | web/src/api/http/problem.ts:41 | c | same-file references (`problemFrom`, `problemText`) and a type-only barrel re-export; no importer | remove the `export` keyword and the barrel re-export (keep the definition) |
-| `MyRoomCurrentItem` | interface | web/src/api/http/rooms.ts:35 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SiteRole` | type | web/src/api/types.ts:5 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `PlaybackMode` | type | web/src/api/types.ts:7 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomSummary` | interface | web/src/api/types.ts:40 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `AdminIdentityLink` | interface | web/src/api/types.ts:60 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `DeleteAccountInput` | interface | web/src/api/http/account.ts:151 | c | same-file parameter type (`account.ts:156`) and a barrel re-export; no importer | remove the `export` keyword and the barrel re-export (keep the definition) |
-| `AuthApiUser` | interface | web/src/api/http/auth.ts:25 | c | same-file return types and barrel re-exports; no importer | remove the `export` keyword and the barrel re-exports (keep the definition) |
-| `isAuthUser` | function | web/src/api/http/auth.ts:219 | c | same-file production calls (`auth.ts:98`, `:149`) and a barrel re-export; no importer | remove the `export` keyword and the barrel re-export |
-| `MediaCheckSuccess` | interface | web/src/api/http/media.ts:17 | c | same-file union member and a barrel re-export; no importer | remove the `export` keyword and the barrel re-export (keep the definition) |
-| `MediaCheckFailure` | interface | web/src/api/http/media.ts:30 | c | same-file union member and a barrel re-export; no importer | remove the `export` keyword and the barrel re-export (keep the definition) |
-| `MediaCheckApiResponse` | type | web/src/api/http/media.ts:38 | c | barrel re-exports only (`api/index.ts`, `api/http/index.ts`); no importer | remove the `export` keyword and the barrel re-exports (keep the definition) |
+Evidence for every row: the declaration is exported, but no file under `web/src` (generated code excluded) imports or otherwise consumes it. Class (a) has no reference even in tests; (b) is referenced only by `*.test.ts`. Each declaration was checked with ripgrep over `web/src` and `web/e2e`; barrel re-exports count as no use.
 
 ### Composables (`web/src/composables`)
 
@@ -144,128 +126,43 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `ActionPayloadMap` | interface | web/src/composables/actionLogParse.ts:28 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the typed action map is deliberately tested; otherwise stop exporting |
 | `KnownAction` | type | web/src/composables/actionLogParse.ts:53 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the typed action map is deliberately tested; otherwise stop exporting |
 | `UnknownActionLogEntry` | interface | web/src/composables/actionLogParse.ts:101 | b | exported and used inside the module; only `actionLogLabel.test.ts` imports it | keep if the typed action map is deliberately tested; otherwise stop exporting |
-| `KnownActionLogEntry` | type | web/src/composables/actionLogParse.ts:92 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `ProbedMedia` | interface | web/src/composables/localMediaFiles.ts:187 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `probeLocalMedia` | function | web/src/composables/localMediaFiles.ts:194 | c | same-file production call (`localMediaFiles.ts:231`); no importer | remove the `export` keyword (keep the definition) |
-| `FileInputOpen` | type | web/src/composables/localMediaFiles.ts:241 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `pickLocalMediaFiles` | function | web/src/composables/localMediaFiles.ts:265 | c | same-file production call (`localMediaFiles.ts:294`); no importer | remove the `export` keyword (keep the definition) |
-| `thumbnailFor` | function | web/src/composables/playlistDrag.ts:12 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `ThumbnailItem` | interface | web/src/composables/playlistDrag.ts:20 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `PlaylistRow` | interface | web/src/composables/playlistDrag.ts:36 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `ImportableEntry` | interface | web/src/composables/playlistImport.ts:3 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `SHEET_CLOSE_FRACTION` | const | web/src/composables/useBottomSheet.ts:17 | b | exported and used inside the module; only `useBottomSheet.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `SHEET_FLICK_PX_PER_MS` | const | web/src/composables/useBottomSheet.ts:19 | b | exported and used inside the module; only `useBottomSheet.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `PILL_DRAG_PX` | const | web/src/composables/useBottomSheet.ts:21 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SheetRelease` | interface | web/src/composables/useBottomSheet.ts:23 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `shouldCloseSheet` | function | web/src/composables/useBottomSheet.ts:33 | b | exported and used inside the module; only `useBottomSheet.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `shouldOpenSheet` | function | web/src/composables/useBottomSheet.ts:42 | b | exported and used inside the module; only `useBottomSheet.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `BottomSheetOptions` | interface | web/src/composables/useBottomSheet.ts:46 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `WAIT_TOAST_ID` | const | web/src/composables/useBufferingWaitToast.ts:11 | b | exported and used inside the module; only `useBufferingWaitToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `BufferingWaitToastOptions` | interface | web/src/composables/useBufferingWaitToast.ts:13 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `CONNECTION_TOAST_ID` | const | web/src/composables/useConnectionToast.ts:8 | b | exported and used inside the module; only `useConnectionToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `FIRST_CONNECT_NOTICE_MS` | const | web/src/composables/useConnectionToast.ts:10 | b | exported and used inside the module; only `useConnectionToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `ConnectionToastOptions` | interface | web/src/composables/useConnectionToast.ts:12 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `CursorPointerOptions` | interface | web/src/composables/useCursorPointer.ts:20 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `HashIdentity` | interface | web/src/composables/useHashIdentity.ts:7 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `LocalShareResult` | interface | web/src/composables/useLocalShare.ts:64 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RestoreCandidate` | interface | web/src/composables/useLocalShare.ts:70 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SourceRetryAction` | type | web/src/composables/useLocalSourceRetry.ts:9 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `decideSourceRetry` | function | web/src/composables/useLocalSourceRetry.ts:12 | b | exported and used inside the module; only `useLocalSourceRetry.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `PHONE_LANDSCAPE_QUERY` | const | web/src/composables/useMobileRoomLayout.ts:11 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `VolumeTarget` | interface | web/src/composables/usePlayerVolume.ts:11 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `PRESENCE_HEARTBEAT_MS` | const | web/src/composables/usePresenceReporter.ts:15 | b | exported and used inside the module; only `usePresenceReporter.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `PRESENCE_DRIFT_MS` | const | web/src/composables/usePresenceReporter.ts:17 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `IDLE_PRESENCE` | const | web/src/composables/usePresenceReporter.ts:21 | b | exported and used inside the module; only `usePresenceReporter.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `PresenceReporterOptions` | interface | web/src/composables/usePresenceReporter.ts:28 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomFeedHandlers` | interface | web/src/composables/useRoomConnection.ts:24 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomConnectionBindings` | interface | web/src/composables/useRoomConnection.ts:32 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomConnectionOptions` | interface | web/src/composables/useRoomConnection.ts:42 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `describeRoomErrorToast` | function | web/src/composables/useRoomErrorToast.ts:21 | b | exported and used inside the module; only `useRoomErrorToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `RoomErrorToastOptions` | interface | web/src/composables/useRoomErrorToast.ts:51 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `PlaybackSendType` | type | web/src/composables/useRoomPlayback.ts:18 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomSecurity` | interface | web/src/composables/useRoomSecurity.ts:29 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `defaultRoomSecurity` | const | web/src/composables/useRoomSecurity.ts:36 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `extractRoomSecurity` | function | web/src/composables/useRoomSecurity.ts:53 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SponsorBlockPatchInput` | interface | web/src/composables/useRoomSecurity.ts:73 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomSecurityOptions` | interface | web/src/composables/useRoomSecurity.ts:78 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomShellElements` | interface | web/src/composables/useRoomShell.ts:14 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SWIPE_THRESHOLD_PX` | const | web/src/composables/useRoomSidePanel.ts:13 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomSidePanelOptions` | interface | web/src/composables/useRoomSidePanel.ts:15 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `PROGRESS_TOAST_ICON` | const | web/src/composables/useRoomToast.ts:11 | b | exported and used inside the module; only `useRoomToast.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `RoomToastAction` | interface | web/src/composables/useRoomToast.ts:14 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomProgressToast` | interface | web/src/composables/useRoomToast.ts:19 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomToastColor` | type | web/src/composables/useRoomToast.ts:25 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `SIDEBAR_STORAGE_KEY` | const | web/src/composables/useSidebarCollapsed.ts:6 | b | exported and used inside the module; only `useSidebarCollapsed.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SidebarStoredState` | type | web/src/composables/useSidebarCollapsed.ts:8 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `serializeSidebarState` | function | web/src/composables/useSidebarCollapsed.ts:10 | b | exported and used inside the module; only `useSidebarCollapsed.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `resolveSidebarCollapsed` | function | web/src/composables/useSidebarCollapsed.ts:19 | b | exported and used inside the module; only `useSidebarCollapsed.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `SPONSOR_SKIPPING_TOAST_ID` | const | web/src/composables/useSponsorBlockToasts.ts:11 | b | exported and used inside the module; only `useSponsorBlockToasts.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `SPONSOR_SKIPPED_TOAST_ID` | const | web/src/composables/useSponsorBlockToasts.ts:12 | b | exported and used inside the module; only `useSponsorBlockToasts.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `SPONSOR_SKIPPED_TOAST_MS` | const | web/src/composables/useSponsorBlockToasts.ts:14 | b | exported and used inside the module; only `useSponsorBlockToasts.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SponsorToastOptions` | interface | web/src/composables/useSponsorBlockToasts.ts:16 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `ViewerMediaPreferencesOptions` | interface | web/src/composables/useViewerMediaPreferences.ts:41 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 
 ### Components and component helpers (`web/src/components`)
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `RoomPlayerMediaEventsOptions` | interface | web/src/components/player/room/useRoomPlayerMediaEvents.ts:12 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomPlayerSyncOptions` | interface | web/src/components/player/room/useRoomPlayerSync.ts:25 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `BOUNDARY_PAD` | const | web/src/components/player/skin/fitInsidePlayer.ts:7 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `SETTINGS_MENU_COMPACT_CLASS` | const | web/src/components/player/skin/settingsMenuLayout.ts:4 | b | exported and used inside the module; only `settingsMenuLayout.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SkinGestureOptions` | interface | web/src/components/player/skin/useSkinGestures.ts:10 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SkinShortcutOptions` | interface | web/src/components/player/skin/useSkinShortcuts.ts:29 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `VideoSourceOptions` | interface | web/src/components/player/video/useVideoSource.ts:15 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `LoadedSource` | interface | web/src/components/player/video/video-source.ts:5 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `sourceFor` | function | web/src/components/player/video/video-source.ts:12 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `proxyContentType` | function | web/src/components/player/video/video-source.ts:22 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `YoutubeMediaBridgeDeps` | interface | web/src/components/player/youtube/youtube-media-bridge.ts:11 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `YoutubeMediaBridge` | interface | web/src/components/player/youtube/youtube-media-bridge.ts:24 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `YoutubeRendition` | interface | web/src/components/player/youtube/youtube-media-lists.ts:10 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `YoutubeCaptionTrack` | class | web/src/components/player/youtube/youtube-media-lists.ts:118 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `YoutubePlayer` | type | web/src/components/player/youtube/youtube-media-state.ts:19 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `YoutubeMediaEvent` | type | web/src/components/player/youtube/youtube-media-state.ts:172 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `availableRateOptions` | function | web/src/components/player/youtube/youtube-media-state.ts:272 | b | exported and used inside the module; only `youtube-media-state.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `AMBIENT_SAMPLE_INTERVAL_MS` | const | web/src/components/room/ambient-light.ts:11 | b | exported and used inside the module; only `ambient-light.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `AMBIENT_DARK_THRESHOLD` | const | web/src/components/room/ambient-light.ts:14 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SamplerState` | interface | web/src/components/room/ambient-light.ts:16 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `brightestChannel` | function | web/src/components/room/ambient-light.ts:75 | b | exported and used inside the module; only `ambient-light.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `PixelSource` | interface | web/src/components/room/ambient-light.ts:95 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `PresenceActions` | interface | web/src/components/room/presence-view.ts:6 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 
 ### Player modules (`web/src/player`)
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `AdvanceCandidate` | interface | web/src/player/advance.ts:8 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `AutoMenuKind` | type | web/src/player/auto-tracks.ts:8 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SplittableMenuEntry` | interface | web/src/player/auto-tracks.ts:12 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `isAutoEntry` | function | web/src/player/auto-tracks.ts:56 | b | exported and used inside the module; only `auto-tracks.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `AutoplaySignal` | type | web/src/player/autoplay-signal.ts:9 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `AutoplayEnv` | interface | web/src/player/autoplay-signal.ts:11 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `WAIT_CAP_SEC` | const | web/src/player/buffering-wait.ts:7 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `STALL_NOTICE_MS` | const | web/src/player/buffering-wait.ts:9 | b | exported and used inside the module; only `buffering-wait.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `joinNames` | function | web/src/player/buffering-wait.ts:12 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `defaultCaptionTrack` | function | web/src/player/caption-selection.ts:22 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SeekSegment` | interface | web/src/player/chapters.ts:16 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `CHAPTER_GAP_PX` | const | web/src/player/chapters.ts:27 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `CURSOR_POINT_TTL_MS` | const | web/src/player/cursor-point.ts:8 | b | exported and used inside the module; only `cursor-point.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `CURSOR_POINT_FADE_MS` | const | web/src/player/cursor-point.ts:9 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `ItemMediaChoices` | interface | web/src/player/media-choices.ts:43 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `PLAYBACK_RIGHTS` | const | web/src/player/playback-rights.ts:11 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `PLAYBACK_RATE_SENDER` | const | web/src/player/playback-rights.ts:12 | c | same-file provide/inject only; no importer | remove the `export` keyword (keep the definition) |
-| `PlaybackSyncState` | interface | web/src/player/playback-sync.ts:3 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `DRIFT_THRESHOLD_SEC` | const | web/src/player/playback-sync.ts:11 | b | exported and used inside the module; only `playback-sync.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `CATCH_UP_MAX_SEC` | const | web/src/player/playback-sync.ts:14 | b | exported and used inside the module; only `playback-sync.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `CATCH_UP_BOOST` | const | web/src/player/playback-sync.ts:15 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `CATCH_UP_MAX_FACTOR` | const | web/src/player/playback-sync.ts:16 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RATE_SCHEMA_MAX` | const | web/src/player/playback-sync.ts:17 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `REMOTE_SEEK_STALE_MS` | const | web/src/player/playback-sync.ts:21 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `playerDebugEnabled` | function | web/src/player/playerLog.ts:30 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `observeRttMs` | function | web/src/player/server-clock.ts:19 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `estimateOffsetMs` | function | web/src/player/server-clock.ts:29 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SponsorSkipView` | interface | web/src/player/sponsorblock.ts:25 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SPONSOR_CATEGORY_COLORS` | const | web/src/player/sponsorblock.ts:63 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `formatClock` | function | web/src/player/sponsorblock.ts:197 | b | exported and used inside the module; only `sponsorblock.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `SubtitleStyle` | interface | web/src/player/subtitle-style.ts:10 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `SUBTITLE_STYLE_KEY` | const | web/src/player/subtitle-style.ts:23 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
@@ -274,28 +171,15 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | `serializeSubtitleStyle` | function | web/src/player/subtitle-style.ts:76 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `loadSubtitleStyle` | function | web/src/player/subtitle-style.ts:100 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `saveSubtitleStyle` | function | web/src/player/subtitle-style.ts:112 | b | exported and used inside the module; only `subtitle-style.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SyncDecision` | interface | web/src/player/sync.ts:74 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `toRoomWait` | function | web/src/player/sync.ts:119 | b | exported and used inside the module; only `sync.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `toStallNotice` | function | web/src/player/sync.ts:128 | b | exported and used inside the module; only `sync.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `FilterableTrack` | interface | web/src/player/track-filter.ts:4 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `TimedPiece` | interface | web/src/player/vtt-words.ts:6 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `parseTime` | function | web/src/player/vtt-words.ts:30 | b | exported and used inside the module; only `vtt-words.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `decodeEntities` | function | web/src/player/vtt-words.ts:39 | b | exported and used inside the module; only `vtt-words.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `YTNamespace` | interface | web/src/player/youtube-api.ts:38 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `PlayerClock` | interface | web/src/player/youtube-api.ts:123 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `CaptionTrackInfo` | interface | web/src/player/youtube-api.ts:176 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `CaptionSnapshot` | interface | web/src/player/youtube-api.ts:181 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `QualityLevelInfo` | interface | web/src/player/youtube-api.ts:237 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `QualitySnapshot` | interface | web/src/player/youtube-api.ts:242 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `qualityLabelFor` | function | web/src/player/youtube-api.ts:261 | b | exported and used inside the module; only `youtube-quality.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `sortQualityIds` | function | web/src/player/youtube-api.ts:283 | b | exported and used inside the module; only `youtube-quality.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `isYouTubeUrl` | function | web/src/player/youtube.ts:33 | b | exported and used inside the module; only `youtube.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `YouTubeSyncEvent` | type | web/src/player/youtube.ts:74 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `isYouTubeBuffering` | function | web/src/player/youtube.ts:86 | b | exported and used inside the module; only `youtube.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `OncePerItem` | interface | web/src/player/item-reports.ts:71 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `hasKnownDuration` | function | web/src/player/item-reports.ts:21 | b | exported and used inside the module; only `item-reports.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `ROOM_RATE_MIN` | const | web/src/player/room-speed.ts:4 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `ROOM_RATE_MAX` | const | web/src/player/room-speed.ts:5 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `clampRoomRate` | function | web/src/player/room-speed.ts:7 | b | exported and used inside the module; only `room-speed.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 
 ### Realtime (`web/src/realtime`)
@@ -303,70 +187,39 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
 | `RoomJoinInput` | interface | web/src/realtime/ws.ts:25 | b | exported and used inside the module; only `roomJoinInput.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `Unsubscribe` | type | web/src/realtime/ws.ts:39 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 
 ### Stores and device preferences (`web/src/stores`)
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `AuthMode` | type | web/src/stores/auth-modal.ts:7 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `MOBILE_ROOM_LAYOUT_KEY` | const | web/src/stores/device-prefs.ts:9 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `PLAYER_VOLUME_KEY` | const | web/src/stores/device-prefs.ts:10 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `PLAYER_MUTED_KEY` | const | web/src/stores/device-prefs.ts:11 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `AMBIENT_LIGHT_KEY` | const | web/src/stores/device-prefs.ts:12 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SUBTITLES_ENABLED_KEY` | const | web/src/stores/device-prefs.ts:13 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SUBTITLE_LANGUAGE_KEY` | const | web/src/stores/device-prefs.ts:14 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `POINTER_ACTIVATION_KEY` | const | web/src/stores/device-prefs.ts:15 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `POINTER_KEY_KEY` | const | web/src/stores/device-prefs.ts:16 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `POINTER_SHARING_KEY` | const | web/src/stores/device-prefs.ts:17 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `DEFAULT_MOBILE_ROOM_LAYOUT` | const | web/src/stores/device-prefs.ts:23 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `parseMobileRoomLayout` | function | web/src/stores/device-prefs.ts:26 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `DEFAULT_PLAYER_VOLUME` | const | web/src/stores/device-prefs.ts:30 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `parsePlayerVolume` | function | web/src/stores/device-prefs.ts:33 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `parsePlayerMuted` | function | web/src/stores/device-prefs.ts:42 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `DEFAULT_AMBIENT_LIGHT` | const | web/src/stores/device-prefs.ts:46 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `parseAmbientLight` | function | web/src/stores/device-prefs.ts:49 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `SubtitleEnabled` | type | web/src/stores/device-prefs.ts:55 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `parseSubtitleEnabled` | function | web/src/stores/device-prefs.ts:60 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `parseSubtitleLanguage` | function | web/src/stores/device-prefs.ts:65 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `DEFAULT_POINTER_ACTIVATION` | const | web/src/stores/device-prefs.ts:81 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `DEFAULT_POINTER_KEY` | const | web/src/stores/device-prefs.ts:82 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `parsePointerActivation` | function | web/src/stores/device-prefs.ts:86 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `parsePointerKey` | function | web/src/stores/device-prefs.ts:91 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `parsePointerSharing` | function | web/src/stores/device-prefs.ts:97 | b | exported and used inside the module; only `device-prefs.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `ActiveSeekPreview` | interface | web/src/stores/room-seek-preview.ts:7 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 
 ### Telemetry (`web/src/telemetry`)
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
 | `hashId` | function | web/src/telemetry/events.ts:13 | b | exported and used inside the module; only `events.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-| `driftBucket` | function | web/src/telemetry/events.ts:28 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `seekBucketSec` | function | web/src/telemetry/events.ts:40 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `roundedTimeSec` | function | web/src/telemetry/events.ts:45 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `RoomJoinOutcome` | type | web/src/telemetry/events.ts:76 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `logDriftCorrection` | function | web/src/telemetry/events.ts:144 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `logRemoteSeekApplied` | function | web/src/telemetry/events.ts:159 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `SyncDecisionLike` | interface | web/src/telemetry/events.ts:184 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `AuthFlow` | type | web/src/telemetry/events.ts:280 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `isDebugTelemetry` | function | web/src/telemetry/gate.ts:14 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 | `REDACTED` | const | web/src/telemetry/redact.ts:15 | b | exported and used inside the module; only `redact.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `isSensitiveKey` | function | web/src/telemetry/redact.ts:26 | b | exported and used inside the module; only `redact.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
 | `redactAttributeValue` | function | web/src/telemetry/redact.ts:54 | b | exported and used inside the module; only `redact.test.ts` imports it | keep if the pure helper is deliberately tested; otherwise remove or stop exporting |
-
-### Utils (`web/src/utils`)
-
-| Item | Kind | File:line | Class | Evidence | Suggested action |
-| --- | --- | --- | --- | --- | --- |
-| `PartitionedRooms` | interface | web/src/utils/myRooms.ts:6 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `StageItemState` | interface | web/src/utils/stageWait.ts:3 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
-| `StageWait` | interface | web/src/utils/stageWait.ts:9 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 
 ### Router (`web/src/router`)
 
 | Item | Kind | File:line | Class | Evidence | Suggested action |
 | --- | --- | --- | --- | --- | --- |
-| `SessionSource` | interface | web/src/router/auth-guard.ts:9 | c | only same-file references; no importer | remove the `export` keyword (keep the definition) |
 
 ## Web — components, store state and actions
 
@@ -420,8 +273,8 @@ The tables above treat every row as removable. Some rows are not leftovers: they
 | Area | Class a (unused anywhere) | Class b (tests only) | Class c (unused-code-only / internal-only) |
 | --- | --- | --- | --- |
 | Rust | 4 | 48 | 7 |
-| Web exported symbols | 0 | 69 | 137 |
-| **Total** | **4** | **117** | **144** |
+| Web exported symbols | 0 | 69 | 0 |
+| **Total** | **4** | **117** | **7** |
 
 Separate from the class counts: 8 Valkey key rows (9 key patterns) have no production writer/reader, no SQL column lacks a reader or writer, and 4 WebSocket rows are missing on one side. No Cargo feature is unused.
 
@@ -432,6 +285,4 @@ Separate from the class counts: 8 Valkey key rows (9 key patterns) have no produ
 - `THUMBNAIL_WIDTH`: ripgrep of stripped code shows no reference, but `format!("scale={THUMBNAIL_WIDTH}:-1")` uses inline capture at `crates/media/src/thumbnail/mod.rs:215`; it is live.
 - `opt_string_lenient`, `opt_finite_lenient`, `opt_opt_string`, `opt_bool_lenient`: appear unused to identifier analysis but are named by `#[serde(deserialize_with = "...")]`; live.
 - `PLAYLIST_MESSAGE_TYPES`: dead today, but it looks intended as the single list for router registration; a reviewer may prefer wiring it up over deleting it.
-- Web class (c) export rows are mostly type aliases, option interfaces and helpers used inside their module. Removing the `export` keyword is safe, but some may be intentional API documentation; they are not dead code.
-- 1 barrel-only API type (`MediaCheckApiResponse`) is exported from `web/src/api/index.ts` (and `web/src/api/http/index.ts`) but never imported. It may be kept for external consumers of the web package; the package is private, so the inventory treats it as dead.
 - `presenceCount` / `presenceLines` are returned by `useRoomFeed` but unused; they may be intended for a future presence badge.

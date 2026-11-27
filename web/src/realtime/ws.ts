@@ -36,7 +36,7 @@ export interface RoomJoinInput {
 
 export type MessageHandler = (message: WireMessage) => void;
 
-export type Unsubscribe = () => void;
+type Unsubscribe = () => void;
 
 const ANON_UID_KEY = 'bakawatch.anon.uid';
 const ANON_SECRET_KEY = 'bakawatch.anon.secret';

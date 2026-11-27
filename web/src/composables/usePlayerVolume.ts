@@ -8,7 +8,7 @@ import { onUnmounted } from 'vue';
 import { consumeAutomaticMute } from '../player/automatic-mute';
 import { useDevicePrefsStore } from '../stores/device-prefs';
 
-export interface VolumeTarget extends EventTarget {
+interface VolumeTarget extends EventTarget {
     volume: number;
     muted: boolean;
 }

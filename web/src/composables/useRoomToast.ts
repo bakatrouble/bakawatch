@@ -11,18 +11,18 @@ import { nextTick } from 'vue';
 export const PROGRESS_TOAST_ICON = 'i-lucide-loader-circle';
 
 // An in-progress toast action, e.g. the owner's "Play anyway".
-export interface RoomToastAction {
+interface RoomToastAction {
     label: string;
     onClick?: () => void;
 }
 
-export interface RoomProgressToast {
+interface RoomProgressToast {
     title: string;
     description?: string;
     action?: RoomToastAction;
 }
 
-export type RoomToastColor = ToastProps['color'];
+type RoomToastColor = ToastProps['color'];
 
 export function useRoomToast() {
     const toast = useToast();

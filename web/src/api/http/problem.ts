@@ -4,7 +4,7 @@
 // describe the answer for display; `detail` is the handler's human message
 // when it has one. The `error` member is not read here.
 
-export const PROBLEM_TYPE_PREFIX = 'bakawatch:problem:';
+const PROBLEM_TYPE_PREFIX = 'bakawatch:problem:';
 
 // Full `type` values the web branches on.
 export const PROBLEM_TYPE = {
@@ -38,7 +38,7 @@ export const PROBLEM_TYPE = {
 // A failed HTTP answer. `type` is '' when the body is not a problem (for
 // example a network-level or non-JSON answer), and the other fields then
 // hold the status alone.
-export class ProblemError extends Error {
+class ProblemError extends Error {
     readonly type: string;
     // `type` without the prefix; for logs and display only. Branch on `type`.
     readonly code: string;

@@ -13,30 +13,6 @@ export interface MediaCheckRequest {
     url: string;
 }
 
-// Success shape: camelCase serde renames of CheckSuccess.
-export interface MediaCheckSuccess {
-    playable: true;
-    url: string;
-    title: string;
-    playbackMode: 'direct' | 'relay';
-    durationSeconds: number | null;
-    isLive: boolean;
-    native: boolean;
-    streamCount: number;
-    message: string;
-}
-
-// Failure shape (CheckFailure): resolver failures are 200 + playable false.
-export interface MediaCheckFailure {
-    playable: false;
-    url: string;
-    title: string;
-    failureReason: string;
-    message: string;
-}
-
-export type MediaCheckApiResponse = MediaCheckSuccess | MediaCheckFailure;
-
 // POST /api/media/check, adapted to the shared MediaCheckResult shape.
 // The spec types the 200 body as CheckSuccess, but the server also answers
 // CheckFailure bodies with 200, so the verdict is narrowed at runtime.

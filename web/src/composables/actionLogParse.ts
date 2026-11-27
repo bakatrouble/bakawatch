@@ -89,7 +89,7 @@ interface ActionLogEntryBase {
 }
 
 /** One row for an action this client models, with its typed payload. */
-export type KnownActionLogEntry = {
+type KnownActionLogEntry = {
     [K in KnownAction]: ActionLogEntryBase & {
         action: K;
         known: true;

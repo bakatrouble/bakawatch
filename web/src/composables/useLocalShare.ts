@@ -61,13 +61,13 @@ function bytesToBase64(bytes: Uint8Array): string {
     return btoa(binary);
 }
 
-export interface LocalShareResult {
+interface LocalShareResult {
     ok: boolean;
     localMediaId: string | null;
     error: string | null;
 }
 
-export interface RestoreCandidate {
+interface RestoreCandidate {
     localMediaId: string;
     filename: string;
 }

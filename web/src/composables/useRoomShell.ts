@@ -11,7 +11,7 @@ import { useSidebarCollapsed } from './useSidebarCollapsed';
 
 // The page's template refs: the header toggle, the layout box, and the
 // sidebar panel with the sheet's body inside it.
-export interface RoomShellElements {
+interface RoomShellElements {
     headerRef: Ref<{ focusToggle: () => void } | null>;
     layoutRef: Ref<HTMLElement | null>;
     panelRef: Ref<HTMLElement | null>;

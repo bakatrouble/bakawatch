@@ -7,7 +7,7 @@
 import type { YoutubeCaptionSnapshot, YoutubeQualitySnapshot } from './youtube-media-state';
 import { qualityHeightFor } from './youtube-media-state';
 
-export interface YoutubeRendition {
+interface YoutubeRendition {
     id: string;
     width?: number;
     height?: number;
@@ -115,7 +115,7 @@ export class YoutubeVideoRenditionList extends EventTarget {
 
 // One YouTube caption track. Mode writes go to the provider through
 // onMode; list refreshes set the mode silently.
-export class YoutubeCaptionTrack {
+class YoutubeCaptionTrack {
     readonly kind = 'captions';
     readonly label: string;
     readonly language: string;

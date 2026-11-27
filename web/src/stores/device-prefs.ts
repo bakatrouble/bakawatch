@@ -6,15 +6,15 @@ import { useLocalStorage } from '@vueuse/core';
 import { defineStore } from 'pinia';
 import { computed } from 'vue';
 
-export const MOBILE_ROOM_LAYOUT_KEY = 'bakawatch.mobileRoomLayout';
+const MOBILE_ROOM_LAYOUT_KEY = 'bakawatch.mobileRoomLayout';
 export const PLAYER_VOLUME_KEY = 'bakawatch.playerVolume';
 export const PLAYER_MUTED_KEY = 'bakawatch.playerMuted';
 export const AMBIENT_LIGHT_KEY = 'bakawatch.ambientLight';
-export const SUBTITLES_ENABLED_KEY = 'bakawatch.subtitlesEnabled';
-export const SUBTITLE_LANGUAGE_KEY = 'bakawatch.subtitleLanguage';
-export const POINTER_ACTIVATION_KEY = 'bakawatch.pointerActivation';
-export const POINTER_KEY_KEY = 'bakawatch.pointerKey';
-export const POINTER_SHARING_KEY = 'bakawatch.pointerSharing';
+const SUBTITLES_ENABLED_KEY = 'bakawatch.subtitlesEnabled';
+const SUBTITLE_LANGUAGE_KEY = 'bakawatch.subtitleLanguage';
+const POINTER_ACTIVATION_KEY = 'bakawatch.pointerActivation';
+const POINTER_KEY_KEY = 'bakawatch.pointerKey';
+const POINTER_SHARING_KEY = 'bakawatch.pointerSharing';
 
 // 'sheet': the sidebar opens as a bottom sheet under the video (default).
 // 'panel': the sidebar slides in from the right and pushes the video.
@@ -27,7 +27,7 @@ export function parseMobileRoomLayout(stored: string | null): MobileRoomLayout {
     return stored === 'panel' ? 'panel' : DEFAULT_MOBILE_ROOM_LAYOUT;
 }
 
-export const DEFAULT_PLAYER_VOLUME = 1;
+const DEFAULT_PLAYER_VOLUME = 1;
 
 /** A stored volume in 0..1; anything else (absent, corrupt, out of range) is full volume. */
 export function parsePlayerVolume(stored: string | null): number {
@@ -52,7 +52,7 @@ export function parseAmbientLight(stored: string | null): boolean {
 
 // The viewer's subtitle on/off state; null means no stored choice yet, which
 // keeps the item's default track (the behaviour before the pref existed).
-export type SubtitleEnabled = 'on' | 'off';
+type SubtitleEnabled = 'on' | 'off';
 
 const MAX_SUBTITLE_LANGUAGE_CHARS = 64;
 
@@ -78,8 +78,8 @@ export function parseSubtitleLanguage(stored: string | null): string | null {
 // 'key' holds the `pointerKey` (a KeyboardEvent.code) instead.
 export type PointerActivation = 'right' | 'middle' | 'key';
 
-export const DEFAULT_POINTER_ACTIVATION: PointerActivation = 'right';
-export const DEFAULT_POINTER_KEY = 'KeyP';
+const DEFAULT_POINTER_ACTIVATION: PointerActivation = 'right';
+const DEFAULT_POINTER_KEY = 'KeyP';
 const MAX_POINTER_KEY_CHARS = 32;
 
 /** 'middle'/'key' read as themselves; absent or corrupt reads as the right button. */

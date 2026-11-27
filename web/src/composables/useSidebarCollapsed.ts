@@ -5,7 +5,7 @@ import { computed } from 'vue';
 
 export const SIDEBAR_STORAGE_KEY = 'bakawatch.room.sidebar';
 
-export type SidebarStoredState = 'open' | 'collapsed';
+type SidebarStoredState = 'open' | 'collapsed';
 
 export function serializeSidebarState(collapsed: boolean): SidebarStoredState {
     return collapsed ? 'collapsed' : 'open';

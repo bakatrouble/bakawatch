@@ -48,7 +48,7 @@ export function useRoomActionToast(): (description: string) => void {
     };
 }
 
-export interface RoomErrorToastOptions {
+interface RoomErrorToastOptions {
     // The room no longer exists (room_not_found): the caller leaves the page.
     onRoomMissing?: () => void;
 }

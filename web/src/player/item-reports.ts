@@ -68,7 +68,7 @@ export function titleToReport(
 // Once-per-item gate for the duration and title reports: the player fires its
 // duration event on every load, so one send per item (until the item changes)
 // keeps the room from being written on each event. Holds one item at a time.
-export interface OncePerItem {
+interface OncePerItem {
     take(kind: 'duration' | 'title', itemId: string): boolean;
 }
 

@@ -71,7 +71,7 @@ export function extractYouTubeVideoId(rawUrl: string): string | null {
 // vocabulary: PLAYING → local-play, PAUSED/ENDED → local-pause (the room
 // converges paused at the end, like a natural pause). Buffering, cueing
 // and unstarted map to presence state, not to sync events.
-export type YouTubeSyncEvent = 'local-play' | 'local-pause';
+type YouTubeSyncEvent = 'local-play' | 'local-pause';
 
 export function youtubeStateToSyncEvent(state: number): YouTubeSyncEvent | null {
     if (state === YOUTUBE_PLAYER_STATE.playing) {

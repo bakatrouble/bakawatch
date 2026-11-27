@@ -9,7 +9,7 @@ import type { VideoJsPlayerApi } from '../video/VideoJsPlayer.vue';
 import type { RoomPlayerEmits } from './room-player-types';
 import type { RoomPlayerSync } from './useRoomPlayerSync';
 
-export interface RoomPlayerMediaEventsOptions {
+interface RoomPlayerMediaEventsOptions {
     sync: RoomPlayerSync;
     emit: RoomPlayerEmits;
     player: () => VideoJsPlayerApi | null;

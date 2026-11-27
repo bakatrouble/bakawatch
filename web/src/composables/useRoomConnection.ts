@@ -21,7 +21,7 @@ import type { Session } from './useSession';
 import { useSessionLoad } from './useSessionLoad';
 
 // S2C frames the room feed owns, handed in by the page.
-export interface RoomFeedHandlers {
+interface RoomFeedHandlers {
     onSnapshot: (message: WireMessage, joinReply: boolean) => string | null;
     onControl: MessageHandler;
     onPresence: MessageHandler;
@@ -29,7 +29,7 @@ export interface RoomFeedHandlers {
     onCapabilities: MessageHandler;
 }
 
-export interface RoomConnectionBindings {
+interface RoomConnectionBindings {
     feed: RoomFeedHandlers;
     join: {
         onJoinRejected: MessageHandler;
@@ -39,7 +39,7 @@ export interface RoomConnectionBindings {
     confirmDelete: Ref<boolean>;
 }
 
-export interface RoomConnectionOptions {
+interface RoomConnectionOptions {
     socket: RoomSocket;
     route: RouteLocationNormalizedLoaded;
     router: Router;

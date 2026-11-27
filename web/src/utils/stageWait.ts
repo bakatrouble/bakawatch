@@ -1,12 +1,12 @@
 // What the room stage shows while its current item has no playable source yet:
 // a spinner with a short state text, or nothing when there is nothing to wait for.
-export interface StageItemState {
+interface StageItemState {
     ingestStatus: string;
     sourceUrl: string;
     playableUrl: string;
 }
 
-export interface StageWait {
+interface StageWait {
     spinner: boolean;
     text: string | null;
 }

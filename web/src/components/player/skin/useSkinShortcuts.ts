@@ -26,7 +26,7 @@ import {
 } from './usePlayerSkin';
 import type { SkinFeedbackEmits } from './useSkinFeedback';
 
-export interface SkinShortcutOptions {
+interface SkinShortcutOptions {
     store: () => VideoPlayerStore | null;
     canControl: ComputedRef<boolean>;
     announce: (message: string) => void;

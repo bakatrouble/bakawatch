@@ -3,7 +3,7 @@
 // label from the row's current item.
 import type { MyRoomRow } from '../api/http/rooms';
 
-export interface PartitionedRooms {
+interface PartitionedRooms {
     permanent: MyRoomRow[];
     temporary: MyRoomRow[];
 }

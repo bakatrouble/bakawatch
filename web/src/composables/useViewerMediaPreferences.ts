@@ -38,7 +38,7 @@ import { useDevicePrefsStore } from '../stores/device-prefs';
 import { logPreferenceSend } from '../telemetry/events';
 import { unwrapPayload } from './usePlaylist';
 
-export interface ViewerMediaPreferencesOptions {
+interface ViewerMediaPreferencesOptions {
     socket: RoomSocket;
     getRoomId: () => string;
     getItemId: () => string | null;

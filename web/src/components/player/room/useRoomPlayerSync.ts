@@ -22,7 +22,7 @@ const SEEK_PREVIEW_THROTTLE_MS = 200;
 const SEEK_PROGRESS_THROTTLE_MS = 250;
 const SEEK_END_DEBOUNCE_MS = 250;
 
-export interface RoomPlayerSyncOptions {
+interface RoomPlayerSyncOptions {
     player: () => VideoJsPlayerApi | null;
     roomId: () => string | null;
     itemId: () => string | null;

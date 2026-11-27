@@ -8,7 +8,7 @@ import { setCaptionTrack, setQualityLevel, type YTPlayer } from '../../../player
 import type { YoutubeMediaController, YoutubeMediaElement } from './youtube-media';
 import { snapshotFromPlayer, type YoutubeMediaError } from './youtube-media-state';
 
-export interface YoutubeMediaBridgeDeps {
+interface YoutubeMediaBridgeDeps {
     getPlayer: () => YTPlayer | null;
     getVideoId: () => string;
     getPlaybackRate: () => number;
@@ -21,7 +21,7 @@ export interface YoutubeMediaBridgeDeps {
     commitSeek: (targetSec: number) => void;
 }
 
-export interface YoutubeMediaBridge {
+interface YoutubeMediaBridge {
     controller: YoutubeMediaController;
     /** Push the provider state into the adapter so the skin store converges. */
     syncMedia: () => void;

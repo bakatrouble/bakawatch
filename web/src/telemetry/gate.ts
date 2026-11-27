@@ -11,7 +11,7 @@ export function isTelemetryEnabled(): boolean {
 export type TelemetryLevel = 'debug' | 'info' | 'warn' | 'error';
 
 /** Debug event logs ship only when VITE_OTEL_LEVEL=debug; default is info. */
-export function isDebugTelemetry(): boolean {
+function isDebugTelemetry(): boolean {
     return import.meta.env.VITE_OTEL_LEVEL === 'debug';
 }
 

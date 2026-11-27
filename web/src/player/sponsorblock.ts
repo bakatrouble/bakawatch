@@ -22,7 +22,7 @@ export interface SponsorBlockSettings {
 }
 
 // A segment the server is about to skip, or one it skipped (undo target).
-export interface SponsorSkipView {
+interface SponsorSkipView {
     startSec: number;
     endSec: number;
     category: string;
@@ -60,7 +60,7 @@ export const SPONSOR_CATEGORY_LABELS: Readonly<Record<string, string>> = {
 };
 
 // Bar colors per category, as the SponsorBlock community draws them.
-export const SPONSOR_CATEGORY_COLORS: Readonly<Record<string, string>> = {
+const SPONSOR_CATEGORY_COLORS: Readonly<Record<string, string>> = {
     sponsor: '#00d400',
     selfpromo: '#ffff00',
     interaction: '#cc00ff',

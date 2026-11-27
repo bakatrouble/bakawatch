@@ -5,11 +5,11 @@
 import { ref } from 'vue';
 import type { AudioChoice } from './media-choices';
 
-export type AutoMenuKind = 'audio' | 'captions';
+type AutoMenuKind = 'audio' | 'captions';
 
 // A menu entry the split consumes: captions carry the store track kind,
 // audio entries carry nothing extra (the label set decides).
-export interface SplittableMenuEntry {
+interface SplittableMenuEntry {
     id: string;
     label: string;
     kind?: string | null;

@@ -71,7 +71,7 @@ export type SyncAction =
     | { kind: 'seek'; targetSec: number }
     | { kind: 'set-rate'; rate: number };
 
-export interface SyncDecision {
+interface SyncDecision {
     actions: SyncAction[];
     driftSec: number | null;
     expectedSec: number;

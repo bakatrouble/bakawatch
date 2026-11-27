@@ -4,7 +4,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 
-export type AuthMode = 'login' | 'register';
+type AuthMode = 'login' | 'register';
 
 export const useAuthModalStore = defineStore('authModal', () => {
     const open = ref(false);

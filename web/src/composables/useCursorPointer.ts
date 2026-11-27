@@ -17,7 +17,7 @@ import type { PointerActivation } from '../stores/device-prefs';
 // MouseEvent.button values: 1 is the middle button, 2 the secondary (right).
 const BUTTON_FOR: Record<'right' | 'middle', number> = { right: 2, middle: 1 };
 
-export interface CursorPointerOptions {
+interface CursorPointerOptions {
     box: Ref<HTMLElement | null>;
     // Sharing on and the picture is a native video (not the YouTube iframe).
     enabled: ComputedRef<boolean>;

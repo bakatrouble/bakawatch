@@ -22,7 +22,7 @@ export interface AuthCredentials {
 }
 
 // Success shape for register (201) and login (200): AuthUser.
-export interface AuthApiUser {
+interface AuthApiUser {
     uid: string;
     username: string;
     siteRole: string;
@@ -216,7 +216,7 @@ export async function logout(): Promise<void> {
     throw new ApiError('logout-failed', problemText(problem, `Logout failed (HTTP ${status}).`));
 }
 
-export function isAuthUser(body: unknown): body is AuthApiUser {
+function isAuthUser(body: unknown): body is AuthApiUser {
     return (
         typeof body === 'object' &&
         body !== null &&

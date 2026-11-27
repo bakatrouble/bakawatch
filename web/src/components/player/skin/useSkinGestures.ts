@@ -7,7 +7,7 @@ import type { SkinFeedbackEmits } from './useSkinFeedback';
 // Two clicks this close together are a double click (fullscreen).
 const DOUBLE_CLICK_MS = 350;
 
-export interface SkinGestureOptions {
+interface SkinGestureOptions {
     // The skin root containing the video and the controls: the feedback root
     // itself is display: contents, so pointer geometry comes from its parent.
     surface: () => HTMLElement | null;

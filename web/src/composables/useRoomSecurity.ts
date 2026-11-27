@@ -26,14 +26,14 @@ export type DefaultJoinRole = 'guest' | 'moderator';
 // Per-room YouTube IFrame override. Null means "server default".
 export type YoutubeIframeOverride = boolean | null;
 
-export interface RoomSecurity {
+interface RoomSecurity {
     joinPasswordEnabled: boolean;
     joinPasswordUpdatedAt: string | null;
     admissionVersion: number;
     defaultJoinRole: DefaultJoinRole;
 }
 
-export const defaultRoomSecurity: RoomSecurity = {
+const defaultRoomSecurity: RoomSecurity = {
     joinPasswordEnabled: false,
     joinPasswordUpdatedAt: null,
     admissionVersion: 0,
@@ -50,7 +50,7 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 // Either a nested `roomSecurity` object, the admission
 // `security` object, or the same fields flat. Partial so snapshots and
 // admission frames merge; unknown shapes yield no update, never a reset.
-export function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity> {
+function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity> {
     const frame = unwrapPayload(message);
     const source = asRecord(frame.roomSecurity) ?? asRecord(frame.security) ?? frame;
     const partial: Partial<RoomSecurity> = {};
@@ -70,12 +70,12 @@ export function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity>
 }
 
 // SponsorBlock settings patch (SYNC-259): absent parts keep their value.
-export interface SponsorBlockPatchInput {
+interface SponsorBlockPatchInput {
     enabled?: boolean;
     categories?: Record<string, SponsorMode>;
 }
 
-export interface RoomSecurityOptions {
+interface RoomSecurityOptions {
     getRoomId: () => string;
     // Anonymous browser-kept pair, sent only when there is no session.
     getAnonymousPair?: () => AnonymousRoomPair | null;

@@ -6,7 +6,7 @@ import type { Ref } from 'vue';
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router';
 import type { Session } from '../composables/useSession';
 
-export interface SessionSource {
+interface SessionSource {
     session: Ref<Session>;
     fetchMe: () => Promise<Session>;
 }

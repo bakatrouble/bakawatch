@@ -1,7 +1,7 @@
 // Search filter for the audio/caption track menus.
 // Pure helper (vitest-covered): matches against the display label and the
 // language code, case-insensitive. An empty query keeps every track.
-export interface FilterableTrack {
+interface FilterableTrack {
     label: string;
     language: string | null;
 }

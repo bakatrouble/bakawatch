@@ -3,7 +3,7 @@
 // rules are covered by unit tests without mounting the list.
 import type { PresenceUser } from '../../composables/useRoomFeed';
 
-export interface PresenceActions {
+interface PresenceActions {
     // Toggle the target between moderator and guest (owner only).
     changeRole: boolean;
     // Remove the target from the room.

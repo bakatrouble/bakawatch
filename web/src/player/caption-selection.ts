@@ -19,7 +19,7 @@ export type CaptionPick = { kind: 'off' } | { kind: 'on' } | { kind: 'track'; la
 export const DEFAULT_CAPTION_SELECTION: CaptionSelection = { kind: 'default' };
 export const CAPTIONS_OFF_SELECTION: CaptionSelection = { kind: 'off' };
 
-export function defaultCaptionTrack(tracks: readonly CaptionChoice[]): CaptionChoice | null {
+function defaultCaptionTrack(tracks: readonly CaptionChoice[]): CaptionChoice | null {
     return tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
 }
 

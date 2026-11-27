@@ -15,7 +15,7 @@ import { roomRateFrame } from '../player/room-speed';
 import type { RoomSocket } from '../realtime/ws';
 import { logSeekPreview } from '../telemetry/events';
 
-export type PlaybackSendType = 'playback:play' | 'playback:pause' | 'playback:seek';
+type PlaybackSendType = 'playback:play' | 'playback:pause' | 'playback:seek';
 export type SponsorCommandType = 'sponsorblock:cancel' | 'sponsorblock:undo';
 
 export function useRoomPlayback(options: {

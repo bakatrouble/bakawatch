@@ -3,7 +3,7 @@
 // piece of text carries the time it starts at, and a word is "future" while that time is ahead of
 // the playhead. Pure: no DOM, so it runs under the node test environment.
 
-export interface TimedPiece {
+interface TimedPiece {
     text: string;
     start: number;
 }

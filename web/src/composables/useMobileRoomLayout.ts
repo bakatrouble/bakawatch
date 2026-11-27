@@ -8,7 +8,7 @@ import { type MobileRoomLayout, useDevicePrefsStore } from '../stores/device-pre
 import { WIDE_LAYOUT_QUERY } from './useRoomSidePanel';
 
 // Phones turned sideways: their short side is under 500px.
-export const PHONE_LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px)';
+const PHONE_LANDSCAPE_QUERY = '(orientation: landscape) and (max-height: 500px)';
 
 export function useMobileRoomLayout() {
     const prefs = useDevicePrefsStore();

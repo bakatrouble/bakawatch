@@ -16,7 +16,7 @@ export function getLastRttMs(): number {
     return lastRttMs;
 }
 
-export function observeRttMs(rttMs: number): number {
+function observeRttMs(rttMs: number): number {
     if (!Number.isFinite(rttMs) || rttMs < 0) {
         return lastRttMs;
     }
@@ -26,7 +26,7 @@ export function observeRttMs(rttMs: number): number {
 
 // Estimate the offset so that `clientNow + offset ≈ serverNow`.
 // A known round-trip time buys the classic half-RTT correction.
-export function estimateOffsetMs(
+function estimateOffsetMs(
     serverNowMs: number,
     clientNowMs: number = Date.now(),
     rttMs = 0,

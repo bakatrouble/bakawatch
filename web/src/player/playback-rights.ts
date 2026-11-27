@@ -8,8 +8,8 @@ import { type ComputedRef, computed, type InjectionKey, inject, provide } from '
 
 export type RateSender = (rate: number) => void;
 
-export const PLAYBACK_RIGHTS: InjectionKey<ComputedRef<boolean>> = Symbol('playbackRights');
-export const PLAYBACK_RATE_SENDER: InjectionKey<RateSender> = Symbol('playbackRateSender');
+const PLAYBACK_RIGHTS: InjectionKey<ComputedRef<boolean>> = Symbol('playbackRights');
+const PLAYBACK_RATE_SENDER: InjectionKey<RateSender> = Symbol('playbackRateSender');
 
 export function providePlaybackRights(canControl: ComputedRef<boolean>): void {
     provide(PLAYBACK_RIGHTS, canControl);
