@@ -170,9 +170,12 @@ list changed.
 
 ### `sweep_candidates(empty_older_than_ms) -> Vec<RoomState>`
 
-`load_durable` with `empty_since_ms IS NOT NULL AND empty_since_ms <= cutoff`
-(served by `idx_rooms_empty_since`), then `merge_rows`. The batch costs the
-same SQL queries as a single room. The caller
+`load_durable` with `empty_since_ms IS NOT NULL` and `empty_since_ms <=
+cutoff + 1 s` (served by `idx_rooms_empty_since`); the rows whose exact
+millisecond value is `<= cutoff` are then kept and merged. The widened bound
+is the SQLite text-order caveat of [06-sql-schema.md](06-sql-schema.md#timestamps):
+a bound one second past the cutoff drops no due row, and the Rust check is exact.
+The batch costs the same SQL queries as a single room. The caller
 (`crates/realtime/src/room/lifecycle/sweep.rs`) rechecks each candidate against
 the live Valkey state before deleting, because the column is written only on
 durable changes and a room can have gained a participant since.
@@ -182,10 +185,9 @@ durable changes and a room can have gained a participant since.
 `SqlStore::list_accounts() -> Vec<StoredAccount>` selects every account row,
 unsorted (the repo sorts). `display_name` empty strings are filtered to `None`.
 
-`SqlStore::set_site_role(uid, role)` converts `role` to `SiteRoleDb` (an
-unknown role is a `DbErr::Type`), loads the row, sets `site_role`, updates;
-absent row is a silent no-op. `list_accounts` maps the stored enum back to
-the `site_role` string of `StoredAccount`.
+`SqlStore::set_site_role(uid, role: SiteRole)` loads the row, sets `site_role`,
+updates; absent row is a silent no-op. `list_accounts` returns the stored
+`SiteRole` in `StoredAccount`; the wire string comes from `SiteRole::as_str`.
 
 Constants in `cli_admin.rs`:
 

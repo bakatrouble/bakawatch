@@ -6,7 +6,11 @@ its value types, the HTTP request/response DTOs, and the account view the store
 hands upward.
 
 The crate is pure serde data with no transport: dependencies are `serde` and
-`serde_json` only. Doc comments marked `@openapi`, `@asyncapi`, `@channel`,
+`serde_json`. One optional feature, `sea-orm`, lets the store derive the
+entity traits (`EnumIter`, `DeriveActiveEnum`) on the closed enums (`OwnerKind`,
+`Role`, `SiteRole`, `ItemSourceKind`, `SponsorCategory`, `SponsorActionType`,
+`AuditAction`). Nothing else in the crate depends on SeaORM, and the crate
+builds without the feature. Doc comments marked `@openapi`, `@asyncapi`, `@channel`,
 `@receive` and `@route` are consumed by `oas-forge` through the crate's
 `build.rs`, which writes `docs/asyncapi/asyncapi.yaml`; `ws::asyncapi_root` is a
 never-called function whose doc block anchors the document header.

@@ -103,9 +103,9 @@ one room. `load_room(db, slug)` is the single-room form.
 Rows become records in `sql/room_rows.rs`: `room_model(record, revision)`,
 `role_models`, `item_model(slug, position, item)`, `chapter_models`,
 `segment_models` go in; `record_from_rows(room, children)` comes out. The
-entity row types hold the typed columns (enums, `UnixMillis`, and the
-`SponsorBlockJson` JSON value), and this module is where they convert to and
-from the schema's domain types. A row that does not decode after the query (a
+entity row types hold the typed columns (the schema's enums, the date-time
+columns, and the `SponsorBlockJson` JSON value); this module converts the
+domain record's millis through `sql/instants.rs`. A row that does not decode after the query (a
 negative count) is `SqlStoreError::Corrupt`, never a silent default; a fixed-set
 text column outside its enum fails the row query itself.
 

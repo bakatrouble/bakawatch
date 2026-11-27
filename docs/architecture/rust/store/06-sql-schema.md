@@ -1,8 +1,9 @@
 # SQL backend: connection, entities, migrations, schema
 
 Files: `crates/store/src/sql/mod.rs`,
-`crates/store/src/sql/entities/{mod,account,identity,room,room_role,playlist_item,playlist_chapter,playlist_segment,audit,enums,sponsor_block,timestamps}.rs`,
-`crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns}.rs`,
+`crates/store/src/sql/entities/{mod,account,identity,room,room_role,playlist_item,playlist_chapter,playlist_segment,audit,sponsor_block}.rs`,
+`crates/store/src/sql/instants.rs`,
+`crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns,m20261127_000001_typed_columns}.rs`,
 `crates/store/src/sql/{room_load,room_rows,room_write,rooms,txn,audit_log}.rs`.
 
 `SqlStore` holds the durable operations as crate-private inherent methods. The
@@ -43,8 +44,10 @@ pub struct SqlStore {
 * anything else → `SqlStoreError::Config`.
 
 `migrate_steps(url, steps)` (test-helpers feature) opens a connection and
-applies `steps` migrations (all when `None`). The migration tests seed a
-database at an earlier schema with `Some(2)` and finish with `None`.
+applies `steps` **pending** migrations (all when `None`). The migration tests
+seed a database at an earlier schema with `Some(2)`, apply one more with
+`Some(1)` to seed audit rows at the schema before the typed audit columns, and
+finish with `None`.
 
 ### SQLite foreign keys
 
@@ -66,16 +69,20 @@ released; a schema change adds a file. SeaORM records them in
 | --- | --- | --- |
 | 1 | `m20261119_000001_init` | Creates `accounts` (with `idx_accounts_username_lower`), `identities` (with `idx_identities_uid`), `rooms` (pre-split shape, with `idx_rooms_owner` on `owner_id` and `idx_rooms_empty_since`), and `audits`. |
 | 2 | `m20261120_000001_account_display_name` | `ALTER TABLE accounts ADD COLUMN display_name` (nullable). |
-| 3 | `m20261126_000001_room_columns` | Dissolves `rooms.state_json` (see below). Runs in one transaction on both backends (`use_transaction() -> Some(true)`), so a failure leaves the schema as it was. |
+| 3 | `m20261126_000001_room_columns` | Dissolves `rooms.state_json` (see below). Runs in one transaction on both backends (`use_transaction() -> Some(true)`). |
+| 4 | `m20261127_000001_typed_columns` | Timestamp columns become `timestamp with time zone`; the audit JSON becomes typed columns (see below). One transaction. |
 
-Migration 3, step by step:
+Migration 3, step by step (the migration is not deployed yet, so its new
+columns already have their final types):
 
 1. `ALTER TABLE rooms ADD COLUMN` for each new scalar, one statement per column
    (SQLite accepts one `ADD COLUMN` per `ALTER`): `creator_id`, `creator_kind`,
-   `owner_updated_at`, `youtube_iframe`, `sponsor_block` (native JSON),
-   `join_password_enabled`, `join_password_updated_at`, `join_password_hash`,
-   `join_password_salt`, `admission_version`, `default_join_role`,
-   `structural_revision`. Each new `NOT NULL` column has a default.
+   `owner_updated_at` (`timestamp with time zone`), `youtube_iframe`,
+   `sponsor_block` (native JSON), `join_password_enabled`,
+   `join_password_updated_at` (`timestamp with time zone`),
+   `join_password_hash`, `join_password_salt`, `admission_version`,
+   `default_join_role`, `structural_revision`. Each new `NOT NULL` column has a
+   default.
 2. Creates `room_roles`, `playlist_items` (with `idx_playlist_items_position`),
    `playlist_item_chapters`, and `playlist_item_sponsor_segments`, each with its
    foreign key.
@@ -84,7 +91,9 @@ Migration 3, step by step:
    their parts), which describe the JSON the previous code wrote. They are not
    the live schema types, so a later change to those cannot change what this
    migration reads. The SponsorBlock settings are copied as one JSON value
-   (`SqlValue::Json`), not re-serialized text.
+   (`SqlValue::Json`), not re-serialized text. The owner and join-password
+   millis become `timestamp with time zone` values (`at_millis`). The
+   `updated_at` millis are written to the `BIGINT` column that step 4 converts.
    Item durable fields come from the named keys of the old `extra` map;
    resolver keys (`ingestStatus`, `ingestError`, `playbackMode`, `playableUrl`,
    `mediaStreams`, `textTracks`, `audioTracks`, `unavailableTextTracks`,
@@ -97,73 +106,51 @@ Migration 3, step by step:
    renamed. Identities whose account no longer exists are deleted first (such
    a row can never sign in).
 
-Nothing is written to Valkey by the migration. Every remote item reads as
+Migration 4 (`m20261127_000001_typed_columns`), step by step:
+
+1. **Timestamps, deployed columns.** `rooms.created_at`, `rooms.updated_at`,
+   and `rooms.empty_since_ms` were created as `BIGINT` unix millis by the init
+   migration; `accounts.created_at` and `identities.created_at` as seconds in
+   `TEXT`. Each one is converted the same way: a `<name>_tz` column is added
+   (`timestamp with time zone`, `NOT NULL DEFAULT '1970-01-01T00:00:00Z'`, or
+   nullable for `empty_since_ms`), every row is converted in Rust and written to
+   it, the old column is dropped, and the new one is renamed to the old name.
+   The conversion is in Rust because the SQL for a unix epoch differs between
+   SQLite and Postgres; the DDL is the same on both. The index
+   `idx_rooms_empty_since` is dropped before its column and recreated on the
+   converted column.
+2. **Unconvertible values.** A room millis value outside the date-time range
+   fails the migration (this code writes them; it is corruption to stop on). An
+   account or identity `created_at` that is not an integer becomes the epoch with
+   a warning: the row is still the account or the link, and dropping it would
+   lock the user out.
+3. **Audit entries.** `audits.entry` (opaque JSON written by this code) becomes
+   four columns: `actor`, `action` (both `TEXT NOT NULL DEFAULT ''`), `target`
+   (`TEXT NOT NULL DEFAULT ''`), and `occurred_at` (`timestamp with time zone NOT
+   NULL DEFAULT` the epoch). Each row is parsed with a frozen serde struct
+   (`OldAudit`); its action must be one of the six strings the code wrote
+   (`known_action`, a frozen list, not the live enum). A row that is not JSON,
+   lacks a field, or has another action cannot be typed: it is **dropped** with a
+   warning. The alternatives were a catch-all action (the log would hold text the
+   code never writes) or keeping the raw entry (the typed reader would refuse it).
+   `entry` is then dropped. The audit table has no foreign keys pointing at it,
+   and its `id` keeps the order, so no rebuild is needed.
+
+Nothing is written to Valkey by the migrations. Every remote item reads as
 `resolving` and resolves again on its first play. A `local_file` item reads as
 `resolving` until its provider publishes `local-media:ready` again.
 
-The migration is the only place the old JSON shape is read; a rollback is not
+The migration is the only place the old JSON shapes are read; a rollback is not
 provided (`down` is the SeaORM default error).
 
 ## Tables
 
-All column types are portable: `string` (TEXT), `text`, `boolean`,
-`big_integer`, `double`, native JSON, and an autoincrement big-integer audit
-key. Timestamps are unix millis except account and identity `created_at`
-(unix seconds as TEXT). The one JSON column is `rooms.sponsor_block`.
-
-## Entities: relations and typed columns
-
-`crates/store/src/sql/entities/` declares one entity per table. Every entity's
-`Relation` enum and `Related` impls mirror the foreign keys above, and the
-relation loaders use them (see
-[05-room-record.md](05-room-record.md)):
-
-| Entity | Relation | Kind | Key |
-| --- | --- | --- | --- |
-| `account::Entity` | `Identities` | has many | `identities.uid` -> `accounts.uid` |
-| `identity::Entity` | `Account` | belongs to | `identities.uid` -> `accounts.uid` |
-| `room::Entity` | `RoomRoles`, `PlaylistItems` | has many | `slug` -> `rooms.slug` |
-| `room_role::Entity` | `Room` | belongs to | `slug` -> `rooms.slug` |
-| `playlist_item::Entity` | `Room` | belongs to | `slug` -> `rooms.slug` |
-| `playlist_item::Entity` | `Chapters`, `SponsorSegments` | has many | `(slug, item_id)` -> `playlist_items` |
-| `playlist_chapter::Entity`, `playlist_segment::Entity` | `PlaylistItem` | belongs to | composite `(slug, item_id)` |
-
-Fixed-set text columns are `DeriveActiveEnum` types with explicit
-`string_value` text, so the stored text is unchanged. The domain types in
-`bakawatch-schema` never depend on SeaORM; the conversions live next to the
-enums in `sql/entities/enums.rs`.
-
-| Column(s) | Entity type | Stored values |
-| --- | --- | --- |
-| `rooms.owner_kind`, `rooms.creator_kind` | `OwnerKindDb` | `user`, `anonymous` |
-| `rooms.default_join_role`, `room_roles.role` | `RoleDb` | `owner`, `moderator`, `guest` |
-| `accounts.site_role` | `SiteRoleDb` | `user`, `admin` |
-| `playlist_items.source_kind` | `SourceKindDb` | `remote_url`, `local_file` |
-| `playlist_item_sponsor_segments.category` | `SponsorCategoryDb` | `sponsor`, `selfpromo`, `interaction`, `intro`, `outro`, `preview`, `filler`, `music_offtopic` |
-| `playlist_item_sponsor_segments.action_type` | `SponsorActionDb` | `skip` |
-
-An out-of-set value cannot be produced by this code (writers convert the domain
-value and refuse anything else); if one is stored by hand or by a downgrade, the
-row query fails with a `DbErr::Type` instead of decoding. The corrupt-row
-policy (skip a bad row in a listing, fail a single-room read) still covers the
-values decoded after the query (`SqlStoreError::Corrupt`).
-
-Timestamp columns are wrappers from `sql/entities/timestamps.rs`, mapped with
-`DeriveValueType` so the database sees the same integer or text:
-
-| Column(s) | Entity type | Stored form |
-| --- | --- | --- |
-| `rooms.owner_updated_at`, `created_at`, `updated_at` | `UnixMillis` | BIGINT unix millis |
-| `rooms.empty_since_ms`, `join_password_updated_at` | `Option<UnixMillis>` | nullable BIGINT unix millis |
-| `accounts.created_at`, `identities.created_at` | `UnixSeconds` | TEXT unix seconds (decimal string) |
-
-`rooms.sponsor_block` is `Option<SponsorBlockJson>`
-(`sql/entities/sponsor_block.rs`), a serde-transparent wrapper around
-`SponsorBlockSettings` deriving `FromJsonQueryResult`. The column type is
-`JsonBinary` in the entity and in the migration: `jsonb` on Postgres,
-`jsonb_text` (TEXT affinity) on SQLite, where it stores the JSON text and
-`json_valid` reads it back. SeaORM binds a `Value::Json` on write and decodes it
-with sqlx's JSON codec on read; no call site serializes the settings by hand.
+Column types: `string` (TEXT), `text`, `boolean`, `big_integer`, `double`,
+native JSON for `rooms.sponsor_block`, `timestamp with time zone` for every
+instant, and an autoincrement big-integer audit key. The instants are
+**date-times** on both backends. Timestamps the domain carries as numbers (the
+room record's millis) and as seconds (accounts, identities, audit) are
+converted in one module, `sql/instants.rs`; see the timestamp table below.
 
 ### `accounts` (`sql/entities/account.rs`)
 
@@ -174,9 +161,9 @@ with sqlx's JSON codec on read; no call site serializes the settings by hand.
 | `username_lower` | TEXT | not null; unique index `idx_accounts_username_lower` |
 | `display_name` | TEXT | nullable |
 | `password_hash` | TEXT | not null; argon2id PHC, empty for OIDC-only rows |
-| `site_role` | TEXT | not null; `user` or `admin` |
+| `site_role` | TEXT | not null; `SiteRole` (`user` or `admin`) |
 | `disabled` | BOOLEAN | not null |
-| `created_at` | TEXT | not null; unix seconds as text (`UnixSeconds`) |
+| `created_at` | timestamp with time zone | not null; the account's creation instant (converted from seconds) |
 
 ### `identities` (`sql/entities/identity.rs`)
 
@@ -185,7 +172,7 @@ with sqlx's JSON codec on read; no call site serializes the settings by hand.
 | `provider` | TEXT | composite primary key (`provider`, `subject`) |
 | `subject` | TEXT | composite primary key |
 | `uid` | TEXT | not null; foreign key to `accounts(uid)` `ON DELETE CASCADE`; index `idx_identities_uid` |
-| `created_at` | TEXT | not null; the link time, unix seconds as text (`UnixSeconds`; shown in the admin user list) |
+| `created_at` | timestamp with time zone | not null; the link time (shown in the admin user list) |
 
 ### `rooms` (`sql/entities/room.rs`)
 
@@ -193,25 +180,25 @@ with sqlx's JSON codec on read; no call site serializes the settings by hand.
 | --- | --- | --- |
 | `slug` | TEXT | primary key; referenced by the child tables with `ON UPDATE CASCADE`, `ON DELETE CASCADE` |
 | `owner_id` | TEXT | not null; index `idx_rooms_owner` with `owner_kind` |
-| `owner_kind` | TEXT | not null; `user` or `anonymous` |
-| `owner_updated_at` | BIGINT | not null; last ownership change (`UnixMillis`) |
+| `owner_kind` | TEXT | not null; `OwnerKind` (`user` or `anonymous`) |
+| `owner_updated_at` | timestamp with time zone | not null; last ownership change |
 | `creator_id` | TEXT | not null (stable across ownership transfers) |
-| `creator_kind` | TEXT | not null; `user` or `anonymous` |
+| `creator_kind` | TEXT | not null; `OwnerKind` |
 | `youtube_iframe` | BOOLEAN | nullable (`NULL` falls back to the server default) |
 | `sponsor_block` | JSONB (`jsonb`) on Postgres; `jsonb_text` (TEXT affinity) on SQLite | nullable; `SponsorBlockSettings` JSON, `NULL` means defaults |
 | `display_name` | TEXT | nullable |
 | `permanent` | BOOLEAN | not null |
-| `empty_since_ms` | BIGINT | nullable; `UnixMillis`; index `idx_rooms_empty_since` (the sweep filter) |
+| `empty_since_ms` | timestamp with time zone | nullable; the empty mark; index `idx_rooms_empty_since` (the sweep filter) |
 | `join_password_enabled` | BOOLEAN | not null |
-| `join_password_updated_at` | BIGINT | nullable; `UnixMillis` |
+| `join_password_updated_at` | timestamp with time zone | nullable |
 | `join_password_hash` | TEXT | nullable; PHC argon2id, server-side only |
 | `join_password_salt` | TEXT | nullable; server-side only |
 | `admission_version` | BIGINT | not null |
-| `default_join_role` | TEXT | not null; `owner`, `moderator`, or `guest` |
+| `default_join_role` | TEXT | not null; `Role` (`owner`, `moderator`, or `guest`) |
 | `structural_revision` | BIGINT | not null |
 | `revision` | BIGINT | not null, default `0`; durable CAS fence |
-| `created_at` | BIGINT | not null; unix millis of creation (`UnixMillis`) |
-| `updated_at` | BIGINT | not null; unix millis of the last durable write (`UnixMillis`) |
+| `created_at` | timestamp with time zone | not null; room creation |
+| `updated_at` | timestamp with time zone | not null; the last durable write |
 
 ### `room_roles` (`sql/entities/room_role.rs`)
 
@@ -219,7 +206,7 @@ with sqlx's JSON codec on read; no call site serializes the settings by hand.
 | --- | --- | --- |
 | `slug` | TEXT | primary key (part); foreign key to `rooms(slug)` cascading on update and delete |
 | `user_id` | TEXT | primary key (part) |
-| `role` | TEXT | not null; `owner`, `moderator`, or `guest` |
+| `role` | TEXT | not null; `Role` |
 
 ### `playlist_items` (`sql/entities/playlist_item.rs`)
 
@@ -229,7 +216,7 @@ with sqlx's JSON codec on read; no call site serializes the settings by hand.
 | `item_id` | TEXT | primary key (part) |
 | `position` | BIGINT | not null; queue index, index `idx_playlist_items_position (slug, position)` |
 | `name`, `source_url` | TEXT | not null |
-| `source_kind` | TEXT | not null; `SourceKindDb` (`remote_url` or `local_file`) |
+| `source_kind` | TEXT | not null; `ItemSourceKind` (`remote_url` or `local_file`) |
 | `duration_seconds`, `duration_ms` | DOUBLE | nullable |
 | `thumbnail_url`, `author`, `imported_from_playlist_id` | TEXT | nullable |
 | `local_media_id`, `local_mime_type` | TEXT | nullable |
@@ -244,17 +231,114 @@ with sqlx's JSON codec on read; no call site serializes the settings by hand.
 | `ord` | BIGINT | primary key (part); index order within the item |
 | `start_ms`, `end_ms` | BIGINT | not null |
 | `title` (chapters) | TEXT | not null |
-| `category` (segments) | TEXT | not null; `SponsorCategoryDb` |
-| `action_type` (segments) | TEXT | not null; `SponsorActionDb` (`skip`) |
+| `category` (segments) | TEXT | not null; `SponsorCategory` |
+| `action_type` (segments) | TEXT | not null; `SponsorActionType` (`skip`) |
 
 ### `audits` (`sql/entities/audit.rs`)
 
 | Column | Type | Constraints |
 | --- | --- | --- |
 | `id` | BIGINT | primary key, autoincrement; append order |
-| `entry` | TEXT | not null; opaque JSON (stays TEXT: the init migration has run on deployed databases; a later migration can move it to native JSON) |
+| `actor` | TEXT | not null; the acting account's id, or `cli` |
+| `action` | TEXT | not null; `AuditAction` (`admin.create`, `admin.promote`, `admin.set_role`, `admin.disable`, `admin.enable`, `room.delete`) |
+| `target` | TEXT | not null; the account or room acted on |
+| `occurred_at` | timestamp with time zone | not null; the unix seconds of the entry, as an instant |
 
 `seaql_migrations` is SeaORM's bookkeeping table.
+
+## Entities: relations, domain enums, typed columns
+
+`crates/store/src/sql/entities/` declares one entity per table. Every entity's
+`Relation` enum and `Related` impls mirror the foreign keys above, and the
+relation loaders use them (see [05-room-record.md](05-room-record.md)):
+
+| Entity | Relation | Kind | Key |
+| --- | --- | --- | --- |
+| `account::Entity` | `Identities` | has many | `identities.uid` -> `accounts.uid` |
+| `identity::Entity` | `Account` | belongs to | `identities.uid` -> `accounts.uid` |
+| `room::Entity` | `RoomRoles`, `PlaylistItems` | has many | `slug` -> `rooms.slug` |
+| `room_role::Entity` | `Room` | belongs to | `slug` -> `rooms.slug` |
+| `playlist_item::Entity` | `Room` | belongs to | `slug` -> `rooms.slug` |
+| `playlist_item::Entity` | `Chapters`, `SponsorSegments` | has many | `(slug, item_id)` -> `playlist_items` |
+| `playlist_chapter::Entity`, `playlist_segment::Entity` | `PlaylistItem` | belongs to | composite `(slug, item_id)` |
+
+### Domain enums as columns
+
+The enum columns use the domain types of `bakawatch-schema` directly. The schema
+crate has an optional `sea-orm` feature; the store enables it, and the enums
+derive `EnumIter` and `DeriveActiveEnum` under it, with `string_value` set to
+the stored text. The schema crate builds without the feature and never depends
+on SeaORM otherwise.
+
+| Column(s) | Domain type | Stored values |
+| --- | --- | --- |
+| `rooms.owner_kind`, `rooms.creator_kind` | `OwnerKind` (`bakawatch_schema::room`) | `user`, `anonymous` |
+| `rooms.default_join_role`, `room_roles.role` | `Role` | `owner`, `moderator`, `guest` |
+| `accounts.site_role` | `SiteRole` (`bakawatch_schema::room::caller`) | `user`, `admin` |
+| `playlist_items.source_kind` | `ItemSourceKind` (`bakawatch_schema::room`) | `remote_url`, `local_file` |
+| `playlist_item_sponsor_segments.category` | `SponsorCategory` | `sponsor`, `selfpromo`, `interaction`, `intro`, `outro`, `preview`, `filler`, `music_offtopic` |
+| `playlist_item_sponsor_segments.action_type` | `SponsorActionType` | `skip` |
+| `audits.action` | `AuditAction` (`bakawatch_schema::audit`) | `admin.create`, `admin.promote`, `admin.set_role`, `admin.disable`, `admin.enable`, `room.delete` |
+
+A value outside its set cannot be written (the enum takes no other value), and
+a stored value outside it fails the row query with `DbErr::Type`. The
+corrupt-row policy (skip a bad row in a listing, fail a single-room read)
+covers the values decoded after the query (`SqlStoreError::Corrupt`).
+
+The media resolution kind `SourceKind` (`native`, `direct`, `extracted`) is
+not stored and has no column.
+
+### Timestamps
+
+Every instant column is `TimeDateTimeWithTimeZone` (sea-orm's `with-time`
+type, which is `time::OffsetDateTime`; the workspace enables the feature on
+sea-orm). The conversions are in `sql/instants.rs`, the one place the store
+crosses between the domain's numbers and the columns:
+
+| Domain value | Column | Conversion |
+| --- | --- | --- |
+| room `ownerUpdatedAt`, `createdAt`, `updatedAt`, `emptySinceMs`, `joinPasswordUpdatedAt` (unix millis) | `rooms.*` timestamp with time zone | `from_millis` (exact: whole milliseconds), `to_millis` |
+| account `createdAt`, identity link time (unix seconds as text on the wire) | `accounts.created_at`, `identities.created_at` | `from_secs_text`, `to_secs` |
+| audit `time_secs` (unix seconds) | `audits.occurred_at` | `from_secs`, `to_secs` |
+
+Millisecond values round-trip on both backends: the migration and the
+room-state tests read the entities back and compare the nanosecond instant
+with the millis.
+
+On Postgres the column is `timestamp with time zone` (`timestamptz`,
+microsecond precision). On SQLite sqlx stores an `OffsetDateTime` as RFC 3339
+text in UTC (`2023-11-14T22:13:20.123Z`), and the column's declared type is
+sea-query's `timestamp_with_timezone_text`. The text keeps the millisecond
+digits; the fraction is written only when it is non-zero, so the text does not
+have a fixed width.
+
+**SQLite ordering caveat.** Because of the variable width, text order is exact
+only between different seconds. `…:10Z` sorts after `…:10.2Z`. Two places depend
+on this:
+
+* The sweep filter `empty_since_ms <= cutoff` runs as a prefilter on the
+  indexed column with the bound widened by one second; a bound one second
+  past the cutoff lies in a later second than any due value, so the text order
+  drops no due row. The exact millisecond check in Rust decides
+  (`sweep_candidates`). The sweep test covers a whole second against a
+  fractional one at the boundary.
+* `ORDER BY` on `identities.created_at` is exact because those values are
+  whole seconds.
+
+Both backends use `idx_rooms_empty_since` for the sweep prefilter.
+
+## The JSON column: `rooms.sponsor_block`
+
+`rooms.sponsor_block` is `Option<SponsorBlockJson>`
+(`sql/entities/sponsor_block.rs`), a serde-transparent wrapper around
+`SponsorBlockSettings` deriving `FromJsonQueryResult`. The column type is
+`JsonBinary` in the entity and in the migration: `jsonb` on Postgres,
+`jsonb_text` (TEXT affinity) on SQLite, where it stores the JSON text and
+`json_valid` reads it back. SeaORM binds a `Value::Json` on write and decodes it
+with sqlx's JSON codec on read; no call site serializes the settings by hand.
+
+The audit entry is not a JSON column: `audits.entry` was a JSON string that
+the code wrote, and the migration above replaces it with typed columns.
 
 ## Foreign keys and indices: what and why
 
@@ -267,12 +351,12 @@ with sqlx's JSON codec on read; no call site serializes the settings by hand.
 | `rooms.owner_id` → `accounts.uid` | none | Owner is an account for `owner_kind = user` but a browser id for `anonymous` (the FK would refuse every anonymous room). The "owned rooms block account deletion" rule stays in code (`list_owned_rooms` in the delete path) | Deliberately not added |
 | `rooms.creator_id` → `accounts.uid` | none | Same reason as `owner_id` | Deliberately not added |
 | `idx_rooms_owner (owner_id, owner_kind)` | index | Owner listing `WHERE owner_id = ? AND owner_kind = 'user'` (`list_owned_rooms`, account deletion guard). Replaces the single-column index | Added (replaces `idx_rooms_owner`) |
-| `idx_rooms_empty_since (empty_since_ms)` | index | Sweep candidates `WHERE empty_since_ms IS NOT NULL AND empty_since_ms <= ?` | Already present, kept |
+| `idx_rooms_empty_since (empty_since_ms)` | index | Sweep candidates, prefiltered on the converted column (see the SQLite caveat above) | Kept; rebuilt on the timestamp column by migration 4 |
 | `idx_identities_uid (uid)` | index | Identities per account (`load_identities`, `load_identity_links`, unlink) | Already present, kept |
 | `idx_playlist_items_position (slug, position)` | index | Loading a room's items in queue order (`ORDER BY position` for one slug or a batch) | Added |
 | `(slug, item_id)` / `(slug, item_id, ord)` primary keys | index (implicit) | Child lookups by item and the FK check; the prefix serves `WHERE slug IN (...)` loads too | Implicit, by the key choice |
 | `room_roles (slug, user_id)` primary key | index (implicit) | Role loads by room; no query reads by `user_id` alone | No separate `user_id` index: no query needs one |
-| `accounts.created_at`, `audits` | none | No filter or ordering on them besides the audit id order | Not added |
+| `accounts.created_at`, `audits.occurred_at` | none | No filter on them; the audit order is the id | Not indexed |
 
 Postgres does not index a foreign key's referencing columns automatically;
 here the child keys lead with `(slug)` or `(slug, item_id)`, so the primary
@@ -297,11 +381,14 @@ failing an upgrade mid-transaction. On Postgres it is the plain `BEGIN`.
 
 ## Audit log (`sql/audit_log.rs`)
 
-`append_entry` inserts one row and then trims to the newest 10 000 rows
-(`crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES`) with
+`append_entry(db, entry: &AuditEntry)` inserts one row (the actor, the action,
+the target, and `occurred_at` from `time_secs`) and then trims to the newest
+10 000 rows (`crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES`) with
 `DELETE FROM audits WHERE id NOT IN (SELECT id FROM audits ORDER BY id DESC LIMIT 10000)`.
 The cap is enforced after the insert, so the table can briefly hold one row
-more than the cap. `list_audit(offset, limit)` selects oldest first.
+more than the cap. `list_audit(offset, limit)` selects oldest first and returns
+`AuditEntry` values. The trim is checked on both backends in
+`sql/trim.rs` with a bulk insert past the cap.
 
 ## ER diagram
 
@@ -320,32 +407,32 @@ erDiagram
     string password_hash
     string site_role
     boolean disabled
-    string created_at
+    timestamp created_at
   }
   identities {
     string provider PK
     string subject PK
     string uid FK
-    string created_at
+    timestamp created_at
   }
   rooms {
     string slug PK
     string owner_id
     string owner_kind
-    bigint owner_updated_at
+    timestamp owner_updated_at
     string creator_id
     string creator_kind
     jsonb sponsor_block
     boolean permanent
-    bigint empty_since_ms
+    timestamp empty_since_ms
     boolean join_password_enabled
     string join_password_hash
     bigint admission_version
     string default_join_role
     bigint structural_revision
     bigint revision
-    bigint created_at
-    bigint updated_at
+    timestamp created_at
+    timestamp updated_at
   }
   room_roles {
     string slug PK
@@ -381,7 +468,10 @@ erDiagram
   }
   audits {
     bigint id PK
-    string entry
+    string actor
+    string action
+    string target
+    timestamp occurred_at
   }
 ```
 

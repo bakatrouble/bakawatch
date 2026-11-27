@@ -77,7 +77,7 @@ record's `expiry_date`, giving a sliding ~30-day expiry.
 | `apply_disabled` | `async fn apply_disabled(store, actor, target, disabled) -> Result<(), UpdateError>` (private) | No-op when unchanged; writes the flag, appends `admin.disable`/`admin.enable`, and on disable revokes every session. | SQL write, audit entry, session revocation, log line. |
 | `user_view` | `async fn user_view(store, account) -> Result<UserView, UpdateError>` (private) | Loads identities and builds the view. | SQL read. |
 | `append` | `async fn append(store, actor, action, target) -> Result<(), UpdateError>` (private) | Appends one `audit:admin` entry. | Audit write. |
-| `audit_entry` | `pub fn audit_entry(actor: &str, action: &str, target: &str) -> String` | JSON `{actor, action, target, time}` with `time = now_secs()`. | None. |
+| `audit_entry` | `pub fn audit_entry(actor: &str, action: AuditAction, target: &str) -> AuditEntry` | The entry `{actor, action, target, time_secs}` with `time_secs = now_secs()`. | None. |
 | `revoke_all_sessions` | `pub async fn revoke_all_sessions(store: &Store, uid: &str) -> Result<(), UpdateError>` | One store step (`revoke_sessions_fast`) deleting records and index entries; logs the revoked count. | Session deletion. |
 | `session_uid` | `pub async fn session_uid(session: &Session) -> Option<String>` | `session_user` re-export for callers that need the id only. | Session read. |
 
@@ -93,7 +93,7 @@ record's `expiry_date`, giving a sliding ~30-day expiry.
 | `AdminError` | `#[derive(Debug, Clone, PartialEq, Eq)] pub enum` | `Usage(String)` (exit 2), `Store(String)` (exit 1). | — |
 | `AdminError::exit_code` | `pub fn exit_code(&self) -> i32` | `Usage` → 2, `Store` → 1. | None. |
 | `AdminError::message` | `pub fn message(&self) -> &str` | One-line message; never contains the password. | None. |
-| `audit_entry` | `pub fn audit_entry(action: &str, target: &str, now_secs: u64) -> String` | JSON `{actor: "cli", action, target, time}` built with `json!` + `Display` (infallible). | None. |
+| `audit_entry` | `pub fn audit_entry(action: AuditAction, target: &str, now_secs: u64) -> AuditEntry` | The entry with `actor: "cli"`, `time_secs` from `now_secs`. | None. |
 | `now_secs` | `pub fn now_secs() -> u64` | Unix seconds from the store helper. | None. |
 | `ensure_admin<P: PasswordReader>` | `pub async fn ensure_admin(store: &Store, reader: &P, username: &str, password_min_length: u32) -> Result<AdminOutcome, AdminError>` | Validates the username; an existing account is promoted (password untouched); otherwise reads the password, enforces the effective minimum, hashes with argon2id and creates an admin. A lost concurrent claim promotes the winner. Each path appends one audit entry. | SQL writes, audit entries, terminal/stdin read, argon2 hash. Usage errors before any store work only for the username. |
 | `TerminalTwicePrompt` | `pub struct` | Double no-echo prompt via `rpassword`. | Reads the terminal; mismatch → `Usage("passwords do not match")`; prompt failure → `Store`. |

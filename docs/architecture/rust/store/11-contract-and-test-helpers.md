@@ -22,7 +22,7 @@ Order of phases:
 | Sweep | `check_sweep` | Registers `contract-temp-old` with `permanent: false`, `now_ms: 1000`; `sweep_candidates(2000)` contains it and not the fresh rooms |
 | Rename | `check_room_rename` (in `contract_rename.rs`) | See below |
 | Remove | `check_remove` | `remove_room("contract-room")` makes `find_room` miss and the owner list drop it |
-| Audit | `check_audit` | Appends `{"n":1}`, `{"n":2}`, `{"n":3}`; `list_audit(0, 10)` has at least 3 and contains `{"n":1}`; `list_audit(1, 1)` is exactly `[{"n":2}]`; `list_audit(99, 10)` is empty |
+| Audit | `check_audit` | Appends three `AuditEntry` values (targets `entry-1`..`entry-3`, `time_secs` 1 700 000 001..003); `list_audit(0, 10)` has at least 3 and contains `entry-1`; `list_audit(1, 1)` is exactly `[entry-2]`; `list_audit(99, 10)` is empty |
 
 ### Rename checks (`contract_rename.rs`)
 

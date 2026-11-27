@@ -190,11 +190,14 @@ pub struct AuditRepo { pub(crate) sql: SqlStore }
 
 | Method | Behaviour |
 | --- | --- |
-| `append_audit(entry_json)` | Insert into `audits`, trim to 10 000 newest |
-| `list_audit(offset, limit)` | Oldest-first page of raw JSON strings |
+| `append_audit(&AuditEntry)` | Insert into `audits`, trim to 10 000 newest |
+| `list_audit(offset, limit)` | Oldest-first page of `AuditEntry` values |
 
-Doc comments say "Append one JSON entry to `audit:admin`"; the implementation
-is SQL and the Valkey list key is unused.
+`AuditEntry` (`repos/audit.rs`) holds the actor, the `AuditAction` (from
+`bakawatch-schema`), the target, and the time in unix seconds. The writers in
+the auth and realtime crates build it; the store stores it in the typed
+columns of `audits` (see [06-sql-schema.md](06-sql-schema.md)). The Valkey list
+key `audit:admin` is unused.
 
 ## `AdminRepo` (`repos/admin.rs`)
 
@@ -221,8 +224,8 @@ pub struct AdminRepo {
 | `lookup_identity(provider, sub)` | SQL | `Option<uid>` |
 | `claim_oidc_account(new)` | SQL | Atomic claim |
 | `load_identities(uid)` | SQL | Provider names |
-| `append_audit(entry_json)` | SQL | Insert + trim |
-| `list_audit(offset, limit)` | SQL | Page |
+| `append_audit(&AuditEntry)` | SQL | Insert + trim |
+| `list_audit(offset, limit)` | SQL | Page of `AuditEntry` |
 | `live_session_ids(uid)` | Valkey | SMEMBERS `user:{uid}:sessions` |
 | `forget_session(uid, sid)` | Valkey | SREM |
 | `revoke_sessions_fast(uid) -> u64` | Valkey | `REVOKE_SESSIONS_SCRIPT`: delete every indexed `session:{sid}`, delete the index, return the member count |

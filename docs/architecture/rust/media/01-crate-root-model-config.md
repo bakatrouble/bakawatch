@@ -53,7 +53,7 @@ builders that need the extractor live in `resolve/`.
 
 | Item | Shape | Purpose |
 | --- | --- | --- |
-| `SourceKind` | `enum`, `Serialize`, `rename_all = "lowercase"` | Which branch produced the resolution: `Native` (YouTube/Vimeo iframe path, no yt-dlp), `Direct` (direct file or shaped HLS without extract), `Extracted` (yt-dlp produced the ladder) |
+| `SourceKind` | `enum`, `Serialize`, `rename_all = "lowercase"` (moved to `bakawatch_schema::room`; the media crate imports it from there) | Which branch produced the resolution: `Native` (YouTube/Vimeo iframe path, no yt-dlp), `Direct` (direct file or shaped HLS without extract), `Extracted` (yt-dlp produced the ladder) |
 | `TrackKind` | `enum`, lowercase | `Captions` (auto-generated) vs `Subtitles` (human-uploaded) |
 | `ResolveFailure` | `enum`, `thiserror::Error`, `PartialEq, Eq` | Pipeline failure: `SsrfBlocked(String)`, `UnsupportedFormat`, `MetadataFailed(String)`, `SourceUnreachable(String)`; each has an `#[error(...)]` sentence. Messages: "URL blocked for security reasons: {0}", progressive MPEG-TS text, "no playable streams found: {0}", "media source unreachable: {0}" |
 
