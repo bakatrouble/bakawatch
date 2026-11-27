@@ -19,4 +19,5 @@ pub mod http;
 pub mod instant;
 pub mod room;
 pub mod shared;
+pub mod tri_state;
 pub mod ws;

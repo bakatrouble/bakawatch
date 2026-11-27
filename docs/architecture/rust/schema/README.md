@@ -20,6 +20,7 @@ never-called function whose doc block anchors the document header.
 | File | Contents |
 | --- | --- |
 | [01-ws-envelope-client.md](01-ws-envelope-client.md) | `ws` root, `Envelope` and lenient decoders, `ClientMessage`, rate-limit kinds, client media and signal messages |
+| `tri_state.rs` | `opt_opt`: the absent / null / value decoder shared by the HTTP PATCH body and the presence messages (see [01](01-ws-envelope-client.md)) |
 | [02-ws-server.md](02-ws-server.md) | `ServerMessage` and the server media messages |
 | [03-shared-room.md](03-shared-room.md) | Fan-out event, join/delete, presence C2S messages, snapshot and control payloads, notices |
 | [04-shared-playback-playlist.md](04-shared-playback-playlist.md) | Playback mode and commands, playlist commands, preview/import views |

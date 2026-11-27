@@ -42,7 +42,7 @@ Methods:
 | --- | --- |
 | `opt_string_lenient` | Anything that is not a string reads as absent |
 | `opt_finite_lenient` | Anything that is not a JSON number reads as absent |
-| `opt_opt_string` | Three-state: absent → `None`; explicit `null` → `Some(None)` (clear); string → `Some(Some(_))` |
+| (moved) | The three-state decoder is now `crate::tri_state::opt_opt`, shared with the HTTP PATCH body (`crates/schema/src/tri_state.rs`) |
 | `opt_bool_lenient` | Anything that is not a bool reads as absent |
 
 These exist so one malformed optional field never fails the whole envelope.

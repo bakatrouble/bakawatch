@@ -4,7 +4,7 @@ use crate::http::AnonymousIdentity;
 use crate::room::{Role, SponsorBlockPatch};
 use crate::shared::ImportOutcome;
 use crate::shared::RoomStateView;
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 
 // Room endpoint DTOs (`DELETE /api/rooms/{id}`, `PUT
 // /api/rooms/{id}/participants/{userId}/role`).
@@ -235,23 +235,6 @@ pub struct ImportResponse {
 
 // `PATCH /api/rooms/{id}/settings` DTO: every field optional, with
 // present-null distinguished from absent on the tri-state fields.
-/// Absent reads as `None` (leave unchanged); present-null reads as
-/// `Some(None)` (clear); any other value decodes as `Some(Some(_))`. A
-/// wrongly typed present value is a decode error, so the handler answers
-/// `invalid_payload`, matching the other field reads. This is the
-/// standard serde `Option<Option<T>>` pattern behind
-/// `#[serde(default, deserialize_with = "opt_opt")]`.
-#[allow(
-    clippy::option_option,
-    reason = "serde three-state field (absent/null/value); the standard Option<Option<T>> pattern."
-)]
-fn opt_opt<'de, T, D>(deserializer: D) -> Result<Option<Option<T>>, D::Error>
-where
-    T: Deserialize<'de>,
-    D: Deserializer<'de>,
-{
-    Option::<T>::deserialize(deserializer).map(Some)
-}
 
 /// `PATCH /api/rooms/{id}/settings` JSON body. Absent field = unchanged.
 /// `joinPassword`, `youtubeIframe`, and `displayName` are tri-state: null
@@ -262,20 +245,20 @@ where
 #[serde(rename_all = "camelCase")]
 pub struct RoomSettingsPatch {
     /// Join password: string sets it (empty is rejected), null clears it.
-    #[serde(default, deserialize_with = "opt_opt")]
+    #[serde(default, deserialize_with = "crate::tri_state::opt_opt")]
     pub join_password: Option<Option<String>>,
     /// Default role for newly joined users (`moderator` or `guest`).
     /// Explicit null is rejected (`invalid_payload`): unlike the tri-state
     /// fields, there is no "clear" for the default role.
-    #[serde(default, deserialize_with = "opt_opt")]
+    #[serde(default, deserialize_with = "crate::tri_state::opt_opt")]
     pub default_role: Option<Option<Role>>,
     /// YouTube IFrame override: boolean pins the room, null clears back to
     /// the server default.
-    #[serde(default, deserialize_with = "opt_opt")]
+    #[serde(default, deserialize_with = "crate::tri_state::opt_opt")]
     pub youtube_iframe: Option<Option<bool>>,
     /// Display name: string sets it (blank clears to the slug), null
     /// clears to the slug.
-    #[serde(default, deserialize_with = "opt_opt")]
+    #[serde(default, deserialize_with = "crate::tri_state::opt_opt")]
     pub display_name: Option<Option<String>>,
     /// New custom slug for the room (signed-in owner only).
     #[serde(default)]

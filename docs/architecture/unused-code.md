@@ -29,4 +29,4 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 ## Uncertain items
 
 - `THUMBNAIL_WIDTH`: ripgrep of stripped code shows no reference, but `format!("scale={THUMBNAIL_WIDTH}:-1")` uses inline capture at `crates/media/src/thumbnail/mod.rs:215`; it is live.
-- `opt_string_lenient`, `opt_finite_lenient`, `opt_opt_string`, `opt_bool_lenient`: appear unused to identifier analysis but are named by `#[serde(deserialize_with = "...")]`; live.
+- `opt_string_lenient`, `opt_finite_lenient`, `opt_bool_lenient`, `tri_state::opt_opt`: appear unused to identifier analysis but are named by `#[serde(deserialize_with = "...")]`; live.

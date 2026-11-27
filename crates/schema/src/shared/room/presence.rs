@@ -9,7 +9,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::ws::Envelope;
-use crate::ws::envelope::{opt_finite_lenient, opt_opt_string};
+use crate::ws::envelope::opt_finite_lenient;
 
 /// Presence heartbeat: per-viewer playback write-back (`paused`, `loading`,
 /// `error`, `currentTimeMs`; all optional, provided fields patch).
@@ -41,7 +41,7 @@ pub struct ParticipantUpdateMessage {
     /// the earlier field patch did.
     #[serde(
         default,
-        deserialize_with = "opt_opt_string",
+        deserialize_with = "crate::tri_state::opt_opt",
         skip_serializing_if = "Option::is_none"
     )]
     pub error: Option<Option<String>>,
@@ -110,7 +110,7 @@ pub struct ViewerMediaPreferencesMessage {
     /// `null` clears — the nesting tells them apart, like the earlier patch did.
     #[serde(
         default,
-        deserialize_with = "opt_opt_string",
+        deserialize_with = "crate::tri_state::opt_opt",
         skip_serializing_if = "Option::is_none"
     )]
     pub stream_id: Option<Option<String>>,
@@ -118,7 +118,7 @@ pub struct ViewerMediaPreferencesMessage {
     /// means no change; explicit `null` clears.
     #[serde(
         default,
-        deserialize_with = "opt_opt_string",
+        deserialize_with = "crate::tri_state::opt_opt",
         skip_serializing_if = "Option::is_none"
     )]
     pub text_track_id: Option<Option<String>>,
@@ -126,7 +126,7 @@ pub struct ViewerMediaPreferencesMessage {
     /// item default). Absent means no change; explicit `null` clears.
     #[serde(
         default,
-        deserialize_with = "opt_opt_string",
+        deserialize_with = "crate::tri_state::opt_opt",
         skip_serializing_if = "Option::is_none"
     )]
     pub audio_track_id: Option<Option<String>>,

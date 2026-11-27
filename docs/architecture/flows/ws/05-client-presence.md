@@ -52,7 +52,7 @@ sequenceDiagram
 | `error` | string \| null? | sender's playback error; explicit `null` or `""` clears; absent means no change |
 | `currentTimeMs` | number? | sender's playhead, finite and `>= 0` |
 
-`error` uses the three-state decoder `opt_opt_string`: absent → `None` (no
+`error` uses the three-state decoder `crate::tri_state::opt_opt`: absent → `None` (no
 change), `null` → `Some(None)` (clear), string → `Some(Some(text))`.
 
 ### Gate, limits, validation
@@ -188,7 +188,7 @@ server-clock estimate.
 | `textTrackId` | string \| null? | caption choice; `null` clears (the wire cannot store "off") |
 | `audioTrackId` | string \| null? | audio-track choice; `null` clears |
 
-The three choice fields are three-state (`opt_opt_string`).
+The three choice fields are three-state (`crate::tri_state::opt_opt`).
 
 ### Gate, limits, validation
 

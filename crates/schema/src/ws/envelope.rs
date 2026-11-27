@@ -33,22 +33,6 @@ where
     Ok(<Option<f64> as serde::Deserialize>::deserialize(deserializer).unwrap_or(None))
 }
 
-/// Nullable optional string: absent reads as `None` (no change); an
-/// explicit `null` reads as `Some(None)` (clear); a string reads as
-/// `Some(Some(_))`.
-#[allow(
-    clippy::option_option,
-    reason = "serde three-state field (absent/null/value); the standard Option<Option<T>> pattern."
-)]
-pub(crate) fn opt_opt_string<'de, D>(deserializer: D) -> Result<Option<Option<String>>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    Ok(Some(<Option<String> as serde::Deserialize>::deserialize(
-        deserializer,
-    )?))
-}
-
 /// Lenient optional bool: anything that is not a bool reads as absent.
 #[allow(
     clippy::unnecessary_wraps,
