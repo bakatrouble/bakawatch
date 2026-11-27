@@ -164,9 +164,6 @@ fn fixture_snapshot_carries_the_payloads() {
         !snapshot_json.to_string().contains("\"value\""),
         "no {{value: detail}} wrapper"
     );
-    let back: Vec<ActionLogSnapshotEntry> =
-        serde_json::from_value(snapshot_json).expect("snapshot entries decode");
-    assert_eq!(back, snap);
 }
 
 /// The entries of `action_log_mixed.json` as a room reads them: the reader
@@ -299,7 +296,7 @@ fn unknown_action_does_not_decode() {
 }
 
 #[test]
-fn snapshot_json_round_trip_is_camel_case() {
+fn snapshot_json_is_camel_case() {
     let mut s = rigged_state();
     transfer_ownership(
         &mut s,
@@ -323,9 +320,6 @@ fn snapshot_json_round_trip_is_camel_case() {
     }
     assert!(!json.contains("room_id"), "snake_case leaked");
     assert!(!json.contains("actor_user_id"), "snake_case leaked");
-    let back: Vec<ActionLogSnapshotEntry> =
-        serde_json::from_str(&json).expect("deserialize snapshot log");
-    assert_eq!(back, snap);
 
     // Optional fields omit cleanly: an entry without payload has no actor and
     // no payload key.
@@ -341,6 +335,4 @@ fn snapshot_json_round_trip_is_camel_case() {
     assert!(!anon_json.contains("actorUserId"));
     assert!(!anon_json.contains("actorUsername"));
     assert!(!anon_json.contains("payload"));
-    let anon_back: ActionLogSnapshotEntry = serde_json::from_str(&anon_json).expect("deserialize");
-    assert_eq!(anon_back, anon);
 }

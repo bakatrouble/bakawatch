@@ -51,48 +51,6 @@ pub struct ActionLogSnapshotEntry {
     pub payload: Option<ActionLogDetail>,
 }
 
-impl<'de> Deserialize<'de> for ActionLogSnapshotEntry {
-    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
-    where
-        D: Deserializer<'de>,
-    {
-        #[derive(Deserialize)]
-        #[serde(rename_all = "camelCase")]
-        struct Raw {
-            #[serde(with = "time::serde::rfc3339")]
-            at: OffsetDateTime,
-            room_id: String,
-            #[serde(default)]
-            actor_user_id: Option<String>,
-            #[serde(default)]
-            actor_username: Option<String>,
-            action: String,
-            #[serde(default)]
-            payload: Option<serde_json::Value>,
-        }
-
-        let raw = Raw::deserialize(deserializer)?;
-        Ok(Self {
-            at: raw.at,
-            room_id: raw.room_id,
-            actor_user_id: raw.actor_user_id,
-            actor_username: raw.actor_username,
-            action: raw.action.clone(),
-            payload: match raw.payload {
-                None => None,
-                Some(value) => {
-                    Some(ActionLogDetail::decode(&raw.action, value).ok_or_else(|| {
-                        serde::de::Error::custom(format!(
-                            "payload does not match action {}",
-                            raw.action
-                        ))
-                    })?)
-                }
-            },
-        })
-    }
-}
-
 impl ActionLogSnapshotEntry {
     /// Project one persisted entry into its snapshot view.
     ///

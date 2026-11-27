@@ -2205,11 +2205,13 @@ components:
       required:
       - roomId
       - ownerId
+      - displayName
       - state
       - participants
       - actionLog
       - roomSecurity
       - youtubeIframe
+      - youtubeIframeOverride
       - sponsorBlock
       - permanent
       - updatedAt

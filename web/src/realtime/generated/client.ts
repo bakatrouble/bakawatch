@@ -787,7 +787,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     /** Persisted owner id. */
     ownerId: string;
     /** Display name, null when unset (falls back to the slug). */
-    displayName?: (string | null);
+    displayName: (string | null);
     /** Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `instance_id` identifies the room instance: a frame of another instance (a room deleted and created again under the same slug) is never applied to this one. */
     state: {
       /** Playlist items in order. */
@@ -1101,7 +1101,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     /** Effective YouTube IFrame value (room override over server default). */
     youtubeIframe: boolean;
     /** Per-room override, null when unset. */
-    youtubeIframeOverride?: (boolean | null);
+    youtubeIframeOverride: (boolean | null);
     /** SponsorBlock settings as the snapshot carries them: `enabled` and the effective mode of every known category. */
     sponsorBlock: {
       /** Whether SponsorBlock applies to the room. */

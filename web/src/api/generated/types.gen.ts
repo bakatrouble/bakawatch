@@ -1283,7 +1283,7 @@ export type RoomSnapshotPayload = {
     /**
      * Display name, null when unset (falls back to the slug).
      */
-    displayName?: string | null;
+    displayName: string | null;
     /**
      * Shared playlist + position + revision slice.
      */
@@ -1309,7 +1309,7 @@ export type RoomSnapshotPayload = {
     /**
      * Per-room override, null when unset.
      */
-    youtubeIframeOverride?: boolean | null;
+    youtubeIframeOverride: boolean | null;
     /**
      * SponsorBlock settings with every known category filled in (defaults included): `enabled` plus the mode of each category.
      */
@@ -1725,7 +1725,7 @@ export type RoomSnapshotPayloadWritable = {
     /**
      * Display name, null when unset (falls back to the slug).
      */
-    displayName?: string | null;
+    displayName: string | null;
     /**
      * Shared playlist + position + revision slice.
      */
@@ -1751,7 +1751,7 @@ export type RoomSnapshotPayloadWritable = {
     /**
      * Per-room override, null when unset.
      */
-    youtubeIframeOverride?: boolean | null;
+    youtubeIframeOverride: boolean | null;
     /**
      * SponsorBlock settings with every known category filled in (defaults included): `enabled` plus the mode of each category.
      */

@@ -76,7 +76,7 @@ impl From<&RoomState> for RoomStateView {
 ///
 /// Matches [`crate::realtime::dispatch::snapshot::build_snapshot_message`]:
 /// the payload repeats `roomId` alongside the nested projection.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct RoomSnapshotPayload {
@@ -160,7 +160,7 @@ pub fn snapshot_payload(
 ///
 /// The payload carries the public security view (never hash/salt) and the
 /// action log newest-first. Emitted on join and after every mutation.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
 /// properties:
