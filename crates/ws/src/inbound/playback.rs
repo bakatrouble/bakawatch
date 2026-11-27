@@ -32,7 +32,6 @@ async fn apply_update(
     state: &WsState,
     room: &str,
     msg: &ClientMessage,
-    op: PlaybackOp,
     actor: &str,
     now: i64,
     limit: u32,
@@ -41,7 +40,6 @@ async fn apply_update(
         .backend()
         .update_room(room, |room_state| {
             let cmd = playback_command_from_message(msg).map_err(|_| "invalid_payload")?;
-            debug_assert_eq!(PlaybackOp::from(&cmd), op);
             Ok::<bool, &'static str>(playback::apply_command(room_state, &cmd, actor, now, limit))
         })
         .await;
@@ -93,20 +91,11 @@ pub(crate) async fn handle_playback(
     // checks can still fail, nacking `invalid_payload` the same way.
     // reads did. The room lookup still runs first in each branch below so
     // `room_not_found` keeps its precedence over `invalid_payload`.
-    let updated = match apply_update(
-        state,
-        &room,
-        msg,
-        op,
-        &actor,
-        now,
-        serve.room_action_log_limit,
-    )
-    .await
-    {
-        Ok(updated) => updated,
-        Err(code) => return send_values(out_tx, vec![error_event(code, None)]).await,
-    };
+    let updated =
+        match apply_update(state, &room, msg, &actor, now, serve.room_action_log_limit).await {
+            Ok(updated) => updated,
+            Err(code) => return send_values(out_tx, vec![error_event(code, None)]).await,
+        };
     if !updated.changed {
         // Already in the requested state: nothing to announce to the room.
         // The sender gets the current control so a stale view self-corrects.
