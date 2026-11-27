@@ -1,7 +1,7 @@
 # Server → client: notices, session frames, errors
 
 Sources: `crates/schema/src/shared/room/{join,lifecycle}.rs, crates/schema/src/shared/room/mod.rs`,
-`crates/schema/src/ws/server/message.rs`,
+`crates/schema/src/ws/server.rs`,
 `crates/realtime/src/dispatch/{s2c,join,router/checks}.rs`,
 `crates/ws/src/transport/{heartbeat,notices,frame}.rs`,
 `crates/ws/src/inbound/join.rs`,

@@ -8,7 +8,7 @@ Files: `crates/schema/src/ws/mod.rs`, `crates/schema/src/ws/envelope.rs`,
 Re-exports: `MessageKind`, `PlaylistPreviewMessage`,
 `media::{LocalMediaChunkMessage, LocalMediaReadyMessage,
 ViewerRemintMessage}`, `ClientMessage`, `Envelope`,
-`server::media::LocalMediaReadMessage`, `ServerMessage`.
+`server::LocalMediaReadMessage`, `ServerMessage`.
 
 The wire envelope is flat: `{type, requestId?, sourceUserId?, …fields inline}`.
 Every struct in this module models one message exactly that way. S2C events

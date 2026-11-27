@@ -33,7 +33,7 @@ shared `Envelope` (`requestId`, `roomId`, `sourceUserId`).
 
 ## WebSocket server → client (13)
 
-All `ServerMessage` variants (`ws/server/message.rs`) are serialized only.
+All `ServerMessage` variants (`ws/server.rs`) are serialized only.
 
 | Wire `type` | Struct | Envelope shape | Doc |
 | --- | --- | --- | --- |

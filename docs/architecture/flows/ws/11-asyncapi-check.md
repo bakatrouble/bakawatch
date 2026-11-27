@@ -20,7 +20,7 @@ sets:
   `channels.api_ws.messages` map.
 - code: `#[serde(rename = ...)]` on every variant of `ClientMessage`
   (`crates/schema/src/ws/client.rs`) and `ServerMessage`
-  (`crates/schema/src/ws/server/message.rs`).
+  (`crates/schema/src/ws/server.rs`).
 
 ```text
 document: 32 component messages, 32 distinct wire names, 32 operations
@@ -82,12 +82,12 @@ found while reading both sides. None of them hides a message type.
 
 ### 1. `room:renamed` had no `ServerMessage` variant (fixed)
 
-Found before the typed fan-out change: `crates/schema/src/ws/server/message.rs`
+Found before the typed fan-out change: `crates/schema/src/ws/server.rs`
 documents itself as "every server-to-client message, one variant per wire
 `type`", yet `dispatch::s2c::room_renamed_event` serialised
 `RoomRenamedMessage` directly, so the union had 13 variants against the
 document's 14 receive operations. Now `ServerMessage::RoomRenamed` exists, the
-fan-out carries `ServerMessage`, and `crates/schema/tests/unit/ws/server/message.rs`
+fan-out carries `ServerMessage`, and `crates/schema/tests/unit/ws/server.rs`
 asserts every variant's wire type appears in the documented AsyncAPI messages.
 
 ### 2. `action` is inverted relative to the AsyncAPI specification
@@ -130,7 +130,7 @@ The extraction used for this document:
 components.messages: regex over "components:\n  messages:" until "  schemas:"
 operations: regex over "operations:" until "components:"
 code C2S:  regex '#\[serde\(rename = "..."\)\]' in ws/client.rs
-code S2C:  same in ws/server/message.rs, plus "room:renamed"
+code S2C:  same in ws/server.rs, plus "room:renamed"
 ```
 
 The generated web client (`web/src/realtime/generated/client.ts`, from the same

@@ -1,5 +1,5 @@
 use bakawatch_schema::room::Role;
-use bakawatch_schema::ws::server::message::*;
+use bakawatch_schema::ws::server::*;
 
 /// One constructed message per `ServerMessage` variant.
 fn all_variants() -> Vec<ServerMessage> {

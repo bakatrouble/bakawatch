@@ -1,30 +1,23 @@
-//! Typed server-to-client union: one variant per server message.
+//! Server-to-client schemas: the typed server message union, one variant per
+//! wire `type`, and the flat local-media read request.
 //!
-//! The wire stays exactly as the `s2c*` structs define (flat envelopes with
-//! a `type` discriminator): every emitter builds a [`ServerMessage`] variant
-//! through its constructor, the in-process fan-out carries the typed message,
-//! and the transport serializes it with [`ServerMessage::into_text`], so the
-//! JSON the server sends matches the AsyncAPI schema by construction instead
-//! of an ad hoc `json!` literal. The per-variant `@receive` channel blocks on
-//! the emitters keep one AsyncAPI operation per message.
-//!
-//! The enum is serialize-only on purpose: the inner structs own the `type`
-//! field the AsyncAPI document pins with `const`, so a tagged round-trip
-//! would erase it on decode. Classification of already-built values keeps
-//! going through the individual structs (see `ws::inbound::join`).
+//! The wire stays exactly as the `s2c*` structs define (flat envelopes with a
+//! `type` discriminator). Every emitter builds a [`ServerMessage`] variant through
+//! its constructor and the transport serializes it with [`ServerMessage::into_text`],
+//! so the emitted JSON matches the AsyncAPI schema by construction. Preview and import
+//! views live in [`crate::shared::playlist`]; realtime never builds the relay reads.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::room::{Role, RoomState};
 use crate::shared::room::snapshot::snapshot_payload;
 use crate::shared::{
-    AdmissionChangedMessage, RoomDeletedMessage, RoomErrorMessage, RoomJoinRejectedMessage,
-    RoomKickedMessage, RoomRenamedMessage, SessionCapabilitiesMessage, SessionClockMessage,
+    AdmissionChangedMessage, PresenceBatchMessage, PresenceEntry, PreviewEntryView,
+    PreviewResultMessage, RoomControlMessage, RoomDeletedMessage, RoomErrorMessage,
+    RoomJoinRejectedMessage, RoomKickedMessage, RoomRenamedMessage, RoomSnapshotMessage,
+    SessionCapabilitiesMessage, SessionClockMessage,
 };
-use crate::shared::{PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage};
-use crate::shared::{PreviewEntryView, PreviewResultMessage};
-use crate::ws::LocalMediaReadMessage;
 
 /// Every server-to-client message, one variant per wire `type`.
 ///
@@ -262,5 +255,63 @@ impl ServerMessage {
     #[must_use]
     pub fn into_text(self) -> String {
         self.into_value().to_string()
+    }
+}
+
+/// Ask the provider for `[start, end]` of a local file (L01, S2C).
+///
+/// `targetUserId` addresses the owner's socket; other members ignore it.
+/// Fully flat: no nested `payload` object.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+/// @openapi
+/// properties:
+///   type:
+///     const: "local-media:read"
+pub struct LocalMediaReadMessage {
+    /// Message name, fixed to `local-media:read`.
+    #[serde(rename = "type")]
+    pub msg_type: String,
+    /// Room the read belongs to.
+    pub room_id: String,
+    /// Parked read this addresses; doubles as the `requestId` dedupe id.
+    pub request_id: String,
+    /// Owner socket this targets.
+    pub target_user_id: String,
+    /// Provider's local media id.
+    pub local_media_id: String,
+    /// First byte wanted (inclusive).
+    pub start: u64,
+    /// Last byte wanted (inclusive).
+    pub end: u64,
+}
+
+impl LocalMediaReadMessage {
+    /// Wire name of this message.
+    pub const TYPE: &'static str = "local-media:read";
+
+    /// Build the byte-range read for `target_user_id`'s sockets.
+    #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "wire constructor takes one argument per wire field"
+    )]
+    pub fn new(
+        room_id: &str,
+        request_id: &str,
+        target_user_id: &str,
+        local_media_id: &str,
+        start: u64,
+        end: u64,
+    ) -> Self {
+        Self {
+            msg_type: Self::TYPE.to_owned(),
+            room_id: room_id.to_owned(),
+            request_id: request_id.to_owned(),
+            target_user_id: target_user_id.to_owned(),
+            local_media_id: local_media_id.to_owned(),
+            start,
+            end,
+        }
     }
 }

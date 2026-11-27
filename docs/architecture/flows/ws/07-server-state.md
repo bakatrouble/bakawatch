@@ -1,7 +1,7 @@
 # Server → client: room state frames
 
 Sources: `crates/schema/src/shared/room/snapshot.rs`,
-`crates/schema/src/ws/server/message.rs`,
+`crates/schema/src/ws/server.rs`,
 `crates/realtime/src/dispatch/{s2c,snapshot,mod}.rs`,
 `crates/realtime/src/hub/{ticker,departure,playlist,changes,local_media}.rs`,
 `crates/ws/src/inbound/{join,playback,presence_media,cursor_point}.rs`,
@@ -12,7 +12,7 @@ Sources: `crates/schema/src/shared/room/snapshot.rs`,
 
 Three message types carry the room's live state. All three are built from typed
 structs in `crates/schema/src/shared/room/snapshot.rs` and wrapped by a
-`ServerMessage` variant (`crates/schema/src/ws/server/message.rs`); the
+`ServerMessage` variant (`crates/schema/src/ws/server.rs`); the
 in-process fan-out carries that typed message, and the transport serialises it
 on the way out.
 
