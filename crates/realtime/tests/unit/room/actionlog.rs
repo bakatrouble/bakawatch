@@ -1,13 +1,13 @@
 use std::collections::BTreeSet;
 
-use bakawatch_realtime::room::actionlog::*;
-use bakawatch_realtime::room::ownership::{OWNERSHIP_TRANSFERRED_ACTION, transfer_ownership};
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::action_detail::{
     ActionLogDetail, OwnershipTransferredDetail, PlaybackSeekDetail, PlaylistItemTitleDetail,
     PlaylistResolveDetail, ResolveStatus, TransferReason,
 };
+use bakawatch_schema::room::rules::actionlog::*;
+use bakawatch_schema::room::rules::ownership::{OWNERSHIP_TRANSFERRED_ACTION, transfer_ownership};
 use bakawatch_schema::room::{
     ActionLogEntry, ActionLogSnapshotEntry, Participant, Role, RoomState, create_room_state,
 };

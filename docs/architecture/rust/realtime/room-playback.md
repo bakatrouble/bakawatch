@@ -4,11 +4,11 @@ Files:
 
 | File | Lines |
 | --- | --- |
-| `crates/realtime/src/room/playback/mod.rs` | 350 |
-| `crates/realtime/src/room/playback/wait.rs` | 237 |
-| `crates/realtime/src/room/playback/sponsor.rs` | 268 |
-| `crates/realtime/src/room/presence/mod.rs` | 215 |
-| `crates/realtime/src/room/presence/cursor.rs` | 59 |
+| `crates/schema/src/room/rules/playback/mod.rs` | 350 |
+| `crates/schema/src/room/rules/playback/wait.rs` | 237 |
+| `crates/schema/src/room/rules/playback/sponsor.rs` | 268 |
+| `crates/schema/src/room/rules/presence/mod.rs` | 215 |
+| `crates/schema/src/room/rules/presence/cursor.rs` | 59 |
 
 All five are pure over `RoomState`: no store, no fan-out, no spawned work. The
 transport persists (CAS on live) and publishes; the room ticker evaluates the

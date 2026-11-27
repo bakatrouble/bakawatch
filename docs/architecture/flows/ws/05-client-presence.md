@@ -2,10 +2,10 @@
 
 Sources: `crates/schema/src/shared/room/presence.rs`,
 `crates/ws/src/inbound/{presence_media,cursor_point}.rs`,
-`crates/realtime/src/room/presence/{mod,cursor}.rs`,
+`crates/schema/src/room/rules/presence/{mod,cursor}.rs`,
 `crates/realtime/src/dispatch/{mod,s2c}.rs`,
 `crates/realtime/src/hub/{ticker,departure}.rs`,
-`crates/realtime/src/room/gate.rs`, `crates/ratelimit/src/room.rs`,
+`crates/schema/src/room/rules/gate.rs`, `crates/ratelimit/src/room.rs`,
 `web/src/composables/{usePresenceReporter,useRoomPlayback,useViewerMediaPreferences,useCursorPointer}.ts`,
 `web/src/stores/{room,room-presence,room-pointers,room-seek-preview}.ts`.
 
@@ -156,7 +156,7 @@ Web: `useRoomPlayback.sendSeekPreview(active, targetMs)` — gated on
 - No gate: `cursor:point` is absent from `op_class_for`; any joined member,
   guests included, may point.
 - Bucket `cursor_point`: 60 cells, 1 per 50 ms.
-- Reducer `apply_cursor_point` (`crates/realtime/src/room/presence/cursor.rs`):
+- Reducer `apply_cursor_point` (`crates/schema/src/room/rules/presence/cursor.rs`):
   sender must be a participant; `active: true` needs both coordinates in
   `0..=1`, then inserts `playback.pointers[sender]`; `active: false` removes
   only the sender's entry. Either way every pointer older than

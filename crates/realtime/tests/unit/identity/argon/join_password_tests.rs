@@ -1,8 +1,8 @@
 use bakawatch_realtime::identity::argon::*;
-use bakawatch_realtime::room::security::RoomSecurityError;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::security::RoomSecurityError;
 
 fn room() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)

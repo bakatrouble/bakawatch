@@ -18,8 +18,8 @@ use super::{PlaylistState, error_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, remove, reorder, retry_reset};
 use bakawatch_realtime::playlist::rest::mutation::{FollowUp, RestIdentity, RestMutation, mutate};
-use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::{AnonymousIdentity, MoveRequest, PlaylistAuthBody};
+use bakawatch_schema::room::rules::state::now_ms;
 
 /// The anonymous pair of an optional auth body. A session caller sends no
 /// body, so a missing body carries no pair (the session decides).

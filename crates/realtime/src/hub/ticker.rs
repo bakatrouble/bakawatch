@@ -18,9 +18,9 @@ use super::RoomHub;
 use super::rooms::TickerClaim;
 use crate::dispatch::{control_event, s2c::presence_entries};
 use crate::dispatch::{presence_batch_event, should_emit_presence_batch};
-use crate::room::playback::sponsor::{evaluate_skip, sponsor_pending};
-use crate::room::playback::wait::{evaluate_wait, wait_pending};
-use crate::room::state::now_ms;
+use bakawatch_schema::room::rules::playback::sponsor::{evaluate_skip, sponsor_pending};
+use bakawatch_schema::room::rules::playback::wait::{evaluate_wait, wait_pending};
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
 

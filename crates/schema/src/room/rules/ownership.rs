@@ -6,12 +6,12 @@
 //! [`transfer_ownership`] rewrites the owner fields and appends the
 //! action-log entry in one mutation so callers persist a single record.
 
-use bakawatch_schema::instant::from_unix_millis;
+use crate::instant::from_unix_millis;
 
-use crate::room::actionlog::transfer_detail;
-use crate::room::state::append_action_log;
-use bakawatch_schema::room::action_detail::TransferReason;
-use bakawatch_schema::room::{ActionLogEntry, OwnerKind, Role, RoomState};
+use crate::room::action_detail::TransferReason;
+use crate::room::rules::actionlog::transfer_detail;
+use crate::room::rules::state::append_action_log;
+use crate::room::{ActionLogEntry, OwnerKind, Role, RoomState};
 
 /// Action-log action recorded for every ownership change.
 pub const OWNERSHIP_TRANSFERRED_ACTION: &str = "ownership.transferred";

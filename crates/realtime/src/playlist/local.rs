@@ -186,7 +186,7 @@ pub fn add_local(
         ..Default::default()
     });
     state.updated_at = from_unix_millis(ctx.now_ms);
-    crate::room::actionlog::append_with_limit(
+    bakawatch_schema::room::rules::actionlog::append_with_limit(
         state,
         ActionLogEntry::with_detail(
             ActionLogDetail::PlaylistAdd(PlaylistAddDetail {

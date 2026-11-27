@@ -64,7 +64,7 @@ impl RoomBackend {
     /// Mark `room_id` empty as of `now_ms`: the caller (socket disconnect)
     /// already verified no member is left. Persists through the fenced
     /// write, best-effort (a deleted room simply misses). Joins clear the
-    /// stamp through [`add_participant`](crate::room::state::add_participant).
+    /// stamp through [`add_participant`](bakawatch_schema::room::rules::state::add_participant).
     pub async fn note_room_quiet(&self, room_id: &str, now_ms: i64) {
         let _ = room_state_update(&self.store, room_id, |state| {
             state.empty_since = Some(from_unix_millis(now_ms));

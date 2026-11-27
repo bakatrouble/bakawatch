@@ -97,7 +97,7 @@ application/server — the two labels are inverted. See
 | `viewer:remint` | none | none | Rotate the range-route capability; answers `session:capabilities`. | [06](06-client-local-media.md) |
 
 "mutate" is `gate::can_mutate`: room role owner or moderator, on every
-session kind (`crates/realtime/src/room/gate.rs`).
+session kind (`crates/schema/src/room/rules/gate.rs`).
 
 ### Server → client (13 names)
 

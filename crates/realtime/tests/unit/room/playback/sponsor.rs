@@ -3,9 +3,11 @@
 
 use num_traits::ToPrimitive;
 
-use bakawatch_realtime::room::playback::projected_ms;
-use bakawatch_realtime::room::playback::sponsor::{cancel, evaluate_skip, sponsor_pending, undo};
 use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaybackSkipDetail};
+use bakawatch_schema::room::rules::playback::projected_ms;
+use bakawatch_schema::room::rules::playback::sponsor::{
+    cancel, evaluate_skip, sponsor_pending, undo,
+};
 use bakawatch_schema::room::{
     OwnerKind, PlaylistItem, RoomState, SponsorBlockSettings, SponsorCategory, SponsorMode,
     SponsorSegment, create_room_state,

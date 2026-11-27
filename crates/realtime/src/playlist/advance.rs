@@ -11,8 +11,8 @@
 //! item is never removed by advance (skip is disabled there in the UI).
 
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, reset_timeline, touch};
-use crate::room::playback::projected_ms;
 use bakawatch_schema::room::action_detail::{ActionLogDetail, PlaylistAdvanceDetail};
+use bakawatch_schema::room::rules::playback::projected_ms;
 use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_schema::shared::AdvanceReason;
 
@@ -38,7 +38,7 @@ pub enum AdvanceOutcome {
 // a repeated end-of-media report never errors. Otherwise permission is
 // enforced here, identically for both backends: `skip` needs the mutation
 // permission; `ended` needs the room's own projection
-// ([`projected_ms`](crate::room::playback::projected_ms), already capped at the
+// ([`projected_ms`](bakawatch_schema::room::rules::playback::projected_ms), already capped at the
 // item's known duration) to have reached that duration minus
 // [`ENDED_TOLERANCE_MS`]. An `ended` report for an item whose duration is
 // unknown on the server is only accepted from a member with the mutation

@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use serde_json::json;
 use tower_sessions::MemoryStore;
 
-use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{Participant, Role};
 
 use super::helpers::*;

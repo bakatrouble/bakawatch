@@ -3,14 +3,14 @@
 Sources: `crates/schema/src/shared/playback.rs`,
 `crates/schema/src/ws/client.rs`,
 `crates/ws/src/inbound/playback.rs`,
-`crates/realtime/src/room/playback/{mod,sponsor,wait}.rs`,
-`crates/realtime/src/room/gate.rs`,
+`crates/schema/src/room/rules/playback/{mod,sponsor,wait}.rs`,
+`crates/schema/src/room/rules/gate.rs`,
 `crates/realtime/src/dispatch/router/mod.rs`,
 `web/src/composables/useRoomPlayback.ts`,
 `web/src/stores/room.ts`, `web/src/composables/useSponsorBlockToasts.ts`.
 
 Seven message types share one path. All are `OpClass::Mutate`
-(owner or moderator; `crates/realtime/src/room/gate.rs`), the router maps them
+(owner or moderator; `crates/schema/src/room/rules/gate.rs`), the router maps them
 to `RouteOutcome::Playback(PlaybackOp)`, and
 `crates/ws/src/inbound/playback.rs::handle_playback` runs them.
 
@@ -65,8 +65,8 @@ Step by step (`handle_playback`, `crates/ws/src/inbound/playback.rs`):
 Store writes: one `room_state_update` (CAS). Successful mutations bump
 `generation` and `revision`, stamp `updatedAt`, append one action
 log entry capped at `REALTIME__ROOM_ACTION_LOG_LIMIT`
-(`bump`, `log` in `crates/realtime/src/room/playback/mod.rs`,
-`append_with_limit` in `crates/realtime/src/room/actionlog.rs`).
+(`bump`, `log` in `crates/schema/src/room/rules/playback/mod.rs`,
+`append_with_limit` in `crates/schema/src/room/rules/actionlog.rs`).
 
 The `room:control` playback shape is
 `{type, roomId, payload: {generation, position: {playback}, updatedAt,
@@ -176,7 +176,7 @@ Same bucket, gate, validation, outputs and errors. Web sender:
   pending still results in `room:control` + `room:snapshot` being published
   (with an unchanged state; the CAS write itself is skipped).
 - The pending skip is created by the room ticker, not by a client message:
-  `evaluate_skip` (`crates/realtime/src/room/playback/sponsor.rs`) records a
+  `evaluate_skip` (`crates/schema/src/room/rules/playback/sponsor.rs`) records a
   `PendingSkip` when the projected playhead enters a segment the room's
   settings skip, then seeks to the segment end after `SKIP_GRACE_MS`. The
   pending/skip state rides `room:control` as `playback.sponsor`.

@@ -44,7 +44,7 @@ clear the error; `currentTimeMs` must be finite and ≥ 0).
    every role through; the `ParticipantUpdate` bucket (30-message burst, one
    cell per 500 ms → 2/s sustained) runs first.
 2. `crates/ws/src/inbound/presence_media.rs:handle_participant_update` →
-   `backend.update_room` → `crates/realtime/src/room/presence/mod.rs:
+   `backend.update_room` → `crates/schema/src/room/rules/presence/mod.rs:
    apply_participant_update`:
    - patches only the provided fields on the sender's participant entry;
    - `loading:true` stamps `loading_since_ms` on the first heartbeat of a
@@ -147,7 +147,7 @@ finite, 0..=1.
    role-gated; the `CursorPoint` bucket is a 60-message burst with one cell
    per 50 ms (20/s).
 2. `crates/ws/src/inbound/cursor_point.rs:handle_cursor_point` →
-   `room_state_update` → `crates/realtime/src/room/presence/cursor.rs:
+   `room_state_update` → `crates/schema/src/room/rules/presence/cursor.rs:
    apply_cursor_point`: sender must be a participant; sets or removes
    `playback.pointers[sender] {x, y, updatedAt}`; prunes every pointer older
    than 3 s; does **not** move the anchor or bump the revision. Persists, then

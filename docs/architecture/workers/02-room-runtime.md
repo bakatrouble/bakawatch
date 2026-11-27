@@ -216,7 +216,7 @@ None. It only reads.
 
 ### Buffering wait
 
-File: `crates/realtime/src/room/playback/wait.rs`.
+File: `crates/schema/src/room/rules/playback/wait.rs`.
 
 - Constants: `WAIT_THRESHOLD_MS = 500`, `WAIT_CAP_MS = 30_000`.
 - Only `Owner` and `Moderator` participants are waited on
@@ -243,7 +243,7 @@ File: `crates/realtime/src/room/playback/wait.rs`.
 
 ### SponsorBlock skip
 
-File: `crates/realtime/src/room/playback/sponsor.rs`, `SKIP_GRACE_MS = 2000`.
+File: `crates/schema/src/room/rules/playback/sponsor.rs`, `SKIP_GRACE_MS = 2000`.
 
 - `sponsor_pending` gates on the room enabling SponsorBlock and the current
   item carrying segments.

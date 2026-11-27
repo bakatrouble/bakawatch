@@ -16,8 +16,8 @@ use super::{PlaylistState, error_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::mutation::{RestIdentity, RestMutation, import_preview};
-use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::{ImportRequest, ImportResponse};
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::ImportOutcome as OutcomeView;
 
 /// Import preview entries into the playlist.

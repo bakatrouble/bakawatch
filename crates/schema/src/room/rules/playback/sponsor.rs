@@ -15,15 +15,15 @@
 //! Pure over [`RoomState`]. The room ticker evaluates [`evaluate_skip`] on
 //! its cadence; cancel and undo arrive as playback commands.
 
-use bakawatch_schema::instant::from_unix_millis;
+use crate::instant::from_unix_millis;
 use num_traits::ToPrimitive;
 
 use super::{apply_seek_logged, bump, projected_ms};
-use crate::room::actionlog::append_with_limit;
-use bakawatch_schema::room::action_detail::{
+use crate::room::action_detail::{
     ActionLogDetail, PlaybackSkipCancelledDetail, PlaybackSkipDetail, PlaybackSkipUndoneDetail,
 };
-use bakawatch_schema::room::{
+use crate::room::rules::actionlog::append_with_limit;
+use crate::room::{
     ActionLogEntry, PendingSkip, RoomState, SKIP_GRACE_MS, SkipRecord, SponsorCategory,
     SponsorPlayback,
 };

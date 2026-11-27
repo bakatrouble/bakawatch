@@ -10,8 +10,8 @@ use bakawatch_schema::instant::from_unix_millis;
 
 use super::join::{JoinPayload, JoinReject, PasswordCheck, capabilities_event, control_event};
 use super::snapshot::build_snapshot_message;
-use crate::room::state::add_participant;
 use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{Participant, Role, RoomState};
 use bakawatch_schema::ws::ServerMessage;
 

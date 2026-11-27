@@ -1,11 +1,11 @@
 use std::future::Future;
 
-use crate::room::actionlog::{append_with_limit, participant_role_entry};
 use crate::room::moderation::{ActorError, resolve_actor};
-use crate::room::security::{ParticipantRoleError, set_participant_role};
-use crate::room::state::now_ms;
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::rules::actionlog::{append_with_limit, participant_role_entry};
+use bakawatch_schema::room::rules::security::{ParticipantRoleError, set_participant_role};
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
 

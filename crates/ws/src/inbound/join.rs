@@ -5,9 +5,9 @@ use super::super::{FanoutEvent, WsState};
 use super::{SocketState, send_values};
 use bakawatch_realtime::dispatch::join::join_display_fields_valid;
 use bakawatch_realtime::dispatch::router::error_event;
-use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::RoomJoinMessage;
 use bakawatch_schema::ws::ServerMessage;
 

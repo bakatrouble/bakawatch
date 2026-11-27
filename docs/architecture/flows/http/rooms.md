@@ -254,7 +254,7 @@ Handler chain: `crates/api/src/routes/rooms/role.rs:update_participant_role` →
 1. `store.live.get_state`; `resolve_actor` (shared with kick, verifies the anonymous pair);
 2. `check_owner`; not owner → `Unauthorized`;
 3. `role == Owner` → `InvalidPayload`; blank target → `InvalidPayload`;
-4. `set_participant_role` (`crates/realtime/src/room/security.rs`): unknown participant →
+4. `set_participant_role` (`crates/schema/src/room/rules/security.rs`): unknown participant →
    `TargetNotInRoom`, target is the persisted owner → `CannotChangeOwner`;
 5. append one `participant.role` action-log entry (`{targetId, role}`), bounded by
    `ROOM_ACTION_LOG_LIMIT`;

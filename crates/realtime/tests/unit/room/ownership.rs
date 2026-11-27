@@ -1,10 +1,10 @@
-use bakawatch_realtime::room::ownership::*;
-use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::action_detail::TransferReason;
+use bakawatch_schema::room::rules::ownership::*;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{Participant, create_room_state};
 
 fn rigged_state() -> RoomState {

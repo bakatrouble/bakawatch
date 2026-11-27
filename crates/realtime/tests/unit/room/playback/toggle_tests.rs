@@ -2,9 +2,9 @@
 //! already in changes nothing; each real transition is one reanchor, one
 //! generation bump and one action-log entry, whoever sends it.
 
-use bakawatch_realtime::room::playback::{apply_pause, apply_play};
-use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::instant::from_unix_millis;
+use bakawatch_schema::room::rules::playback::{apply_pause, apply_play};
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{
     OwnerKind, Participant, PlaylistItem, Role, RoomState, create_room_state,
 };

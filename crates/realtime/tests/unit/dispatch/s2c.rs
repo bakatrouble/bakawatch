@@ -56,8 +56,8 @@ fn deleted_event_shape() {
 
 #[test]
 fn presence_entries_keep_join_order() {
-    use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
+    use bakawatch_schema::room::rules::state::add_participant;
     let mut state = sample_state();
     add_participant(
         &mut state,
@@ -84,8 +84,8 @@ fn presence_entries_keep_join_order() {
 
 #[test]
 fn presence_entries_list_participants() {
-    use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
+    use bakawatch_schema::room::rules::state::add_participant;
     let mut state = sample_state();
     add_participant(
         &mut state,

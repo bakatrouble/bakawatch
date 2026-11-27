@@ -761,9 +761,11 @@ name = "bakawatch-schema"
 version = "0.1.0"
 dependencies = [
  "criterion",
+ "num-traits",
  "sea-orm",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
  "time",
  "tracing",
  "uuid",

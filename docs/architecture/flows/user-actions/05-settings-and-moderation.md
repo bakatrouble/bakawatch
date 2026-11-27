@@ -202,7 +202,7 @@ tri-state).
 **Frontend chain.** `setDefaultRole(role)` no-ops when unchanged; else
 `sendPatch({defaultRole: role})`.
 
-**Backend chain.** `set_default_role` (`crates/realtime/src/room/security.rs`) sets
+**Backend chain.** `set_default_role` (`crates/schema/src/room/rules/security.rs`) sets
 `room_security.default_join_role` and bumps `admission_version`; persist +
 snapshot + admission notice.
 

@@ -2,8 +2,8 @@
 /// `ClientMessage::rate_limit_kind`.
 use super::*;
 use bakawatch_ratelimit::room::RoomUser;
-use bakawatch_realtime::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_schema::room::Role;
+use bakawatch_schema::room::rules::gate::UNAUTHORIZED_CODE;
 use bakawatch_schema::shared::PlaybackOp;
 use bakawatch_schema::shared::SessionKind;
 use bakawatch_schema::ws::MessageKind;

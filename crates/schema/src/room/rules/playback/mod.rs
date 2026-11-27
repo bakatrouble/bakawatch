@@ -1,6 +1,6 @@
 //! Playback commands: play / pause / seek / rate.
 //!
-//! Pure mutations over [`RoomState`](bakawatch_schema::room::RoomState). Parsing from
+//! Pure mutations over [`RoomState`](crate::room::RoomState). Parsing from
 //! the flat envelope fields lives in the `parse_*` helpers; persistence and
 //! `room:control` fan-out stay with the WS transport. The gate rejects guests
 //! first; the `playback:seek` WS bucket runs in the router.
@@ -9,15 +9,15 @@
 //! the item duration when known, `serverNowMs` never moves backwards, and
 //! every success bumps `generation` and logs.
 
-use bakawatch_schema::instant::from_unix_millis;
+use crate::instant::from_unix_millis;
 
-use crate::room::actionlog::append_with_limit;
-use bakawatch_schema::room::action_detail::{
+use crate::room::action_detail::{
     ActionLogDetail, PlaybackPauseDetail, PlaybackRateDetail, PlaybackSeekDetail,
 };
-use bakawatch_schema::room::{ActionLogEntry, RoomState};
-use bakawatch_schema::shared::PlaybackCommand;
-use bakawatch_schema::ws::ServerMessage;
+use crate::room::rules::actionlog::append_with_limit;
+use crate::room::{ActionLogEntry, RoomState};
+use crate::shared::PlaybackCommand;
+use crate::ws::ServerMessage;
 
 /// Projected playhead: frozen at the anchor while paused, else advanced by
 /// elapsed wall-clock × rate, capped at the
@@ -234,7 +234,7 @@ pub fn apply_rate(state: &mut RoomState, rate: f64, actor: &str, now_ms: i64, li
     );
 }
 
-/// Apply one decoded playback command. Infallible: [`PlaybackCommand`](bakawatch_schema::shared::PlaybackCommand)
+/// Apply one decoded playback command. Infallible: [`PlaybackCommand`](crate::shared::PlaybackCommand)
 /// validated the shape and the ranges, so this only mutates. Returns `false`
 /// when the command changed nothing (a play or pause the room already is in);
 /// the caller then skips the room-wide fan-out.

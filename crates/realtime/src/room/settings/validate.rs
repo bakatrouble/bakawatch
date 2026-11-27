@@ -2,13 +2,13 @@
 //! acceptable, both before anything is written; then the in-memory apply.
 
 use crate::identity::argon::hash_join_password;
-use crate::room::display_name::set_display_name;
-use crate::room::security::{
+use crate::room::settings::sponsor::set_sponsor_block;
+use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::rules::display_name::set_display_name;
+use bakawatch_schema::room::rules::security::{
     apply_join_password, clear_join_password, set_default_role, set_youtube_iframe,
 };
-use crate::room::settings::sponsor::set_sponsor_block;
-use crate::room::state::now_ms;
-use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{OwnerKind, Role, RoomState, SponsorBlockPatch};
 
 use super::{SettingsPatch, SettingsRefusal};

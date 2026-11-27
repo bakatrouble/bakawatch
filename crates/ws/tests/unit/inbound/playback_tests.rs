@@ -10,8 +10,8 @@ use bakawatch_schema::ws::ClientMessage;
 use bakawatch_ws::inbound::SocketState;
 
 use bakawatch_realtime::dispatch::join::SessionKind;
-use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 use bakawatch_ws::WsState;
 

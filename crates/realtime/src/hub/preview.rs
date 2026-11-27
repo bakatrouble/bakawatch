@@ -12,7 +12,7 @@ use crate::config::WsConfig;
 use crate::dispatch::router::error_event;
 use crate::playlist::preview::{self, RawEntry};
 use crate::playlist::preview_jellyfin;
-use crate::room::state::now_ms;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::playlist::PreviewRecord;
 use bakawatch_schema::ws::ServerMessage;
 

@@ -1,21 +1,21 @@
 //! Action-log helpers.
 //!
-//! [`bakawatch_schema::room::ActionLogEntry`] and [`crate::room::state::append_action_log`]
+//! [`crate::room::ActionLogEntry`] and [`crate::room::rules::state::append_action_log`]
 //! (from the original entry) are the persisted shape and stay untouched. This module adds:
 //! - [`action_log_limit`]: converts the configured `ROOM_ACTION_LOG_LIMIT`
 //!   value (passed in, never re-read from env) to the `usize` the append
 //!   helpers take, clamped to the config range `1..=1000`.
 //! - the `room:snapshot` `actionLog` view: [`crate::dispatch::snapshot`]
-//!   builds it with [`bakawatch_schema::room::action_log_newest_first`]
+//!   builds it with [`crate::room::action_log_newest_first`]
 //!   (newest entry first).
 
-use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::action_detail::{
+use crate::instant::from_unix_millis;
+use crate::room::action_detail::{
     ActionLogDetail, OwnershipTransferredDetail, ParticipantTargetDetail, TransferReason,
 };
-use bakawatch_schema::room::{ActionLogEntry, Role, RoomState};
+use crate::room::{ActionLogEntry, Role, RoomState};
 
-use crate::room::state::append_action_log;
+use crate::room::rules::state::append_action_log;
 
 /// Convert the configured `ROOM_ACTION_LOG_LIMIT` value into the `usize`
 /// bound the append helpers take.

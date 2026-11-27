@@ -6,7 +6,7 @@ Sources: `crates/schema/src/shared/room/join.rs`,
 `crates/realtime/src/hub/local_media.rs`,
 `crates/realtime/src/room/lifecycle/admission/**`
 (creation and deletion are REST: [`flows/http/rooms.md`](../http/rooms.md)),
-`crates/realtime/src/room/gate.rs`,
+`crates/schema/src/room/rules/gate.rs`,
 `crates/store/src/repos/live/mod.rs`.
 
 ## `room:join`

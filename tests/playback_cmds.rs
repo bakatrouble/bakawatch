@@ -23,11 +23,11 @@
 use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
-use bakawatch_realtime::room::playback::{apply_command, control_event};
 use bakawatch_schema::room::action_detail::{
     ActionLogDetail, PlaybackPauseDetail, PlaybackSeekDetail,
 };
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::playback::{apply_command, control_event};
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::{PlaybackCommand, PlaybackError, RoomControlPayload};
 use bakawatch_schema::ws::ClientMessage;

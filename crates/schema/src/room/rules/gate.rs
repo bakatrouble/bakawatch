@@ -5,10 +5,10 @@
 //! token-gated — the identity's room role decides, exactly like `room`
 //! sessions. `embed` follows the `room` rule. Owner-only security ops stay
 //! owner-only. Ownership transfer lives in
-//! [`crate::room::ownership`] and is untouched by this module.
+//! [`crate::room::rules::ownership`] and is untouched by this module.
 
-use crate::dispatch::join::SessionKind;
-use bakawatch_schema::room::Role;
+use crate::room::Role;
+use crate::shared::SessionKind;
 
 /// `room:error` code for a message the sender's role may not send.
 pub const UNAUTHORIZED_CODE: &str = "unauthorized";

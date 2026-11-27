@@ -1,15 +1,15 @@
 use bakawatch_api::routes::rooms::settings_patch::*;
-use bakawatch_realtime::room::display_name::set_display_name;
-use bakawatch_realtime::room::security::{set_default_role, set_youtube_iframe};
 use bakawatch_realtime::room::settings::SettingsRefusal as SettingsError;
 use bakawatch_realtime::room::settings::validate::{
     ValidatedPatch, apply_patch_with, authorize_and_validate, hash_join_change,
 };
-use bakawatch_realtime::room::state::add_participant;
-use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::RoomSettingsPatch;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::display_name::set_display_name;
+use bakawatch_schema::room::rules::security::{set_default_role, set_youtube_iframe};
+use bakawatch_schema::room::rules::state::add_participant;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 
 fn owner_actor() -> Caller {

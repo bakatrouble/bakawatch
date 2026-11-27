@@ -17,9 +17,9 @@
 
 mod checks;
 
-use crate::room::gate::{self, UNAUTHORIZED_CODE};
 use bakawatch_ratelimit::room::{RoomLimits, RoomUser};
 use bakawatch_schema::room::Role;
+use bakawatch_schema::room::rules::gate::{self, UNAUTHORIZED_CODE};
 use bakawatch_schema::shared::PlaybackOp;
 use bakawatch_schema::shared::SessionKind;
 use bakawatch_schema::ws::{MessageKind, ServerMessage};
@@ -33,23 +33,23 @@ use governor::clock::{Clock, QuantaClock};
 pub enum HandlerId {
     /// `room:join` (see [`super::join`]).
     Join,
-    /// A playback command (see [`crate::room::playback`]).
+    /// A playback command (see [`bakawatch_schema::room::rules::playback`]).
     Playback(PlaybackOp),
     /// A playlist command (see [`crate::playlist::cmd`]).
     Playlist,
     /// `participant:update` presence heartbeat (see
-    /// [`crate::room::presence`]): the sender's entry absorbs the
+    /// [`bakawatch_schema::room::rules::presence`]): the sender's entry absorbs the
     /// heartbeat and the room gets `presence:batch`.
     ParticipantUpdate,
     /// `seek:preview` live seek indicator (see
-    /// [`crate::room::presence`]): sets/clears
+    /// [`bakawatch_schema::room::rules::presence`]): sets/clears
     /// `playback.seekPreview` and fans out `room:control`.
     SeekPreview,
-    /// `cursor:point` shared pointer (see [`crate::room::presence`]): sets or
+    /// `cursor:point` shared pointer (see [`bakawatch_schema::room::rules::presence`]): sets or
     /// clears the sender's `playback.pointers` entry and fans out `room:control`.
     CursorPoint,
     /// `viewer:media:preferences` per-viewer per-item choice (see
-    /// [`crate::room::presence`]): stored on the sender's entry, no
+    /// [`bakawatch_schema::room::rules::presence`]): stored on the sender's entry, no
     /// fan-out; success answers nothing directly.
     ViewerPreferences,
     /// A playlist preview (see [`crate::playlist::preview`]).

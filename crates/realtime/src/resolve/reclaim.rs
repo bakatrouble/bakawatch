@@ -19,11 +19,11 @@ use std::time::Duration;
 use crate::config::WsConfig;
 use crate::playlist::cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
 use crate::resolve::live::run_resolver;
-use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_store::Store;
 use bakawatch_store::repos::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 

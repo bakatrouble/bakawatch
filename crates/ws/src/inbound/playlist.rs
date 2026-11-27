@@ -3,8 +3,8 @@ use tokio::sync::mpsc;
 use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
-use bakawatch_realtime::room::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
-use bakawatch_realtime::room::state::now_ms;
+use bakawatch_schema::room::rules::gate::{UNAUTHORIZED_CODE, authorize_advance, can_mutate};
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::PlaylistCommand;
 use bakawatch_schema::ws::ClientMessage;
 use bakawatch_schema::ws::PlaylistPreviewMessage;
@@ -13,7 +13,7 @@ impl WsState {
     /// Run a `playlist:*` command: apply the pure op on either backend,
     /// persist, and fan out `room:snapshot`. The gate and rate limits already ran
     /// in [`Router::route`], except `playlist:advance`'s reason check, which runs
-    /// here ([`authorize_advance`](bakawatch_realtime::room::gate::authorize_advance))
+    /// here ([`authorize_advance`](bakawatch_schema::room::rules::gate::authorize_advance))
     /// because the router cannot see the payload. `room:error` answers the
     /// sender only; snapshots fan out to the room. On the Fake backend the resolver never runs, so add/retry
     /// leave the item `resolving` (op-level tests cover the resolver run).

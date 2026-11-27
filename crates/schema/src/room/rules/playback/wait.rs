@@ -13,16 +13,14 @@
 //! Pure over [`RoomState`]; the room ticker evaluates it on its cadence and
 //! persists the result with a compare-and-set write.
 
-use bakawatch_schema::instant::from_unix_millis;
+use crate::instant::from_unix_millis;
 
 use super::{bump, reanchor};
-use crate::room::actionlog::append_with_limit;
-use bakawatch_schema::room::action_detail::{
+use crate::room::action_detail::{
     ActionLogDetail, PlaybackWaitEndDetail, PlaybackWaitStartDetail, WaitEndReason,
 };
-use bakawatch_schema::room::{
-    ActionLogEntry, Participant, PlaybackWait, Role, RoomState, StallNotice,
-};
+use crate::room::rules::actionlog::append_with_limit;
+use crate::room::{ActionLogEntry, Participant, PlaybackWait, Role, RoomState, StallNotice};
 
 /// A stall must last this long (ms) before the room waits for it.
 pub const WAIT_THRESHOLD_MS: i64 = 500;

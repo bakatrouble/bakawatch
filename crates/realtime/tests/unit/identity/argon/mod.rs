@@ -2,9 +2,9 @@ mod join_password_tests;
 
 use bakawatch_realtime::identity::IdentityError;
 use bakawatch_realtime::identity::argon::*;
-use bakawatch_realtime::room::security::RoomSecurityError;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::security::RoomSecurityError;
 
 /// A real `JoinError` from a panicking blocking task. (Parking or aborting a
 /// blocking thread would never return: the runtime waits for blocking threads.)
@@ -38,7 +38,7 @@ async fn join_error_maps_to_domain_errors_never_true() {
     assert!(identity.is_err());
     assert_ne!(identity.ok(), Some(true));
     let room: Result<bool, RoomSecurityError> =
-        Err(RoomSecurityError::from(&real_join_error().await));
+        Err(room_security_join_error(&real_join_error().await));
     assert!(room.is_err());
     assert_ne!(room.ok(), Some(true));
 }
@@ -97,7 +97,7 @@ async fn join_password_wrappers_match_sync_set_and_verify() {
         "same false as sync"
     );
     let mut unset = create_room_state("room-2", "owner-1", OwnerKind::User, 100);
-    bakawatch_realtime::room::security::clear_join_password(&mut unset, 300);
+    bakawatch_schema::room::rules::security::clear_join_password(&mut unset, 300);
     assert_eq!(
         verify_join_password_async(&unset, "s3cret-pw").await,
         Ok(false),

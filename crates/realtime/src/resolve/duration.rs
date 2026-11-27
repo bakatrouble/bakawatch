@@ -22,12 +22,12 @@ use crate::config::WsConfig;
 use crate::playlist::cmd::PlaylistCtx;
 use crate::playlist::player_writeback::item_duration;
 use crate::resolve::thumbnail::is_fetchable_playable;
-use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::duration::probe_duration;
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_store::Store;
 
 /// One pending probe: the room/item to stamp, the source URL (staleness

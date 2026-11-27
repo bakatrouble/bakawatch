@@ -41,7 +41,7 @@ fn snapshot_carries_permanent() {
 
 #[test]
 fn snapshot_carries_display_name_null_when_unset() {
-    use bakawatch_realtime::room::display_name::set_display_name;
+    use bakawatch_schema::room::rules::display_name::set_display_name;
     let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
     assert!(snapshot(&s, false).display_name.is_none());
     set_display_name(&mut s, Some("Lounge"), 101).expect("set");
@@ -72,7 +72,7 @@ fn snapshot_carries_item_author_when_stamped() {
 fn snapshot_action_log_is_newest_first() {
     let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
     for i in 0..3 {
-        bakawatch_realtime::room::state::append_action_log(
+        bakawatch_schema::room::rules::state::append_action_log(
             &mut s,
             ActionLogEntry::new(&format!("e{i}"), None, from_unix_millis(i)),
             500,
@@ -88,7 +88,7 @@ fn snapshot_action_log_is_newest_first() {
 
 #[test]
 fn snapshot_carries_effective_youtube_iframe() {
-    use bakawatch_realtime::room::security::set_youtube_iframe;
+    use bakawatch_schema::room::rules::security::set_youtube_iframe;
     let mut s = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
     // No override: the server default shines through.
     let snap = snapshot(&s, true);

@@ -5,8 +5,8 @@ use axum::http::StatusCode;
 use bakawatch_schema::instant::from_unix_millis;
 use serde_json::json;
 
-use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::action_detail::ActionLogDetail;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{Participant, Role};
 
 use super::common::*;

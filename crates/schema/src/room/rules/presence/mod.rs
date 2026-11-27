@@ -1,19 +1,17 @@
 //! Presence, seek-preview, shared-pointer, and viewer-preference mutations.
 //!
-//! Pure `apply_*` functions over [`RoomState`](bakawatch_schema::room::RoomState): the transport persists
+//! Pure `apply_*` functions over [`RoomState`](crate::room::RoomState): the transport persists
 //! (CAS on live, direct on fake) and fans out. The gate restricts these to owner/moderator;
 //! the WS buckets for `seek:preview` and `participant:update` run in the router. Every failure
 //! nacks `invalid_payload` (`room_not_found` for unknown rooms at the call site).
 
-use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::RoomState;
-use bakawatch_schema::shared::PresenceEntry;
-use bakawatch_schema::shared::playback::MAX_POSITION_MS;
-use bakawatch_schema::shared::{
-    ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
-};
+use crate::instant::from_unix_millis;
+use crate::room::RoomState;
+use crate::shared::PresenceEntry;
+use crate::shared::playback::MAX_POSITION_MS;
+use crate::shared::{ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage};
 
-use bakawatch_schema::room::SeekPreview;
+use crate::room::SeekPreview;
 
 mod cursor;
 

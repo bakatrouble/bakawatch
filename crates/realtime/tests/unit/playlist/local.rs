@@ -1,9 +1,9 @@
 use bakawatch_realtime::playlist::cmd::PlaylistCmdError;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
 use bakawatch_realtime::playlist::local::*;
-use bakawatch_realtime::room::gate;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::gate;
 use bakawatch_schema::room::{OwnerKind, Role};
 
 const UUID: &str = "550e8400-e29b-41d4-a716-446655440000";

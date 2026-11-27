@@ -41,7 +41,7 @@ The state lives in the ephemeral half of the room (Valkey, see
 | `playback.stallNotice` | playback | `{userIds, atMs}` set when a wait ended with a viewer capped. |
 
 Constants: `WAIT_THRESHOLD_MS = 500`, `WAIT_CAP_MS = 30_000`
-(`crates/realtime/src/room/playback/wait.rs`). The client copies the cap for
+(`crates/schema/src/room/rules/playback/wait.rs`). The client copies the cap for
 its notice text (`web/src/player/buffering-wait.ts`).
 
 The room ticker (every 250 ms, per room with members) runs the evaluation on the

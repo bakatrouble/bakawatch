@@ -15,8 +15,8 @@
 use argon2::{Argon2, PasswordHasher, PasswordVerifier};
 
 use crate::identity::IdentityError;
-use crate::room::security::RoomSecurityError;
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::security::RoomSecurityError;
 
 /// Shared `JoinError` message: carries no secret and no hash.
 #[must_use]
@@ -90,8 +90,8 @@ pub async fn set_join_password_async(
     let owned = password.to_owned();
     let (hash, salt) = blocking(move || hash_join_password(&owned))
         .await
-        .map_err(|error| RoomSecurityError::from(&error))??;
-    crate::room::security::apply_join_password(state, hash, salt, now_ms);
+        .map_err(|error| room_security_join_error(&error))??;
+    bakawatch_schema::room::rules::security::apply_join_password(state, hash, salt, now_ms);
     Ok(())
 }
 
@@ -108,7 +108,7 @@ pub async fn verify_join_password_async(
     let owned = given.to_owned();
     blocking(move || verify_phc(&owned, &stored))
         .await
-        .map_err(|error| RoomSecurityError::from(&error))
+        .map_err(|error| room_security_join_error(&error))
 }
 
 impl From<&tokio::task::JoinError> for IdentityError {
@@ -118,9 +118,8 @@ impl From<&tokio::task::JoinError> for IdentityError {
     }
 }
 
-impl From<&tokio::task::JoinError> for RoomSecurityError {
-    /// Map a failed blocking task to the room-security error.
-    fn from(error: &tokio::task::JoinError) -> Self {
-        RoomSecurityError::Hash(blocking_failed(error))
-    }
+/// Map a failed blocking task to the room-security error.
+#[must_use]
+pub fn room_security_join_error(error: &tokio::task::JoinError) -> RoomSecurityError {
+    RoomSecurityError::Hash(blocking_failed(error))
 }

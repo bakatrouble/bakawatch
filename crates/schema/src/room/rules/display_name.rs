@@ -11,10 +11,10 @@
 //! into this module with an already authorized request. These functions
 //! mutate the room state unconditionally.
 
-use bakawatch_schema::instant::from_unix_millis;
+use crate::instant::from_unix_millis;
 use thiserror::Error;
 
-use bakawatch_schema::room::RoomState;
+use crate::room::RoomState;
 
 /// Errors from room display-name changes ([`set_display_name`]).
 #[derive(Debug, Error, PartialEq, Eq)]

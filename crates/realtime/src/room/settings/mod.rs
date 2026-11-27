@@ -6,8 +6,8 @@ use std::future::Future;
 
 use bakawatch_schema::instant::from_unix_millis;
 
-use crate::room::state::now_ms;
 use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{Role, RoomState, SponsorBlockPatch};
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::Store;

@@ -10,7 +10,7 @@
 //! back, whose state is gone, or that have no successor leave the queue
 //! unchanged. A room whose CAS conflicts stays queued for the next pass.
 //!
-//! [`prune_successor`]: crate::room::ownership::prune_successor
+//! [`prune_successor`]: bakawatch_schema::room::rules::ownership::prune_successor
 
 use std::future::Future;
 use std::time::Duration;
@@ -18,9 +18,9 @@ use std::time::Duration;
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
 
-use crate::room::actionlog::action_log_limit;
-use crate::room::ownership::{OwnerKindResolver, transfer_ownership_on_prune};
-use crate::room::state::now_ms;
+use bakawatch_schema::room::rules::actionlog::action_log_limit;
+use bakawatch_schema::room::rules::ownership::{OwnerKindResolver, transfer_ownership_on_prune};
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::live::CasOutcome;

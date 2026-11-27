@@ -16,12 +16,12 @@
 //! `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion,
 //! defaultJoinRole}`.
 //!
-//! [`RoomSecurity`]: bakawatch_schema::room::RoomSecurity
+//! [`RoomSecurity`]: crate::room::RoomSecurity
 
-use bakawatch_schema::instant::from_unix_millis;
+use crate::instant::from_unix_millis;
 use thiserror::Error;
 
-use bakawatch_schema::room::{Role, RoomState};
+use crate::room::{Role, RoomState};
 
 /// Errors from room-security mutations.
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -45,7 +45,7 @@ pub enum ParticipantRoleError {
     UnknownParticipant,
     /// The target is the persisted room owner, whose role is ownership
     /// itself (WS `cannot_change_owner`). Ownership moves only via
-    /// [`crate::room::ownership::transfer_ownership`], never by role edit.
+    /// [`crate::room::rules::ownership::transfer_ownership`], never by role edit.
     #[error("cannot change the owner's role")]
     CannotChangeOwner,
 }

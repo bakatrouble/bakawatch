@@ -4,7 +4,7 @@ use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::{Role, RoomState};
 
 use crate::dispatch::join::SessionKind;
-use crate::room::gate::can_mutate;
+use bakawatch_schema::room::rules::gate::can_mutate;
 use bakawatch_store::Store;
 
 use super::PlaylistRestError;

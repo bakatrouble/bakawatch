@@ -15,9 +15,9 @@ use bakawatch_realtime::config::RealtimeArgs;
 use bakawatch_realtime::room::lifecycle::sweep::{
     SweepOutcome, TEMP_ROOM_EMPTY_TTL_MS, sweep_once, sweepable,
 };
-use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::rooms::generate_random_slug;

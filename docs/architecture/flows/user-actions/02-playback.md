@@ -9,7 +9,7 @@ All synced actions go over the room WebSocket (`GET /api/ws`). Playlist
 mutations moved to REST (see `03-playlist.md`), but playback stayed on the
 socket.
 
-The server gate (`crates/realtime/src/room/gate.rs`) classifies:
+The server gate (`crates/schema/src/room/rules/gate.rs`) classifies:
 `playback:play|pause|seek|rate`, `sponsorblock:cancel|undo` and
 `seek:preview` as `Mutate` → owner/moderator only. `playlist:advance` is
 special: `skip` needs the mutation right, `ended` is accepted from any role
@@ -73,7 +73,7 @@ advisory and range-checked `0..=86400000`
    (`roomId` or the socket's joined room), then `apply_update` runs
    `backend.update_room` (`room_state_update`, CAS on `revision`, up to 8
    attempts) with `playback::apply_command`.
-3. `crates/realtime/src/room/playback/mod.rs:set_paused`:
+3. `crates/schema/src/room/rules/playback/mod.rs:set_paused`:
    - a command that asks for the state the room is already in changes
      nothing (`changed = false`); the sender alone gets the current
      `room:control` so a stale view self-corrects;
@@ -193,7 +193,7 @@ control still renders).
 **Backend chain.**
 
 - `playback:seek` → `crates/ws/src/inbound/playback.rs` →
-  `apply_seek_logged` (`crates/realtime/src/room/playback/mod.rs`): the
+  `apply_seek_logged` (`crates/schema/src/room/rules/playback/mod.rs`): the
   target is clamped to the current item's known duration, the anchor is set,
   `server_now_ms` advances monotonically, `generation` and
   `revision` bump, and an action-log entry is written **unless**
@@ -201,7 +201,7 @@ control still renders).
   one cell per 10 ms (100/s sustained), far above the client's ~4/s
   in-progress rate.
 - `seek:preview` → `crates/ws/src/inbound/presence_media.rs` →
-  `apply_seek_preview` (`crates/realtime/src/room/presence/mod.rs`): sets
+  `apply_seek_preview` (`crates/schema/src/room/rules/presence/mod.rs`): sets
   `playback.seekPreview {userId, targetMs, active, updatedAt}` (or clears on
   `active:false`), does **not** move the anchor or bump the revision, and fans
   out `room:control`.
@@ -260,7 +260,7 @@ Two distinct behaviours exist.
 `1×`, `1.25×`, `1.5×`, `2×`; `aria-label="rate <n>"`) → `Control.vue:sendRate`
 → `{type:'playback:rate', roomId, playbackRate}` clamped client-side to
 0.25–3. Server: `Router::route` (no bucket) → gate → `apply_rate`
-(`crates/realtime/src/room/playback/mod.rs`): freezes the projected playhead into the
+(`crates/schema/src/room/rules/playback/mod.rs`): freezes the projected playhead into the
 anchor, sets `playback_rate`, bumps generation/revision, logs
 `playback:rate {playbackRate}`; fans out `room:control` + `room:snapshot`.
 Every client then applies the new room rate
@@ -316,7 +316,7 @@ removed. There is no playlist-loop message either.
 
 **Where it starts.** A viewer's own `participant:update` heartbeat (automatic,
 see `04-presence-and-cursor.md`) reports `loading: true`. The server starts a wait only
-for owner/moderator stalls: `crates/realtime/src/room/playback/wait.rs`.
+for owner/moderator stalls: `crates/schema/src/room/rules/playback/wait.rs`.
 
 **Backend chain.**
 
@@ -363,7 +363,7 @@ each item's `sponsorSegments`. `web/src/stores/room.ts` stores settings and comp
 (`SkinTimeSlider.vue`).
 
 **Automatic skip.** The ticker calls
-`crates/realtime/src/room/playback/sponsor.rs:evaluate_skip`: when the
+`crates/schema/src/room/rules/playback/sponsor.rs:evaluate_skip`: when the
 projected playhead enters a segment whose category is `skip`, a pending skip
 is recorded; after `SKIP_GRACE_MS` (2 s) the room seeks to the segment end,
 logs `playback.skip`, and the `room:control` broadcast carries the new position
@@ -415,7 +415,7 @@ shape, `room_not_found`.
 - No next item: emit `local-seek(duration)` then `local-pause`, i.e. the
   normal seek + pause path, which stops the room at the end.
 
-**Backend chain.** `crates/realtime/src/room/gate.rs:authorize_advance`
+**Backend chain.** `crates/schema/src/room/rules/gate.rs:authorize_advance`
 allows `ended` for every role; `crates/realtime/src/playlist/advance.rs:advance`
 then:
 - no-op when `itemId` is not the current head, or the playlist has fewer than

@@ -1,5 +1,7 @@
-use bakawatch_realtime::room::state::{add_participant, append_action_log, remove_participant};
 use bakawatch_schema::instant::from_unix_millis;
+use bakawatch_schema::room::rules::state::{
+    add_participant, append_action_log, remove_participant,
+};
 use bakawatch_schema::room::{
     ActionLogEntry, OwnerKind, Participant, PlaylistItem, PresenceFields, Role, RoomState,
     create_room_state,

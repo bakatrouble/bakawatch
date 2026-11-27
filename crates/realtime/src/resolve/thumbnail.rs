@@ -13,13 +13,13 @@
 use bakawatch_schema::instant::from_unix_millis;
 
 use crate::config::WsConfig;
-use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::thumbnail::keys::{thumbnail_key, thumbnail_url};
 use bakawatch_media::thumbnail::{ThumbnailCache, generate_thumbnail};
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_store::Store;
 
 /// One pending generation: the room/item to stamp, the cache key derived

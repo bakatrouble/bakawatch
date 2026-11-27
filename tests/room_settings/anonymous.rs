@@ -6,8 +6,8 @@ use serde_json::json;
 use tower_sessions::MemoryStore;
 
 use bakawatch_realtime::identity::hash_secret;
-use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 use bakawatch_store::test_helpers::live_store;
 

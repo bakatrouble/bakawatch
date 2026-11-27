@@ -2,10 +2,10 @@
 //!
 //! Mirrors the stored `room:{id}:state` JSON. All wire names are camelCase
 //! via `serde(rename_all)`. Ownership transfer itself lives in
-//! [`crate::room::ownership`]; the helpers here never change owner fields.
+//! [`crate::room::rules::ownership`]; the helpers here never change owner fields.
 
-use bakawatch_schema::instant::from_unix_millis;
-use bakawatch_schema::room::{ActionLogEntry, Participant, RoomState};
+use crate::instant::from_unix_millis;
+use crate::room::{ActionLogEntry, Participant, RoomState};
 
 /// Current unix time in millis, passed explicitly into the pure helpers by their callers.
 #[allow(

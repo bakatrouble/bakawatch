@@ -10,7 +10,7 @@ text, `aria-label`, `title`, or component instead.
 
 Roles used below: `owner`, `moderator`, `guest`. The server derives the role
 from the room record, never from the surface: `can_mutate` is true for owner
-and moderator only (`crates/realtime/src/room/gate.rs:can_mutate`). Surface
+and moderator only (`crates/schema/src/room/rules/gate.rs:can_mutate`). Surface
 (`room`, `player`, `control`, `embed`) is carried on the socket but does not
 change the gate.
 

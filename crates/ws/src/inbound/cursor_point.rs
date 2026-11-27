@@ -12,10 +12,10 @@ use bakawatch_schema::shared::{CursorPointMessage, FanoutEvent};
 use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
-use bakawatch_realtime::room::playback::control_event;
-use bakawatch_realtime::room::presence::{PresenceError, apply_cursor_point};
-use bakawatch_realtime::room::state::now_ms;
 use bakawatch_realtime::room::store::RoomStateUpdateError;
+use bakawatch_schema::room::rules::playback::control_event;
+use bakawatch_schema::room::rules::presence::{PresenceError, apply_cursor_point};
+use bakawatch_schema::room::rules::state::now_ms;
 
 async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> bool {
     send_values(out_tx, vec![error_event(code, None)]).await

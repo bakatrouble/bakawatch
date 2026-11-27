@@ -1,7 +1,7 @@
 use bakawatch_realtime::hub::RoomHub;
-use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
 
 #[tokio::test]

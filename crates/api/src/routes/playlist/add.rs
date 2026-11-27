@@ -24,8 +24,8 @@ use bakawatch_realtime::playlist::local::{AddLocalParams, add_local};
 use bakawatch_realtime::playlist::preview_jellyfin::names_collection;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
 use bakawatch_realtime::playlist::rest::mutation::{FollowUp, RestIdentity, RestMutation, mutate};
-use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::http::{AddLocalRequest, AddUrlRequest};
+use bakawatch_schema::room::rules::state::now_ms;
 
 /// Queue a remote URL.
 ///

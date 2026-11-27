@@ -4,12 +4,12 @@
 use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
-use bakawatch_realtime::room::playback::wait::{
+use bakawatch_schema::room::rules::playback::wait::{
     WAIT_CAP_MS, WAIT_THRESHOLD_MS, evaluate_wait, wait_pending,
 };
-use bakawatch_realtime::room::playback::{apply_pause, apply_play, apply_seek_logged};
-use bakawatch_realtime::room::presence::apply_participant_update;
-use bakawatch_realtime::room::state::add_participant;
+use bakawatch_schema::room::rules::playback::{apply_pause, apply_play, apply_seek_logged};
+use bakawatch_schema::room::rules::presence::apply_participant_update;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{
     OwnerKind, Participant, PlaylistItem, Role, RoomState, create_room_state,
 };

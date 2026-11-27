@@ -33,7 +33,7 @@ the pair is ignored. `hub` is `Some` in production.
      `403 unauthorized` ("anonymous identity does not match this room");
    - role = `owner` when the caller id equals `owner_id`, else the participant row's role,
      else `room_security.default_join_role`;
-   - `can_mutate(Room, role)` (`crates/realtime/src/room/gate.rs`) must pass; otherwise
+   - `can_mutate(Room, role)` (`crates/schema/src/room/rules/gate.rs`) must pass; otherwise
      `403 unauthorized` ("owner or moderator role required for playlist mutations").
 3. **Apply** (`mutation.rs:mutate`): `PlaylistCtx {actor_id, now_ms, playlist_limit,
    action_log_limit}` from `WsConfig`; the op mutates the state and may return a

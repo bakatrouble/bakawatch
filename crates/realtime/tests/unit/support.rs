@@ -3,8 +3,8 @@
 
 use bakawatch_realtime::identity::IdentityError;
 use bakawatch_realtime::identity::argon::{hash_join_password, verify_secret_async};
-use bakawatch_realtime::room::security::{RoomSecurityError, apply_join_password};
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::security::{RoomSecurityError, apply_join_password};
 use bakawatch_schema::shared::{PlaybackCommand, PlaybackError, PlaylistCommand};
 use bakawatch_schema::ws::ClientMessage;
 use bakawatch_schema::ws::client::NotPlaylistCommand;

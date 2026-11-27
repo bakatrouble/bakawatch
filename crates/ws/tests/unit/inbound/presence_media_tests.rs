@@ -14,8 +14,8 @@ use bakawatch_ws::inbound::SocketState;
 
 use crate::common::{drain, envelope, nack_code, owner_sock, test_state};
 use bakawatch_realtime::dispatch::join::SessionKind;
-use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::state::add_participant;
 use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 use bakawatch_schema::shared::RoomControlPayload;
 use bakawatch_schema::ws::ServerMessage;

@@ -1,5 +1,5 @@
-use bakawatch_realtime::room::gate::*;
 use bakawatch_schema::room::Role;
+use bakawatch_schema::room::rules::gate::*;
 use bakawatch_schema::shared::SessionKind;
 
 const SESSIONS: [SessionKind; 4] = [

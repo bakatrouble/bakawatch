@@ -2,7 +2,7 @@
 
 Source: `crates/ws/src/transport/*`, `crates/ws/src/inbound/mod.rs`,
 `crates/ws/src/lib.rs`, `crates/realtime/src/dispatch/router/*`,
-`crates/realtime/src/room/gate.rs`, `crates/ratelimit/src/room.rs`,
+`crates/schema/src/room/rules/gate.rs`, `crates/ratelimit/src/room.rs`,
 `crates/schema/src/ws/**`.
 
 ## Module map

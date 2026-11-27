@@ -1,9 +1,9 @@
-use bakawatch_realtime::room::security::*;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::security::*;
 use bakawatch_schema::shared::room::security::RoomSecurityPublic;
 
 fn sample_state() -> RoomState {
@@ -124,8 +124,8 @@ fn join_password_updated_at_changes_on_set_and_clear() {
 
 #[test]
 fn participant_role_update_guest_to_moderator() {
-    use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
+    use bakawatch_schema::room::rules::state::add_participant;
     let mut s = sample_state();
     add_participant(
         &mut s,
@@ -149,8 +149,8 @@ fn participant_role_update_guest_to_moderator() {
 
 #[test]
 fn participant_role_update_rejects_owner_self_demotion() {
-    use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
+    use bakawatch_schema::room::rules::state::add_participant;
     let mut s = sample_state();
     add_participant(
         &mut s,
@@ -167,8 +167,8 @@ fn participant_role_update_rejects_owner_self_demotion() {
 
 #[test]
 fn participant_role_update_rejects_unknown_participant() {
-    use bakawatch_realtime::room::state::add_participant;
     use bakawatch_schema::room::Participant;
+    use bakawatch_schema::room::rules::state::add_participant;
     let mut s = sample_state();
     add_participant(
         &mut s,

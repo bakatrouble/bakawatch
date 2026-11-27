@@ -7,7 +7,7 @@ use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_realtime::hub::local_media::ReadyMeta;
-use bakawatch_realtime::room::gate::{self, UNAUTHORIZED_CODE};
+use bakawatch_schema::room::rules::gate::{self, UNAUTHORIZED_CODE};
 
 // Run a C2S `local-media:chunk`: route the provider's answer to the
 // parked `local-media:read` request. Late or unknown `requestId`s are

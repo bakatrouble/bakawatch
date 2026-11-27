@@ -17,12 +17,12 @@ use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_realtime::dispatch::{presence_batch_event, s2c::presence_entries};
-use bakawatch_realtime::room::playback::control_event;
-use bakawatch_realtime::room::presence::{
+use bakawatch_realtime::room::store::RoomStateUpdateError;
+use bakawatch_schema::room::rules::playback::control_event;
+use bakawatch_schema::room::rules::presence::{
     PresenceError, apply_participant_update, apply_seek_preview, apply_viewer_preferences,
 };
-use bakawatch_realtime::room::state::now_ms;
-use bakawatch_realtime::room::store::RoomStateUpdateError;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };

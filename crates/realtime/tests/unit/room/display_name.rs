@@ -1,8 +1,8 @@
-use bakawatch_realtime::room::display_name::*;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::display_name::*;
 
 fn sample_state() -> RoomState {
     create_room_state("room-1", "owner-1", OwnerKind::User, 1_700_000_000_000)

@@ -104,7 +104,7 @@ async fn wrong_secret_and_missing_pair_are_denied() {
 #[tokio::test]
 async fn denials_carry_the_shared_gate_rule() {
     use bakawatch_realtime::dispatch::join::SessionKind;
-    use bakawatch_realtime::room::gate::can_mutate;
+    use bakawatch_schema::room::rules::gate::can_mutate;
 
     // The helper decides through the shared gate function, not a copy:
     // whatever `can_mutate` says for the derived role is the answer.

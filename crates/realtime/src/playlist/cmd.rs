@@ -9,8 +9,6 @@
 use bakawatch_schema::instant::from_unix_millis;
 
 use crate::dispatch::router::{INVALID_PAYLOAD_CODE, error_event};
-use crate::room::actionlog::append_with_limit;
-use crate::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_egress::guard::{
     AllowList, DnsLookup, assert_public_http_url_resolved_with_allowlist,
 };
@@ -18,6 +16,8 @@ use bakawatch_schema::room::action_detail::{
     ActionLogDetail, PlaylistAddDetail, PlaylistItemDetail, PlaylistReorderDetail,
     PlaylistResolveDetail, ResolveStatus,
 };
+use bakawatch_schema::room::rules::actionlog::append_with_limit;
+use bakawatch_schema::room::rules::gate::UNAUTHORIZED_CODE;
 use bakawatch_schema::room::{ActionLogEntry, PlaylistItem, RoomState};
 use bakawatch_schema::ws::ServerMessage;
 

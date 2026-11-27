@@ -14,7 +14,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use thiserror::Error;
 
-use crate::room::ownership::OwnerKindResolver;
+use bakawatch_schema::room::rules::ownership::OwnerKindResolver;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::live::{CasOutcome, LockedUpdate, RoomStoreError};

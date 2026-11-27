@@ -45,7 +45,7 @@ pub enum SyncOutcome {
 // Apply one decoded playlist command without resolving. Pure state
 // mutation + revision bump + action log; persistence and emission stay with
 // the caller. `can_mutate` is the sender's mutation permission (from
-// [`crate::room::gate::can_mutate`]): the `playlist:advance` op enforces it for
+// [`bakawatch_schema::room::rules::gate::can_mutate`]): the `playlist:advance` op enforces it for
 // `skip` and for uncorroborated `ended` reports, so both backends reject
 // identically.
 //

@@ -15,8 +15,8 @@ use serde_json::Value;
 
 use crate::identity::argon::verify_join_password_async;
 use crate::room::lifecycle::admission::anonymous_caller;
-use crate::room::security::RoomSecurityError;
 use bakawatch_schema::room::caller::Caller;
+use bakawatch_schema::room::rules::security::RoomSecurityError;
 use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::ws::ServerMessage;
 

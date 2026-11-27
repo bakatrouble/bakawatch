@@ -5,11 +5,11 @@ use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
 use crate::resolve::live;
 use crate::resolve::mint::MintTarget;
 use crate::resolve::prepared::{apply_prepared, prepare_outcome};
-use crate::room::state::now_ms;
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::Store;
 

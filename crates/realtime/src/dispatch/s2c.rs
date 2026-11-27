@@ -117,6 +117,8 @@ pub fn presence_entries(state: &RoomState) -> Vec<PresenceEntry> {
         )
     });
     ids.into_iter()
-        .filter_map(|user_id| crate::room::presence::presence_entry(user_id, state))
+        .filter_map(|user_id| {
+            bakawatch_schema::room::rules::presence::presence_entry(user_id, state)
+        })
         .collect()
 }

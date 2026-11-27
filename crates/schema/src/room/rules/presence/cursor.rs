@@ -3,11 +3,11 @@
 //! the anchor and never bumps the revision; unlike it, several viewers may
 //! hold a marker at once.
 
-use bakawatch_schema::instant::from_unix_millis;
+use crate::instant::from_unix_millis;
 use std::collections::HashMap;
 
-use bakawatch_schema::room::{CursorPointer, RoomState};
-use bakawatch_schema::shared::CursorPointMessage;
+use crate::room::{CursorPointer, RoomState};
+use crate::shared::CursorPointMessage;
 
 use super::PresenceError;
 

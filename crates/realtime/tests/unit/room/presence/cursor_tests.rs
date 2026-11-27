@@ -4,9 +4,9 @@
 use bakawatch_schema::instant::from_unix_millis;
 use serde_json::{Value, json};
 
-use bakawatch_realtime::room::presence::*;
-use bakawatch_realtime::room::state::{add_participant, remove_participant};
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::presence::*;
+use bakawatch_schema::room::rules::state::{add_participant, remove_participant};
 use bakawatch_schema::room::{OwnerKind, Participant, Role, create_room_state};
 use bakawatch_schema::shared::CursorPointMessage;
 

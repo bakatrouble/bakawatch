@@ -11,8 +11,8 @@ use super::rooms::Departure;
 use crate::dispatch::presence_batch_event;
 use crate::dispatch::s2c::presence_entries;
 use crate::room::lifecycle::prune::schedule_owner_prune;
-use crate::room::state::{now_ms, remove_participant};
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::state::{now_ms, remove_participant};
 use bakawatch_schema::shared::FanoutEvent;
 
 impl RoomHub {

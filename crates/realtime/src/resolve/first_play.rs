@@ -25,12 +25,12 @@ use crate::config::WsConfig;
 use crate::playlist::cmd::PlaylistCtx;
 use crate::resolve::mint::MintTarget;
 use crate::resolve::prepared::{apply_prepared, prepare_outcome};
-use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
 use bakawatch_egress::guard::{AllowList, DnsLookup};
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::ytdlp::HeartbeatGuard;
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_store::Store;
 use bakawatch_store::repos::leases::{
     encode_pending_member, fresh_lock_token, heartbeat_interval, lock_heartbeat_ttl_secs,

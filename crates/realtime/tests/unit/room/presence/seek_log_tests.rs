@@ -8,8 +8,8 @@
 use serde_json::{Value, json};
 
 use crate::support::decode_playback;
-use bakawatch_realtime::room::playback::apply_command;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::playback::apply_command;
 use bakawatch_schema::room::{OwnerKind, RoomState};
 use bakawatch_schema::shared::PlaybackError;
 

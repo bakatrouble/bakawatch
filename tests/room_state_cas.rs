@@ -25,12 +25,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use serde_json::json;
 
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
-use bakawatch_realtime::room::playback::apply_play;
 use bakawatch_realtime::room::store::{
     ROOM_STATE_CAS_MAX_ATTEMPTS, RoomStateUpdateError, room_state_update_with,
 };
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::playback::apply_play;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem, RoomState};
 use bakawatch_schema::shared::PlaybackError;
 use bakawatch_store::repos::live::CasOutcome;

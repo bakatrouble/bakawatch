@@ -4,7 +4,7 @@ Sources: `crates/schema/src/shared/playlist/{command,import}.rs`,
 `crates/ws/src/inbound/playlist.rs`,
 `crates/realtime/src/playlist/{cmd,advance,player_writeback,preview}.rs`,
 `crates/realtime/src/resolve/live.rs`, `crates/realtime/src/hub/{playlist,preview}.rs`,
-`crates/realtime/src/room/gate.rs`,
+`crates/schema/src/room/rules/gate.rs`,
 `web/src/composables/{usePlaylist,playlistMessages}.ts`.
 
 Four queue/write-back commands plus one preview request. The four commands

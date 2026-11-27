@@ -2,12 +2,12 @@
 
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::room::lifecycle::prune::{OWNER_PRUNE_GRACE_MS, PruneOutcome, prune_once};
-use bakawatch_realtime::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
-use bakawatch_realtime::room::state::{add_participant, now_ms};
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::action_detail::{
     ActionLogDetail, OwnershipTransferredDetail, TransferReason,
 };
+use bakawatch_schema::room::rules::ownership::OWNERSHIP_TRANSFERRED_ACTION;
+use bakawatch_schema::room::rules::state::{add_participant, now_ms};
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState, create_room_state};
 use bakawatch_store::Store;
 

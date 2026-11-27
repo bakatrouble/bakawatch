@@ -30,9 +30,9 @@ use std::sync::{Arc, Mutex};
 use crate::config::WsConfig;
 use crate::hub::fanout::Fanout;
 use crate::resolve::live::run_resolver_uncached;
-use crate::room::state::now_ms;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_store::Store;
 
 /// Cooldown between two refreshes of the same item (60 s): a second stale

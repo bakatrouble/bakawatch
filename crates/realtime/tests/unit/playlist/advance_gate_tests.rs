@@ -12,8 +12,8 @@
 use crate::support::decode_playlist;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
 use bakawatch_realtime::resolve::live::SyncOutcome;
-use bakawatch_realtime::room::gate::UNAUTHORIZED_CODE;
 use bakawatch_schema::room::create_room_state;
+use bakawatch_schema::room::rules::gate::UNAUTHORIZED_CODE;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 
 const NOW: i64 = 1_700_000_000_000;

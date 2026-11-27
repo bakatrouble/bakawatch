@@ -178,7 +178,7 @@ and equals `items[0].id` (the head of the queue, which is the current item). Oth
 
 | Export | Value / behaviour |
 | --- | --- |
-| `WAIT_CAP_SEC` | `30` — matches `WAIT_CAP_MS` in `crates/realtime/src/room/playback/wait.rs` |
+| `WAIT_CAP_SEC` | `30` — matches `WAIT_CAP_MS` in `crates/schema/src/room/rules/playback/wait.rs` |
 | `STALL_NOTICE_MS` | `8000` — how long the "stopped waiting" note stays |
 | `joinNames(userIds, nameOf)` | Comma-joined names in order; an unknown id renders as the id |
 | `waitingText(wait, nameOf)` | `"Waiting for <names>…"`, or `null` when there is no wait |

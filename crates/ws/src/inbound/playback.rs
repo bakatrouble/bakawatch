@@ -6,10 +6,10 @@ use super::{SocketState, send_values};
 use crate::WsState;
 use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_realtime::dispatch::snapshot::build_snapshot_message;
-use bakawatch_realtime::room::playback;
-use bakawatch_realtime::room::state::now_ms;
 use bakawatch_realtime::room::store::RoomStateUpdateError;
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::playback;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::{PlaybackCommand, PlaybackOp};
 use bakawatch_schema::ws::ClientMessage;
 

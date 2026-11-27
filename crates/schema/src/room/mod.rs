@@ -11,6 +11,7 @@ pub mod participant;
 pub mod playback;
 pub mod playlist;
 pub mod presence;
+pub mod rules;
 pub mod security_record;
 pub mod split;
 pub mod sponsor;

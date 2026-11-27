@@ -24,8 +24,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::room::lifecycle::delete::{DeleteError, remove_room_data};
-use crate::room::state::now_ms;
 use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_store::Store;
 use bakawatch_store::repos::rooms::is_permanent;
 use bakawatch_store::sql::SqlStoreError;

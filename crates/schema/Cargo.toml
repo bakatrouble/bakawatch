@@ -5,6 +5,8 @@ license = "GPL-3.0-only"
 edition = "2024"
 
 [dependencies]
+num-traits.workspace = true
+thiserror.workspace = true
 tracing.workspace = true
 serde.workspace = true
 serde_json.workspace = true
