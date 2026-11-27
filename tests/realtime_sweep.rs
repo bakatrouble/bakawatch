@@ -43,10 +43,9 @@ async fn put_room(store: &Store, state: &RoomState) {
         .release_claim(&state.room_id)
         .await
         .expect("release previous record");
-    let json = serde_json::to_string(state).expect("state serializes");
     let claimed = store
         .live
-        .claim_slug(&state.room_id, &json)
+        .claim_slug(&state.room_id, state)
         .await
         .expect("claim slug");
     assert!(claimed, "slug is free for the fixture room");

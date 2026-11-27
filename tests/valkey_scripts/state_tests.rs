@@ -15,18 +15,12 @@ async fn valkey_slug_claim_race() {
     let slug = format!("race-{}-{}", std::process::id(), stamp());
     live.live.release_claim(&slug).await.expect("pre-clean");
 
-    let valid = serde_json::to_string(&create_room_state(
-        &slug,
-        "u1",
-        bakawatch_schema::room::OwnerKind::User,
-        1,
-    ))
-    .expect("state serializes");
+    let valid = create_room_state(&slug, "u1", bakawatch_schema::room::OwnerKind::User, 1);
     let mut tasks = Vec::new();
     for _ in 0..16 {
-        let (s, id, json) = (live.clone(), slug.clone(), valid.clone());
+        let (s, id, state) = (live.clone(), slug.clone(), valid.clone());
         tasks.push(tokio::spawn(async move {
-            claim_custom_slug(&s, &id, &json).await
+            claim_custom_slug(&s, &id, &state).await
         }));
     }
     let mut wins = 0;
@@ -40,13 +34,7 @@ async fn valkey_slug_claim_race() {
     assert_eq!(wins, 1, "exactly one concurrent claim must win");
 
     let random = claim_random_slug(&live, |candidate| {
-        Ok(serde_json::to_string(&create_room_state(
-            candidate,
-            "u1",
-            bakawatch_schema::room::OwnerKind::User,
-            1,
-        ))
-        .expect("state serializes"))
+        create_room_state(candidate, "u1", bakawatch_schema::room::OwnerKind::User, 1)
     })
     .await
     .expect("random claim");

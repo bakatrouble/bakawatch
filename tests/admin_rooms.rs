@@ -30,10 +30,7 @@ use bakawatch_store::test_helpers::live_store;
 async fn put_room(store: &Store, state: &RoomState) {
     let claimed = store
         .live
-        .claim_slug(
-            &state.room_id,
-            &serde_json::to_string(state).expect("state serializes"),
-        )
+        .claim_slug(&state.room_id, state)
         .await
         .expect("claim writes");
     assert!(claimed, "fresh slug claims");
@@ -45,10 +42,7 @@ async fn index_ghost(store: &Store, room_id: &str) {
     let state = create_room_state(room_id, "u1", OwnerKind::User, 1000);
     let claimed = store
         .live
-        .claim_slug(
-            room_id,
-            &serde_json::to_string(&state).expect("state serializes"),
-        )
+        .claim_slug(room_id, &state)
         .await
         .expect("ghost claim writes");
     assert!(claimed, "fresh ghost slug claims");

@@ -14,17 +14,16 @@ impl LiveRoomsRepo {
     /// # Errors
     ///
     /// A Valkey failure.
-    pub async fn claim_slug(&self, slug: &str, state_json: &str) -> Result<bool, StoreError> {
-        self.claim_record(slug, state_json).await
+    pub async fn claim_slug(&self, slug: &str, state: &RoomState) -> Result<bool, StoreError> {
+        self.claim_record(slug, state).await
     }
 
     /// Claim `slug` for a fresh record: the durable row is the exclusive
     /// claim (the unique slug), then the live half, the resolved items, and
     /// the index follow. A failure after the row is written releases the
     /// claim again, so a failed claim leaves nothing behind.
-    pub async fn claim_record(&self, slug: &str, state_json: &str) -> Result<bool, StoreError> {
-        let mut state: RoomState = serde_json::from_str(state_json)
-            .map_err(|err| StoreError::client_detail("room record", err.to_string()))?;
+    pub async fn claim_record(&self, slug: &str, state: &RoomState) -> Result<bool, StoreError> {
+        let mut state = state.clone();
         state.room_id = slug.to_owned();
         let parts = bakawatch_schema::room::split::split(&state);
         if !self

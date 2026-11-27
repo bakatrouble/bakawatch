@@ -87,18 +87,17 @@ async fn live_valkey_slug_claim_race() {
     let slug = format!("race-{tag}");
     store.live.release_claim(&slug).await.expect("pre-clean");
 
-    let valid = serde_json::to_string(&bakawatch_schema::room::create_room_state(
+    let valid = bakawatch_schema::room::create_room_state(
         &slug,
         "u1",
         bakawatch_schema::room::OwnerKind::User,
         1,
-    ))
-    .expect("state serializes");
+    );
     let mut tasks = Vec::new();
     for _ in 0..16 {
-        let (s, id, json) = (store.clone(), slug.clone(), valid.clone());
+        let (s, id, state) = (store.clone(), slug.clone(), valid.clone());
         tasks.push(tokio::spawn(async move {
-            claim_custom_slug(&s, &id, &json).await
+            claim_custom_slug(&s, &id, &state).await
         }));
     }
     let mut wins = 0;
@@ -117,14 +116,11 @@ async fn live_valkey_slug_claim_race() {
 
     // Random claim lands a valid slug; release frees state + index entry.
     let random = claim_random_slug(&store, |candidate| {
-        Ok(
-            serde_json::to_string(&bakawatch_schema::room::create_room_state(
-                candidate,
-                "u1",
-                bakawatch_schema::room::OwnerKind::User,
-                1,
-            ))
-            .expect("state serializes"),
+        bakawatch_schema::room::create_room_state(
+            candidate,
+            "u1",
+            bakawatch_schema::room::OwnerKind::User,
+            1,
         )
     })
     .await
@@ -155,15 +151,13 @@ async fn live_valkey_slug_reclaim_after_release() {
     store.live.release_claim(&slug).await.expect("pre-clean");
     let mut winner = create_room_state(&slug, "u1", OwnerKind::User, 1_000);
     winner.display_name = Some("winner".to_owned());
-    let winner_json = serde_json::to_string(&winner).expect("winner json");
 
-    claim_custom_slug(&store, &slug, &winner_json)
+    claim_custom_slug(&store, &slug, &winner)
         .await
         .expect("first");
     let mut loser = winner.clone();
     loser.display_name = Some("loser".to_owned());
-    let loser_json = serde_json::to_string(&loser).expect("loser json");
-    assert!(claim_custom_slug(&store, &slug, &loser_json).await.is_err());
+    assert!(claim_custom_slug(&store, &slug, &loser).await.is_err());
     assert_eq!(
         store
             .live
@@ -177,7 +171,7 @@ async fn live_valkey_slug_reclaim_after_release() {
         "loser must not overwrite the winner's state"
     );
     store.live.release_claim(&slug).await.expect("release");
-    claim_custom_slug(&store, &slug, &loser_json)
+    claim_custom_slug(&store, &slug, &loser)
         .await
         .expect("re-claim");
     store.live.release_claim(&slug).await.expect("cleanup");

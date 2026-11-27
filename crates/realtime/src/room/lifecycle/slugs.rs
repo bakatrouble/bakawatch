@@ -13,8 +13,8 @@
 
 use thiserror::Error;
 
+use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
-use bakawatch_store::room_state::RoomStoreError;
 use bakawatch_store::slugs::{generate_random_slug, is_valid_slug};
 use bakawatch_store::valkey::StoreError;
 
@@ -36,11 +36,6 @@ pub enum SlugError {
     /// The underlying Valkey command failed.
     #[error(transparent)]
     Store(#[from] StoreError),
-    /// The room JSON for a random candidate failed to serialize. Carries the
-    /// [`RoomStoreError`] so callers keep the store/json distinction instead
-    /// of collapsing it into a slug-taken signal.
-    #[error(transparent)]
-    Room(#[from] RoomStoreError),
 }
 
 impl SlugError {
@@ -50,7 +45,7 @@ impl SlugError {
         match self {
             Self::Invalid => "slug_invalid",
             Self::Taken | Self::RetriesExhausted => "slug_taken",
-            Self::Store(_) | Self::Room(_) => "internal",
+            Self::Store(_) => "internal",
         }
     }
 }
@@ -63,19 +58,19 @@ pub fn normalize_custom_slug(raw: &str) -> Result<String, SlugError> {
 }
 
 /// Run the store slug claim: `true` when this caller won the slug.
-async fn claim(store: &Store, slug: &str, state_json: &str) -> Result<bool, SlugError> {
-    Ok(store.live.claim_slug(slug, state_json).await?)
+async fn claim(store: &Store, slug: &str, state: &RoomState) -> Result<bool, SlugError> {
+    Ok(store.live.claim_slug(slug, state).await?)
 }
 
-/// Normalize `raw` and atomically claim it, storing `state_json`.
+/// Normalize `raw` and atomically claim it, storing `state`.
 /// The first claim wins; losers get [`SlugError::Taken`].
 pub async fn claim_custom_slug(
     store: &Store,
     raw: &str,
-    state_json: &str,
+    state: &RoomState,
 ) -> Result<String, SlugError> {
     let slug = normalize_custom_slug(raw)?;
-    if claim(store, &slug, state_json).await? {
+    if claim(store, &slug, state).await? {
         Ok(slug)
     } else {
         Err(SlugError::Taken)
@@ -83,21 +78,19 @@ pub async fn claim_custom_slug(
 }
 
 /// Generate random slugs and claim the first free one. `make_state` builds
-/// the room JSON for a candidate slug: serialization stays fallible (a
-/// swallowed error would persist a corrupt record) and surfaces as
-/// [`SlugError::Room`]. Retries on collision and on any charset miss
-/// (defensive; petname output always matches), then
+/// the room state for a candidate slug. Retries on collision and on any
+/// charset miss (defensive; petname output always matches), then
 /// [`SlugError::RetriesExhausted`].
 pub async fn claim_random_slug(
     store: &Store,
-    make_state: impl Fn(&str) -> Result<String, RoomStoreError>,
+    make_state: impl Fn(&str) -> RoomState,
 ) -> Result<String, SlugError> {
     for _ in 0..CLAIM_MAX_ATTEMPTS {
         let slug = generate_random_slug();
         if !is_valid_slug(&slug) {
             continue;
         }
-        if claim(store, &slug, &make_state(&slug)?).await? {
+        if claim(store, &slug, &make_state(&slug)).await? {
             return Ok(slug);
         }
     }

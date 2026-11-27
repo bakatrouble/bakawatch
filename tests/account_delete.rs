@@ -152,10 +152,7 @@ async fn owned_room_blocks_deletion_and_removes_nothing() {
     room.permanent = true;
     let claimed = backend
         .live
-        .claim_slug(
-            "owned-room",
-            &serde_json::to_string(&room).expect("room serializes"),
-        )
+        .claim_slug("owned-room", &room)
         .await
         .expect("claim writes");
     assert!(claimed, "the room claims its slug");

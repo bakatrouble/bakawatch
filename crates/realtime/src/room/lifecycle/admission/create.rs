@@ -48,7 +48,6 @@ impl From<SlugError> for AdmissionError {
                 Self::Rejected(RejectReason::SlugTaken)
             }
             SlugError::Store(error) => Self::Store(error),
-            SlugError::Room(error) => Self::RoomStore(error),
         }
     }
 }
@@ -143,21 +142,21 @@ async fn claim(
     let owner_kind = caller.owner_kind();
     // Custom slugs are permanent, random slugs temporary. The flag rides
     // inside the claimed JSON so the winner's record reads back with it.
-    let state_json = |slug: &str, permanent: bool| {
+    let make_state = |slug: &str, permanent: bool| {
         let mut state = create_room_state(slug, &owner_id, owner_kind, now_ms());
         state.permanent = permanent;
-        serde_json::to_string(&state).map_err(RoomStoreError::from)
+        state
     };
     match slug_mode {
         SlugMode::Custom(slug) => {
             if store.live.get_state(&slug).await?.is_some() {
                 return Err(AdmissionError::Rejected(RejectReason::SlugTaken));
             }
-            let json = state_json(&slug, true)?;
-            Ok(slugs::claim_custom_slug(store, &slug, &json).await?)
+            let state = make_state(&slug, true);
+            Ok(slugs::claim_custom_slug(store, &slug, &state).await?)
         }
         SlugMode::Random => {
-            Ok(slugs::claim_random_slug(store, |candidate| state_json(candidate, false)).await?)
+            Ok(slugs::claim_random_slug(store, |candidate| make_state(candidate, false)).await?)
         }
     }
 }

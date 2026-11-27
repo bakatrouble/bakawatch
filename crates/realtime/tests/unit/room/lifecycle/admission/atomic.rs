@@ -4,7 +4,7 @@
 use bakawatch_realtime::room::lifecycle::admission::*;
 use bakawatch_realtime::room::lifecycle::slugs;
 use bakawatch_schema::room::caller::{Caller, SiteRole};
-use bakawatch_schema::room::{OwnerKind, create_room_state};
+use bakawatch_schema::room::{OwnerKind, RoomState, create_room_state};
 use bakawatch_store::Store;
 use bakawatch_store::test_helpers::{live_store, plant_identity_wrong_type};
 
@@ -36,11 +36,11 @@ fn unique_slug(prefix: &str) -> String {
     format!("{prefix}-{}-{}", std::process::id(), nanos % 1_000_000_000)
 }
 
-/// The claimed JSON a create writes for a permanent custom room.
-fn claim_json(slug: &str, owner: &str, kind: OwnerKind) -> String {
+/// The claimed state a create writes for a permanent custom room.
+fn claim_state(slug: &str, owner: &str, kind: OwnerKind) -> RoomState {
     let mut state = create_room_state(slug, owner, kind, 1);
     state.permanent = true;
-    serde_json::to_string(&state).expect("json")
+    state
 }
 
 /// No trace of `slug` remains: live key, index entry, identity row, SQL row.
@@ -86,7 +86,7 @@ async fn identity_failure_after_claim_releases_the_claim() {
     let claimed = slugs::claim_custom_slug(
         &store,
         &slug,
-        &claim_json(&slug, "anon-1", OwnerKind::Anonymous),
+        &claim_state(&slug, "anon-1", OwnerKind::Anonymous),
     )
     .await
     .expect("claim");
@@ -105,7 +105,7 @@ async fn identity_failure_after_claim_releases_the_claim() {
     let reclaimed = slugs::claim_custom_slug(
         &store,
         &slug,
-        &claim_json(&slug, "anon-1", OwnerKind::Anonymous),
+        &claim_state(&slug, "anon-1", OwnerKind::Anonymous),
     )
     .await
     .expect("slug is free again");
@@ -134,8 +134,7 @@ async fn create_refused_by_an_existing_claim_leaves_the_winner_and_retry_succeed
     let config = test_config();
     let slug = unique_slug("atomic-conflict");
     let winner = create_room_state(&slug, "someone-else", OwnerKind::User, 1);
-    let winner_json = serde_json::to_string(&winner).expect("winner json");
-    slugs::claim_custom_slug(&store, &slug, &winner_json)
+    slugs::claim_custom_slug(&store, &slug, &winner)
         .await
         .expect("winner claims the slug");
 
