@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 /// Session kind from `room:join`. Defaults to `room`.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum SessionKind {
     #[default]
     Room,

@@ -242,7 +242,7 @@ impl PlaybackCommand {
 /// How the source is expected to play.
 /// @openapi
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum PlaybackMode {
     /// Browser fetches the source URLs itself.
     Direct,

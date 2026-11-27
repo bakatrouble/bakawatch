@@ -41,7 +41,7 @@ pub enum ItemSourceKind {
 /// What kind of source produced a resolution. Not stored: a value of the
 /// resolver's result, carried to the caller that picks the playback path.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum SourceKind {
     /// YouTube/Vimeo iframe path: no yt-dlp ran.
     Native,

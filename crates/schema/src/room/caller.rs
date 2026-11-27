@@ -16,13 +16,13 @@ use sea_orm::{DeriveActiveEnum, EnumIter};
 /// `accounts.site_role`, and carried in the same lowercase text on the wire.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 #[cfg_attr(feature = "sea-orm", derive(EnumIter, DeriveActiveEnum))]
 #[cfg_attr(
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
-        rename_all = "lowercase",
+        rename_all = "camelCase",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]

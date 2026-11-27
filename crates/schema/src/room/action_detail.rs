@@ -32,7 +32,7 @@ crate::variant_name::variant_str!(TransferReason);
 /// a user released the wait by playing, or a user pause cancelled it.
 /// @openapi
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum WaitEndReason {
     Resumed,
     Capped,
@@ -43,7 +43,7 @@ pub enum WaitEndReason {
 /// Outcome of a resolver run for one playlist item.
 /// @openapi
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum ResolveStatus {
     Ready,
     Error,

@@ -16,7 +16,7 @@ use crate::ws::Envelope;
 /// Wire strings are lowercase; serde enforces them on decode.
 /// @openapi
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum AdvanceReason {
     Skip,
     Ended,

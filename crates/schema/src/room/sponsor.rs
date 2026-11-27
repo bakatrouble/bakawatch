@@ -33,7 +33,7 @@ pub const SKIP_GRACE_MS: i64 = 2_000;
 /// `off` neither draws nor skips it.
 /// @openapi
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum SponsorMode {
     Skip,
     Show,

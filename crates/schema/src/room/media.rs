@@ -26,7 +26,7 @@ pub struct MediaStream {
 /// Track kind: manual upload vs machine-generated caption.
 /// @openapi
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum TrackKind {
     /// Automatically generated caption.
     Captions,

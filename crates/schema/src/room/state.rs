@@ -31,11 +31,11 @@ use sea_orm::{DeriveActiveEnum, EnumIter};
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
-        rename_all = "lowercase",
+        rename_all = "camelCase",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum OwnerKind {
     /// Logged-in owner (local account or OIDC-linked user id).
     #[default]
@@ -52,11 +52,11 @@ pub enum OwnerKind {
     feature = "sea-orm",
     sea_orm(
         rs_type = "String",
-        rename_all = "lowercase",
+        rename_all = "camelCase",
         db_type = "String(sea_orm::sea_query::StringLen::None)"
     )
 )]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum Role {
     Owner,
     Moderator,

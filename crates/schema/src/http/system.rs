@@ -147,7 +147,7 @@ pub struct ReadyResponse {
 /// Valkey reachability as the health and readiness answers report it.
 /// @openapi
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum ValkeyStatus {
     /// Valkey answers `PING`.
     Up,

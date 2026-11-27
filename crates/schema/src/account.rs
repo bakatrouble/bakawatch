@@ -11,7 +11,7 @@ use crate::room::caller::SiteRole;
 /// Whether a local password or a linked OIDC identity can log the account in.
 /// @openapi
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "camelCase")]
 pub enum LoginMethod {
     /// A local password is set.
     Local,
