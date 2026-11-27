@@ -20,7 +20,7 @@ pub fn now_ms() -> i64 {
 }
 
 /// Insert or replace a participant. Never touches owner fields. Someone
-/// joined, so the room is not empty (joining clears `empty_since_ms`).
+/// joined, so the room is not empty (joining clears `empty_since`).
 pub fn add_participant(
     state: &mut RoomState,
     user_id: &str,
@@ -33,7 +33,7 @@ pub fn add_participant(
 }
 
 /// Remove a participant. The persisted owner is left unchanged: ownership moves only via transfer.
-/// When the last participant leaves, the room becomes empty (leaving stamps `empty_since_ms`).
+/// When the last participant leaves, the room becomes empty (leaving stamps `empty_since`).
 pub fn remove_participant(
     state: &mut RoomState,
     user_id: &str,

@@ -5,7 +5,7 @@
 //! the SQL registry ([`RoomsRepo::sweep_candidates`] with a cutoff of
 //! `now - TTL`); permanence is the guard. Before deleting, each candidate is
 //! rechecked against live Valkey state (canonical): the room must still have
-//! no participants and its live `empty_since_ms` must still be past the
+//! no participants and its live `empty_since` must still be past the
 //! cutoff. A room
 //! that gained a user since its registry write is kept (mechanism (b): the
 //! registry is an index, Valkey decides). Stale registry rows whose Valkey
