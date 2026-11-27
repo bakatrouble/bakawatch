@@ -92,9 +92,7 @@ impl FormatInfo {
             .as_deref()
             .is_some_and(|note| note.to_ascii_lowercase().contains("dubbed-auto"))
     }
-}
 
-impl FormatInfo {
     /// True for a pairable HLS audio rendition: HLS URL safe to quote into the
     /// generated master, audio-only, AAC (YouTube itags 233/234 report no audio
     /// codec and count as AAC).
@@ -121,9 +119,7 @@ impl FormatInfo {
             _ => false,
         }
     }
-}
 
-impl FormatInfo {
     /// Display label: the note prefix before `" - "` (`"العربية - dubbed-auto"`
     /// → `"العربية"`), else the full note, else the language tag.
     fn audio_label(&self) -> String {
@@ -136,9 +132,7 @@ impl FormatInfo {
             .unwrap_or("Audio");
         raw.chars().take(MAX_LABEL_CHARS).collect()
     }
-}
 
-impl FormatInfo {
     /// Dedupe key: lowercased language tag, else the format id (kept whole).
     fn dedupe_key(&self) -> String {
         self.language

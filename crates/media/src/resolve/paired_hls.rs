@@ -85,9 +85,7 @@ impl FormatInfo {
             .as_deref()
             .is_some_and(|url| url.to_ascii_lowercase().contains(".m3u8"))
     }
-}
 
-impl FormatInfo {
     fn to_audio(&self) -> Option<PairedAudio> {
         if !self.is_pairable_audio() {
             return None;
@@ -116,6 +114,33 @@ impl FormatInfo {
             codec,
             language: self.language.clone(),
             label,
+        })
+    }
+
+    fn to_video_rung(&self, cap_height: u32) -> Option<PairedVideo> {
+        let url = self.url.as_deref()?;
+        if !self.is_hls_format() || !is_safe_playlist_url(url) {
+            return None;
+        }
+        // Video-only: no usable audio codec (explicit `none` arrives as `None`).
+        if !is_missing_codec(self.audio_codec.as_deref()) {
+            return None;
+        }
+        let vcodec = self.video_codec.as_deref()?;
+        if !vcodec.to_ascii_lowercase().starts_with("avc1.") {
+            return None;
+        }
+        let height = self.height?;
+        if height == 0 || height > cap_height {
+            return None;
+        }
+        Some(PairedVideo {
+            id: self.format_id.clone(),
+            src: url.to_owned(),
+            height,
+            width: self.width,
+            bandwidth: 1,
+            codec: vcodec.to_owned(),
         })
     }
 }
@@ -161,34 +186,5 @@ impl Selectable {
         streams.push(auto);
         streams.extend(self.streams);
         (anchor, streams, Some("auto".to_owned()))
-    }
-}
-
-impl FormatInfo {
-    fn to_video_rung(&self, cap_height: u32) -> Option<PairedVideo> {
-        let url = self.url.as_deref()?;
-        if !self.is_hls_format() || !is_safe_playlist_url(url) {
-            return None;
-        }
-        // Video-only: no usable audio codec (explicit `none` arrives as `None`).
-        if !is_missing_codec(self.audio_codec.as_deref()) {
-            return None;
-        }
-        let vcodec = self.video_codec.as_deref()?;
-        if !vcodec.to_ascii_lowercase().starts_with("avc1.") {
-            return None;
-        }
-        let height = self.height?;
-        if height == 0 || height > cap_height {
-            return None;
-        }
-        Some(PairedVideo {
-            id: self.format_id.clone(),
-            src: url.to_owned(),
-            height,
-            width: self.width,
-            bandwidth: 1,
-            codec: vcodec.to_owned(),
-        })
     }
 }

@@ -297,9 +297,7 @@ impl ActionLogDetail {
             Self::PlaylistItemTitle(_) => "playlist.item_title",
         }
     }
-}
 
-impl ActionLogDetail {
     /// Decode a stored `detail` against its action code. `None` when the
     /// action is not one this version records, or the value does not match
     /// the action's shape: the log reader drops such entries.

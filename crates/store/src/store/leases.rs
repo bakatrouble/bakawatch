@@ -32,9 +32,7 @@ impl Store {
         let _: i64 = self.eval(RELEASE_SCRIPT, &[key], &[token]).await?;
         Ok(())
     }
-}
 
-impl Store {
     pub(crate) async fn write_lease(
         &self,
         key: &str,

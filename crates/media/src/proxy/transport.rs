@@ -277,9 +277,7 @@ impl UpstreamError {
     fn log_upstream_fetch_failed(&self) {
         tracing::warn!(error = %self, "media proxy upstream fetch failed");
     }
-}
 
-impl UpstreamError {
     /// Log a failed redirect fetch.
     fn log_redirect_fetch_failed(&self) {
         tracing::warn!(error = %self, "media proxy redirect fetch failed");

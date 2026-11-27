@@ -211,9 +211,7 @@ impl SweepOutcome {
             self.log_sweep_empty();
         }
     }
-}
 
-impl SweepOutcome {
     fn log_sweep_deleted(self) {
         tracing::info!(
             checked = self.checked,
@@ -221,9 +219,7 @@ impl SweepOutcome {
             "temporary room sweep deleted rooms"
         );
     }
-}
 
-impl SweepOutcome {
     fn log_sweep_empty(self) {
         tracing::debug!(
             checked = self.checked,

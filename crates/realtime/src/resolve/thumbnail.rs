@@ -185,9 +185,7 @@ impl ThumbnailJob {
             }
         }
     }
-}
 
-impl ThumbnailJob {
     /// Log a finished generation with its source.
     fn log_generated(&self, source: &impl std::fmt::Debug) {
         tracing::debug!(
@@ -197,9 +195,7 @@ impl ThumbnailJob {
             "thumbnail generated"
         );
     }
-}
 
-impl ThumbnailJob {
     /// Log a failed generation.
     fn log_generation_failed(&self, error: &impl std::fmt::Debug) {
         tracing::debug!(

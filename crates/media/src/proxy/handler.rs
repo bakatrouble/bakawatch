@@ -227,27 +227,7 @@ impl<D, T, K, H> ProxyState<D, T, K, H> {
             )),
         }
     }
-}
 
-impl<D, T, K, H> ProxyState<D, T, K, H>
-where
-    D: DnsLookup,
-{
-    /// SSRF re-check of the token's stored upstream URL.
-    fn assert_upstream_allowed(&self, url: &str, head_only: bool) -> Result<(), ProxyError> {
-        if let Err(ssrf) = bakawatch_egress::guard::assert_public_http_url_resolved_with_allowlist(
-            url,
-            &self.dns,
-            &self.allow,
-        ) {
-            tracing::warn!(reason = %ssrf, "media proxy blocked upstream");
-            return Err(fail(StatusCode::FORBIDDEN, "Forbidden upstream", head_only));
-        }
-        Ok(())
-    }
-}
-
-impl<D, T, K, H> ProxyState<D, T, K, H> {
     /// Slide both token TTLs: both keys live 7 d from every hit.
     async fn slide_ttls(&self, token: &str, url: &str, head_only: bool) -> Result<(), ProxyError> {
         let url_hash = url_sha256_hex(url);
@@ -269,6 +249,24 @@ impl<D, T, K, H> ProxyState<D, T, K, H> {
                 "store_unavailable",
                 head_only,
             ));
+        }
+        Ok(())
+    }
+}
+
+impl<D, T, K, H> ProxyState<D, T, K, H>
+where
+    D: DnsLookup,
+{
+    /// SSRF re-check of the token's stored upstream URL.
+    fn assert_upstream_allowed(&self, url: &str, head_only: bool) -> Result<(), ProxyError> {
+        if let Err(ssrf) = bakawatch_egress::guard::assert_public_http_url_resolved_with_allowlist(
+            url,
+            &self.dns,
+            &self.allow,
+        ) {
+            tracing::warn!(reason = %ssrf, "media proxy blocked upstream");
+            return Err(fail(StatusCode::FORBIDDEN, "Forbidden upstream", head_only));
         }
         Ok(())
     }

@@ -82,9 +82,7 @@ impl RoomState {
             action_log_limit,
         );
     }
-}
 
-impl RoomState {
     /// Pick the prune successor: earliest connected moderator first, then
     /// earliest connected guest. The current owner never succeeds itself.
     /// Returns `None` when no other participant can take ownership.

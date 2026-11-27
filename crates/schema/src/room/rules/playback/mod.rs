@@ -59,26 +59,20 @@ impl RoomState {
             raw
         }
     }
-}
 
-impl RoomState {
     /// Every success bumps `generation` and stamps `updated_at`.
     fn bump(&mut self, now_ms: i64) {
         self.generation = self.generation.saturating_add(1);
         self.updated_at = from_unix_millis(now_ms);
     }
-}
 
-impl RoomState {
     fn log(&mut self, detail: ActionLogDetail, actor_id: &str, now_ms: i64, limit: u32) {
         self.append_with_limit(
             ActionLogEntry::with_detail(detail, Some(actor_id), from_unix_millis(now_ms)),
             limit,
         );
     }
-}
 
-impl RoomState {
     /// Freeze the projected playhead into the anchor and restart the server clock
     /// at `now_ms`. Returns the frozen position in ms.
     #[allow(
@@ -91,9 +85,7 @@ impl RoomState {
         self.playback.server_now_ms = next_server_now_ms(self.playback.server_now_ms, now_ms);
         at_ms
     }
-}
 
-impl RoomState {
     /// Shared play/pause body: reanchor from the projection, flip the flag,
     /// advance the clock, log. Client time is advisory only — trusting it caused
     /// cross-peer seek storms. A user play or pause first ends any buffering wait
@@ -134,9 +126,7 @@ impl RoomState {
         );
         true
     }
-}
 
-impl RoomState {
     // Unpause. Infallible once parsed. Returns false when already playing.
     //
     /// @channel /api/ws
@@ -156,9 +146,7 @@ impl RoomState {
     ) -> bool {
         self.set_paused(false, client_ms, actor, now_ms, limit)
     }
-}
 
-impl RoomState {
     // Pause. Infallible once parsed. Returns false when already paused.
     //
     /// @channel /api/ws
@@ -178,9 +166,7 @@ impl RoomState {
     ) -> bool {
         self.set_paused(true, client_ms, actor, now_ms, limit)
     }
-}
 
-impl RoomState {
     // Seek: snap the anchor to `target_ms`, clamped to the item duration when
     // known. Infallible once parsed. `log_entry == false` is an in-progress
     // scrub report: the position still moves for everyone (so the room follows
@@ -225,9 +211,7 @@ impl RoomState {
             );
         }
     }
-}
 
-impl RoomState {
     // Rate change: freeze the projected playhead as the anchor first so time
     // stays continuous. Infallible once parsed.
     //
@@ -256,9 +240,7 @@ impl RoomState {
             limit,
         );
     }
-}
 
-impl RoomState {
     /// Apply one decoded playback command. Infallible: [`PlaybackCommand`](crate::shared::PlaybackCommand)
     /// validated the shape and the ranges, so this only mutates. Returns `false`
     /// when the command changed nothing (a play or pause the room already is in);

@@ -98,9 +98,7 @@ impl WsState {
             Err(_) => nack(out_tx, "internal").await,
         }
     }
-}
 
-impl WsState {
     /// @channel /api/ws
     /// Broadcast a seek-bar probe while scrubbing.
     /// Live position preview; cleared on release, never moves playback.
@@ -138,9 +136,7 @@ impl WsState {
             Err(_) => nack(out_tx, "internal").await,
         }
     }
-}
 
-impl WsState {
     /// @channel /api/ws
     /// Advertise viewer media preferences.
     /// Quality and source choices the provider adapts to.

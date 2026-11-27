@@ -93,6 +93,24 @@ impl SocketState {
             role: Role::Guest,
         }
     }
+
+    /// The sender's room slug: the message envelope's `roomId` when present (the
+    /// join message carries it before the socket has joined anything), else the
+    /// socket's joined room. Every value here is a slug or a join attempt.
+    pub(crate) fn room_for_message(&self, msg: &ClientMessage) -> Option<String> {
+        msg.room_slug()
+            .or_else(|| self.rooms.iter().next().cloned())
+    }
+
+    /// Identity for `(room, user)` rate-limit buckets: the joined account first,
+    /// else the envelope's identity.
+    fn rate_limit_user(&self, msg: &ClientMessage) -> Option<String> {
+        self.user_id.clone().or_else(|| {
+            msg.source_user_id()
+                .or_else(|| msg.join_user_id())
+                .filter(|u| !u.trim().is_empty())
+        })
+    }
 }
 
 /// Queue-cap shutdown: `false` when `out_tx` is full and the socket must die
@@ -167,16 +185,6 @@ fn log_dispatch(
         user = ?user.map(|id| bakawatch_telemetry::redact::redact("userId", id)),
         "ws dispatch"
     );
-}
-
-impl SocketState {
-    /// The sender's room slug: the message envelope's `roomId` when present (the
-    /// join message carries it before the socket has joined anything), else the
-    /// socket's joined room. Every value here is a slug or a join attempt.
-    pub(crate) fn room_for_message(&self, msg: &ClientMessage) -> Option<String> {
-        msg.room_slug()
-            .or_else(|| self.rooms.iter().next().cloned())
-    }
 }
 
 impl WsState {
@@ -262,9 +270,7 @@ impl WsState {
             }
         }
     }
-}
 
-impl WsState {
     /// Handlers with no router entry; `Some` ends the dispatch with their result.
     async fn dispatch_direct(
         &self,
@@ -289,21 +295,7 @@ impl WsState {
             _ => None,
         }
     }
-}
 
-impl SocketState {
-    /// Identity for `(room, user)` rate-limit buckets: the joined account first,
-    /// else the envelope's identity.
-    fn rate_limit_user(&self, msg: &ClientMessage) -> Option<String> {
-        self.user_id.clone().or_else(|| {
-            msg.source_user_id()
-                .or_else(|| msg.join_user_id())
-                .filter(|u| !u.trim().is_empty())
-        })
-    }
-}
-
-impl WsState {
     /// Route one validated, de-duplicated message and answer on this socket.
     ///
     /// Room-wide effects (`room:control`) are fanned out with the room id; the

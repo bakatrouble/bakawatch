@@ -218,9 +218,7 @@ impl<E: Extractor, T: ProbeTransport> ResolveInput<'_, E, T> {
         tracing::debug!(branch = "native", media_host = %bakawatch_telemetry::redact::redact("url", self.url), "media resolve");
         Some(native_media(self.url, shaped, title))
     }
-}
 
-impl<E: Extractor, T: ProbeTransport> ResolveInput<'_, E, T> {
     /// Extract metadata for `shaped` and pick its stream choices.
     async fn extract_streams(&self, shaped: &str) -> Result<Extraction, ResolveFailure> {
         // The 1080 cap is enforced at extraction time: these selection args go
@@ -252,31 +250,7 @@ impl<E: Extractor, T: ProbeTransport> ResolveInput<'_, E, T> {
             paired,
         })
     }
-}
 
-impl<T: ProbeTransport> CorsProbe<T> {
-    /// Whether the browser may fetch the playable URL directly. Paired masters
-    /// are relay-only (server fetches the child playlists), so the browser-side
-    /// CORS probe does not apply.
-    async fn browser_can_fetch(
-        &self,
-        paired: bool,
-        playable_url: &str,
-    ) -> Result<bool, ResolveFailure> {
-        if paired {
-            return Ok(false);
-        }
-        match self.probe(playable_url).await {
-            Verdict::Allowed => Ok(true),
-            Verdict::Blocked => Ok(false),
-            Verdict::Unreachable => Err(ResolveFailure::SourceUnreachable(
-                "the media host refused or could not serve this URL".to_owned(),
-            )),
-        }
-    }
-}
-
-impl<E: Extractor, T: ProbeTransport> ResolveInput<'_, E, T> {
     /// Pick the playable stream and its playback mode.
     async fn choose_playback(
         &self,
@@ -309,6 +283,28 @@ impl<E: Extractor, T: ProbeTransport> ResolveInput<'_, E, T> {
     }
 }
 
+impl<T: ProbeTransport> CorsProbe<T> {
+    /// Whether the browser may fetch the playable URL directly. Paired masters
+    /// are relay-only (server fetches the child playlists), so the browser-side
+    /// CORS probe does not apply.
+    async fn browser_can_fetch(
+        &self,
+        paired: bool,
+        playable_url: &str,
+    ) -> Result<bool, ResolveFailure> {
+        if paired {
+            return Ok(false);
+        }
+        match self.probe(playable_url).await {
+            Verdict::Allowed => Ok(true),
+            Verdict::Blocked => Ok(false),
+            Verdict::Unreachable => Err(ResolveFailure::SourceUnreachable(
+                "the media host refused or could not serve this URL".to_owned(),
+            )),
+        }
+    }
+}
+
 impl VideoInfo {
     /// Log a successful extract with its format count.
     fn log_extract_ok(&self) {
@@ -318,9 +314,7 @@ impl VideoInfo {
             "ytdlp extract"
         );
     }
-}
 
-impl VideoInfo {
     /// Assemble the extracted response from its metadata and chosen playback.
     fn assembled_media(
         &self,

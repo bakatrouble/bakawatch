@@ -293,6 +293,15 @@ impl ClientMessage {
             _ => None,
         }
     }
+
+    /// The user id a `room:join` names, when this message is one.
+    #[must_use]
+    pub fn join_user_id(&self) -> Option<String> {
+        let ClientMessage::RoomJoin(join) = self else {
+            return None;
+        };
+        join.user_id.clone()
+    }
 }
 
 /// Provider answer to a parked `local-media:read`.
@@ -375,15 +384,4 @@ pub struct ViewerRemintMessage {
     /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
     #[serde(flatten)]
     pub envelope: Envelope,
-}
-
-impl ClientMessage {
-    /// The user id a `room:join` names, when this message is one.
-    #[must_use]
-    pub fn join_user_id(&self) -> Option<String> {
-        let ClientMessage::RoomJoin(join) = self else {
-            return None;
-        };
-        join.user_id.clone()
-    }
 }

@@ -20,9 +20,7 @@ impl MediaCacheRepo {
     pub(crate) fn new(cache: valkey::Store) -> Self {
         Self { cache }
     }
-}
 
-impl MediaCacheRepo {
     pub async fn meta_get(&self, id: &str) -> Result<Option<LocalMediaMeta>, MetaError> {
         Ok(self
             .cache
@@ -47,9 +45,7 @@ impl MediaCacheRepo {
             .await?;
         Ok(())
     }
-}
 
-impl MediaCacheRepo {
     pub async fn block_get(
         &self,
         media_id: &str,
@@ -83,9 +79,7 @@ impl MediaCacheRepo {
         self.cache.block_index_add(media_id, start).await?;
         Ok(())
     }
-}
 
-impl MediaCacheRepo {
     /// Test observer: the stored viewer capability, read back for assertions.
     #[cfg(any(test, feature = "test-helpers"))]
     pub async fn viewer_get(

@@ -131,9 +131,7 @@ impl WsState {
         self.announce_join(sock, &room_id, reply.control).await;
         true
     }
-}
 
-impl WsState {
     async fn prepare_join(
         &self,
         session: Option<&tower_sessions::Session>,
@@ -145,9 +143,7 @@ impl WsState {
         msg.fill_account_name(account_session.as_ref().map(|a| a.presence_name.as_str()));
         JoinRequest { account, msg }
     }
-}
 
-impl WsState {
     /// Register the joined socket, start the room ticker, and fan out
     /// `room:control` so the whole room sees the new member.
     async fn announce_join(
@@ -172,27 +168,7 @@ impl WsState {
             self.fanout().publish(FanoutEvent::room(room, control));
         }
     }
-}
 
-impl SocketState {
-    /// Remember the gate context for later mutations: the joined surface, the
-    /// identity's room role from `session:capabilities`, and the rate-limit
-    /// identity.
-    fn record_join_identity(
-        &mut self,
-        msg: &RoomJoinMessage,
-        account: Option<&Caller>,
-        direct: &[ServerMessage],
-    ) {
-        self.session_kind = msg.session_kind;
-        self.role = joined_role(direct);
-        self.user_id = account
-            .map(|caller| caller.user_id().to_owned())
-            .or_else(|| msg.user_id.clone());
-    }
-}
-
-impl WsState {
     /// local-media: mint the viewer capability for the joining identity and attach it to
     /// the direct `session:capabilities` event.
     async fn attach_viewer_token(
@@ -213,5 +189,23 @@ impl WsState {
         self.hub()
             .attach_viewer_token(room, &user, &mut reply.direct)
             .await;
+    }
+}
+
+impl SocketState {
+    /// Remember the gate context for later mutations: the joined surface, the
+    /// identity's room role from `session:capabilities`, and the rate-limit
+    /// identity.
+    fn record_join_identity(
+        &mut self,
+        msg: &RoomJoinMessage,
+        account: Option<&Caller>,
+        direct: &[ServerMessage],
+    ) {
+        self.session_kind = msg.session_kind;
+        self.role = joined_role(direct);
+        self.user_id = account
+            .map(|caller| caller.user_id().to_owned())
+            .or_else(|| msg.user_id.clone());
     }
 }

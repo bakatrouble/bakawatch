@@ -161,9 +161,7 @@ impl JellyfinServer {
         }
         Ok(url)
     }
-}
 
-impl JellyfinServer {
     /// `Videos/{id}/master.m3u8` for one item and media source. `audio_index`
     /// picks the audio stream (`AudioStreamIndex`); `None` keeps Jellyfin's
     /// default audio.
@@ -198,27 +196,7 @@ impl JellyfinServer {
         }
         self.keyed_url(&format!("Videos/{item_id}/master.m3u8"), &pairs)
     }
-}
 
-impl ItemDto {
-    /// Title from the item: `Series SxxEyy – Name` for an episode with its
-    /// series and numbers, else the item name.
-    fn display_title(&self) -> String {
-        match (
-            self.kind.as_str(),
-            self.series_name.as_deref().map(str::trim),
-            self.parent_index_number,
-            self.index_number,
-        ) {
-            ("Episode", Some(series), Some(season), Some(episode)) if !series.is_empty() => {
-                format!("{series} S{season:02}E{episode:02} – {}", self.name)
-            }
-            _ => self.name.clone(),
-        }
-    }
-}
-
-impl JellyfinServer {
     /// `GET /Items?ids={id}` with the server key. Jellyfin 12.4 answers
     /// `GET /Items/{id}` with 400 unless a user id is given, and an API key has no
     /// user; the list query needs none. List items carry `MediaSources` (with
@@ -231,9 +209,7 @@ impl JellyfinServer {
             .next()
             .ok_or_else(|| ResolveFailure::MetadataFailed(ITEM_NOT_FOUND.to_owned()))
     }
-}
 
-impl JellyfinServer {
     /// The item's default playable master: `Videos/{id}/master.m3u8` (or
     /// `Audio/{id}/master.m3u8` for audio items), with the transcode params.
     fn playable_master_url(
@@ -255,6 +231,24 @@ impl JellyfinServer {
             return self.keyed_url(&format!("Audio/{item_id}/master.m3u8"), &pairs);
         }
         self.video_master_url(item_id, media_source_id, None)
+    }
+}
+
+impl ItemDto {
+    /// Title from the item: `Series SxxEyy – Name` for an episode with its
+    /// series and numbers, else the item name.
+    fn display_title(&self) -> String {
+        match (
+            self.kind.as_str(),
+            self.series_name.as_deref().map(str::trim),
+            self.parent_index_number,
+            self.index_number,
+        ) {
+            ("Episode", Some(series), Some(season), Some(episode)) if !series.is_empty() => {
+                format!("{series} S{season:02}E{episode:02} – {}", self.name)
+            }
+            _ => self.name.clone(),
+        }
     }
 }
 

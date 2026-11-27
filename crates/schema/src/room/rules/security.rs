@@ -63,9 +63,7 @@ impl RoomState {
         security.join_password_updated_at = Some(from_unix_millis(now_ms));
         self.bump_admission(now_ms);
     }
-}
 
-impl RoomState {
     /// Remove the join password: anyone may join without one afterwards.
     /// Clears the stored hash and salt, stamps `joinPasswordUpdatedAt`, and bumps
     /// `admissionVersion`. See the module docs for the authorization boundary.
@@ -77,9 +75,7 @@ impl RoomState {
         security.join_password_updated_at = Some(from_unix_millis(now_ms));
         self.bump_admission(now_ms);
     }
-}
 
-impl RoomState {
     /// Set the role newcomers join with. Only guest or moderator are allowed;
     /// `owner` is rejected. Bumps `admissionVersion` on success. See the module
     /// docs for the authorization boundary.
@@ -91,9 +87,7 @@ impl RoomState {
         self.bump_admission(now_ms);
         Ok(())
     }
-}
 
-impl RoomState {
     /// Set the role of one participant (`PUT
     /// /api/rooms/{id}/participants/{userId}/role`).
     ///
@@ -122,9 +116,7 @@ impl RoomState {
         self.updated_at = from_unix_millis(now_ms);
         Ok(())
     }
-}
 
-impl RoomState {
     /// Set the per-room YouTube IFrame override: `Some(on/off)`
     /// pins the room, `None` clears back to the `YOUTUBE_IFRAME_DEFAULT`
     /// server setting. See the module docs for the authorization boundary.
@@ -134,9 +126,7 @@ impl RoomState {
         self.youtube_iframe = enabled;
         self.updated_at = from_unix_millis(now_ms);
     }
-}
 
-impl RoomState {
     /// Bump `admissionVersion` and touch the room's `updated_at`.
     ///
     /// `pub` (not `pub(crate)`) so the async password-setup path in `bakawatch-ws`

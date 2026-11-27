@@ -72,9 +72,7 @@ impl WsState {
             Err(err) => Err(update_error_code(&err)),
         }
     }
-}
 
-impl WsState {
     /// Run a playback command: load the room, apply the pure mutation,
     /// persist, and fan out `room:control` plus `room:snapshot` on the room
     /// fan-out. The snapshot carries the action log, so the log tab sees

@@ -18,9 +18,7 @@ impl LeasesRepo {
     pub(crate) fn new(cache: valkey::Store) -> Self {
         Self { cache }
     }
-}
 
-impl LeasesRepo {
     pub async fn try_acquire(
         &self,
         key: &str,
@@ -37,9 +35,7 @@ impl LeasesRepo {
     pub async fn release(&self, key: &str, token: &str) -> Result<(), StoreError> {
         self.cache.release(key, token).await
     }
-}
 
-impl LeasesRepo {
     pub async fn write_lease(
         &self,
         key: &str,

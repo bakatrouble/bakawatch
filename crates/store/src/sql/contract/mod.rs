@@ -38,9 +38,7 @@ impl SqlStore {
         self.run_concurrent_renames("conc").await?;
         Ok(())
     }
-}
 
-impl SqlStore {
     /// Concurrent claims and renames on one store (`check_concurrent_renames`).
     /// Also part of [`run_storage_contract`]; exposed so a test can run it alone.
     pub async fn run_concurrent_renames(&self, tag: &str) -> Result<(), String> {

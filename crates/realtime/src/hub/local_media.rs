@@ -70,9 +70,7 @@ impl RoomHub {
             Err(_) => vec![error_event("invalid_payload", None)],
         }
     }
-}
 
-impl RoomHub {
     /// Apply a binary `local-media:chunk` frame sent by socket `sock`. Malformed
     /// frames are dropped silently; the provider gets no reply either way.
     pub fn accept_chunk_frame(&self, sock: SocketId, frame: &[u8]) {
@@ -80,9 +78,7 @@ impl RoomHub {
             self.deliver(sock, ChunkOutcome::Data(chunk));
         }
     }
-}
 
-impl RoomHub {
     /// Complete the parked read for `outcome` only when `sock` serves the read's
     /// media. Anything else (unknown, timed out, or another socket's media) is
     /// dropped without a reply.
@@ -106,9 +102,7 @@ impl RoomHub {
         }
         let _ = pending.complete(&request_id, result);
     }
-}
 
-impl RoomHub {
     /// `local-media:ready`: record the file, the provider socket, and the owner
     /// set, then flip a waiting `playlist:add:local` item to ready.
     pub async fn mark_ready(
@@ -181,26 +175,20 @@ impl RoomHub {
             Err(_) => vec![error_event("internal", None)],
         }
     }
-}
 
-impl RoomHub {
     /// `local-media:ready` with `ready: false`: unmark the socket for this media.
     /// Viewer capabilities are kept; the range route answers 410 while the owner
     /// is offline and the viewers resume once it is back.
     pub fn mark_unready(&self, room: &str, media_id: &str, sock: SocketId) {
         let _ = self.providers().mark_unready(room, media_id, sock);
     }
-}
 
-impl RoomHub {
     /// A socket closed: drop it from every media it provided, so a closed owner
     /// tab reads as offline (410) instead of timing out every block read.
     pub fn provider_socket_closed(&self, sock: SocketId) {
         let _ = self.providers().socket_gone(sock);
     }
-}
 
-impl RoomHub {
     /// `viewer:remint`: rotate the range-route capability for the sender and
     /// answer with `session:capabilities` carrying the new `viewerToken`.
     pub async fn viewer_remint(

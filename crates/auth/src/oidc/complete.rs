@@ -280,9 +280,7 @@ impl OidcConfig {
             site_role: account.site_role,
         }))
     }
-}
 
-impl OidcConfig {
     /// Start a login: discover the provider, remember the state, nonce, and PKCE
     /// verifier in the session, and return the authorization URL to redirect to.
     ///

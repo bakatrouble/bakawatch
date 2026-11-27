@@ -31,9 +31,7 @@ impl FormatInfo {
             (Some(track), Some(video)) if languages_match(track, video)
         )
     }
-}
 
-impl FormatInfo {
     /// True when the note marks an original-language rendition: it contains
     /// `original` (e.g. `"American English - original (original)"` or
     /// `"English (US) original (default), medium"`). Dubbed tracks use the

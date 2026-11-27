@@ -103,9 +103,7 @@ impl RoomState {
         self.updated_at = from_unix_millis(now_ms);
         Ok(())
     }
-}
 
-impl RoomState {
     /// Apply `seek:preview {active, targetMs?}` from its decoded
     /// [`SeekPreviewMessage`]: `active: true` sets `playback.seekPreview`
     /// (requires finite `targetMs` in `0..=1 day`); `active: false` clears it.
@@ -137,9 +135,7 @@ impl RoomState {
         self.updated_at = from_unix_millis(now_ms);
         Ok(())
     }
-}
 
-impl RoomState {
     /// Apply `viewer:media:preferences {itemId, streamId?, textTrackId?}` from
     /// its decoded [`ViewerMediaPreferencesMessage`] to the sender's per-item
     /// map (at least one of the two keys required; `null` clears that key).

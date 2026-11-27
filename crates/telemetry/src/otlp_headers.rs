@@ -35,6 +35,22 @@ impl Signal {
             Self::Logs => "OTEL_EXPORTER_OTLP_LOGS_HEADERS",
         }
     }
+
+    /// Headers for `signal` resolved through `lookup` (a variable name to its
+    /// value). The signal-specific variable wins; the generic one is the fallback.
+    #[must_use]
+    pub fn otlp_headers_with(self, lookup: impl Fn(&str) -> Option<String>) -> HeaderMap {
+        lookup(self.specific_var())
+            .or_else(|| lookup(GENERIC_HEADERS_VAR))
+            .map_or_else(HeaderMap::new, |raw| parse_header_string(&raw))
+    }
+
+    /// Headers the exporter would attach for this signal, read from the process
+    /// environment. Empty when neither variable is set or nothing parses.
+    #[must_use]
+    pub fn otlp_headers(self) -> HeaderMap {
+        self.otlp_headers_with(|name| std::env::var(name).ok())
+    }
 }
 
 /// Parse `key=value,key=value` into a header map. Pairs with no `=`, an
@@ -77,24 +93,4 @@ fn percent_decode(raw: &str) -> Vec<u8> {
         }
     }
     out
-}
-
-impl Signal {
-    /// Headers for `signal` resolved through `lookup` (a variable name to its
-    /// value). The signal-specific variable wins; the generic one is the fallback.
-    #[must_use]
-    pub fn otlp_headers_with(self, lookup: impl Fn(&str) -> Option<String>) -> HeaderMap {
-        lookup(self.specific_var())
-            .or_else(|| lookup(GENERIC_HEADERS_VAR))
-            .map_or_else(HeaderMap::new, |raw| parse_header_string(&raw))
-    }
-}
-
-impl Signal {
-    /// Headers the exporter would attach for this signal, read from the process
-    /// environment. Empty when neither variable is set or nothing parses.
-    #[must_use]
-    pub fn otlp_headers(self) -> HeaderMap {
-        self.otlp_headers_with(|name| std::env::var(name).ok())
-    }
 }

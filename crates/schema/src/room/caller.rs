@@ -48,6 +48,23 @@ impl Caller {
             }
         )
     }
+
+    /// Id that becomes `owner_id` (and `creator.id`) of a created room.
+    #[must_use]
+    pub fn user_id(&self) -> &str {
+        match self {
+            Self::Anonymous { user_id, .. } | Self::Account { user_id, .. } => user_id,
+        }
+    }
+
+    /// Owner kind a created room records for this caller.
+    #[must_use]
+    pub fn owner_kind(&self) -> OwnerKind {
+        match self {
+            Self::Anonymous { .. } => OwnerKind::Anonymous,
+            Self::Account { .. } => OwnerKind::User,
+        }
+    }
 }
 
 /// Who is asking: a browser-kept anonymous `userId + userSecret` pair
@@ -69,25 +86,6 @@ pub enum Caller {
         /// Site role from the account session.
         site_role: SiteRole,
     },
-}
-
-impl Caller {
-    /// Id that becomes `owner_id` (and `creator.id`) of a created room.
-    #[must_use]
-    pub fn user_id(&self) -> &str {
-        match self {
-            Self::Anonymous { user_id, .. } | Self::Account { user_id, .. } => user_id,
-        }
-    }
-
-    /// Owner kind a created room records for this caller.
-    #[must_use]
-    pub fn owner_kind(&self) -> OwnerKind {
-        match self {
-            Self::Anonymous { .. } => OwnerKind::Anonymous,
-            Self::Account { .. } => OwnerKind::User,
-        }
-    }
 }
 
 impl From<&AccountView> for Caller {

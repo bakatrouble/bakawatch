@@ -138,9 +138,7 @@ impl crate::valkey::Store {
         }
         Ok(out)
     }
-}
 
-impl crate::valkey::Store {
     /// Read `keys` in MGET chunks, aligned with the input.
     async fn read_keys(&self, keys: &[String]) -> Result<Vec<Option<String>>, StoreError> {
         let mut out = Vec::with_capacity(keys.len());
@@ -149,9 +147,7 @@ impl crate::valkey::Store {
         }
         Ok(out)
     }
-}
 
-impl crate::valkey::Store {
     /// Read the ephemeral half of one room. `None` means no live record exists.
     pub(crate) async fn ephemeral_load(
         &self,
@@ -160,9 +156,7 @@ impl crate::valkey::Store {
         let raw: Option<String> = self.get(&keys::room_state(room_id)).await?;
         Ok(raw.and_then(|json| serde_json::from_str(&json).ok()))
     }
-}
 
-impl crate::valkey::Store {
     /// Write the ephemeral half without a fence (fresh claim path).
     pub(crate) async fn ephemeral_put(
         &self,
@@ -172,9 +166,7 @@ impl crate::valkey::Store {
         let json = encode_ephemeral(next)?;
         self.set(&keys::room_state(room_id), &json).await
     }
-}
 
-impl crate::valkey::Store {
     /// Run the commit script: the state key and `items` are written only when
     /// `lock_token` still holds the room's commit lock and `expected` still
     /// matches the fence (`None` writes without a fence, for a state key that
@@ -210,9 +202,7 @@ impl crate::valkey::Store {
             _ => CommitWrite::FenceMismatch,
         })
     }
-}
 
-impl crate::valkey::Store {
     /// Move a room's key families from `old_slug` to `new_slug`, including the
     /// resolved key of each item (`item_ids` are the item ids of the room).
     pub(crate) async fn move_live_keys(

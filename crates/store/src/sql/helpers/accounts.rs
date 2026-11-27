@@ -87,9 +87,7 @@ impl SqlStore {
             .await?
             .map(StoredAccount::from))
     }
-}
 
-impl SqlStore {
     pub async fn lookup_identity(
         &self,
         provider: &str,
@@ -199,9 +197,7 @@ impl SqlStore {
         providers.dedup();
         Ok(providers)
     }
-}
 
-impl SqlStore {
     /// Every account row, unsorted (the repo sorts).
     pub(crate) async fn list_accounts(&self) -> Result<Vec<StoredAccount>, SqlStoreError> {
         Ok(account::Entity::find()

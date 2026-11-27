@@ -74,9 +74,7 @@ impl RoomState {
                 .first()
                 .is_some_and(|item| !item.sponsor_segments.is_empty())
     }
-}
 
-impl RoomState {
     /// The current item's sponsor state, reset when the item changed.
     fn current(&self, item_id: &str) -> SponsorPlayback {
         match &self.playback.sponsor {
@@ -84,9 +82,7 @@ impl RoomState {
             _ => SponsorPlayback::empty(item_id),
         }
     }
-}
 
-impl RoomState {
     /// The segment the playhead is in that the room skips and has not cancelled:
     /// `(start, end, category)`.
     fn active_skip(
@@ -103,9 +99,7 @@ impl RoomState {
                 .then_some((start, end, segment.category))
         })
     }
-}
 
-impl RoomState {
     /// Advance the skip state to `now_ms`. Returns true when the state moved (the
     /// caller persists it). A state with nothing to do stays untouched.
     pub fn evaluate_skip(&mut self, now_ms: i64, limit: u32) -> bool {
@@ -180,9 +174,7 @@ impl RoomState {
         store(self, sponsor);
         before != self.playback.sponsor
     }
-}
 
-impl RoomState {
     // Owner or moderator cancels the pending skip. Infallible once parsed.
     //
     /// @channel /api/ws
@@ -217,9 +209,7 @@ impl RoomState {
             limit,
         );
     }
-}
 
-impl RoomState {
     // Owner or moderator undoes the last automatic skip. Infallible once parsed.
     //
     /// @channel /api/ws

@@ -179,9 +179,7 @@ impl RangeService {
             }
         }
     }
-}
 
-impl RangeService {
     #[allow(
         clippy::cast_possible_truncation,
         reason = "caller clamps the span to MAX_SINGLE_READ_BYTES; block offsets fit usize."
@@ -208,9 +206,7 @@ impl RangeService {
         }
         Ok(assembled)
     }
-}
 
-impl RangeService {
     async fn read_block_from_provider(
         &self,
         meta: &LocalMediaMeta,
@@ -253,9 +249,7 @@ impl RangeService {
             }
         }
     }
-}
 
-impl RangeService {
     /// The checks every read and playlist needs before any byte or text goes out:
     /// the capability, the store's record, the readiness, and the owner's
     /// presence. Returns the record on success.

@@ -203,13 +203,19 @@ impl RoomState {
             instance_id: durable.instance_id,
         }
     }
-}
 
-impl RoomState {
     /// Persisted action-log entries, newest first (reverse of append order).
     #[must_use]
     pub fn persisted_action_log(&self) -> Vec<&ActionLogEntry> {
         self.action_log.iter().rev().collect()
+    }
+
+    /// Effective YouTube IFrame playback for a room: the per-room
+    /// override wins when set, otherwise the `YOUTUBE_IFRAME_DEFAULT` server
+    /// setting applies.
+    #[must_use]
+    pub fn youtube_iframe_effective(&self, default: bool) -> bool {
+        self.youtube_iframe.unwrap_or(default)
     }
 }
 
@@ -253,15 +259,5 @@ pub fn create_room_state(
         updated_at: now,
         generation: 1,
         revision: 0,
-    }
-}
-
-impl RoomState {
-    /// Effective YouTube IFrame playback for a room: the per-room
-    /// override wins when set, otherwise the `YOUTUBE_IFRAME_DEFAULT` server
-    /// setting applies.
-    #[must_use]
-    pub fn youtube_iframe_effective(&self, default: bool) -> bool {
-        self.youtube_iframe.unwrap_or(default)
     }
 }

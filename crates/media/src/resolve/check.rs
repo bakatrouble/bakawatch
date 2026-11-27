@@ -141,9 +141,7 @@ impl ResolveFailure {
             ResolveFailure::MetadataFailed(_) => "metadata_failed",
         }
     }
-}
 
-impl ResolveFailure {
     fn message(&self) -> String {
         match self {
             ResolveFailure::SsrfBlocked(_) => {

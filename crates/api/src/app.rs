@@ -71,6 +71,19 @@ impl ApiArgs {
             .merge(admin_rooms::router(admin_state))
             .layer(session_layer(store, self.public_domain.as_deref()))
     }
+
+    /// The API surface: `router` (the `/api` nest and the WS route) wrapped in
+    /// the origin guard. The RFC 9457 normalizer is not applied here: the binary
+    /// applies it once to the whole served router (`bakawatch::app::build_app`),
+    /// so the merged OTLP and SPA routes get the problem body too.
+    pub fn surface(&self, router: Router) -> Router {
+        let origin_guard =
+            origin_guard::OriginGuard::from_public_domain(self.public_domain.as_deref());
+        router.layer(axum::middleware::from_fn_with_state(
+            origin_guard,
+            origin_guard::guard_middleware,
+        ))
+    }
 }
 
 impl ApiConfig {
@@ -128,20 +141,5 @@ impl ApiConfig {
         );
         api = api.fallback(api_not_found);
         Ok(Router::new().nest("/api", api))
-    }
-}
-
-impl ApiArgs {
-    /// The API surface: `router` (the `/api` nest and the WS route) wrapped in
-    /// the origin guard. The RFC 9457 normalizer is not applied here: the binary
-    /// applies it once to the whole served router (`bakawatch::app::build_app`),
-    /// so the merged OTLP and SPA routes get the problem body too.
-    pub fn surface(&self, router: Router) -> Router {
-        let origin_guard =
-            origin_guard::OriginGuard::from_public_domain(self.public_domain.as_deref());
-        router.layer(axum::middleware::from_fn_with_state(
-            origin_guard,
-            origin_guard::guard_middleware,
-        ))
     }
 }

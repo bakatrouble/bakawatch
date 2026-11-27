@@ -96,9 +96,7 @@ impl MediaStreamDto {
     fn language(&self) -> Option<String> {
         self.language.as_deref().and_then(bcp47)
     }
-}
 
-impl MediaStreamDto {
     /// Title, else display title, else language, else the fallback. Capped.
     fn label(&self, fallback: &str) -> String {
         [
@@ -137,9 +135,7 @@ impl JellyfinServer {
             unavailable,
         })
     }
-}
 
-impl JellyfinServer {
     fn audio_tracks(
         &self,
         item_id: &str,
@@ -166,9 +162,7 @@ impl JellyfinServer {
         }
         Ok(out)
     }
-}
 
-impl JellyfinServer {
     fn text_tracks(
         &self,
         item_id: &str,

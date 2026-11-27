@@ -20,9 +20,7 @@ impl TokensRepo {
     pub(crate) fn new(cache: valkey::Store) -> Self {
         Self { cache }
     }
-}
 
-impl TokensRepo {
     pub async fn token_get(&self, token: &str) -> Result<Option<ProxyPayload>, TokenStoreError> {
         self.cache.token_get(token).await
     }

@@ -165,9 +165,7 @@ impl JellyfinLink<'_> {
                 .collect(),
         ))
     }
-}
 
-impl JellyfinLink<'_> {
     /// Whether `link` names a series or season. The item fetch is the only
     /// network call; the add path uses it to route a collection to preview.
     ///

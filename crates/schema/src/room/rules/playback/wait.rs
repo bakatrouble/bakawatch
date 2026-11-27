@@ -64,9 +64,7 @@ impl RoomState {
                 .values()
                 .any(|participant| participant.stall_start().is_some())
     }
-}
 
-impl RoomState {
     /// Advance the buffering wait to `now_ms`. Returns true when the state moved
     /// (the caller persists it); a state with nothing to do stays untouched.
     pub fn evaluate_wait(&mut self, now_ms: i64, limit: u32) -> bool {
@@ -103,9 +101,7 @@ impl RoomState {
             Some(wait) => self.update(&wait, ready, &expired, now_ms, limit),
         }
     }
-}
 
-impl RoomState {
     /// No wait yet: a stalled moderator or owner holds a playing room.
     fn start(&mut self, ready: Vec<String>, now_ms: i64, limit: u32) -> bool {
         if ready.is_empty() || self.playback.paused {
@@ -128,9 +124,7 @@ impl RoomState {
         record(self, detail, None, now_ms, limit);
         true
     }
-}
 
-impl RoomState {
     /// A wait is running: resume when no one is held, else refresh who is held.
     fn update(
         &mut self,
@@ -162,9 +156,7 @@ impl RoomState {
         self.bump(now_ms);
         true
     }
-}
 
-impl RoomState {
     /// Nobody is held any more: resume playback from the frozen position.
     fn end_resumed(&mut self, wait: &PlaybackWait, capped: &[String], now_ms: i64, limit: u32) {
         self.reanchor(now_ms);
@@ -195,9 +187,7 @@ impl RoomState {
             limit,
         );
     }
-}
 
-impl RoomState {
     /// A user's play (`playing == true`) releases the stalls the wait holds;
     /// their current episodes are waived. A user's pause cancels the wait. Runs
     /// before the play/pause itself, while the projection is still frozen.
@@ -223,15 +213,11 @@ impl RoomState {
         };
         self.record_end_with_actor(&wait, reason, Some(actor), now_ms, limit);
     }
-}
 
-impl RoomState {
     fn record_end(&mut self, wait: &PlaybackWait, reason: WaitEndReason, now_ms: i64, limit: u32) {
         self.record_end_with_actor(wait, reason, None, now_ms, limit);
     }
-}
 
-impl RoomState {
     fn record_end_with_actor(
         &mut self,
         wait: &PlaybackWait,

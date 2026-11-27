@@ -27,9 +27,7 @@ impl RoomState {
         self.empty_since = None;
         self.updated_at = from_unix_millis(now_ms);
     }
-}
 
-impl RoomState {
     /// Remove a participant. The persisted owner is left unchanged: ownership moves only via transfer.
     /// When the last participant leaves, the room becomes empty (leaving stamps `empty_since`).
     pub fn remove_participant(&mut self, user_id: &str, now_ms: i64) -> Option<Participant> {
@@ -43,9 +41,7 @@ impl RoomState {
         }
         removed
     }
-}
 
-impl RoomState {
     /// Push an action-log entry, dropping the oldest beyond `limit` (`0` keeps the log empty).
     pub fn append_action_log(&mut self, entry: ActionLogEntry, limit: usize) {
         self.action_log.push(entry);

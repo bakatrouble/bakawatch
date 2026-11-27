@@ -70,6 +70,17 @@ impl SessionKind {
     pub fn can_mutate(self, role: Role) -> bool {
         matches!(role, Role::Owner | Role::Moderator)
     }
+
+    /// Whether (`session_kind`, `role`) may send `msg_type`. Non-mutating and
+    /// unknown types are never gated here (`true`; unknown types still nack with
+    /// `invalid_payload` in the router).
+    #[must_use]
+    pub fn authorize(self, role: Role, msg_type: &str) -> bool {
+        match OpClass::for_message_type(msg_type) {
+            None => true,
+            Some(OpClass::Mutate) => self.can_mutate(role),
+        }
+    }
 }
 
 impl Role {
@@ -94,19 +105,6 @@ impl Role {
             "skip" => (SessionKind::Room).can_mutate(self),
             "ended" => true,
             _ => false,
-        }
-    }
-}
-
-impl SessionKind {
-    /// Whether (`session_kind`, `role`) may send `msg_type`. Non-mutating and
-    /// unknown types are never gated here (`true`; unknown types still nack with
-    /// `invalid_payload` in the router).
-    #[must_use]
-    pub fn authorize(self, role: Role, msg_type: &str) -> bool {
-        match OpClass::for_message_type(msg_type) {
-            None => true,
-            Some(OpClass::Mutate) => self.can_mutate(role),
         }
     }
 }

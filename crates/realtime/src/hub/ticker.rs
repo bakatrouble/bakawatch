@@ -115,9 +115,7 @@ impl RoomHub {
             tracing::debug!("buffering wait tick not saved");
         }
     }
-}
 
-impl RoomHub {
     /// Advance the SponsorBlock skip on the cached state: the server seeks the room
     /// past a skip segment once its grace has run. Same copy-then-write shape as
     /// the buffering wait.
