@@ -22,6 +22,8 @@
 mod add;
 #[path = "auth.rs"]
 mod auth;
+#[path = "bad_bodies.rs"]
+mod bad_bodies;
 #[path = "helpers.rs"]
 mod helpers;
 #[path = "modify.rs"]
