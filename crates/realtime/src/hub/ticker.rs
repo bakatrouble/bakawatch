@@ -19,6 +19,8 @@ use super::rooms::TickerClaim;
 use crate::dispatch::{control_event, s2c::presence_entries};
 use crate::dispatch::{presence_batch_event, should_emit_presence_batch};
 
+use crate::room::lifecycle::leftovers::prune_leftovers;
+use bakawatch_schema::room::rules::presence::UNHEARTBEATED_GRACE_MS;
 use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
@@ -97,6 +99,30 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
 }
 
 impl RoomHub {
+    /// Remove this room's leftover participants that hold no socket here
+    /// (never heartbeated, joined past the grace), and fan out
+    /// `presence:batch` when one went. The write is shared with the sweep.
+    async fn prune_unheartbeated(&self, room: &str, cached: &RoomState) {
+        let now = now_ms();
+        let mut candidates = Vec::new();
+        for uid in cached.unheartbeated_before(now - UNHEARTBEATED_GRACE_MS) {
+            if !self.registry().has_user(room, &uid).await {
+                candidates.push(uid);
+            }
+        }
+        if candidates.is_empty() {
+            return;
+        }
+        if let Ok(Some(state)) =
+            prune_leftovers(self.backend().store(), room, &candidates, now).await
+        {
+            self.fanout().publish(FanoutEvent::room(
+                room,
+                presence_batch_event(room, presence_entries(&state)),
+            ));
+        }
+    }
+
     /// Advance the buffering wait on the cached state. The change is computed on a
     /// copy first, so a tick with nothing to do never writes; a real change is
     /// persisted through the compare-and-set update.
