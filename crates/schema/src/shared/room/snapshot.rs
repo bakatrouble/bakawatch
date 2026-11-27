@@ -133,30 +133,6 @@ impl From<&RoomState> for SponsorBlockView {
     }
 }
 
-/// Build the [`RoomSnapshotPayload`] projection for `state`.
-#[must_use]
-pub fn snapshot_payload(
-    state: &RoomState,
-    youtube_iframe_default: bool,
-    permanent: bool,
-) -> RoomSnapshotPayload {
-    RoomSnapshotPayload {
-        room_id: state.room_id.clone(),
-        owner_id: state.owner_id.clone(),
-        display_name: state.display_name.clone(),
-        state: RoomStateView::from(state),
-        participants: state.participants.clone(),
-        action_log: Vec::from(state),
-        room_security: RoomSecurityPublic::from(state),
-        youtube_iframe: state.youtube_iframe_effective(youtube_iframe_default),
-        youtube_iframe_override: state.youtube_iframe,
-        sponsor_block: SponsorBlockView::from(state),
-        permanent,
-        updated_at: state.updated_at,
-        generation: state.generation,
-    }
-}
-
 /// Room structure snapshot.
 ///
 /// The payload carries the public security view (never hash/salt) and the
@@ -380,6 +356,32 @@ impl PresenceBatchMessage {
             msg_type: Self::TYPE.to_owned(),
             room_id: room_id.to_owned(),
             payload: PresenceBatchBody::new(room_id, entries),
+        }
+    }
+}
+
+impl RoomSnapshotPayload {
+    /// Build the [`RoomSnapshotPayload`] projection for `state`.
+    #[must_use]
+    pub fn of(
+        state: &RoomState,
+        youtube_iframe_default: bool,
+        permanent: bool,
+    ) -> RoomSnapshotPayload {
+        RoomSnapshotPayload {
+            room_id: state.room_id.clone(),
+            owner_id: state.owner_id.clone(),
+            display_name: state.display_name.clone(),
+            state: RoomStateView::from(state),
+            participants: state.participants.clone(),
+            action_log: Vec::from(state),
+            room_security: RoomSecurityPublic::from(state),
+            youtube_iframe: state.youtube_iframe_effective(youtube_iframe_default),
+            youtube_iframe_override: state.youtube_iframe,
+            sponsor_block: SponsorBlockView::from(state),
+            permanent,
+            updated_at: state.updated_at,
+            generation: state.generation,
         }
     }
 }

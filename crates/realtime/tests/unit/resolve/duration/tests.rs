@@ -4,9 +4,7 @@ use serde_json::json;
 
 use bakawatch_realtime::dispatch::snapshot::build_snapshot_message;
 use bakawatch_realtime::playlist::cmd::PlaylistCtx;
-use bakawatch_realtime::resolve::duration::{
-    duration_job_for, known_duration_secs, stamp_duration,
-};
+use bakawatch_realtime::resolve::duration::{duration_job_for, stamp_duration};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::ws::ServerMessage;
@@ -157,7 +155,7 @@ fn probe_result_is_stored_as_duration_seconds() {
         Some(10.0),
         "the probe result is stored as durationSeconds"
     );
-    assert_eq!(known_duration_secs(&state.playlist[0]), Some(10.0));
+    assert_eq!(state.playlist[0].known_duration_secs(), Some(10.0));
     // The stamp fans out with the next snapshot like other playlist writes.
     let snap = build_snapshot_message(&state, false);
     let ServerMessage::RoomSnapshot(snapshot) = snap else {
@@ -226,7 +224,7 @@ fn failed_probe_leaves_the_item_unchanged() {
         .find(|i| i.id == "item-1")
         .expect("item");
     assert_eq!(item.duration_seconds, None);
-    assert_eq!(known_duration_secs(item), None);
+    assert_eq!(item.known_duration_secs(), None);
     assert_eq!(state, before, "a refused stamp changes nothing");
     // Still unknown, so the next resolve may try again exactly once more —
     // the job decision itself is unchanged by the failure.

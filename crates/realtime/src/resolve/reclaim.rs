@@ -12,12 +12,13 @@
 //! [`reclaim_task_interval`] ports `derivedResolveReclaimIntervalMs`
 //! through [`reclaim_interval_ms`](bakawatch_media::ytdlp::reclaim::reclaim_interval_ms).
 
+use bakawatch_egress::guard::AllowList;
 use std::future::Future;
 use std::time::Duration;
 
 use crate::config::WsConfig;
 use crate::playlist::cmd::{PlaylistCtx, apply_resolve_error, apply_resolved};
-use crate::resolve::live::{allowlist, run_resolver};
+use crate::resolve::live::run_resolver;
 use crate::room::state::now_ms;
 use crate::room::store::room_state_update;
 use bakawatch_egress::dns::SystemDns;
@@ -118,7 +119,7 @@ pub async fn handle_abandoned_resolve_live(
     let target = crate::resolve::mint::MintTarget {
         room_id,
         item_id,
-        allow: &allowlist(serve),
+        allow: &AllowList::from(serve),
         now_ms: u64::try_from(now_ms()).unwrap_or(0),
     };
     Box::pin(crate::resolve::mint::handle_abandoned_resolve_with_mint(
@@ -130,7 +131,7 @@ pub async fn handle_abandoned_resolve_live(
             Box::pin(run_resolver(
                 store,
                 serve,
-                &allowlist(serve),
+                &AllowList::from(serve),
                 &url,
                 name.as_deref(),
             ))

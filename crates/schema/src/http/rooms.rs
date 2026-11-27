@@ -1,6 +1,7 @@
 //! Rooms schemas.
 
 use crate::http::AnonymousIdentity;
+use crate::room::RoomState;
 use crate::room::{Role, SponsorBlockPatch};
 use crate::shared::ImportOutcome;
 use crate::shared::RoomStateView;
@@ -269,4 +270,13 @@ pub struct RoomSettingsPatch {
     /// Anonymous owner identity (ignored when a session is present).
     #[serde(default)]
     pub identity: AnonymousIdentity,
+}
+
+impl From<&RoomState> for PlaylistStateResponse {
+    fn from(state: &RoomState) -> Self {
+        PlaylistStateResponse {
+            room_id: state.room_id.clone(),
+            state: crate::shared::RoomStateView::from(state),
+        }
+    }
 }

@@ -31,10 +31,6 @@ pub enum AuthDeny {
     Unauthorized(&'static str),
 }
 
-fn denied(detail: &'static str) -> AuthDeny {
-    AuthDeny::Unauthorized(detail)
-}
-
 /// Authorize one playlist mutation against `state`.
 ///
 /// Resolution order mirrors the room-deletion REST path: the session account
@@ -65,7 +61,7 @@ where
                 }
             }
             _ => {
-                return Err(denied(
+                return Err(AuthDeny::denied(
                     "authentication required: log in or provide the anonymous identity pair",
                 ));
             }
@@ -88,7 +84,9 @@ where
             crate::identity::stored_identity_matches(hash.as_deref(), user_secret)
         }
     {
-        return Err(denied("anonymous identity does not match this room"));
+        return Err(AuthDeny::denied(
+            "anonymous identity does not match this room",
+        ));
     }
     // Room role: owner by id match, else the stored participant row the join
     // and role-update paths persist, else the room's default join role (what
@@ -105,7 +103,7 @@ where
             })
     };
     if !can_mutate(SessionKind::Room, role) {
-        return Err(denied(
+        return Err(AuthDeny::denied(
             "owner or moderator role required for playlist mutations",
         ));
     }
@@ -136,4 +134,10 @@ where
     let access =
         authorize_playlist_mutation(store, session_actor, &state, user_id, user_secret).await?;
     Ok((state, access))
+}
+
+impl AuthDeny {
+    fn denied(detail: &'static str) -> Self {
+        AuthDeny::Unauthorized(detail)
+    }
 }

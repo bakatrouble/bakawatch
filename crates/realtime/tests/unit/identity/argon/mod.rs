@@ -34,11 +34,11 @@ async fn join_error_maps_to_domain_errors_never_true() {
         message.contains("blocking task failed"),
         "no secret or hash in: {message}"
     );
-    let identity: Result<bool, IdentityError> = Err(identity_join_error(&real_join_error().await));
+    let identity: Result<bool, IdentityError> = Err(IdentityError::from(&real_join_error().await));
     assert!(identity.is_err());
     assert_ne!(identity.ok(), Some(true));
     let room: Result<bool, RoomSecurityError> =
-        Err(room_security_join_error(&real_join_error().await));
+        Err(RoomSecurityError::from(&real_join_error().await));
     assert!(room.is_err());
     assert_ne!(room.ok(), Some(true));
 }

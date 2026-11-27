@@ -10,6 +10,7 @@
 //! `REALTIME__` prefix (`REALTIME__ROOM_PLAYLIST_LIMIT`, ...); in a TOML file
 //! they are `[realtime] room_playlist_limit`, and so on.
 
+use bakawatch_egress::guard::AllowList;
 use bakawatch_media::config::JellyfinServer;
 use bakawatch_media::ytdlp::YtDlpConfig;
 use serde::Deserialize;
@@ -131,5 +132,11 @@ impl WsConfig {
                 valkey_url: Some("redis://127.0.0.1:6379".to_owned()),
             },
         }
+    }
+}
+
+impl From<&WsConfig> for AllowList {
+    fn from(serve: &WsConfig) -> Self {
+        AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default()
     }
 }

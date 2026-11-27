@@ -4,7 +4,7 @@
 
 use crate::room::gate::UNAUTHORIZED_CODE;
 use crate::room::state::now_ms;
-use bakawatch_media::local::relay::{ChunkMessage, ChunkOutcome, parse_chunk_frame};
+use bakawatch_media::local::relay::{ChunkMessage, ChunkOutcome, IncomingChunk};
 use bakawatch_media::local::viewer::issue_viewer_capability;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::shared::FanoutEvent;
@@ -81,7 +81,7 @@ impl RoomHub {
     /// Apply a binary `local-media:chunk` frame sent by socket `sock`. Malformed
     /// frames are dropped silently; the provider gets no reply either way.
     pub fn accept_chunk_frame(&self, sock: SocketId, frame: &[u8]) {
-        if let Ok(chunk) = parse_chunk_frame(frame) {
+        if let Ok(chunk) = IncomingChunk::try_from(frame) {
             self.deliver(sock, ChunkOutcome::Data(chunk));
         }
     }

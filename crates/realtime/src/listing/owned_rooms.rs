@@ -4,8 +4,6 @@ use bakawatch_schema::room::{OwnerKind, Role, RoomState};
 use bakawatch_store::Store;
 use bakawatch_store::repos::rooms::is_permanent;
 
-use crate::resolve::thumbnail::item_thumbnail_url;
-
 /// The current playlist item as a card shows it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CurrentItemCard {
@@ -93,7 +91,7 @@ impl CurrentItemCard {
         };
         Some(Self {
             name,
-            thumbnail_url: item_thumbnail_url(item).map(str::to_owned),
+            thumbnail_url: item.served_thumbnail_url().map(str::to_owned),
         })
     }
 }

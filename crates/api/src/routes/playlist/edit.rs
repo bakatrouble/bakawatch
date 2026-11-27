@@ -12,7 +12,9 @@ use axum::{
 };
 use tower_sessions::Session;
 
-use super::{PlaylistState, error_response, playlist_response};
+use bakawatch_schema::http::PlaylistStateResponse;
+
+use super::{PlaylistState, error_response};
 use crate::routes::playlist_access::session_actor;
 use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, remove, reorder, retry_reset};
 use bakawatch_realtime::playlist::rest::mutation::{FollowUp, RestIdentity, RestMutation, mutate};
@@ -67,7 +69,11 @@ pub async fn remove_handler(
     ))
     .await;
     match result {
-        Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
+        Ok(done) => (
+            StatusCode::OK,
+            Json(PlaylistStateResponse::from(&done.state)),
+        )
+            .into_response(),
         Err(error) => error_response(error),
     }
 }
@@ -127,7 +133,11 @@ pub async fn retry_handler(
     ))
     .await;
     match result {
-        Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
+        Ok(done) => (
+            StatusCode::OK,
+            Json(PlaylistStateResponse::from(&done.state)),
+        )
+            .into_response(),
         Err(error) => error_response(error),
     }
 }
@@ -181,7 +191,11 @@ pub async fn move_handler(
     ))
     .await;
     match result {
-        Ok(done) => (StatusCode::OK, Json(playlist_response(&done.state))).into_response(),
+        Ok(done) => (
+            StatusCode::OK,
+            Json(PlaylistStateResponse::from(&done.state)),
+        )
+            .into_response(),
         Err(error) => error_response(error),
     }
 }

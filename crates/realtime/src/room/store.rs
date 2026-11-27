@@ -139,16 +139,10 @@ impl ConflictCount {
         self.span.record("attempts", self.conflicts);
         tracing::debug!(attempt = self.conflicts, "room cas conflict, retrying");
         if self.conflicts >= ROOM_STATE_CAS_MAX_ATTEMPTS {
-            return Err(retries_exhausted(self.conflicts));
+            return Err(RoomStateUpdateError::retries_exhausted(self.conflicts));
         }
         Ok(())
     }
-}
-
-/// Log the spent CAS budget and name the error it maps to.
-fn retries_exhausted<E>(attempts: usize) -> RoomStateUpdateError<E> {
-    tracing::warn!(attempts, "room cas retries exhausted");
-    RoomStateUpdateError::Conflict
 }
 
 /// Fenced room-state write against the live store: the read-modify-write runs
@@ -202,5 +196,13 @@ impl OwnerKindResolver for StoreOwnerKindResolver<'_> {
                 OwnerKind::Anonymous
             },
         )
+    }
+}
+
+impl<E> RoomStateUpdateError<E> {
+    /// Log the spent CAS budget and name the error it maps to.
+    fn retries_exhausted(attempts: usize) -> Self {
+        tracing::warn!(attempts, "room cas retries exhausted");
+        RoomStateUpdateError::Conflict
     }
 }

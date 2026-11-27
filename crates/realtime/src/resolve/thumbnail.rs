@@ -19,7 +19,7 @@ use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::thumbnail::keys::{thumbnail_key, thumbnail_url};
 use bakawatch_media::thumbnail::{ThumbnailCache, generate_thumbnail};
-use bakawatch_schema::room::{PlaylistItem, RoomState};
+use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 
 /// One pending generation: the room/item to stamp, the cache key derived
@@ -41,12 +41,6 @@ pub struct ThumbnailJob {
     pub duration_secs: Option<f64>,
 }
 
-/// Served thumbnail for an item, if one was stamped.
-#[must_use]
-pub fn item_thumbnail_url(item: &PlaylistItem) -> Option<&str> {
-    item.thumbnail_url.as_deref()
-}
-
 /// True for direct upstream URLs ffmpeg may read. Same-origin proxy paths
 /// (`/api/media/proxy/…`) and non-http schemes never qualify. Shared with
 /// the duration probe, which reads the same URLs with ffprobe.
@@ -66,7 +60,7 @@ pub(crate) fn is_fetchable_playable(url: &str) -> bool {
 )]
 pub fn thumbnail_job_for(state: &RoomState, room_id: &str, item_id: &str) -> Option<ThumbnailJob> {
     let item = state.playlist.iter().find(|i| i.id == item_id)?;
-    if item.ingest_status != "ready" || item_thumbnail_url(item).is_some() {
+    if item.ingest_status != "ready" || item.served_thumbnail_url().is_some() {
         return None;
     }
     if !is_fetchable_playable(&item.playable_url) {
@@ -98,7 +92,7 @@ pub fn apply_thumbnail_result(
     let Some(item) = state.playlist.iter_mut().find(|i| i.id == item_id) else {
         return false;
     };
-    if item.ingest_status != "ready" || item_thumbnail_url(item).is_some() {
+    if item.ingest_status != "ready" || item.served_thumbnail_url().is_some() {
         return false;
     }
     item.thumbnail_url = Some(thumbnail_url(key));

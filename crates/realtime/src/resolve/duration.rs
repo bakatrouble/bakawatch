@@ -44,18 +44,6 @@ pub struct DurationJob {
     pub fetch_url: String,
 }
 
-/// Known item length in seconds, if any: `durationSeconds` or `durationMs`
-/// extras, reusing the playback duration source so the probe, the seek clamp,
-/// and the `ended` check agree on what "known" means.
-#[must_use]
-#[allow(
-    clippy::cast_precision_loss,
-    reason = "item durations are ms-scale; exact in f64."
-)]
-pub fn known_duration_secs(item: &bakawatch_schema::room::PlaylistItem) -> Option<f64> {
-    item.known_duration_ms().map(|ms| ms as f64 / 1000.0)
-}
-
 /// Build the probe job for a resolved item, or `None` when no probe is
 /// needed (not ready, duration already known, live, or nothing fetchable).
 /// Each reason is a no-probe case: known durations (including yt-dlp's for
@@ -63,7 +51,7 @@ pub fn known_duration_secs(item: &bakawatch_schema::room::PlaylistItem) -> Optio
 #[must_use]
 pub fn duration_job_for(state: &RoomState, room_id: &str, item_id: &str) -> Option<DurationJob> {
     let item = state.playlist.iter().find(|i| i.id == item_id)?;
-    if item.ingest_status != "ready" || known_duration_secs(item).is_some() {
+    if item.ingest_status != "ready" || item.known_duration_secs().is_some() {
         return None;
     }
     if item.is_live_broadcast() {
@@ -137,7 +125,7 @@ pub fn stamp_duration(
         .iter()
         .find(|i| i.id == item_id)
         .filter(|i| i.source_url == expected_source)
-        .filter(|i| known_duration_secs(i).is_none());
+        .filter(|i| i.known_duration_secs().is_none());
     if fresh.is_none() {
         return Err(DurationSkip::Skipped);
     }

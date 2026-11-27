@@ -42,17 +42,7 @@ pub async fn collection_raw_entries(
         .await
         .map_err(|err| PreviewError::FetchFailed(err.to_string()))?
         .ok_or(PreviewError::NotAPlaylist)?;
-    Ok(entries.into_iter().map(raw_entry).collect())
-}
-
-fn raw_entry(entry: CollectionEntry) -> RawEntry {
-    RawEntry {
-        url: entry.url,
-        title: entry.title,
-        duration_secs: entry.duration_secs,
-        unavailable: entry.unavailable,
-        thumbnail_source: entry.thumbnail_source,
-    }
+    Ok(entries.into_iter().map(RawEntry::from).collect())
 }
 
 /// Mint each preview entry's thumbnail through the proxy. `raw[i]` and
@@ -82,6 +72,18 @@ pub async fn mint_thumbnails<D>(
             entry.thumbnail_url = Some(proxy_url(&token));
         } else {
             tracing::warn!("jellyfin preview thumbnail mint failed; dropping it");
+        }
+    }
+}
+
+impl From<CollectionEntry> for RawEntry {
+    fn from(entry: CollectionEntry) -> Self {
+        RawEntry {
+            url: entry.url,
+            title: entry.title,
+            duration_secs: entry.duration_secs,
+            unavailable: entry.unavailable,
+            thumbnail_source: entry.thumbnail_source,
         }
     }
 }

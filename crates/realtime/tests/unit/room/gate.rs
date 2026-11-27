@@ -45,7 +45,7 @@ fn removed_room_setting_messages_are_unknown() {
         "room:slug:set",
         "participant:role:update",
     ] {
-        assert_eq!(op_class_for(op), None, "{op}");
+        assert_eq!(OpClass::for_message_type(op), None, "{op}");
     }
 }
 
@@ -53,7 +53,7 @@ fn removed_room_setting_messages_are_unknown() {
 fn advance_is_reason_gated_not_role_gated() {
     // The router cannot see the payload reason, so the type itself is
     // never role-gated; the transport enforces `authorize_advance`.
-    assert_eq!(op_class_for("playlist:advance"), None);
+    assert_eq!(OpClass::for_message_type("playlist:advance"), None);
     for session in SESSIONS {
         for role in ROLES {
             assert!(authorize(session, role, "playlist:advance"));
@@ -125,8 +125,8 @@ fn player_owner_may_mutate_and_control_needs_no_token() {
 
 #[test]
 fn join_and_unknown_types_are_never_gated() {
-    assert_eq!(op_class_for("room:join"), None);
-    assert_eq!(op_class_for("unknown:type"), None);
+    assert_eq!(OpClass::for_message_type("room:join"), None);
+    assert_eq!(OpClass::for_message_type("unknown:type"), None);
     for session in SESSIONS {
         for role in ROLES {
             assert!(authorize(session, role, "room:join"));
@@ -138,7 +138,7 @@ fn join_and_unknown_types_are_never_gated() {
 #[test]
 fn presence_update_is_open_to_every_joined_member() {
     // Presence patches only the sender's own entry, so no role gate applies.
-    assert_eq!(op_class_for("participant:update"), None);
+    assert_eq!(OpClass::for_message_type("participant:update"), None);
 }
 
 #[test]
@@ -160,7 +160,11 @@ fn every_mutating_table_type_is_classified() {
         "local-media:ready",
     ];
     for msg in mutate {
-        assert_eq!(op_class_for(msg), Some(OpClass::Mutate), "{msg}");
+        assert_eq!(
+            OpClass::for_message_type(msg),
+            Some(OpClass::Mutate),
+            "{msg}"
+        );
     }
     // The room settings moved to `PATCH /api/rooms/{id}/settings` and
     // participant roles moved to
@@ -175,6 +179,6 @@ fn every_mutating_table_type_is_classified() {
         "room:slug:set",
         "participant:role:update",
     ] {
-        assert_eq!(op_class_for(msg), None, "{msg}");
+        assert_eq!(OpClass::for_message_type(msg), None, "{msg}");
     }
 }

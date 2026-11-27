@@ -13,7 +13,7 @@
 use bakawatch_schema::ws::ServerMessage;
 use serde_json::Value;
 
-use super::join::{JoinPayload, JoinReject, check_password, parse_join_payload};
+use super::join::{JoinPayload, JoinReject, check_password};
 use super::join_core;
 use super::router::error_event;
 use crate::config::WsConfig;
@@ -81,7 +81,7 @@ pub async fn handle_join_live<C: Clock>(
     config: &WsConfig,
     now_ms: i64,
 ) -> Vec<ServerMessage> {
-    let Ok(parsed) = parse_join_payload(payload) else {
+    let Ok(parsed) = JoinPayload::try_from(payload) else {
         return vec![JoinReject::InvalidPayload.rejected_event(None)];
     };
     let requested = parsed

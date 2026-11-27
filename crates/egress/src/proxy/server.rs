@@ -114,7 +114,7 @@ async fn tunnel(
     target: &GuardedTarget,
     port: u16,
 ) -> Response<ProxyBody> {
-    if let Some(upstream) = chain_upstream(policy, &target.host, port) {
+    if let Some(upstream) = policy.chain_upstream(&target.host, port) {
         return tunnel_via(request, upstream, &target.host, port).await;
     }
 
@@ -126,14 +126,6 @@ async fn tunnel(
         }
         Err(err) => refuse(StatusCode::BAD_GATEWAY, &format!("connect failed: {err}")),
     }
-}
-
-/// The upstream proxy to chain to, or `None` when the host bypasses it.
-fn chain_upstream<'a>(policy: &'a Policy, host: &str, port: u16) -> Option<&'a UpstreamProxy> {
-    if policy.config.no_proxy.matches(host) {
-        return None;
-    }
-    policy.config.upstream_for(port)
 }
 
 /// Open the CONNECT tunnel through `upstream` and relay the client to it.

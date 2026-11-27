@@ -14,7 +14,7 @@ use tracing::Instrument as _;
 
 use bakawatch_realtime::dispatch::router::error_event;
 use bakawatch_schema::shared::FanoutEvent;
-use bakawatch_schema::ws::{ClientMessage, ServerMessage};
+use bakawatch_schema::ws::ClientMessage;
 
 use crate::WsState;
 use crate::inbound::SocketState;
@@ -189,7 +189,7 @@ impl FrameContext<'_> {
         notices::apply_targeted_notice(&event, sock, self.state.registry()).await;
         // The room is gone (owns the deletion); the message above is the
         // last frame this socket sends.
-        if is_room_deleted(&event) {
+        if event.is_room_deleted() {
             if let Some(exit) =
                 send_or_close(self.out_tx, Message::Text(event.value.into_text().into()))
             {
@@ -210,10 +210,6 @@ impl FrameContext<'_> {
             Message::Close(_) => Some(SocketExit::peer_gone()),
         }
     }
-}
-
-fn is_room_deleted(event: &FanoutEvent) -> bool {
-    matches!(event.value, ServerMessage::RoomDeleted(_))
 }
 
 /// One thing the forwarder loop woke up for.

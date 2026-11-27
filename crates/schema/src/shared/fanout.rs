@@ -78,3 +78,11 @@ impl FanoutEvent {
         true
     }
 }
+
+impl FanoutEvent {
+    /// True when the event carries the room-deleted notice.
+    #[must_use]
+    pub fn is_room_deleted(&self) -> bool {
+        matches!(self.value, ServerMessage::RoomDeleted(_))
+    }
+}

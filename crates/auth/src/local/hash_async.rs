@@ -23,11 +23,6 @@ fn blocking_failed(error: &tokio::task::JoinError) -> String {
     format!("argon2 blocking task failed: {error}")
 }
 
-/// Map a failed blocking task to the account-password error.
-fn account_join_error(error: &tokio::task::JoinError) -> AccountArgonError {
-    AccountArgonError::Blocking(blocking_failed(error))
-}
-
 /// Run `f` on the blocking pool. `Err` only when the task panics or is
 /// cancelled.
 async fn blocking<F, T>(f: F) -> Result<T, tokio::task::JoinError>
@@ -48,7 +43,7 @@ pub async fn hash_account_password_async(password: &str) -> Result<String, Accou
             .map_err(|error| AccountArgonError::Hash(format!("hashing failed: {error}")))
     })
     .await
-    .map_err(|error| account_join_error(&error))?
+    .map_err(|error| AccountArgonError::from(&error))?
 }
 
 /// Verify an account password off-thread. `Ok(false)` for a wrong password
@@ -62,5 +57,12 @@ pub async fn verify_account_password_async(
     let (password, hash) = (password.to_owned(), hash.to_owned());
     blocking(move || crate::local::verify_password(&password, &hash))
         .await
-        .map_err(|error| account_join_error(&error))
+        .map_err(|error| AccountArgonError::from(&error))
+}
+
+impl From<&tokio::task::JoinError> for AccountArgonError {
+    /// Map a failed blocking task to the account-password error.
+    fn from(error: &tokio::task::JoinError) -> Self {
+        AccountArgonError::Blocking(blocking_failed(error))
+    }
 }

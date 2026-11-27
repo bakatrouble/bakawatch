@@ -30,7 +30,7 @@ impl LiveRoomsRepo {
             .sql
             .insert_durable(&parts.durable)
             .await
-            .map_err(|err| map_sql(&err))?
+            .map_err(|err| StoreError::from(&err))?
         {
             return Ok(false);
         }
@@ -89,7 +89,7 @@ impl LiveRoomsRepo {
         self.sql
             .delete_durable(slug)
             .await
-            .map_err(|err| map_sql(&err))
+            .map_err(|err| StoreError::from(&err))
     }
 
     /// Whether `slug` is currently in the room index.
@@ -105,7 +105,9 @@ impl LiveRoomsRepo {
     }
 }
 
-/// SQL failures surface as store errors on the Valkey-facing claim path.
-fn map_sql(err: &SqlStoreError) -> StoreError {
-    StoreError::client_detail("room record", err.to_string())
+impl From<&SqlStoreError> for StoreError {
+    /// SQL failures surface as store errors on the Valkey-facing claim path.
+    fn from(err: &SqlStoreError) -> Self {
+        StoreError::client_detail("room record", err.to_string())
+    }
 }

@@ -171,7 +171,7 @@ fn add_local_left_the_socket_but_keeps_its_gate() {
     // `playlist:add:local` moved to REST: the WS gate no longer classifies
     // it, and the REST path reuses the same mutation permission through
     // `authorize_playlist_mutation` (covered in tests/playlist_rest.rs).
-    assert_eq!(gate::op_class_for("playlist:add:local"), None);
+    assert_eq!(gate::OpClass::for_message_type("playlist:add:local"), None);
     assert!(gate::can_mutate(SessionKind::Room, Role::Owner));
     assert!(gate::can_mutate(SessionKind::Room, Role::Moderator));
     assert!(!gate::can_mutate(SessionKind::Room, Role::Guest));

@@ -17,12 +17,6 @@ use bakawatch_realtime::room::presence::{PresenceError, apply_cursor_point};
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_realtime::room::store::RoomStateUpdateError;
 
-/// Resolve the target room: the envelope's `roomId`, else the socket's
-/// joined room.
-fn resolve_room(sock: &SocketState, room: Option<String>) -> Option<String> {
-    room.or_else(|| sock.rooms.iter().next().cloned())
-}
-
 async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> bool {
     send_values(out_tx, vec![error_event(code, None)]).await
 }
@@ -46,7 +40,7 @@ impl WsState {
         sock: &mut SocketState,
         msg: &CursorPointMessage,
     ) -> bool {
-        let Some(room) = resolve_room(sock, msg.envelope.room_slug()) else {
+        let Some(room) = sock.resolve_room(msg.envelope.room_slug()) else {
             return nack(out_tx, "invalid_payload").await;
         };
         let actor = sock.user_id.clone().unwrap_or_default();
@@ -68,5 +62,13 @@ impl WsState {
             Err(RoomStateUpdateError::NotFound) => nack(out_tx, "room_not_found").await,
             Err(_) => nack(out_tx, "internal").await,
         }
+    }
+}
+
+impl SocketState {
+    /// Resolve the target room: the envelope's `roomId`, else the socket's
+    /// joined room.
+    pub(super) fn resolve_room(&self, room: Option<String>) -> Option<String> {
+        room.or_else(|| self.rooms.iter().next().cloned())
     }
 }

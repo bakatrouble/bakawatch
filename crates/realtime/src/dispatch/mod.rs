@@ -24,9 +24,7 @@ pub mod s2c;
 pub mod snapshot;
 pub mod store_join;
 
-pub use join::{
-    JoinPayload, JoinReject, SessionKind, capabilities_event, control_event, parse_join_payload,
-};
+pub use join::{JoinPayload, JoinReject, SessionKind, capabilities_event, control_event};
 pub use router::{
     HandlerId, INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, RouteOutcome, Router, error_event,
 };

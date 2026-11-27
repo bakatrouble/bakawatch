@@ -144,15 +144,6 @@ enum RouteReply {
     InvalidPayload,
 }
 
-/// The `room:join` payload identity, used for WS rate-limit keys when the
-/// socket has not joined yet.
-fn join_user_id(msg: &ClientMessage) -> Option<String> {
-    let ClientMessage::RoomJoin(join) = msg else {
-        return None;
-    };
-    join.user_id.clone()
-}
-
 /// The WS rate-limit bucket of a message: `(room, user)` when both are known.
 fn route_key(room: Option<&str>, user: Option<&str>) -> Option<RoomUser> {
     match (room, user) {
@@ -306,7 +297,7 @@ impl SocketState {
     fn rate_limit_user(&self, msg: &ClientMessage) -> Option<String> {
         self.user_id.clone().or_else(|| {
             msg.source_user_id()
-                .or_else(|| join_user_id(msg))
+                .or_else(|| msg.join_user_id())
                 .filter(|u| !u.trim().is_empty())
         })
     }

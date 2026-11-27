@@ -34,7 +34,7 @@ use bakawatch_realtime::config::RealtimeArgs;
 use bakawatch_realtime::room::participant_role::{RoleAttempt, RoleRefusal, set_role};
 use bakawatch_schema::http::ParticipantRoleRequest;
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_schema::shared::room::snapshot::snapshot_payload;
+use bakawatch_schema::shared::room::snapshot::RoomSnapshotPayload;
 
 fn err(status: StatusCode, code: &str) -> Response {
     problem_response(status, code, None)
@@ -107,7 +107,7 @@ pub async fn update_participant_role(
                 .is_some_and(|hub| hub.serve_config().youtube_iframe_default);
             (
                 StatusCode::OK,
-                Json(snapshot_payload(
+                Json(RoomSnapshotPayload::of(
                     &next,
                     youtube_default,
                     bakawatch_store::repos::rooms::is_permanent(&next),

@@ -48,8 +48,10 @@ fn auth_group(
         ValkeySessionStore::new(store.clone()),
         auth_args.into(),
     );
-    let oidc_state =
-        oidc_routes::OidcState::new(store.clone(), oidc_routes::oidc_config(auth_args));
+    let oidc_state = oidc_routes::OidcState::new(
+        store.clone(),
+        bakawatch_auth::oidc::flow::OidcConfig::from(auth_args),
+    );
     let room_create_state = room_create::RoomCreateState::new(store.clone(), ws_config.clone());
     let rooms_state = rooms::RoomsState::new(store.clone()).with_hub(hub.clone());
     let playlist_state =

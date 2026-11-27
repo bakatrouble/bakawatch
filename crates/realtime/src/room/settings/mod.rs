@@ -142,7 +142,7 @@ where
         apply_patch_with(state, &patch, &join)
     })
     .await
-    .map_err(|error| settings_update_error(&error))?;
+    .map_err(|error| SettingsRefusal::from(&error))?;
     match patch.slug {
         Some(ref new) if *new != attempt.room_id => {
             rename(store, hub, &saved, &written, attempt.room_id, new).await
@@ -153,16 +153,6 @@ where
             }
             Ok(written)
         }
-    }
-}
-
-/// Map a failed settings write: a refused patch keeps its refusal, a vanished
-/// room is not found, anything else is internal.
-fn settings_update_error(error: &RoomStateUpdateError<SettingsRefusal>) -> SettingsRefusal {
-    match error {
-        RoomStateUpdateError::Mutate(refusal) => *refusal,
-        RoomStateUpdateError::NotFound => SettingsRefusal::RoomNotFound,
-        _ => SettingsRefusal::Internal,
     }
 }
 
@@ -228,6 +218,18 @@ async fn restore_original(store: &Store, room_id: &str, saved: &RoomState, writt
         Ok(_) | Err(RoomStateUpdateError::Mutate(())) => {}
         Err(error) => {
             tracing::warn!(error = ?error, "room settings rollback failed; mutated record stays");
+        }
+    }
+}
+
+impl From<&RoomStateUpdateError<SettingsRefusal>> for SettingsRefusal {
+    /// Map a failed settings write: a refused patch keeps its refusal, a vanished
+    /// room is not found, anything else is internal.
+    fn from(error: &RoomStateUpdateError<SettingsRefusal>) -> Self {
+        match error {
+            RoomStateUpdateError::Mutate(refusal) => *refusal,
+            RoomStateUpdateError::NotFound => SettingsRefusal::RoomNotFound,
+            _ => SettingsRefusal::Internal,
         }
     }
 }

@@ -313,7 +313,7 @@ async fn concurrent_write_during_resolve_survives_the_save() {
 async fn first_play_concurrent_write_during_resolve_survives() {
     let (store, _before) = seeded_room("resolving").await;
     let serve = serve_config();
-    let allow = bakawatch_realtime::resolve::live::allowlist(&serve);
+    let allow = bakawatch_egress::guard::AllowList::from(&serve);
     let target = bakawatch_realtime::resolve::first_play::FirstPlayTarget {
         serve: &serve,
         allow: &allow,

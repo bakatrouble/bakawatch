@@ -42,13 +42,6 @@ pub enum SyncOutcome {
     },
 }
 
-/// `PROXY_ALLOW_PRIVATE_HOSTS` exemptions for the SSRF gate. A malformed
-/// config falls back to empty (fail-closed); startup validation rejects it.
-#[must_use]
-pub fn allowlist(serve: &WsConfig) -> AllowList {
-    AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default()
-}
-
 // Apply one decoded playlist command without resolving. Pure state
 // mutation + revision bump + action log; persistence and emission stay with
 // the caller. `can_mutate` is the sender's mutation permission (from
@@ -206,7 +199,7 @@ pub async fn finish_playlist_resolve(
     Option<DurationJob>,
     Option<ThumbnailJob>,
 ) {
-    let allow = allowlist(serve);
+    let allow = AllowList::from(serve);
     let resolve_allow = allow.clone();
     let target = crate::resolve::first_play::FirstPlayTarget {
         serve,

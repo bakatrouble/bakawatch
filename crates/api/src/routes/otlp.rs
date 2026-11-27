@@ -24,7 +24,7 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::{Router, middleware};
 use bakawatch_ratelimit::keys::ClientIpExtractor;
-use bakawatch_telemetry::otlp_headers::{Signal, otlp_headers};
+use bakawatch_telemetry::otlp_headers::Signal;
 
 use crate::routes::http_problem::problem_for_status;
 
@@ -111,8 +111,8 @@ pub fn router(endpoint: Option<String>, client_ip: ClientIpExtractor) -> Option<
     Some(build_router(
         traces_target,
         logs_target,
-        otlp_headers(Signal::Traces),
-        otlp_headers(Signal::Logs),
+        Signal::Traces.otlp_headers(),
+        Signal::Logs.otlp_headers(),
         client_ip,
     ))
 }

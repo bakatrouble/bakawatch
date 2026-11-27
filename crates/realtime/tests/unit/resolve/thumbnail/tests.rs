@@ -1,9 +1,7 @@
 //! Pure coverage for the thumbnail trigger and stamp.
 
 use bakawatch_realtime::dispatch::snapshot::build_snapshot_message;
-use bakawatch_realtime::resolve::thumbnail::{
-    apply_thumbnail_result, item_thumbnail_url, thumbnail_job_for,
-};
+use bakawatch_realtime::resolve::thumbnail::{apply_thumbnail_result, thumbnail_job_for};
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, PlaylistItem};
 use bakawatch_schema::ws::ServerMessage;
@@ -106,7 +104,7 @@ fn generation_failure_leaves_the_item_without_thumbnail() {
         .iter()
         .find(|i| i.id == "item-1")
         .expect("item");
-    assert_eq!(item_thumbnail_url(item), None);
+    assert_eq!(item.served_thumbnail_url(), None);
     assert_eq!(item.thumbnail_url, None);
 }
 

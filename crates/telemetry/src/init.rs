@@ -64,79 +64,81 @@ fn install_base(log_directive: &str) {
         .try_init();
 }
 
-/// Install fmt logging plus, when enabled, the OTel span layer and the
-/// event-to-OTel-logs bridge. `None` (telemetry OFF) touches no network.
-#[must_use]
-pub fn init(cfg: &TelemetryConfig) -> Option<TelemetryGuard> {
-    let endpoint = cfg
-        .endpoint
-        .as_deref()
-        .map(str::trim)
-        .filter(|v| !v.is_empty())
-        .map(str::to_owned);
-    let Some(endpoint) = endpoint else {
-        install_base(&cfg.log_directive);
-        return None;
-    };
-    let service = cfg.service_name.trim();
-    let service = if service.is_empty() {
-        "bakawatch"
-    } else {
-        service
-    };
-    let resource = Resource::builder()
-        .with_attributes(vec![
-            KeyValue::new("service.name", service.to_owned()),
-            KeyValue::new("service.version", env!("CARGO_PKG_VERSION")),
-            KeyValue::new("vcs.ref.head.revision", env!("BAKAWATCH_GIT_SHA")),
-        ])
-        .build();
+impl TelemetryConfig {
+    /// Install fmt logging plus, when enabled, the OTel span layer and the
+    /// event-to-OTel-logs bridge. `None` (telemetry OFF) touches no network.
+    #[must_use]
+    pub fn init(&self) -> Option<TelemetryGuard> {
+        let endpoint = self
+            .endpoint
+            .as_deref()
+            .map(str::trim)
+            .filter(|v| !v.is_empty())
+            .map(str::to_owned);
+        let Some(endpoint) = endpoint else {
+            install_base(&self.log_directive);
+            return None;
+        };
+        let service = self.service_name.trim();
+        let service = if service.is_empty() {
+            "bakawatch"
+        } else {
+            service
+        };
+        let resource = Resource::builder()
+            .with_attributes(vec![
+                KeyValue::new("service.name", service.to_owned()),
+                KeyValue::new("service.version", env!("CARGO_PKG_VERSION")),
+                KeyValue::new("vcs.ref.head.revision", env!("BAKAWATCH_GIT_SHA")),
+            ])
+            .build();
 
-    let Ok(span_exporter) = SpanExporter::builder()
-        .with_http()
-        .with_endpoint(otlp_signal_url(&endpoint, "/v1/traces"))
-        .build()
-    else {
-        install_base(&cfg.log_directive);
-        return None;
-    };
-    let tracer_provider = SdkTracerProvider::builder()
-        .with_batch_exporter(span_exporter)
-        .with_resource(resource.clone())
-        .build();
-    opentelemetry::global::set_tracer_provider(tracer_provider.clone());
-    let tracer = opentelemetry::global::tracer("bakawatch");
-    let otel_layer = tracing_opentelemetry::layer().with_tracer(tracer);
+        let Ok(span_exporter) = SpanExporter::builder()
+            .with_http()
+            .with_endpoint(otlp_signal_url(&endpoint, "/v1/traces"))
+            .build()
+        else {
+            install_base(&self.log_directive);
+            return None;
+        };
+        let tracer_provider = SdkTracerProvider::builder()
+            .with_batch_exporter(span_exporter)
+            .with_resource(resource.clone())
+            .build();
+        opentelemetry::global::set_tracer_provider(tracer_provider.clone());
+        let tracer = opentelemetry::global::tracer("bakawatch");
+        let otel_layer = tracing_opentelemetry::layer().with_tracer(tracer);
 
-    let Ok(log_exporter) = LogExporter::builder()
-        .with_http()
-        .with_endpoint(otlp_signal_url(&endpoint, "/v1/logs"))
-        .build()
-    else {
-        install_base(&cfg.log_directive);
-        return None;
-    };
-    let logger_provider = SdkLoggerProvider::builder()
-        .with_batch_exporter(log_exporter)
-        .with_resource(resource)
-        .build();
-    let bridge = super::log_bridge::OtelLogBridge {
-        logger: logger_provider.logger("bakawatch"),
-    };
+        let Ok(log_exporter) = LogExporter::builder()
+            .with_http()
+            .with_endpoint(otlp_signal_url(&endpoint, "/v1/logs"))
+            .build()
+        else {
+            install_base(&self.log_directive);
+            return None;
+        };
+        let logger_provider = SdkLoggerProvider::builder()
+            .with_batch_exporter(log_exporter)
+            .with_resource(resource)
+            .build();
+        let bridge = super::log_bridge::OtelLogBridge {
+            logger: logger_provider.logger("bakawatch"),
+        };
 
-    opentelemetry::global::set_text_map_propagator(
-        opentelemetry_sdk::propagation::TraceContextPropagator::new(),
-    );
-    // Combined subscriber keeps the log format identical on or off.
-    let filter = parse_log_filter(&cfg.log_directive);
-    let _ = tracing_subscriber::registry()
-        .with(filter)
-        .with(tracing_subscriber::fmt::layer())
-        .with(otel_layer)
-        .with(bridge)
-        .try_init();
-    Some(TelemetryGuard {
-        tracer_provider,
-        logger_provider,
-    })
+        opentelemetry::global::set_text_map_propagator(
+            opentelemetry_sdk::propagation::TraceContextPropagator::new(),
+        );
+        // Combined subscriber keeps the log format identical on or off.
+        let filter = parse_log_filter(&self.log_directive);
+        let _ = tracing_subscriber::registry()
+            .with(filter)
+            .with(tracing_subscriber::fmt::layer())
+            .with(otel_layer)
+            .with(bridge)
+            .try_init();
+        Some(TelemetryGuard {
+            tracer_provider,
+            logger_provider,
+        })
+    }
 }

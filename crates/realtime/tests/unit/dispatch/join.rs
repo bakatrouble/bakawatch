@@ -6,7 +6,7 @@ use bakawatch_schema::ws::ServerMessage;
 
 #[test]
 fn ignores_unknown_fields_and_applies_defaults() {
-    let payload = parse_join_payload(&json!({
+    let payload = JoinPayload::try_from(&json!({
         "roomId": "room-1",
         "userId": "u1",
         "userSecret": "s1",
@@ -20,7 +20,7 @@ fn ignores_unknown_fields_and_applies_defaults() {
 
 #[test]
 fn payload_rejects_missing_room_id_type_mismatch() {
-    assert!(parse_join_payload(&json!({"roomId": 42})).is_err());
+    assert!(JoinPayload::try_from(&json!({"roomId": 42})).is_err());
 }
 
 #[test]

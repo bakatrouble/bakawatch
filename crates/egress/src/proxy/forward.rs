@@ -59,7 +59,7 @@ pub async fn handle(request: Request<Incoming>, policy: &Policy) -> Response<Pro
         Err(err) => return refusal_for(&err),
     };
 
-    if let Some(upstream) = chain_upstream(policy, &target.host, port) {
+    if let Some(upstream) = policy.chain_upstream(&target.host, port) {
         tracing::debug!(host = %target.host, port, upstream = %upstream.authority, "egress plain-HTTP chain");
         return upstream.forward_via_upstream(request).await;
     }
@@ -83,14 +83,6 @@ fn rejection(request: &Request<Incoming>) -> Option<Response<ProxyBody>> {
             "absolute-form http:// URL required",
         )),
     }
-}
-
-/// The upstream proxy to chain to, or `None` when the host bypasses it.
-fn chain_upstream<'a>(policy: &'a Policy, host: &str, port: u16) -> Option<&'a UpstreamProxy> {
-    if policy.config.no_proxy.matches(host) {
-        return None;
-    }
-    policy.config.upstream_for(port)
 }
 
 /// Dial a checked address, send the origin-form request, stream the answer.
@@ -184,5 +176,15 @@ impl UpstreamProxy {
                 &format!("upstream proxy failed: {err}"),
             ),
         }
+    }
+}
+
+impl Policy {
+    /// The upstream proxy to chain to, or `None` when the host bypasses it.
+    pub(super) fn chain_upstream<'a>(&'a self, host: &str, port: u16) -> Option<&'a UpstreamProxy> {
+        if self.config.no_proxy.matches(host) {
+            return None;
+        }
+        self.config.upstream_for(port)
     }
 }

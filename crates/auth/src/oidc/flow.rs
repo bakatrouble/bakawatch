@@ -2,6 +2,8 @@
 //! and username derivation.
 use tower_sessions::Session;
 
+use crate::config::AuthArgs;
+
 /// Session key for the pending login's `state` secret.
 const SESSION_STATE_KEY: &str = "oidc_state";
 /// Session key for the pending login's `nonce` secret.
@@ -69,5 +71,22 @@ pub async fn take_pending(session: &Session) -> Option<PendingLogin> {
             pkce_verifier,
         }),
         _ => None,
+    }
+}
+
+impl From<&AuthArgs> for OidcConfig {
+    /// Build the OIDC config from the already-parsed auth args.
+    ///
+    /// The `From` impl would be foreign to `bakawatch-api`, so the orphan rule
+    /// forbids it. Same seam pattern as `ws_config`.
+    fn from(cfg: &AuthArgs) -> Self {
+        let enabled = cfg.oidc_enabled();
+        Self {
+            issuer: cfg.oidc_issuer.clone().unwrap_or_default(),
+            client_id: cfg.oidc_client_id.clone().unwrap_or_default(),
+            client_secret: cfg.oidc_client_secret.clone().unwrap_or_default(),
+            redirect_url: cfg.oidc_redirect_url.clone().unwrap_or_default(),
+            enabled,
+        }
     }
 }

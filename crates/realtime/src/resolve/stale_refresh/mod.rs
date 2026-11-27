@@ -29,7 +29,7 @@ use std::sync::{Arc, Mutex};
 
 use crate::config::WsConfig;
 use crate::hub::fanout::Fanout;
-use crate::resolve::live::{allowlist, run_resolver_uncached};
+use crate::resolve::live::run_resolver_uncached;
 use crate::room::state::now_ms;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
@@ -184,14 +184,14 @@ impl StaleRefresh<bakawatch_egress::dns::SystemDns, LiveStaleResolve, SystemStal
             store: store.clone(),
             dns: bakawatch_egress::dns::SystemDns,
             fanout: fanout.clone(),
-            allow: allowlist(serve),
+            allow: AllowList::from(serve),
             youtube_iframe_default: serve.youtube_iframe_default,
             playlist_limit: serve.room_playlist_limit,
             action_log_limit: serve.room_action_log_limit,
             clock: SystemStaleClock,
             resolve: LiveStaleResolve {
                 serve: serve.clone(),
-                allow: allowlist(serve),
+                allow: AllowList::from(serve),
                 store: store.clone(),
             },
         })

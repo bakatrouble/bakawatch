@@ -361,18 +361,22 @@ pub fn encode_chunk_frame(request_id: &str, bytes: &[u8]) -> Vec<u8> {
 /// Parse a binary chunk frame into the same [`IncomingChunk`] the JSON path
 /// uses (`local_media_id` stays empty: delivery is keyed by `request_id`
 /// only). Rejects short frames, overlong lengths, bad UTF-8, and empty ids.
-pub fn parse_chunk_frame(frame: &[u8]) -> Result<IncomingChunk, ChunkParseError> {
-    let err = ChunkParseError::BadPayload;
-    let len: [u8; 4] = frame.get(..4).ok_or(err)?.try_into().map_err(|_| err)?;
-    let id_len = u32::from_be_bytes(len) as usize;
-    let end = 4usize.checked_add(id_len).ok_or(err)?;
-    let request_id = std::str::from_utf8(frame.get(4..end).ok_or(err)?).map_err(|_| err)?;
-    if request_id.trim().is_empty() {
-        return Err(err);
+impl TryFrom<&[u8]> for IncomingChunk {
+    type Error = ChunkParseError;
+
+    fn try_from(frame: &[u8]) -> Result<Self, Self::Error> {
+        let err = ChunkParseError::BadPayload;
+        let len: [u8; 4] = frame.get(..4).ok_or(err)?.try_into().map_err(|_| err)?;
+        let id_len = u32::from_be_bytes(len) as usize;
+        let end = 4usize.checked_add(id_len).ok_or(err)?;
+        let request_id = std::str::from_utf8(frame.get(4..end).ok_or(err)?).map_err(|_| err)?;
+        if request_id.trim().is_empty() {
+            return Err(err);
+        }
+        Ok(IncomingChunk {
+            request_id: request_id.to_owned(),
+            local_media_id: String::new(),
+            bytes: frame.get(end..).ok_or(err)?.to_vec(),
+        })
     }
-    Ok(IncomingChunk {
-        request_id: request_id.to_owned(),
-        local_media_id: String::new(),
-        bytes: frame.get(end..).ok_or(err)?.to_vec(),
-    })
 }

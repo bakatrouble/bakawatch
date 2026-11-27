@@ -48,7 +48,7 @@ async fn main() -> ExitCode {
     // Telemetry owns the subscriber (base fmt output always; OTel layers only
     // when TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT is set). Installed once,
     // before any log line. The guard flushes the batch exporters on shutdown.
-    let _telemetry = bakawatch_telemetry::init::init(&config.telemetry.telemetry_config());
+    let _telemetry = config.telemetry.telemetry_config().init();
     // Per-key provenance, secrets redacted; debug level keeps normal runs
     // quiet.
     tracing::debug!("config sources:\n{}", loaded.report);

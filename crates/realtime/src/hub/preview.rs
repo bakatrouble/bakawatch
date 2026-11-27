@@ -3,6 +3,7 @@
 //! and store the preview record on the live store.
 
 use bakawatch_egress::dns::SystemDns;
+use bakawatch_egress::guard::AllowList;
 use bakawatch_media::resolve::jellyfin;
 use bakawatch_media::ytdlp::YtDlp;
 
@@ -11,7 +12,6 @@ use crate::config::WsConfig;
 use crate::dispatch::router::error_event;
 use crate::playlist::preview::{self, RawEntry};
 use crate::playlist::preview_jellyfin;
-use crate::resolve::live;
 use crate::room::state::now_ms;
 use bakawatch_schema::shared::playlist::PreviewRecord;
 use bakawatch_schema::ws::ServerMessage;
@@ -27,7 +27,7 @@ impl RoomHub {
         caller_id: &str,
         url: &str,
     ) -> Vec<ServerMessage> {
-        let allow = live::allowlist(serve);
+        let allow = AllowList::from(serve);
         // A Jellyfin link is checked, enumerated and stored as its key-free item
         // page link; a keyed link in another shape never gets this far.
         let url = match preview::normalize_preview_input(url, &serve.jellyfin) {

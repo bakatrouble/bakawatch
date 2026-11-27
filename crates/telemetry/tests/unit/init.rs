@@ -11,9 +11,9 @@ fn test_config(endpoint: Option<&str>) -> TelemetryConfig {
 #[test]
 fn disabled_without_endpoint() {
     let cfg = test_config(None);
-    assert!(init(&cfg).is_none());
+    assert!(cfg.init().is_none());
     let blank = test_config(Some("   "));
-    assert!(init(&blank).is_none());
+    assert!(blank.init().is_none());
 }
 
 #[test]

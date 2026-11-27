@@ -25,29 +25,12 @@ use tower_sessions::Session;
 
 use super::oidc_link;
 use crate::routes::http_problem::problem_response;
-use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::oidc::complete::{BeginError, CallbackError, CallbackInput, CallbackSuccess};
 use bakawatch_auth::oidc::flow::OidcConfig;
 use bakawatch_auth::oidc::provider::OidcFailure;
 use bakawatch_schema::http::AuthUser;
 use bakawatch_schema::http::CallbackQuery;
 use bakawatch_store::Store;
-
-/// Build the OIDC config from the already-parsed auth args.
-///
-/// The `From` impl would be foreign to `bakawatch-api`, so the orphan rule
-/// forbids it. Same seam pattern as `ws_config`.
-#[must_use]
-pub fn oidc_config(cfg: &AuthArgs) -> OidcConfig {
-    let enabled = cfg.oidc_enabled();
-    OidcConfig {
-        issuer: cfg.oidc_issuer.clone().unwrap_or_default(),
-        client_id: cfg.oidc_client_id.clone().unwrap_or_default(),
-        client_secret: cfg.oidc_client_secret.clone().unwrap_or_default(),
-        redirect_url: cfg.oidc_redirect_url.clone().unwrap_or_default(),
-        enabled,
-    }
-}
 
 /// HTTP status for an [`OidcFailure`]: misconfiguration and client build
 /// failures are 500s, transport/exchange gaps are 502s, bad tokens are

@@ -27,8 +27,6 @@ use crate::routes::http_problem::problem_response;
 use bakawatch_realtime::config::WsConfig;
 use bakawatch_realtime::hub::RoomHub;
 use bakawatch_realtime::playlist::rest::PlaylistRestError;
-use bakawatch_schema::http::PlaylistStateResponse;
-use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 
 /// Handler state: the connected store, the engine config (limits and snapshot
@@ -98,14 +96,6 @@ pub fn error_response(error: PlaylistRestError) -> Response {
         PlaylistRestError::Internal => {
             err(StatusCode::INTERNAL_SERVER_ERROR, "internal_error", None)
         }
-    }
-}
-
-/// Project the playlist slice of a saved state for success bodies.
-fn playlist_response(state: &RoomState) -> PlaylistStateResponse {
-    PlaylistStateResponse {
-        room_id: state.room_id.clone(),
-        state: bakawatch_schema::shared::RoomStateView::from(state),
     }
 }
 

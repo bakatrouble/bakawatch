@@ -18,7 +18,7 @@
 use std::time::Duration;
 
 use bakawatch_media::local::relay::{
-    ChunkMessage, ChunkOutcome, PendingChunks, encode_chunk_frame, parse_chunk_frame,
+    ChunkMessage, ChunkOutcome, IncomingChunk, PendingChunks, encode_chunk_frame,
 };
 use bakawatch_realtime::hub::fanout::Fanout;
 use bakawatch_schema::ws::LocalMediaChunkMessage;
@@ -52,7 +52,7 @@ fn frame_round_trip() {
     ] {
         let frame = encode_chunk_frame(id, &bytes);
         assert_eq!(&frame[..4], &(id.len() as u32).to_be_bytes());
-        let chunk = parse_chunk_frame(&frame).unwrap();
+        let chunk = IncomingChunk::try_from(frame.as_slice()).unwrap();
         assert_eq!(chunk.request_id, id);
         assert_eq!(chunk.bytes, bytes);
     }
@@ -61,23 +61,23 @@ fn frame_round_trip() {
 #[test]
 fn frame_malformed_rejected() {
     // Shorter than the 4-byte length prefix.
-    assert!(parse_chunk_frame(&[0, 0, 1]).is_err());
-    assert!(parse_chunk_frame(&[]).is_err());
+    assert!(IncomingChunk::try_from(&[0_u8, 0, 1][..]).is_err());
+    assert!(IncomingChunk::try_from(&[][..] as &[u8]).is_err());
     // Declared id longer than the frame.
     let mut overlong = (99u32).to_be_bytes().to_vec();
     overlong.extend_from_slice(b"abc");
-    assert!(parse_chunk_frame(&overlong).is_err());
+    assert!(IncomingChunk::try_from(overlong.as_slice()).is_err());
     // Truncated id (declares 3, only 2 present, no body).
     let mut truncated = (3u32).to_be_bytes().to_vec();
     truncated.extend_from_slice(b"ab");
-    assert!(parse_chunk_frame(&truncated).is_err());
+    assert!(IncomingChunk::try_from(truncated.as_slice()).is_err());
     // Bad UTF-8 in the id.
     let mut bad_utf8 = (2u32).to_be_bytes().to_vec();
     bad_utf8.extend_from_slice(&[0xff, 0xfe, 1, 2]);
-    assert!(parse_chunk_frame(&bad_utf8).is_err());
+    assert!(IncomingChunk::try_from(bad_utf8.as_slice()).is_err());
     // Empty / whitespace-only ids are rejected like the JSON path.
-    assert!(parse_chunk_frame(&encode_chunk_frame("", &[1])).is_err());
-    assert!(parse_chunk_frame(&encode_chunk_frame("  ", &[1])).is_err());
+    assert!(IncomingChunk::try_from(encode_chunk_frame("", &[1]).as_slice()).is_err());
+    assert!(IncomingChunk::try_from(encode_chunk_frame("  ", &[1]).as_slice()).is_err());
 }
 
 /// Fake provider in the style of `tests/local_range.rs`: answers
@@ -103,7 +103,7 @@ async fn binary_chunk_completes_pending_read() {
             // Provider serializes the block as a binary frame; the server
             // parses it back into the same chunk input the JSON path uses.
             let frame = encode_chunk_frame(request_id, &worker_data);
-            let chunk = parse_chunk_frame(&frame).expect("provider frame parses");
+            let chunk = IncomingChunk::try_from(frame.as_slice()).expect("provider frame parses");
             worker_pending.complete(&chunk.request_id, Ok(chunk.bytes));
         }
     });

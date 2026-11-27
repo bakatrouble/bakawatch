@@ -1,3 +1,4 @@
+use bakawatch_egress::guard::AllowList;
 use std::future::Future;
 
 use bakawatch_schema::room::RoomState;
@@ -6,14 +7,11 @@ use bakawatch_schema::room::caller::Caller;
 use crate::config::WsConfig;
 use crate::hub::RoomHub;
 use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx};
-use crate::resolve::live;
 use bakawatch_store::Store;
 
 use super::PlaylistRestError;
 use super::auth::load_and_authorize;
-use super::persist::{
-    finish_resolve, load_import_preview, mutate_error, update_and_fanout, update_error,
-};
+use super::persist::{finish_resolve, load_import_preview, update_and_fanout};
 
 /// The per-request side of a REST mutation: where to persist and fan out, the
 /// engine config, and how to read the session's account.
@@ -120,7 +118,7 @@ where
         },
     )
     .await
-    .map_err(mutate_error)?;
+    .map_err(PlaylistRestError::from)?;
     let state = match follow {
         Some(follow) => finish_resolve(
             store,
@@ -182,7 +180,7 @@ where
         playlist_limit: mutation.serve.room_playlist_limit,
         action_log_limit: mutation.serve.room_action_log_limit,
     };
-    let allow = live::allowlist(mutation.serve);
+    let allow = AllowList::from(mutation.serve);
     let (mut state, outcome) = update_and_fanout(
         store,
         mutation.hub,
@@ -200,7 +198,7 @@ where
         },
     )
     .await
-    .map_err(|error| update_error(&error))?;
+    .map_err(|error| PlaylistRestError::from(&error))?;
     if let Some(follow) = head_follow_up(&state)
         && let Some(resolved) = finish_resolve(
             store,

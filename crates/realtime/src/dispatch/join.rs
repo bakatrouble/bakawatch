@@ -53,11 +53,6 @@ pub fn join_display_fields_valid(username: Option<&str>) -> bool {
     username.is_none_or(|name| name.chars().count() <= JOIN_USERNAME_MAX_CHARS)
 }
 
-/// Parse a `room:join` payload value into [`JoinPayload`].
-pub fn parse_join_payload(payload: &Value) -> Result<JoinPayload, String> {
-    serde_json::from_value(payload.clone()).map_err(|e| e.to_string())
-}
-
 /// `room:join:rejected` reasons.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JoinReject {
@@ -171,5 +166,14 @@ impl JoinPayload {
         }
         anonymous_caller(self.user_id.as_deref(), self.user_secret.as_deref())
             .ok_or(JoinReject::IdentityMismatch)
+    }
+}
+
+impl TryFrom<&Value> for JoinPayload {
+    type Error = String;
+
+    /// Parse a `room:join` payload value into [`JoinPayload`].
+    fn try_from(payload: &Value) -> Result<Self, Self::Error> {
+        serde_json::from_value(payload.clone()).map_err(|e| e.to_string())
     }
 }

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::room::{Role, RoomState};
-use crate::shared::room::snapshot::snapshot_payload;
+use crate::shared::room::snapshot::RoomSnapshotPayload;
 use crate::shared::{
     AdmissionChangedMessage, PresenceBatchMessage, PresenceEntry, PreviewEntryView,
     PreviewResultMessage, RoomControlMessage, RoomDeletedMessage, RoomErrorMessage,
@@ -74,7 +74,7 @@ impl ServerMessage {
     pub fn room_snapshot(state: &RoomState, youtube_iframe_default: bool, permanent: bool) -> Self {
         Self::RoomSnapshot(Box::new(RoomSnapshotMessage::new(
             state.room_id.clone(),
-            snapshot_payload(state, youtube_iframe_default, permanent),
+            RoomSnapshotPayload::of(state, youtube_iframe_default, permanent),
         )))
     }
 

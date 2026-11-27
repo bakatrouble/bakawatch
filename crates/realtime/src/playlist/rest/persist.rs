@@ -8,6 +8,7 @@ use crate::resolve::prepared::{apply_prepared, prepare_outcome};
 use crate::room::state::now_ms;
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_egress::dns::SystemDns;
+use bakawatch_egress::guard::AllowList;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::Store;
@@ -40,16 +41,6 @@ pub async fn update_and_fanout<T, E>(
     Ok((saved, out))
 }
 
-/// Map a failed fenced write to the REST error: a vanished room is 404,
-/// everything else (CAS exhaustion, store failure, a refused op) is 500.
-#[must_use]
-pub fn update_error<E>(error: &RoomStateUpdateError<E>) -> PlaylistRestError {
-    match error {
-        RoomStateUpdateError::NotFound => PlaylistRestError::RoomNotFound,
-        _ => PlaylistRestError::Internal,
-    }
-}
-
 /// Run the resolver follow-up for an add/retry item the sync op left
 /// `resolving`: resolve, then apply the outcome to the room under the CAS
 /// and fan out. Returns the stored room, or `None` when there was nothing
@@ -73,7 +64,7 @@ pub async fn finish_resolve(
     if url.trim().is_empty() {
         return Ok(None);
     }
-    let allow = live::allowlist(serve);
+    let allow = AllowList::from(serve);
     let outcome = Box::pin(live::run_resolver(store, serve, &allow, url, name)).await;
     let now = now_ms();
     // Same mint-then-apply step as the WebSocket and first-play paths: relay
@@ -101,7 +92,7 @@ pub async fn finish_resolve(
         },
     )
     .await
-    .map_err(|error| update_error(&error))?;
+    .map_err(|error| PlaylistRestError::from(&error))?;
     Ok(Some(saved))
 }
 
@@ -132,12 +123,24 @@ pub async fn load_import_preview(
     Ok(record)
 }
 
-/// Map a refused op on the mutation path: the op's own error keeps its
-/// status, a failed write maps through [`update_error`].
-#[must_use]
-pub fn mutate_error(error: RoomStateUpdateError<PlaylistCmdError>) -> PlaylistRestError {
-    match error {
-        RoomStateUpdateError::Mutate(refused) => PlaylistRestError::from(&refused),
-        other => update_error(&other),
+impl<E> From<&RoomStateUpdateError<E>> for PlaylistRestError {
+    /// Map a failed fenced write to the REST error: a vanished room is 404,
+    /// everything else (CAS exhaustion, store failure, a refused op) is 500.
+    fn from(error: &RoomStateUpdateError<E>) -> Self {
+        match error {
+            RoomStateUpdateError::NotFound => PlaylistRestError::RoomNotFound,
+            _ => PlaylistRestError::Internal,
+        }
+    }
+}
+
+impl From<RoomStateUpdateError<PlaylistCmdError>> for PlaylistRestError {
+    /// Map a refused op on the mutation path: the op's own error keeps its
+    /// status, a failed write maps through the `&RoomStateUpdateError` impl.
+    fn from(error: RoomStateUpdateError<PlaylistCmdError>) -> Self {
+        match error {
+            RoomStateUpdateError::Mutate(refused) => PlaylistRestError::from(&refused),
+            other => PlaylistRestError::from(&other),
+        }
     }
 }

@@ -139,6 +139,17 @@ pub struct SponsorSegment {
     pub action_type: SponsorActionType,
 }
 
+impl SponsorSegment {
+    /// Segment bounds as signed ms on the item timeline.
+    #[must_use]
+    pub fn bounds(&self) -> (i64, i64) {
+        (
+            i64::try_from(self.start_ms).unwrap_or(i64::MAX),
+            i64::try_from(self.end_ms).unwrap_or(i64::MAX),
+        )
+    }
+}
+
 /// The room's SponsorBlock settings (durable). Absent categories use
 /// [`SponsorMode::default_for`].
 /// @openapi
@@ -251,4 +262,17 @@ pub struct SponsorPlayback {
     /// Last automatic skip, for undo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_skip: Option<SkipRecord>,
+}
+
+impl SponsorPlayback {
+    /// A fresh playback record for `item_id`: nothing pending, nothing cancelled.
+    #[must_use]
+    pub fn empty(item_id: &str) -> Self {
+        SponsorPlayback {
+            item_id: item_id.to_owned(),
+            pending: None,
+            cancelled: Vec::new(),
+            last_skip: None,
+        }
+    }
 }

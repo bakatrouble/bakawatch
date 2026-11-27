@@ -181,4 +181,22 @@ impl PlaylistItem {
             None
         }
     }
+
+    /// Known item length in seconds, if any: `durationSeconds` or `durationMs`
+    /// extras, reusing the playback duration source so the probe, the seek clamp,
+    /// and the `ended` check agree on what "known" means.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "item durations are ms-scale; exact in f64."
+    )]
+    pub fn known_duration_secs(&self) -> Option<f64> {
+        self.known_duration_ms().map(|ms| ms as f64 / 1000.0)
+    }
+
+    /// Served thumbnail for the item, if one was stamped.
+    #[must_use]
+    pub fn served_thumbnail_url(&self) -> Option<&str> {
+        self.thumbnail_url.as_deref()
+    }
 }

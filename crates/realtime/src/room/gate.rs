@@ -14,7 +14,7 @@ use bakawatch_schema::room::Role;
 pub const UNAUTHORIZED_CODE: &str = "unauthorized";
 
 /// Mutation class of a C2S message type: general mutations need owner or
-/// moderator; security ops need the owner. `None` (via [`op_class_for`]) is
+/// moderator; security ops need the owner. `None` (via [`OpClass::for_message_type`]) is
 /// not a mutation at all (`room:join`, unknown types) and is never gated —
 /// except `playlist:advance`, whose `reason` splits permission out of the
 /// router's reach (see [`authorize_advance`]).
@@ -22,42 +22,6 @@ pub const UNAUTHORIZED_CODE: &str = "unauthorized";
 pub enum OpClass {
     /// Playback, playlist, presence, local-media, import/preview.
     Mutate,
-}
-
-/// Classify a C2S message type. Returns `None` for `room:join` and for
-/// unknown types, which the router nacks with `invalid_payload` as today.
-/// `playlist:advance` is also `None`: its `reason` field splits
-/// permission (`skip` needs [`can_mutate`], `ended` is open to every
-/// role), which the router cannot see, so [`authorize_advance`] runs in
-/// the transport instead.
-#[must_use]
-pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
-    match msg_type {
-        // Playback state; playlist state, preview, and import
-        // (owner/moderator only); preferences and local-media relay
-        // chunks/ready. `playlist:advance` is reason-gated in the transport
-        // instead (see [`authorize_advance`]). The user-driven mutations
-        // (add url, add local, reorder, remove, retry, import) moved to REST
-        // and gate through `authorize_playlist_mutation`, which calls
-        // [`can_mutate`] here. `participant:update` is not gated: it patches
-        // only the sender's own presence entry (time, paused, loading), so
-        // every joined viewer's state reaches the room.
-        "playback:play"
-        | "playback:pause"
-        | "playback:seek"
-        | "playback:rate"
-        | "sponsorblock:cancel"
-        | "sponsorblock:undo"
-        | "playlist:item:error"
-        | "playlist:item:duration"
-        | "playlist:item:title"
-        | "playlist:preview"
-        | "seek:preview"
-        | "viewer:media:preferences"
-        | "local-media:chunk"
-        | "local-media:ready" => Some(OpClass::Mutate),
-        _ => None,
-    }
 }
 
 /// Whether `role` may send general mutations on a `session_kind` session.
@@ -74,7 +38,7 @@ pub fn can_mutate(_session_kind: SessionKind, role: Role) -> bool {
 /// mutation permission while `ended` must reach the server from every
 /// joined member (each viewer's player reports end-of-media, including
 /// guests on the room/player/embed surfaces, and the server dedupes by
-/// item id). So the type is never role-gated in [`op_class_for`], and this
+/// item id). So the type is never role-gated in [`OpClass::for_message_type`], and this
 /// coarse predicate runs in the transport
 /// (`bakawatch_ws::inbound`) before dispatching to either backend — it is
 /// not the whole `ended` rule. The advance op itself additionally requires
@@ -97,8 +61,46 @@ pub fn authorize_advance(role: Role, reason: &str) -> bool {
 /// `invalid_payload` in the router).
 #[must_use]
 pub fn authorize(session_kind: SessionKind, role: Role, msg_type: &str) -> bool {
-    match op_class_for(msg_type) {
+    match OpClass::for_message_type(msg_type) {
         None => true,
         Some(OpClass::Mutate) => can_mutate(session_kind, role),
+    }
+}
+
+impl OpClass {
+    /// Classify a C2S message type. Returns `None` for `room:join` and for
+    /// unknown types, which the router nacks with `invalid_payload` as today.
+    /// `playlist:advance` is also `None`: its `reason` field splits
+    /// permission (`skip` needs [`can_mutate`], `ended` is open to every
+    /// role), which the router cannot see, so [`authorize_advance`] runs in
+    /// the transport instead.
+    #[must_use]
+    pub fn for_message_type(msg_type: &str) -> Option<OpClass> {
+        match msg_type {
+            // Playback state; playlist state, preview, and import
+            // (owner/moderator only); preferences and local-media relay
+            // chunks/ready. `playlist:advance` is reason-gated in the transport
+            // instead (see [`authorize_advance`]). The user-driven mutations
+            // (add url, add local, reorder, remove, retry, import) moved to REST
+            // and gate through `authorize_playlist_mutation`, which calls
+            // [`can_mutate`] here. `participant:update` is not gated: it patches
+            // only the sender's own presence entry (time, paused, loading), so
+            // every joined viewer's state reaches the room.
+            "playback:play"
+            | "playback:pause"
+            | "playback:seek"
+            | "playback:rate"
+            | "sponsorblock:cancel"
+            | "sponsorblock:undo"
+            | "playlist:item:error"
+            | "playlist:item:duration"
+            | "playlist:item:title"
+            | "playlist:preview"
+            | "seek:preview"
+            | "viewer:media:preferences"
+            | "local-media:chunk"
+            | "local-media:ready" => Some(OpClass::Mutate),
+            _ => None,
+        }
     }
 }

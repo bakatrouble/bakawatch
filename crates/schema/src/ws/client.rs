@@ -376,3 +376,14 @@ pub struct ViewerRemintMessage {
     #[serde(flatten)]
     pub envelope: Envelope,
 }
+
+impl ClientMessage {
+    /// The user id a `room:join` names, when this message is one.
+    #[must_use]
+    pub fn join_user_id(&self) -> Option<String> {
+        let ClientMessage::RoomJoin(join) = self else {
+            return None;
+        };
+        join.user_id.clone()
+    }
+}

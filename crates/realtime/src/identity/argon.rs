@@ -24,18 +24,6 @@ pub fn blocking_failed(error: &tokio::task::JoinError) -> String {
     format!("argon2 blocking task failed: {error}")
 }
 
-/// Map a failed blocking task to the anonymous-identity error.
-#[must_use]
-pub fn identity_join_error(error: &tokio::task::JoinError) -> IdentityError {
-    IdentityError::Internal(blocking_failed(error))
-}
-
-/// Map a failed blocking task to the room-security error.
-#[must_use]
-pub fn room_security_join_error(error: &tokio::task::JoinError) -> RoomSecurityError {
-    RoomSecurityError::Hash(blocking_failed(error))
-}
-
 /// Run `f` on the blocking pool. `Err` only when the task panics or is
 /// cancelled — the fail-closed arm every wrapper maps into its domain error.
 pub async fn blocking<F, T>(f: F) -> Result<T, tokio::task::JoinError>
@@ -55,7 +43,7 @@ pub async fn hash_secret_async(secret: &str) -> Result<String, IdentityError> {
             .map_err(|error| IdentityError::Internal(format!("secret hashing failed: {error}")))
     })
     .await
-    .map_err(|error| identity_join_error(&error))?
+    .map_err(|error| IdentityError::from(&error))?
 }
 
 /// Verify an anonymous identity secret off-thread. `Ok(false)` for a wrong
@@ -66,7 +54,7 @@ pub async fn verify_secret_async(secret: &str, hash: &str) -> Result<bool, Ident
     let (secret, hash) = (secret.to_owned(), hash.to_owned());
     blocking(move || crate::identity::verify_secret(&secret, &hash))
         .await
-        .map_err(|error| identity_join_error(&error))
+        .map_err(|error| IdentityError::from(&error))
 }
 
 /// Hash a join password with argon2id (default parameters). Returns the PHC
@@ -102,7 +90,7 @@ pub async fn set_join_password_async(
     let owned = password.to_owned();
     let (hash, salt) = blocking(move || hash_join_password(&owned))
         .await
-        .map_err(|error| room_security_join_error(&error))??;
+        .map_err(|error| RoomSecurityError::from(&error))??;
     crate::room::security::apply_join_password(state, hash, salt, now_ms);
     Ok(())
 }
@@ -120,5 +108,19 @@ pub async fn verify_join_password_async(
     let owned = given.to_owned();
     blocking(move || verify_phc(&owned, &stored))
         .await
-        .map_err(|error| room_security_join_error(&error))
+        .map_err(|error| RoomSecurityError::from(&error))
+}
+
+impl From<&tokio::task::JoinError> for IdentityError {
+    /// Map a failed blocking task to the anonymous-identity error.
+    fn from(error: &tokio::task::JoinError) -> Self {
+        IdentityError::Internal(blocking_failed(error))
+    }
+}
+
+impl From<&tokio::task::JoinError> for RoomSecurityError {
+    /// Map a failed blocking task to the room-security error.
+    fn from(error: &tokio::task::JoinError) -> Self {
+        RoomSecurityError::Hash(blocking_failed(error))
+    }
 }

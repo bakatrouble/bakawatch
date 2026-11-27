@@ -69,10 +69,6 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
         })
 }
 
-fn lock_error(err: &rslock::LockError) -> RoomStoreError {
-    RoomStoreError::Store(StoreError::client_detail("room lock", err.to_string()))
-}
-
 impl LiveRoomsRepo {
     /// Take the room's commit lock, waiting up to [`ROOM_LOCK_WAIT`].
     /// `Ok(None)` when it stayed busy for the whole wait.
@@ -95,7 +91,7 @@ impl LiveRoomsRepo {
         .await;
         let lock = match acquired {
             Err(_elapsed) => return Ok(None),
-            Ok(Err(err)) => return Err(lock_error(&err)),
+            Ok(Err(err)) => return Err(RoomStoreError::from(&err)),
             Ok(Ok(lock)) => lock,
         };
         let token = hex(&lock.val);
@@ -144,4 +140,10 @@ fn start_heartbeat(manager: LockManager, resource: Vec<u8>, val: Vec<u8>) -> Joi
             }
         }
     })
+}
+
+impl From<&rslock::LockError> for RoomStoreError {
+    fn from(err: &rslock::LockError) -> Self {
+        RoomStoreError::Store(StoreError::client_detail("room lock", err.to_string()))
+    }
 }

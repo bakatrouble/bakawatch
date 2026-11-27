@@ -25,7 +25,7 @@ use bakawatch_schema::room::action_detail::{
 };
 use bakawatch_schema::room::{
     ActionLogEntry, PendingSkip, RoomState, SKIP_GRACE_MS, SkipRecord, SponsorCategory,
-    SponsorPlayback, SponsorSegment,
+    SponsorPlayback,
 };
 
 /// Whether an evaluation could change the room: the current item has segments
@@ -40,14 +40,6 @@ pub fn sponsor_pending(state: &RoomState) -> bool {
             .is_some_and(|item| !item.sponsor_segments.is_empty())
 }
 
-/// Segment bounds as signed ms on the item timeline.
-fn bounds(segment: &SponsorSegment) -> (i64, i64) {
-    (
-        segment.start_ms.to_i64().unwrap_or(i64::MAX),
-        segment.end_ms.to_i64().unwrap_or(i64::MAX),
-    )
-}
-
 /// Whole milliseconds of a projected playhead; negative or absurd values
 /// read as the nearest bound.
 fn whole_ms(ms: f64) -> i64 {
@@ -57,15 +49,6 @@ fn whole_ms(ms: f64) -> i64 {
 /// A signed ms value as the seek target; out of range reads as zero.
 fn ms_as_f64(ms: i64) -> f64 {
     ms.to_f64().unwrap_or(0.0)
-}
-
-fn empty(item_id: &str) -> SponsorPlayback {
-    SponsorPlayback {
-        item_id: item_id.to_owned(),
-        pending: None,
-        cancelled: Vec::new(),
-        last_skip: None,
-    }
 }
 
 fn record(
@@ -98,7 +81,7 @@ fn store(state: &mut RoomState, sponsor: SponsorPlayback) {
 fn current(state: &RoomState, item_id: &str) -> SponsorPlayback {
     match &state.playback.sponsor {
         Some(sponsor) if sponsor.item_id == item_id => (**sponsor).clone(),
-        _ => empty(item_id),
+        _ => SponsorPlayback::empty(item_id),
     }
 }
 
@@ -112,7 +95,7 @@ fn active_skip(
     let settings = state.sponsor_block.clone().unwrap_or_default();
     let item = state.playlist.first()?;
     item.sponsor_segments.iter().find_map(|segment| {
-        let (start, end) = bounds(segment);
+        let (start, end) = segment.bounds();
         let inside = playhead >= start && playhead < end;
         (inside && settings.skips(segment.category) && !sponsor.cancelled.contains(&start))
             .then_some((start, end, segment.category))

@@ -27,12 +27,6 @@ use bakawatch_schema::shared::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
 
-/// Resolve the target room: the envelope's `roomId`, else the socket's
-/// joined room.
-fn resolve_room(sock: &SocketState, room: Option<String>) -> Option<String> {
-    room.or_else(|| sock.rooms.iter().next().cloned())
-}
-
 async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> bool {
     send_values(out_tx, vec![error_event(code, None)]).await
 }
@@ -73,7 +67,7 @@ impl WsState {
         sock: &mut SocketState,
         msg: &ParticipantUpdateMessage,
     ) -> bool {
-        let Some(room) = resolve_room(sock, msg.envelope.room_slug()) else {
+        let Some(room) = sock.resolve_room(msg.envelope.room_slug()) else {
             return nack(out_tx, "invalid_payload").await;
         };
         let actor = sock.actor();
@@ -121,7 +115,7 @@ impl WsState {
         sock: &mut SocketState,
         msg: &SeekPreviewMessage,
     ) -> bool {
-        let Some(room) = resolve_room(sock, msg.envelope.room_slug()) else {
+        let Some(room) = sock.resolve_room(msg.envelope.room_slug()) else {
             return nack(out_tx, "invalid_payload").await;
         };
         let actor = sock.actor();
@@ -160,7 +154,7 @@ impl WsState {
         sock: &mut SocketState,
         msg: &ViewerMediaPreferencesMessage,
     ) -> bool {
-        let Some(room) = resolve_room(sock, msg.envelope.room_slug()) else {
+        let Some(room) = sock.resolve_room(msg.envelope.room_slug()) else {
             return nack(out_tx, "invalid_payload").await;
         };
         let actor = sock.actor();
