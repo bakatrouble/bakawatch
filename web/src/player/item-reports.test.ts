@@ -3,7 +3,6 @@ import {
     createOncePerItem,
     durationToReport,
     errorToReport,
-    hasKnownDuration,
     type ReportableItem,
     titleToReport,
 } from './item-reports';
@@ -48,6 +47,14 @@ describe('durationToReport', () => {
 
     it('never overwrites a known duration', () => {
         expect(durationToReport(item({ durationSeconds: 90 }), 'item-1', 3.2)).toBeNull();
+        expect(durationToReport(item({ durationSeconds: 0.5 }), 'item-1', 3.2)).toBeNull();
+    });
+
+    it('treats a non-positive, non-finite or missing stored duration as unknown', () => {
+        for (const durationSeconds of [-5, Number.NaN, Number.POSITIVE_INFINITY]) {
+            expect(durationToReport(item({ durationSeconds }), 'item-1', 3.2)).toBe(3.2);
+        }
+        expect(durationToReport(item(), 'item-1', 3.2)).toBe(3.2);
     });
 
     it('skips live broadcasts, which have no fixed length', () => {
@@ -79,15 +86,6 @@ describe('titleToReport', () => {
 
     it('only reports for the current item', () => {
         expect(titleToReport(item(), 'item-2', 'Real Title')).toBeNull();
-    });
-});
-
-describe('hasKnownDuration', () => {
-    it('is true only for a finite positive duration', () => {
-        expect(hasKnownDuration(item({ durationSeconds: 5 }))).toBe(true);
-        expect(hasKnownDuration(item({ durationSeconds: 0 }))).toBe(false);
-        expect(hasKnownDuration(item({ durationSeconds: null }))).toBe(false);
-        expect(hasKnownDuration(item())).toBe(false);
     });
 });
 

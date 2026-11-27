@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-    decideSyncAction,
-    type LocalPlayback,
-    type RoomPlayback,
-    toRoomPlayback,
-    toRoomWait,
-    toStallNotice,
-} from './sync';
+import { decideSyncAction, type LocalPlayback, type RoomPlayback, toRoomPlayback } from './sync';
 
 function room(overrides: Partial<RoomPlayback> = {}): RoomPlayback {
     return {
@@ -223,9 +216,32 @@ describe('room wait wire parsing', () => {
     });
 
     it('drops a wait without viewers and malformed notices', () => {
-        expect(toRoomWait({ viewers: [] })).toBeNull();
-        expect(toRoomWait('nope')).toBeNull();
-        expect(toStallNotice({ userIds: ['a'] })).toBeNull();
-        expect(toStallNotice({ userIds: [], atMs: 1 })).toBeNull();
+        const frame = (extra: Record<string, unknown>) =>
+            toRoomPlayback({
+                type: 'room:control',
+                paused: false,
+                positionMs: 0,
+                serverNowMs: 1,
+                ...extra,
+            });
+        expect(frame({ wait: { viewers: [], capped: ['x'] } })?.wait).toBeNull();
+        expect(frame({ wait: 'nope' })?.wait).toBeNull();
+        expect(frame({ stallNotice: { userIds: ['a'] } })?.stallNotice).toBeNull();
+        expect(frame({ stallNotice: { userIds: [], atMs: 1 } })?.stallNotice).toBeNull();
+        expect(frame({ stallNotice: { userIds: ['a'], atMs: '1' } })?.stallNotice).toBeNull();
+        expect(frame({ stallNotice: { userIds: [''], atMs: 1 } })?.stallNotice).toBeNull();
+    });
+
+    it('keeps only non-empty string ids and reads a missing capped list as none', () => {
+        const parsed = toRoomPlayback({
+            type: 'room:control',
+            paused: false,
+            positionMs: 0,
+            serverNowMs: 1,
+            wait: { viewers: ['mod-1', '', 7, 'owner-1'], capped: 'x' },
+            stallNotice: { userIds: ['', 'mod-2', 3], atMs: 900 },
+        });
+        expect(parsed?.wait).toEqual({ viewers: ['mod-1', 'owner-1'], capped: [] });
+        expect(parsed?.stallNotice).toEqual({ userIds: ['mod-2'], atMs: 900 });
     });
 });

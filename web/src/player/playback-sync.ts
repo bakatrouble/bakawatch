@@ -8,10 +8,10 @@ interface PlaybackSyncState {
 }
 
 // Floor for the absolute drift (seconds) before an authoritative seek.
-export const DRIFT_THRESHOLD_SEC = 0.8;
+const DRIFT_THRESHOLD_SEC = 0.8;
 // Catch-up band: drift inside (threshold, max] is closed with a temporary
 // local rate instead of another hard seek.
-export const CATCH_UP_MAX_SEC = 3.0;
+const CATCH_UP_MAX_SEC = 3.0;
 const CATCH_UP_BOOST = 1.4;
 const CATCH_UP_MAX_FACTOR = 1.5;
 const RATE_SCHEMA_MAX = 3;

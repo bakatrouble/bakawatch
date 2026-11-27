@@ -5,7 +5,7 @@
 
 // Server TTL for a pointer that is not refreshed (crates/realtime
 // CURSOR_POINT_TTL_MS). The marker fades over the last FADE_MS of it.
-export const CURSOR_POINT_TTL_MS = 3_000;
+const CURSOR_POINT_TTL_MS = 3_000;
 const CURSOR_POINT_FADE_MS = 500;
 // Outgoing throttle while the pointer moves, and the refresh while it rests.
 export const CURSOR_POINT_SEND_INTERVAL_MS = 50;

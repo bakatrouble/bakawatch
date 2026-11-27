@@ -1,11 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import {
-    qualityLabelFor,
-    readQualityLevels,
-    setQualityLevel,
-    sortQualityIds,
-    type YTPlayer,
-} from './youtube-api';
+import { readQualityLevels, setQualityLevel, type YTPlayer } from './youtube-api';
 
 function fakePlayer(overrides: Partial<YTPlayer> = {}): YTPlayer {
     return {
@@ -36,42 +30,72 @@ function fakePlayer(overrides: Partial<YTPlayer> = {}): YTPlayer {
     };
 }
 
-describe('qualityLabelFor', () => {
-    it('maps hd ids to p labels', () => {
-        expect(qualityLabelFor('hd2160')).toBe('2160p');
-        expect(qualityLabelFor('hd1080')).toBe('1080p');
-        expect(qualityLabelFor('hd720')).toBe('720p');
+describe('readQualityLevels labels', () => {
+    it('labels hd ids as p heights and itag ids as their p heights', () => {
+        const levels = readQualityLevels(
+            fakePlayer({
+                getAvailableQualityLevels: () => [
+                    'hd2160',
+                    'hd1440',
+                    'hd1080',
+                    'hd720',
+                    'large',
+                    'medium',
+                    'small',
+                    'tiny',
+                ],
+            }),
+        ).levels.map((level) => level.label);
+        expect(levels).toEqual(['2160p', '1440p', '1080p', '720p', '480p', '360p', '240p', '144p']);
     });
 
-    it('maps itag ids to p labels', () => {
-        expect(qualityLabelFor('large')).toBe('480p');
-        expect(qualityLabelFor('medium')).toBe('360p');
-        expect(qualityLabelFor('small')).toBe('240p');
-        expect(qualityLabelFor('tiny')).toBe('144p');
-    });
-
-    it('passes unknown ids through', () => {
-        expect(qualityLabelFor('highres')).toBe('High');
-        expect(qualityLabelFor('weird')).toBe('weird');
+    it('labels highres as High and passes unknown ids through as their raw id', () => {
+        expect(
+            readQualityLevels(fakePlayer({ getAvailableQualityLevels: () => ['highres', 'weird'] }))
+                .levels,
+        ).toEqual([
+            { id: 'highres', label: 'High' },
+            { id: 'weird', label: 'weird' },
+        ]);
     });
 });
 
-describe('sortQualityIds', () => {
+describe('readQualityLevels ordering', () => {
     it('orders best first and keeps unknown ids last in input order', () => {
-        expect(sortQualityIds(['small', 'hd1080', 'medium', 'zzz', 'hd720', 'aaa'])).toEqual([
-            'hd1080',
-            'hd720',
-            'medium',
-            'small',
-            'zzz',
-            'aaa',
-        ]);
+        const levels = readQualityLevels(
+            fakePlayer({
+                getAvailableQualityLevels: () => [
+                    'small',
+                    'hd1080',
+                    'medium',
+                    'zzz',
+                    'hd720',
+                    'aaa',
+                ],
+            }),
+        ).levels.map((level) => level.id);
+        expect(levels).toEqual(['hd1080', 'hd720', 'medium', 'small', 'zzz', 'aaa']);
     });
 
-    it('does not mutate the input', () => {
-        const ids = ['small', 'hd1080'];
-        sortQualityIds(ids);
-        expect(ids).toEqual(['small', 'hd1080']);
+    it('does not mutate the levels the player returned', () => {
+        const raw = ['small', 'hd1080'];
+        readQualityLevels(fakePlayer({ getAvailableQualityLevels: () => raw }));
+        expect(raw).toEqual(['small', 'hd1080']);
+    });
+
+    it('drops empty and non-string entries and treats a non-list as none', () => {
+        expect(
+            readQualityLevels(
+                fakePlayer({ getAvailableQualityLevels: () => ['', 7, 'hd720'] as string[] }),
+            ).levels,
+        ).toEqual([{ id: 'hd720', label: '720p' }]);
+        expect(
+            readQualityLevels(
+                fakePlayer({
+                    getAvailableQualityLevels: () => 'hd720' as unknown as string[],
+                }),
+            ).levels,
+        ).toEqual([]);
     });
 });
 
@@ -85,6 +109,10 @@ describe('readQualityLevels', () => {
             { id: 'medium', label: '360p' },
         ]);
         expect(snapshot.selected).toBe('auto');
+    });
+
+    it('reports no selection for an empty current quality', () => {
+        expect(readQualityLevels(fakePlayer({ getPlaybackQuality: () => '' })).selected).toBeNull();
     });
 
     it('drops the auto pseudo-level from the choices', () => {

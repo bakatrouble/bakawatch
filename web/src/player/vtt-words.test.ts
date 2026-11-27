@@ -1,26 +1,30 @@
 import { describe, expect, it } from 'vitest';
-import { decodeEntities, karaokeLines, parseTime, timedPieces } from './vtt-words';
+import { karaokeLines, timedPieces } from './vtt-words';
 
 // Lines from a YouTube-style rolling caption (word timing on every word).
 const ROLLING =
     "this<00:00:04.560><c> journey,</c><00:00:04.960><c> we'll</c><00:00:05.200><c> have</c>";
 
-describe('parseTime', () => {
-    it('reads mm:ss.mmm and hh:mm:ss.mmm', () => {
-        expect(parseTime('00:04.560')).toBeCloseTo(4.56);
-        expect(parseTime('01:07:15.119')).toBeCloseTo(4035.119);
-    });
-});
-
-describe('decodeEntities', () => {
-    it('decodes named and numeric references, keeps unknown names', () => {
-        expect(decodeEntities('a &amp; b &lt;c&gt; &#39;d&#39; &#x41; &foo;')).toBe(
-            "a & b <c> 'd' A &foo;",
-        );
-    });
-});
-
 describe('timedPieces', () => {
+    it('reads mm:ss.mmm and hh:mm:ss.mmm timing tags as seconds', () => {
+        expect(timedPieces('a<00:04.560>b', 0)[1]?.start).toBeCloseTo(4.56);
+        expect(timedPieces('a<01:07:15.119>b', 0)[1]?.start).toBeCloseTo(4035.119);
+    });
+
+    it('decodes named and numeric references, keeps unknown names', () => {
+        const [piece] = timedPieces(
+            'a &amp; b &lt;c&gt; &#39;d&#39; &#x41; &#8364; &foo; &nbsp;.',
+            0,
+        );
+        expect(piece?.text).toBe("a & b <c> 'd' A € &foo;  .");
+    });
+
+    it('decodes entities after the timing tags are split, so escaped tags stay text', () => {
+        expect(timedPieces('x &lt;00:00:01.000&gt; y', 0)).toEqual([
+            { text: 'x <00:00:01.000> y', start: 0 },
+        ]);
+    });
+
     it('drops every tag but keeps the leading space of each word', () => {
         const pieces = timedPieces(ROLLING, 4.4);
         expect(pieces.map((p) => p.text)).toEqual(['this', ' journey,', " we'll", ' have']);

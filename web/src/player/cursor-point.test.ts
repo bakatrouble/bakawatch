@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-    CURSOR_POINT_TTL_MS,
     fromNormalized,
     pictureRect,
     pointerOpacity,
@@ -71,18 +70,23 @@ describe('toNormalized and fromNormalized', () => {
 describe('pointerOpacity', () => {
     const t0 = 10_000;
 
+    // The server TTL is 3 s; the marker fades over the last 500 ms of it.
     it('is full while fresh and through the first part of the TTL', () => {
         expect(pointerOpacity(t0, t0)).toBe(1);
-        expect(pointerOpacity(t0, t0 + CURSOR_POINT_TTL_MS - 500)).toBe(1);
+        expect(pointerOpacity(t0, t0 + 2500)).toBe(1);
     });
 
     it('fades linearly over the last half second', () => {
-        expect(pointerOpacity(t0, t0 + CURSOR_POINT_TTL_MS - 250)).toBeCloseTo(0.5, 9);
+        expect(pointerOpacity(t0, t0 + 2750)).toBeCloseTo(0.5, 9);
     });
 
     it('is gone at and after the TTL', () => {
-        expect(pointerOpacity(t0, t0 + CURSOR_POINT_TTL_MS)).toBe(0);
-        expect(pointerOpacity(t0, t0 + CURSOR_POINT_TTL_MS + 1)).toBe(0);
+        expect(pointerOpacity(t0, t0 + 3000)).toBe(0);
+        expect(pointerOpacity(t0, t0 + 3001)).toBe(0);
+    });
+
+    it('is still visible one millisecond before the fade ends', () => {
+        expect(pointerOpacity(t0, t0 + 2999)).toBeCloseTo(1 / 500, 9);
     });
 
     it('reads a future timestamp as fresh', () => {

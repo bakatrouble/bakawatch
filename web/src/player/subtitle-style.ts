@@ -7,7 +7,7 @@ import { type CSSProperties, ref, watch } from 'vue';
 export type SubtitleFont = 'sans' | 'serif' | 'mono';
 export type SubtitleAlign = 'left' | 'center' | 'right';
 
-export interface SubtitleStyle {
+interface SubtitleStyle {
     font: SubtitleFont;
     /** 50 to 200 in steps of 10; 100 matches the default cue size. */
     sizePercent: number;
@@ -20,9 +20,9 @@ export interface SubtitleStyle {
     align: SubtitleAlign;
 }
 
-export const SUBTITLE_STYLE_KEY = 'bakawatch.subtitleStyle';
+const SUBTITLE_STYLE_KEY = 'bakawatch.subtitleStyle';
 
-export const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
+const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
     font: 'sans',
     sizePercent: 100,
     color: '#ffffff',
@@ -46,7 +46,7 @@ function clampInt(value: unknown, min: number, max: number, fallback: number): n
 }
 
 /** Validate unknown JSON, returning defaults for any missing or malformed field. */
-export function parseSubtitleStyle(raw: unknown): SubtitleStyle {
+function parseSubtitleStyle(raw: unknown): SubtitleStyle {
     if (typeof raw !== 'object' || raw === null) {
         return { ...DEFAULT_SUBTITLE_STYLE };
     }
@@ -73,7 +73,7 @@ export function parseSubtitleStyle(raw: unknown): SubtitleStyle {
     return { font, sizePercent, color, background, backgroundOpacity, align };
 }
 
-export function serializeSubtitleStyle(style: SubtitleStyle): string {
+function serializeSubtitleStyle(style: SubtitleStyle): string {
     return JSON.stringify({
         font: style.font,
         sizePercent: style.sizePercent,
@@ -97,7 +97,7 @@ function storage(): Storage | null {
     }
 }
 
-export function loadSubtitleStyle(): SubtitleStyle {
+function loadSubtitleStyle(): SubtitleStyle {
     try {
         const raw = storage()?.getItem(SUBTITLE_STYLE_KEY);
         if (!raw) {
@@ -109,7 +109,7 @@ export function loadSubtitleStyle(): SubtitleStyle {
     }
 }
 
-export function saveSubtitleStyle(style: SubtitleStyle): void {
+function saveSubtitleStyle(style: SubtitleStyle): void {
     try {
         storage()?.setItem(SUBTITLE_STYLE_KEY, serializeSubtitleStyle(style));
     } catch {

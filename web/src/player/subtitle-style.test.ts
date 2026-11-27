@@ -1,16 +1,18 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-    DEFAULT_SUBTITLE_STYLE,
-    loadSubtitleStyle,
-    parseSubtitleStyle,
-    resetSubtitleStyle,
-    SUBTITLE_STYLE_KEY,
-    type SubtitleStyle,
-    saveSubtitleStyle,
-    serializeSubtitleStyle,
-    subtitleOverlayStyle,
-    subtitleStyle,
-} from './subtitle-style';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+// Storage key and defaults as the player ships them. The module is loaded
+// fresh per case, so the load path (parse on import) and the save path
+// (watch on the shared ref) are both exercised through the public state.
+const KEY = 'bakawatch.subtitleStyle';
+
+const DEFAULTS = {
+    font: 'sans',
+    sizePercent: 100,
+    color: '#ffffff',
+    background: '#000000',
+    backgroundOpacity: 75,
+    align: 'center',
+} as const;
 
 function memoryStorage(initial: Record<string, string> = {}): Storage {
     const store = new Map(Object.entries(initial));
@@ -32,70 +34,100 @@ function memoryStorage(initial: Record<string, string> = {}): Storage {
     };
 }
 
-describe('parseSubtitleStyle', () => {
-    it('returns defaults for empty input', () => {
-        expect(parseSubtitleStyle(undefined)).toEqual(DEFAULT_SUBTITLE_STYLE);
-        expect(parseSubtitleStyle(null)).toEqual(DEFAULT_SUBTITLE_STYLE);
-        expect(parseSubtitleStyle('nope')).toEqual(DEFAULT_SUBTITLE_STYLE);
-        expect(parseSubtitleStyle({})).toEqual(DEFAULT_SUBTITLE_STYLE);
+// Loads the module as if the page had just started with `stored` in localStorage.
+async function loadModule(stored: string | null = null) {
+    vi.resetModules();
+    const storage = memoryStorage(stored === null ? {} : { [KEY]: stored });
+    vi.stubGlobal('localStorage', storage);
+    const mod = await import('./subtitle-style');
+    return { mod, storage };
+}
+
+// The watch saves on the next scheduler tick.
+async function flush(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function stored(storage: Storage): unknown {
+    const raw = storage.getItem(KEY);
+    return raw === null ? null : JSON.parse(raw);
+}
+
+afterEach(() => {
+    vi.unstubAllGlobals();
+});
+
+describe('loading the stored style', () => {
+    it('starts from the defaults when nothing is stored', async () => {
+        const { mod } = await loadModule();
+        expect(mod.subtitleStyle.value).toEqual(DEFAULTS);
     });
 
-    it('returns defaults for malformed fields', () => {
-        expect(
-            parseSubtitleStyle({
+    it('falls back to the defaults for JSON that is not a style object', async () => {
+        for (const raw of ['null', '"nope"', '7', '[]', '{}', 'not json{']) {
+            const { mod } = await loadModule(raw);
+            expect(mod.subtitleStyle.value).toEqual(DEFAULTS);
+        }
+    });
+
+    it('returns defaults for malformed fields', async () => {
+        const { mod } = await loadModule(
+            JSON.stringify({
                 font: 'comic-sans',
                 sizePercent: 'big',
                 background: 'red',
-                backgroundOpacity: Number.NaN,
+                backgroundOpacity: 'lots',
                 align: 'justify',
             }),
-        ).toEqual(DEFAULT_SUBTITLE_STYLE);
+        );
+        expect(mod.subtitleStyle.value).toEqual(DEFAULTS);
     });
 
-    it('clamps out-of-range numbers to the valid range', () => {
-        expect(parseSubtitleStyle({ sizePercent: 500, backgroundOpacity: -20 })).toMatchObject({
+    it('clamps out-of-range numbers to the valid range', async () => {
+        const high = await loadModule(JSON.stringify({ sizePercent: 500, backgroundOpacity: -20 }));
+        expect(high.mod.subtitleStyle.value).toMatchObject({
             sizePercent: 200,
             backgroundOpacity: 0,
         });
-        expect(parseSubtitleStyle({ sizePercent: 10, backgroundOpacity: 1000 })).toMatchObject({
+        const low = await loadModule(JSON.stringify({ sizePercent: 10, backgroundOpacity: 1000 }));
+        expect(low.mod.subtitleStyle.value).toMatchObject({
             sizePercent: 50,
             backgroundOpacity: 100,
         });
     });
 
-    it('snaps sizePercent to steps of 10', () => {
-        expect(parseSubtitleStyle({ sizePercent: 104 })).toMatchObject({
-            sizePercent: 100,
-        });
-        expect(parseSubtitleStyle({ sizePercent: 155 })).toMatchObject({
-            sizePercent: 160,
-        });
+    it('snaps sizePercent to steps of 10', async () => {
+        const down = await loadModule(JSON.stringify({ sizePercent: 104 }));
+        expect(down.mod.subtitleStyle.value.sizePercent).toBe(100);
+        const up = await loadModule(JSON.stringify({ sizePercent: 155 }));
+        expect(up.mod.subtitleStyle.value.sizePercent).toBe(160);
     });
 
-    it('rejects unknown fonts and alignments but keeps valid fields', () => {
-        expect(
-            parseSubtitleStyle({ font: 'papyrus', align: 'justify', sizePercent: 120 }),
-        ).toMatchObject({
-            font: DEFAULT_SUBTITLE_STYLE.font,
-            align: DEFAULT_SUBTITLE_STYLE.align,
+    it('rejects unknown fonts and alignments but keeps valid fields', async () => {
+        const { mod } = await loadModule(
+            JSON.stringify({ font: 'papyrus', align: 'justify', sizePercent: 120 }),
+        );
+        expect(mod.subtitleStyle.value).toMatchObject({
+            font: 'sans',
+            align: 'center',
             sizePercent: 120,
         });
     });
 
-    it('rejects non-hex backgrounds', () => {
-        expect(parseSubtitleStyle({ background: '#fff' })).toMatchObject({
-            background: DEFAULT_SUBTITLE_STYLE.background,
+    it('rejects non-hex colours and keeps valid hex ones', async () => {
+        const short = await loadModule(JSON.stringify({ background: '#fff' }));
+        expect(short.mod.subtitleStyle.value.background).toBe('#000000');
+        const bad = await loadModule(JSON.stringify({ background: '#gggggg', color: 'red' }));
+        expect(bad.mod.subtitleStyle.value).toMatchObject({
+            background: '#000000',
+            color: '#ffffff',
         });
-        expect(parseSubtitleStyle({ background: '#gggggg' })).toMatchObject({
-            background: DEFAULT_SUBTITLE_STYLE.background,
-        });
-        expect(parseSubtitleStyle({ background: '#123456' })).toMatchObject({
-            background: '#123456',
-        });
+        const valid = await loadModule(JSON.stringify({ background: '#123456' }));
+        expect(valid.mod.subtitleStyle.value.background).toBe('#123456');
     });
 
-    it('accepts a fully valid object', () => {
-        const valid: SubtitleStyle = {
+    it('keeps a fully valid stored style unchanged', async () => {
+        const valid = {
             font: 'mono',
             sizePercent: 150,
             color: '#fedcba',
@@ -103,13 +135,22 @@ describe('parseSubtitleStyle', () => {
             backgroundOpacity: 40,
             align: 'left',
         };
-        expect(parseSubtitleStyle(valid)).toEqual(valid);
+        const { mod } = await loadModule(JSON.stringify(valid));
+        expect(mod.subtitleStyle.value).toEqual(valid);
     });
 });
 
-describe('serializeSubtitleStyle', () => {
-    it('round-trips through parse', () => {
-        const style: SubtitleStyle = {
+describe('saving the style', () => {
+    it('writes every change as the six-field style object', async () => {
+        const { mod, storage } = await loadModule();
+        mod.subtitleStyle.value = { ...DEFAULTS, font: 'serif', sizePercent: 120 };
+        await flush();
+        expect(stored(storage)).toEqual({ ...DEFAULTS, font: 'serif', sizePercent: 120 });
+    });
+
+    it('loads back exactly what was saved', async () => {
+        const first = await loadModule();
+        first.mod.subtitleStyle.value = {
             font: 'serif',
             sizePercent: 80,
             color: '#101010',
@@ -117,103 +158,77 @@ describe('serializeSubtitleStyle', () => {
             backgroundOpacity: 10,
             align: 'right',
         };
-        expect(parseSubtitleStyle(JSON.parse(serializeSubtitleStyle(style)))).toEqual(style);
-    });
-});
-
-describe('localStorage persistence', () => {
-    beforeEach(() => {
-        vi.unstubAllGlobals();
-        resetSubtitleStyle();
+        await flush();
+        const second = await loadModule(first.storage.getItem(KEY));
+        expect(second.mod.subtitleStyle.value).toEqual(first.mod.subtitleStyle.value);
     });
 
-    it('loads defaults when nothing is stored', () => {
-        vi.stubGlobal('localStorage', memoryStorage());
-        expect(loadSubtitleStyle()).toEqual(DEFAULT_SUBTITLE_STYLE);
+    it('resetSubtitleStyle restores and persists the defaults', async () => {
+        const { mod, storage } = await loadModule();
+        mod.subtitleStyle.value = { ...DEFAULTS, font: 'mono', align: 'right' };
+        await flush();
+        mod.resetSubtitleStyle();
+        await flush();
+        expect(mod.subtitleStyle.value).toEqual(DEFAULTS);
+        expect(stored(storage)).toEqual(DEFAULTS);
     });
 
-    it('loads stored values and ignores malformed JSON', () => {
-        const stored = memoryStorage({
-            [SUBTITLE_STYLE_KEY]:
-                '{"font":"mono","sizePercent":150,"color":"#ffffff","background":"#112233","backgroundOpacity":40,"align":"left"}',
-        });
-        vi.stubGlobal('localStorage', stored);
-        expect(loadSubtitleStyle()).toMatchObject({ font: 'mono', sizePercent: 150 });
-        stored.setItem(SUBTITLE_STYLE_KEY, 'not json{');
-        expect(loadSubtitleStyle()).toEqual(DEFAULT_SUBTITLE_STYLE);
-    });
-
-    it('saves on every shared-state change', async () => {
-        const storage = memoryStorage();
-        vi.stubGlobal('localStorage', storage);
-        subtitleStyle.value = {
-            ...DEFAULT_SUBTITLE_STYLE,
-            font: 'serif',
-            sizePercent: 120,
-        };
-        await Promise.resolve();
-        await new Promise((resolve) => setTimeout(resolve, 0));
-        const saved = storage.getItem(SUBTITLE_STYLE_KEY);
-        expect(saved).toContain('"serif"');
-        expect(loadSubtitleStyle()).toMatchObject({ font: 'serif', sizePercent: 120 });
-    });
-
-    it('survives missing storage (private mode)', () => {
+    it('survives missing storage (private mode)', async () => {
+        vi.resetModules();
         vi.stubGlobal('localStorage', undefined);
-        expect(loadSubtitleStyle()).toEqual(DEFAULT_SUBTITLE_STYLE);
-        expect(() => saveSubtitleStyle({ ...DEFAULT_SUBTITLE_STYLE, font: 'mono' })).not.toThrow();
+        const mod = await import('./subtitle-style');
+        expect(mod.subtitleStyle.value).toEqual(DEFAULTS);
+        mod.subtitleStyle.value = { ...DEFAULTS, font: 'mono' };
+        await expect(flush()).resolves.toBeUndefined();
+        expect(mod.subtitleStyle.value.font).toBe('mono');
     });
 });
 
 describe('subtitleOverlayStyle', () => {
-    it('maps fonts to family stacks', () => {
-        expect(
-            subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE, font: 'sans' }).fontFamily,
-        ).toContain('ui-sans-serif');
-        expect(
-            subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE, font: 'serif' }).fontFamily,
-        ).toContain('Georgia');
-        expect(
-            subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE, font: 'mono' }).fontFamily,
-        ).toContain('ui-monospace');
+    it('maps fonts to family stacks', async () => {
+        const { mod } = await loadModule();
+        const style = mod.subtitleStyle.value;
+        expect(mod.subtitleOverlayStyle({ ...style, font: 'sans' }).fontFamily).toContain(
+            'ui-sans-serif',
+        );
+        expect(mod.subtitleOverlayStyle({ ...style, font: 'serif' }).fontFamily).toContain(
+            'Georgia',
+        );
+        expect(mod.subtitleOverlayStyle({ ...style, font: 'mono' }).fontFamily).toContain(
+            'ui-monospace',
+        );
     });
 
-    it('scales the font size from sizePercent', () => {
-        expect(subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE, sizePercent: 100 }).fontSize).toBe(
+    it('scales the font size from sizePercent', async () => {
+        const { mod } = await loadModule();
+        const style = mod.subtitleStyle.value;
+        expect(mod.subtitleOverlayStyle({ ...style, sizePercent: 100 }).fontSize).toBe(
             'calc(1.125rem * 1)',
         );
-        expect(subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE, sizePercent: 150 }).fontSize).toBe(
+        expect(mod.subtitleOverlayStyle({ ...style, sizePercent: 150 }).fontSize).toBe(
             'calc(1.125rem * 1.5)',
         );
     });
 
-    it('applies the background hex with opacity', () => {
+    it('applies the background hex with opacity', async () => {
+        const { mod } = await loadModule();
+        const style = mod.subtitleStyle.value;
         expect(
-            subtitleOverlayStyle({
-                ...DEFAULT_SUBTITLE_STYLE,
-                background: '#112233',
-                backgroundOpacity: 75,
-            }).backgroundColor,
+            mod.subtitleOverlayStyle({ ...style, background: '#112233', backgroundOpacity: 75 })
+                .backgroundColor,
         ).toBe('rgba(17, 34, 51, 0.75)');
-        expect(
-            subtitleOverlayStyle({
-                ...DEFAULT_SUBTITLE_STYLE,
-                backgroundOpacity: 0,
-            }).backgroundColor,
-        ).toBe('rgba(0, 0, 0, 0)');
-    });
-
-    it('maps alignment to text-align and the text colour', () => {
-        const left = subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE, align: 'left' });
-        expect(left.textAlign).toBe('left');
-        expect(left.color).toBe('#ffffff');
-        expect(subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE }).textAlign).toBe('center');
-        expect(subtitleOverlayStyle({ ...DEFAULT_SUBTITLE_STYLE, color: '#ff0000' }).color).toBe(
-            '#ff0000',
+        expect(mod.subtitleOverlayStyle({ ...style, backgroundOpacity: 0 }).backgroundColor).toBe(
+            'rgba(0, 0, 0, 0)',
         );
     });
 
-    it('rejects a non-hex text colour', () => {
-        expect(parseSubtitleStyle({ color: 'red' }).color).toBe(DEFAULT_SUBTITLE_STYLE.color);
+    it('maps alignment to text-align and the text colour', async () => {
+        const { mod } = await loadModule();
+        const style = mod.subtitleStyle.value;
+        const left = mod.subtitleOverlayStyle({ ...style, align: 'left' });
+        expect(left.textAlign).toBe('left');
+        expect(left.color).toBe('#ffffff');
+        expect(mod.subtitleOverlayStyle({ ...style }).textAlign).toBe('center');
+        expect(mod.subtitleOverlayStyle({ ...style, color: '#ff0000' }).color).toBe('#ff0000');
     });
 });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
     DEFAULT_SPONSOR_SETTINGS,
-    formatClock,
     parseSponsorPlayback,
     parseSponsorSegments,
     parseSponsorSettings,
@@ -83,11 +82,25 @@ describe('visibleSponsorMarks', () => {
 });
 
 describe('labels and lookup', () => {
-    it('formats clocks as m:ss and h:mm:ss', () => {
-        expect(formatClock(62)).toBe('1:02');
-        expect(formatClock(105)).toBe('1:45');
-        expect(formatClock(3725)).toBe('1:02:05');
-        expect(formatClock(Number.NaN)).toBe('0:00');
+    it('formats label clocks as m:ss and h:mm:ss', () => {
+        expect(sponsorMarkLabel({ category: 'sponsor', startSec: 62, endSec: 105 })).toBe(
+            'Sponsor · 1:02–1:45',
+        );
+        expect(sponsorMarkLabel({ category: 'sponsor', startSec: 62, endSec: 3725 })).toBe(
+            'Sponsor · 1:02–1:02:05',
+        );
+    });
+
+    it('floors fractional and clamps unknown or negative clock values to zero', () => {
+        expect(sponsorMarkLabel({ category: 'sponsor', startSec: 62.9, endSec: 105.2 })).toBe(
+            'Sponsor · 1:02–1:45',
+        );
+        expect(sponsorMarkLabel({ category: 'sponsor', startSec: Number.NaN, endSec: 5 })).toBe(
+            'Sponsor · 0:00–0:05',
+        );
+        expect(sponsorMarkLabel({ category: 'sponsor', startSec: -5, endSec: 0 })).toBe(
+            'Sponsor · 0:00–0:00',
+        );
     });
 
     it('names the segment as "Category · start–end"', () => {
