@@ -2,7 +2,7 @@
 
 Files: `crates/schema/src/shared/mod.rs`, `shared/fanout.rs`,
 `shared/room/mod.rs`, `shared/room/join.rs`, `shared/room/presence.rs`,
-`shared/room/snapshot.rs`, `shared/room/notices/{mod,admission,error,lifecycle,session}.rs`.
+`shared/room/snapshot.rs`, `shared/room/{mod,join,lifecycle}.rs`.
 
 ## `shared/mod.rs`
 
@@ -202,7 +202,7 @@ frames older than the newest it applied for the instance (see
 payload: PresenceBatchBody }`. One entry per participant; ~250 ms cadence per
 the doc comment.
 
-## Notices (`shared/room/notices/`)
+## Notices (`shared/room/{join,lifecycle,mod}.rs`)
 
 ### Admission (`admission.rs`)
 

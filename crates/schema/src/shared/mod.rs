@@ -19,19 +19,18 @@ pub use playlist::{
     AdvanceReason, PlaylistAdvanceMessage, PlaylistCommand, PlaylistItemDurationMessage,
     PlaylistItemErrorMessage, PlaylistItemTitleMessage,
 };
-pub use room::join::{RoomJoinMessage, SessionKind};
-pub use room::notices::admission::{
+pub use room::join::{
     AdmissionChangedMessage, AdmissionChangedPayload, RoomJoinRejectedMessage,
     RoomJoinRejectedPayload,
 };
-pub use room::notices::error::{RoomErrorMessage, RoomErrorPayload};
-pub use room::notices::lifecycle::{
-    RoomDeletedMessage, RoomDeletedPayload, RoomKickedMessage, RoomKickedPayload,
-    RoomRenamedMessage, RoomRenamedPayload,
-};
-pub use room::notices::session::{
+pub use room::join::{RoomJoinMessage, SessionKind};
+pub use room::join::{
     SessionCapabilitiesMessage, SessionCapabilitiesPayload, SessionClockMessage,
     SessionClockPayload,
+};
+pub use room::lifecycle::{
+    RoomDeletedMessage, RoomDeletedPayload, RoomKickedMessage, RoomKickedPayload,
+    RoomRenamedMessage, RoomRenamedPayload,
 };
 pub use room::presence::{
     CursorPointMessage, ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
@@ -41,3 +40,4 @@ pub use room::snapshot::{
     RoomControlPayload, RoomPlaybackPayload, RoomSnapshotMessage, RoomSnapshotPayload,
     RoomStateView, RoomStructurePayload,
 };
+pub use room::{RoomErrorMessage, RoomErrorPayload};
