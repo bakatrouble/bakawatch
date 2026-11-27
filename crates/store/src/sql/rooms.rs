@@ -11,9 +11,7 @@ use sea_orm::{Condition, DatabaseTransaction, Set};
 use time::{Duration, OffsetDateTime};
 
 use super::entities::room;
-use super::room_load::{DurableRow, load_room, load_rooms};
-use super::room_write::{delete_room, insert_room, update_room};
-use super::txn::begin_write;
+use super::room_load::DurableRow;
 use super::{SqlStore, SqlStoreError, is_unique_violation};
 use crate::RenameOutcome;
 use crate::repos::room_record::{load_states, move_live_keys};
@@ -29,7 +27,7 @@ impl SqlStore {
         &self,
         condition: Condition,
     ) -> Result<Vec<DurableRow>, SqlStoreError> {
-        load_rooms(&self.db, condition, true).await
+        Self::load_rooms(&self.db, condition, true).await
     }
 
     /// Durable row of one room, or `None`.
@@ -37,7 +35,7 @@ impl SqlStore {
         &self,
         slug: &str,
     ) -> Result<Option<DurableRow>, SqlStoreError> {
-        load_room(&self.db, slug).await
+        Self::load_room(&self.db, slug).await
     }
 
     /// Merge durable rows with their live halves, in order.
@@ -50,8 +48,8 @@ impl SqlStore {
 
     /// Insert a durable record as a new room. `Ok(false)` when the slug exists.
     pub(crate) async fn insert_durable(&self, record: &DurableRoom) -> Result<bool, SqlStoreError> {
-        let txn = begin_write(&self.db).await?;
-        let inserted = insert_room(&txn, record).await;
+        let txn = self.begin_write().await?;
+        let inserted = Self::insert_room(&txn, record).await;
         match inserted {
             Ok(true) => {
                 txn.commit().await?;
@@ -72,7 +70,7 @@ impl SqlStore {
     /// the durable half with [`Self::update_durable_in`], runs the Valkey
     /// script, and commits or rolls back (see `repos::live::cas`).
     pub(crate) async fn begin_room_commit(&self) -> Result<DatabaseTransaction, SqlStoreError> {
-        Ok(begin_write(&self.db).await?)
+        Ok(self.begin_write().await?)
     }
 
     /// Write the durable half inside `txn`, fenced on `loaded`'s revision.
@@ -84,7 +82,7 @@ impl SqlStore {
         loaded: &DurableRow,
         next: &DurableRoom,
     ) -> Result<bool, SqlStoreError> {
-        update_room(txn, loaded, next).await
+        Self::update_room(txn, loaded, next).await
     }
 
     pub(crate) async fn find_room(&self, slug: &str) -> Result<Option<RoomState>, SqlStoreError> {
@@ -121,8 +119,8 @@ impl SqlStore {
     /// Delete the room row under exactly `slug` (its children cascade).
     /// Absent rows are ignored.
     pub(crate) async fn delete_durable(&self, slug: &str) -> Result<(), SqlStoreError> {
-        let txn = begin_write(&self.db).await?;
-        delete_room(&txn, slug).await?;
+        let txn = self.begin_write().await?;
+        Self::delete_room(&txn, slug).await?;
         txn.commit().await?;
         Ok(())
     }
@@ -152,12 +150,12 @@ impl SqlStore {
                 RenameOutcome::Renamed(s.into())
             }));
         }
-        let txn = begin_write(&self.db).await?;
-        let Some(old) = load_room(&txn, &old_slug).await? else {
+        let txn = self.begin_write().await?;
+        let Some(old) = Self::load_room(&txn, &old_slug).await? else {
             txn.rollback().await?;
             return Ok(RenameOutcome::NotFound);
         };
-        if load_room(&txn, &new_slug).await?.is_some() {
+        if Self::load_room(&txn, &new_slug).await?.is_some() {
             txn.rollback().await?;
             return Ok(RenameOutcome::Taken);
         }

@@ -28,7 +28,7 @@ pub struct SqlStore {
 | `connect_sql_only` | `async fn connect_sql_only(database_url: &str) -> Result<Self, SqlStoreError>` (`cfg(any(test, feature = "test-helpers"))`) | Test support: same without Valkey. Valkey-backed reads then read every room with no live half |
 | `db` | `fn db(&self) -> &DatabaseConnection` | Raw handle for migration and schema tests |
 | `load_durable(condition)` / `load_durable_room(slug)` | `pub(crate)` | Batched durable loads (see [05-room-record.md](05-room-record.md)) |
-| `insert_durable`, `commit_durable`, `delete_durable` | `pub(crate)` | One write transaction each (`begin_write`) |
+| `insert_durable`, `commit_durable`, `delete_durable` | `pub(crate)` | One write transaction each (`SqlStore::begin_write`) |
 | `merge_rows(rows)` | `pub(crate)` | `load_states` with this handle's Valkey |
 
 ## URL handling (`sql/mod.rs`)
@@ -380,14 +380,14 @@ taken, uid collision) into an outcome by re-reading.
 
 ## Transactions (`sql/txn.rs`)
 
-`begin_write(db)` opens every durable write transaction. On SQLite it is
+`SqlStore::begin_write` opens every durable write transaction. On SQLite it is
 `BEGIN IMMEDIATE` (`TransactionOptions { sqlite_transaction_mode: Immediate }`),
 so the write lock is taken at `BEGIN` and a concurrent writer waits rather than
 failing an upgrade mid-transaction. On Postgres it is the plain `BEGIN`.
 
 ## Audit log (`sql/audit_log.rs`)
 
-`append_entry(db, entry: &AuditEntry)` inserts one row (the actor, the action,
+`SqlStore::append_audit(entry: &AuditEntry)` inserts one row (the actor, the action,
 the target, and `occurred_at` as the entry's instant) and then trims to the newest
 10 000 rows (`crate::cli_admin::AUDIT_ADMIN_MAX_ENTRIES`) with
 `DELETE FROM audits WHERE id NOT IN (SELECT id FROM audits ORDER BY id DESC LIMIT 10000)`.

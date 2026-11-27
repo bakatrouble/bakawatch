@@ -84,7 +84,7 @@ graph TD
   DUR --> SQL[("rooms + room_roles + playlist_items + chapter and segment rows")]
   EPH --> VK[("Valkey room:id:state")]
   RES --> VKR[("Valkey room:id:resolved:item")]
-  SQL -->|load_rooms batched| MERGE["merge()"]
+  SQL -->|SqlStore::load_rooms batched| MERGE["merge()"]
   VK -->|MGET| MERGE
   VKR -->|MGET| MERGE
   MERGE --> OUT["RoomState, revision = ephemeral revision"]
@@ -94,38 +94,42 @@ graph TD
 
 ### Batched loading (`sql/room_load.rs`)
 
-`load_rooms(db, condition)` returns the matching `rooms` rows in slug order
-with their children. The room rows load first; then the relation loaders
-(`LoaderTrait::load_many`) fetch the children through the relations the
-entities declare: `room_roles` and `playlist_items` for a chunk of at most 400
-rooms, then chapters and segments for a chunk of at most 400 items (the
-composite `(slug, item_id)` key). Items are ordered by `position` and child
+`SqlStore::load_rooms(db, condition, lenient)` returns the matching `rooms`
+rows in slug order with their children. The room rows load first; then the
+relation loaders (`LoaderTrait::load_many`) fetch the children through the
+relations the entities declare: `room_roles` and `playlist_items` for a chunk
+of at most 400 rooms, then chapters and segments for a chunk of at most 400
+items (the composite `(slug, item_id)` key). Items are ordered by `position` and child
 rows by `ord` in memory. A page of rooms costs the same number of queries as
-one room. `load_room(db, slug)` is the single-room form.
+one room. `SqlStore::load_room(db, slug)` is the single-room form. Both are
+associated functions on [`SqlStore`](01-overview.md): the caller passes the
+connection or the open transaction the read must see, so a read inside a write
+transaction reads uncommitted rows.
 
 Each entity type converts itself in `sql/entities/`:
 `room::Model::from_record(record, revision)` and `record_parts()`, and the
 `from_item`/`into_item`, `from_chapter`/`into_chapter`,
 `from_segment`/`into_segment`, and `from_role`/`into_pair` pairs for the child
 rows. `sql/room_rows.rs` keeps only the assembly that no single entity owns:
-`record_from_rows(room, children)` ties the room row and the child rows it was
-loaded with into one `DurableRoom`, and `role_models(record)` fans a record's
-role map out into rows. The entity row types hold the typed columns (the
-schema's enums, the date-time columns, and the `SponsorBlockJson` JSON value);
-the timestamps are the same `OffsetDateTime` on both sides, so the conversions
-move them unchanged. A row that does not decode after the query (a negative
-count) is `SqlStoreError::Corrupt`, never a silent default; a fixed-set text
+`SqlStore::record_from_rows(room, children)` ties the room row and the child
+rows it was loaded with into one `DurableRoom`, and
+`SqlStore::role_models(record)` fans a record's role map out into rows. The
+entity row types hold the typed columns (the schema's enums, the date-time
+columns, and the `SponsorBlockJson` JSON value); the timestamps are the same
+`OffsetDateTime` on both sides, so the conversions move them unchanged. A row
+that does not decode after the query (a negative count) is
+`SqlStoreError::Corrupt`, never a silent default; a fixed-set text
 column outside its enum fails the row query itself.
 
 ### Write transactions (`sql/room_write.rs`, `sql/txn.rs`)
 
-Every durable write is one transaction, opened by `begin_write`. On SQLite
+Every durable write is one transaction, opened by `SqlStore::begin_write`. On SQLite
 that is `BEGIN IMMEDIATE` (through SeaORM's `begin_with_options` with
 `SqliteTransactionMode::Immediate`), so the write lock is taken at `BEGIN` and
 a concurrent writer waits instead of failing a lock upgrade. Postgres keeps a
 plain `BEGIN`; row locks serialize the same writers.
 
-`update_room(txn, loaded, next)`:
+`SqlStore::update_room(txn, loaded, next)`:
 
 1. `UPDATE rooms SET <changed columns>, revision = loaded + 1 WHERE slug = ?
    AND revision = loaded`. Zero rows means another writer moved the fence:
@@ -140,9 +144,9 @@ plain `BEGIN`; row locks serialize the same writers.
    * an item's chapter list or segment list is replaced only when that list
      changed.
 
-`insert_room` inserts the row with `revision = 0` and its children; a unique
+`SqlStore::insert_room` inserts the row with `revision = 0` and its children; a unique
 violation on the slug returns `false` (the claim was lost), and the transaction
-is rolled back. `delete_room` is one `DELETE` on `rooms`; the foreign keys
+is rolled back. `SqlStore::delete_room` is one `DELETE` on `rooms`; the foreign keys
 remove the children (see [06-sql-schema.md](06-sql-schema.md)).
 
 ### What counts as a durable change
@@ -249,8 +253,8 @@ pub struct LiveRoomsRepo {
 
 The SQL row and the Valkey half are two reads, so the fence is read before
 and after them: `fence_of` (the ephemeral revision, `0` when absent), the
-`load_room` row, `load_states` (the state key and the item keys), then `fence_of`
-again. A moved fence retries, up to 8 reads, and then returns a `client_detail`
+`SqlStore::load_room` row, `load_states` (the state key and the item keys), then
+`fence_of` again. A moved fence retries, up to 8 reads, and then returns a `client_detail`
 error. Without the check a commit landing between the reads pairs the old row
 with the new fence, and a caller that writes on that pair undoes the commit (the
 playlist add that vanished in the e2e runs). `None` when the room has no durable
@@ -288,7 +292,7 @@ TTL), `Busy` (the lock stayed busy for the whole wait).
 
 1. The lock still holds `token` (`room_lock_held`). If not: `Conflict` (nothing
    written).
-2. `load_room`; absent: `Missing`.
+2. `SqlStore::load_room`; absent: `Missing`.
 3. `ephemeral_load`; `current = stored.revision` or `0`. If `current != expected`:
    `Conflict(current_state)`. Every commit moves the fence, so an unchanged fence
    means no commit (durable or ephemeral) landed since the caller's read.

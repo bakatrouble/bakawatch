@@ -102,11 +102,11 @@ to a write lock fails at once with `SQLITE_BUSY` ("database is locked") when
 another connection has written meanwhile, and the busy timeout does not apply
 to that case. Postgres ignores the SQLite mode and runs a plain `BEGIN`.
 
-`sql/txn.rs::begin_write` is the one place that opens these transactions. Audit
-(`crates/store`, every transaction):
+`SqlStore::begin_write` (in `sql/txn.rs`) is the one place that opens these
+transactions. Audit (`crates/store`, every transaction):
 
 - Room registry (`sql/rooms.rs`): `insert_durable`, `commit_durable`,
-  `delete_durable`, and `rename_room` all go through `begin_write`. Each reads
+  `delete_durable`, and `rename_room` all go through `SqlStore::begin_write`. Each reads
   before it writes (the fence, the existence check), so each is immediate.
 - `claim_oidc` (accounts): inserts only. The first insert takes the write lock,
   so deferred is safe.
@@ -118,15 +118,18 @@ Any new transaction that reads before it writes follows the rule.
 ## Rooms (`sql/rooms.rs`, `sql/room_load.rs`, `sql/room_write.rs`)
 
 The registry methods are thin: the batched loader, the row conversions, and
-the transactional writer do the work (see [06-sql-schema.md](06-sql-schema.md)
-and [05-room-record.md](05-room-record.md)).
+the transactional writer do the work. All of them are associated functions on
+`SqlStore`, so every SQL operation hangs off the store type; the ones that run
+inside a caller's transaction take that transaction instead of using `self.db`
+(see [06-sql-schema.md](06-sql-schema.md) and
+[05-room-record.md](05-room-record.md)).
 
 ### Loads
 
 | Method | Behaviour |
 | --- | --- |
-| `load_durable(condition)` | `load_rooms`: the `rooms` rows matching the condition, in slug order, each with its children from four relation-loader queries (roles and items per room chunk, chapters and segments per item chunk; 400 keys per `IN (...)`) |
-| `load_durable_room(slug)` | `load_room`: the single-room form |
+| `load_durable(condition)` | `SqlStore::load_rooms`: the `rooms` rows matching the condition, in slug order, each with its children from four relation-loader queries (roles and items per room chunk, chapters and segments per item chunk; 400 keys per `IN (...)`) |
+| `load_durable_room(slug)` | `SqlStore::load_room`: the single-room form |
 | `merge_rows(rows)` | `load_states` with this handle's Valkey (one MGET for states, one for item keys) |
 
 `find_room` does **not** use `room:index`; the SQL row is the existence check.
@@ -135,12 +138,13 @@ and [05-room-record.md](05-room-record.md)).
 
 | Method | Behaviour |
 | --- | --- |
-| `insert_durable(record)` | One `begin_write` transaction; `insert_room` (row at revision 0, roles, items, chapters, segments). A unique violation rolls back and returns `false` |
-| `commit_durable(loaded, next)` | One `begin_write` transaction; `update_room`: the first statement is `UPDATE rooms SET <changed columns>, revision = loaded + 1 WHERE slug AND revision = loaded`; zero rows rolls back and returns `false` |
+| `insert_durable(record)` | One `SqlStore::begin_write` transaction; `SqlStore::insert_room` (row at revision 0, roles, items, chapters, segments). A unique violation rolls back and returns `false` |
+| `commit_durable(loaded, next)` | One `SqlStore::begin_write` transaction; `SqlStore::update_room`: the first statement is `UPDATE rooms SET <changed columns>, revision = loaded + 1 WHERE slug AND revision = loaded`; zero rows rolls back and returns `false` |
 | `remove_room(room_id)` | Normalize; invalid → `Ok(())`; `delete_durable` |
 | `delete_durable(slug)` | Exact-slug `DELETE FROM rooms` in one transaction; the foreign keys remove the children |
 
-Item diffs inside `update_room`: removed items are deleted, new items inserted,
+Item diffs inside `SqlStore::update_room`: removed items are deleted, new
+items inserted,
 changed items written with every column, moved items get their `position`
 alone, and an item's chapter or segment rows are replaced only when that
 list changed.
@@ -150,7 +154,7 @@ list changed.
 1. Normalize both slugs: invalid old → `NotFound`, invalid new → `Taken`.
 2. Same slug after normalization → read the row and return `Renamed` without a
    write (the row is not modified, so `permanent` is not forced).
-3. `BEGIN` (`begin_write`); load the old row. Absent → rollback, `NotFound`.
+3. `BEGIN` (`SqlStore::begin_write`); load the old row. Absent → rollback, `NotFound`.
 4. New slug exists → rollback, `Taken`.
 5. `UPDATE rooms SET slug = new, permanent = true, updated_at = now,
    revision = old + 1 WHERE slug = old`. The child tables reference `rooms.slug`

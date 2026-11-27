@@ -13,9 +13,10 @@ use sea_orm::{Condition, QueryOrder};
 
 use bakawatch_schema::room::DurableRoom;
 
+use super::SqlStore;
 use super::SqlStoreError;
 use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
-use super::room_rows::{RoomChildren, record_from_rows};
+use super::room_rows::RoomChildren;
 
 /// Rows per `IN (...)` query: keeps every statement under the bind limit.
 const IN_CHUNK: usize = 400;
@@ -28,115 +29,117 @@ pub(crate) struct DurableRow {
     pub revision: i64,
 }
 
-/// Every room row matching `condition`, with its children, in slug order.
-///
-/// `lenient` decides a row that does not decode: `true` skips it with a
-/// warning (listings and the sweep keep working around one bad row), `false`
-/// fails the whole read (a single-room read must not hide the room).
-pub(crate) async fn load_rooms<C: ConnectionTrait>(
-    db: &C,
-    condition: Condition,
-    lenient: bool,
-) -> Result<Vec<DurableRow>, SqlStoreError> {
-    let rooms = room::Entity::find()
-        .filter(condition)
-        .order_by_asc(room::Column::Slug)
-        .all(db)
-        .await?;
-    let mut out = Vec::with_capacity(rooms.len());
-    for chunk in rooms.chunks(IN_CHUNK) {
-        let mut children = load_children(db, chunk).await?;
-        for row in chunk {
-            let kids = children.remove(&row.slug).unwrap_or_default();
-            match record_from_rows(row, kids) {
-                Ok(record) => out.push(DurableRow {
-                    record,
-                    revision: row.revision,
-                }),
-                Err(err) if lenient => {
-                    tracing::warn!(room_id = %row.slug, %err, "sql rooms: corrupt row, skipping");
-                }
-                Err(err) => return Err(err),
-            }
-        }
-    }
-    Ok(out)
-}
-
-/// The child rows of `rooms`, grouped by room slug.
-async fn load_children<C: ConnectionTrait>(
-    db: &C,
-    rooms: &[room::Model],
-) -> Result<HashMap<String, RoomChildren>, SqlStoreError> {
-    let roles = rooms.load_many(room_role::Entity, db).await?;
-    let mut items = rooms.load_many(playlist_item::Entity, db).await?;
-    for rows in &mut items {
-        rows.sort_by_key(|item| item.position);
-    }
-    let items: Vec<playlist_item::Model> = items.into_iter().flatten().collect();
-    let (chapters, segments) = load_item_children(db, &items).await?;
-    let mut children: HashMap<String, RoomChildren> = HashMap::with_capacity(rooms.len());
-    for (row, roles) in rooms.iter().zip(roles) {
-        children.insert(
-            row.slug.clone(),
-            RoomChildren {
-                roles,
-                ..RoomChildren::default()
-            },
-        );
-    }
-    for item in items {
-        children
-            .entry(item.slug.clone())
-            .or_default()
-            .items
-            .push(item);
-    }
-    for ((slug, _), rows) in chapters {
-        children.entry(slug).or_default().chapters.extend(rows);
-    }
-    for ((slug, _), rows) in segments {
-        children.entry(slug).or_default().segments.extend(rows);
-    }
-    Ok(children)
-}
-
 /// The chapter and segment rows of `items`, keyed by the item's composite
 /// key. Rows arrive in `ord` order within each item.
 type ItemChildren<M> = HashMap<(String, String), Vec<M>>;
 
-async fn load_item_children<C: ConnectionTrait>(
-    db: &C,
-    items: &[playlist_item::Model],
-) -> Result<
-    (
-        ItemChildren<playlist_chapter::Model>,
-        ItemChildren<playlist_segment::Model>,
-    ),
-    SqlStoreError,
-> {
-    let mut chapters: ItemChildren<playlist_chapter::Model> = HashMap::new();
-    let mut segments: ItemChildren<playlist_segment::Model> = HashMap::new();
-    for chunk in items.chunks(IN_CHUNK) {
-        let loaded = chunk.load_many(playlist_chapter::Entity, db).await?;
-        for (item, mut rows) in chunk.iter().zip(loaded) {
-            rows.sort_by_key(|row| row.ord);
-            chapters.insert((item.slug.clone(), item.item_id.clone()), rows);
+impl SqlStore {
+    /// Every room row matching `condition`, with its children, in slug order.
+    ///
+    /// `lenient` decides a row that does not decode: `true` skips it with a
+    /// warning (listings and the sweep keep working around one bad row), `false`
+    /// fails the whole read (a single-room read must not hide the room).
+    pub(crate) async fn load_rooms<C: ConnectionTrait>(
+        db: &C,
+        condition: Condition,
+        lenient: bool,
+    ) -> Result<Vec<DurableRow>, SqlStoreError> {
+        let rooms = room::Entity::find()
+            .filter(condition)
+            .order_by_asc(room::Column::Slug)
+            .all(db)
+            .await?;
+        let mut out = Vec::with_capacity(rooms.len());
+        for chunk in rooms.chunks(IN_CHUNK) {
+            let mut children = Self::load_children(db, chunk).await?;
+            for row in chunk {
+                let kids = children.remove(&row.slug).unwrap_or_default();
+                match Self::record_from_rows(row, kids) {
+                    Ok(record) => out.push(DurableRow {
+                        record,
+                        revision: row.revision,
+                    }),
+                    Err(err) if lenient => {
+                        tracing::warn!(room_id = %row.slug, %err, "sql rooms: corrupt row, skipping");
+                    }
+                    Err(err) => return Err(err),
+                }
+            }
         }
-        let loaded = chunk.load_many(playlist_segment::Entity, db).await?;
-        for (item, mut rows) in chunk.iter().zip(loaded) {
-            rows.sort_by_key(|row| row.ord);
-            segments.insert((item.slug.clone(), item.item_id.clone()), rows);
-        }
+        Ok(out)
     }
-    Ok((chapters, segments))
-}
 
-/// The durable record of one room, or `None` when it has no row.
-pub(crate) async fn load_room<C: ConnectionTrait>(
-    db: &C,
-    slug: &str,
-) -> Result<Option<DurableRow>, SqlStoreError> {
-    let condition = Condition::all().add(room::Column::Slug.eq(slug.to_owned()));
-    Ok(load_rooms(db, condition, false).await?.pop())
+    /// The child rows of `rooms`, grouped by room slug.
+    async fn load_children<C: ConnectionTrait>(
+        db: &C,
+        rooms: &[room::Model],
+    ) -> Result<HashMap<String, RoomChildren>, SqlStoreError> {
+        let roles = rooms.load_many(room_role::Entity, db).await?;
+        let mut items = rooms.load_many(playlist_item::Entity, db).await?;
+        for rows in &mut items {
+            rows.sort_by_key(|item| item.position);
+        }
+        let items: Vec<playlist_item::Model> = items.into_iter().flatten().collect();
+        let (chapters, segments) = Self::load_item_children(db, &items).await?;
+        let mut children: HashMap<String, RoomChildren> = HashMap::with_capacity(rooms.len());
+        for (row, roles) in rooms.iter().zip(roles) {
+            children.insert(
+                row.slug.clone(),
+                RoomChildren {
+                    roles,
+                    ..RoomChildren::default()
+                },
+            );
+        }
+        for item in items {
+            children
+                .entry(item.slug.clone())
+                .or_default()
+                .items
+                .push(item);
+        }
+        for ((slug, _), rows) in chapters {
+            children.entry(slug).or_default().chapters.extend(rows);
+        }
+        for ((slug, _), rows) in segments {
+            children.entry(slug).or_default().segments.extend(rows);
+        }
+        Ok(children)
+    }
+
+    async fn load_item_children<C: ConnectionTrait>(
+        db: &C,
+        items: &[playlist_item::Model],
+    ) -> Result<
+        (
+            ItemChildren<playlist_chapter::Model>,
+            ItemChildren<playlist_segment::Model>,
+        ),
+        SqlStoreError,
+    > {
+        let mut chapters: ItemChildren<playlist_chapter::Model> = HashMap::new();
+        let mut segments: ItemChildren<playlist_segment::Model> = HashMap::new();
+        for chunk in items.chunks(IN_CHUNK) {
+            let loaded = chunk.load_many(playlist_chapter::Entity, db).await?;
+            for (item, mut rows) in chunk.iter().zip(loaded) {
+                rows.sort_by_key(|row| row.ord);
+                chapters.insert((item.slug.clone(), item.item_id.clone()), rows);
+            }
+            let loaded = chunk.load_many(playlist_segment::Entity, db).await?;
+            for (item, mut rows) in chunk.iter().zip(loaded) {
+                rows.sort_by_key(|row| row.ord);
+                segments.insert((item.slug.clone(), item.item_id.clone()), rows);
+            }
+        }
+        Ok((chapters, segments))
+    }
+
+    /// The durable record of one room, or `None` when it has no row.
+    pub(crate) async fn load_room<C: ConnectionTrait>(
+        db: &C,
+        slug: &str,
+    ) -> Result<Option<DurableRow>, SqlStoreError> {
+        let condition = Condition::all().add(room::Column::Slug.eq(slug.to_owned()));
+        Ok(Self::load_rooms(db, condition, false).await?.pop())
+    }
 }

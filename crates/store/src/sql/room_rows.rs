@@ -10,6 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use bakawatch_schema::room::{DurableRoom, SponsorBlockSettings};
 
+use super::SqlStore;
 use super::SqlStoreError;
 use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
 
@@ -23,60 +24,62 @@ pub(crate) struct RoomChildren {
     pub segments: Vec<playlist_segment::Model>,
 }
 
-/// The `room_roles` rows of a record.
-pub(crate) fn role_models(record: &DurableRoom) -> Vec<room_role::Model> {
-    record
-        .roles
-        .iter()
-        .map(|(user_id, role)| room_role::Model::from_role(&record.room_id, user_id, *role))
-        .collect()
-}
+impl SqlStore {
+    /// The `room_roles` rows of a record.
+    pub(crate) fn role_models(record: &DurableRoom) -> Vec<room_role::Model> {
+        record
+            .roles
+            .iter()
+            .map(|(user_id, role)| room_role::Model::from_role(&record.room_id, user_id, *role))
+            .collect()
+    }
 
-/// Rebuild a durable record from its room row and its child rows.
-pub(crate) fn record_from_rows(
-    room: &room::Model,
-    children: RoomChildren,
-) -> Result<DurableRoom, SqlStoreError> {
-    let (creator, room_security) = room.record_parts()?;
-    let mut roles = BTreeMap::new();
-    for row in children.roles {
-        let (user_id, role) = row.into_pair();
-        roles.insert(user_id, role);
+    /// Rebuild a durable record from its room row and its child rows.
+    pub(crate) fn record_from_rows(
+        room: &room::Model,
+        children: RoomChildren,
+    ) -> Result<DurableRoom, SqlStoreError> {
+        let (creator, room_security) = room.record_parts()?;
+        let mut roles = BTreeMap::new();
+        for row in children.roles {
+            let (user_id, role) = row.into_pair();
+            roles.insert(user_id, role);
+        }
+        let mut chapters = group_by_item(
+            children.chapters,
+            |row| row.item_id.as_str(),
+            playlist_chapter::Model::into_chapter,
+        );
+        let mut segments = group_by_item(
+            children.segments,
+            |row| row.item_id.as_str(),
+            playlist_segment::Model::into_segment,
+        );
+        let mut playlist = Vec::with_capacity(children.items.len());
+        for row in children.items {
+            let item_chapters = chapters.remove(&row.item_id).unwrap_or_default();
+            let item_segments = segments.remove(&row.item_id).unwrap_or_default();
+            playlist.push(row.into_item(item_chapters, item_segments)?);
+        }
+        Ok(DurableRoom {
+            room_id: room.slug.clone(),
+            owner_id: room.owner_id.clone(),
+            owner_kind: room.owner_kind,
+            owner_updated_at: room.owner_updated_at,
+            creator,
+            youtube_iframe: room.youtube_iframe,
+            sponsor_block: room.sponsor_block.clone().map(SponsorBlockSettings::from),
+            display_name: room.display_name.clone(),
+            permanent: room.permanent,
+            empty_since: room.empty_since,
+            playlist,
+            roles,
+            room_security,
+            created_at: room.created_at,
+            instance_id: room.instance_id.0,
+            updated_at: room.updated_at,
+        })
     }
-    let mut chapters = group_by_item(
-        children.chapters,
-        |row| row.item_id.as_str(),
-        playlist_chapter::Model::into_chapter,
-    );
-    let mut segments = group_by_item(
-        children.segments,
-        |row| row.item_id.as_str(),
-        playlist_segment::Model::into_segment,
-    );
-    let mut playlist = Vec::with_capacity(children.items.len());
-    for row in children.items {
-        let item_chapters = chapters.remove(&row.item_id).unwrap_or_default();
-        let item_segments = segments.remove(&row.item_id).unwrap_or_default();
-        playlist.push(row.into_item(item_chapters, item_segments)?);
-    }
-    Ok(DurableRoom {
-        room_id: room.slug.clone(),
-        owner_id: room.owner_id.clone(),
-        owner_kind: room.owner_kind,
-        owner_updated_at: room.owner_updated_at,
-        creator,
-        youtube_iframe: room.youtube_iframe,
-        sponsor_block: room.sponsor_block.clone().map(SponsorBlockSettings::from),
-        display_name: room.display_name.clone(),
-        permanent: room.permanent,
-        empty_since: room.empty_since,
-        playlist,
-        roles,
-        room_security,
-        created_at: room.created_at,
-        instance_id: room.instance_id.0,
-        updated_at: room.updated_at,
-    })
 }
 
 /// Group child rows by their item id, keeping the row order within an item.
