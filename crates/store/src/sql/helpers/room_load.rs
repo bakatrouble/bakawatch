@@ -38,6 +38,13 @@ impl SqlStore {
     /// `lenient` decides a row that does not decode: `true` skips it with a
     /// warning (listings and the sweep keep working around one bad row), `false`
     /// fails the whole read (a single-room read must not hide the room).
+    ///
+    /// Generic over [`ConnectionTrait`] so one loader serves both the pool
+    /// (`&self.db`) and an open write transaction: `rename_room` reads the old
+    /// row inside its `BEGIN IMMEDIATE` transaction, so the revision it bumps
+    /// and the item ids whose live keys it moves are the ones that transaction
+    /// writes. `LoaderTrait::load_many` carries the same bound, so the children
+    /// fetch keeps it in any case.
     pub(crate) async fn load_rooms<C: ConnectionTrait>(
         db: &C,
         condition: Condition,
@@ -134,6 +141,9 @@ impl SqlStore {
     }
 
     /// The durable record of one room, or `None` when it has no row.
+    ///
+    /// Generic for the same reason as [`Self::load_rooms`]: `rename_room` is
+    /// the caller that reads it inside a transaction.
     pub(crate) async fn load_room<C: ConnectionTrait>(
         db: &C,
         slug: &str,
