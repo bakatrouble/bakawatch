@@ -70,97 +70,6 @@ pub struct ProxyState<D, T, K, H> {
     pub allow: AllowList,
 }
 
-/// Load the token payload, refusing expired tokens and deleted rooms.
-async fn load_payload<D, T, K, H>(
-    state: &ProxyState<D, T, K, H>,
-    token: &str,
-    head_only: bool,
-) -> Result<ProxyPayload, ProxyError> {
-    let payload = match state.store.tokens.token_get(token).await {
-        Ok(Some(payload)) => payload,
-        Ok(None) => {
-            return Err(fail(
-                StatusCode::NOT_FOUND,
-                "Proxy token expired",
-                head_only,
-            ));
-        }
-        Err(_) => {
-            return Err(fail(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "store_unavailable",
-                head_only,
-            ));
-        }
-    };
-    let Some(room_id) = payload.room_id.as_deref() else {
-        return Ok(payload);
-    };
-    match state.store.live.room_exists(room_id).await {
-        Ok(true) => Ok(payload),
-        Ok(false) => Err(fail(
-            StatusCode::NOT_FOUND,
-            "Proxy token expired",
-            head_only,
-        )),
-        Err(_) => Err(fail(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "store_unavailable",
-            head_only,
-        )),
-    }
-}
-
-/// SSRF re-check of the token's stored upstream URL.
-fn assert_upstream_allowed<D, T, K, H>(
-    state: &ProxyState<D, T, K, H>,
-    url: &str,
-    head_only: bool,
-) -> Result<(), ProxyError>
-where
-    D: DnsLookup,
-{
-    if let Err(ssrf) = bakawatch_egress::guard::assert_public_http_url_resolved_with_allowlist(
-        url,
-        &state.dns,
-        &state.allow,
-    ) {
-        tracing::warn!(reason = %ssrf, "media proxy blocked upstream");
-        return Err(fail(StatusCode::FORBIDDEN, "Forbidden upstream", head_only));
-    }
-    Ok(())
-}
-
-/// Slide both token TTLs: both keys live 7 d from every hit.
-async fn slide_ttls<D, T, K, H>(
-    state: &ProxyState<D, T, K, H>,
-    token: &str,
-    url: &str,
-    head_only: bool,
-) -> Result<(), ProxyError> {
-    let url_hash = url_sha256_hex(url);
-    if state
-        .store
-        .tokens
-        .token_refresh(token, MEDIA_PROXY_TTL_SECS)
-        .await
-        .is_err()
-        || state
-            .store
-            .tokens
-            .by_url_refresh(&url_hash, MEDIA_PROXY_TTL_SECS)
-            .await
-            .is_err()
-    {
-        return Err(fail(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "store_unavailable",
-            head_only,
-        ));
-    }
-    Ok(())
-}
-
 /// The synthetic playlist (paired-HLS master), served directly and never
 /// fetched. Fails closed: a body that still carries a raw upstream URI is
 /// never served (guard against mint-layer regressions).
@@ -192,121 +101,6 @@ fn log_upstream_status(status: u16) {
 /// Log a served response.
 fn log_served(status: u16, bytes: usize) {
     tracing::debug!(status = status, bytes = bytes, "media proxy serve");
-}
-
-/// The rewritten playlist response, when this request is an HLS playlist the
-/// hook rewrites.
-async fn rewritten_playlist<D, T, K, H>(
-    state: &ProxyState<D, T, K, H>,
-    payload: &ProxyPayload,
-    fetched: &FetchedMedia,
-    head_only: bool,
-    range: Option<&str>,
-) -> Option<Response>
-where
-    H: HlsRewrite,
-{
-    if head_only || fetched.response.status != 200 || range.is_some() {
-        return None;
-    }
-    let content_type = header_value(&fetched.response.headers, "content-type").unwrap_or_default();
-    if !hls_target_hint(&fetched.target, content_type) {
-        return None;
-    }
-    let HlsRewriteOutcome::Rewritten {
-        body,
-        content_type: rewritten_ct,
-    } = state
-        .hls
-        .rewrite_playlist(
-            fetched.response.body.clone(),
-            content_type.to_owned(),
-            fetched.target.clone(),
-            payload.clone(),
-        )
-        .await
-    else {
-        return None;
-    };
-    let headers = playlist_headers(&rewritten_ct);
-    Some(body_response(StatusCode::OK, headers, Some(body)))
-}
-
-/// Serve one proxy request. `head_only` selects `HEAD` semantics (status +
-/// headers, no body, and no JSON error bodies). Failures return
-/// [`ProxyError`] for the API crate to render.
-pub async fn serve_proxy<D, T, K, H>(
-    state: &ProxyState<D, T, K, H>,
-    token: &str,
-    head_only: bool,
-    range: Option<String>,
-) -> Result<Response, ProxyError>
-where
-    D: DnsLookup,
-    T: UpstreamTransport,
-    K: StaleRefreshHook,
-    H: HlsRewrite,
-{
-    let payload = load_payload(state, token, head_only).await?;
-    assert_upstream_allowed(state, &payload.url, head_only)?;
-    slide_ttls(state, token, &payload.url, head_only).await?;
-
-    if let Some(body) = payload.playlist_body.as_deref() {
-        return serve_synthetic_playlist(body, head_only);
-    }
-
-    let fetched = match fetch_media(
-        &state.upstream,
-        &state.dns,
-        &state.allow,
-        &payload,
-        head_only,
-        range.as_deref(),
-    )
-    .await
-    {
-        Ok(fetched) => fetched,
-        Err(FetchFailure::BlockedRedirect) => {
-            return error(StatusCode::FORBIDDEN, "Forbidden redirect", head_only);
-        }
-        Err(FetchFailure::Upstream) => {
-            return error(
-                StatusCode::BAD_GATEWAY,
-                "Failed to fetch upstream media",
-                head_only,
-            );
-        }
-    };
-
-    if !head_only && is_stale_upstream_status(fetched.response.status) {
-        state.stale_hook.on_stale_upstream(&payload).await;
-        return error(StatusCode::CONFLICT, "upstream_expired", head_only);
-    }
-
-    if !(200..300).contains(&fetched.response.status) {
-        log_upstream_status(fetched.response.status);
-        return error(
-            StatusCode::BAD_GATEWAY,
-            "Failed to fetch upstream media",
-            head_only,
-        );
-    }
-
-    // HLS rewrite seam: passthrough today, body returned unchanged.
-    if let Some(response) =
-        rewritten_playlist(state, &payload, &fetched, head_only, range.as_deref()).await
-    {
-        return Ok(response);
-    }
-
-    log_served(fetched.response.status, fetched.response.body.len());
-    let status = StatusCode::from_u16(fetched.response.status).unwrap_or(StatusCode::BAD_GATEWAY);
-    let headers = passthrough_headers(&fetched.response.headers, range.as_deref());
-    Ok(body_response(
-        status,
-        headers,
-        (!head_only).then_some(fetched.response.body),
-    ))
 }
 
 /// The proxy failure the API crate renders.
@@ -369,7 +163,7 @@ where
     K: StaleRefreshHook,
     H: HlsRewrite,
 {
-    match serve_proxy(state, token, head_only, range).await {
+    match state.serve_proxy(token, head_only, range).await {
         Ok(response) => response,
         Err(err) => map_error(err),
     }
@@ -395,3 +189,209 @@ where
 /// @return 502: "Upstream fetch failed"
 #[allow(dead_code, reason = "anchors the OpenAPI HEAD operation; never called")]
 fn proxy_head_annotations() {}
+
+impl<D, T, K, H> ProxyState<D, T, K, H> {
+    /// Load the token payload, refusing expired tokens and deleted rooms.
+    async fn load_payload(&self, token: &str, head_only: bool) -> Result<ProxyPayload, ProxyError> {
+        let payload = match self.store.tokens.token_get(token).await {
+            Ok(Some(payload)) => payload,
+            Ok(None) => {
+                return Err(fail(
+                    StatusCode::NOT_FOUND,
+                    "Proxy token expired",
+                    head_only,
+                ));
+            }
+            Err(_) => {
+                return Err(fail(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "store_unavailable",
+                    head_only,
+                ));
+            }
+        };
+        let Some(room_id) = payload.room_id.as_deref() else {
+            return Ok(payload);
+        };
+        match self.store.live.room_exists(room_id).await {
+            Ok(true) => Ok(payload),
+            Ok(false) => Err(fail(
+                StatusCode::NOT_FOUND,
+                "Proxy token expired",
+                head_only,
+            )),
+            Err(_) => Err(fail(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "store_unavailable",
+                head_only,
+            )),
+        }
+    }
+}
+
+impl<D, T, K, H> ProxyState<D, T, K, H>
+where
+    D: DnsLookup,
+{
+    /// SSRF re-check of the token's stored upstream URL.
+    fn assert_upstream_allowed(&self, url: &str, head_only: bool) -> Result<(), ProxyError> {
+        if let Err(ssrf) = bakawatch_egress::guard::assert_public_http_url_resolved_with_allowlist(
+            url,
+            &self.dns,
+            &self.allow,
+        ) {
+            tracing::warn!(reason = %ssrf, "media proxy blocked upstream");
+            return Err(fail(StatusCode::FORBIDDEN, "Forbidden upstream", head_only));
+        }
+        Ok(())
+    }
+}
+
+impl<D, T, K, H> ProxyState<D, T, K, H> {
+    /// Slide both token TTLs: both keys live 7 d from every hit.
+    async fn slide_ttls(&self, token: &str, url: &str, head_only: bool) -> Result<(), ProxyError> {
+        let url_hash = url_sha256_hex(url);
+        if self
+            .store
+            .tokens
+            .token_refresh(token, MEDIA_PROXY_TTL_SECS)
+            .await
+            .is_err()
+            || self
+                .store
+                .tokens
+                .by_url_refresh(&url_hash, MEDIA_PROXY_TTL_SECS)
+                .await
+                .is_err()
+        {
+            return Err(fail(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "store_unavailable",
+                head_only,
+            ));
+        }
+        Ok(())
+    }
+}
+
+impl<D, T, K, H> ProxyState<D, T, K, H>
+where
+    H: HlsRewrite,
+{
+    /// The rewritten playlist response, when this request is an HLS playlist the
+    /// hook rewrites.
+    async fn rewritten_playlist(
+        &self,
+        payload: &ProxyPayload,
+        fetched: &FetchedMedia,
+        head_only: bool,
+        range: Option<&str>,
+    ) -> Option<Response> {
+        if head_only || fetched.response.status != 200 || range.is_some() {
+            return None;
+        }
+        let content_type =
+            header_value(&fetched.response.headers, "content-type").unwrap_or_default();
+        if !hls_target_hint(&fetched.target, content_type) {
+            return None;
+        }
+        let HlsRewriteOutcome::Rewritten {
+            body,
+            content_type: rewritten_ct,
+        } = self
+            .hls
+            .rewrite_playlist(
+                fetched.response.body.clone(),
+                content_type.to_owned(),
+                fetched.target.clone(),
+                payload.clone(),
+            )
+            .await
+        else {
+            return None;
+        };
+        let headers = playlist_headers(&rewritten_ct);
+        Some(body_response(StatusCode::OK, headers, Some(body)))
+    }
+}
+
+impl<D, T, K, H> ProxyState<D, T, K, H>
+where
+    D: DnsLookup,
+    T: UpstreamTransport,
+    K: StaleRefreshHook,
+    H: HlsRewrite,
+{
+    /// Serve one proxy request. `head_only` selects `HEAD` semantics (status +
+    /// headers, no body, and no JSON error bodies). Failures return
+    /// [`ProxyError`] for the API crate to render.
+    pub async fn serve_proxy(
+        &self,
+        token: &str,
+        head_only: bool,
+        range: Option<String>,
+    ) -> Result<Response, ProxyError> {
+        let payload = self.load_payload(token, head_only).await?;
+        self.assert_upstream_allowed(&payload.url, head_only)?;
+        self.slide_ttls(token, &payload.url, head_only).await?;
+
+        if let Some(body) = payload.playlist_body.as_deref() {
+            return serve_synthetic_playlist(body, head_only);
+        }
+
+        let fetched = match fetch_media(
+            &self.upstream,
+            &self.dns,
+            &self.allow,
+            &payload,
+            head_only,
+            range.as_deref(),
+        )
+        .await
+        {
+            Ok(fetched) => fetched,
+            Err(FetchFailure::BlockedRedirect) => {
+                return error(StatusCode::FORBIDDEN, "Forbidden redirect", head_only);
+            }
+            Err(FetchFailure::Upstream) => {
+                return error(
+                    StatusCode::BAD_GATEWAY,
+                    "Failed to fetch upstream media",
+                    head_only,
+                );
+            }
+        };
+
+        if !head_only && is_stale_upstream_status(fetched.response.status) {
+            self.stale_hook.on_stale_upstream(&payload).await;
+            return error(StatusCode::CONFLICT, "upstream_expired", head_only);
+        }
+
+        if !(200..300).contains(&fetched.response.status) {
+            log_upstream_status(fetched.response.status);
+            return error(
+                StatusCode::BAD_GATEWAY,
+                "Failed to fetch upstream media",
+                head_only,
+            );
+        }
+
+        // HLS rewrite seam: passthrough today, body returned unchanged.
+        if let Some(response) = self
+            .rewritten_playlist(&payload, &fetched, head_only, range.as_deref())
+            .await
+        {
+            return Ok(response);
+        }
+
+        log_served(fetched.response.status, fetched.response.body.len());
+        let status =
+            StatusCode::from_u16(fetched.response.status).unwrap_or(StatusCode::BAD_GATEWAY);
+        let headers = passthrough_headers(&fetched.response.headers, range.as_deref());
+        Ok(body_response(
+            status,
+            headers,
+            (!head_only).then_some(fetched.response.body),
+        ))
+    }
+}

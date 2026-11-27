@@ -88,65 +88,6 @@ pub enum CheckReport {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InvalidUrl;
 
-/// Check `raw` (a URL, or a bare host that gets `https://`).
-///
-/// # Errors
-/// [`InvalidUrl`] when `raw` is empty, longer than `max_bytes`, or not an
-/// http(s) URL.
-pub async fn check<E, T, D>(
-    deps: &CheckDeps<E, T, D>,
-    raw: &str,
-    max_bytes: usize,
-) -> Result<CheckReport, InvalidUrl>
-where
-    E: Extractor + Sync,
-    T: ProbeTransport + Send + Sync,
-    D: DnsLookup + Send + Sync,
-{
-    if raw.len() > max_bytes {
-        return Err(InvalidUrl);
-    }
-    let normalized = normalize_check_url(raw).ok_or(InvalidUrl)?;
-    let parsed = match url::Url::parse(&normalized) {
-        Ok(parsed) if parsed.scheme() == "http" || parsed.scheme() == "https" => parsed,
-        _ => return Err(InvalidUrl),
-    };
-    // A configured Jellyfin link is reported as its key-free item page link;
-    // a keyed link in an unsupported shape is not a usable URL here.
-    let url =
-        jellyfin::normalize_pasted(parsed.as_str(), &deps.jellyfin).map_err(|_| InvalidUrl)?;
-    let resolved = resolve_media_source(ResolveInput {
-        url: &url,
-        name: None,
-        allow: &deps.allow,
-        dns: &deps.dns,
-        extractor: &deps.extractor,
-        cors: &deps.cors,
-        jellyfin: &deps.jellyfin,
-    })
-    .await;
-    Ok(match resolved {
-        Ok(media) => {
-            let native = is_native_provider(&url);
-            CheckReport::Playable(Playable {
-                url: url.clone(),
-                title: media.title.clone(),
-                playback_mode: media.playback_mode,
-                duration_seconds: media.duration_secs,
-                is_live: media.is_live,
-                native,
-                stream_count: media.streams.len(),
-                message: success_message(media.playback_mode, native, media.is_live),
-            })
-        }
-        Err(failure) => CheckReport::Unplayable(Unplayable {
-            failure_reason: failure.code(),
-            message: failure.message(),
-            url,
-        }),
-    })
-}
-
 /// A bare host gets `https://`; blank input is not a URL.
 #[must_use]
 pub fn normalize_check_url(raw: &str) -> Option<String> {
@@ -215,5 +156,62 @@ impl ResolveFailure {
             ResolveFailure::MetadataFailed(message)
             | ResolveFailure::SourceUnreachable(message) => message.clone(),
         }
+    }
+}
+
+impl<E, T, D> CheckDeps<E, T, D>
+where
+    E: Extractor + Sync,
+    T: ProbeTransport + Send + Sync,
+    D: DnsLookup + Send + Sync,
+{
+    /// Check `raw` (a URL, or a bare host that gets `https://`).
+    ///
+    /// # Errors
+    /// [`InvalidUrl`] when `raw` is empty, longer than `max_bytes`, or not an
+    /// http(s) URL.
+    pub async fn check(&self, raw: &str, max_bytes: usize) -> Result<CheckReport, InvalidUrl> {
+        if raw.len() > max_bytes {
+            return Err(InvalidUrl);
+        }
+        let normalized = normalize_check_url(raw).ok_or(InvalidUrl)?;
+        let parsed = match url::Url::parse(&normalized) {
+            Ok(parsed) if parsed.scheme() == "http" || parsed.scheme() == "https" => parsed,
+            _ => return Err(InvalidUrl),
+        };
+        // A configured Jellyfin link is reported as its key-free item page link;
+        // a keyed link in an unsupported shape is not a usable URL here.
+        let url =
+            jellyfin::normalize_pasted(parsed.as_str(), &self.jellyfin).map_err(|_| InvalidUrl)?;
+        let resolved = resolve_media_source(ResolveInput {
+            url: &url,
+            name: None,
+            allow: &self.allow,
+            dns: &self.dns,
+            extractor: &self.extractor,
+            cors: &self.cors,
+            jellyfin: &self.jellyfin,
+        })
+        .await;
+        Ok(match resolved {
+            Ok(media) => {
+                let native = is_native_provider(&url);
+                CheckReport::Playable(Playable {
+                    url: url.clone(),
+                    title: media.title.clone(),
+                    playback_mode: media.playback_mode,
+                    duration_seconds: media.duration_secs,
+                    is_live: media.is_live,
+                    native,
+                    stream_count: media.streams.len(),
+                    message: success_message(media.playback_mode, native, media.is_live),
+                })
+            }
+            Err(failure) => CheckReport::Unplayable(Unplayable {
+                failure_reason: failure.code(),
+                message: failure.message(),
+                url,
+            }),
+        })
     }
 }

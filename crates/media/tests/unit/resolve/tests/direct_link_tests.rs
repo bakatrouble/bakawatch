@@ -11,7 +11,6 @@ use super::*;
 use bakawatch_media::resolve::check::{CheckDeps, CheckReport};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakawatch_media::resolve::direct_link::content_type_is_media;
-use bakawatch_media::resolve::direct_link::verify_serves_media;
 use bakawatch_media::ytdlp::FormatInfo;
 use bakawatch_schema::shared::PlaybackMode;
 
@@ -83,9 +82,7 @@ async fn text_plain_fallback_maps_to_the_not_playable_report() {
         allow: loopback_allow(),
         jellyfin: Vec::new(),
     };
-    let report = bakawatch_media::resolve::check::check(&deps, &url, 4096)
-        .await
-        .expect("URL is well formed");
+    let report = deps.check(&url, 4096).await.expect("URL is well formed");
     match report {
         CheckReport::Unplayable(unplayable) => {
             assert_eq!(unplayable.failure_reason, "metadata_failed");
@@ -218,7 +215,7 @@ async fn probe_without_a_content_type_is_inconclusive() {
     let cors = CorsProbe::new(FakeProbe {
         verdict: Verdict::Allowed,
     });
-    verify_serves_media(&cors, "https://cdn.example/noext")
+    cors.verify_serves_media("https://cdn.example/noext")
         .await
         .expect("an unanswered probe is not a rejection");
 }

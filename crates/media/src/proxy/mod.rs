@@ -24,7 +24,7 @@ pub mod mint;
 pub mod routes;
 pub mod transport;
 
-pub use handler::{ProxyError, ProxyState, serve_proxy};
+pub use handler::{ProxyError, ProxyState};
 pub use headers::{DEFAULT_FETCH_UA, hls_target_hint, passthrough_headers, playlist_headers};
 pub use hls::{ProxyHls, REWRITTEN_CONTENT_TYPE};
 pub use hls_cache::{HLS_REWRITE_CACHE_MAX_ENTRIES, HLS_REWRITE_CACHE_TTL_SECS};

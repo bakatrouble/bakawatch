@@ -53,31 +53,6 @@ pub fn content_type_is_media(content_type: &str) -> bool {
         || GENERIC_BINARY_TYPES.contains(&essence.as_str())
 }
 
-/// Fail when the upstream serves `url` with a non-media `Content-Type`.
-///
-/// An unanswered probe (no successful HEAD/GET, or no header) is
-/// inconclusive: the CORS probe that follows decides whether the host is
-/// reachable at all, and a host that hides its type is not rejected here.
-pub async fn verify_serves_media<T: ProbeTransport>(
-    cors: &CorsProbe<T>,
-    url: &str,
-) -> Result<(), ResolveFailure> {
-    let Some(content_type) = cors.content_type(url).await else {
-        return Ok(());
-    };
-    if content_type_is_media(&content_type) {
-        return Ok(());
-    }
-    tracing::debug!(
-        branch = "direct-link",
-        media_host = %bakawatch_telemetry::redact::redact("url", url),
-        "generic extractor fallback refused: non-media content type"
-    );
-    Err(ResolveFailure::MetadataFailed(format!(
-        "this URL is not a media file (upstream Content-Type: {content_type})"
-    )))
-}
-
 impl VideoInfo {
     /// True when `info` is the generic extractor's direct-link fallback for `url`.
     ///
@@ -95,5 +70,29 @@ impl VideoInfo {
         self.formats.len() == 1
             && self.formats[0].url.as_deref() == Some(url)
             && self.formats[0].ext == UNKNOWN_EXT
+    }
+}
+
+impl<T: ProbeTransport> CorsProbe<T> {
+    /// Fail when the upstream serves `url` with a non-media `Content-Type`.
+    ///
+    /// An unanswered probe (no successful HEAD/GET, or no header) is
+    /// inconclusive: the CORS probe that follows decides whether the host is
+    /// reachable at all, and a host that hides its type is not rejected here.
+    pub async fn verify_serves_media(&self, url: &str) -> Result<(), ResolveFailure> {
+        let Some(content_type) = self.content_type(url).await else {
+            return Ok(());
+        };
+        if content_type_is_media(&content_type) {
+            return Ok(());
+        }
+        tracing::debug!(
+            branch = "direct-link",
+            media_host = %bakawatch_telemetry::redact::redact("url", url),
+            "generic extractor fallback refused: non-media content type"
+        );
+        Err(ResolveFailure::MetadataFailed(format!(
+            "this URL is not a media file (upstream Content-Type: {content_type})"
+        )))
     }
 }

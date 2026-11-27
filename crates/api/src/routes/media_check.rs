@@ -29,7 +29,7 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::DnsLookup;
 use bakawatch_media::config::MediaArgs;
 use bakawatch_media::resolve::Extractor;
-use bakawatch_media::resolve::check::{CheckDeps, CheckReport, InvalidUrl, check};
+use bakawatch_media::resolve::check::{CheckDeps, CheckReport, InvalidUrl};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ProbeTransport, ReqwestTransport};
 use bakawatch_media::ytdlp::YtDlp;
 use bakawatch_ratelimit::keys::ClientIpExtractor;
@@ -79,7 +79,7 @@ where
     let Some(raw) = body.url.as_deref() else {
         return invalid();
     };
-    match check(&deps, raw, MEDIA_CHECK_URL_MAX_BYTES).await {
+    match deps.check(raw, MEDIA_CHECK_URL_MAX_BYTES).await {
         Err(InvalidUrl) => invalid(),
         Ok(CheckReport::Playable(playable)) => (
             StatusCode::OK,
