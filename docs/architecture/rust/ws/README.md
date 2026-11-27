@@ -16,7 +16,7 @@ dispatch into the realtime engine. Message shapes live in
 | --- | --- |
 | [01-transport.md](01-transport.md) | `transport/mod.rs`, `socket.rs`, `frame.rs`, `close.rs`, `heartbeat.rs`, `queue.rs`, `notices.rs`; socket state diagram |
 | [02-inbound.md](02-inbound.md) | `inbound/mod.rs`, `join.rs`, `local_media.rs`, `playback.rs`, `playlist.rs`, `presence_media.rs`, `cursor_point.rs` |
-| [03-lib-signal.md](03-lib-signal.md) | `lib.rs` (`WsState`, the router), `signal.rs` (WebRTC signaling passthrough) |
+| [03-lib.md](03-lib.md) | `lib.rs` (`WsState`, the router) |
 
 ## Module map
 
@@ -24,7 +24,6 @@ dispatch into the realtime engine. Message shapes live in
 flowchart TD
     lib["lib.rs"] --> inbound["inbound/mod.rs"]
     lib --> transport["transport/mod.rs"]
-    lib --> signal["signal.rs"]
     transport --> socket["transport/socket.rs"]
     transport --> frame["transport/frame.rs"]
     transport --> close["transport/close.rs"]
@@ -41,7 +40,6 @@ flowchart TD
     inbound --> playlist["inbound/playlist.rs"]
     inbound --> presence["inbound/presence_media.rs"]
     inbound --> cursor["inbound/cursor_point.rs"]
-    inbound --> signal
 ```
 
 ## Constants
@@ -56,8 +54,6 @@ flowchart TD
 | `CLOSE_DRAINING` | `transport/mod.rs` | `1012` (service restart) |
 | `CLOSE_PONG_TIMEOUT` | `transport/mod.rs` | `1001` (endpoint going away) |
 | `CLOSE_HANDSHAKE_TIMEOUT` | `transport/mod.rs` | `2s` |
-| `SDP_MAX_LEN` / `CANDIDATE_MAX_LEN` / `SDP_MID_MAX_LEN` / `SDP_MLINE_INDEX_MAX` | `signal.rs` | 256 KiB / 8 KiB / 64 / 64 |
-| `USER_ID_MAX_LEN` / `LOCAL_MEDIA_ID_MAX_LEN` | `signal.rs` | 128 / 128 |
 
 ## Socket lifecycle (overview)
 

@@ -93,8 +93,8 @@ malformed.
 
 `ClientMessage` accessors used by dispatch:
 
-- `message_type()` — the wire string (`"room:join"`, `"local-media:webrtc:signal"`,
-  …), one arm per variant.
+- `message_type()` — the wire string (`"room:join"`, `"playback:seek"`, …),
+  one arm per variant.
 - `room_slug()` — `Envelope::room_slug()` (trimmed, non-empty) for every
   variant except `local-media:chunk`, which returns `None`.
 - `source_user_id()` — `Envelope::source_user()`; for `local-media:chunk` it
@@ -128,10 +128,9 @@ picks "the first joined room", a socket that joined several rooms (not done by
 the web client, which re-joins on rename rather than adding a room) gets an
 arbitrary one.
 
-`dispatch_direct` intercepts four types that have no router handler:
-`room:delete`, `local-media:chunk`, `local-media:ready`,
-`viewer:remint`. All four do their own
-`gate::authorize` where a gate applies.
+`dispatch_direct` intercepts three types that have no router handler:
+`local-media:chunk`, `local-media:ready`, `viewer:remint`. All three do
+their own `gate::authorize` where a gate applies.
 
 ## Router: rate bucket, gate, handler
 
@@ -144,23 +143,20 @@ arbitrary one.
 2. **Role gate** — `gate::authorize(session_kind, role, msg_type)`.
    - `OpClass::Mutate` → `can_mutate` = `role ∈ {Owner, Moderator}` on every
      session kind. Covered types: the five `playback:*` mutators, the two
-     `sponsorblock:*`, `playlist:select`, `playlist:item:error`,
-     `playlist:item:duration`, `playlist:item:title`, `playlist:preview`,
-     `seek:preview`, `viewer:media:preferences`, `local-media:chunk`,
-     `local-media:ready`.
-   - `OpClass::ManageSecurity` → `Role::Owner` only: `room:delete`.
+     `sponsorblock:*`, `playlist:item:error`, `playlist:item:duration`,
+     `playlist:item:title`, `playlist:preview`, `seek:preview`,
+     `viewer:media:preferences`, `local-media:chunk`, `local-media:ready`.
    - `None` (never gated): `room:join`, `playlist:advance`,
-     `participant:update`, `cursor:point`, `viewer:remint`,
-     `local-media:webrtc:signal`, and unknown types.
+     `participant:update`, `cursor:point`, `viewer:remint`, and unknown
+     types.
 3. **Handler match** — `HandlerId::for_message_type`:
 
 | `type` | Outcome |
 | --- | --- |
 | `room:join` | `Join` |
 | `playback:play/pause/seek/rate`, `sponsorblock:cancel/undo` | `Playback(op)` |
-| `playlist:select/advance/item:error/item:duration/item:title` | `Playlist` |
+| `playlist:advance/item:error/item:duration/item:title` | `Playlist` |
 | `playlist:preview` | `PlaylistPreview` |
-| `local-media:webrtc:signal` | `Signal` |
 | `participant:update` | `ParticipantUpdate` |
 | `seek:preview` | `SeekPreview` |
 | `cursor:point` | `CursorPoint` |
@@ -182,7 +178,6 @@ GCRA, one keyed limiter per kind, keyed by `RoomUser { room, user }`.
 | `PlaybackToggle` | `playback:play`, `playback:pause` (shared) | 20 | 1 per 250 ms | 4/s |
 | `ParticipantUpdate` | `participant:update` | 30 | 1 per 500 ms | 2/s |
 | `CursorPoint` | `cursor:point` | 60 | 1 per 50 ms | 20/s |
-| `WebrtcSignal` | `local-media:webrtc:signal` | 60, cost 4 per message | 1 per 333 ms | 15 msgs per 20 s |
 | `PlaylistPreview` | `playlist:preview` | 30 | 1 per 2 s | 0.5/s |
 
 Two doc comments in `crates/schema/src/ws/client/mod.rs` disagree with these

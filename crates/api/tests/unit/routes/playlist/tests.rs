@@ -24,7 +24,7 @@ fn reducer_errors_map_to_ws_nack_codes() {
             PlaylistCmdError::Ssrf(_) => "ssrf_blocked",
             PlaylistCmdError::NotFound => "item_not_found",
             PlaylistCmdError::OutOfRange | PlaylistCmdError::BadPayload => "invalid_payload",
-            PlaylistCmdError::Unauthorized | PlaylistCmdError::SelectLocked => "unauthorized",
+            PlaylistCmdError::Unauthorized => "unauthorized",
         };
         assert_eq!(value["error"], code);
         assert_eq!(value["type"], format!("bakawatch:problem:{code}"));

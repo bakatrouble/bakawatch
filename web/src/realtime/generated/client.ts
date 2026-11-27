@@ -20,20 +20,6 @@ export type CursorPointMessage = { readonly type: "cursor:point" } & ({
   y?: (number | null);
 });
 
-export type RoomDeleteMessage = { readonly type: "room:delete" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `room:delete`. */
-  type?: "room:delete";
-  /** Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`. A wrongly typed value reads as absent (then mismatches). */
-  confirm?: (string | null);
-});
-
 export type RoomJoinMessage = { readonly type: "room:join" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
@@ -175,35 +161,6 @@ export type ViewerMediaPreferencesMessage = { readonly type: "viewer:media:prefe
   audioTrackId?: (string | null);
 });
 
-export type ClientLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `local-media:webrtc:signal`. */
-  type?: "local-media:webrtc:signal";
-  /** Media the P2P session bootstraps. */
-  localMediaId: string;
-  /** Receiving participant (must be in the same room). */
-  targetUserId: string;
-  /** P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by the signal handler after decoding. */
-  signal: {
-    /** The four signal kinds (`schemas.ts`: offer | answer | ice | hangup). */
-    type: ("offer" | "answer" | "ice" | "hangup");
-    /** SDP blob, at most 256 KiB. */
-    sdp?: (string | null);
-    /** ICE candidate, at most 8 KiB. */
-    candidate?: (string | null);
-    /** ICE media id, at most 64 chars. */
-    sdpMid?: (string | null);
-    /** ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is not standard camelCase. */
-    sdpMLineIndex?: (number | null);
-  };
-});
-
 export type PlaylistAdvanceMessage = { readonly type: "playlist:advance" } & ({
   /** Client-supplied id used for `requestId` dedupe. */
   requestId?: (string | null);
@@ -270,20 +227,6 @@ export type PlaylistItemTitleMessage = { readonly type: "playlist:item:title" } 
   itemId: string;
   /** New display title. */
   title: string;
-});
-
-export type PlaylistSelectMessage = { readonly type: "playlist:select" } & ({
-  /** Client-supplied id used for `requestId` dedupe. */
-  requestId?: (string | null);
-  /** Room slug the message targets (the wire keeps the slug); falls back to the socket's joined room when absent. */
-  roomId?: (string | null);
-  /** Sender identity, when present. */
-  sourceUserId?: (string | null);
-} & {
-  /** Message name, fixed to `playlist:select`. */
-  type?: "playlist:select";
-  /** 0-based playlist position. The select op is rejected with `selection_locked` without reading the position, so an absent index defaults (the payload is never touched either). */
-  index?: number;
 });
 
 export type PlaybackPlayMessage = { readonly type: "playback:play" } & ({
@@ -383,30 +326,6 @@ export type LocalMediaReadMessage = { readonly type: "local-media:read" } & {
   start: number;
   /** Last byte wanted (inclusive). */
   end: number;
-};
-
-export type ServerLocalMediaWebrtcSignalMessage = { readonly type: "local-media:webrtc:signal" } & {
-  /** Message name, fixed to `local-media:webrtc:signal`. */
-  type: "local-media:webrtc:signal";
-  /** Room both peers share. */
-  roomId: string;
-  /** Media the P2P session bootstraps. */
-  localMediaId: string;
-  /** Signaling sender. */
-  fromUserId: string;
-  /** P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by the signal handler after decoding. */
-  signal: {
-    /** The four signal kinds (`schemas.ts`: offer | answer | ice | hangup). */
-    type: ("offer" | "answer" | "ice" | "hangup");
-    /** SDP blob, at most 256 KiB. */
-    sdp?: (string | null);
-    /** ICE candidate, at most 8 KiB. */
-    candidate?: (string | null);
-    /** ICE media id, at most 64 chars. */
-    sdpMid?: (string | null);
-    /** ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is not standard camelCase. */
-    sdpMLineIndex?: (number | null);
-  };
 };
 
 export type SessionClockMessage = { readonly type: "session:clock" } & {
@@ -1232,9 +1151,9 @@ export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:re
 };
 
 /** Messages the client sends (AsyncAPI "send" operations). */
-export type ClientMessage = CursorPointMessage | RoomDeleteMessage | RoomJoinMessage | LocalMediaChunkMessage | LocalMediaReadyMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | ClientLocalMediaWebrtcSignalMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaylistSelectMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
+export type ClientMessage = CursorPointMessage | RoomJoinMessage | LocalMediaChunkMessage | LocalMediaReadyMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
-export type ServerMessage = LocalMediaReadMessage | ServerLocalMediaWebrtcSignalMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage;
+export type ServerMessage = LocalMediaReadMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage;
 export type ServerMessageType = ServerMessage["type"];
 export type ServerMessageOf<T extends ServerMessageType> = Extract<ServerMessage, { type: T }>;
 

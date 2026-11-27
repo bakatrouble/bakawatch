@@ -8,8 +8,8 @@ Where the UI lives: `web/src/components/playlist/PlaylistPanel.vue` and
 `PlaylistRowActions.vue` inside the room sidebar's Playlist tab. The add form
 and the row actions render only when `canMutate` is true (owner/moderator).
 The playlist is a **queue**: the head is the playing item; clicking a row
-never switches playback (`playlist:select` is refused server-side with
-`selection_locked` and no UI sends it).
+never switches playback (the socket has no select message; only
+`playlist:advance` moves the playing item).
 
 State source of truth: the server fans out `room:snapshot` after every
 mutation; the frontend ignores HTTP answer bodies and re-renders from the
@@ -524,8 +524,6 @@ track menus read the merged item.
 These message types are implemented but nothing in `web/src` sends them
 (grep: only generated types and the action-log labels):
 
-- `playlist:select` — always refused with `room:error` /
-  `selection_locked`; row clicks are not wired.
 The player write-backs `playlist:item:error`, `playlist:item:duration`, and
 `playlist:item:title` are sent by the owner's or a moderator's player (SYNC-300).
 The resolver and duration probes still fill duration and title when the

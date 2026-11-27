@@ -83,21 +83,17 @@ or `ended` (a viewer's end-of-media report, any joined member, deduped by id).
 
 | Struct | `type` | Fields |
 | --- | --- | --- |
-| `PlaylistSelectMessage` | `playlist:select` | `index: u64` (default `0`). The op is rejected with `selection_locked` without reading the position |
 | `PlaylistAdvanceMessage` | `playlist:advance` | `itemId: String` (expected current item), `reason: AdvanceReason` |
 | `PlaylistItemErrorMessage` | `playlist:item:error` | `itemId: String`, `error: String` |
 | `PlaylistItemDurationMessage` | `playlist:item:duration` | `itemId: String`, plus three optional duration aliases: `durationSeconds?: f64` (preferred), `durationMs?: f64`, `duration?: f64` (seconds) |
 | `PlaylistItemTitleMessage` | `playlist:item:title` | `itemId: String`, `title: String` |
-
-`PlaylistSelectMessage` is rejected on purpose: the playlist is a queue and row
-clicks must never switch the playing item; use `playlist:advance`.
 
 `PlaylistAdvanceMessage` applies only when `itemId` is the current item's id
 (duplicates and stale reports are no-ops); the last item is never removed.
 
 ### `PlaylistCommand`
 
-`Select`, `Advance`, `ItemError`, `ItemDuration`, `ItemTitle`.
+`Advance`, `ItemError`, `ItemDuration`, `ItemTitle`.
 `playlist_command_from_message(&ClientMessage)` maps the matching typed variant
 or returns the serde decode error (mapped to `invalid_payload` by the caller).
 Range checks stay on the typed structs at the call site.

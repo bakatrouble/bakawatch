@@ -23,20 +23,16 @@ sets:
   (`crates/schema/src/ws/server/message.rs`).
 
 ```text
-document: 36 component messages, 35 distinct wire names, 36 operations
-          (22 send, 14 receive), 107 schemas
-code:     22 ClientMessage variants, 14 ServerMessage variants,
-          14 distinct S2C names
-result:   C2S set == send set                       (exact, 22/22)
-          S2C set == receive set                    (exact, 14/14)
-          all wire names == union of both sets      (exact, 35/35)
+document: 32 component messages, 32 distinct wire names, 32 operations
+          (19 send, 13 receive), 101 schemas
+code:     19 ClientMessage variants, 13 ServerMessage variants,
+          13 distinct S2C names
+result:   C2S set == send set                       (exact, 19/19)
+          S2C set == receive set                    (exact, 13/13)
+          all wire names == union of both sets      (exact, 32/32)
 ```
 
-No message type is missing from either side. One wire name appears once per
-direction:
-
-- `local-media:webrtc:signal`: `LocalMediaSignal` (C2S) and
-  `LocalMediaSignalReceive` (S2C).
+No message type is missing from either side.
 
 ## Document entries
 
@@ -47,8 +43,6 @@ direction:
 | LocalMediaChunk | `local-media:chunk` | send | `ClientMessage::LocalMediaChunk` |
 | LocalMediaRead | `local-media:read` | receive | `ServerMessage::LocalMediaRead` |
 | LocalMediaReady | `local-media:ready` | send | `ClientMessage::LocalMediaReady` |
-| LocalMediaSignal | `local-media:webrtc:signal` | send | `ClientMessage::LocalMediaSignal` |
-| LocalMediaSignalReceive | `local-media:webrtc:signal` | receive | `ServerMessage::LocalMediaSignalReceive` |
 | ParticipantUpdate | `participant:update` | send | `ClientMessage::ParticipantUpdate` |
 | PlaybackPause | `playback:pause` | send | `ClientMessage::PlaybackPause` |
 | PlaybackPlay | `playback:play` | send | `ClientMessage::PlaybackPlay` |
@@ -59,11 +53,9 @@ direction:
 | PlaylistItemError | `playlist:item:error` | send | `ClientMessage::PlaylistItemError` |
 | PlaylistItemTitle | `playlist:item:title` | send | `ClientMessage::PlaylistItemTitle` |
 | PlaylistPreview | `playlist:preview` | send | `ClientMessage::PlaylistPreview` |
-| PlaylistSelect | `playlist:select` | send | `ClientMessage::PlaylistSelect` |
 | PresenceBatch | `presence:batch` | receive | `ServerMessage::PresenceBatch` |
 | PreviewResult | `playlist:preview:result` | receive | `ServerMessage::PreviewResult` |
 | RoomControl | `room:control` | receive | `ServerMessage::RoomControl` |
-| RoomDelete | `room:delete` | send | `ClientMessage::RoomDelete` |
 | RoomDeleted | `room:deleted` | receive | `ServerMessage::RoomDeleted` |
 | RoomError | `room:error` | receive | `ServerMessage::RoomError` |
 | RoomJoin | `room:join` | send | `ClientMessage::RoomJoin` |
@@ -113,12 +105,9 @@ field get the direction backwards; this documentation and
 | Entry | Document says | Code does |
 | --- | --- | --- |
 | `LocalMediaChunk` (operation `handle_local_chunk`) | "Upload a local file chunk. Binary chunk for a provider-held file, addressed by local media id." | It is the provider's **answer** to a parked `local-media:read` (a download path): the server stores nothing but the block cache, and the binary form carries no media id (only `requestId` + bytes). |
-| `RoomDelete` | "Owner or admin only" | The WS gate is owner-only (`gate::can_manage_security`); a site admin who is not the room owner cannot delete over the socket. Admin deletion is `DELETE /api/rooms/{id}`. |
-| `PlaylistSelect` (operation `apply_sync_op`) | "Jump the playlist to an item. Reanchors playback at the item start." | Always rejected with `room:error` / `selection_locked`; the queue only moves through `playlist:advance`. |
 | `PlaylistAdvance` | "Honors the playlist loop mode when the end is reached." | `playlist::advance::advance` never consults a loop mode and never wraps; the last item is a no-op because it is never removed. |
 | `ViewerRemint` | "Ask the provider to re-mint a viewer token." | The viewer asks the **server**; `issue_viewer_capability` mints and the server answers `session:capabilities`. The provider browser is not involved. |
 | `PlaylistPreview` | "Runs resolve and probe" | Runs an SSRF-gated flat enumeration (`--flat-playlist` or the Jellyfin API) and stores a preview record; it does not run the media resolver. |
-| `RoomDelete` (description detail) | "fans out room:deleted before the room goes away" | The record is deleted first; `room:deleted` is published afterwards, and the sockets are closed by the transport when they receive it. |
 
 ### 4. The binary `local-media:chunk` form is not modelled
 

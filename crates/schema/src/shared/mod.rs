@@ -14,12 +14,12 @@ pub use playback::command::{
 };
 pub use playlist::command::{
     AdvanceReason, PlaylistAdvanceMessage, PlaylistCommand, PlaylistItemDurationMessage,
-    PlaylistItemErrorMessage, PlaylistItemTitleMessage, PlaylistSelectMessage,
+    PlaylistItemErrorMessage, PlaylistItemTitleMessage,
 };
 pub use playlist::import::{
     AddedItemView, EntryIssueView, ImportOutcome, PreviewEntryView, PreviewResultMessage,
 };
-pub use room::join::{RoomDeleteMessage, RoomJoinMessage, SessionKind};
+pub use room::join::{RoomJoinMessage, SessionKind};
 pub use room::notices::admission::{
     AdmissionChangedMessage, AdmissionChangedPayload, RoomJoinRejectedMessage,
     RoomJoinRejectedPayload,

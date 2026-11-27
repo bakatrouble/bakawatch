@@ -38,7 +38,7 @@ use bakawatch_schema::room::Role;
 use bakawatch_schema::ws::{ClientMessage, ServerMessage};
 
 use cursor_point::handle_cursor_point;
-use join::{handle_join, handle_room_delete};
+use join::handle_join;
 pub(crate) use local_media::handle_binary_chunk;
 use local_media::{handle_local_chunk, handle_local_ready, handle_viewer_remint};
 use playback::handle_playback;
@@ -87,9 +87,6 @@ pub struct SocketState {
     pub session_kind: SessionKind,
     /// Room role of the socket's identity.
     pub role: Role,
-    /// Caller proven at the last successful `room:join` (account or
-    /// anonymous pair); used by `room:delete` for the ownership check.
-    pub caller: Option<bakawatch_schema::room::caller::Caller>,
 }
 
 impl SocketState {
@@ -102,7 +99,6 @@ impl SocketState {
             user_id: None,
             session_kind: SessionKind::Room,
             role: Role::Guest,
-            caller: None,
         }
     }
 }
@@ -164,8 +160,8 @@ enum RouteReply {
     InvalidPayload,
 }
 
-/// Run the route's handler and collect its outcome. `room:delete` (T25) and
-/// the L01/L03 relay messages have no router handler and never reach here.
+/// Run the route's handler and collect its outcome. The L01/L03 relay
+/// messages have no router handler and never reach here.
 async fn run_route(
     state: &WsState,
     out_tx: &mpsc::Sender<Message>,
@@ -206,15 +202,6 @@ async fn run_route(
             RouteReply::Completed(RouteRun {
                 ok: handle_playlist_preview(state, out_tx, sock, inner).await,
                 outcome: "playlist_preview".to_owned(),
-            })
-        }
-        RouteOutcome::Signal => {
-            let ClientMessage::LocalMediaSignal(inner) = msg else {
-                return RouteReply::InvalidPayload;
-            };
-            RouteReply::Completed(RouteRun {
-                ok: super::signal::handle_webrtc_signal(state, out_tx, sock, inner).await,
-                outcome: "signal".to_owned(),
             })
         }
         RouteOutcome::ParticipantUpdate => {
@@ -263,17 +250,11 @@ async fn dispatch_direct(
     sock: &mut SocketState,
     msg: &ClientMessage,
 ) -> Option<bool> {
-    // `room:delete` (T25) is handled here: the router has no handler for it
-    // and would nack `invalid_payload`. The gate already restricts it to
-    // owners.
     // L01 local-file relay: `local-media:chunk` completes a parked provider
     // read, `local-media:ready` publishes relay meta + provider presence,
     // `viewer:remint` rotates the range-route capability. None has a router
     // handler; all are mutation-gated here like the router would.
     match msg {
-        ClientMessage::RoomDelete(inner) => {
-            Some(handle_room_delete(state, out_tx, sock, inner).await)
-        }
         ClientMessage::LocalMediaChunk(inner) => {
             Some(handle_local_chunk(state, out_tx, sock, inner).await)
         }

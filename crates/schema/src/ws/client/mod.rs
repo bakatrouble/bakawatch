@@ -2,7 +2,6 @@
 
 pub mod media;
 pub mod message;
-pub mod signal;
 
 use serde::{Deserialize, Serialize};
 
@@ -28,8 +27,6 @@ pub enum MessageKind {
     ParticipantUpdate,
     /// `cursor:point`: 60 cells, one per 50 ms (sustained 20 per second).
     CursorPoint,
-    /// `webrtc:signal`: 60 cells per 20 s, 4 cells per message.
-    WebrtcSignal,
     /// `playlist:preview`: 30 per minute.
     PlaylistPreview,
     /// `room:join` attempt against a named room: 10 burst, one per 6 s.
@@ -64,7 +61,7 @@ pub fn playback_command_from_message(
 }
 
 // Typed C2S playlist command union: decode the flat envelope into one of
-// the five socket-kept `playlist:*` message structs.
+// the four socket-kept `playlist:*` message structs.
 //
 // Thin re-export of [`crate::shared::playlist::command`] for
 // the command enum and the envelope decode; the typed-message conversion
@@ -77,7 +74,6 @@ pub fn playlist_command_from_message(
     msg: &ClientMessage,
 ) -> Result<PlaylistCommand, serde_json::Error> {
     match msg {
-        ClientMessage::PlaylistSelect(inner) => Ok(PlaylistCommand::Select(inner.clone())),
         ClientMessage::PlaylistAdvance(inner) => Ok(PlaylistCommand::Advance(inner.clone())),
         ClientMessage::PlaylistItemError(inner) => Ok(PlaylistCommand::ItemError(inner.clone())),
         ClientMessage::PlaylistItemDuration(inner) => {

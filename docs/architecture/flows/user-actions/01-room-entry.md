@@ -510,8 +510,7 @@ row).
 **Where it starts.** Owner: settings → Danger zone → `Delete room` → type the
 slug (`web/src/components/room/DeleteRoomDialog.vue`) → `useRoomDelete`
 → `DELETE /api/rooms/{id}`. Admin: `AdminRooms` delete button, same endpoint.
-There is **no UI** that sends the WS `room:delete` message; the socket path is
-implemented (`handle_room_delete`) but unused by the web app.
+Deletion is REST only; there is no WS delete message.
 
 **Full path (owner UI).**
 

@@ -5,10 +5,6 @@
 //! - [`action_log_limit`]: converts the configured `ROOM_ACTION_LOG_LIMIT`
 //!   value (passed in, never re-read from env) to the `usize` the append
 //!   helpers take, clamped to the config range `1..=1000`.
-//! - [`bakawatch_schema::room::action_detail::TransferReason`]: why ownership
-//!   moved (`prune`, `cleanup`, `join-missing`).
-//! - [`transfer_entry_with_reason`] / [`record_ownership_transfer`]:
-//!   constructors that include old owner id, new owner id, and reason.
 //! - the `room:snapshot` `actionLog` view: [`crate::dispatch::snapshot`]
 //!   builds it with [`bakawatch_schema::room::action_log_newest_first`]
 //!   (newest entry first).
@@ -90,38 +86,4 @@ pub fn participant_role_entry(
         Some(actor_id),
         from_unix_millis(at),
     )
-}
-
-/// Build an ownership-transfer log entry carrying old/new ids and reason.
-#[must_use]
-pub fn transfer_entry_with_reason(
-    old_owner_id: &str,
-    new_owner_id: &str,
-    reason: TransferReason,
-    at: i64,
-) -> ActionLogEntry {
-    ActionLogEntry::with_detail(
-        transfer_detail(old_owner_id, new_owner_id, Some(reason)),
-        Some(new_owner_id),
-        from_unix_millis(at),
-    )
-}
-
-/// Append an ownership-transfer entry (old/new ids + reason), bounded by
-/// the passed-in configured limit. Additive to T05's
-/// [`crate::room::ownership::transfer_ownership`]: use this at prune / cleanup /
-/// join-missing call sites that move the owner themselves.
-pub fn record_ownership_transfer(
-    state: &mut RoomState,
-    old_owner_id: &str,
-    new_owner_id: &str,
-    reason: TransferReason,
-    at: i64,
-    configured_limit: u32,
-) {
-    append_with_limit(
-        state,
-        transfer_entry_with_reason(old_owner_id, new_owner_id, reason, at),
-        configured_limit,
-    );
 }

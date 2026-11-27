@@ -27,14 +27,14 @@ Sources read for this folder (all lines):
 | File | Contents |
 | --- | --- |
 | [01-transport.md](01-transport.md) | Socket lifecycle, frame parsing, typed union, `requestId` dedupe, gate + rate-bucket order, fan-out filtering, close codes, error construction. |
-| [02-client-room.md](02-client-room.md) | `room:join`, `room:delete`. |
+| [02-client-room.md](02-client-room.md) | `room:join`. |
 | [03-client-playback.md](03-client-playback.md) | `playback:play`, `playback:pause`, `playback:seek`, `playback:rate`, `sponsorblock:cancel`, `sponsorblock:undo`. |
-| [04-client-playlist.md](04-client-playlist.md) | `playlist:select`, `playlist:advance`, `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`, `playlist:preview`. |
+| [04-client-playlist.md](04-client-playlist.md) | `playlist:advance`, `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`, `playlist:preview`. |
 | [05-client-presence.md](05-client-presence.md) | `participant:update`, `seek:preview`, `cursor:point`, `viewer:media:preferences`. |
-| [06-client-local-media.md](06-client-local-media.md) | `local-media:chunk`, `local-media:ready`, `viewer:remint`, `local-media:webrtc:signal`. |
+| [06-client-local-media.md](06-client-local-media.md) | `local-media:chunk`, `local-media:ready`, `viewer:remint`. |
 | [07-server-state.md](07-server-state.md) | `room:snapshot`, `room:control`, `presence:batch` — the room-state frames and every emitter. |
 | [08-server-notices.md](08-server-notices.md) | `room:deleted`, `room:renamed`, `room:kicked`, `room:join:rejected`, `room:admission:changed`, `session:capabilities`, `session:clock`, `room:error`. |
-| [09-server-media.md](09-server-media.md) | `playlist:preview:result`, `local-media:read`, `local-media:ready` (reply), `local-media:webrtc:signal` (receive). |
+| [09-server-media.md](09-server-media.md) | `playlist:preview:result`, `local-media:read`. |
 | [10-web-client.md](10-web-client.md) | Browser transport, envelope flattening, handler registry, which stores/UI each frame changes, and frames with no consumer. |
 | [11-asyncapi-check.md](11-asyncapi-check.md) | The per-name cross-check against `src/docs/asyncapi.yaml`, plus every mismatch found. |
 
@@ -55,9 +55,7 @@ S2C frames come in three shapes (all built from typed structs, never ad hoc
    capabilities, presence, deleted, renamed, kicked.
 2. `{type, payload: {...}}` with no room — `room:error`,
    `room:join:rejected` (its `payload.roomId` is nullable), `session:clock`.
-3. Fully flat — `playlist:preview:result`, `local-media:read`,
-   `local-media:webrtc:signal` (the
-   forwarded signal).
+3. Fully flat — `playlist:preview:result`, `local-media:read`.
 
 `session:clock` and `room:error` carry neither a room nor a `requestId`;
 `room:join:rejected` has no top-level room and no `requestId` either (its
@@ -72,22 +70,19 @@ application/server — the two labels are inverted. See
 
 ## Message inventory
 
-39 AsyncAPI message entries over 37 distinct wire names: `local-media:ready`
-and `local-media:webrtc:signal` each carry one C2S and one S2C entry.
+32 AsyncAPI message entries over 32 distinct wire names.
 
-### Client → server (24)
+### Client → server (19)
 
 | Wire `type` | Gate | Bucket | One-line summary | Doc |
 | --- | --- | --- | --- | --- |
 | `room:join` | none | none | Join a live room (never creates; a missing room is `room_not_found`); answers snapshot + capabilities, or a rejection. | [02](02-client-room.md) |
-| `room:delete` | owner only | none | Delete the room; fans `room:deleted` and the sockets close. | [02](02-client-room.md) |
 | `playback:play` | mutate | `playback_toggle` | Unpause from the projected playhead. | [03](03-client-playback.md) |
 | `playback:pause` | mutate | `playback_toggle` | Pause from the projected playhead. | [03](03-client-playback.md) |
 | `playback:seek` | mutate | `playback_seek` | Move the anchor, clamped to the item duration. | [03](03-client-playback.md) |
 | `playback:rate` | mutate | none | Set the playback rate (0.25–3.0). | [03](03-client-playback.md) |
 | `sponsorblock:cancel` | mutate | none | Cancel the pending SponsorBlock skip. | [03](03-client-playback.md) |
 | `sponsorblock:undo` | mutate | none | Undo the last automatic SponsorBlock skip. | [03](03-client-playback.md) |
-| `playlist:select` | mutate | none | Always rejected with `selection_locked`. | [04](04-client-playlist.md) |
 | `playlist:advance` | reason-gated | none | Advance the queue (`skip` needs mutate, `ended` any joined member). | [04](04-client-playlist.md) |
 | `playlist:item:error` | mutate | none | Record a player error string on an item. | [04](04-client-playlist.md) |
 | `playlist:item:duration` | mutate | none | Stamp an item duration. | [04](04-client-playlist.md) |
@@ -100,12 +95,11 @@ and `local-media:webrtc:signal` each carry one C2S and one S2C entry.
 | `local-media:chunk` | mutate | none | Provider answer to a parked `local-media:read` (JSON or binary). | [06](06-client-local-media.md) |
 | `local-media:ready` | mutate | none | Announce a provider-held file; flips a waiting playlist item to ready. | [06](06-client-local-media.md) |
 | `viewer:remint` | none | none | Rotate the range-route capability; answers `session:capabilities`. | [06](06-client-local-media.md) |
-| `local-media:webrtc:signal` | none | `webrtc_signal` | Forward an offer/answer/ICE to one participant. | [06](06-client-local-media.md) |
 
 "mutate" is `gate::can_mutate`: room role owner or moderator, on every
 session kind (`crates/realtime/src/room/gate.rs`).
 
-### Server → client (15 names)
+### Server → client (13 names)
 
 | Wire `type` | Shape | Recipients | One-line summary | Doc |
 | --- | --- | --- | --- | --- |
@@ -122,20 +116,16 @@ session kind (`crates/realtime/src/room/gate.rs`).
 | `room:error` | payload | sender / target user | Refusal with a code, optional `reason`/`retryAfterMs`. | [08](08-server-notices.md) |
 | `playlist:preview:result` | flat | sender | Stored preview entries for one `playlist:preview`. | [09](09-server-media.md) |
 | `local-media:read` | flat | room (addressed by `targetUserId`) | Ask the provider for a byte range. | [09](09-server-media.md) |
-| `local-media:webrtc:signal` | flat | target user only | Forwarded offer/answer/ICE with `fromUserId`. | [09](09-server-media.md) |
 
 ## Error codes seen on `room:error`
 
 | Code | Emitted by |
 | --- | --- |
 | `invalid_payload` | transport parse failure, router (no handler / bad typed payload), every handler validation, preview shape failures |
-| `unauthorized` | router gate, `gate::authorize` in the direct handlers, `playlist:advance` op, `delete_room` |
+| `unauthorized` | router gate, `gate::authorize` in the direct handlers, `playlist:advance` op |
 | `rate_limited` | router bucket denial (`retryAfterMs` set) |
-| `room_not_found` | `room:delete`, every `update_room`-backed handler, preview |
+| `room_not_found` | every `update_room`-backed handler, preview |
 | `internal` | store/backend failures everywhere (fail closed) |
-| `target_not_in_room` | `local-media:webrtc:signal` (target not a participant, or unknown room) |
-| `confirm_mismatch` | `room:delete` (`confirm` ≠ slug) |
-| `selection_locked` | `playlist:select` |
 | `item_not_found` | playlist write-backs on an unknown item id |
 | `playlist_limit` | playlist reducers; reachable only from the REST add path (the socket path has no add) |
 | `ssrf_blocked` | `playlist:preview` URL validation (`reason` set) |

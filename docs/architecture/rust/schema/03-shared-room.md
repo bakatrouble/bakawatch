@@ -20,7 +20,7 @@ the channel itself is in `bakawatch-realtime` (`fanout`).
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `room_id` | `Option<String>` | Delivers only to sockets that joined the room; `None` broadcasts |
-| `target_user_id` | `Option<String>` | Narrows to one user's sockets (P2P signaling) |
+| `target_user_id` | `Option<String>` | Narrows to one user's sockets (targeted notices) |
 | `value` | `ServerMessage` | The typed S2C message (`crate::ws::ServerMessage`) |
 
 | Constructor | Result |
@@ -54,17 +54,6 @@ userSecret`; session-cookie users omit both.
 | `join_password` | `joinPassword` | yes | When the room has one |
 | `username` | `username` | yes | Display name for anonymous users |
 | `session_kind` | `sessionKind` | no (default) | `room` |
-
-### `RoomDeleteMessage` — `room:delete`
-
-| Field | JSON | Optional | Notes |
-| --- | --- | --- | --- |
-| `msg_type` | `type` | no | `room:delete` |
-| envelope | flat | — | |
-| `confirm` | `confirm` | yes, lenient string | Must match the slug; a mismatch nacks `room:error` / `confirm_mismatch`; a wrongly typed value reads as absent and then mismatches |
-
-Owner-only. Ownership is proven from the last `room:join`. Success fans out
-`room:deleted` and the transport closes member sockets.
 
 ## Presence messages (`shared/room/presence.rs`)
 
@@ -241,10 +230,8 @@ Built by `of(state)`; never carries the password hash/salt.
 Constructors: `new(code, retry_after_ms)` and `with_reason(code, reason)`.
 
 Documented codes: `invalid_payload`, `unauthorized`, `rate_limited`,
-`room_not_found`, `internal`, `target_not_in_room`, `preview_not_found`,
-`confirm_mismatch`,
-`playlist_limit`, `ssrf_blocked`, `resolve_failed`, `cannot_change_owner`,
-`item_not_found`.
+`room_not_found`, `internal`, `preview_not_found`, `playlist_limit`,
+`ssrf_blocked`, `resolve_failed`, `cannot_change_owner`, `item_not_found`.
 
 ### Lifecycle (`lifecycle.rs`)
 

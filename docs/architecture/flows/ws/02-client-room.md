@@ -4,8 +4,8 @@ Sources: `crates/schema/src/shared/room/join.rs`,
 `crates/ws/src/inbound/join.rs`, `crates/ws/src/inbound/mod.rs`,
 `crates/realtime/src/dispatch/{join,join_core,store_join}.rs`,
 `crates/realtime/src/hub/local_media.rs`,
-`crates/realtime/src/room/lifecycle/{admission,delete}/**`
-(creation is REST: [`flows/http/rooms.md`](../http/rooms.md) `POST /api/rooms`),
+`crates/realtime/src/room/lifecycle/admission/**`
+(creation and deletion are REST: [`flows/http/rooms.md`](../http/rooms.md)),
 `crates/realtime/src/room/gate.rs`,
 `crates/store/src/repos/live/mod.rs`.
 
@@ -188,95 +188,3 @@ per `(room, user)` before the password verify (`RoomLimits`,
   reconnect loop until a snapshot/capabilities frame or a retry clears it.
 - `room:snapshot` / `session:capabilities` also clear that latch in
   `RoomSocket.dispatch`.
-
-## `room:delete`
-
-Direction: client → server. AsyncAPI message `RoomDelete`
-(`action: send`), operation `handle_room_delete`.
-
-### Wire shape
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `type` | `"room:delete"` | discriminator |
-| `requestId` | string? | dedupe id |
-| `roomId` | string? | target slug; falls back to the socket's joined room |
-| `sourceUserId` | string? | accepted, unused |
-| `confirm` | string? | must equal the room slug; a wrongly typed value reads as absent and then mismatches |
-
-### Who may send it
-
-`gate::authorize(session_kind, role, "room:delete")` → `OpClass::ManageSecurity`
-→ `Role::Owner` only. A moderator or guest gets `room:error` / `unauthorized`.
-No WS bucket.
-
-The engine's `delete_room` would also accept a site admin, but the WS gate
-runs first and admits the owner only; admin deletion is the REST route
-`DELETE /api/rooms/{id}`.
-
-### Handler chain
-
-`dispatch_direct` → `handle_room_delete` (`crates/ws/src/inbound/join.rs`):
-
-1. `delete_target_room` — envelope slug or the first joined room; `None` →
-   `invalid_payload`.
-2. Gate (above).
-3. `authorize_delete`:
-   - `store.live.get_state(room)`: `None` → `room_not_found`, error →
-     `internal`.
-   - `confirm_matches(state, confirm)` (`state.room_id == confirm`) →
-     `confirm_mismatch`.
-   - `sock.caller` (recorded at the last successful join) → else `internal`.
-4. `delete_and_announce` → `delete_room(store, room, actor)`:
-   - reloads the record, `check_owner` (id match; anonymous owners verify the
-     secret against the stored hash), allows a site admin;
-   - `remove_room_data`: deletes the state/identity/presence keys, the
-     per-room media meta and block keys (via the room's media index), the
-     preview records (via the room's preview index), the viewer capabilities,
-     the `room:index` member, the owner's room set, and the pending-prune
-     member; removes the SQL registry row; audits an admin deleting someone
-     else's room;
-   - `Err(code)` → `room_not_found` / `unauthorized` / `internal`.
-5. Success: publish `room:deleted` with `FanoutEvent::room(room, …)`, then
-   `registry.remove_room(room)`.
-
-```mermaid
-sequenceDiagram
-    participant C as Client
-    participant D as "inbound::join::handle_room_delete"
-    participant ST as "store.live"
-    participant DR as "room::lifecycle::delete"
-    participant F as "Fanout + registry"
-    C->>D: room:delete {confirm}
-    D->>D: gate::authorize (owner only)
-    D->>ST: get_state(room)
-    D->>D: confirm_matches
-    D->>DR: delete_room(store, room, caller)
-    DR->>ST: remove every room key family + SQL row
-    D->>F: publish room:deleted (room)
-    D->>F: registry.remove_room
-    F-->>C: room:deleted, then close 1000 "room deleted"
-```
-
-### Store reads and writes
-
-`store.live.get_state` (twice: confirm check, then inside `delete_room`),
-`delete_keys`, `media.viewer_delete_room`, `live.take_room_media`,
-`live.take_room_previews`, `live.remove_from_index`,
-`live.remove_from_pending`, `rooms.remove_room`, `audit.append_audit`
-(admin-only case).
-
-### Resulting server messages
-
-| Message | Recipients | When |
-| --- | --- | --- |
-| `room:deleted` | every socket in the room | success; the transport then closes each member socket with 1000 |
-| `room:error` | sender | `invalid_payload`, `unauthorized`, `room_not_found`, `confirm_mismatch`, `internal` |
-
-### Web client reaction
-
-No web caller: the delete dialog uses `DELETE /api/rooms/{id}`
-(`web/src/composables/useRoomDelete.ts`). The UI reacts to the fan-out:
-`useRoomConnection` subscribes `room:deleted` → warning toast "Room deleted"
-and `router.push('/')`; it also closes the open delete dialog
-(`confirmDelete = false`).

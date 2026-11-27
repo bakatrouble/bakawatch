@@ -30,28 +30,6 @@ fn mutate_matrix_role_decides_on_every_session() {
 }
 
 #[test]
-fn security_matrix_owner_only_on_every_session() {
-    for session in SESSIONS {
-        for role in ROLES {
-            let want = matches!(role, Role::Owner);
-            assert_eq!(
-                can_manage_security(session, role),
-                want,
-                "can_manage_security({session:?}, {role:?})"
-            );
-        }
-    }
-}
-
-#[test]
-fn owner_only_ops_reject_moderator() {
-    let op = "room:delete";
-    assert_eq!(op_class_for(op), Some(OpClass::ManageSecurity));
-    assert!(!authorize(SessionKind::Room, Role::Moderator, op));
-    assert!(authorize(SessionKind::Room, Role::Owner, op));
-}
-
-#[test]
 fn removed_room_setting_messages_are_unknown() {
     // The five WS room-setting messages (plus the slug upgrade) moved to
     // `PATCH /api/rooms/{id}/settings`, and participant roles moved to
@@ -143,23 +121,6 @@ fn player_owner_may_mutate_and_control_needs_no_token() {
         Role::Guest,
         "playback:seek"
     ));
-    assert!(!authorize(
-        SessionKind::Player,
-        Role::Guest,
-        "playlist:select"
-    ));
-}
-
-#[test]
-fn webrtc_signal_is_signaling_not_a_mutation() {
-    // L02 deviation: guests must reach the provider or P2P never starts.
-    let msg = "local-media:webrtc:signal";
-    assert_eq!(op_class_for(msg), None, "{msg}");
-    for session in SESSIONS {
-        for role in ROLES {
-            assert!(authorize(session, role, msg), "{session:?} {role:?} {msg}");
-        }
-    }
 }
 
 #[test]
@@ -189,7 +150,6 @@ fn every_mutating_table_type_is_classified() {
         "playback:rate",
         "sponsorblock:cancel",
         "sponsorblock:undo",
-        "playlist:select",
         "playlist:item:error",
         "playlist:item:duration",
         "playlist:item:title",
@@ -201,10 +161,6 @@ fn every_mutating_table_type_is_classified() {
     ];
     for msg in mutate {
         assert_eq!(op_class_for(msg), Some(OpClass::Mutate), "{msg}");
-    }
-    let security = ["room:delete"];
-    for msg in security {
-        assert_eq!(op_class_for(msg), Some(OpClass::ManageSecurity), "{msg}");
     }
     // The room settings moved to `PATCH /api/rooms/{id}/settings` and
     // participant roles moved to

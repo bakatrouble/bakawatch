@@ -103,17 +103,6 @@ fn playlist_preview_allows_thirty_per_minute() {
 }
 
 #[test]
-fn webrtc_signal_consumes_a_batch_of_four() {
-    let limits = frozen_limits();
-    let k = key("room-a", "user-1");
-    // 60 cells / 4 per message = 15 messages fit.
-    for _ in 0..(WEBRTC_SIGNAL_CELLS / WEBRTC_SIGNAL_BATCH) {
-        assert!(limits.check(MessageKind::WebrtcSignal, &k).allowed);
-    }
-    assert!(!limits.check(MessageKind::WebrtcSignal, &k).allowed);
-}
-
-#[test]
 fn room_join_allows_burst_per_room_and_user_then_denies() {
     use bakawatch_ratelimit::room::ROOM_JOIN_CELLS;
     let limits = frozen_limits();

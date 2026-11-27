@@ -64,10 +64,6 @@ pub const PARTICIPANT_UPDATE_PERIOD: Duration = Duration::from_millis(500);
 pub const CURSOR_POINT_CELLS: u32 = 60;
 /// `cursor:point` replenishment period: 50 ms (20 per second).
 pub const CURSOR_POINT_PERIOD: Duration = Duration::from_millis(50);
-/// `webrtc:signal`: 60 cells per 20 s.
-pub const WEBRTC_SIGNAL_CELLS: u32 = 60;
-/// `webrtc:signal` replenishment period: 20 s / 60.
-pub const WEBRTC_SIGNAL_PERIOD: Duration = Duration::from_millis(20_000 / 60);
 /// `playlist:preview`: 30 cells per minute per `(room, user)`.
 pub const PLAYLIST_PREVIEW_CELLS: u32 = 30;
 /// `playlist:preview` replenishment period: 60 s / 30.
@@ -78,9 +74,6 @@ pub const PLAYLIST_PREVIEW_PERIOD: Duration = Duration::from_secs(2);
 pub const ROOM_JOIN_CELLS: u32 = 10;
 /// `room:join` replenishment period: 6 s (10 per minute).
 pub const ROOM_JOIN_PERIOD: Duration = Duration::from_secs(6);
-/// Cells consumed per `webrtc:signal` message: clients batch up to 4 signals
-/// per message, so one message costs 4 cells.
-pub const WEBRTC_SIGNAL_BATCH: u32 = 4;
 
 /// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
 /// time so a zero literal fails the build instead of panicking at runtime.
@@ -94,13 +87,10 @@ const PLAYBACK_SEEK_CELLS_NZ: NonZeroU32 = nonzero(PLAYBACK_SEEK_CELLS);
 const PARTICIPANT_UPDATE_CELLS_NZ: NonZeroU32 = nonzero(PARTICIPANT_UPDATE_CELLS);
 /// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
 /// time so a zero literal fails the build instead of panicking at runtime.
-const WEBRTC_SIGNAL_CELLS_NZ: NonZeroU32 = nonzero(WEBRTC_SIGNAL_CELLS);
 /// The `*_CELLS` quotas as [`NonZeroU32`] constants, evaluated at compile
 /// time so a zero literal fails the build instead of panicking at runtime.
 const PLAYLIST_PREVIEW_CELLS_NZ: NonZeroU32 = nonzero(PLAYLIST_PREVIEW_CELLS);
 const ROOM_JOIN_CELLS_NZ: NonZeroU32 = nonzero(ROOM_JOIN_CELLS);
-/// [`WEBRTC_SIGNAL_BATCH`] as a [`NonZeroU32`], evaluated at compile time.
-const WEBRTC_SIGNAL_BATCH_NZ: NonZeroU32 = nonzero(WEBRTC_SIGNAL_BATCH);
 
 use crate::nonzero;
 
@@ -155,13 +145,12 @@ pub struct RoomLimits<C: Clock = QuantaClock> {
     playback_toggle: RoomLimiter<C>,
     participant_update: RoomLimiter<C>,
     cursor_point: RoomLimiter<C>,
-    webrtc_signal: RoomLimiter<C>,
     playlist_preview: RoomLimiter<C>,
     room_join: RoomLimiter<C>,
 }
 
 impl RoomLimits<QuantaClock> {
-    /// Build all eight buckets with the quotas above, timed by the wall clock.
+    /// Build all seven buckets with the quotas above, timed by the wall clock.
     #[must_use]
     pub fn new() -> Self {
         Self::with_clock(&QuantaClock::default())
@@ -169,7 +158,7 @@ impl RoomLimits<QuantaClock> {
 }
 
 impl<C: Clock + Clone> RoomLimits<C> {
-    /// Build all eight buckets with the quotas above, timed by `clock`. Every
+    /// Build all seven buckets with the quotas above, timed by `clock`. Every
     /// bucket reads the same clock; a fake clock makes refill deterministic.
     #[must_use]
     pub fn with_clock(clock: &C) -> Self {
@@ -182,7 +171,6 @@ impl<C: Clock + Clone> RoomLimits<C> {
             playback_toggle: bucket(PLAYBACK_TOGGLE_CELLS_NZ, PLAYBACK_TOGGLE_PERIOD),
             participant_update: bucket(PARTICIPANT_UPDATE_CELLS_NZ, PARTICIPANT_UPDATE_PERIOD),
             cursor_point: bucket(CURSOR_POINT_CELLS_NZ, CURSOR_POINT_PERIOD),
-            webrtc_signal: bucket(WEBRTC_SIGNAL_CELLS_NZ, WEBRTC_SIGNAL_PERIOD),
             playlist_preview: bucket(PLAYLIST_PREVIEW_CELLS_NZ, PLAYLIST_PREVIEW_PERIOD),
             room_join: bucket(ROOM_JOIN_CELLS_NZ, ROOM_JOIN_PERIOD),
         }
@@ -190,9 +178,7 @@ impl<C: Clock + Clone> RoomLimits<C> {
 }
 
 impl<C: Clock> RoomLimits<C> {
-    /// GCRA check for one message. `webrtc:signal` consumes
-    /// [`WEBRTC_SIGNAL_BATCH`] cells per message; the rest consume one.
-    /// A batch that can never fit (config bug) denies (fail-closed).
+    /// GCRA check for one message; every kind consumes one cell.
     #[must_use]
     pub fn check(&self, kind: MessageKind, key: &RoomUser) -> Check {
         // Every arm carries a nonzero cell count by construction
@@ -204,7 +190,6 @@ impl<C: Clock> RoomLimits<C> {
             MessageKind::PlaybackToggle => (&self.playback_toggle, NonZeroU32::MIN),
             MessageKind::ParticipantUpdate => (&self.participant_update, NonZeroU32::MIN),
             MessageKind::CursorPoint => (&self.cursor_point, NonZeroU32::MIN),
-            MessageKind::WebrtcSignal => (&self.webrtc_signal, WEBRTC_SIGNAL_BATCH_NZ),
             MessageKind::PlaylistPreview => (&self.playlist_preview, NonZeroU32::MIN),
             MessageKind::RoomJoin => (&self.room_join, NonZeroU32::MIN),
         };

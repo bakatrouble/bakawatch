@@ -1,6 +1,6 @@
 # Skin menus
 
-Files: `web/src/components/player/skin/SkinSettingsMenu.vue` (392 lines),
+Files: `web/src/components/player/skin/SkinSettingsMenu.vue` (400 lines),
 `web/src/components/player/skin/useSettingsState.ts` (133),
 `web/src/components/player/skin/SkinTrackMenu.vue` (354),
 `web/src/components/player/skin/SkinRadioList.vue` (36).
@@ -16,8 +16,7 @@ module-level hand-offs in `web/src/player/`.
 
 | Prop | Type | Default | Use |
 | --- | --- | --- | --- |
-| `compact` | `boolean` | `false` | Unused (`void props.compact`) |
-| `tiny` | `boolean` | `false` | Hides the whole trigger when true (`v-if="!tiny"`) |
+| `compact` | `boolean` | `false` | Applies the compact popover layout (`settingsMenuLayoutClasses`); `SkinControlBar` passes it below 360 px and below 240 px |
 
 `emit('open-change', open: boolean)` — consumed by `SkinControlBar`, which forwards it to
 `VideoSkin` as `menu-open`, which uses it to hold a controls lock while the menu is open.

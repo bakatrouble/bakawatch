@@ -132,19 +132,18 @@ verified, and otherwise refuses with `invalid_password`.
 | --- | --- |
 | `Join` | `room:join` |
 | `Playback(PlaybackOp)` | `playback:play`, `playback:pause`, `playback:seek`, `playback:rate`, `sponsorblock:cancel`, `sponsorblock:undo` |
-| `Playlist` | `playlist:select`, `playlist:advance`, `playlist:item:error`, `playlist:item:duration`, `playlist:item:title` |
+| `Playlist` | `playlist:advance`, `playlist:item:error`, `playlist:item:duration`, `playlist:item:title` |
 | `PlaylistPreview` | `playlist:preview` |
-| `Signal` | `local-media:webrtc:signal` |
 | `ParticipantUpdate` | `participant:update` |
 | `SeekPreview` | `seek:preview` |
 | `CursorPoint` | `cursor:point` |
 | `ViewerPreferences` | `viewer:media:preferences` |
 
-`HandlerId::for_message_type(&str) -> Option<Self>`; unknown types (`room:delete`
-and local-media provider messages are intercepted by the transport) → `None`.
+`HandlerId::for_message_type(&str) -> Option<Self>`; unknown types (the
+local-media provider messages are intercepted by the transport) → `None`.
 
 `RouteOutcome` (`Clone, Debug, PartialEq`): `Join`, `Playback(PlaybackOp)`,
-`Playlist`, `PlaylistPreview`, `Signal`, `ParticipantUpdate`, `SeekPreview`,
+`Playlist`, `PlaylistPreview`, `ParticipantUpdate`, `SeekPreview`,
 `CursorPoint`, `ViewerPreferences`, `Reply(Vec<ServerMessage>)`.
 
 `Router` — `struct { limits: RoomLimits }`, `Debug`. Owns the WS buckets

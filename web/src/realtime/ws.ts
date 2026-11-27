@@ -58,7 +58,6 @@ const KNOWN_SERVER_TYPES: readonly ServerMessageType[] = [
     'room:error',
     'playlist:preview:result',
     'local-media:read',
-    'local-media:webrtc:signal',
 ];
 
 function randomSecret(): string {

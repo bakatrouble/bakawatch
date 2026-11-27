@@ -57,15 +57,6 @@ pub fn allowlist(serve: &WsConfig) -> AllowList {
 // `skip` and for uncorroborated `ended` reports, so both backends reject
 // identically.
 //
-/// @channel /api/ws
-/// Ask to jump the playlist to an item.
-/// Always rejected: the queue has no click-to-play, so the server answers
-/// `room:error` / `selection_locked`. The playing item moves only through
-/// `playlist:advance`.
-/// @tag playlist
-/// @send PlaylistSelect: $PlaylistSelectMessage
-/// @openapi message PlaylistSelect
-/// name: playlist:select
 pub fn apply_sync_op(
     state: &mut RoomState,
     cmd: &PlaylistCommand,
@@ -73,13 +64,6 @@ pub fn apply_sync_op(
     can_mutate: bool,
 ) -> Result<SyncOutcome, PlaylistCmdError> {
     match cmd {
-        PlaylistCommand::Select(_) => {
-            // The queue has no click-to-play: the playing item
-            // moves only through `playlist:advance`. The type stays
-            // registered so senders get `selection_locked`, and the
-            // Rust gate (here, both backends) enforces it, not the UI.
-            Err(PlaylistCmdError::SelectLocked)
-        }
         PlaylistCommand::Advance(msg) => {
             debug_assert_eq!(ADVANCE_MESSAGE_TYPE, "playlist:advance");
             match advance(state, &msg.item_id, msg.reason, ctx, can_mutate)? {

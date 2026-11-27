@@ -5,102 +5,11 @@ use super::super::{FanoutEvent, WsState};
 use super::{SocketState, send_values};
 use bakawatch_realtime::dispatch::join::join_display_fields_valid;
 use bakawatch_realtime::dispatch::router::error_event;
-use bakawatch_realtime::dispatch::s2c::room_deleted_event;
-use bakawatch_realtime::dispatch::{parse_join_payload, resolve_caller};
-use bakawatch_realtime::room::gate::{self, UNAUTHORIZED_CODE};
-use bakawatch_realtime::room::lifecycle::delete::delete_room;
 use bakawatch_realtime::room::state::now_ms;
 use bakawatch_schema::room::Role;
 use bakawatch_schema::room::caller::Caller;
-use bakawatch_schema::shared::{RoomDeleteMessage, RoomJoinMessage};
+use bakawatch_schema::shared::RoomJoinMessage;
 use bakawatch_schema::ws::ServerMessage;
-
-// Run `room:delete` from the owner only (T25): confirm check, store
-// deletion, `room:deleted` fan-out to every socket in the room (the
-// transport then closes them), and registry cleanup.
-//
-/// @channel /api/ws
-/// Delete a room over the socket.
-/// The socket path is owner-only (a site admin who is not the owner cannot
-/// delete over it; admin deletion is `DELETE /api/rooms/{id}`). The record is
-/// deleted first, then `room:deleted` is fanned out and the transport closes
-/// the room's sockets.
-/// @tag room
-/// @send RoomDelete: $RoomDeleteMessage
-/// @openapi message RoomDelete
-/// name: room:delete
-pub(crate) async fn handle_room_delete(
-    state: &WsState,
-    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
-    sock: &mut SocketState,
-    msg: &RoomDeleteMessage,
-) -> bool {
-    let Some(room) = delete_target_room(sock, msg) else {
-        return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
-    };
-    if !gate::authorize(sock.session_kind, sock.role, "room:delete") {
-        return send_values(out_tx, vec![error_event(UNAUTHORIZED_CODE, None)]).await;
-    }
-    let confirm = msg.confirm.as_deref().unwrap_or_default();
-    let actor = match authorize_delete(state, sock, &room, confirm).await {
-        Ok(actor) => actor,
-        Err(code) => return send_values(out_tx, vec![error_event(code, None)]).await,
-    };
-    match delete_and_announce(state, &room, &actor).await {
-        Ok(()) => true,
-        Err(code) => send_values(out_tx, vec![error_event(code, None)]).await,
-    }
-}
-
-/// Delete the room, announce `room:deleted`, and drop its registry entry.
-/// The `Err` value is the nack code of a failed deletion.
-async fn delete_and_announce(
-    state: &WsState,
-    room: &str,
-    actor: &Caller,
-) -> Result<(), &'static str> {
-    match delete_room(state.store(), room, actor).await {
-        Ok(_) => {
-            state
-                .fanout()
-                .publish(FanoutEvent::room(room, room_deleted_event(room)));
-            state.registry().remove_room(room).await;
-            tracing::info!(
-                room = %bakawatch_telemetry::redact::redact("roomId", room),
-                "room deleted"
-            );
-            Ok(())
-        }
-        Err(err) => Err(err.code()),
-    }
-}
-
-/// The target room of a delete: the envelope slug, else the first joined room.
-fn delete_target_room(sock: &SocketState, msg: &RoomDeleteMessage) -> Option<String> {
-    msg.envelope
-        .room_slug()
-        .or_else(|| sock.rooms.iter().next().cloned())
-}
-
-/// Check the delete preconditions in wire order and return the proven caller.
-/// The `Err` value is the nack code for the first failure.
-async fn authorize_delete(
-    state: &WsState,
-    sock: &SocketState,
-    room: &str,
-    confirm: &str,
-) -> Result<Caller, &'static str> {
-    let store = state.store();
-    let saved = match store.live.get_state(room).await {
-        Ok(Some(saved)) => saved,
-        Ok(None) => return Err("room_not_found"),
-        Err(_) => return Err("internal"),
-    };
-    if !bakawatch_realtime::room::lifecycle::delete::confirm_matches(&saved, confirm) {
-        return Err("confirm_mismatch");
-    }
-    sock.caller.clone().ok_or("internal")
-}
 
 /// The backend's direct join reply, split into its typed parts: the room
 /// snapshot (carries the joined room id), the optional room control fan-out,
@@ -183,7 +92,7 @@ pub(crate) async fn handle_join(
         log_join_rejection(&reply.direct);
         return send_values(out_tx, reply.direct).await;
     };
-    record_join_identity(sock, &msg, account.as_ref(), &reply.direct, &payload);
+    record_join_identity(sock, &msg, account.as_ref(), &reply.direct);
     if !send_values(out_tx, std::mem::take(&mut reply.direct)).await {
         return false;
     }
@@ -298,22 +207,18 @@ fn joined_role(direct: &[ServerMessage]) -> Role {
         .unwrap_or(Role::Guest)
 }
 
-/// Remember the gate context for later mutations: the joined surface and the
-/// identity's room role from `session:capabilities`, the rate-limit identity,
-/// and the proven caller for `room:delete` (T25).
+/// Remember the gate context for later mutations: the joined surface, the
+/// identity's room role from `session:capabilities`, and the rate-limit
+/// identity.
 fn record_join_identity(
     sock: &mut SocketState,
     msg: &RoomJoinMessage,
     account: Option<&Caller>,
     direct: &[ServerMessage],
-    payload: &Value,
 ) {
     sock.session_kind = msg.session_kind;
     sock.role = joined_role(direct);
     sock.user_id = account
         .map(|caller| caller.user_id().to_owned())
         .or_else(|| msg.user_id.clone());
-    if let Ok(parsed) = parse_join_payload(payload) {
-        sock.caller = resolve_caller(&parsed, account.cloned()).ok();
-    }
 }

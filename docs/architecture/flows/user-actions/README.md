@@ -143,25 +143,23 @@ These are facts from the code, not opinions:
    room rate. Only `/room/:id/control` sends `playback:rate`.
 2. **The video loop was removed (SYNC-301).** `playback:loop:video` and its
    action-log label no longer exist.
-3. **`playlist:select` cannot succeed.** The server always refuses it with
-   `selection_locked`; row clicks are not wired.
-4. **The embed `?media=` seed was removed from the join (SYNC-302).** The
+3. **The embed `?media=` seed was removed from the join (SYNC-302).** The
    value only feeds the unsupported-media view.
-5. **Embed-only join reasons are unreachable.** `Embed.vue` handles
+4. **Embed-only join reasons are unreachable.** `Embed.vue` handles
    `media_unsupported` / `media_url_unsupported`; the backend emits neither.
-6. **Two presence-batch sources.** A `participant:update` fans out a batch
+5. **Two presence-batch sources.** A `participant:update` fans out a batch
    immediately, and the per-room ticker emits one every 250 ms.
-7. **Two room:control shapes.** The join/ticker shape carries `roomId, state`;
+6. **Two room:control shapes.** The join/ticker shape carries `roomId, state`;
    the playback-mutation shape carries `generation, position, updatedAt,
    serverWallNowMs`. The browser's envelope flattener hoists both into the
    same flat fields (`paused`, `positionMs`, `playbackRate`, …).
-8. **Creation is REST; a join never creates.** `POST /api/rooms` claims a
+7. **Creation is REST; a join never creates.** `POST /api/rooms` claims a
     slug (a custom slug is logged-in only, so an anonymous caller gets
     `403 custom_slug_requires_login`). A `room:join` naming a slug that is not
     live is `room_not_found`, so a deleted room cannot be recreated by a join.
-9. **Identity is bound at join.** Logging in or out does not change an open
+8. **Identity is bound at join.** Logging in or out does not change an open
     socket's `user_id`/`role`; the next `room:join` picks the new identity.
     The one live role update is the targeted `session:capabilities` after a
     role change.
-10. **Room deletion is REST in this app.** The WS `room:delete` handler exists
-    and is owner-only, but no UI sends it.
+9. **Room deletion is REST only.** There is no WS delete message; the
+    dialog and the admin list use `DELETE /api/rooms/{id}`.

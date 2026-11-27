@@ -39,13 +39,12 @@ path gates in `dispatch::router`, the REST path authorizes in
 | `SSRF_BLOCKED_CODE` | `"ssrf_blocked"` | SSRF gate refusal. |
 | `RESOLVE_FAILED_CODE` | `"resolve_failed"` | Resolver failure. |
 | `ITEM_NOT_FOUND_CODE` | `"item_not_found"` | Unknown item id. |
-| `SELECT_LOCKED_CODE` | `"selection_locked"` | `playlist:select` is not a click-to-play op. |
 
 ### Types
 
 | Item | Shape | Notes |
 | --- | --- | --- |
-| `PlaylistCmdError` | `enum { Limit, Ssrf(String), NotFound, OutOfRange, BadPayload, SelectLocked, Unauthorized }` (`Debug, Clone, PartialEq, Eq`) | `code()` maps: `Limit`→playlist_limit, `Ssrf`→ssrf_blocked, `NotFound`→item_not_found, `SelectLocked`→selection_locked, `Unauthorized`→`gate::UNAUTHORIZED_CODE`, `OutOfRange`/`BadPayload`→`invalid_payload`. `event()` builds the `room:error` value with no retry. |
+| `PlaylistCmdError` | `enum { Limit, Ssrf(String), NotFound, OutOfRange, BadPayload, Unauthorized }` (`Debug, Clone, PartialEq, Eq`) | `code()` maps: `Limit`→playlist_limit, `Ssrf`→ssrf_blocked, `NotFound`→item_not_found, `Unauthorized`→`gate::UNAUTHORIZED_CODE`, `OutOfRange`/`BadPayload`→`invalid_payload`. `event()` builds the `room:error` value with no retry. |
 | `PlaylistCtx<'a>` | `struct { actor_id: Option<&'a str>, now_ms: i64, playlist_limit: u32, action_log_limit: u32 }` | Mutation context; `actor_id = None` for system actions. |
 
 ### Functions
@@ -192,5 +191,4 @@ Notes:
 - `reorder` and `remove` reset the timeline only when the head id changes.
 - `advance` removes the head, unpauses, and resets the timeline; the last item
   is never advanced away.
-- `playlist:select` is rejected (`selection_locked`); the only playing-item
-  switch is `advance`.
+- The only playing-item switch is `advance`.

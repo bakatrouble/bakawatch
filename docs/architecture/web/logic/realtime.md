@@ -47,7 +47,7 @@ One `RoomSocket` instance is created per room page (the room page calls
 | `ANON_SECRET_KEY` | `'bakawatch.anon.secret'` | localStorage key for the anonymous secret. |
 | `RECONNECT_BASE_MS` | `500` | Backoff base. |
 | `RECONNECT_MAX_MS` | `10_000` | Backoff ceiling. |
-| `KNOWN_SERVER_TYPES` | 15 strings | Runtime copy of `ServerMessageType`, typed as `readonly ServerMessageType[]` so a renamed wire type fails the build. Contents: `room:snapshot`, `room:control`, `room:deleted`, `room:renamed`, `room:kicked`, `room:join:rejected`, `room:admission:changed`, `session:capabilities`, `session:clock`, `presence:batch`, `room:error`, `playlist:preview:result`, `local-media:read`, `local-media:ready`, `local-media:webrtc:signal`. |
+| `KNOWN_SERVER_TYPES` | 14 strings | Runtime copy of `ServerMessageType`, typed as `readonly ServerMessageType[]` so a renamed wire type fails the build. Contents: `room:snapshot`, `room:control`, `room:deleted`, `room:renamed`, `room:kicked`, `room:join:rejected`, `room:admission:changed`, `session:capabilities`, `session:clock`, `presence:batch`, `room:error`, `playlist:preview:result`, `local-media:read`, `local-media:ready`. |
 
 ### Identity helpers
 
@@ -325,15 +325,14 @@ From `web/src/realtime/generated/client.ts`:
   `onClose`, `onError`, `binaryType = 'arraybuffer'`. `dispatch` ignores
   non-string frames and frames without a string `type`; JSON parse errors are
   not caught.
-- `ClientMessage` union (22 messages): `cursor:point`, `room:delete`,
-  `room:join`, `local-media:chunk`, `local-media:ready`,
-  `viewer:remint`, `playlist:preview`, `participant:update`, `seek:preview`,
-  `viewer:media:preferences`, `local-media:webrtc:signal`, `playlist:advance`,
-  `playlist:item:error`, `playlist:item:duration`, `playlist:item:title`,
-  `playlist:select`, `playback:play`, `playback:pause`, `playback:seek`,
-  `playback:rate`, `sponsorblock:cancel`,
+- `ClientMessage` union (19 messages): `cursor:point`, `room:join`,
+  `local-media:chunk`, `local-media:ready`, `viewer:remint`,
+  `playlist:preview`, `participant:update`, `seek:preview`,
+  `viewer:media:preferences`, `playlist:advance`, `playlist:item:error`,
+  `playlist:item:duration`, `playlist:item:title`, `playback:play`,
+  `playback:pause`, `playback:seek`, `playback:rate`, `sponsorblock:cancel`,
   `sponsorblock:undo`.
-- `ServerMessage` union (15 messages) and `ServerMessageType` /
+- `ServerMessage` union (13 messages) and `ServerMessageType` /
   `ServerMessageOf<T>`.
 - `CHANNEL_PATH = '/api/ws'`; `defaultSocketUrl()` builds `ws://` or `wss://`
   from `location`, falling back to `ws://127.0.0.1:3000/api/ws` when `location`

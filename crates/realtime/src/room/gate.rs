@@ -22,8 +22,6 @@ pub const UNAUTHORIZED_CODE: &str = "unauthorized";
 pub enum OpClass {
     /// Playback, playlist, presence, local-media, import/preview.
     Mutate,
-    /// WS-path room deletion (participant roles moved to REST).
-    ManageSecurity,
 }
 
 /// Classify a C2S message type. Returns `None` for `room:join` and for
@@ -35,38 +33,21 @@ pub enum OpClass {
 #[must_use]
 pub fn op_class_for(msg_type: &str) -> Option<OpClass> {
     match msg_type {
-        // Owner-only security op. `room:delete` over WS is
-        // owner-only too: the admin path is `DELETE /api/rooms/{id}`,
-        // so a moderator must never delete through the socket. Room settings
-        // (passwords, default role, YouTube IFrame, display name, slug) live at
-        // `PATCH /api/rooms/{id}/settings`, and participant roles live at
-        // `PUT /api/rooms/{id}/participants/{userId}/role`; the removed
-        // WS message types are unknown here and nack with `invalid_payload`.
-        "room:delete" => Some(OpClass::ManageSecurity),
         // Playback state; playlist state, preview, and import
         // (owner/moderator only); preferences and local-media relay
-        // chunks/ready.
-        // `playlist:select` stays Mutate-gated (defense in depth: the op
-        // itself also rejects with `selection_locked`); `playlist:advance`
-        // is reason-gated in the transport instead (see [`authorize_advance`]).
-        // The user-driven mutations (add url, add local, reorder,
-        // remove, retry, import) moved to REST and gate through
-        // `authorize_playlist_mutation`, which calls [`can_mutate`] here.
-        // P2P signaling (`local-media:webrtc:signal`) is
-        // deliberately NOT gated: it carries no room state, and a guest
-        // viewer must be able to offer/answer to the provider or P2P never
-        // starts (L02 deviation from this matrix). The signal handler still
-        // checks that the target is a participant of the same room.
-        // `participant:update` is not gated: it patches only the sender's own
-        // presence entry (time, paused, loading), so every joined viewer's state
-        // reaches the room.
+        // chunks/ready. `playlist:advance` is reason-gated in the transport
+        // instead (see [`authorize_advance`]). The user-driven mutations
+        // (add url, add local, reorder, remove, retry, import) moved to REST
+        // and gate through `authorize_playlist_mutation`, which calls
+        // [`can_mutate`] here. `participant:update` is not gated: it patches
+        // only the sender's own presence entry (time, paused, loading), so
+        // every joined viewer's state reaches the room.
         "playback:play"
         | "playback:pause"
         | "playback:seek"
         | "playback:rate"
         | "sponsorblock:cancel"
         | "sponsorblock:undo"
-        | "playlist:select"
         | "playlist:item:error"
         | "playlist:item:duration"
         | "playlist:item:title"
@@ -111,13 +92,6 @@ pub fn authorize_advance(role: Role, reason: &str) -> bool {
     }
 }
 
-/// Whether `role` may run the owner-only WS-path room deletion on a
-/// `session_kind` session. Owner only, on every session kind.
-#[must_use]
-pub fn can_manage_security(_session_kind: SessionKind, role: Role) -> bool {
-    matches!(role, Role::Owner)
-}
-
 /// Whether (`session_kind`, `role`) may send `msg_type`. Non-mutating and
 /// unknown types are never gated here (`true`; unknown types still nack with
 /// `invalid_payload` in the router).
@@ -126,6 +100,5 @@ pub fn authorize(session_kind: SessionKind, role: Role, msg_type: &str) -> bool 
     match op_class_for(msg_type) {
         None => true,
         Some(OpClass::Mutate) => can_mutate(session_kind, role),
-        Some(OpClass::ManageSecurity) => can_manage_security(session_kind, role),
     }
 }

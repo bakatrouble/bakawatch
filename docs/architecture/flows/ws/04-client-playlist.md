@@ -7,12 +7,12 @@ Sources: `crates/schema/src/shared/playlist/{command,import}.rs`,
 `crates/realtime/src/room/gate.rs`,
 `web/src/composables/{usePlaylist,playlistMessages}.ts`.
 
-Five queue/write-back commands plus one preview request. The five commands
+Four queue/write-back commands plus one preview request. The four commands
 share `handle_playlist`; the preview has its own handler.
 
 Queue commands the web client used to send for add/reorder/rename/remove/retry
 moved to REST (`POST/PATCH/DELETE /api/rooms/{id}/playlist/...`), so the socket
-surface is: select, advance, and the three player write-backs.
+surface is: advance and the three player write-backs.
 
 ## Shared command path
 
@@ -26,7 +26,7 @@ sequenceDiagram
     participant Q as "resolve queue"
     participant F as "Fanout"
     C->>R: playlist:*
-    R->>R: gate::authorize (Mutate for select and item:*)
+    R->>R: gate::authorize (Mutate for item:*)
     R->>H: RouteOutcome::Playlist
     H->>H: build PlaylistCommand from the typed variant
     H->>H: authorize_advance for playlist:advance
@@ -74,24 +74,6 @@ sequenceDiagram
 Store: one CAS update per command (plus the resolve job's own update). Bumps
 `revision`, `updatedAt`, appends one action-log entry
 (`PlaylistCtx` with `playlist_limit` and `action_log_limit` from `WsConfig`).
-
-## `playlist:select`
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `index` | u64? | defaults to `0`; never read |
-
-- Hops: `inbound/playlist.rs::handle_playlist` → `hub/playlist.rs::run_playlist_command` → `resolve/live.rs::begin_playlist_live` → `apply_sync_op`.
-- Gate: mutate. Bucket: none.
-- Reducer: `apply_sync_op` → `PlaylistCommand::Select` →
-  `Err(PlaylistCmdError::SelectLocked)` unconditionally. The error is mapped by
-  `PlaylistCmdError::event()` to `room:error` / `selection_locked` on the
-  sender. No store write (the mutation returns `Err` before the CAS).
-- Why it exists: the playlist is a queue; row clicks must never switch the
-  playing item. Only `playlist:advance` moves it. The type stays registered so
-  a sender gets `selection_locked`, not `invalid_payload`.
-- Web: no sender (`usePlaylist.ts` documents the removal); the panel's skip
-  button calls `playlist:advance`.
 
 ## `playlist:advance`
 

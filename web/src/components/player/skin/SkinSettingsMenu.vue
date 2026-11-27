@@ -19,9 +19,8 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     import { usePopupSize } from './usePopupSize';
     import { useSettingsState } from './useSettingsState';
 
-    withDefaults(defineProps<{ compact?: boolean; tiny?: boolean }>(), {
+    withDefaults(defineProps<{ compact?: boolean }>(), {
         compact: false,
-        tiny: false,
     });
     const emit = defineEmits<(e: 'open-change', open: boolean) => void>();
 
@@ -199,7 +198,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 </script>
 
 <template>
-    <span v-if="!tiny" ref="rootRef" class="group skin-anchor">
+    <span ref="rootRef" class="group skin-anchor">
         <button
             type="button"
             aria-label="Settings"

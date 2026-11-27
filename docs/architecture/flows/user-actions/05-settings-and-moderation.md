@@ -372,10 +372,10 @@ dialog component is reused by the admin room list
 
 ## 10. What the settings dialog cannot do
 
-- There is no UI for the WS `room:delete` message; deletion is REST only.
+- Deletion is REST only (`DELETE /api/rooms/{id}`).
 - There is no UI for the removed WS settings messages (`room:password:set`,
   `room:default-role:set`, `room:youtube-iframe:set`, `room:display-name:set`,
   `room:slug:set`); those types no longer exist in the router and would nack
   `invalid_payload`.
-- Ownership transfer has no UI in this app (`ownership.transferred` appears
-  only as an action-log label).
+- Ownership transfer has no dedicated UI (`ownership.transferred` appears as
+  an action-log label, with `reason` recorded by the prune path).

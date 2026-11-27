@@ -21,9 +21,8 @@ pub use client::MessageKind;
 pub use client::PlaylistPreviewMessage;
 pub use client::media::{LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage};
 pub use client::message::ClientMessage;
-pub use client::signal::{LocalMediaSignalMessage, SignalBody, SignalType};
 pub use envelope::Envelope;
-pub use server::media::{LocalMediaReadMessage, LocalMediaSignalReceiveMessage};
+pub use server::media::LocalMediaReadMessage;
 pub use server::message::ServerMessage;
 
 // The `/api/ws` channel for the AsyncAPI document. oas-forge reads the root block

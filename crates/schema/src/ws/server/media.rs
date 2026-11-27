@@ -1,12 +1,9 @@
-//! Flat S2C media events: relay reads and the forwarded P2P signal.
+//! Flat S2C media events: relay reads.
 //!
 //! Preview/import views live in [`crate::shared::playlist::import`]. The
-//! local-media relay reads and P2P signal echoes stay here; realtime never
-//! builds them.
+//! local-media relay reads stay here; realtime never builds them.
 
 use serde::{Deserialize, Serialize};
-
-use crate::ws::SignalBody;
 
 /// Ask the provider for `[start, end]` of a local file (L01, S2C).
 ///
@@ -62,54 +59,6 @@ impl LocalMediaReadMessage {
             local_media_id: local_media_id.to_owned(),
             start,
             end,
-        }
-    }
-}
-
-/// Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).
-///
-/// Rebuilt from the validated C2S fields with the sender as `fromUserId`;
-/// unknown C2S fields are stripped. Delivered to the target user's sockets
-/// only — never fanned out to the room.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "local-media:webrtc:signal"
-pub struct LocalMediaSignalReceiveMessage {
-    /// Message name, fixed to `local-media:webrtc:signal`.
-    #[serde(rename = "type")]
-    pub msg_type: String,
-    /// Room both peers share.
-    pub room_id: String,
-    /// Media the P2P session bootstraps.
-    pub local_media_id: String,
-    /// Signaling sender.
-    pub from_user_id: String,
-    /// Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus
-    /// `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`.
-    pub signal: SignalBody,
-}
-
-impl LocalMediaSignalReceiveMessage {
-    /// Wire name of this message.
-    pub const TYPE: &'static str = "local-media:webrtc:signal";
-
-    /// Build the forwarded signal echo from the validated C2S fields.
-    #[must_use]
-    pub fn new(
-        room_id: &str,
-        from_user_id: &str,
-        local_media_id: &str,
-        signal: SignalBody,
-    ) -> Self {
-        Self {
-            msg_type: Self::TYPE.to_owned(),
-            room_id: room_id.to_owned(),
-            local_media_id: local_media_id.to_owned(),
-            from_user_id: from_user_id.to_owned(),
-            signal,
         }
     }
 }

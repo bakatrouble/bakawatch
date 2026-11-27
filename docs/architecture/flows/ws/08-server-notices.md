@@ -36,11 +36,10 @@ carries the typed message and the transport serialises it with
 
 | Emitter | Trigger | Scope |
 | --- | --- | --- |
-| `inbound::join::delete_and_announce` | WS `room:delete` succeeded | `FanoutEvent::room` |
 | `room::lifecycle::delete::request::request_delete` | REST `DELETE /api/rooms/{id}` succeeded | `FanoutEvent::room` |
 
-Both then remove the room from the registry. The record itself is already gone
-before the event is published.
+The handler then removes the room from the registry. The record itself is
+already gone before the event is published.
 
 ### Delivery and the close
 

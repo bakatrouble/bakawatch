@@ -14,6 +14,7 @@
 
 use serde::Deserialize;
 
+use crate::shared::RoomJoinMessage;
 use crate::shared::{
     CursorPointMessage, ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };
@@ -23,10 +24,8 @@ use crate::shared::{
 };
 use crate::shared::{
     PlaylistAdvanceMessage, PlaylistItemDurationMessage, PlaylistItemErrorMessage,
-    PlaylistItemTitleMessage, PlaylistSelectMessage,
+    PlaylistItemTitleMessage,
 };
-use crate::shared::{RoomDeleteMessage, RoomJoinMessage};
-use crate::ws::LocalMediaSignalMessage;
 use crate::ws::MessageKind;
 use crate::ws::PlaylistPreviewMessage;
 use crate::ws::{LocalMediaChunkMessage, LocalMediaReadyMessage, ViewerRemintMessage};
@@ -40,9 +39,6 @@ pub enum ClientMessage {
     /// Join or create a room.
     #[serde(rename = "room:join")]
     RoomJoin(RoomJoinMessage),
-    /// Delete an owned room.
-    #[serde(rename = "room:delete")]
-    RoomDelete(RoomDeleteMessage),
     /// Unpause playback.
     #[serde(rename = "playback:play")]
     PlaybackPlay(PlaybackPlayMessage),
@@ -61,10 +57,6 @@ pub enum ClientMessage {
     /// Undo the last automatic SponsorBlock skip.
     #[serde(rename = "sponsorblock:undo")]
     SponsorBlockUndo(SponsorUndoMessage),
-    /// Select an item (rejected with `selection_locked`: rows never switch the
-    /// playing item).
-    #[serde(rename = "playlist:select")]
-    PlaylistSelect(PlaylistSelectMessage),
     /// Advance the queue past its current item.
     #[serde(rename = "playlist:advance")]
     PlaylistAdvance(PlaylistAdvanceMessage),
@@ -101,9 +93,6 @@ pub enum ClientMessage {
     /// Range-route capability rotation.
     #[serde(rename = "viewer:remint")]
     ViewerRemint(ViewerRemintMessage),
-    /// P2P WebRTC signal.
-    #[serde(rename = "local-media:webrtc:signal")]
-    LocalMediaSignal(LocalMediaSignalMessage),
 }
 
 impl ClientMessage {
@@ -112,14 +101,12 @@ impl ClientMessage {
     pub fn message_type(&self) -> &'static str {
         match self {
             Self::RoomJoin(_) => "room:join",
-            Self::RoomDelete(_) => "room:delete",
             Self::PlaybackPlay(_) => "playback:play",
             Self::PlaybackPause(_) => "playback:pause",
             Self::PlaybackSeek(_) => "playback:seek",
             Self::PlaybackRate(_) => "playback:rate",
             Self::SponsorBlockCancel(_) => "sponsorblock:cancel",
             Self::SponsorBlockUndo(_) => "sponsorblock:undo",
-            Self::PlaylistSelect(_) => "playlist:select",
             Self::PlaylistAdvance(_) => "playlist:advance",
             Self::PlaylistItemError(_) => "playlist:item:error",
             Self::PlaylistItemDuration(_) => "playlist:item:duration",
@@ -132,7 +119,6 @@ impl ClientMessage {
             Self::LocalMediaChunk(_) => "local-media:chunk",
             Self::LocalMediaReady(_) => "local-media:ready",
             Self::ViewerRemint(_) => "viewer:remint",
-            Self::LocalMediaSignal(_) => "local-media:webrtc:signal",
         }
     }
 
@@ -144,14 +130,12 @@ impl ClientMessage {
         match self {
             Self::LocalMediaChunk(msg) => Some(msg.request_id.as_str()),
             Self::RoomJoin(msg) => msg.envelope.request_id.as_deref(),
-            Self::RoomDelete(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaybackPlay(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaybackPause(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaybackSeek(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaybackRate(msg) => msg.envelope.request_id.as_deref(),
             Self::SponsorBlockCancel(msg) => msg.envelope.request_id.as_deref(),
             Self::SponsorBlockUndo(msg) => msg.envelope.request_id.as_deref(),
-            Self::PlaylistSelect(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaylistAdvance(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaylistItemError(msg) => msg.envelope.request_id.as_deref(),
             Self::PlaylistItemDuration(msg) => msg.envelope.request_id.as_deref(),
@@ -163,7 +147,6 @@ impl ClientMessage {
             Self::ViewerMediaPreferences(msg) => msg.envelope.request_id.as_deref(),
             Self::LocalMediaReady(msg) => msg.envelope.request_id.as_deref(),
             Self::ViewerRemint(msg) => msg.envelope.request_id.as_deref(),
-            Self::LocalMediaSignal(msg) => msg.envelope.request_id.as_deref(),
         }
     }
 
@@ -175,14 +158,12 @@ impl ClientMessage {
         match self {
             Self::LocalMediaChunk(_) => None,
             Self::RoomJoin(msg) => msg.envelope.room_slug(),
-            Self::RoomDelete(msg) => msg.envelope.room_slug(),
             Self::PlaybackPlay(msg) => msg.envelope.room_slug(),
             Self::PlaybackPause(msg) => msg.envelope.room_slug(),
             Self::PlaybackSeek(msg) => msg.envelope.room_slug(),
             Self::PlaybackRate(msg) => msg.envelope.room_slug(),
             Self::SponsorBlockCancel(msg) => msg.envelope.room_slug(),
             Self::SponsorBlockUndo(msg) => msg.envelope.room_slug(),
-            Self::PlaylistSelect(msg) => msg.envelope.room_slug(),
             Self::PlaylistAdvance(msg) => msg.envelope.room_slug(),
             Self::PlaylistItemError(msg) => msg.envelope.room_slug(),
             Self::PlaylistItemDuration(msg) => msg.envelope.room_slug(),
@@ -194,7 +175,6 @@ impl ClientMessage {
             Self::ViewerMediaPreferences(msg) => msg.envelope.room_slug(),
             Self::LocalMediaReady(msg) => msg.envelope.room_slug(),
             Self::ViewerRemint(msg) => msg.envelope.room_slug(),
-            Self::LocalMediaSignal(msg) => msg.envelope.room_slug(),
         }
     }
 
@@ -209,14 +189,12 @@ impl ClientMessage {
                 .filter(|s| !s.is_empty())
                 .map(str::to_owned),
             Self::RoomJoin(msg) => msg.envelope.source_user(),
-            Self::RoomDelete(msg) => msg.envelope.source_user(),
             Self::PlaybackPlay(msg) => msg.envelope.source_user(),
             Self::PlaybackPause(msg) => msg.envelope.source_user(),
             Self::PlaybackSeek(msg) => msg.envelope.source_user(),
             Self::PlaybackRate(msg) => msg.envelope.source_user(),
             Self::SponsorBlockCancel(msg) => msg.envelope.source_user(),
             Self::SponsorBlockUndo(msg) => msg.envelope.source_user(),
-            Self::PlaylistSelect(msg) => msg.envelope.source_user(),
             Self::PlaylistAdvance(msg) => msg.envelope.source_user(),
             Self::PlaylistItemError(msg) => msg.envelope.source_user(),
             Self::PlaylistItemDuration(msg) => msg.envelope.source_user(),
@@ -228,7 +206,6 @@ impl ClientMessage {
             Self::ViewerMediaPreferences(msg) => msg.envelope.source_user(),
             Self::LocalMediaReady(msg) => msg.envelope.source_user(),
             Self::ViewerRemint(msg) => msg.envelope.source_user(),
-            Self::LocalMediaSignal(msg) => msg.envelope.source_user(),
         }
     }
 
@@ -241,7 +218,6 @@ impl ClientMessage {
             Self::PlaybackSeek(_) => Some(MessageKind::PlaybackSeek),
             Self::PlaybackPlay(_) | Self::PlaybackPause(_) => Some(MessageKind::PlaybackToggle),
             Self::ParticipantUpdate(_) => Some(MessageKind::ParticipantUpdate),
-            Self::LocalMediaSignal(_) => Some(MessageKind::WebrtcSignal),
             Self::PlaylistPreview(_) => Some(MessageKind::PlaylistPreview),
             _ => None,
         }

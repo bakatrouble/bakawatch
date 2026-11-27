@@ -26,10 +26,6 @@ pub const PLAYLIST_LIMIT_CODE: &str = "playlist_limit";
 pub const SSRF_BLOCKED_CODE: &str = "ssrf_blocked";
 pub const RESOLVE_FAILED_CODE: &str = "resolve_failed";
 pub const ITEM_NOT_FOUND_CODE: &str = "item_not_found";
-/// The queue has no click-to-play: `playlist:select` is rejected with this
-/// code. Only `playlist:advance` moves the playing item.
-pub const SELECT_LOCKED_CODE: &str = "selection_locked";
-
 /// Playlist op failure, mapped to a `room:error` code.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PlaylistCmdError {
@@ -38,8 +34,6 @@ pub enum PlaylistCmdError {
     NotFound,
     OutOfRange,
     BadPayload,
-    /// `playlist:select` no longer switches the playing item.
-    SelectLocked,
     /// The sender may not advance this way: guest `skip`, or an `ended`
     /// report whose item has not ended on the server clock.
     /// Nacks as `room:error` / `unauthorized`, like the transport gate.
@@ -54,7 +48,6 @@ impl PlaylistCmdError {
             Self::Limit => PLAYLIST_LIMIT_CODE,
             Self::Ssrf(_) => SSRF_BLOCKED_CODE,
             Self::NotFound => ITEM_NOT_FOUND_CODE,
-            Self::SelectLocked => SELECT_LOCKED_CODE,
             Self::Unauthorized => UNAUTHORIZED_CODE,
             Self::OutOfRange | Self::BadPayload => INVALID_PAYLOAD_CODE,
         }

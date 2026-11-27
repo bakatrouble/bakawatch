@@ -1,11 +1,10 @@
-//! Flat C2S room messages: join and delete.
+//! Flat C2S room messages: join.
 //!
-//! Pure serde join/delete types with no transport dependency.
+//! Pure serde join types with no transport dependency.
 
 use serde::{Deserialize, Serialize};
 
 use crate::ws::Envelope;
-use crate::ws::envelope::opt_string_lenient;
 
 /// Session kind from `room:join`. Defaults to `room`.
 /// @openapi
@@ -53,31 +52,4 @@ pub struct RoomJoinMessage {
     /// Surface joining.
     #[serde(default)]
     pub session_kind: SessionKind,
-}
-
-/// Owner-only room deletion over WS (T25).
-///
-/// The caller proves ownership from the last `room:join`; success fans out
-/// `room:deleted` and the transport closes member sockets.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "room:delete"
-pub struct RoomDeleteMessage {
-    /// Message name, fixed to `room:delete`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`.
-    /// A wrongly typed value reads as absent (then mismatches).
-    #[serde(
-        default,
-        deserialize_with = "opt_string_lenient",
-        skip_serializing_if = "Option::is_none"
-    )]
-    pub confirm: Option<String>,
 }

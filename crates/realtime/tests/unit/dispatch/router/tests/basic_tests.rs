@@ -12,7 +12,6 @@ pub(crate) fn rate_kind(msg_type: &str) -> Option<MessageKind> {
         "seek:preview" => Some(MessageKind::SeekPreview),
         "playback:seek" => Some(MessageKind::PlaybackSeek),
         "participant:update" => Some(MessageKind::ParticipantUpdate),
-        "local-media:webrtc:signal" => Some(MessageKind::WebrtcSignal),
         "playlist:preview" => Some(MessageKind::PlaylistPreview),
         "cursor:point" => Some(MessageKind::CursorPoint),
         _ => None,
@@ -172,32 +171,6 @@ fn presence_handlers_route_for_mutators_and_reject_guests() {
 }
 
 #[test]
-fn owner_only_op_rejects_moderator_but_not_owner() {
-    // `room:delete` over WS stays owner-only at the gate; the transport
-    // intercepts it before routing, so the router itself maps it to the
-    // downstream `invalid_payload` nack for owners.
-    let router = Router::new();
-    let RouteOutcome::Reply(denied) = router.route(
-        "room:delete",
-        None,
-        None,
-        SessionKind::Room,
-        Role::Moderator,
-    ) else {
-        panic!("moderator must not pass the security gate");
-    };
-    let (code, _) = reply_error(&denied[0]);
-    assert_eq!(code, UNAUTHORIZED_CODE);
-    let RouteOutcome::Reply(events) =
-        router.route("room:delete", None, None, SessionKind::Room, Role::Owner)
-    else {
-        panic!("owner passes the gate to the downstream nack");
-    };
-    let (code, _) = reply_error(&events[0]);
-    assert_eq!(code, INVALID_PAYLOAD_CODE);
-}
-
-#[test]
 fn removed_socket_commands_have_no_handler() {
     // The five WS room-setting messages (plus the slug rename) live at
     // `PATCH /api/rooms/{id}/settings`, and participant roles live at
@@ -348,14 +321,12 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
     // here). No type may silently fall through.
     let variants = [
         "room:join",
-        "room:delete",
         "playback:play",
         "playback:pause",
         "playback:seek",
         "playback:rate",
         "sponsorblock:cancel",
         "sponsorblock:undo",
-        "playlist:select",
         "playlist:advance",
         "playlist:item:error",
         "playlist:item:duration",
@@ -368,13 +339,12 @@ fn every_known_type_has_a_handler_or_a_transport_intercept() {
         "local-media:chunk",
         "local-media:ready",
         "viewer:remint",
-        "local-media:webrtc:signal",
     ];
-    assert_eq!(variants.len(), 22, "one type per client message");
+    assert_eq!(variants.len(), 19, "one type per client message");
     for msg_type in variants {
         match msg_type {
             // Intercepted by the transport before routing.
-            "room:delete" | "local-media:chunk" | "local-media:ready" | "viewer:remint" => {
+            "local-media:chunk" | "local-media:ready" | "viewer:remint" => {
                 assert_eq!(HandlerId::for_message_type(msg_type), None, "{msg_type}");
             }
             _ => {

@@ -13,7 +13,7 @@ passes its handler in (the crate does not depend on the API layer).
 | File | Contents |
 | --- | --- |
 | [01-http-keys.md](01-http-keys.md) | `lib.rs` (`nonzero`), `http.rs` (layer builders and quota constants), `keys.rs` (key types and extractors) |
-| [02-room.md](02-room.md) | `room.rs`: the eight per-`(room, user)` WS buckets |
+| [02-room.md](02-room.md) | `room.rs`: the seven per-`(room, user)` WS buckets |
 | [03-metrics.md](03-metrics.md) | `metrics.rs`: rejection counters, the counting middleware, the health snapshot |
 
 ## Module map
@@ -58,7 +58,6 @@ WS (in-process, per `(room, user)`):
 | `playback:play` / `playback:pause` (shared) | 20 | 250 ms | 4/s | 1 |
 | `participant:update` | 30 | 500 ms | 2/s | 1 |
 | `cursor:point` | 60 | 50 ms | 20/s | 1 |
-| `webrtc:signal` | 60 | 333 ms | 3/s | 4 |
 | `playlist:preview` | 30 | 2 s | 0.5/s | 1 |
 
 Fail-closed rules: an HTTP request whose key cannot be extracted is denied; a WS

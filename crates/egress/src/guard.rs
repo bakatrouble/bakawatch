@@ -119,9 +119,6 @@ pub enum UrlSafetyError {
 /// Malformed `PROXY_ALLOW_PRIVATE_HOSTS` entry, reported at startup.
 #[derive(Debug, Error, PartialEq, Eq)]
 pub enum AllowListError {
-    /// Entry is empty or has no usable content.
-    #[error("allowlist entry #{0} is empty")]
-    Empty(usize),
     /// Entry is not a valid hostname, IP, or CIDR.
     #[error("allowlist entry #{0} ({1:?}) is not a valid hostname, IP, or CIDR")]
     Malformed(usize, String),

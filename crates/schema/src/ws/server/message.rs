@@ -24,8 +24,7 @@ use crate::shared::{
 };
 use crate::shared::{PresenceBatchMessage, PresenceEntry, RoomControlMessage, RoomSnapshotMessage};
 use crate::shared::{PreviewEntryView, PreviewResultMessage};
-use crate::ws::SignalBody;
-use crate::ws::{LocalMediaReadMessage, LocalMediaSignalReceiveMessage};
+use crate::ws::LocalMediaReadMessage;
 
 /// Every server-to-client message, one variant per wire `type`.
 ///
@@ -40,7 +39,7 @@ pub enum ServerMessage {
     RoomSnapshot(Box<RoomSnapshotMessage>),
     /// Structure-change notice (join/ticker and playback shapes).
     #[serde(rename = "room:control")]
-    RoomControl(RoomControlMessage),
+    RoomControl(Box<RoomControlMessage>),
     /// The room is gone.
     #[serde(rename = "room:deleted")]
     RoomDeleted(RoomDeletedMessage),
@@ -74,9 +73,6 @@ pub enum ServerMessage {
     /// Ask the provider for `[start, end]` of a local file.
     #[serde(rename = "local-media:read")]
     LocalMediaRead(LocalMediaReadMessage),
-    /// Forwarded P2P signal from the peer.
-    #[serde(rename = "local-media:webrtc:signal")]
-    LocalMediaSignalReceive(LocalMediaSignalReceiveMessage),
 }
 
 impl ServerMessage {
@@ -92,13 +88,16 @@ impl ServerMessage {
     /// Join/ticker `room:control` for `state`.
     #[must_use]
     pub fn room_control_structure(state: &RoomState) -> Self {
-        Self::RoomControl(RoomControlMessage::structure(state))
+        Self::RoomControl(Box::new(RoomControlMessage::structure(state)))
     }
 
     /// Playback-mutation `room:control` for `state`.
     #[must_use]
     pub fn room_control_playback(state: &RoomState, server_wall_now_ms: i64) -> Self {
-        Self::RoomControl(RoomControlMessage::playback(state, server_wall_now_ms))
+        Self::RoomControl(Box::new(RoomControlMessage::playback(
+            state,
+            server_wall_now_ms,
+        )))
     }
 
     /// Room-gone notice for `room_id`.
@@ -209,22 +208,6 @@ impl ServerMessage {
         ))
     }
 
-    /// Forwarded P2P signal from `from_user_id`.
-    #[must_use]
-    pub fn local_media_signal_receive(
-        room_id: &str,
-        from_user_id: &str,
-        local_media_id: &str,
-        signal: SignalBody,
-    ) -> Self {
-        Self::LocalMediaSignalReceive(LocalMediaSignalReceiveMessage::new(
-            room_id,
-            from_user_id,
-            local_media_id,
-            signal,
-        ))
-    }
-
     /// Wire message type.
     #[must_use]
     pub fn message_type(&self) -> &'static str {
@@ -242,7 +225,6 @@ impl ServerMessage {
             Self::RoomError(_) => RoomErrorMessage::TYPE,
             Self::PreviewResult(_) => PreviewResultMessage::TYPE,
             Self::LocalMediaRead(_) => LocalMediaReadMessage::TYPE,
-            Self::LocalMediaSignalReceive(_) => LocalMediaSignalReceiveMessage::TYPE,
         }
     }
 
@@ -263,7 +245,6 @@ impl ServerMessage {
             Self::SessionCapabilities(msg) => Some(msg.room_id.as_str()),
             Self::PresenceBatch(msg) => Some(msg.room_id.as_str()),
             Self::LocalMediaRead(msg) => Some(msg.room_id.as_str()),
-            Self::LocalMediaSignalReceive(msg) => Some(msg.room_id.as_str()),
             Self::RoomJoinRejected(_)
             | Self::SessionClock(_)
             | Self::RoomError(_)

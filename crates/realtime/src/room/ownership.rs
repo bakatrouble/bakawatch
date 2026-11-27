@@ -10,12 +10,14 @@ use bakawatch_schema::instant::from_unix_millis;
 
 use crate::room::actionlog::transfer_detail;
 use crate::room::state::append_action_log;
+use bakawatch_schema::room::action_detail::TransferReason;
 use bakawatch_schema::room::{ActionLogEntry, OwnerKind, Role, RoomState};
 
 /// Action-log action recorded for every ownership change.
 pub const OWNERSHIP_TRANSFERRED_ACTION: &str = "ownership.transferred";
 
-/// Rewrite the persisted owner fields and log the transfer in one mutation.
+/// Rewrite the persisted owner fields and log the transfer, with its
+/// [`TransferReason`], in one mutation.
 ///
 /// Also promotes the new owner's participant entry to [`Role::Owner`] when
 /// present; every other participant entry is untouched. The previous owner's
@@ -25,6 +27,7 @@ pub fn transfer_ownership(
     state: &mut RoomState,
     new_owner_id: &str,
     new_owner_kind: OwnerKind,
+    reason: TransferReason,
     now_ms: i64,
     action_log_limit: usize,
 ) {
@@ -41,7 +44,7 @@ pub fn transfer_ownership(
     append_action_log(
         state,
         ActionLogEntry::with_detail(
-            transfer_detail(&previous_owner_id, new_owner_id, None),
+            transfer_detail(&previous_owner_id, new_owner_id, Some(reason)),
             Some(new_owner_id),
             from_unix_millis(now_ms),
         ),
@@ -101,6 +104,13 @@ pub async fn transfer_ownership_on_prune<R: OwnerKindResolver>(
         return Ok(None);
     };
     let kind = resolver.resolve_owner_kind(&next).await?;
-    transfer_ownership(state, &next, kind, now_ms, action_log_limit);
+    transfer_ownership(
+        state,
+        &next,
+        kind,
+        TransferReason::Prune,
+        now_ms,
+        action_log_limit,
+    );
     Ok(Some(next))
 }

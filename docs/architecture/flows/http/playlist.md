@@ -7,8 +7,8 @@
 `POST /api/rooms/{id}/playlist/import`.
 
 These seven mutations replaced the old socket messages; the socket keeps only
-`playlist:select` (always rejected with `selection_locked`), `playlist:advance`, and the
-player write-backs (`playlist:item:error`, `playlist:item:duration`, `playlist:item:title`).
+`playlist:advance` and the player write-backs (`playlist:item:error`,
+`playlist:item:duration`, `playlist:item:title`).
 The reducers are the same pure functions both paths ran.
 
 All seven are inside the session layer, use

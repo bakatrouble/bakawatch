@@ -125,7 +125,7 @@ pill and a top secondary pill.
                 </div>
                 <skin-captions-button v-if="!narrow" />
                 <skin-settings-menu
-                    :tiny="lt240"
+                    :compact="lt240 || lt360"
                     :class="narrow ? '' : 'ml-px'"
                     @open-change="emit('menu-open', $event)"
                 />

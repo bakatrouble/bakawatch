@@ -3,7 +3,7 @@
 One page listing every message and DTO type defined in `crates/schema`, with
 the direction and the wire name. Detail per type is in the linked documents.
 
-## WebSocket client → server (24)
+## WebSocket client → server (19)
 
 All are variants of `ClientMessage` (`ws/client/message.rs`), decoded by
 `#[serde(tag = "type")]`. Every one except `local-media:chunk` flattens the
@@ -12,14 +12,12 @@ shared `Envelope` (`requestId`, `roomId`, `sourceUserId`).
 | Wire `type` | Struct | File | Doc |
 | --- | --- | --- | --- |
 | `room:join` | `RoomJoinMessage` | `shared/room/join.rs` | [03](03-shared-room.md) |
-| `room:delete` | `RoomDeleteMessage` | `shared/room/join.rs` | [03](03-shared-room.md) |
 | `playback:play` | `PlaybackPlayMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playback:pause` | `PlaybackPauseMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playback:seek` | `PlaybackSeekMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playback:rate` | `PlaybackRateMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `sponsorblock:cancel` | `SponsorCancelMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
 | `sponsorblock:undo` | `SponsorUndoMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
-| `playlist:select` | `PlaylistSelectMessage` | `shared/playlist/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playlist:advance` | `PlaylistAdvanceMessage` | `shared/playlist/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playlist:item:error` | `PlaylistItemErrorMessage` | `shared/playlist/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playlist:item:duration` | `PlaylistItemDurationMessage` | `shared/playlist/command.rs` | [04](04-shared-playback-playlist.md) |
@@ -32,12 +30,8 @@ shared `Envelope` (`requestId`, `roomId`, `sourceUserId`).
 | `local-media:chunk` | `LocalMediaChunkMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
 | `local-media:ready` | `LocalMediaReadyMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
 | `viewer:remint` | `ViewerRemintMessage` | `ws/client/media.rs` | [01](01-ws-envelope-client.md) |
-| `local-media:webrtc:signal` | `LocalMediaSignalMessage` | `ws/client/signal.rs` | [01](01-ws-envelope-client.md) |
 
-Signal body types: `SignalBody { type: SignalType, sdp?, candidate?, sdpMid?,
-sdpMLineIndex? }`, `SignalType = offer|answer|ice|hangup`.
-
-## WebSocket server → client (14)
+## WebSocket server → client (13)
 
 All `ServerMessage` variants (`ws/server/message.rs`) are serialized only.
 
@@ -56,7 +50,6 @@ All `ServerMessage` variants (`ws/server/message.rs`) are serialized only.
 | `room:error` | `RoomErrorMessage` | `{type, payload}` | [03](03-shared-room.md) |
 | `playlist:preview:result` | `PreviewResultMessage` | `{type, previewId, truncated, totalCount, entries}` | [04](04-shared-playback-playlist.md) |
 | `local-media:read` | `LocalMediaReadMessage` | `{type, roomId, requestId, targetUserId, localMediaId, start, end}` | [02](02-ws-server.md) |
-| `local-media:webrtc:signal` | `LocalMediaSignalReceiveMessage` | `{type, roomId, localMediaId, fromUserId, signal}` | [02](02-ws-server.md) |
 
 Every S2C type goes through a `ServerMessage` variant; the fan-out carries the
 typed message and the transport serializes it with `into_text`.
@@ -143,7 +136,7 @@ view with `StoredAccount::into_view`.
 
 | Rule | Where enforced |
 | --- | --- |
-| Enum spellings (`Role`, `OwnerKind`, `SponsorMode`, `AdvanceReason`, `SignalType`, `SessionKind`, `PlaybackMode`) | serde in this crate |
+| Enum spellings (`Role`, `OwnerKind`, `SponsorMode`, `AdvanceReason`, `SessionKind`, `PlaybackMode`) | serde in this crate |
 | Three-state / lenient optional decoders | `ws/envelope.rs` and `http/rooms.rs::opt_opt` |
 | Playback position and rate bounds | `shared/playback/command.rs::check_command` |
 | Username charset/length (3–32) | `crates/auth/src/local/mod.rs::validate_username` |
@@ -151,6 +144,5 @@ view with `StoredAccount::into_view`.
 | Display-name 64 chars, no control characters | API route `account_display` |
 | Admin list limit 50/200 clamp, `siteRole` values | `crates/api/src/routes/admin.rs` |
 | Media-check URL length 2048 | `crates/api/src/routes/media_check.rs` |
-| WebRTC signal body bounds | `crates/ws/src/signal.rs` |
 | Playlist item/entry limits, SSRF, membership | `bakawatch-realtime` / `bakawatch-media` |
 | Room record field backfill (`serde(default)`) | types in `room/state.rs`, `room/split.rs` |

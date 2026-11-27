@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 
 use bakawatch_realtime::room::actionlog::*;
-use bakawatch_realtime::room::ownership::OWNERSHIP_TRANSFERRED_ACTION;
+use bakawatch_realtime::room::ownership::{OWNERSHIP_TRANSFERRED_ACTION, transfer_ownership};
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::OwnerKind;
 use bakawatch_schema::room::action_detail::{
@@ -89,7 +89,7 @@ fn transfer_entry_carries_old_new_and_reason() {
         TransferReason::JoinMissing,
     ] {
         let mut s = rigged_state();
-        record_ownership_transfer(&mut s, "owner-0", "mod-1", reason, 2000, 500);
+        transfer_ownership(&mut s, "mod-1", OwnerKind::User, reason, 2000, 500);
         let entry = s.action_log.last().expect("transfer entry");
         assert_eq!(entry.action, OWNERSHIP_TRANSFERRED_ACTION);
         assert_eq!(
@@ -304,7 +304,14 @@ fn known_action_with_malformed_detail_stays_raw() {
 #[test]
 fn snapshot_json_round_trip_is_camel_case() {
     let mut s = rigged_state();
-    record_ownership_transfer(&mut s, "owner-0", "mod-1", TransferReason::Prune, 2000, 500);
+    transfer_ownership(
+        &mut s,
+        "mod-1",
+        OwnerKind::User,
+        TransferReason::Prune,
+        2000,
+        500,
+    );
     let snap = action_log_newest_first(&s);
     let json = serde_json::to_string(&snap).expect("serialize snapshot log");
     for name in [

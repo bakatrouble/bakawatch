@@ -1,5 +1,4 @@
 use bakawatch_schema::room::Role;
-use bakawatch_schema::ws::client::signal::SignalBody;
 use bakawatch_schema::ws::server::message::*;
 
 /// One constructed message per `ServerMessage` variant.
@@ -26,18 +25,6 @@ fn all_variants() -> Vec<ServerMessage> {
         ServerMessage::room_error_with_reason("resolve_failed", "boom"),
         ServerMessage::preview_result("p1".to_owned(), false, 0, Vec::new()),
         ServerMessage::local_media_read("room-1", "q1", "owner-1", "m1", 0, 99),
-        ServerMessage::local_media_signal_receive(
-            "room-1",
-            "u1",
-            "m1",
-            SignalBody {
-                signal_type: bakawatch_schema::ws::SignalType::Offer,
-                sdp: Some("v=0".to_owned()),
-                candidate: None,
-                sdp_mid: None,
-                sdp_mline_index: None,
-            },
-        ),
     ]
 }
 
@@ -59,7 +46,6 @@ fn every_variant_reports_its_wire_type() {
         "room:error",
         "playlist:preview:result",
         "local-media:read",
-        "local-media:webrtc:signal",
     ];
     let messages = all_variants();
     assert_eq!(messages.len(), expected.len());

@@ -42,7 +42,7 @@ No side effects, no errors.
 | `DnsLookupError` | `enum { Failed(String), NoAddresses(String) }` | Messages `DNS lookup failed for {0}`, `DNS lookup returned no addresses for {0}` |
 | `trait DnsLookup` | `fn lookup(&self, hostname: &str) -> Result<Vec<IpAddr>, DnsLookupError>` | Synchronous; production impl `dns::SystemDns`, tests use a fake |
 | `UrlSafetyError` | `enum { InvalidUrl, UnsupportedScheme, BlockedHostname(String), BlockedIp(String), DnsLookupFailed(String) }` | `invalid URL`, `only http and https URLs are allowed`, `blocked hostname: {0}`, `blocked IP address: {0}`, `DNS lookup failed for {0}` |
-| `AllowListError` | `enum { Empty(usize), Malformed(usize, String), NeverAllowlisted(usize, String) }` | Startup errors; `Empty` is declared but `from_entries` skips blank entries instead of raising it |
+| `AllowListError` | `enum { Malformed(usize, String), NeverAllowlisted(usize, String) }` | Startup errors; `from_entries` skips blank entries |
 
 ### `AllowList`
 

@@ -93,8 +93,7 @@ The room WebSocket upgrade. The message protocol is documented in `src/docs/asyn
   `(room, user)` (`crates/ratelimit/src/room.rs`): `playback:play`/`pause` 20 cells refilled
   every 250 ms; `playback:seek` 600 cells at 1 per 10 ms; `seek:preview` 480 cells at 1 per
   50 ms; `participant:update` 30 cells at 1 per 500 ms; `cursor:point` 60 cells at 1 per
-  50 ms; `local-media:webrtc:signal` 60 cells at 1 per ~333 ms with 4 cells per message;
-  `playlist:preview` 30 cells at 1 per 2 s. The dispatch router checks the bucket before the
+  50 ms; `playlist:preview` 30 cells at 1 per 2 s. The dispatch router checks the bucket before the
   handler and answers a denied message with `room:error` whose payload is
   `{code: "rate_limited", retryAfterMs}` (`crates/realtime/src/dispatch/router/checks.rs`).
 - **Responses**: `101 Switching Protocols`; `503` (bare status) while the server is draining.

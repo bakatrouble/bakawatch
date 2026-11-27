@@ -1,25 +1,23 @@
-# Client → server: local-file relay, viewer token, WebRTC signaling
+# Client → server: local-file relay and viewer token
 
-Sources: `crates/schema/src/ws/client/{media,signal}.rs`,
-`crates/ws/src/inbound/local_media.rs`, `crates/ws/src/signal.rs`,
+Sources: `crates/schema/src/ws/client/media.rs`,
+`crates/ws/src/inbound/local_media.rs`,
 `crates/realtime/src/hub/local_media.rs`,
 `crates/realtime/src/playlist/local.rs`,
 `crates/media/src/local/{relay,viewer,serve}.rs`,
 `crates/store/src/media.rs`,
 `web/src/composables/useLocalShare.ts`.
 
-Four message types for provider-held local files and P2P signaling. None of
-them has a buffering wait, ticker, or snapshot beyond the one the relay flip
-produces.
+Three message types for provider-held local files. None of them has a
+buffering wait, ticker, or snapshot beyond the one the relay flip produces.
 
 | Type | Gate | Bucket | Direct reply |
 | --- | --- | --- | --- |
 | `local-media:chunk` | mutate | none | none (only `invalid_payload`/`unauthorized`) |
 | `local-media:ready` | mutate | none | none |
 | `viewer:remint` | none | none | `session:capabilities` |
-| `local-media:webrtc:signal` | none | `webrtc_signal` | none (only errors) |
 
-All four are intercepted by `dispatch_direct`
+All three are intercepted by `dispatch_direct`
 (`crates/ws/src/inbound/mod.rs`) before the router; each handler that mutates
 runs `gate::authorize(sock.session_kind, sock.role, <type>)` itself.
 
@@ -195,67 +193,3 @@ Store: one viewer-capability write. No fan-out.
 
 No sender in `web/src`. The web client only consumes `session:capabilities`
 (join mint) and refreshes its stored `viewerToken` when one arrives.
-
-## `local-media:webrtc:signal`
-
-### Wire shape
-
-| Field | Type | Meaning |
-| --- | --- | --- |
-| `type` | `"local-media:webrtc:signal"` | discriminator |
-| `requestId`, `roomId`, `sourceUserId` | strings | envelope |
-| `localMediaId` | string | media the P2P session bootstraps |
-| `targetUserId` | string | receiving participant, must be in the same room |
-| `signal` | `SignalBody` | see below |
-
-`SignalBody`: `type` = `"offer"` \| `"answer"` \| `"ice"` \| `"hangup"`;
-`sdp` (string?), `candidate` (string?), `sdpMid` (string?),
-`sdpMLineIndex` (i64?, wire name keeps the `MLine` capitalization).
-
-### Gate and validation
-
-- No gate: signaling is deliberately open to every role, guests included, so a
-  viewer can offer/answer the provider. The target must be a participant.
-- Bucket `webrtc_signal`: 60 cells, one message costs 4 cells (the client
-  batches up to 4), replenishment 1 per 20 s/60.
-- `parse_signal_message` (`crates/ws/src/signal.rs`): `localMediaId`
-  trimmed non-empty ≤ 128; `targetUserId` trimmed non-empty ≤ 128; `sdp` ≤
-  256 KiB; `candidate` ≤ 8 KiB; `sdpMid` ≤ 64 chars; `sdpMLineIndex` in
-  `0..=64`. Any violation → `invalid_payload`.
-
-### Handler chain
-
-```mermaid
-sequenceDiagram
-    participant A as Sender
-    participant R as "Router bucket"
-    participant H as "ws::signal::handle_webrtc_signal"
-    participant B as "RoomBackend"
-    participant F as "Fanout"
-    participant T as Target
-    A->>R: local-media:webrtc:signal
-    R->>H: RouteOutcome::Signal
-    H->>H: parse bounds
-    H->>H: room = envelope slug or joined room, sender id
-    H->>B: load_room(room) -> participants
-    H->>F: room_target(room, targetUserId, signal_event)
-    F->>T: local-media:webrtc:signal {roomId, localMediaId, fromUserId, signal}
-    Note over T: only the target user's sockets receive it
-```
-
-- `target_in_room` reads the room through `backend.load_room` and checks
-  `participants.contains_key(target)`; an unknown room counts as "not in room"
-  → `target_not_in_room`.
-- The S2C echo is rebuilt from the validated fields with the sender as
-  `fromUserId`; unknown client fields are stripped.
-- Nothing is stored (signals are ephemeral; no Valkey key).
-
-Errors: `invalid_payload` (bounds, missing room/identity), `target_not_in_room`,
-`rate_limited`. Accepted signals are fire-and-forget: the sender gets no ack.
-
-### Web reaction
-
-`local-media:webrtc:signal` is listed in `KNOWN_SERVER_TYPES` and bridged by
-`RoomSocket`, but no composable subscribes to it and no code sends it: the web
-player does not implement the P2P path (local files are served over the HTTP
-range route instead).

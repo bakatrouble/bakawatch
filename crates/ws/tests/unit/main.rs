@@ -6,5 +6,4 @@
 
 mod common;
 mod inbound;
-mod signal;
 mod transport;

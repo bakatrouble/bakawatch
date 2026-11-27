@@ -207,10 +207,6 @@ export function usePlaylist(
     // POST /api/rooms/{id}/playlist/items/local is not exposed here: the
     // local-share flow calls `addPlaylistLocal` directly.
 
-    // playlist:select {index} — removed: the playlist is a
-    // queue and row clicks must never switch the playing item (the server
-    // rejects select with `selection_locked`).
-
     // playlist:advance {itemId, reason} — the only playing-item switch
     // Skip from the panel, ended from end-of-media.
     function advanceItem(itemId: string, reason: 'skip' | 'ended'): boolean {

@@ -136,8 +136,6 @@ fn playlist_decode_accepts_valid_and_rejects_bad_shapes() {
     // One valid envelope per socket-kept command (the user-driven mutations
     // now decode through the REST DTOs instead).
     for (msg_type, fields) in [
-        ("playlist:select", json!({"index": 1})),
-        ("playlist:select", json!({})),
         (
             "playlist:advance",
             json!({"itemId": "item-1", "reason": "skip"}),

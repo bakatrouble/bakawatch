@@ -44,7 +44,7 @@ tooltips excluded.
 | `started` | `boolean` | `false` | yes (`invisible` before first playback) |
 | `narrow` | `boolean` | `false` | yes (splits into two pills) |
 | `lt200` | `boolean` | `false` | yes (hides time values, slider, skip) |
-| `lt240` | `boolean` | `false` | yes (extra right padding, tiny settings trigger) |
+| `lt240` | `boolean` | `false` | yes (extra right padding, compact settings menu) |
 | `lt280` | `boolean` | `false` | declared, not read |
 | `lt360` | `boolean` | `false` | declared, not read |
 | `lt384` | `boolean` | `false` | yes (hides remaining time and chapter title) |

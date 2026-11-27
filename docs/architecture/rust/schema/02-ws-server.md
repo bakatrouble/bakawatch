@@ -20,12 +20,12 @@ instead of an ad hoc `json!` literal.
 pub enum ServerMessage { ... }
 ```
 
-14 variants:
+13 variants:
 
 | Variant | Wire `type` | Inner struct | Carries `roomId` |
 | --- | --- | --- | --- |
 | `RoomSnapshot` | `room:snapshot` | `Box<RoomSnapshotMessage>` | yes |
-| `RoomControl` | `room:control` | `RoomControlMessage` | yes |
+| `RoomControl` | `room:control` | `Box<RoomControlMessage>` | yes |
 | `RoomDeleted` | `room:deleted` | `RoomDeletedMessage` | yes |
 | `RoomRenamed` | `room:renamed` | `RoomRenamedMessage` | yes (old slug) |
 | `RoomKicked` | `room:kicked` | `RoomKickedMessage` | yes |
@@ -37,7 +37,6 @@ pub enum ServerMessage { ... }
 | `RoomError` | `room:error` | `RoomErrorMessage` | no |
 | `PreviewResult` | `playlist:preview:result` | `PreviewResultMessage` | no |
 | `LocalMediaRead` | `local-media:read` | `LocalMediaReadMessage` | yes |
-| `LocalMediaSignalReceive` | `local-media:webrtc:signal` | `LocalMediaSignalReceiveMessage` | yes |
 
 `room_renamed(old_room_id, next_room_id)` is the move notice, fanned out on
 the old slug (`room_renamed_event` in `crates/realtime/src/dispatch/s2c.rs`);
@@ -62,7 +61,6 @@ the client re-joins `nextRoomId`.
 | `room_error_with_reason(code, reason)` | `room:error` (reason set) |
 | `preview_result(preview_id, truncated, total_count, entries)` | `playlist:preview:result` |
 | `local_media_read(room_id, request_id, target_user_id, local_media_id, start, end)` | `local-media:read` |
-| `local_media_signal_receive(room_id, from_user_id, local_media_id, signal)` | `local-media:webrtc:signal` |
 
 ### Accessors
 
@@ -95,19 +93,5 @@ Ask the provider for `[start, end]` of a local file. Fully flat, no nested
 
 `TYPE = "local-media:read"`; `new(...)` fills every field.
 
-### `LocalMediaSignalReceiveMessage` — `local-media:webrtc:signal`
-
-Forwarded P2P signal, rebuilt from validated C2S fields with the sender as
-`fromUserId`; unknown C2S fields are stripped. Delivered to the target user's
-sockets only.
-
-| Field | JSON | Notes |
-| --- | --- | --- |
-| `msg_type` | `type` | `local-media:webrtc:signal` |
-| `room_id` | `roomId` | Room both peers share |
-| `local_media_id` | `localMediaId` | Media the session bootstraps |
-| `from_user_id` | `fromUserId` | Signaling sender |
-| `signal` | `signal` | `SignalBody` |
-
-All three structs derive `Serialize` and `Deserialize`; the server only emits
+Both structs derive `Serialize` and `Deserialize`; the server only emits
 them.

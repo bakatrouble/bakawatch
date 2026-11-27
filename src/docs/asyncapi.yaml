@@ -16,8 +16,6 @@ channels:
         $ref: "#/components/messages/LocalMediaRead"
       CursorPoint:
         $ref: "#/components/messages/CursorPoint"
-      RoomDelete:
-        $ref: "#/components/messages/RoomDelete"
       RoomJoin:
         $ref: "#/components/messages/RoomJoin"
       LocalMediaChunk:
@@ -34,10 +32,6 @@ channels:
         $ref: "#/components/messages/SeekPreview"
       ViewerMediaPreferences:
         $ref: "#/components/messages/ViewerMediaPreferences"
-      LocalMediaSignalReceive:
-        $ref: "#/components/messages/LocalMediaSignalReceive"
-      LocalMediaSignal:
-        $ref: "#/components/messages/LocalMediaSignal"
       SessionClock:
         $ref: "#/components/messages/SessionClock"
       RoomJoinRejected:
@@ -70,8 +64,6 @@ channels:
         $ref: "#/components/messages/PlaylistItemTitle"
       PreviewResult:
         $ref: "#/components/messages/PreviewResult"
-      PlaylistSelect:
-        $ref: "#/components/messages/PlaylistSelect"
       PlaybackPlay:
         $ref: "#/components/messages/PlaybackPlay"
       PlaybackPause:
@@ -107,20 +99,6 @@ operations:
       false` clears it. Never seeks playback.
     tags:
     - name: presence
-  handle_room_delete:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/RoomDelete"
-    summary: Delete a room over the socket.
-    description: |-
-      The socket path is owner-only (a site admin who is not the owner cannot
-      delete over it; admin deletion is `DELETE /api/rooms/{id}`). The record is
-      deleted first, then `room:deleted` is fanned out and the transport closes
-      the room's sockets.
-    tags:
-    - name: room
   handle_join:
     action: send
     channel:
@@ -212,26 +190,6 @@ operations:
     description: Quality and source choices the provider adapts to.
     tags:
     - name: presence
-  signal_event:
-    action: receive
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaSignalReceive"
-    summary: Receive a WebRTC signal.
-    description: Offer, answer, or ICE candidate from the peer.
-    tags:
-    - name: local-media
-  handle_webrtc_signal:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaSignal"
-    summary: Exchange a WebRTC signal with a peer.
-    description: Offer, answer, or ICE candidate routed by target user.
-    tags:
-    - name: local-media
   clock_message:
     action: receive
     channel:
@@ -396,19 +354,6 @@ operations:
     description: The verdict for an earlier playlist:preview, with item previews.
     tags:
     - name: playlist
-  apply_sync_op:
-    action: send
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/PlaylistSelect"
-    summary: Ask to jump the playlist to an item.
-    description: |-
-      Always rejected: the queue has no click-to-play, so the server answers
-      `room:error` / `selection_locked`. The playing item moves only through
-      `playlist:advance`.
-    tags:
-    - name: playlist
   apply_play:
     action: send
     channel:
@@ -497,14 +442,6 @@ components:
       name: local-media:ready
       payload:
         $ref: "#/components/schemas/LocalMediaReadyMessage"
-    LocalMediaSignal:
-      name: local-media:webrtc:signal
-      payload:
-        $ref: "#/components/schemas/LocalMediaSignalMessage"
-    LocalMediaSignalReceive:
-      name: local-media:webrtc:signal
-      payload:
-        $ref: "#/components/schemas/LocalMediaSignalReceiveMessage"
     ParticipantUpdate:
       name: participant:update
       payload:
@@ -545,10 +482,6 @@ components:
       name: playlist:preview
       payload:
         $ref: "#/components/schemas/PlaylistPreviewMessage"
-    PlaylistSelect:
-      name: playlist:select
-      payload:
-        $ref: "#/components/schemas/PlaylistSelectMessage"
     PresenceBatch:
       name: presence:batch
       payload:
@@ -561,10 +494,6 @@ components:
       name: room:control
       payload:
         $ref: "#/components/schemas/RoomControlMessage"
-    RoomDelete:
-      name: room:delete
-      payload:
-        $ref: "#/components/schemas/RoomDeleteMessage"
     RoomDeleted:
       name: room:deleted
       payload:
@@ -948,61 +877,6 @@ components:
         Provider presence + relay meta publish (L01).
 
         `ready: false` unmarks the socket and may invalidate the room's viewers.
-    LocalMediaSignalMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `local-media:webrtc:signal`.
-          const: local-media:webrtc:signal
-        localMediaId:
-          type: string
-          description: Media the P2P session bootstraps.
-        targetUserId:
-          type: string
-          description: Receiving participant (must be in the same room).
-        signal:
-          $ref: "#/components/schemas/SignalBody"
-          description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
-      required:
-      - localMediaId
-      - targetUserId
-      - signal
-      allOf:
-      - $ref: "#/components/schemas/Envelope"
-      description: |-
-        P2P WebRTC signal, canonical name (L02, C2S side).
-
-        Validated and forwarded to the target user's socket only; the sender gets a reply solely on rejection. Never gated, so guests can offer/answer. The same wire name travels S2C as the forwarded echo (see `LocalMediaSignalReceiveMessage`).
-    LocalMediaSignalReceiveMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `local-media:webrtc:signal`.
-          const: local-media:webrtc:signal
-        roomId:
-          type: string
-          description: Room both peers share.
-        localMediaId:
-          type: string
-          description: Media the P2P session bootstraps.
-        fromUserId:
-          type: string
-          description: Signaling sender.
-        signal:
-          $ref: "#/components/schemas/SignalBody"
-          description: "Signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex`."
-      required:
-      - type
-      - roomId
-      - localMediaId
-      - fromUserId
-      - signal
-      description: |-
-        Forwarded P2P signal (L02, S2C side of `local-media:webrtc:signal`).
-
-        Rebuilt from the validated C2S fields with the sender as `fromUserId`; unknown C2S fields are stripped. Delivered to the target user's sockets only — never fanned out to the room.
     MediaStream:
       type: object
       properties:
@@ -1798,27 +1672,6 @@ components:
       - status
       additionalProperties: false
       description: "Resolver result for one item: `ready` or `error`, with the error text and, for a local file, its provider id."
-    PlaylistSelectMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `playlist:select`.
-          const: playlist:select
-        index:
-          type: integer
-          format: int64
-          minimum: 0
-          description: >-
-            0-based playlist position. The select op is rejected with `selection_locked`
-            without reading the position, so an absent index defaults (the payload is never
-            touched either).
-      allOf:
-      - $ref: "#/components/schemas/Envelope"
-      description: |-
-        Select an item by position (bounds-checked; the wire rejects it: rows never switch the playing item).
-
-        Rejected: the playlist is a queue and row clicks must never switch the playing item. The server answers `room:error` / `selection_locked`; use `playlist:advance` to move the playing item.
     PresenceBatchBody:
       type: object
       properties:
@@ -2024,26 +1877,6 @@ components:
       - $ref: "#/components/schemas/RoomPlaybackPayload"
         description: Playback-mutation shape.
       description: The two `room:control` payload shapes, told apart by their keys.
-    RoomDeleteMessage:
-      type: object
-      properties:
-        type:
-          type: string
-          description: Message name, fixed to `room:delete`.
-          const: room:delete
-        confirm:
-          type:
-          - string
-          - "null"
-          description: >-
-            Deletion confirmation; a mismatch nacks `room:error` / `confirm_mismatch`. A
-            wrongly typed value reads as absent (then mismatches).
-      allOf:
-      - $ref: "#/components/schemas/Envelope"
-      description: |-
-        Owner-only room deletion over WS (T25).
-
-        The caller proves ownership from the last `room:join`; success fans out `room:deleted` and the transport closes member sockets.
     RoomDeletedMessage:
       type: object
       properties:
@@ -2562,46 +2395,6 @@ components:
       - embed
       default: room
       description: Session kind from `room:join`. Defaults to `room`.
-    SignalBody:
-      type: object
-      properties:
-        type:
-          $ref: "#/components/schemas/SignalType"
-          description: "Signal kind: `offer`, `answer`, `ice`, or `hangup`."
-        sdp:
-          type:
-          - string
-          - "null"
-          description: SDP blob, at most 256 KiB.
-        candidate:
-          type:
-          - string
-          - "null"
-          description: ICE candidate, at most 8 KiB.
-        sdpMid:
-          type:
-          - string
-          - "null"
-          description: ICE media id, at most 64 chars.
-        sdpMLineIndex:
-          type:
-          - integer
-          - "null"
-          format: int64
-          description: >-
-            ICE media index, 0–64. The wire name keeps the `MLine` capitalization, which is
-            not standard camelCase.
-      required:
-      - type
-      description: "P2P signal body: `type` (`offer`/`answer`/`ice`/`hangup`) plus the `sdp`/`candidate`/`sdpMid`/`sdpMLineIndex` detail. Bounds are enforced by the signal handler after decoding."
-    SignalType:
-      type: string
-      enum:
-      - offer
-      - answer
-      - ice
-      - hangup
-      description: "The four signal kinds (`schemas.ts`: offer | answer | ice | hangup)."
     SkipRecord:
       type: object
       properties:

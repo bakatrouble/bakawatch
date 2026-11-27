@@ -54,14 +54,12 @@ pub enum HandlerId {
     ViewerPreferences,
     /// A T23 playlist preview (see [`crate::playlist::preview`]).
     PlaylistPreview,
-    /// An L02 P2P signal (see `bakawatch_ws::signal`).
-    Signal,
 }
 
 impl HandlerId {
     /// Which dispatch handler a wire `type` owns, if any.
-    /// `room:delete` and the local-media provider messages have none: the
-    /// transport intercepts them before routing.
+    /// The local-media provider messages have none: the transport
+    /// intercepts them before routing.
     #[must_use]
     pub fn for_message_type(msg_type: &str) -> Option<Self> {
         match msg_type {
@@ -72,13 +70,11 @@ impl HandlerId {
             "playback:rate" => Some(Self::Playback(PlaybackOp::Rate)),
             "sponsorblock:cancel" => Some(Self::Playback(PlaybackOp::SponsorCancel)),
             "sponsorblock:undo" => Some(Self::Playback(PlaybackOp::SponsorUndo)),
-            "playlist:select"
-            | "playlist:advance"
+            "playlist:advance"
             | "playlist:item:error"
             | "playlist:item:duration"
             | "playlist:item:title" => Some(Self::Playlist),
             "playlist:preview" => Some(Self::PlaylistPreview),
-            "local-media:webrtc:signal" => Some(Self::Signal),
             "participant:update" => Some(Self::ParticipantUpdate),
             "seek:preview" => Some(Self::SeekPreview),
             "cursor:point" => Some(Self::CursorPoint),
@@ -105,10 +101,6 @@ pub enum RouteOutcome {
     /// Run a T23 playlist preview: validate, enumerate flat, store, and
     /// reply `playlist:preview:result` on the sender's socket.
     PlaylistPreview,
-    /// Run an L02 P2P signal: validate and forward to the target user's
-    /// socket only. Signaling is never gated (see [`crate::room::gate`]);
-    /// the WS bucket above still applies.
-    Signal,
     /// Run `participant:update`: patch the sender's presence fields,
     /// persist, and fan out `presence:batch` to the room.
     ParticipantUpdate,
@@ -192,7 +184,6 @@ impl<C: Clock> Router<C> {
             Some(HandlerId::Playback(op)) => RouteOutcome::Playback(op),
             Some(HandlerId::Playlist) => RouteOutcome::Playlist,
             Some(HandlerId::PlaylistPreview) => RouteOutcome::PlaylistPreview,
-            Some(HandlerId::Signal) => RouteOutcome::Signal,
             Some(HandlerId::ParticipantUpdate) => RouteOutcome::ParticipantUpdate,
             Some(HandlerId::SeekPreview) => RouteOutcome::SeekPreview,
             Some(HandlerId::CursorPoint) => RouteOutcome::CursorPoint,

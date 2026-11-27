@@ -53,9 +53,6 @@ impl From<&PlaylistCmdError> for PlaylistRestError {
                 Self::Unauthorized("owner or moderator role required for playlist mutations")
             }
             PlaylistCmdError::OutOfRange | PlaylistCmdError::BadPayload => Self::InvalidPayload,
-            PlaylistCmdError::SelectLocked => {
-                Self::Unauthorized("row clicks never switch the playing item")
-            }
         }
     }
 }

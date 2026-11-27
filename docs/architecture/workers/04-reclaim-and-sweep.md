@@ -240,8 +240,8 @@ flowchart TD
 
 ### Messages it sends
 
-None. Deletion through the owner's `room:delete` command is the path that fans
-out `room:deleted`; the sweeper runs only for rooms with no members, so it
+None. Deletion through `DELETE /api/rooms/{id}` is the path that fans out
+`room:deleted`; the sweeper runs only for rooms with no members, so it
 announces nothing. Sockets that join such a room in the same window see
 `room_not_found` from the join path instead.
 
@@ -294,7 +294,8 @@ are not deleted.
 3. No successor (`prune_successor` is `None`) → dequeue, nothing changes.
 4. Otherwise `transfer_ownership_on_prune` on a copy, written with
    `cas_state` on the revision read at step 2. The log entry
-   `ownership.transferred` (`previousOwnerId`, `newOwnerId`) is part of that
+   `ownership.transferred` (`previousOwnerId`, `newOwnerId`, `reason:
+   "prune"`) is part of that
    write. On success → dequeue. On a CAS conflict the room stays queued and is
    judged again on the next pass.
 

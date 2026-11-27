@@ -9,15 +9,10 @@
 //!   the binary injects it into [`WsState`].
 
 pub mod inbound;
-pub mod signal;
 pub mod transport;
 
 pub(crate) use inbound::handle_binary_chunk;
 pub use inbound::{MaybeSession, SocketState, dispatch_inbound_envelope};
-pub use signal::{
-    SDP_MAX_LEN, SIGNAL_MESSAGE_TYPE, TARGET_NOT_IN_ROOM_CODE, handle_webrtc_signal, signal_event,
-    target_in_room,
-};
 pub use transport::heartbeat::{
     HeartbeatConfig, PING_INTERVAL, PONG_TIMEOUT, clock_message, now_ms,
 };

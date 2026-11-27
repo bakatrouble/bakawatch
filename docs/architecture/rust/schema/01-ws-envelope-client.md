@@ -3,16 +3,14 @@
 Files: `crates/schema/src/ws/mod.rs`, `crates/schema/src/ws/envelope.rs`,
 `crates/schema/src/ws/client/mod.rs`,
 `crates/schema/src/ws/client/message.rs`,
-`crates/schema/src/ws/client/media.rs`,
-`crates/schema/src/ws/client/signal.rs`.
+`crates/schema/src/ws/client/media.rs`.
 
 ## `ws/mod.rs`
 
 Re-exports: `MessageKind`, `PlaylistPreviewMessage`,
 `media::{LocalMediaChunkMessage, LocalMediaReadyMessage,
-ViewerRemintMessage}`, `ClientMessage`, `signal::{LocalMediaSignalMessage,
-SignalBody, SignalType}`, `Envelope`, `server::media::{LocalMediaReadMessage,
-LocalMediaSignalReceiveMessage}`, `ServerMessage`.
+ViewerRemintMessage}`, `ClientMessage`, `Envelope`,
+`server::media::LocalMediaReadMessage`, `ServerMessage`.
 
 The wire envelope is flat: `{type, requestId?, sourceUserId?, …fields inline}`.
 Every struct in this module models one message exactly that way. S2C events
@@ -59,20 +57,18 @@ They are `pub(crate)`: only this crate may use them.
 pub enum ClientMessage { ... }
 ```
 
-24 variants, one per wire `type`. Unknown `type` values fail the parse and the
+19 variants, one per wire `type`. Unknown `type` values fail the parse and the
 transport answers `invalid_payload`.
 
 | Variant | Wire `type` | Inner struct | Rate-limit bucket |
 | --- | --- | --- | --- |
 | `RoomJoin` | `room:join` | `RoomJoinMessage` | none |
-| `RoomDelete` | `room:delete` | `RoomDeleteMessage` | none |
 | `PlaybackPlay` | `playback:play` | `PlaybackPlayMessage` | `PlaybackToggle` |
 | `PlaybackPause` | `playback:pause` | `PlaybackPauseMessage` | `PlaybackToggle` |
 | `PlaybackSeek` | `playback:seek` | `PlaybackSeekMessage` | `PlaybackSeek` |
 | `PlaybackRate` | `playback:rate` | `PlaybackRateMessage` | none |
 | `SponsorBlockCancel` | `sponsorblock:cancel` | `SponsorCancelMessage` | none |
 | `SponsorBlockUndo` | `sponsorblock:undo` | `SponsorUndoMessage` | none |
-| `PlaylistSelect` | `playlist:select` | `PlaylistSelectMessage` | none |
 | `PlaylistAdvance` | `playlist:advance` | `PlaylistAdvanceMessage` | none |
 | `PlaylistItemError` | `playlist:item:error` | `PlaylistItemErrorMessage` | none |
 | `PlaylistItemDuration` | `playlist:item:duration` | `PlaylistItemDurationMessage` | none |
@@ -85,7 +81,6 @@ transport answers `invalid_payload`.
 | `LocalMediaChunk` | `local-media:chunk` | `LocalMediaChunkMessage` | none |
 | `LocalMediaReady` | `local-media:ready` | `LocalMediaReadyMessage` | none |
 | `ViewerRemint` | `viewer:remint` | `ViewerRemintMessage` | none |
-| `LocalMediaSignal` | `local-media:webrtc:signal` | `LocalMediaSignalMessage` | `WebrtcSignal` |
 
 `local-media:chunk` is the only variant without the shared envelope: its
 `requestId` doubles as the parked-read id, is required, and it carries no room.
@@ -100,10 +95,6 @@ transport answers `invalid_payload`.
 | `source_user_id()` | `Option<String>` | Same trim/empty rules as `Envelope::source_user`; chunk reads its own field |
 | `rate_limit_kind()` | `Option<MessageKind>` | Bucket table above; `room:join` has none |
 
-Observed doc-comment artifact: the `PlaylistSelect` variant carries both
-`/// Set the playlist loop mode.` and `/// Select an item ...`. The second line
-describes behaviour; the first is stale.
-
 ### `MessageKind` and bucket sizes (`ws/client/mod.rs`)
 
 | Variant | Documented budget |
@@ -113,7 +104,6 @@ describes behaviour; the first is stale.
 | `PlaybackToggle` | `playback:play` and `playback:pause` share one bucket (one toggle gesture) |
 | `ParticipantUpdate` | 30 per 15 s |
 | `CursorPoint` | 60 cells, one per 50 ms (20/s sustained) |
-| `WebrtcSignal` | 60 cells per 20 s, 4 cells per message |
 | `PlaylistPreview` | 30 per minute |
 
 The bucket arithmetic lives outside this crate; only the kind is defined here.
@@ -124,7 +114,7 @@ The bucket arithmetic lives outside this crate; only the kind is defined here.
   maps the six playback variants to `PlaybackCommand` and calls
   `check_command`; any other variant is `PlaybackError::InvalidPayload`.
 * `playlist_command_from_message(&ClientMessage) -> Result<PlaylistCommand, serde_json::Error>`
-  maps the five playlist variants; any other variant is a custom decode error
+  maps the four playlist variants; any other variant is a custom decode error
   ("not a playlist command").
 
 ### `PlaylistPreviewMessage`
@@ -170,35 +160,3 @@ Binary fast path: `u32 BE id-len || requestId || raw bytes`. Late or unknown
 
 Fields: `type` and the flattened envelope only. Answers
 `session:capabilities` with a fresh `viewerToken` on the sender's socket.
-
-## Client signaling (`ws/client/signal.rs`)
-
-### `SignalBody`
-
-| Field | JSON | Optional | Notes |
-| --- | --- | --- | --- |
-| `signal_type` | `type` | no | `offer` / `answer` / `ice` / `hangup` (`SignalType`, lowercase) |
-| `sdp` | `sdp` | yes | SDP blob |
-| `candidate` | `candidate` | yes | ICE candidate |
-| `sdp_mid` | `sdpMid` | yes | ICE media id |
-| `sdp_mline_index` | `sdpMLineIndex` | yes | ICE media index; note the non-standard `MLine` capitalization |
-
-### `SignalType`
-
-`#[serde(rename_all = "lowercase")]`: `offer`, `answer`, `ice`, `hangup`.
-
-### `LocalMediaSignalMessage` — `local-media:webrtc:signal`
-
-Fields: `type`, envelope, `localMediaId: String`,
-`targetUserId: String` (must be in the same room), `signal: SignalBody`.
-
-Signaling is never gated, so a guest viewer can offer/answer the provider. The
-message is validated and forwarded to the target user's sockets only; the
-sender gets a reply only on rejection. Unknown C2S fields are stripped when the
-S2C echo is rebuilt.
-
-### Bounds on the signal body
-
-Not encoded in the type; enforced by the handler in
-`crates/ws/src/signal.rs` (`SDP_MAX_LEN = 256 KiB`, `CANDIDATE_MAX_LEN = 8 KiB`,
-`sdpMid` at most 64 chars, `sdpMLineIndex` 0–64).

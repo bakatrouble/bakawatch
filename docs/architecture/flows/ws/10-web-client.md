@@ -31,11 +31,10 @@ changes which view.
 - Close codes are not inspected; any close of the current socket schedules a
   reconnect unless latched.
 
-`KNOWN_SERVER_TYPES` (15): `room:snapshot`, `room:control`, `room:deleted`,
+`KNOWN_SERVER_TYPES` (14): `room:snapshot`, `room:control`, `room:deleted`,
 `room:renamed`, `room:kicked`, `room:join:rejected`, `room:admission:changed`,
 `session:capabilities`, `session:clock`, `presence:batch`, `room:error`,
-`playlist:preview:result`, `local-media:read`, `local-media:ready`,
-`local-media:webrtc:signal`.
+`playlist:preview:result`, `local-media:read`, `local-media:ready`.
 
 ## Envelope handling
 
@@ -104,21 +103,18 @@ flowchart LR
 | `playlist:preview:result` | `usePlaylist.onPreviewResult` | `preview`, `previewPending` | import dialog entries |
 | `local-media:read` | `useLocalShare.answerRead` | — | sends `local-media:chunk` (no UI) |
 | `local-media:ready` | (none) | — | — |
-| `local-media:webrtc:signal` | (none) | — | — |
 
 ## Sender map
 
 | C2S type | Web sender | Client-side gate |
 | --- | --- | --- |
 | `room:join` | `RoomSocket.sendJoin` (connect, retryJoin, rejoin) | — |
-| `room:delete` | none (REST `DELETE /api/rooms/{id}`) | — |
 | `playback:play` | `useRoomPlayback.sendPlayback`, `Control.vue sendPlay` | `canSend()` / `canMutate` |
 | `playback:pause` | `useRoomPlayback.sendPlayback`, `Control.vue sendPause` | same |
 | `playback:seek` | `useRoomPlayback.sendPlayback` (Room page), `Control.vue sendSeekBy` | same |
 | `playback:rate` | `Control.vue sendRate` | `canMutate` |
 | `sponsorblock:cancel` | `useRoomPlayback.sendSponsorCommand` ← `useSponsorBlockToasts` | `canSend()` |
 | `sponsorblock:undo` | same | `canSend()` |
-| `playlist:select` | none (removed on purpose) | — |
 | `playlist:advance` | `usePlaylist.advanceItem` (skip), `useRoomPlayback.sendAdvanceEnded` (ended) | skip: caller gated by panel; ended: connected + snapshot |
 | `playlist:item:error` | `useRoomPlayback.sendItemError` (owner or moderator; player failure after its retry) | `canMutate` |
 | `playlist:item:duration` | `useRoomPlayback.sendItemDuration` (current item without a known duration, once per item) | `canMutate` |
@@ -131,7 +127,6 @@ flowchart LR
 | `local-media:chunk` | `useLocalShare.answerRead` | — |
 | `local-media:ready` | `useLocalShare.shareFile` | — |
 | `viewer:remint` | none | — |
-| `local-media:webrtc:signal` | none | — |
 
 Client-side gates are stricter than the server's in two places:
 `participant:update` and `viewer:media:preferences` are only sent by
@@ -141,11 +136,7 @@ mutate-only on both sides.
 
 ## Messages with no consumer
 
-- `local-media:webrtc:signal` (the forwarded signal): bridged, never
-  subscribed; no web sender either, so the P2P path is not implemented in this
-  client.
-
-Every other S2C type has at least one subscriber (page-level or composable).
+Every S2C type has at least one subscriber (page-level or composable).
 `room:renamed` and `room:kicked` are handled on the room page only; the
 `Player`, `Control` and `Embed` surfaces ignore them and rely on the socket
 closing.

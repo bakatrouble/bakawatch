@@ -30,32 +30,6 @@ impl AdvanceReason {
     }
 }
 
-/// Select an item by position (bounds-checked; the wire rejects it: rows
-/// never switch the playing item).
-///
-/// Rejected: the playlist is a queue and row clicks must never switch the
-/// playing item. The server answers `room:error` / `selection_locked`; use
-/// `playlist:advance` to move the playing item.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-/// @openapi
-/// properties:
-///   type:
-///     const: "playlist:select"
-pub struct PlaylistSelectMessage {
-    /// Message name, fixed to `playlist:select`.
-    #[serde(rename = "type", default)]
-    pub msg_type: String,
-    /// Shared envelope (`requestId`, `roomId`, `sourceUserId`).
-    #[serde(flatten)]
-    pub envelope: Envelope,
-    /// 0-based playlist position. The select op is rejected with
-    /// `selection_locked` without reading the position, so an absent index
-    /// defaults (the payload is never touched either).
-    #[serde(default)]
-    pub index: u64,
-}
-
 /// Advance the queue past its current item.
 ///
 /// Applies only when `itemId` is the current item's id (duplicates and
@@ -153,7 +127,6 @@ pub struct PlaylistItemTitleMessage {
 /// message. The transport decodes the flat envelope through this enum.
 #[derive(Clone, Debug)]
 pub enum PlaylistCommand {
-    Select(PlaylistSelectMessage),
     Advance(PlaylistAdvanceMessage),
     ItemError(PlaylistItemErrorMessage),
     ItemDuration(PlaylistItemDurationMessage),

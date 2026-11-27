@@ -5,9 +5,7 @@
 use serde_json::json;
 
 use bakawatch_realtime::playlist::advance::{AdvanceOutcome, advance};
-use bakawatch_realtime::playlist::cmd::{
-    PlaylistCmdError, PlaylistCtx, SELECT_LOCKED_CODE, remove, reorder,
-};
+use bakawatch_realtime::playlist::cmd::{PlaylistCmdError, PlaylistCtx, remove, reorder};
 use bakawatch_realtime::resolve::live::SyncOutcome;
 use bakawatch_realtime::room::playback::{apply_pause, projected_ms};
 use bakawatch_schema::room::action_detail::StoredActionLogDetail;
@@ -251,25 +249,6 @@ fn advance_on_last_item_is_noop() {
         .expect("empty advance never errors");
     assert_eq!(outcome, AdvanceOutcome::Noop);
     assert_eq!(empty, empty_before);
-}
-
-/// `playlist:select` no longer switches the playing item: the wire op is
-/// rejected with `selection_locked`, enforced here (both backends), not
-/// only in the UI.
-#[test]
-fn select_is_rejected_with_selection_locked() {
-    let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, NOW);
-    state.playlist.push(item("item-1", Some(10.0)));
-    state.playlist.push(item("item-2", Some(20.0)));
-    let before = state.clone();
-
-    let Err(err) = run_cmd(&mut state, "playlist:select", json!({"index": 1}), true) else {
-        panic!("select must be rejected");
-    };
-
-    assert_eq!(err, PlaylistCmdError::SelectLocked);
-    assert_eq!(err.code(), SELECT_LOCKED_CODE);
-    assert_eq!(state, before);
 }
 
 /// `playlist:advance` with an unknown reason is a bad payload.

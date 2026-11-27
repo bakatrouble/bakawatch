@@ -24,18 +24,17 @@ These are places where the code disagrees with its comments or with the publishe
 
 ## Unused code
 
-The full verified inventory is in [unused-code.md](unused-code.md): no item is unused anywhere, none is used only by tests or benches, and none is reachable only from other unused code. The list below is the first pass.
+The full verified inventory is in [unused-code.md](unused-code.md): no item is unused anywhere, 3 are used only by tests or benches (the typed action-log exports), and none is reachable only from other unused code. The list below is the first pass.
 
 - Workers with no production caller: `spawn_reclaim_task` (the variant without shutdown). (`spawn_caption_enrichment` was removed: captions come from the yt-dlp extract.) See [workers/README.md](workers/README.md).
 - Store methods with no production caller: `tokens::proxy_url` (no caller; listed in [unused-code.md](unused-code.md)). Removed: `RoomsRepo::register_room` (the claim writes the registry row), `LiveRoomsRepo::rename_record`, `Store::claim_room_slug`, `hgetall_many`, `mget_many` and `account_exists`. `release_room_slug` has a production caller (`LiveRoomsRepo::release_claim`). See [rust/store/README.md](rust/store/README.md).
 - Valkey keys no code writes were removed from `keys.rs`: `rate:{key}`, `app:alive`, `room:{id}:presence`, the legacy `user:*` and `audit:admin` builders, and the yt-dlp negative cache. (`room:pending-prunes` keeps its writer since SYNC-299.)
-- WS messages the web client never sends: `room:delete`, `playlist:select` (the server always refuses it), `local-media:webrtc:signal`. (`playlist:item:error`, `playlist:item:duration` and `playlist:item:title` are sent since SYNC-300.) (`viewer:remint` is sent by `useLocalSourceRetry.ts:57`; the first pass missed it.) The web client also has no handler for two server-to-client types. See [flows/ws/10-web-client.md](flows/ws/10-web-client.md).
-- `AllowListError::Empty` is never constructed. `is_native_provider` is duplicated in `check.rs` and `classify.rs`. `mint_synthetic_playlist` ignores `MintMeta::playlist_body`.
+- `is_native_provider` is duplicated in `check.rs` and `classify.rs`. `mint_synthetic_playlist` ignores `MintMeta::playlist_body`.
 - Several player component props and one emit are declared but unused. See [web/player/README.md](web/player/README.md).
 
 ## Published documents versus code
 
-**Fixed in `0d22ab5`.** AsyncAPI: seven descriptions now describe the code. Both `room:delete` items (who may delete, and the order of steps) were one fix. The `send`/`receive` direction and the binary `local-media:chunk` form stay as they are, because the WS client generator builds `ClientMessage`/`ServerMessage` from them. OpenAPI: all six description deviations are corrected, and `GET /api/thumbnails/{key}` is now documented. The served documents, `/api/ws` and the OTLP proxy stay out of the REST document on purpose. `room:renamed` now has a `ServerMessage` variant too, so the S2C union and the receive operations match one to one. The pre-fix analysis is kept in [flows/ws/11-asyncapi-check.md](flows/ws/11-asyncapi-check.md) and [flows/http/README.md](flows/http/README.md).
+**Fixed in `0d22ab5`.** AsyncAPI: seven descriptions now describe the code. Both deletion-description items were one fix. The `send`/`receive` direction and the binary `local-media:chunk` form stay as they are, because the WS client generator builds `ClientMessage`/`ServerMessage` from them. OpenAPI: all six description deviations are corrected, and `GET /api/thumbnails/{key}` is now documented. The served documents, `/api/ws` and the OTLP proxy stay out of the REST document on purpose. `room:renamed` now has a `ServerMessage` variant too, so the S2C union and the receive operations match one to one. The pre-fix analysis is kept in [flows/ws/11-asyncapi-check.md](flows/ws/11-asyncapi-check.md) and [flows/http/README.md](flows/http/README.md).
 
 ## Stale comments
 

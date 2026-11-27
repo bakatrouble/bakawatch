@@ -110,10 +110,10 @@ Depends on: `crate::room::state::append_action_log`,
 | Item | Signature | Behaviour / effects |
 | --- | --- | --- |
 | `OWNERSHIP_TRANSFERRED_ACTION` | `pub const &str = "ownership.transferred"` | Action-log action for every ownership change. |
-| `transfer_ownership` | `fn transfer_ownership(state: &mut RoomState, new_owner_id: &str, new_owner_kind: OwnerKind, now_ms: i64, action_log_limit: usize)` | Replaces `owner_id`, sets `owner_kind`, `owner_updated_at`, `updated_at`, increments `generation`. Promotes the new owner's participant row to `Role::Owner` when present. Previous owner keeps its role (demotion is a separate op). Appends one log entry with `{previousOwnerId, newOwnerId}`. Pure. |
+| `transfer_ownership` | `fn transfer_ownership(state: &mut RoomState, new_owner_id: &str, new_owner_kind: OwnerKind, reason: TransferReason, now_ms: i64, action_log_limit: usize)` | Replaces `owner_id`, sets `owner_kind`, `owner_updated_at`, `updated_at`, increments `generation`. Promotes the new owner's participant row to `Role::Owner` when present. Previous owner keeps its role (demotion is a separate op). Appends one log entry with `{previousOwnerId, newOwnerId, reason}`. Pure. |
 | `prune_successor` | `fn prune_successor(state: &RoomState) -> Option<String>` | Earliest connected moderator (excluding the current owner), else earliest connected guest; `None` when nobody can take it. Ties depend on `connected_at` only; ordering among equal stamps follows map iteration (unstable). |
 | `OwnerKindResolver` | `trait { type Error; fn resolve_owner_kind(&self, user_id: &str) -> impl Future<Output = Result<OwnerKind, Self::Error>> + Send; }` | Trait seam so tests fake the accounts lookup. Production impl: `room::store::StoreOwnerKindResolver`. |
-| `transfer_ownership_on_prune` | `async fn transfer_ownership_on_prune<R: OwnerKindResolver>(state: &mut RoomState, resolver: &R, now_ms: i64, action_log_limit: usize) -> Result<Option<String>, R::Error>` | Picks the successor, resolves its kind, transfers. `Ok(None)` when nothing changed; resolver errors propagate. |
+| `transfer_ownership_on_prune` | `async fn transfer_ownership_on_prune<R: OwnerKindResolver>(state: &mut RoomState, resolver: &R, now_ms: i64, action_log_limit: usize) -> Result<Option<String>, R::Error>` | Picks the successor, resolves its kind, transfers with `TransferReason::Prune`. `Ok(None)` when nothing changed; resolver errors propagate. |
 
 Side effects: mutates state only; the caller persists (fenced CAS write) and
 fans out.
@@ -137,8 +137,6 @@ Depends on: `crate::room::ownership::OWNERSHIP_TRANSFERRED_ACTION`,
 | `transfer_detail` | `fn transfer_detail(old_owner_id: &str, new_owner_id: &str, reason: Option<TransferReason>) -> ActionLogDetail` | `OwnershipTransferredDetail` with old/new ids and the optional reason. |
 | `participant_kick_entry` | `fn participant_kick_entry(actor_id: &str, target_id: &str, role: Role, at: i64) -> ActionLogEntry` | Actor set; `ParticipantKick` detail `{targetId, role}` (the removed role). |
 | `participant_role_entry` | `fn participant_role_entry(actor_id: &str, target_id: &str, role: Role, at: i64) -> ActionLogEntry` | Actor set; `ParticipantRole` detail `{targetId, role}` (the new role). |
-| `transfer_entry_with_reason` | `fn transfer_entry_with_reason(old_owner_id, new_owner_id, reason, at: i64) -> ActionLogEntry` | Ownership-transfer entry with old/new/reason. |
-| `record_ownership_transfer` | `fn record_ownership_transfer(state: &mut RoomState, old_owner_id: &str, new_owner_id: &str, reason: TransferReason, at: i64, configured_limit: u32)` | Appends a transfer entry. Additive to `transfer_ownership`; used at call sites that move the owner themselves. |
 
 Note: `docs/actionlog` mentions `ActionLogSnapshotEntry` and
 `action_log_newest_first`; neither exists in this file — the newest-first view
@@ -158,12 +156,11 @@ Depends on: `crate::dispatch::join::SessionKind`, `bakawatch_schema::room::Role`
 | Item | Signature | Behaviour |
 | --- | --- | --- |
 | `UNAUTHORIZED_CODE` | `pub const &str = "unauthorized"` | `room:error` code. |
-| `OpClass` | `enum { Mutate, ManageSecurity }` | Mutation class of a C2S type. |
-| `op_class_for` | `fn op_class_for(msg_type: &str) -> Option<OpClass>` | `room:delete` → `ManageSecurity`. Playback commands, `sponsorblock:cancel/undo`, `playlist:select`, `playlist:item:error/duration/title`, `playlist:preview`, `seek:preview`, `viewer:media:preferences`, `local-media:chunk/ready` → `Mutate`. Everything else (including `room:join`, `playlist:advance`, `participant:update`, `local-media:webrtc:signal`) → `None` (not gated here). |
+| `OpClass` | `enum { Mutate }` | Mutation class of a C2S type. |
+| `op_class_for` | `fn op_class_for(msg_type: &str) -> Option<OpClass>` | Playback commands, `sponsorblock:cancel/undo`, `playlist:item:error/duration/title`, `playlist:preview`, `seek:preview`, `viewer:media:preferences`, `local-media:chunk/ready` → `Mutate`. Everything else (including `room:join`, `playlist:advance`, `participant:update`) → `None` (not gated here). |
 | `can_mutate` | `fn can_mutate(_session_kind: SessionKind, role: Role) -> bool` | `Owner | Moderator`. |
 | `authorize_advance` | `fn authorize_advance(role: Role, reason: &str) -> bool` | `skip` needs `can_mutate`; `ended` is allowed for every role; unknown reasons `false`. Runs in the transport; the advance op adds the duration check. |
-| `can_manage_security` | `fn can_manage_security(_session_kind: SessionKind, role: Role) -> bool` | `Owner` only. |
-| `authorize` | `fn authorize(session_kind: SessionKind, role: Role, msg_type: &str) -> bool` | `None` class → `true`; `Mutate` → `can_mutate`; `ManageSecurity` → `can_manage_security`. |
+| `authorize` | `fn authorize(session_kind: SessionKind, role: Role, msg_type: &str) -> bool` | `None` class → `true`; `Mutate` → `can_mutate`. |
 
 Side effects: none.
 

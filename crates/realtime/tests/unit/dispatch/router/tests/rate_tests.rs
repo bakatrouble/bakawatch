@@ -134,59 +134,9 @@ fn playlist_import_has_no_socket_handler() {
 }
 
 #[test]
-fn signal_routes_for_guests_and_buckets_after_its_burst() {
-    use bakawatch_ratelimit::room::{WEBRTC_SIGNAL_BATCH, WEBRTC_SIGNAL_CELLS};
-
-    let router = frozen_router();
-    let msg_type = "local-media:webrtc:signal";
-    assert_eq!(
-        HandlerId::for_message_type(msg_type),
-        Some(HandlerId::Signal)
-    );
-    // Guests pass the gate: signaling is not a mutation (L02).
-    assert!(matches!(
-        router.route(
-            msg_type,
-            rate_kind(msg_type),
-            None,
-            SessionKind::Room,
-            Role::Guest
-        ),
-        RouteOutcome::Signal
-    ));
-    let key = RoomUser::new("room-a", "user-1");
-    let burst = WEBRTC_SIGNAL_CELLS / WEBRTC_SIGNAL_BATCH;
-    for _ in 0..burst {
-        assert!(matches!(
-            router.route(
-                msg_type,
-                rate_kind(msg_type),
-                Some(&key),
-                SessionKind::Room,
-                Role::Guest
-            ),
-            RouteOutcome::Signal
-        ));
-    }
-    let RouteOutcome::Reply(denied) = router.route(
-        msg_type,
-        rate_kind(msg_type),
-        Some(&key),
-        SessionKind::Room,
-        Role::Guest,
-    ) else {
-        panic!("exhausted webrtc:signal bucket must reply");
-    };
-    let (code, retry_after_ms) = reply_error(&denied[0]);
-    assert_eq!(code, RATE_LIMITED_CODE);
-    assert!(retry_after_ms.is_some());
-}
-
-#[test]
 fn playlist_types_route_to_playlist_for_mutators() {
     let router = Router::new();
     for msg_type in [
-        "playlist:select",
         "playlist:advance",
         "playlist:item:error",
         "playlist:item:duration",

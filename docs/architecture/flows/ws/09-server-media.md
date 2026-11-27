@@ -123,32 +123,3 @@ file registry; a missing file answers the JSON error
 `read_failed`. Successful bytes go out as the binary chunk frame, with the JSON
 base64 form as fallback. Only the sharing tab holds the file registered, and the
 server now addresses reads to it alone.
-
-## `local-media:webrtc:signal` (forwarded signal)
-
-### Wire shape
-
-Fully flat:
-
-```
-{ type: "local-media:webrtc:signal", roomId, localMediaId, fromUserId,
-  signal: {type: "offer"|"answer"|"ice"|"hangup",
-           sdp?, candidate?, sdpMid?, sdpMLineIndex?} }
-```
-
-Built by `ws::signal::signal_event` from the validated C2S fields:
-`fromUserId` is the sender, unknown client fields are stripped.
-
-### Emitter and delivery
-
-`ws::signal::handle_webrtc_signal` publishes
-`FanoutEvent::room_target(room, targetUserId, signal_event(...))`. Only the
-target user's sockets in that room receive it (`delivers_to` compares the
-event's `target_user_id` with the socket's `user_id`). Nothing is persisted and
-the frame never reaches the room at large.
-
-### Client reaction
-
-No consumer in the web client: the type is in `KNOWN_SERVER_TYPES` (so it is
-bridged and typed) but no composable subscribes, and nothing sends the C2S
-counterpart.
