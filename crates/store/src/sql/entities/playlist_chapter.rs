@@ -3,6 +3,10 @@
 
 use sea_orm::entity::prelude::*;
 
+use bakawatch_schema::room::PlaylistChapter;
+
+use super::sql_int;
+
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "playlist_item_chapters")]
 pub struct Model {
@@ -36,3 +40,28 @@ impl Related<super::playlist_item::Entity> for Entity {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+
+impl Model {
+    /// The chapter row of `chapter` at `ord` in `item_id`.
+    #[must_use]
+    pub fn from_chapter(slug: &str, item_id: &str, ord: usize, chapter: &PlaylistChapter) -> Self {
+        Self {
+            slug: slug.to_owned(),
+            item_id: item_id.to_owned(),
+            ord: i64::try_from(ord).unwrap_or(i64::MAX),
+            start_ms: sql_int(chapter.start_ms),
+            end_ms: sql_int(chapter.end_ms),
+            title: chapter.title.clone(),
+        }
+    }
+
+    /// The chapter this row holds.
+    #[must_use]
+    pub fn into_chapter(self) -> PlaylistChapter {
+        PlaylistChapter {
+            start_ms: self.start_ms.max(0).unsigned_abs(),
+            end_ms: self.end_ms.max(0).unsigned_abs(),
+            title: self.title,
+        }
+    }
+}

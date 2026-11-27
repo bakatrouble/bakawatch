@@ -5,7 +5,10 @@
 //! date-time.
 
 use bakawatch_schema::audit::AuditAction;
+use sea_orm::Set;
 use sea_orm::entity::prelude::*;
+
+use crate::repos::audit::AuditEntry;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "audits")]
@@ -26,3 +29,26 @@ pub struct Model {
 pub enum Relation {}
 
 impl ActiveModelBehavior for ActiveModel {}
+
+impl From<Model> for AuditEntry {
+    fn from(row: Model) -> Self {
+        Self {
+            actor: row.actor,
+            action: row.action,
+            target: row.target,
+            occurred_at: row.occurred_at,
+        }
+    }
+}
+
+impl From<&AuditEntry> for ActiveModel {
+    fn from(entry: &AuditEntry) -> Self {
+        Self {
+            actor: Set(entry.actor.clone()),
+            action: Set(entry.action),
+            target: Set(entry.target.clone()),
+            occurred_at: Set(entry.occurred_at),
+            ..Default::default()
+        }
+    }
+}

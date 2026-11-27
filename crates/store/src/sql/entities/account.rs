@@ -7,6 +7,7 @@
 
 use sea_orm::entity::prelude::*;
 
+use crate::repos::accounts::StoredAccount;
 use bakawatch_schema::room::SiteRole;
 use sea_orm::prelude::TimeDateTimeWithTimeZone;
 
@@ -41,3 +42,17 @@ impl Related<super::identity::Entity> for Entity {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+
+impl From<Model> for StoredAccount {
+    fn from(row: Model) -> Self {
+        Self {
+            uid: row.uid,
+            username: row.username,
+            display_name: row.display_name.filter(|name| !name.is_empty()),
+            password_hash: row.password_hash,
+            site_role: row.site_role,
+            disabled: row.disabled,
+            created_at: row.created_at,
+        }
+    }
+}

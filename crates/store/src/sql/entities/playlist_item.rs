@@ -7,7 +7,11 @@
 
 use sea_orm::entity::prelude::*;
 
-use bakawatch_schema::room::ItemSourceKind;
+use bakawatch_schema::room::{DurableItem, ItemSourceKind, PlaylistChapter, SponsorSegment};
+
+use super::rust_int;
+use super::sql_int;
+use crate::sql::SqlStoreError;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "playlist_items")]
@@ -70,3 +74,56 @@ impl Related<super::playlist_segment::Entity> for Entity {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+
+impl Model {
+    /// The `playlist_items` row of `item` at `position`.
+    #[must_use]
+    pub fn from_item(slug: &str, position: usize, item: &DurableItem) -> Self {
+        Self {
+            slug: slug.to_owned(),
+            item_id: item.id.clone(),
+            position: i64::try_from(position).unwrap_or(i64::MAX),
+            name: item.name.clone(),
+            source_kind: item.source_kind,
+            source_url: item.source_url.clone(),
+            duration_seconds: item.duration_seconds,
+            duration_ms: item.duration_ms,
+            thumbnail_url: item.thumbnail_url.clone(),
+            author: item.author.clone(),
+            imported_from_playlist_id: item.imported_from_playlist_id.clone(),
+            local_media_id: item.local_media_id.clone(),
+            local_mime_type: item.local_mime_type.clone(),
+            local_size_bytes: item.local_size_bytes.map(sql_int),
+            local_origin_user_id: item.local_origin_user_id.clone(),
+        }
+    }
+
+    /// The durable item of this row, with the chapter and segment rows that
+    /// belong to it.
+    pub fn into_item(
+        self,
+        chapters: Vec<PlaylistChapter>,
+        sponsor_segments: Vec<SponsorSegment>,
+    ) -> Result<DurableItem, SqlStoreError> {
+        Ok(DurableItem {
+            id: self.item_id,
+            name: self.name,
+            source_kind: self.source_kind,
+            source_url: self.source_url,
+            duration_seconds: self.duration_seconds,
+            duration_ms: self.duration_ms,
+            thumbnail_url: self.thumbnail_url,
+            author: self.author,
+            imported_from_playlist_id: self.imported_from_playlist_id,
+            local_media_id: self.local_media_id,
+            local_mime_type: self.local_mime_type,
+            local_size_bytes: self
+                .local_size_bytes
+                .map(|bytes| rust_int(bytes, "local size"))
+                .transpose()?,
+            local_origin_user_id: self.local_origin_user_id,
+            chapters,
+            sponsor_segments,
+        })
+    }
+}

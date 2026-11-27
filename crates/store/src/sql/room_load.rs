@@ -48,7 +48,7 @@ pub(crate) async fn load_rooms<C: ConnectionTrait>(
         let mut children = load_children(db, chunk).await?;
         for row in chunk {
             let kids = children.remove(&row.slug).unwrap_or_default();
-            match record_from_rows(row, &kids) {
+            match record_from_rows(row, kids) {
                 Ok(record) => out.push(DurableRow {
                     record,
                     revision: row.revision,

@@ -34,3 +34,21 @@ impl Related<super::room::Entity> for Entity {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+
+impl Model {
+    /// The role row of `user_id` in `slug`.
+    #[must_use]
+    pub fn from_role(slug: &str, user_id: &str, role: Role) -> Self {
+        Self {
+            slug: slug.to_owned(),
+            user_id: user_id.to_owned(),
+            role,
+        }
+    }
+
+    /// The user and role this row holds.
+    #[must_use]
+    pub fn into_pair(self) -> (String, Role) {
+        (self.user_id, self.role)
+    }
+}

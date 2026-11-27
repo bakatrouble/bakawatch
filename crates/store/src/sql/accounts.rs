@@ -20,18 +20,6 @@ use crate::repos::admin::IdentityLink;
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
 use bakawatch_schema::room::SiteRole;
 
-fn row_to_account(row: account::Model) -> StoredAccount {
-    StoredAccount {
-        uid: row.uid,
-        username: row.username,
-        display_name: row.display_name.filter(|s| !s.is_empty()),
-        password_hash: row.password_hash,
-        site_role: row.site_role,
-        disabled: row.disabled,
-        created_at: row.created_at,
-    }
-}
-
 async fn name_taken(db: &DatabaseConnection, lower: &str) -> Result<bool, SqlStoreError> {
     Ok(account::Entity::find()
         .filter(account::Column::UsernameLower.eq(lower))
@@ -95,7 +83,7 @@ impl SqlStore {
         Ok(account::Entity::find_by_id(uid.to_owned())
             .one(&self.db)
             .await?
-            .map(row_to_account))
+            .map(StoredAccount::from))
     }
 }
 
@@ -193,10 +181,7 @@ impl SqlStore {
             .all(&self.db)
             .await?
             .into_iter()
-            .map(|row| IdentityLink {
-                provider: row.provider,
-                linked_at: row.created_at,
-            })
+            .map(IdentityLink::from)
             .collect())
     }
 

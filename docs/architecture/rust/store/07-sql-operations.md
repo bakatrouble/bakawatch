@@ -13,7 +13,7 @@ They return `Result<_, SqlStoreError>`.
 
 | Item | Behaviour |
 | --- | --- |
-| `row_to_account(row: account::Model) -> StoredAccount` | Maps the row; `display_name` is filtered so an empty string becomes `None` |
+| `From<account::Model> for StoredAccount` (`sql/entities/account.rs`) | Maps the row; `display_name` is filtered so an empty string becomes `None` |
 | `username_lower(username) -> String` (`repos/accounts.rs`) | The one normalization: `username.to_lowercase()`, stored as `username_lower` and used for every lookup |
 | `name_taken(db, lower) -> Result<bool>` | `SELECT ... WHERE username_lower = lower` |
 | `uid_taken(db, uid) -> Result<bool>` | `find_by_id` |

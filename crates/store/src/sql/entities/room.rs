@@ -11,9 +11,11 @@
 
 use sea_orm::entity::prelude::*;
 
-use bakawatch_schema::room::{OwnerKind, Role};
+use bakawatch_schema::room::{Creator, DurableRoom, OwnerKind, Role, RoomSecurity};
 
 use super::sponsor_block::SponsorBlockJson;
+use super::{rust_int, sql_int};
+use crate::sql::SqlStoreError;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "rooms")]
@@ -80,3 +82,51 @@ impl Related<super::playlist_item::Entity> for Entity {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+
+impl Model {
+    /// The `rooms` row of `record` at `revision`.
+    #[must_use]
+    pub fn from_record(record: &DurableRoom, revision: i64) -> Self {
+        Self {
+            slug: record.room_id.clone(),
+            owner_id: record.owner_id.clone(),
+            owner_kind: record.owner_kind,
+            owner_updated_at: record.owner_updated_at,
+            creator_id: record.creator.id.clone(),
+            creator_kind: record.creator.kind,
+            youtube_iframe: record.youtube_iframe,
+            sponsor_block: record.sponsor_block.clone().map(SponsorBlockJson::from),
+            display_name: record.display_name.clone(),
+            permanent: record.permanent,
+            empty_since: record.empty_since,
+            join_password_enabled: record.room_security.join_password_enabled,
+            join_password_updated_at: record.room_security.join_password_updated_at,
+            join_password_hash: record.room_security.join_password_hash.clone(),
+            join_password_salt: record.room_security.join_password_salt.clone(),
+            admission_version: sql_int(record.room_security.admission_version),
+            default_join_role: record.room_security.default_join_role,
+            revision,
+            created_at: record.created_at,
+            instance_id: TextUuid(record.instance_id),
+            updated_at: record.updated_at,
+        }
+    }
+
+    /// The record's creator and join security. The caller attaches the child
+    /// rows' playlist and roles.
+    pub fn record_parts(&self) -> Result<(Creator, RoomSecurity), SqlStoreError> {
+        let creator = Creator {
+            id: self.creator_id.clone(),
+            kind: self.creator_kind,
+        };
+        let security = RoomSecurity {
+            join_password_enabled: self.join_password_enabled,
+            join_password_updated_at: self.join_password_updated_at,
+            admission_version: rust_int(self.admission_version, "admission version")?,
+            default_join_role: self.default_join_role,
+            join_password_hash: self.join_password_hash.clone(),
+            join_password_salt: self.join_password_salt.clone(),
+        };
+        Ok((creator, security))
+    }
+}

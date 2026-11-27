@@ -18,7 +18,7 @@ use super::SqlStoreError;
 use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
 use super::is_unique_violation;
 use super::room_load::DurableRow;
-use super::room_rows::{chapter_models, item_model, role_models, room_model, segment_models};
+use super::room_rows::role_models;
 
 /// Set the active-model fields whose values differ between `old` and `new`.
 macro_rules! set_changed {
@@ -58,7 +58,7 @@ pub(crate) async fn insert_room<C: ConnectionTrait>(
     txn: &C,
     record: &DurableRoom,
 ) -> Result<bool, SqlStoreError> {
-    let row = room_model(record, 0);
+    let row = room::Model::from_record(record, 0);
     match room::Entity::insert(room::ActiveModel::from(row))
         .exec(txn)
         .await
@@ -81,8 +81,8 @@ pub(crate) async fn update_room<C: ConnectionTrait>(
     loaded: &DurableRow,
     next: &DurableRoom,
 ) -> Result<bool, SqlStoreError> {
-    let old = room_model(&loaded.record, loaded.revision);
-    let new = room_model(next, loaded.revision.saturating_add(1));
+    let old = room::Model::from_record(&loaded.record, loaded.revision);
+    let new = room::Model::from_record(next, loaded.revision.saturating_add(1));
     let mut am = settings_changes(&old, &new);
     security_changes(&old, &new, &mut am);
     let result = room::Entity::update_many()
@@ -129,11 +129,10 @@ async fn insert_item<C: ConnectionTrait>(
     position: usize,
     item: &DurableItem,
 ) -> Result<(), SqlStoreError> {
-    playlist_item::Entity::insert(playlist_item::ActiveModel::from(item_model(
-        slug, position, item,
-    )))
-    .exec(txn)
-    .await?;
+    let row = playlist_item::Model::from_item(slug, position, item);
+    playlist_item::Entity::insert(playlist_item::ActiveModel::from(row))
+        .exec(txn)
+        .await?;
     insert_chapters(txn, slug, &item.id, item).await?;
     insert_segments(txn, slug, &item.id, item).await
 }
@@ -144,7 +143,12 @@ async fn insert_chapters<C: ConnectionTrait>(
     item_id: &str,
     item: &DurableItem,
 ) -> Result<(), SqlStoreError> {
-    let rows = chapter_models(slug, item_id, &item.chapters);
+    let rows: Vec<_> = item
+        .chapters
+        .iter()
+        .enumerate()
+        .map(|(ord, chapter)| playlist_chapter::Model::from_chapter(slug, item_id, ord, chapter))
+        .collect();
     if rows.is_empty() {
         return Ok(());
     }
@@ -162,7 +166,12 @@ async fn insert_segments<C: ConnectionTrait>(
     item_id: &str,
     item: &DurableItem,
 ) -> Result<(), SqlStoreError> {
-    let rows = segment_models(slug, item_id, &item.sponsor_segments);
+    let rows: Vec<_> = item
+        .sponsor_segments
+        .iter()
+        .enumerate()
+        .map(|(ord, segment)| playlist_segment::Model::from_segment(slug, item_id, ord, segment))
+        .collect();
     if rows.is_empty() {
         return Ok(());
     }
@@ -266,8 +275,8 @@ async fn update_item<C: ConnectionTrait>(
     prev: &DurableItem,
     item: &DurableItem,
 ) -> Result<(), SqlStoreError> {
-    let old_model = item_model(slug, 0, prev);
-    let new_model = item_model(slug, 0, item);
+    let old_model = playlist_item::Model::from_item(slug, 0, prev);
+    let new_model = playlist_item::Model::from_item(slug, 0, item);
     if old_model != new_model {
         write_item_columns(txn, slug, &item.id, item_set(new_model, position)).await?;
     } else if old_position != position {

@@ -6,7 +6,7 @@
 //! cap as the Valkey trim script drops the oldest rows past the cap.
 
 use sea_orm::entity::prelude::*;
-use sea_orm::{DatabaseConnection, QueryOrder, QuerySelect, Set};
+use sea_orm::{DatabaseConnection, QueryOrder, QuerySelect};
 
 use super::entities::audit;
 use super::{SqlStore, SqlStoreError};
@@ -19,13 +19,7 @@ pub(crate) async fn append_entry(
     db: &DatabaseConnection,
     entry: &AuditEntry,
 ) -> Result<(), SqlStoreError> {
-    let row = audit::ActiveModel {
-        actor: Set(entry.actor.clone()),
-        action: Set(entry.action),
-        target: Set(entry.target.clone()),
-        occurred_at: Set(entry.occurred_at),
-        ..Default::default()
-    };
+    let row = audit::ActiveModel::from(entry);
     audit::Entity::insert(row).exec(db).await?;
     let trim = format!(
         "DELETE FROM audits WHERE id NOT IN (SELECT id FROM audits ORDER BY id DESC LIMIT {})",
@@ -52,12 +46,7 @@ impl SqlStore {
             .all(&self.db)
             .await?
             .into_iter()
-            .map(|row| AuditEntry {
-                actor: row.actor,
-                action: row.action,
-                target: row.target,
-                occurred_at: row.occurred_at,
-            })
+            .map(AuditEntry::from)
             .collect())
     }
 }

@@ -103,14 +103,19 @@ composite `(slug, item_id)` key). Items are ordered by `position` and child
 rows by `ord` in memory. A page of rooms costs the same number of queries as
 one room. `load_room(db, slug)` is the single-room form.
 
-Rows become records in `sql/room_rows.rs`: `room_model(record, revision)`,
-`role_models`, `item_model(slug, position, item)`, `chapter_models`,
-`segment_models` go in; `record_from_rows(room, children)` comes out. The
-entity row types hold the typed columns (the schema's enums, the date-time
-columns, and the `SponsorBlockJson` JSON value); the timestamps are the same
-`OffsetDateTime` on both sides, so this module moves them unchanged. A row that does not decode after the query (a
-negative count) is `SqlStoreError::Corrupt`, never a silent default; a fixed-set
-text column outside its enum fails the row query itself.
+Each entity type converts itself in `sql/entities/`:
+`room::Model::from_record(record, revision)` and `record_parts()`, and the
+`from_item`/`into_item`, `from_chapter`/`into_chapter`,
+`from_segment`/`into_segment`, and `from_role`/`into_pair` pairs for the child
+rows. `sql/room_rows.rs` keeps only the assembly that no single entity owns:
+`record_from_rows(room, children)` ties the room row and the child rows it was
+loaded with into one `DurableRoom`, and `role_models(record)` fans a record's
+role map out into rows. The entity row types hold the typed columns (the
+schema's enums, the date-time columns, and the `SponsorBlockJson` JSON value);
+the timestamps are the same `OffsetDateTime` on both sides, so the conversions
+move them unchanged. A row that does not decode after the query (a negative
+count) is `SqlStoreError::Corrupt`, never a silent default; a fixed-set text
+column outside its enum fails the row query itself.
 
 ### Write transactions (`sql/room_write.rs`, `sql/txn.rs`)
 

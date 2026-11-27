@@ -8,6 +8,8 @@
 
 use sea_orm::entity::prelude::*;
 
+use crate::repos::admin::IdentityLink;
+
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "identities")]
 pub struct Model {
@@ -39,3 +41,12 @@ impl Related<super::account::Entity> for Entity {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+
+impl From<Model> for IdentityLink {
+    fn from(row: Model) -> Self {
+        Self {
+            provider: row.provider,
+            linked_at: row.created_at,
+        }
+    }
+}

@@ -300,8 +300,8 @@ type, which is `time::OffsetDateTime`; the workspace enables the feature on
 sea-orm). The domain types on the other side are `time::OffsetDateTime` too
 (room `owner_updated_at`, `created_at`, `updated_at`, `empty_since`,
 `join_password_updated_at`; account and identity `created_at`; audit
-`occurred_at`), so `room_rows.rs` and the account, identity, and audit writers
-map the values straight through with no conversion module.
+`occurred_at`), so the entity conversions (`sql/entities/`, `room_rows.rs`) map
+the values straight through with no conversion module.
 
 The realtime engine reads its clock as unix milliseconds (its playback and wait
 arithmetic is integer millis) and converts a reading to an instant once, at the

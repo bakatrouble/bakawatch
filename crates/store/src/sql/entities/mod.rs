@@ -17,3 +17,16 @@ pub mod playlist_segment;
 pub mod room;
 pub mod room_role;
 pub mod sponsor_block;
+
+use super::SqlStoreError;
+
+/// Unsigned domain value to its signed column value (saturating: no room
+/// reaches the bound, and a wrapped value would be worse).
+pub(super) fn sql_int(value: u64) -> i64 {
+    i64::try_from(value).unwrap_or(i64::MAX)
+}
+
+/// A signed column value back to its unsigned domain value.
+pub(super) fn rust_int(value: i64, what: &str) -> Result<u64, SqlStoreError> {
+    u64::try_from(value).map_err(|_| SqlStoreError::Corrupt(format!("{what} is negative")))
+}

@@ -3,7 +3,9 @@
 
 use sea_orm::entity::prelude::*;
 
-use bakawatch_schema::room::{SponsorActionType, SponsorCategory};
+use bakawatch_schema::room::{SponsorActionType, SponsorCategory, SponsorSegment};
+
+use super::sql_int;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel, Eq)]
 #[sea_orm(table_name = "playlist_item_sponsor_segments")]
@@ -41,3 +43,30 @@ impl Related<super::playlist_item::Entity> for Entity {
 }
 
 impl ActiveModelBehavior for ActiveModel {}
+
+impl Model {
+    /// The segment row of `segment` at `ord` in `item_id`.
+    #[must_use]
+    pub fn from_segment(slug: &str, item_id: &str, ord: usize, segment: &SponsorSegment) -> Self {
+        Self {
+            slug: slug.to_owned(),
+            item_id: item_id.to_owned(),
+            ord: i64::try_from(ord).unwrap_or(i64::MAX),
+            start_ms: sql_int(segment.start_ms),
+            end_ms: sql_int(segment.end_ms),
+            category: segment.category,
+            action_type: segment.action_type,
+        }
+    }
+
+    /// The segment this row holds.
+    #[must_use]
+    pub fn into_segment(self) -> SponsorSegment {
+        SponsorSegment {
+            start_ms: self.start_ms.max(0).unsigned_abs(),
+            end_ms: self.end_ms.max(0).unsigned_abs(),
+            category: self.category,
+            action_type: self.action_type,
+        }
+    }
+}
