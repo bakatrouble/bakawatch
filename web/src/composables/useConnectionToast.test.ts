@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-    CONNECTION_TOAST_ID,
-    FIRST_CONNECT_NOTICE_MS,
-    useConnectionToast,
-} from './useConnectionToast';
+import { useConnectionToast } from './useConnectionToast';
+
+// The first-connect notice waits one second before it speaks.
+const NOTICE_DELAY_MS = 1000;
+const TOAST_ID = 'room-connection';
 
 interface ToastRecord {
     id?: string | number;
@@ -38,7 +38,7 @@ vi.mock('@nuxt/ui/composables', () => ({
 }));
 
 function connectionTitle(): string | undefined {
-    return fake.toasts.find((toast) => toast.id === CONNECTION_TOAST_ID)?.title;
+    return fake.toasts.find((toast) => toast.id === TOAST_ID)?.title;
 }
 
 describe('useConnectionToast', () => {
@@ -54,20 +54,22 @@ describe('useConnectionToast', () => {
     it('stays quiet when the first connect succeeds quickly', () => {
         const connection = useConnectionToast();
         connection.onStatus('connecting');
-        vi.advanceTimersByTime(FIRST_CONNECT_NOTICE_MS - 1);
+        vi.advanceTimersByTime(NOTICE_DELAY_MS - 1);
         expect(fake.toasts).toHaveLength(0);
         connection.onStatus('open');
-        vi.advanceTimersByTime(FIRST_CONNECT_NOTICE_MS * 2);
+        vi.advanceTimersByTime(NOTICE_DELAY_MS * 2);
         expect(fake.toasts).toHaveLength(0);
     });
 
-    it('names a first connect that takes longer than a moment', () => {
+    it('names a first connect that takes longer than a second', () => {
         const connection = useConnectionToast();
         connection.onStatus('connecting');
-        vi.advanceTimersByTime(FIRST_CONNECT_NOTICE_MS);
+        vi.advanceTimersByTime(NOTICE_DELAY_MS - 1);
+        expect(fake.toasts).toHaveLength(0);
+        vi.advanceTimersByTime(1);
         expect(fake.toasts).toHaveLength(1);
         expect(fake.toasts[0]).toMatchObject({
-            id: CONNECTION_TOAST_ID,
+            id: TOAST_ID,
             title: 'Reconnecting…',
             description: 'Still connecting to the room.',
         });
@@ -84,7 +86,7 @@ describe('useConnectionToast', () => {
         expect(fake.toasts[0]?.description).toBe('The connection to the room dropped. Retrying.');
         // A second status flip updates the same toast, it does not stack.
         connection.onStatus('reconnecting');
-        expect(fake.toasts.filter((toast) => toast.id === CONNECTION_TOAST_ID)).toHaveLength(1);
+        expect(fake.toasts.filter((toast) => toast.id === TOAST_ID)).toHaveLength(1);
         connection.onStatus('open');
         expect(connectionTitle()).toBeUndefined();
         expect(fake.toasts).toHaveLength(1);
@@ -108,7 +110,7 @@ describe('useConnectionToast', () => {
         const connection = useConnectionToast();
         connection.onStatus('connecting');
         connection.dispose();
-        vi.advanceTimersByTime(FIRST_CONNECT_NOTICE_MS * 2);
+        vi.advanceTimersByTime(NOTICE_DELAY_MS * 2);
         expect(fake.toasts).toHaveLength(0);
     });
 });

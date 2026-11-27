@@ -12,13 +12,13 @@ import type { RoomSocket } from '../realtime/ws';
 import { notePresenceSend } from '../telemetry/events';
 
 // At least this often while joined (the heartbeat cadence).
-export const PRESENCE_HEARTBEAT_MS = 2000;
+const PRESENCE_HEARTBEAT_MS = 2000;
 // Immediate resend once the playhead moves this far from the last send.
 const PRESENCE_DRIFT_MS = 750;
 // Poll granularity: flag flips surface within one tick.
 const PRESENCE_POLL_MS = 500;
 // Reported while no player state is available.
-export const IDLE_PRESENCE: PresenceSnapshot = {
+const IDLE_PRESENCE: PresenceSnapshot = {
     paused: true,
     loading: false,
     error: null,

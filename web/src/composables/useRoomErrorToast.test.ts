@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { RoomSocket, WireMessage } from '../realtime/ws';
-import { describeRoomErrorToast, useRoomActionToast, useRoomErrorToast } from './useRoomErrorToast';
+import type { RoomSocket } from '../realtime/ws';
+import { useRoomActionToast, useRoomErrorToast } from './useRoomErrorToast';
 
 const added: unknown[] = [];
 
@@ -30,40 +30,15 @@ function emit(handlers: Map<string, Handler>, message: unknown): void {
     handlers.get('room:error')?.(message as never);
 }
 
-describe('describeRoomErrorToast', () => {
-    it('maps rate_limited with the retry wait', () => {
-        expect(
-            describeRoomErrorToast({
-                type: 'room:error',
-                payload: { code: 'rate_limited', retryAfterMs: 1500 },
-            } as unknown as WireMessage),
-        ).toBe('Too many actions; slow down a moment. Try again in 2s.');
-    });
-
-    it('maps rate_limited without a retry wait', () => {
-        expect(
-            describeRoomErrorToast({
-                type: 'room:error',
-                payload: { code: 'rate_limited' },
-            } as unknown as WireMessage),
-        ).toBe('Too many actions; slow down a moment.');
-    });
-
-    it('humanizes other codes', () => {
-        expect(
-            describeRoomErrorToast({
-                type: 'room:error',
-                payload: { code: 'invalid_payload' },
-            } as unknown as WireMessage),
-        ).toBe('Invalid payload.');
-    });
-
-    it('ignores non-error frames', () => {
-        expect(
-            describeRoomErrorToast({ type: 'room:snapshot' } as unknown as WireMessage),
-        ).toBeNull();
-    });
-});
+// Emits one room:error frame and returns the description of the toast it raised.
+function descriptionFor(payload: Record<string, unknown>): string | undefined {
+    added.length = 0;
+    const handlers = new Map<string, Handler>();
+    const controller = useRoomErrorToast(socketStub(handlers));
+    emit(handlers, { type: 'room:error', payload });
+    controller.dispose();
+    return (added.at(-1) as { description?: string } | undefined)?.description;
+}
 
 describe('useRoomActionToast', () => {
     it('toasts the description as a room error', () => {
@@ -108,5 +83,35 @@ describe('useRoomErrorToast', () => {
         expect(added[0]).toMatchObject({ title: 'Room error', description: 'Room not found.' });
         expect(onRoomMissing).toHaveBeenCalledTimes(1);
         controller.dispose();
+    });
+
+    it('turns rate_limited into a wait, rounding the retry up to whole seconds', () => {
+        expect(descriptionFor({ code: 'rate_limited', retryAfterMs: 1500 })).toBe(
+            'Too many actions; slow down a moment. Try again in 2s.',
+        );
+        expect(descriptionFor({ code: 'rate_limited', retryAfterMs: 1000 })).toBe(
+            'Too many actions; slow down a moment. Try again in 1s.',
+        );
+        expect(descriptionFor({ code: 'rate_limited', retryAfterMs: 1001 })).toBe(
+            'Too many actions; slow down a moment. Try again in 2s.',
+        );
+    });
+
+    it('omits the wait from rate_limited when no usable retry time is sent', () => {
+        const plain = 'Too many actions; slow down a moment.';
+        expect(descriptionFor({ code: 'rate_limited' })).toBe(plain);
+        expect(descriptionFor({ code: 'rate_limited', retryAfterMs: 0 })).toBe(plain);
+        expect(descriptionFor({ code: 'rate_limited', retryAfterMs: 'soon' })).toBe(plain);
+    });
+
+    it('humanizes other codes', () => {
+        expect(descriptionFor({ code: 'invalid_payload' })).toBe('Invalid payload.');
+        expect(descriptionFor({ code: 'x' })).toBe('X.');
+    });
+
+    it('reads an empty code as a generic room error, and a missing code as room-error', () => {
+        expect(descriptionFor({ code: '' })).toBe('Room error.');
+        expect(descriptionFor({ code: '   ' })).toBe('Room error.');
+        expect(descriptionFor({})).toBe('Room-error.');
     });
 });

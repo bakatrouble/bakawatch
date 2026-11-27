@@ -3,11 +3,11 @@
 import { useLocalStorage, useMediaQuery } from '@vueuse/core';
 import { computed } from 'vue';
 
-export const SIDEBAR_STORAGE_KEY = 'bakawatch.room.sidebar';
+const SIDEBAR_STORAGE_KEY = 'bakawatch.room.sidebar';
 
 type SidebarStoredState = 'open' | 'collapsed';
 
-export function serializeSidebarState(collapsed: boolean): SidebarStoredState {
+function serializeSidebarState(collapsed: boolean): SidebarStoredState {
     return collapsed ? 'collapsed' : 'open';
 }
 
@@ -16,7 +16,7 @@ export function serializeSidebarState(collapsed: boolean): SidebarStoredState {
  * (absent, corrupt) falls back to the viewport default (collapsed on narrow
  * screens). Split out so it is unit-testable without window/localStorage.
  */
-export function resolveSidebarCollapsed(stored: string | null, wideViewport: boolean): boolean {
+function resolveSidebarCollapsed(stored: string | null, wideViewport: boolean): boolean {
     if (stored === 'open') {
         return false;
     }
