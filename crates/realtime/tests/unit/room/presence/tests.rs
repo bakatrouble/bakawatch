@@ -12,7 +12,7 @@ use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, Role};
-use bakawatch_schema::shared::playback::command::MAX_POSITION_MS;
+use bakawatch_schema::shared::playback::MAX_POSITION_MS;
 use bakawatch_schema::shared::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };

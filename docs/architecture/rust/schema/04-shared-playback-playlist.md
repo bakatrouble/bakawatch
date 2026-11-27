@@ -1,17 +1,16 @@
 # Shared playback, playlist and media payloads
 
-Files: `crates/schema/src/shared/playback/mod.rs`,
-`shared/playback/command.rs`, `shared/playlist/mod.rs`,
+Files: `shared/playback.rs`, `shared/playlist/mod.rs`,
 `shared/playlist/command.rs`, `shared/playlist/import.rs`,
 `shared/media.rs`.
 
-## `PlaybackMode` (`shared/playback/mod.rs`)
+## `PlaybackMode` (`shared/playback.rs`)
 
 `#[serde(rename_all = "lowercase")]`: `direct` (browser fetches source URLs
 itself) or `relay` (browser must go through the server relay). Serialize only.
 Used by `CheckSuccess.playbackMode` and playlist item `playbackMode`.
 
-## Playback commands (`shared/playback/command.rs`)
+## Playback commands (`shared/playback.rs`)
 
 ### Constants
 
@@ -64,7 +63,7 @@ Enum wrapping the six structs; `op()` returns the `PlaybackOp`.
 | `check_current_time_ms(Option<f64>)` | Rejects non-finite, `< 0`, `> MAX_POSITION_MS` |
 | `check_target_ms(f64)` | Same range check |
 | `check_rate(f64)` | Rejects non-finite, `< 0.25`, `> 3.0` |
-| `check_command(&PlaybackCommand)` | Applies the above per variant; sponsor commands have no numeric checks |
+| `PlaybackCommand::validate()` | Applies the above per variant; sponsor commands have no numeric checks |
 
 `Err` from any of these means nack `invalid_payload`. The typed converter is
 `playback_command_from_message(&ClientMessage)` in `ws/client/mod.rs` (see

@@ -8,7 +8,7 @@ pub mod room;
 
 pub use fanout::FanoutEvent;
 pub use playback::PlaybackMode;
-pub use playback::command::{
+pub use playback::{
     PlaybackCommand, PlaybackError, PlaybackOp, PlaybackPauseMessage, PlaybackPlayMessage,
     PlaybackRateMessage, PlaybackSeekMessage, SponsorCancelMessage, SponsorUndoMessage,
 };

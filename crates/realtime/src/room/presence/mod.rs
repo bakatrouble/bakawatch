@@ -8,7 +8,7 @@
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::PresenceEntry;
-use bakawatch_schema::shared::playback::command::MAX_POSITION_MS;
+use bakawatch_schema::shared::playback::MAX_POSITION_MS;
 use bakawatch_schema::shared::{
     ParticipantUpdateMessage, SeekPreviewMessage, ViewerMediaPreferencesMessage,
 };

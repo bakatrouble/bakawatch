@@ -35,7 +35,7 @@ pub enum MessageKind {
 
 // Flat C2S playback commands (T11).
 //
-// Thin re-export of [`crate::shared::playback::command`]
+// Thin re-export of [`crate::shared::playback`]
 // plus the typed-message conversion (needs the [`ClientMessage`] union).
 // Owner or moderator only; guests are nacked before the handler runs.
 // Success answers nothing directly — the sender learns the new state through

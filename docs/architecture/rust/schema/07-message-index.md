@@ -12,12 +12,12 @@ shared `Envelope` (`requestId`, `roomId`, `sourceUserId`).
 | Wire `type` | Struct | File | Doc |
 | --- | --- | --- | --- |
 | `room:join` | `RoomJoinMessage` | `shared/room/join.rs` | [03](03-shared-room.md) |
-| `playback:play` | `PlaybackPlayMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
-| `playback:pause` | `PlaybackPauseMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
-| `playback:seek` | `PlaybackSeekMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
-| `playback:rate` | `PlaybackRateMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
-| `sponsorblock:cancel` | `SponsorCancelMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
-| `sponsorblock:undo` | `SponsorUndoMessage` | `shared/playback/command.rs` | [04](04-shared-playback-playlist.md) |
+| `playback:play` | `PlaybackPlayMessage` | `shared/playback.rs` | [04](04-shared-playback-playlist.md) |
+| `playback:pause` | `PlaybackPauseMessage` | `shared/playback.rs` | [04](04-shared-playback-playlist.md) |
+| `playback:seek` | `PlaybackSeekMessage` | `shared/playback.rs` | [04](04-shared-playback-playlist.md) |
+| `playback:rate` | `PlaybackRateMessage` | `shared/playback.rs` | [04](04-shared-playback-playlist.md) |
+| `sponsorblock:cancel` | `SponsorCancelMessage` | `shared/playback.rs` | [04](04-shared-playback-playlist.md) |
+| `sponsorblock:undo` | `SponsorUndoMessage` | `shared/playback.rs` | [04](04-shared-playback-playlist.md) |
 | `playlist:advance` | `PlaylistAdvanceMessage` | `shared/playlist/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playlist:item:error` | `PlaylistItemErrorMessage` | `shared/playlist/command.rs` | [04](04-shared-playback-playlist.md) |
 | `playlist:item:duration` | `PlaylistItemDurationMessage` | `shared/playlist/command.rs` | [04](04-shared-playback-playlist.md) |
@@ -138,7 +138,7 @@ view with `StoredAccount::into_view`.
 | --- | --- |
 | Enum spellings (`Role`, `OwnerKind`, `SponsorMode`, `AdvanceReason`, `SessionKind`, `PlaybackMode`) | serde in this crate |
 | Three-state / lenient optional decoders | `ws/envelope.rs` and `http/rooms.rs::opt_opt` |
-| Playback position and rate bounds | `shared/playback/command.rs::check_command` |
+| Playback position and rate bounds | `shared/playback.rs::PlaybackCommand::validate` |
 | Username charset/length (3–32) | `crates/auth/src/local/mod.rs::validate_username` |
 | Password minimum | `bakawatch-auth` (`effective_password_min`), reflected by `AuthPolicy` |
 | Display-name 64 chars, no control characters | API route `account_display` |

@@ -59,7 +59,7 @@ also only exists while the skin renders. The server re-checks the role.
 
 **Wire.** `playback:play` / `playback:pause`; optional `currentTimeMs` is
 advisory and range-checked `0..=86400000`
-(`crates/schema/src/shared/playback/command.rs:check_command`).
+(`crates/schema/src/shared/playback.rs:PlaybackCommand::validate`).
 
 **Backend chain.**
 
@@ -489,4 +489,4 @@ automatic mutes (the autoplay retry) are excluded through
 | Bad range/shape | handler decode | `room:error invalid_payload` | `Invalid payload.` |
 | Room gone | `update_room` | `room:error room_not_found` | toast + leave page |
 | CAS exhausted / store error | `room_state_update` | `room:error internal` | `Internal.` |
-| Seek to an absurd position | `check_command` / clamp | nack or clamp to duration | none / clamped |
+| Seek to an absurd position | `PlaybackCommand::validate` / clamp | nack or clamp to duration | none / clamped |
