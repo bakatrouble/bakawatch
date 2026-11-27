@@ -40,12 +40,9 @@ export const api = {
 };
 
 export type {
-    AdminRoomRow,
     AuthApiUser,
     AuthCredentials,
     DeleteAccountInput,
-    MeApiResponse,
-    MeApiUser,
     MediaCheckApiResponse,
     MediaCheckRequest,
     MyRoomRow,

@@ -3,7 +3,8 @@ until total) and the delete action // (DELETE /api/rooms/ { id}) hit the real ba
 <script setup lang="ts">
     import UButton from '@nuxt/ui/components/Button.vue';
     import { computed, ref } from 'vue';
-    import { type AdminRoomRow, ApiError } from '../../api';
+    import { ApiError } from '../../api';
+    import type { AdminRoomRow } from '../../api/generated/types.gen';
     import { useDeleteRoomMutation } from '../../api/mutations';
     import { useAdminRoomsQuery } from '../../api/queries';
     import DeleteRoomDialog from '../room/DeleteRoomDialog.vue';

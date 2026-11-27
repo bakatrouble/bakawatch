@@ -7,7 +7,7 @@ import {
     listUsers as listUsersSdk,
     patchUser as patchUserSdk,
 } from '../generated';
-import type { AdminUserRow } from '../generated/types.gen';
+import type { AdminRoomRow, AdminUserRow } from '../generated/types.gen';
 import { type AdminUser, ApiError } from '../types';
 import { PROBLEM_TYPE, problemFrom, problemText } from './problem';
 import { networkError } from './shared';
@@ -59,17 +59,6 @@ export async function updateUser(uid: string, patch: UpdateUserPatch): Promise<A
     throw adminError(status, body, 'Update failed.');
 }
 
-// GET /api/admin/rooms row (AdminRoomRow in src/routes/admin_rooms.rs).
-export interface AdminRoomRow {
-    id: string;
-    slug: string;
-    ownerId: string;
-    ownerKind: string;
-    participantCount: number;
-    createdAt: string;
-    updatedAt: string;
-}
-
 // GET /api/admin/rooms?limit=&offset= (max 200 per page). Pages through
 // until total is reached so the admin table shows every room.
 export async function listAllRooms(): Promise<AdminRoomRow[]> {
@@ -93,13 +82,8 @@ export async function listAllRooms(): Promise<AdminRoomRow[]> {
             );
             throw adminError(result.response.status, result.error, 'Could not load rooms.');
         }
-        // listRooms answers 200 + {rooms, total} as untyped JSON.
-        const page = result.data as { rooms?: unknown; total?: unknown };
-        if (!Array.isArray(page.rooms) || typeof page.total !== 'number') {
-            logApiFailure('GET', '/api/admin/rooms', 200, Date.now() - startedAt);
-            throw adminError(200, result.data, 'Could not load rooms.');
-        }
-        all.push(...(page.rooms as AdminRoomRow[]));
+        const page = result.data;
+        all.push(...page.rooms);
         total = page.total;
         if (page.rooms.length === 0) {
             break;

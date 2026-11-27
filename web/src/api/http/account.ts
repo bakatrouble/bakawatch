@@ -20,21 +20,6 @@ export interface PasswordChangeRequest {
     newPassword: string;
 }
 
-// GET /api/me shapes (src/routes/me.rs MeResponse + MeUser).
-export interface MeApiUser {
-    id: string;
-    username: string;
-    displayName?: string | null;
-    siteRole: string;
-}
-
-export interface MeApiResponse {
-    user: MeApiUser | null;
-    loginMethods: string[];
-    canCreateRooms: boolean;
-    canChooseSlug: boolean;
-}
-
 // POST /api/account/password: 204 on success; the current session
 // survives while every other session of the user is revoked.
 export async function changePassword(input: PasswordChangeRequest): Promise<void> {
