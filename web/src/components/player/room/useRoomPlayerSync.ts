@@ -10,6 +10,7 @@ import {
     logPlayerTransition,
     type PlayerTransition,
 } from '../../../telemetry/events';
+import { recordMediaSpan } from '../../../telemetry/media-span';
 import type { VideoJsPlayerApi } from '../video/VideoJsPlayer.vue';
 import type { RoomPlayerApi, RoomPlayerEcho, RoomPlayerEmits } from './room-player-types';
 
@@ -56,7 +57,19 @@ export function useRoomPlayerSync(options: RoomPlayerSyncOptions) {
         timeSec: number,
         mediaErrorCode?: number,
     ): void {
-        logPlayerTransition(transition, timeSec, mediaErrorCode, options.roomId() ?? undefined);
+        const roomId = options.roomId() ?? undefined;
+        logPlayerTransition(transition, timeSec, mediaErrorCode, roomId);
+        if (transition === 'error') {
+            recordMediaSpan(
+                'player.media-error',
+                {
+                    'media.error-code': mediaErrorCode ?? 0,
+                    'player.time-sec': Math.round(timeSec),
+                    ...(roomId !== undefined ? { 'room.id': roomId } : {}),
+                },
+                true,
+            );
+        }
     }
 
     // True (and consumed) when a local play/pause event is the echo of a remote one.

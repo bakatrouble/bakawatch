@@ -4,6 +4,7 @@
 // them). A host without CORS headers refuses that load; the source is then
 // retried once without the attribute, playback first.
 import { nextTick, ref } from 'vue';
+import { recordMediaSpan } from '../../../telemetry/media-span';
 import type { PlayableMedia } from './useVideoJsControls';
 import { isCrossOriginSource, isHlsMime, sourceForLoaded } from './video-source';
 
@@ -95,6 +96,11 @@ export function useVideoSource(options: VideoSourceOptions) {
     function onMediaError(): void {
         const src = options.src();
         if (crossOrigin.value && corsRejectedFor !== src) {
+            recordMediaSpan(
+                'player.media-retry',
+                { 'media.retry': 'cors', 'media.hls': isHlsMedia.value },
+                false,
+            );
             corsRejectedFor = src;
             crossOrigin.value = false;
             // The attribute has to be gone before the source is assigned again.
