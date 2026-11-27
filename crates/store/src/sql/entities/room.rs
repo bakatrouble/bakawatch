@@ -50,7 +50,9 @@ pub struct Model {
     /// When the room was created.
     pub created_at: TimeDateTimeWithTimeZone,
     /// The room instance id (a uuid, fixed at creation, kept across renames).
-    pub instance_id: String,
+    /// `TextUuid` keeps it a parsed uuid in memory and canonical text in the
+    /// `TEXT` column on both backends.
+    pub instance_id: TextUuid,
     /// When the room was last written durably.
     pub updated_at: TimeDateTimeWithTimeZone,
 }

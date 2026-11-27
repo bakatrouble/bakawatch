@@ -17,17 +17,12 @@ use bakawatch_schema::room::{
 use super::SqlStoreError;
 use super::entities::sponsor_block::SponsorBlockJson;
 use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
+use sea_orm::entity::prelude::TextUuid;
 
 /// Unsigned domain value to its signed column value (saturating: no room
 /// reaches the bound, and a wrapped value would be worse).
 pub(crate) fn sql_int(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
-}
-
-/// The room instance id as stored (its canonical text).
-fn parse_instance_id(text: &str) -> Result<uuid::Uuid, SqlStoreError> {
-    uuid::Uuid::parse_str(text)
-        .map_err(|_| SqlStoreError::Corrupt(format!("room instance id {text:?} is not a uuid")))
 }
 
 fn rust_int(value: i64, what: &str) -> Result<u64, SqlStoreError> {
@@ -56,7 +51,7 @@ pub(crate) fn room_model(record: &DurableRoom, revision: i64) -> room::Model {
         default_join_role: record.room_security.default_join_role,
         revision,
         created_at: record.created_at,
-        instance_id: record.instance_id.to_string(),
+        instance_id: TextUuid(record.instance_id),
         updated_at: record.updated_at,
     }
 }
@@ -223,7 +218,7 @@ pub(crate) fn record_from_rows(
             join_password_salt: room.join_password_salt.clone(),
         },
         created_at: room.created_at,
-        instance_id: parse_instance_id(&room.instance_id)?,
+        instance_id: room.instance_id.0,
         updated_at: room.updated_at,
     })
 }
