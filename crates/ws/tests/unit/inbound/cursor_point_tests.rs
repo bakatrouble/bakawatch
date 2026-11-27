@@ -1,7 +1,8 @@
 //! Dispatch tests for `cursor:point`: the full path through
 //! [`dispatch_inbound_envelope`] (router gate and bucket first, then the
 //! handler). A point fans out `room:control` carrying the pointer and never
-//! moves the anchor; a guest may point; the bucket denies a burst overflow.
+//! moves the anchor; a guest may point. The burst denial is proven on the
+//! router with a fake clock (`realtime` dispatch router tests), not here.
 
 use serde_json::{Value, json};
 use tokio::sync::mpsc;
@@ -179,36 +180,4 @@ async fn out_of_range_point_nacks_invalid_payload_without_fanout() {
     assert_eq!(nack_code(&reply), "invalid_payload");
     assert!(drain(&mut rx).is_empty());
     assert_eq!(stored_pointers(&state).await, json!({}));
-}
-
-#[tokio::test]
-async fn bucket_denies_a_burst_past_the_cells() {
-    let state = test_state().await;
-    seed_room(&state).await;
-    let (out_tx, mut out_rx) = mpsc::channel(256);
-    let mut sock = guest_sock();
-    let mut denied = None;
-    // Calls are slower than the refill, so the burst drains a little past
-    // `CURSOR_POINT_CELLS`; a generous bound still reaches the denial.
-    for _ in 0..(bakawatch_ratelimit::room::CURSOR_POINT_CELLS * 4) {
-        let ok = Box::pin(dispatch_inbound_envelope(
-            &state,
-            &out_tx,
-            &mut sock,
-            &None,
-            envelope(
-                "cursor:point",
-                json!({"roomId": "room-1", "active": true, "x": 0.5, "y": 0.5}),
-            ),
-        ))
-        .await;
-        assert!(ok);
-        // A successful point answers nothing; only a denial lands on the socket.
-        if let Ok(reply) = out_rx.try_recv() {
-            denied = Some(reply);
-            break;
-        }
-    }
-    let reply = denied.expect("the burst overflow is denied");
-    assert_eq!(nack_code(&reply), "rate_limited");
 }
