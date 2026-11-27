@@ -24,6 +24,10 @@ COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
     pnpm install --frozen-lockfile
 COPY web/ ./
+# Git revision for the footer (web/git-revision.ts); .git is not in the build
+# context, so the caller passes `--build-arg GIT_SHA=$(git rev-parse HEAD)`.
+ARG GIT_SHA=""
+ENV GIT_SHA=${GIT_SHA}
 RUN pnpm run build
 
 # ---- rust build ----

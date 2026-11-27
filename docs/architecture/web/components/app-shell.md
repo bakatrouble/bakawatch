@@ -102,7 +102,9 @@ u-app (toaster bottom-center)
 
 Scoped styles: `.app-root` is a full-height flex column with
 `bg-background text-foreground`; `.app-header-inner` is a 3 rem (h-12) bar
-capped at `max-w-5xl`; `.app-footer-inner` is a wrapped row of muted small text.
+capped at `max-w-5xl`; `.app-footer-inner` is a wrapped row of muted small text. The
+copyright line ends with the build's short git revision (`BuildRevision`, seven
+characters, full value in the `title`), the same as the room footer.
 
 Dialog pattern: each dialog receives `open` and emits `update:open`; because the
 store ref is passed with `v-model:open`, a close inside the dialog writes

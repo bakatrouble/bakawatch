@@ -5,6 +5,7 @@
     import logoSvg from '../assets/favicon.svg';
     import AccountControls from './components/account/AccountControls.vue';
     import AuthModal from './components/auth/AuthModal.vue';
+    import BuildRevision from './components/common/BuildRevision.vue';
     import AccountDialog from './components/dialogs/AccountDialog.vue';
     import MyRoomsDialog from './components/dialogs/MyRoomsDialog.vue';
     import SettingsDialog from './components/dialogs/SettingsDialog.vue';
@@ -45,7 +46,7 @@
             </div>
             <footer v-if="!isBare" class="border-t border-border">
                 <div class="app-footer-inner">
-                    <p>&copy; 2026 bakawatch</p>
+                    <p>&copy; 2026 bakawatch <build-revision /></p>
                     <router-link to="/docs/scalar/rest" class="hover:text-foreground"
                         >API docs</router-link
                     >

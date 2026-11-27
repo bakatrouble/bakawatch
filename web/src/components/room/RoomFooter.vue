@@ -1,10 +1,12 @@
 <script setup>
+    import BuildRevision from '../common/BuildRevision.vue';
+
     const _window = window;
 </script>
 
 <template>
     <footer class="room-footer">
-        <p>&copy; 2026 bakawatch</p>
+        <p>&copy; 2026 bakawatch <build-revision /></p>
         <slot />
         <nav class="row-3" aria-label="legal">
             <a

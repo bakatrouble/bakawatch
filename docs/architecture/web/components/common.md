@@ -28,6 +28,16 @@ Used by: `MyRoomsDialog` (3 rows, `h-14`), `PlaylistImportDialog` (2 rows,
 
 No functions beyond `defineProps`; no state, API or socket use.
 
+## `BuildRevision.vue`
+
+Source: `web/src/components/common/BuildRevision.vue`, reading `web/src/build-info.ts`.
+
+Renders the seven-character git revision of the build in the app footer and the room
+footer. The full value is the `title`. The Vite and Vitest configs define
+`__APP_GIT_SHA__` from `web/git-revision.ts`: the `GIT_SHA` environment variable when set
+(the Docker web stage passes it), else `git rev-parse HEAD`, else `unknown`. No state,
+API or socket use.
+
 ## Patterns worth knowing when reading the components
 
 **Nuxt UI imports.** Components that use Nuxt UI import each component file

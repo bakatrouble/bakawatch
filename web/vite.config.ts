@@ -3,6 +3,7 @@ import ui from '@nuxt/ui/vite';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type Plugin } from 'vite';
+import { gitRevision } from './git-revision';
 
 // Video.js v10 registers these custom elements; the Vue skin now only
 // needs the player provider plus the HLS and media elements (the store and
@@ -30,6 +31,9 @@ const keepAliveForProxy: Plugin = {
 };
 
 export default defineConfig({
+    define: {
+        __APP_GIT_SHA__: JSON.stringify(gitRevision()),
+    },
     plugins: [
         keepAliveForProxy,
         vue({
