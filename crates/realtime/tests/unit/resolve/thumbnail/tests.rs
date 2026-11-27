@@ -130,9 +130,9 @@ fn snapshot_carries_thumbnail_after_a_generation_result() {
         "snapshot carries the served thumbnail url"
     );
     // A repeat stamp is a no-op: the first url wins, no revision churn.
-    let revision = state.structural_revision;
+    let before = state.clone();
     assert!(!apply_thumbnail_result(
         &mut state, "item-1", &key, true, 300
     ));
-    assert_eq!(state.structural_revision, revision);
+    assert_eq!(state, before);
 }

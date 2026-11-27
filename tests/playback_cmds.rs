@@ -70,7 +70,6 @@ fn pause_freezes_projected_playhead_and_logs() {
     assert_eq!(s.playback.timeline_anchor_ms, 3000);
     assert_eq!(s.playback.server_now_ms, 5000);
     assert_eq!(s.generation, 2);
-    assert_eq!(s.structural_revision, 2);
     assert_eq!(s.updated_at, 5000);
     let entry = s.action_log.last().expect("log entry");
     assert_eq!(

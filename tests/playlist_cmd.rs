@@ -217,20 +217,16 @@ fn advance_stale_or_last_item_is_noop() {
     let c = ctx();
     let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
     let b = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
-    let rev = s.structural_revision;
     let log_len = s.action_log.len();
     // The head item is current: advancing past the other id is stale.
     assert_advance_noop(&mut s, &b, AdvanceReason::Ended, false, &c);
     assert_eq!(s.playlist.len(), 2, "stale advance removes nothing");
-    assert_eq!(s.structural_revision, rev, "stale advance bumps nothing");
     assert_eq!(s.action_log.len(), log_len, "stale advance logs nothing");
     // Skip past the head: the next item plays from 0, unpaused.
     skip_hands_playback_to_next(&mut s, &a, &b, &c);
     // The last item is never removed by advance.
-    let rev = s.structural_revision;
     assert_advance_noop(&mut s, &b, AdvanceReason::Skip, true, &c);
     assert_eq!(s.playlist.len(), 1);
-    assert_eq!(s.structural_revision, rev);
 }
 
 #[test]
@@ -322,7 +318,6 @@ async fn retry_resets_and_resolver_marks_ready() {
 fn every_mutation_appends_action_log() {
     let mut s = state();
     let c = ctx();
-    let rev0 = s.structural_revision;
     let a = add_ready(&mut s, &c, "https://cdn.example/a.mp4");
     let id = add_ready(&mut s, &c, "https://cdn.example/b.mp4");
     advance(&mut s, &a, AdvanceReason::Skip, &c, true).expect("advance");
@@ -344,13 +339,6 @@ fn every_mutation_appends_action_log() {
             "playlist.item_error",
             "playlist.remove",
         ]
-    );
-    // Every logged mutation, resolver write-backs included, bumps the
-    // structural revision once: clients order the playlist frame by it.
-    assert_eq!(
-        s.structural_revision,
-        rev0 + actions.len() as u64,
-        "each mutation bumps the structural revision once"
     );
 }
 

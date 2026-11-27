@@ -225,7 +225,6 @@ pub struct RoomState {
     pub created_at: i64,
     pub updated_at: i64,
     pub generation: u64,
-    pub structural_revision: u64,
     /// CAS fencing counter: `0` for records stored before fencing (`serde(default)` backfills); bumped on
     /// every `bakawatch_realtime::room::store::room_state_update` write.
     #[serde(default)]
@@ -275,7 +274,6 @@ pub fn create_room_state(
         created_at: now_ms,
         updated_at: now_ms,
         generation: 1,
-        structural_revision: 1,
         revision: 0,
     }
 }

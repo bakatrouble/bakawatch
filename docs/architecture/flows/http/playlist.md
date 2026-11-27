@@ -76,7 +76,7 @@ Chain (`crates/api/src/routes/playlist/add.rs:add_url_handler`):
    - `playlist.len() >= max(room_playlist_limit, 1)` → `Limit`;
    - `assert_public_http_url_resolved_with_allowlist(url, SystemDns, allowlist)` — the SSRF
      gate; failure → `Ssrf(reason)`;
-   - push an item with id `item-{structural_revision}`, name = `name` (non-blank) or the URL,
+   - push an item with id `item-{revision}`, name = `name` (non-blank) or the URL,
      `sourceKind: remote_url`, `ingestStatus: resolving`, and one `playlist.add` action-log
      entry `{itemId, url}`;
    - return the item id plus a `FollowUp` so the item is resolved before the response.

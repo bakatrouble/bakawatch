@@ -54,7 +54,7 @@ flowchart TD
   G -->|"no"| H{"cache.get(room)"}
   H -->|"None"| E
   H -->|"Some state"| I{"first state seen?"}
-  I -->|"yes"| J["baseline structural_revision"]
+  I -->|"yes"| J["baseline playlist"]
   I -->|"no"| K
   J --> K{"wait_pending?"}
   K -->|"yes"| L["evaluate buffering wait, CAS write"]
@@ -76,9 +76,8 @@ Step detail:
 1. `room_cache.ensure_subscriber(&room, &state)` runs once before the loop, so
    the cache is being fed while the ticker reads it. The first ticks may still
    find no cached state (`continue`), which costs one interval.
-2. Baseline: the first cached state's `structural_revision` is recorded without
-   emitting `room:control`, so a join does not produce a redundant control
-   frame.
+2. Baseline: the first cached playlist is recorded without emitting
+   `room:control`, so a join does not produce a redundant control frame.
 3. Buffering wait (`tick_buffering_wait`): the evaluation runs on a clone
    first; only when it reports a change does the ticker re-run it inside
    `backend.update_room` (a CAS write). A failed write logs at debug and is
@@ -86,8 +85,8 @@ Step detail:
 4. SponsorBlock skip (`tick_sponsor`): same copy-then-write shape.
 5. `presence:batch`: emitted when `should_emit_presence_batch(now, last_emit)`
    is true — always the first time, then at least 250 ms apart.
-6. `room:control`: emitted when `control_changed(last_revision, revision)` —
-   i.e. `structural_revision` differs from the last emitted/baselined value.
+6. `room:control`: emitted when the cached playlist differs from the last
+   emitted/baselined one. Presence and the live revision do not trigger it.
 
 ### Messages it sends
 
@@ -98,7 +97,7 @@ every connected socket receives them and `FanoutEvent::delivers_to`
 | Message | Constructor | Payload |
 |---------|-------------|---------|
 | `presence:batch` | `dispatch::presence_batch_event` + `dispatch::s2c::presence_entries` | one entry per participant, ordered by `connected_at` then id |
-| `room:control` | `dispatch::control_event` → `RoomControlMessage::structure` | `{roomId, state: {playlist, position, structuralRevision, createdAt}}` — the join/ticker shape, not the playback shape |
+| `room:control` | `dispatch::control_event` → `RoomControlMessage::structure` | `{roomId, state: {playlist, position, revision, createdAt}}` — the join/ticker shape, not the playback shape |
 
 No HTTP calls, no pub/sub publishes, no subprocesses.
 

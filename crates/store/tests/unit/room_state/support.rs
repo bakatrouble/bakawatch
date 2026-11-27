@@ -36,22 +36,19 @@ async fn updated_millis(sql: &SqlStore, slug: &str) -> i64 {
     i64::try_from(row.updated_at.unix_timestamp_nanos() / 1_000_000).expect("millis")
 }
 
-/// The durable row's fence and structural counters, read straight from SQL.
-pub(super) async fn durable_counters(sql: &SqlStore, slug: &str) -> (i64, i64, i64) {
+/// The durable row's fence and its `updated_at`, read straight from SQL.
+pub(super) async fn durable_counters(sql: &SqlStore, slug: &str) -> (i64, i64) {
     let row = sql
         .db()
         .query_one_raw(Statement::from_string(
             sql.db().get_database_backend(),
-            format!(
-                "SELECT revision, structural_revision, updated_at FROM rooms WHERE slug = '{slug}'"
-            ),
+            format!("SELECT revision, updated_at FROM rooms WHERE slug = '{slug}'"),
         ))
         .await
         .expect("counters query")
         .expect("row");
     (
         row.try_get("", "revision").expect("revision"),
-        row.try_get("", "structural_revision").expect("structural"),
         updated_millis(sql, slug).await,
     )
 }

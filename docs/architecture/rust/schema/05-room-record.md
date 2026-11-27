@@ -173,8 +173,7 @@ The working record. Storage splits it: see the split section below.
 | `created_at` | `createdAt` | Unix millis of creation (durable, never changes) |
 | `updated_at` | `updatedAt` | Last write, durable or ephemeral |
 | `generation` | `generation` | |
-| `structural_revision` | `structuralRevision` | |
-| `revision` | `revision` | CAS fence; default `0`; bumped on every store write |
+| `revision` | `revision` | Live fence, default `0`; bumped on every commit (durable or ephemeral) |
 
 `youtube_iframe_effective(state, default)` returns the override when set, else
 the server default.
@@ -183,8 +182,7 @@ the server default.
 `owner_updated_at = now_ms`, `created_at = now_ms`, creator = owner, all optional settings `None`,
 `permanent: false`, `empty_since_ms: Some(now_ms)`, empty playlist,
 `playback.server_now_ms = now_ms`, no participants, empty action log, default
-security, `updated_at = now_ms`, `generation: 1`, `structural_revision: 1`,
-`revision: 0`.
+security, `updated_at = now_ms`, `generation: 1`, `revision: 0`.
 
 ## Durable, resolved, and ephemeral split (`room/split.rs`, `room/items.rs`)
 
@@ -192,7 +190,7 @@ security, `updated_at = now_ms`, `generation: 1`, `structural_revision: 1`,
 `roomId`, `ownerId`, `ownerKind`, `ownerUpdatedAt`, `creator`, `youtubeIframe?`,
 `sponsorBlock?`, `displayName?`, `permanent`, `emptySinceMs?`, `playlist:
 Vec<DurableItem>`, `roles: BTreeMap<String, Role>`, `roomSecurity`,
-`structuralRevision`, `createdAt`, `updatedAt`.
+`createdAt`, `updatedAt`.
 
 `DurableItem`: the durable fields of a `PlaylistItem` (the list above, minus the
 resolver fields).
@@ -225,7 +223,7 @@ the ephemeral half.
   `ResolvedItem::pending` when there is none;
 * `updatedAt = max(durable.updatedAt, ephemeral.updatedAt)`;
 * `generation` and `revision` come from the ephemeral half,
-  `structuralRevision`, `emptySinceMs`, and `createdAt` from the durable half.
+  `emptySinceMs`, and `createdAt` from the durable half.
 
 Schema-side producers and consumers: `bakawatch-store` (see
 `docs/architecture/rust/store/05-room-record.md`).

@@ -37,14 +37,12 @@ impl PlaybackPosition {
 }
 
 /// Shared room-state view: the playlist slice plus the playback position,
-/// the structure revision and the room instance. Nested by the snapshot, the
+/// the live revision and the room instance. Nested by the snapshot, the
 /// join/ticker `room:control` shape, and the REST playlist state response, so
-/// the three carry one definition. `structural_revision` is the mutation
-/// counter and the ordering key clients compare; it is monotonic per room
-/// record, across every writer and across renames. `created_at` identifies
-/// the record: a room deleted and recreated under the same slug starts over at
-/// revision 1 with a later `created_at`. The CAS `revision` counter never
-/// rides the wire.
+/// the three carry one definition. `revision` is the live fence: every commit
+/// moves it, durable or ephemeral, and it is the ordering key clients compare
+/// within one room instance. `created_at` is informational (the creation time
+/// of the record); it does not identify the instance.
 /// @openapi
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,8 +51,9 @@ pub struct RoomStateView {
     pub playlist: Vec<PlaylistItem>,
     /// Playback anchor plus the current index.
     pub position: PlaybackPosition,
-    /// Structure revision that moved; the ordering key within one room instance.
-    pub structural_revision: u64,
+    /// Live revision of the commit that produced this view; the ordering key
+    /// within one room instance.
+    pub revision: u64,
     /// Unix millis when this room record was created; identifies the room instance.
     pub created_at: i64,
 }
@@ -66,7 +65,7 @@ impl RoomStateView {
         Self {
             playlist: state.playlist.clone(),
             position: PlaybackPosition::of(state),
-            structural_revision: state.structural_revision,
+            revision: state.revision,
             created_at: state.created_at,
         }
     }
@@ -87,7 +86,7 @@ pub struct RoomSnapshotPayload {
     pub owner_id: String,
     /// Display name, null when unset (falls back to the slug).
     pub display_name: Option<String>,
-    /// Shared playlist + position + structural revision slice.
+    /// Shared playlist + position + revision slice.
     pub state: RoomStateView,
     /// Participants keyed by user id.
     pub participants: HashMap<String, Participant>,
@@ -198,7 +197,7 @@ impl RoomSnapshotMessage {
 pub struct RoomStructurePayload {
     /// Room the state belongs to.
     pub room_id: String,
-    /// Shared playlist + position + structural revision slice.
+    /// Shared playlist + position + revision slice.
     pub state: RoomStateView,
 }
 
@@ -257,16 +256,15 @@ pub enum RoomControlPayload {
 
 /// Room structure-change notice.
 ///
-/// Emitted whenever `structural_revision` moves (join included). The join
-/// and ticker shape carries `{roomId, state: {playlist, position:
-/// {playback}, structuralRevision, createdAt}}`; the playback-mutation
-/// shape carries `{generation, position: {playback},
-/// updatedAt, serverWallNowMs, createdAt}`.
+/// Emitted when the playlist changes (join included), and by the ticker when
+/// the cached playlist differs from the last one it saw. The join and ticker
+/// shape carries `{roomId, state: {playlist, position: {playback}, revision,
+/// createdAt}}`; the playback-mutation shape carries `{generation, position:
+/// {playback}, updatedAt, serverWallNowMs, createdAt}`.
 ///
-/// Ordering: a client keeps the highest `structuralRevision` (and `generation`)
-/// it applied for the room instance identified by `createdAt`, and drops any
-/// frame older than that, whichever node or path sent it. A frame with a later
-/// `createdAt` is a recreated room and replaces the clock.
+/// Ordering: a client keeps the highest `revision` (and `generation`) it
+/// applied for the room record, and drops any frame older than that, whichever
+/// node or path sent it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi

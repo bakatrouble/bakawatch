@@ -47,7 +47,7 @@ fn settings_changes(old: &room::Model, new: &room::Model) -> room::ActiveModel {
 fn security_changes(old: &room::Model, new: &room::Model, am: &mut room::ActiveModel) {
     set_changed!(am, old, new;
         join_password_enabled, join_password_updated_at, join_password_hash, join_password_salt,
-        admission_version, default_join_role, structural_revision, revision, created_at, updated_at,
+        admission_version, default_join_role, revision, created_at, updated_at,
     );
 }
 

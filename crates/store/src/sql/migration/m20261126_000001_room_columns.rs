@@ -1,7 +1,7 @@
 //! Room state dissolved into columns and tables.
 //!
 //! * `rooms` gains the durable scalars as columns (creator, owner timestamp,
-//!   join-password record, admission and role settings, structural revision).
+//!   join-password record, admission and role settings).
 //!   The owner and join-password timestamps are `timestamp with time zone`
 //!   columns. The SponsorBlock settings become one native JSON column
 //!   (`jsonb` on Postgres; a text-affinity JSON column on SQLite), holding the
@@ -87,7 +87,6 @@ enum Rooms {
     JoinPasswordSalt,
     AdmissionVersion,
     DefaultJoinRole,
-    StructuralRevision,
     UpdatedAt,
     StateJson,
 }
@@ -204,11 +203,6 @@ async fn add_room_columns(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
             .string()
             .not_null()
             .default("guest")
-            .to_owned(),
-        ColumnDef::new(Rooms::StructuralRevision)
-            .big_integer()
-            .not_null()
-            .default(1)
             .to_owned(),
     ];
     for column in columns {
@@ -494,7 +488,6 @@ struct OldRoom {
     #[serde(default)]
     roles: BTreeMap<String, OldRole>,
     room_security: OldSecurity,
-    structural_revision: u64,
     updated_at: i64,
 }
 
@@ -650,10 +643,6 @@ async fn convert_row(manager: &SchemaManager<'_>, row: &QueryResult) -> Result<(
             (
                 Rooms::DefaultJoinRole,
                 role_text(record.room_security.default_join_role).into(),
-            ),
-            (
-                Rooms::StructuralRevision,
-                SqlValue::from(to_i64(record.structural_revision)).into(),
             ),
             (Rooms::UpdatedAt, SqlValue::from(record.updated_at).into()),
         ])

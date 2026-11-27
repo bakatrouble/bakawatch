@@ -78,7 +78,6 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
     assert_eq!(opt_text("join_password_salt").as_deref(), Some("c2FsdA"));
     assert_eq!(int("admission_version"), 3);
     assert_eq!(text("default_join_role"), "moderator");
-    assert_eq!(int("structural_revision"), 7);
     assert_eq!(int("revision"), 9, "the durable fence is kept, not reset");
     assert_eq!(at("created_at"), millis(1_700_000_000_000));
     assert_eq!(at("updated_at"), millis(1_700_000_200_000));

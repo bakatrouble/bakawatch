@@ -120,7 +120,6 @@ fn advance_with_next_removes_current_and_plays_next() {
     state.playback.paused = true;
     state.playback.timeline_anchor_ms = 580_000;
     state.playback.server_now_ms = NOW - 600_000;
-    let before = state.structural_revision;
 
     let outcome = advance(&mut state, "item-1", AdvanceReason::Skip, &ctx(), true)
         .expect("advance with a next item applies");
@@ -131,7 +130,6 @@ fn advance_with_next_removes_current_and_plays_next() {
     assert_eq!(state.playback.timeline_anchor_ms, 0);
     assert_eq!(state.playback.server_now_ms, NOW);
     assert!(!state.playback.paused);
-    assert_eq!(state.structural_revision, before + 1);
     let last = state.action_log.last().expect("advance is logged");
     assert_eq!(last.action, "playlist.advance");
     assert_eq!(

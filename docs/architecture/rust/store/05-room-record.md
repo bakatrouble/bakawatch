@@ -28,8 +28,9 @@ Storage keeps it in three independently written halves:
 
 Reads merge the three. A write that changes only ephemeral fields (presence,
 playback, action log) commits no SQL. A resolver write (resolve, resolve
-error, player write-backs, stale refresh) bumps `structural_revision`, so it
-commits the room row (that counter) and writes the resolved key for the item.
+error, player write-backs, stale refresh) writes the item's resolved key and
+moves the live revision. It writes SQL only when it sets a durable field
+(title, duration, thumbnail, author, chapters, sponsor segments).
 
 ## Field ownership
 
@@ -39,7 +40,7 @@ From `crates/schema/src/room/split.rs` and `items.rs`:
 `creator`, `youtubeIframe`, `sponsorBlock` (one native JSON column), `displayName`,
 `permanent`, `emptySinceMs`, `playlist` (`Vec<DurableItem>`), `roles` (map
 `uid → Role`), `roomSecurity` (join-password record, admission version,
-default join role), `structuralRevision`, `createdAt`, `updatedAt`.
+default join role), `revision`, `createdAt`, `updatedAt`.
 
 **`DurableItem` (SQL, one `playlist_items` row plus chapter and segment rows)**:
 `id`, `name`, `sourceKind`, `sourceUrl`, `durationSeconds`, `durationMs`,
@@ -67,8 +68,8 @@ and `""` otherwise, everything else empty.
 * Each durable item merges with `resolved[item.id]`, or with
   `ResolvedItem::pending` when the map has no entry.
 * `updatedAt` is `max(durable.updatedAt, ephemeral.updatedAt)`.
-* `generation` and `revision` come from the ephemeral half; `structuralRevision`,
-  `emptySinceMs`, and `createdAt` from the durable half.
+* `generation` and `revision` come from the ephemeral half; `emptySinceMs` and
+  `createdAt` from the durable half.
 
 `split(state)` is the inverse: it projects the durable scalars and items, the
 ephemeral half, and one `ResolvedItem` per item id.
@@ -142,8 +143,9 @@ remove the children (see [06-sql-schema.md](06-sql-schema.md)).
 `cas_state` compares the loaded durable record with the next one **ignoring
 `updatedAt`** (`same_durable`). Only a change to a durable field or to the item
 list is a durable write. Ephemeral activity, and resolver output (which lives
-in the resolved keys), never is. A resolver write is a durable change because
-it moves `structural_revision`; its resolved output still lives in the key.
+in the resolved keys), never is. A resolver write is a durable change only when
+it sets a durable field; the resolver output that is not durable (status, error,
+streams, tracks, liveness, playable URL) lives in the key and writes no SQL.
 
 ## Resolved items in Valkey
 
@@ -151,7 +153,7 @@ it moves `structural_revision`; its resolved output still lives in the key.
 | --- | --- |
 | Item added (add, add local, import) | No key. The item reads as pending: a remote item resolves on first play, a local file waits for its provider. |
 | Resolve, resolve error, player `item:error`, local `ready`, stale refresh | The commit writes the key with the new `ResolvedItem`. A value equal to the pending state deletes the key instead. |
-| Retry (`playlist.retry`) | The status goes back to `resolving` with the error cleared; the commit writes that key (or deletes it when the rest of the plan is empty). The durable half bumps `structuralRevision` as for any playlist command. |
+| Retry (`playlist.retry`) | The status goes back to `resolving` with the error cleared; the commit writes that key (or deletes it when the rest of the plan is empty). The durable half is unchanged: the commit writes only the key. |
 | Item removed | The commit deletes the removed item's key in the same script as the fence bump. |
 | Room renamed | `move_live_keys` renames every item key from the old slug to the new one. |
 | Room deleted | `remove_room_data` deletes every item key (it reads the item ids from the loaded state). |
@@ -409,7 +411,7 @@ sequenceDiagram
     L-->>C: Conflict(current)
   else fence matches
     L->>V: MGET room:id:resolved:* (loaded items)
-    L->>S: same_durable? no (structural moved), so commit the room row
+    L->>S: same_durable? no (durable fields changed), so the transaction writes the room row
     L->>V: EVAL commit (fence, state JSON, item key SET)
     alt fence lost in script
       V-->>L: {0, current}

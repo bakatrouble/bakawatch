@@ -65,11 +65,3 @@ pub fn should_emit_presence_batch(now_ms: i64, last_emit_ms: Option<i64>) -> boo
 pub fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> Value {
     serde_json::to_value(PresenceBatchMessage::new(room_id, entries)).unwrap_or(Value::Null)
 }
-
-/// `room:control` is emitted on change: callers compare the room's
-/// `structural_revision` after a mutation and fan out
-/// [`control_event`] only when it moved.
-#[must_use]
-pub fn control_changed(before_revision: u64, after_revision: u64) -> bool {
-    before_revision != after_revision
-}

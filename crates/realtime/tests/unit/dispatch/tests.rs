@@ -39,9 +39,3 @@ fn presence_batch_envelope_shape() {
     assert_eq!(event["roomId"], "room-1");
     assert_eq!(event["payload"]["entries"][0]["userId"], "u1");
 }
-
-#[test]
-fn control_emits_only_on_revision_change() {
-    assert!(!control_changed(7, 7));
-    assert!(control_changed(7, 8));
-}

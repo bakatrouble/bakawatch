@@ -41,7 +41,7 @@ fn state() -> RoomState {
 fn add_creates_resolving_local_file_item() {
     let mut s = state();
     let parsed = decode(&params()).expect("valid payload");
-    let before = s.structural_revision;
+    let before = s.revision;
     let id = add_local(&mut s, &parsed, "owner-1", &ctx(Some("owner-1"))).expect("add");
     let item = s.playlist.iter().find(|i| i.id == id).expect("item kept");
     assert_eq!(
@@ -55,7 +55,7 @@ fn add_creates_resolving_local_file_item() {
     assert_eq!(item.local_mime_type.as_deref(), Some("video/mp4"));
     assert_eq!(item.local_size_bytes, Some(1024));
     assert_eq!(item.duration_seconds, Some(12.5));
-    assert_eq!(s.structural_revision, before + 1);
+    assert_eq!(id, format!("item-{before}"));
     assert_eq!(s.action_log.len(), 1);
     assert_eq!(s.action_log[0].action, "playlist.add");
 }
@@ -65,7 +65,6 @@ fn ready_flips_resolving_item_to_ready() {
     let mut s = state();
     let parsed = decode(&params()).expect("valid payload");
     add_local(&mut s, &parsed, "owner-1", &ctx(Some("owner-1"))).expect("add");
-    let before = s.structural_revision;
     assert!(apply_local_ready(&mut s, UUID, &ctx(Some("owner-1"))));
     let item = s
         .playlist
@@ -81,9 +80,6 @@ fn ready_flips_resolving_item_to_ready() {
         bakawatch_schema::room::ItemSourceKind::LocalFile
     );
     assert_eq!(item.playback_mode, "relay");
-    // The provider's ready is a resolver write-back: it bumps the structural
-    // revision once, so clients order the playlist frame after it.
-    assert_eq!(s.structural_revision, before + 1);
     assert_eq!(s.action_log.len(), 2);
     // Unknown id flips nothing and writes nothing.
     assert!(!apply_local_ready(
@@ -91,11 +87,7 @@ fn ready_flips_resolving_item_to_ready() {
         "00000000-0000-4000-8000-000000000099",
         &ctx(None)
     ));
-    assert_eq!(
-        s.structural_revision,
-        before + 1,
-        "an unknown id writes nothing"
-    );
+    assert_eq!(s.action_log.len(), 2, "an unknown id writes nothing");
     // An already-ready item does not flip again.
     assert!(!apply_local_ready(&mut s, UUID, &ctx(None)));
 }

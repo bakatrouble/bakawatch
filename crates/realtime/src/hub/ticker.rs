@@ -5,19 +5,21 @@
 //! per-room [`RoomCache`](super::RoomCache) (fed by pub/sub) serves the
 //! state, so idle rooms cost nothing. Presence uses the fake-able
 //! [`should_emit_presence_batch`] cadence; `room:control` fires when the
-//! cached `structural_revision` moves past the baseline taken at start.
+//! cached playlist differs from the last one announced (the baseline is the
+//! first cached playlist). Playback changes announce themselves, and presence
+//! moves the live revision on every update, so neither drives this frame.
 
 use std::convert::Infallible;
 use std::time::Duration;
 
 use super::RoomHub;
 use super::rooms::TickerClaim;
-use crate::dispatch::{control_changed, presence_batch_event, should_emit_presence_batch};
 use crate::dispatch::{control_event, s2c::presence_entries};
+use crate::dispatch::{presence_batch_event, should_emit_presence_batch};
 use crate::room::playback::sponsor::{evaluate_skip, sponsor_pending};
 use crate::room::playback::wait::{evaluate_wait, wait_pending};
 use crate::room::state::now_ms;
-use bakawatch_schema::room::RoomState;
+use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
 
 /// Advance the buffering wait on the cached state. The change is computed on a
@@ -74,7 +76,7 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
         ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
         let mut last_emit: Option<i64> = None;
         let mut baselined = false;
-        let mut last_revision: Option<u64> = None;
+        let mut last_playlist: Option<Vec<PlaylistItem>> = None;
         loop {
             ticker.tick().await;
             if state.is_draining() {
@@ -97,8 +99,8 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
             };
             if !baselined {
                 // Suppress the initial `room:control`: the baseline is the
-                // first cached state, like the earlier priming GET.
-                last_revision = Some(cached.structural_revision);
+                // first cached playlist, like the earlier priming GET.
+                last_playlist = Some(cached.playlist.clone());
                 baselined = true;
             }
             if wait_pending(&cached) {
@@ -115,22 +117,11 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
                     presence_batch_event(&room, presence_entries(&cached)),
                 ));
             }
-            if last_revision.is_none_or(|rev| control_changed(rev, cached.structural_revision)) {
-                last_revision = Some(cached.structural_revision);
-                // A revision this process already fanned out (a local command
-                // announced it as it happened) is not announced again: the
-                // ticker reads it up to 250 ms late, and by then a newer
-                // playback command may be in flight, so the repeat would
-                // carry a state the room has moved past.
-                let announced = state
-                    .room_cache()
-                    .announced_revision(&room)
-                    .is_some_and(|rev| rev >= cached.structural_revision);
-                if !announced {
-                    state
-                        .fanout()
-                        .publish(FanoutEvent::room(&room, control_event(&cached)));
-                }
+            if last_playlist.as_ref() != Some(&cached.playlist) {
+                last_playlist = Some(cached.playlist.clone());
+                state
+                    .fanout()
+                    .publish(FanoutEvent::room(&room, control_event(&cached)));
             }
         }
         // Draining: the claim drops here and is released.

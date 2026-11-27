@@ -88,7 +88,7 @@ ticker's buffering wait reads that stamp (`room::playback::wait`).
 | `room:error invalid_payload` / `room_not_found` / `internal` | sender |
 
 Store: one CAS update writing `participants[user].presence.*` and
-`updatedAt`. No `structuralRevision` bump (presence is not structure), so no
+`updatedAt`. No `revision` bump (presence is not structure), so no
 `room:control` follows.
 
 ### Web reaction
@@ -166,7 +166,7 @@ Web: `useRoomPlayback.sendSeekPreview(active, targetMs)` — gated on
 ### Handler chain and results
 
 `handle_cursor_point` → `update_room` → `control_event` published to the room.
-No `structuralRevision` bump (only `updatedAt` and the CAS revision), no anchor
+No `revision` bump (only `updatedAt` and the CAS revision), no anchor
 change. Errors as above.
 
 Web: `useCursorPointer` follows the activation held over the picture, throttles

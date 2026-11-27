@@ -257,7 +257,7 @@ async fn rate_limit_denies_after_the_burst_and_nothing_is_stored() {
         .await
         .expect("room record reads")
         .expect("room exists")
-        .structural_revision;
+        .revision;
 
     // 60 cells / 4 per message = 15 accepted; the 16th is rate-limited.
     for _ in 0..16 {
@@ -301,8 +301,5 @@ async fn rate_limit_denies_after_the_burst_and_nothing_is_stored() {
         .await
         .expect("room record reads")
         .expect("room kept");
-    assert_eq!(
-        live.structural_revision, revision_before,
-        "signals store nothing"
-    );
+    assert_eq!(live.revision, revision_before, "signals store nothing");
 }

@@ -116,7 +116,7 @@ async fn live_state_pubsub_updates_cache() {
         .as_nanos();
     let room = format!("t112-live-{stamp}");
     let state = RoomHub::new(store.clone());
-    let mut saved = sample(&room, 0);
+    let saved = sample(&room, 0);
     store.live.put_state(&saved).await.expect("put");
     state.room_cache().ensure_subscriber(&room, &state);
     for _ in 0..50 {
@@ -129,7 +129,6 @@ async fn live_state_pubsub_updates_cache() {
         state.room_cache().get(&room).await.is_some(),
         "resync fills cache"
     );
-    saved.structural_revision = 2;
     store.live.put_state(&saved).await.expect("put rev 1");
     let expected = store
         .live
@@ -146,25 +145,6 @@ async fn live_state_pubsub_updates_cache() {
         }
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    assert_eq!(seen.expect("cached").structural_revision, 2);
+    assert!(seen.is_some_and(|s| s.revision == expected));
     state.room_cache().evict(&room).await;
-}
-
-#[test]
-fn announced_revision_keeps_the_highest_one() {
-    let cache = RoomCache::default();
-    assert_eq!(cache.announced_revision("r"), None);
-    cache.note_announced("r", 7);
-    cache.note_announced("r", 5);
-    assert_eq!(cache.announced_revision("r"), Some(7));
-    cache.note_announced("r", 9);
-    assert_eq!(cache.announced_revision("r"), Some(9));
-}
-
-#[tokio::test]
-async fn evict_forgets_the_announced_revision() {
-    let cache = RoomCache::default();
-    cache.note_announced("r", 4);
-    cache.evict("r").await;
-    assert_eq!(cache.announced_revision("r"), None);
 }

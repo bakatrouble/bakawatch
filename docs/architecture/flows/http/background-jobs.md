@@ -80,7 +80,7 @@ Thumbnail:
   generates at most one JPEG (embedded cover art first, else one frame at
   `offset_secs(duration)`), and stores it at `<cache dir>/<sha256(source_url)>.jpg`.
 - `apply_thumbnail_result` stamps `thumbnailUrl: /api/thumbnails/{key}` on the item and bumps
-  the structural revision; the job then persists through the fenced room update and the
+  the live revision; the job then persists through the fenced room update and the
   caller publishes the snapshot.
 - The file is served by `GET /api/thumbnails/{key}` (see [media.md](media.md)).
 

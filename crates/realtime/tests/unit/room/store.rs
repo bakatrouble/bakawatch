@@ -157,7 +157,6 @@ async fn sixteen_concurrent_updates_on_one_room_all_apply() {
                     source_kind: bakawatch_schema::room::ItemSourceKind::RemoteUrl,
                     ..Default::default()
                 });
-                room.structural_revision = room.structural_revision.saturating_add(1);
                 Ok::<(), std::convert::Infallible>(())
             })
             .await

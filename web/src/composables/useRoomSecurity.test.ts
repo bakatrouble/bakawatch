@@ -49,7 +49,7 @@ function snapshotResponse(overrides: Record<string, unknown> = {}): Record<strin
         permanent: false,
         updatedAt: 100,
         generation: 1,
-        structuralRevision: 1,
+        revision: 1,
         ...overrides,
     };
 }

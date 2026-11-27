@@ -45,7 +45,6 @@ pub struct Model {
     pub admission_version: i64,
     /// `owner`, `moderator`, or `guest`.
     pub default_join_role: Role,
-    pub structural_revision: i64,
     /// Durable CAS fence, bumped on every durable write.
     pub revision: i64,
     /// Unix millis of room creation.

@@ -15,34 +15,34 @@ function control(generation: number, paused: boolean, positionMs: number): WireM
     } as unknown as WireMessage;
 }
 
-function structure(structuralRevision: number, paused: boolean): WireMessage {
+function structure(revision: number, paused: boolean): WireMessage {
     return {
         type: 'room:control',
         paused,
         positionMs: 0,
         serverNowMs: 1000,
-        structuralRevision,
+        revision,
     } as unknown as WireMessage;
 }
 
-// A structure frame of one room instance (createdAt) at a structural revision.
-function instanced(createdAt: number, structuralRevision: number, paused: boolean): WireMessage {
+// A structure frame of one room instance (createdAt) at a revision.
+function instanced(createdAt: number, revision: number, paused: boolean): WireMessage {
     return {
         type: 'room:control',
         paused,
         positionMs: 0,
         serverNowMs: 1000,
         createdAt,
-        structuralRevision,
+        revision,
     } as unknown as WireMessage;
 }
 
 // A flattened room:snapshot with one playlist row per name.
-function snapshot(structuralRevision: number, createdAt: number, names: string[]): WireMessage {
+function snapshot(revision: number, createdAt: number, names: string[]): WireMessage {
     return {
         type: 'room:snapshot',
         roomId: 'room-a',
-        structuralRevision,
+        revision,
         createdAt,
         playlist: names.map((name) => ({
             id: `id-${name}`,
@@ -93,7 +93,7 @@ describe('room control clock', () => {
         expect(store.playback?.paused).toBe(true);
     });
 
-    it('drops a stale structural revision', () => {
+    it('drops a stale revision', () => {
         const store = useRoomStore();
         store.onControl(structure(9, false), null);
         store.onControl(structure(8, true), null);

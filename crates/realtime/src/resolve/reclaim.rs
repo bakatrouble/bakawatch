@@ -7,8 +7,8 @@
 //! the S05 proxy mint (exactly like [`playlist_live`](crate::resolve::live)),
 //! anything else is dropped without a re-run. A failed re-run marks the item error
 //! with reason [`RESOLVE_ABANDONED`](bakawatch_media::ytdlp::reclaim::RESOLVE_ABANDONED).
-//! Every write goes through the room store and bumps the structural revision
-//! via the [`playlist_cmd`](crate::playlist::cmd) touch.
+//! Every write goes through the room store and logs through the playlist
+//! [`touch`](crate::playlist::cmd) helpers.
 //! [`should_spawn_reclaim`] gates the spawn in `main.rs` to the live Valkey
 //! backend; [`reclaim_task_interval`] ports `derivedResolveReclaimIntervalMs`
 //! through [`reclaim_interval_ms`](bakawatch_media::ytdlp::reclaim::reclaim_interval_ms).

@@ -80,7 +80,7 @@ advisory and range-checked `0..=86400000`
    - otherwise `wait::end_for_user` ends the current buffering wait (a play
      waives every waited-on viewer's current stall, a pause cancels it),
      `reanchor` freezes the projected playhead (client time is ignored),
-     flips `paused`, bumps `generation` + `structural_revision`, logs
+     flips `paused`, bumps `generation` + `revision`, logs
      `playback:unpause` / `playback:pause` with `atMs`.
 4. Success fans out **two** room events in order:
    `room:control` (playback shape: `generation`, `position.playback`,
@@ -196,7 +196,7 @@ control still renders).
   `apply_seek_logged` (`crates/realtime/src/room/playback/mod.rs`): the
   target is clamped to the current item's known duration, the anchor is set,
   `server_now_ms` advances monotonically, `generation` and
-  `structural_revision` bump, and an action-log entry is written **unless**
+  `revision` bump, and an action-log entry is written **unless**
   `inProgress: true`. The `PlaybackSeek` bucket is a 600-message burst with
   one cell per 10 ms (100/s sustained), far above the client's ~4/s
   in-progress rate.
@@ -328,7 +328,7 @@ for owner/moderator stalls: `crates/realtime/src/room/playback/wait.rs`.
    `playback.wait {sinceMs, viewers, capped}`; a stall reaching
    `WAIT_CAP_MS` (30 s) is dropped and named in `playback.stallNotice`. The
    change is persisted through the CAS update and broadcast by the ticker's
-   `room:control` (its structural revision moved).
+   `room:control` (its live revision moved).
 3. A running wait resumes the room when no waited-on viewer is loading any
    more (`end_resumed`: unpause, clear `wait`, set `stallNotice` when someone
    was capped, log `playback:wait:end`). A user play or pause that changes
@@ -426,7 +426,7 @@ then:
   duration only a caller with mutate rights is accepted;
 - otherwise removes the head, unpauses, resets the timeline to 0 (clears
   SponsorBlock state and pointers), logs `playlist.advance
-  {itemId, reason}`, and bumps the structural revision.
+  {itemId, reason}`, and bumps the live revision.
 
 `handle_playlist` then fans out `room:snapshot` to the room.
 

@@ -63,7 +63,7 @@ Step by step (`handle_playback`, `crates/ws/src/inbound/playback.rs`):
    own state through those frames, never through a direct ack.
 
 Store writes: one `room_state_update` (CAS). Successful mutations bump
-`generation` and `structural_revision`, stamp `updatedAt`, append one action
+`generation` and `revision`, stamp `updatedAt`, append one action
 log entry capped at `REALTIME__ROOM_ACTION_LOG_LIMIT`
 (`bump`, `log` in `crates/realtime/src/room/playback/mod.rs`,
 `append_with_limit` in `crates/realtime/src/room/actionlog.rs`).
@@ -72,7 +72,7 @@ The `room:control` playback shape is
 `{type, roomId, payload: {generation, position: {playback}, updatedAt,
 serverWallNowMs}}` (`RoomPlaybackPayload`,
 `crates/schema/src/shared/room/snapshot.rs`). It carries no
-`structuralRevision`, so a playback frame never resets the client's
+`revision`, so a playback frame never resets the client's
 structure clock; the accompanying snapshot does.
 
 ## `playback:play`

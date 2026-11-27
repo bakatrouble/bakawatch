@@ -287,7 +287,7 @@ the fenced CAS write directly. Both publish the merged record on the room's
 state channel inside the store.
 
 **Revision semantics.** `RoomState::revision` is the CAS fence and the pub/sub
-ordering key. `structural_revision` moves on playlist/structural changes and
+ordering key. `revision` moves on playlist/structural changes and
 drives `room:control`. `generation` moves on playback commands and on ownership
 transfers. The store assigns the stored `revision`; helpers here only set
 `expected + 1` before a CAS.

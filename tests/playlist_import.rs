@@ -105,7 +105,6 @@ async fn full_import_adds_everything_resolving_with_preview_id() {
         entry("entry-1", 1, "https://videos.test/v1"),
         entry("entry-2", 2, "https://videos.test/v2"),
     ]);
-    let rev0 = s.structural_revision;
     let outcome = import_entries(
         &mut s,
         &rec,
@@ -129,11 +128,6 @@ async fn full_import_adds_everything_resolving_with_preview_id() {
         );
         assert_eq!(item.imported_from_playlist_id.as_deref(), Some("preview-1"));
     }
-    assert_eq!(
-        s.structural_revision,
-        rev0 + 3,
-        "each added item bumps the revision once"
-    );
     let adds: Vec<_> = s
         .action_log
         .iter()

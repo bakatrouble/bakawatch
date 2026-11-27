@@ -244,8 +244,8 @@ for outgoing frames.
 4. While visiting each `playback` object: if `flat.positionMs` and
    `flat.positionSec` are both `undefined` and the object has a numeric
    `timelineAnchorMs`, set `flat.positionMs = timelineAnchorMs`.
-5. From `payload.state` (if object): copy `state.structuralRevision` to
-   `flat.structuralRevision` and `state.playlist` to `flat.playlist` when those
+5. From `payload.state` (if object): copy `state.revision` to
+   `flat.revision` and `state.playlist` to `flat.playlist` when those
    flat keys are still absent.
 6. Merge each candidate record in list order; a key is copied only when it is
    not already in `flat`.
@@ -260,12 +260,12 @@ Consequences worth knowing:
 
 - `room:control` arrives in two shapes (playlist/state change vs.
   position/generation heartbeat); both end up with `positionMs`,
-  `structuralRevision`, `generation`, `paused`, `playbackRate` and the
+  `revision`, `generation`, `paused`, `playbackRate` and the
   `sponsor`/`seekPreview`/`pointers`/`wait` extras flat.
 - `presence:batch` keeps `payload.entries` because `entries` is copied in step 7
   (key `entries` absent on the frame). `room:snapshot` gets `participants`,
   `actionLog`, `roomSecurity`, `displayName`, `youtubeIframe`, `sponsorBlock`,
-  `playlist`, `structuralRevision` flat.
+  `playlist`, `revision` flat.
 - Because the `position` candidate is merged before `payload.playback`, the key
   `playback` itself can be copied from `payload.position` (it contains the
   playback block). Readers use the flattened fields, not `frame.playback`.

@@ -52,7 +52,6 @@ async fn add_item(store: &Store, slug: &str, id: &str) -> LockedUpdate<(), Infal
         .live
         .update_locked(slug, |room: &mut RoomState| {
             room.playlist.push(item(id));
-            room.structural_revision = room.structural_revision.saturating_add(1);
             Ok::<(), Infallible>(())
         })
         .await
@@ -61,7 +60,7 @@ async fn add_item(store: &Store, slug: &str, id: &str) -> LockedUpdate<(), Infal
 
 /// Sixteen writers queue on one room. Each applies exactly once: no writer
 /// gives up on a busy lock, no update is lost, and every writer moves the
-/// fence and the structural counter once.
+/// fence once.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn sixteen_writers_on_one_room_all_apply_once() {
     let valkey = live_valkey().await;
@@ -104,11 +103,6 @@ async fn sixteen_writers_on_one_room_all_apply_once() {
         room.revision,
         before.revision + 16,
         "one fence move per writer"
-    );
-    assert_eq!(
-        room.structural_revision,
-        before.structural_revision + 16,
-        "one structural bump per writer"
     );
 }
 

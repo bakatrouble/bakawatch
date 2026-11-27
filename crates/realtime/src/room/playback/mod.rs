@@ -7,7 +7,7 @@
 //! Semantics: play/pause reanchor from the projected
 //! playhead (client `currentTimeMs` is advisory, only logged), seeks clamp to
 //! the item duration when known, `serverNowMs` never moves backwards, and
-//! every success bumps `generation` + `structural_revision` and logs.
+//! every success bumps `generation` and logs.
 
 use serde_json::{Value, json};
 
@@ -53,11 +53,9 @@ pub(crate) fn item_duration_ms(item: &PlaylistItem) -> Option<i64> {
     item.known_duration_ms()
 }
 
-/// Every success bumps `generation` + `structural_revision`
-/// and stamps `updated_at`.
+/// Every success bumps `generation` and stamps `updated_at`.
 fn bump(state: &mut RoomState, now_ms: i64) {
     state.generation = state.generation.saturating_add(1);
-    state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = now_ms;
 }
 

@@ -43,7 +43,6 @@ pub struct DurableRoom {
     /// restart while the socket does not.
     pub roles: BTreeMap<String, Role>,
     pub room_security: RoomSecurity,
-    pub structural_revision: u64,
     /// Unix millis of room creation.
     pub created_at: i64,
     /// Last durable write (unix millis).
@@ -141,7 +140,6 @@ pub fn split(state: &RoomState) -> SplitRoom {
             playlist: state.playlist.iter().map(DurableItem::of).collect(),
             roles,
             room_security: state.room_security.clone(),
-            structural_revision: state.structural_revision,
             created_at: state.created_at,
             updated_at: state.updated_at,
         },
@@ -220,7 +218,6 @@ pub fn merge<S: std::hash::BuildHasher>(
         room_security: durable.room_security,
         updated_at: durable.updated_at.max(ephemeral.updated_at),
         generation: ephemeral.generation,
-        structural_revision: durable.structural_revision,
         revision: ephemeral.revision,
         created_at: durable.created_at,
     }

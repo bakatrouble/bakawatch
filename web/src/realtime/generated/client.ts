@@ -442,7 +442,7 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
   payload: ({
     /** Room the state belongs to. */
     roomId: string;
-    /** Shared room-state view: the playlist slice plus the playback position, the structure revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter and the ordering key clients compare; it is monotonic per room record, across every writer and across renames. `created_at` identifies the record: a room deleted and recreated under the same slug starts over at revision 1 with a later `created_at`. The CAS `revision` counter never rides the wire. */
+    /** Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance. */
     state: {
       /** Playlist items in order. */
       playlist: ({
@@ -629,8 +629,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           } | null);
         };
       };
-      /** Structure revision that moved; the ordering key within one room instance. */
-      structuralRevision: number;
+      /** Live revision of the commit that produced this view; the ordering key within one room instance. */
+      revision: number;
       /** Unix millis when this room record was created; identifies the room instance. */
       createdAt: number;
     };
@@ -777,7 +777,7 @@ export type RoomAdmissionChangedMessage = { readonly type: "room:admission:chang
   type: "room:admission:changed";
   /** Room the event belongs to. */
   roomId: string;
-  /** `room:admission:changed` payload: the public admission view nested as a typed field, plus the room id and the structure revision that moved (never the password hash/salt). */
+  /** `room:admission:changed` payload: the public admission view nested as a typed field, plus the room id and the live revision of the commit (never the password hash/salt). */
   payload: {
     /** Room the event belongs to. */
     roomId: string;
@@ -789,8 +789,8 @@ export type RoomAdmissionChangedMessage = { readonly type: "room:admission:chang
       /** Room role: owner/moderator may mutate, guest may not; security ops stay owner-only. */
       defaultJoinRole: ("owner" | "moderator" | "guest");
     };
-    /** Structure revision that moved. */
-    structuralRevision: number;
+    /** Live revision of the commit that changed the admission view. */
+    revision: number;
   };
 };
 
@@ -869,7 +869,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
     ownerId: string;
     /** Display name, null when unset (falls back to the slug). */
     displayName?: (string | null);
-    /** Shared room-state view: the playlist slice plus the playback position, the structure revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter and the ordering key clients compare; it is monotonic per room record, across every writer and across renames. `created_at` identifies the record: a room deleted and recreated under the same slug starts over at revision 1 with a later `created_at`. The CAS `revision` counter never rides the wire. */
+    /** Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance. */
     state: {
       /** Playlist items in order. */
       playlist: ({
@@ -1056,8 +1056,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           } | null);
         };
       };
-      /** Structure revision that moved; the ordering key within one room instance. */
-      structuralRevision: number;
+      /** Live revision of the commit that produced this view; the ordering key within one room instance. */
+      revision: number;
       /** Unix millis when this room record was created; identifies the room instance. */
       createdAt: number;
     };

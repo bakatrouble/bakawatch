@@ -170,7 +170,7 @@ pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> Value {
 //
 /// @channel /api/ws
 /// Receive a room structure-change notice.
-/// Emitted whenever the structural revision moves.
+/// Emitted when the playlist changes.
 /// @tag room
 /// @receive RoomControl: $RoomControlMessage
 /// @openapi message RoomControl

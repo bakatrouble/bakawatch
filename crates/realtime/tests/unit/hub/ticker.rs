@@ -5,10 +5,9 @@ use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::shared::FanoutEvent;
 use std::time::Duration;
 
-fn sample(room: &str, revision: u64, structural: u64) -> bakawatch_schema::room::RoomState {
+fn sample(room: &str, revision: u64) -> bakawatch_schema::room::RoomState {
     let mut state = create_room_state(room, "u1", OwnerKind::User, 1_700_000_000_000);
     state.revision = revision;
-    state.structural_revision = structural;
     state
 }
 
@@ -20,7 +19,7 @@ async fn started_state(room: &str) -> (RoomHub, bakawatch_realtime::hub::rooms::
         .backend()
         .store()
         .live
-        .put_state(&sample(room, 5, 3))
+        .put_state(&sample(room, 5))
         .await
         .expect("seed");
     let sock = state.registry().alloc_socket();
@@ -83,7 +82,7 @@ async fn presence_batches_come_from_cache() {
 }
 
 #[tokio::test]
-async fn control_fires_on_structural_change() {
+async fn control_fires_on_playlist_change() {
     let room = "ticker-cache-2";
     let (state, _sock) = started_state(room).await;
     let mut rx = state.subscribe();
@@ -98,16 +97,19 @@ async fn control_fires_on_structural_change() {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert!(state.room_cache().get(room).await.is_some(), "cache warm");
-    // Structural bump through the store.
+    // A playlist change through the store.
     let live = state.backend().store().live.clone();
     let mut next = live.get_state(room).await.expect("read").expect("room");
     next.revision = next.revision.saturating_add(1);
-    next.structural_revision = 4;
+    next.playlist.push(bakawatch_schema::room::PlaylistItem {
+        id: "t1".to_owned(),
+        ..Default::default()
+    });
     live.put_state(&next).await.expect("write");
     let control = next_of(&mut rx, "room:control", 500, 10).await;
     assert_eq!(
-        control.expect("control event")["payload"]["state"]["structuralRevision"],
-        4
+        control.expect("control event")["payload"]["state"]["revision"],
+        next.revision
     );
     state.drain();
 }
@@ -157,6 +159,34 @@ async fn join_after_last_leave_gets_a_running_ticker() {
     assert!(
         next_of(&mut rx, "presence:batch", 500, 20).await.is_some(),
         "the late join gets a running ticker"
+    );
+    state.drain();
+}
+
+/// A commit that moves only the live revision (presence, a seek probe) is not
+/// a playlist change: the ticker publishes no `room:control` for it.
+#[tokio::test]
+async fn revision_only_commit_emits_no_control() {
+    let room = "ticker-cache-4";
+    let (state, _sock) = started_state(room).await;
+    let mut rx = state.subscribe();
+    ensure_started(room, state.clone());
+    assert!(next_of(&mut rx, "presence:batch", 500, 10).await.is_some());
+    for _ in 0..100 {
+        if state.room_cache().get(room).await.is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let live = state.backend().store().live.clone();
+    let mut next = live.get_state(room).await.expect("read").expect("room");
+    next.revision = next.revision.saturating_add(1);
+    next.playback.paused = true;
+    live.put_state(&next).await.expect("write");
+    let control = next_of(&mut rx, "room:control", 300, 5).await;
+    assert!(
+        control.is_none(),
+        "a revision-only commit emitted a structure frame"
     );
     state.drain();
 }

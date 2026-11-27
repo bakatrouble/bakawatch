@@ -32,7 +32,7 @@ Semantics documented in the module and enforced by code:
   seek storms).
 - seeks clamp to the head item's duration when known; `serverNowMs` never
   moves backwards.
-- every effective success bumps `generation` and `structural_revision` and
+- every effective success bumps `generation` and
   appends one action-log entry.
 - a play/pause for the state the room is already in changes nothing.
 
@@ -41,7 +41,7 @@ Semantics documented in the module and enforced by code:
 | `projected_ms` | `fn projected_ms(state: &RoomState, now_ms: i64) -> f64` | Paused: the anchor. Playing: `anchor + elapsed × rate`, capped at the head item's known duration. Unknown duration: uncapped. |
 | `next_server_now_ms` (private) | `fn next_server_now_ms(previous: i64, now_ms: i64) -> i64` | `max(previous + 1, now)` — monotonic. |
 | `item_duration_ms` | `pub(crate) fn item_duration_ms(item: &PlaylistItem) -> Option<i64>` | `item.duration_ms()`; shared with `playlist::advance`. |
-| `bump` (private) | `fn bump(state: &mut RoomState, now_ms: i64)` | `generation += 1`, `structural_revision += 1` (saturating), `updated_at`. Reused by `wait` and `sponsor`. |
+| `bump` (private) | `fn bump(state: &mut RoomState, now_ms: i64)` | `generation += 1` (saturating), `updated_at`. Reused by `wait` and `sponsor`. |
 | `log` (private) | `fn log(state, action, actor_id, now_ms, detail: Value, limit: u32)` | Appends one action-log entry through `append_with_limit`. |
 | `reanchor` (private) | `fn reanchor(state, now_ms) -> i64` | Freezes the projection into `timeline_anchor_ms`, restarts the server clock, returns the frozen ms. Reused by `wait`. |
 | `set_paused` (private) | `fn set_paused(state, paused, client_ms, actor, now_ms, limit) -> bool` | No-op when already in that state (no reanchor, no bump, no log, wait untouched). Otherwise `wait::end_for_user`, reanchor, flip `paused`, bump, log `playback:pause`/`playback:unpause` with `{atMs, clientCurrentTimeMs?}`. Returns whether it moved. |

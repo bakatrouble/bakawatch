@@ -9,7 +9,7 @@ Source files (`web/src/stores/`):
 | `room-local-source.ts` | — | Pure functions: viewer capability and local-file source URL |
 | `room-pointers.ts` | — | Composable: other viewers' shared pointers with TTL fade |
 | `room-seek-preview.ts` | — | Composable: another viewer's live scrub overlay |
-| `control-clock.ts` | — | Pure functions: ordering guard for `room:control` frames and room snapshots. Keeps the highest `structuralRevision`/`generation` per room instance (`createdAt`); drops older frames, replaces the clock on a newer instance |
+| `control-clock.ts` | — | Pure functions: ordering guard for `room:control` frames and room snapshots. Keeps the highest `revision`/`generation` per room instance (`createdAt`); drops older frames, replaces the clock on a newer instance |
 | `device-prefs.ts` | `devicePrefs` | Device-local preferences in localStorage |
 | `session.ts` | `session` | `GET /api/me` session, seeded into the Pinia Colada cache |
 | `my-rooms.ts` | `myRooms` | Owned rooms list and its dialog flag |
@@ -103,7 +103,7 @@ player-sync math is delegated to `web/src/player/*`.
 Two non-reactive locals live in the store closure:
 
 - `joinLoggedFor: string | null` — room the accepted-join log was emitted for.
-- `controlClock: ControlClock` — highest generation/structural revision applied.
+- `controlClock: ControlClock` — highest generation/live revision applied.
 
 ### Getters (computeds)
 
@@ -157,7 +157,7 @@ Two non-reactive locals live in the store closure:
 
 1. `parsed = toRoomPlayback(message)`; `null` → return.
 2. `isStaleControl(controlClock, message)` → `playerLog('control',
-   'stale-dropped', {generation, structuralRevision, applied})` and return.
+   'stale-dropped', {generation, revision, applied})` and return.
 3. `controlClock = advanceControlClock(controlClock, message, false)` (moves
    forward only); `playerLog('control','received', {room: parsed})`.
 4. `playback = parsed`; `sponsor = parseSponsorPlayback(message.sponsor)`
@@ -206,7 +206,7 @@ Internal helpers:
 
 | Symbol | Purpose | Inputs | Output |
 | --- | --- | --- | --- |
-| `ControlClock` (interface) | `{ generation: number \| null; structuralRevision: number \| null }`. | — | — |
+| `ControlClock` (interface) | `{ generation: number \| null; revision: number \| null }`. | — | — |
 | `emptyControlClock()` | Fresh clock with both counters `null`. | — | `ControlClock` |
 | `isStaleControl(clock, frame)` | True when a counter the frame carries is **lower** than the clock's. Absent counters (`null`) never make a frame stale. | `ControlClock`, `WireMessage` | `boolean` |
 | `advanceControlClock(clock, frame, baseline)` | With `baseline` (snapshot) or a `null` current value, the frame's counter replaces it; otherwise `Math.max(current, next)`. Absent counters keep the current value. | `ControlClock`, `WireMessage`, `boolean` | new `ControlClock` |

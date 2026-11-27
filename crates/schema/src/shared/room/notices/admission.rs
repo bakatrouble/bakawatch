@@ -53,7 +53,7 @@ impl RoomJoinRejectedMessage {
 }
 
 /// `room:admission:changed` payload: the public admission view nested as a
-/// typed field, plus the room id and the structure revision that moved
+/// typed field, plus the room id and the live revision of the commit
 /// (never the password hash/salt).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -63,8 +63,8 @@ pub struct AdmissionChangedPayload {
     pub room_id: String,
     /// Public admission view (enabled flag, timestamps, version, role).
     pub security: RoomSecurityPublic,
-    /// Structure revision that moved.
-    pub structural_revision: u64,
+    /// Live revision of the commit that changed the admission view.
+    pub revision: u64,
 }
 
 /// Admission public view changed (password or default role).
@@ -100,7 +100,7 @@ impl AdmissionChangedMessage {
             payload: AdmissionChangedPayload {
                 room_id: state.room_id.clone(),
                 security: public_projection(state),
-                structural_revision: state.structural_revision,
+                revision: state.revision,
             },
         }
     }

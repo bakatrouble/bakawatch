@@ -1,5 +1,5 @@
 // Ordering guard for room:control frames and room snapshots. The server bumps
-// `structuralRevision` (and `generation` on playback changes) on every change
+// `revision` (and `generation` on playback changes) on every change
 // to a room record, and stamps every frame with the record's `createdAt`.
 // Nodes do not share an ordering, so a frame older than what this client
 // already applied can only be late (another node, a throttled tab, a stale
@@ -18,15 +18,15 @@ export interface ControlClock {
     createdAt: number | null;
     // Highest room generation applied; null until one is seen.
     generation: number | null;
-    // Highest structural revision applied; null until one is seen.
-    structuralRevision: number | null;
+    // Highest revision applied; null until one is seen.
+    revision: number | null;
 }
 
 export function emptyControlClock(): ControlClock {
-    return { createdAt: null, generation: null, structuralRevision: null };
+    return { createdAt: null, generation: null, revision: null };
 }
 
-type Counter = 'createdAt' | 'generation' | 'structuralRevision';
+type Counter = 'createdAt' | 'generation' | 'revision';
 
 function field(frame: WireMessage, key: Counter): number | null {
     const value = frame[key];
@@ -39,7 +39,7 @@ function isNewerInstance(clock: ControlClock, createdAt: number | null): boolean
 }
 
 // True when the frame is older than the clock: from an earlier room instance,
-// or from the same instance with a lower generation or structural revision.
+// or from the same instance with a lower generation or revision.
 export function isStaleControl(clock: ControlClock, frame: WireMessage): boolean {
     const createdAt = field(frame, 'createdAt');
     if (createdAt !== null && clock.createdAt !== null && createdAt < clock.createdAt) {
@@ -49,12 +49,10 @@ export function isStaleControl(clock: ControlClock, frame: WireMessage): boolean
         return false;
     }
     const generation = field(frame, 'generation');
-    const structural = field(frame, 'structuralRevision');
+    const revision = field(frame, 'revision');
     return (
         (generation !== null && clock.generation !== null && generation < clock.generation) ||
-        (structural !== null &&
-            clock.structuralRevision !== null &&
-            structural < clock.structuralRevision)
+        (revision !== null && clock.revision !== null && revision < clock.revision)
     );
 }
 
@@ -63,14 +61,14 @@ export function isStaleControl(clock: ControlClock, frame: WireMessage): boolean
 export function advanceControlClock(clock: ControlClock, frame: WireMessage): ControlClock {
     const createdAt = field(frame, 'createdAt');
     const generation = field(frame, 'generation');
-    const structural = field(frame, 'structuralRevision');
+    const revision = field(frame, 'revision');
     if (isNewerInstance(clock, createdAt)) {
-        return { createdAt, generation, structuralRevision: structural };
+        return { createdAt, generation, revision: revision };
     }
     return {
         createdAt: clock.createdAt ?? createdAt,
         generation: pick(clock.generation, generation),
-        structuralRevision: pick(clock.structuralRevision, structural),
+        revision: pick(clock.revision, revision),
     };
 }
 

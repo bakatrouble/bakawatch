@@ -8,7 +8,7 @@ use bakawatch_store::valkey::keys;
 use sea_orm::{ConnectionTrait, Statement};
 
 /// A resolve writes the item's Valkey key and nothing durable: the row's
-/// revision and structural counters do not move.
+/// revision and `updated_at` do not move. The live revision moves once.
 pub(super) async fn resolve_writes_only_the_item_key(valkey: &LiveValkey, url: Option<&str>) {
     let (store, sql) = fixture(valkey, url).await;
     let slug = "resolve-only";
@@ -18,6 +18,13 @@ pub(super) async fn resolve_writes_only_the_item_key(valkey: &LiveValkey, url: O
         .await
         .expect("seed");
     let before = durable_counters(&sql, slug).await;
+    let live_before = store
+        .live
+        .get_state(slug)
+        .await
+        .expect("read")
+        .expect("room")
+        .revision;
     ready_clip(&store, slug, "item-1").await;
     assert_eq!(
         durable_counters(&sql, slug).await,
@@ -34,8 +41,9 @@ pub(super) async fn resolve_writes_only_the_item_key(valkey: &LiveValkey, url: O
         .expect("room");
     assert_eq!(reread.playlist[0].ingest_status, "ready");
     assert_eq!(
-        reread.structural_revision,
-        room_with(slug, &[]).structural_revision
+        reread.revision,
+        live_before + 1,
+        "the resolve commit moved the live revision once"
     );
 }
 

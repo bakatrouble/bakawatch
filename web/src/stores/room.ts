@@ -77,7 +77,7 @@ export const useRoomStore = defineStore('room', () => {
     const { seekPreview, seekPreviewText, clearSeekPreview, showSeekPreview } = useSeekPreview();
     // Room the last accepted-join log was emitted for; reset with the room.
     let joinLoggedFor: string | null = null;
-    // Highest generation and structural revision applied for this room; a
+    // Highest generation and revision applied for this room; a
     // room:control frame older than these is dropped (see control-clock).
     let controlClock: ControlClock = emptyControlClock();
     const seekerNames = ref(new Map<string, string>());
@@ -231,7 +231,7 @@ export const useRoomStore = defineStore('room', () => {
         if (isStaleControl(controlClock, frame)) {
             playerLog('control', 'snapshot-stale-dropped', {
                 createdAt: frame.createdAt,
-                structuralRevision: frame.structuralRevision,
+                revision: frame.revision,
                 applied: controlClock,
             });
             return snapshotRoomId;
@@ -280,7 +280,7 @@ export const useRoomStore = defineStore('room', () => {
             playerLog('control', 'stale-dropped', {
                 createdAt: message.createdAt,
                 generation: message.generation,
-                structuralRevision: message.structuralRevision,
+                revision: message.revision,
                 applied: controlClock,
             });
             return;

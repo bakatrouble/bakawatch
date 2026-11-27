@@ -26,7 +26,7 @@ classDiagram
         +RoomSecurity roomSecurity
         +i64 updatedAt
         +u64 generation
-        +u64 structuralRevision
+        +u64 revision
         +u64 revision
     }
 
@@ -125,7 +125,7 @@ classDiagram
 
 Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `moderator`,
 `guest`). Playlist item ids are
-`item-{structuralRevision}` (`playlist/cmd.rs`), unique within a room.
+`item-{revision}` (`playlist/cmd.rs`), unique within a room.
 
 ## 2. Valkey keys
 
@@ -227,7 +227,7 @@ erDiagram
 ## Notes
 
 - Room state changes go through compare-and-set Lua scripts (`revision`,
-  `generation`, `structuralRevision`).
+  `generation`, `revision`).
 - `playlist[].extra` is a flat map: durations, ingest errors and thumbnail
   URLs live there, not in dedicated fields.
 - The action log is capped (`ROOM_ACTION_LOG_LIMIT`, default 500).

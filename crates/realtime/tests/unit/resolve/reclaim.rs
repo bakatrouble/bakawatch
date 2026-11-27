@@ -44,8 +44,14 @@ async fn seeded_room(status: &str) -> (bakawatch_store::Store, u64) {
         ingest_status: status.to_owned(),
         ..Default::default()
     });
-    let revision = state.structural_revision;
     store.live.put_state(&state).await.expect("seed");
+    let revision = store
+        .live
+        .get_state("r1")
+        .await
+        .expect("read")
+        .expect("room")
+        .revision;
     (store, revision)
 }
 
@@ -123,9 +129,9 @@ async fn resolving_item_is_rerun_and_marked_ready() {
         .expect("read")
         .expect("room");
     assert_eq!(
-        saved_state.structural_revision,
+        saved_state.revision,
         before + 1,
-        "a resolver write bumps the structural revision once"
+        "a resolver write moves the live revision once"
     );
     assert!(
         store
@@ -166,7 +172,7 @@ async fn ready_item_is_dropped_without_rerun() {
             .await
             .expect("read")
             .expect("room")
-            .structural_revision,
+            .revision,
         before,
         "drop writes nothing"
     );
@@ -204,9 +210,9 @@ async fn failing_rerun_marks_resolve_abandoned() {
         .expect("read")
         .expect("room");
     assert_eq!(
-        after.structural_revision,
+        after.revision,
         before + 1,
-        "a resolver error bumps the structural revision once"
+        "a resolver error moves the live revision once"
     );
     assert!(
         after.revision > revision_before,
@@ -242,7 +248,7 @@ async fn missing_room_or_item_is_dropped() {
             .await
             .expect("read")
             .expect("room")
-            .structural_revision,
+            .revision,
         before,
         "drops write nothing"
     );

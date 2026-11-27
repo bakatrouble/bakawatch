@@ -59,7 +59,6 @@ pub(crate) fn room_model(
         join_password_salt: record.room_security.join_password_salt.clone(),
         admission_version: sql_int(record.room_security.admission_version),
         default_join_role: record.room_security.default_join_role,
-        structural_revision: sql_int(record.structural_revision),
         revision,
         created_at: instants::from_millis(record.created_at)?,
         updated_at: instants::from_millis(record.updated_at)?,
@@ -227,7 +226,6 @@ pub(crate) fn record_from_rows(
             join_password_hash: room.join_password_hash.clone(),
             join_password_salt: room.join_password_salt.clone(),
         },
-        structural_revision: rust_int(room.structural_revision, "structural revision")?,
         created_at: instants::to_millis(room.created_at),
         updated_at: instants::to_millis(room.updated_at),
     })

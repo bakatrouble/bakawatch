@@ -158,7 +158,7 @@ capabilities frame, `retryJoin`, or `connect` clears it.
 
 ### Wire shape
 
-`{type: "room:admission:changed", roomId, payload: {roomId, security, structuralRevision}}`.
+`{type: "room:admission:changed", roomId, payload: {roomId, security, revision}}`.
 
 `security` is `RoomSecurityPublic`:
 `joinPasswordEnabled` (bool), `joinPasswordUpdatedAt` (i64?, omitted when

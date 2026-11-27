@@ -72,7 +72,7 @@ sequenceDiagram
    socket; an empty vector means success with nothing direct.
 
 Store: one CAS update per command (plus the resolve job's own update). Bumps
-`structuralRevision`, `updatedAt`, appends one action-log entry
+`revision`, `updatedAt`, appends one action-log entry
 (`PlaylistCtx` with `playlist_limit` and `action_log_limit` from `WsConfig`).
 
 ## `playlist:select`
@@ -139,7 +139,7 @@ Store: one CAS update per command (plus the resolve job's own update). Bumps
 - Reducer (`player_writeback::item_error`): `find(itemId)` → `item_not_found`
   when absent; sets `ingestStatus = "error"` and `ingestError`, logs
   `playlist.item_error` with `{itemId, error}` (a resolver write-back: bumps
-  `structural_revision` like any playlist change, so the room row and the item's Valkey key are written). Retry resets both.
+  `revision` like any playlist change, so the room row and the item's Valkey key are written). Retry resets both.
 - Result: `room:snapshot` to the room (the row shows the failure and offers retry).
 - Web: `useRoomPlayback.sendItemError`, from `RoomPlayer` on the HTML path
   (`onMediaError`, which runs after the source's own CORS retry gave up) and

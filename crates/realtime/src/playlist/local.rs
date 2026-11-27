@@ -8,8 +8,8 @@
 //! with `playbackMode: relay` and `ingestStatus: resolving`. The item stays
 //! `resolving` until the provider publishes `local-media:ready` for that id,
 //! at which point [`apply_local_ready`] flips it to `ready` (called from the
-//! `local-media:ready` arm in `bakawatch_ws::inbound`). Both ops bump
-//! `structural_revision` and record one action-log entry; the caller fans out
+//! `local-media:ready` arm in `bakawatch_ws::inbound`). Both ops
+//! record one action-log entry; the caller fans out
 //! `room:snapshot`, exactly like the [`crate::playlist::cmd`] pattern.
 //!
 //! Name sanitization ports `sanitizeMediaTitle` (strip markup/control/bidi,
@@ -18,7 +18,7 @@
 
 use serde_json::json;
 
-use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, touch_resolver};
+use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, next_item_id, touch_resolver};
 use bakawatch_schema::room::RoomState;
 
 /// `name` bound from `mediaTitleSchema` (1–256 chars after sanitizing).
@@ -164,7 +164,7 @@ pub fn add_local(
     if state.playlist.len() >= usize::try_from(ctx.playlist_limit.max(1)).unwrap_or(1) {
         return Err(PlaylistCmdError::Limit);
     }
-    let id = format!("item-{}", state.structural_revision);
+    let id = next_item_id(state);
     state.playlist.push(bakawatch_schema::room::PlaylistItem {
         id: id.clone(),
         name: parsed.name.clone(),
@@ -178,7 +178,6 @@ pub fn add_local(
         local_size_bytes: Some(parsed.size_bytes),
         ..Default::default()
     });
-    state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
     let mut entry =
         bakawatch_schema::room::ActionLogEntry::new("playlist.add", ctx.actor_id, ctx.now_ms);

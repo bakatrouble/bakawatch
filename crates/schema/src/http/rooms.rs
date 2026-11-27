@@ -221,14 +221,14 @@ pub struct PlaylistAuthBody {
 }
 
 /// Success body for playlist mutations: the room id plus the shared
-/// [`RoomStateView`] (playlist, position, structural revision).
+/// [`RoomStateView`] (playlist, position, revision).
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct PlaylistStateResponse {
     /// Room slug.
     pub room_id: String,
-    /// Shared playlist + position + structural revision slice.
+    /// Shared playlist + position + revision slice.
     pub state: RoomStateView,
 }
 

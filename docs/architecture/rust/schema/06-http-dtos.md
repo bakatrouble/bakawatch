@@ -79,7 +79,7 @@ Every mutating body nests `identity: AnonymousIdentity` (defaulted).
 | `MoveRequest` | `POST /api/rooms/{id}/playlist/items/{itemId}/move` | `{toIndex, identity}` | Item id is the source; only the destination index travels |
 | `ImportRequest` | `POST /api/rooms/{id}/playlist/import` | `{previewId, entryIds, identity}` | Preview id from an earlier `playlist:preview`; entry ids in request order |
 | `PlaylistAuthBody` | `DELETE .../playlist/items/{itemId}`, `POST .../playlist/items/{itemId}/retry` | `{identity}` | No other fields |
-| `PlaylistStateResponse` | success body for playlist mutations | `{roomId, state}` | `state` is the shared `RoomStateView` (playlist, position, structuralRevision) |
+| `PlaylistStateResponse` | success body for playlist mutations | `{roomId, state}` | `state` is the shared `RoomStateView` (playlist, position, revision) |
 | `ImportResponse` | `POST .../playlist/import` | `{outcome}` | `outcome` is the shared `ImportOutcome` |
 | `RoomSettingsPatch` | `PATCH /api/rooms/{id}/settings` | `{joinPassword?, defaultRole?, youtubeIframe?, displayName?, slug?, sponsorBlock?, identity}` | See tri-state rules below |
 

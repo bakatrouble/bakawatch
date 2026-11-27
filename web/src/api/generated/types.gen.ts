@@ -910,7 +910,7 @@ export type PlaylistItem = {
 };
 
 /**
- * Success body for playlist mutations: the room id plus the shared [`RoomStateView`] (playlist, position, structural revision).
+ * Success body for playlist mutations: the room id plus the shared [`RoomStateView`] (playlist, position, revision).
  */
 export type PlaylistStateResponse = {
     /**
@@ -918,7 +918,7 @@ export type PlaylistStateResponse = {
      */
     roomId: string;
     /**
-     * Shared playlist + position + structural revision slice.
+     * Shared playlist + position + revision slice.
      */
     state: RoomStateView;
 };
@@ -1100,7 +1100,7 @@ export type RoomSnapshotPayload = {
      */
     displayName?: string | null;
     /**
-     * Shared playlist + position + structural revision slice.
+     * Shared playlist + position + revision slice.
      */
     state: RoomStateView;
     /**
@@ -1144,7 +1144,7 @@ export type RoomSnapshotPayload = {
 };
 
 /**
- * Shared room-state view: the playlist slice plus the playback position, the structure revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter and the ordering key clients compare; it is monotonic per room record, across every writer and across renames. `created_at` identifies the record: a room deleted and recreated under the same slug starts over at revision 1 with a later `created_at`. The CAS `revision` counter never rides the wire.
+ * Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance.
  */
 export type RoomStateView = {
     /**
@@ -1156,9 +1156,9 @@ export type RoomStateView = {
      */
     position: PlaybackPosition;
     /**
-     * Structure revision that moved; the ordering key within one room instance.
+     * Live revision of the commit that produced this view; the ordering key within one room instance.
      */
-    structuralRevision: number;
+    revision: number;
     /**
      * Unix millis when this room record was created; identifies the room instance.
      */
@@ -1490,7 +1490,7 @@ export type PlaylistItemWritable = {
 };
 
 /**
- * Success body for playlist mutations: the room id plus the shared [`RoomStateView`] (playlist, position, structural revision).
+ * Success body for playlist mutations: the room id plus the shared [`RoomStateView`] (playlist, position, revision).
  */
 export type PlaylistStateResponseWritable = {
     /**
@@ -1498,7 +1498,7 @@ export type PlaylistStateResponseWritable = {
      */
     roomId: string;
     /**
-     * Shared playlist + position + structural revision slice.
+     * Shared playlist + position + revision slice.
      */
     state: RoomStateViewWritable;
 };
@@ -1522,7 +1522,7 @@ export type RoomSnapshotPayloadWritable = {
      */
     displayName?: string | null;
     /**
-     * Shared playlist + position + structural revision slice.
+     * Shared playlist + position + revision slice.
      */
     state: RoomStateViewWritable;
     /**
@@ -1566,7 +1566,7 @@ export type RoomSnapshotPayloadWritable = {
 };
 
 /**
- * Shared room-state view: the playlist slice plus the playback position, the structure revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter and the ordering key clients compare; it is monotonic per room record, across every writer and across renames. `created_at` identifies the record: a room deleted and recreated under the same slug starts over at revision 1 with a later `created_at`. The CAS `revision` counter never rides the wire.
+ * Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance.
  */
 export type RoomStateViewWritable = {
     /**
@@ -1578,9 +1578,9 @@ export type RoomStateViewWritable = {
      */
     position: PlaybackPosition;
     /**
-     * Structure revision that moved; the ordering key within one room instance.
+     * Live revision of the commit that produced this view; the ordering key within one room instance.
      */
-    structuralRevision: number;
+    revision: number;
     /**
      * Unix millis when this room record was created; identifies the room instance.
      */

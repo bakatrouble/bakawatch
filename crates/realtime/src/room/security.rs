@@ -105,7 +105,7 @@ pub fn set_default_role(
 /// rejected with [`ParticipantRoleError::CannotChangeOwner`]. Any valid
 /// [`Role`] may be assigned to a non-owner target; the REST handler rejects
 /// `owner` as `invalid_payload` before calling here. Touches `updated_at`
-/// only; admission and structural revisions are untouched. See the module
+/// only; the admission view is untouched. See the module
 /// docs for the authorization boundary.
 pub fn set_participant_role(
     state: &mut RoomState,

@@ -259,7 +259,7 @@ operations:
     messages:
     - $ref: "#/channels/api_ws/messages/RoomControl"
     summary: Receive a room structure-change notice.
-    description: Emitted whenever the structural revision moves.
+    description: Emitted when the playlist changes.
     tags:
     - name: room
   presence_batch_event:
@@ -683,16 +683,16 @@ components:
         security:
           $ref: "#/components/schemas/RoomSecurityPublic"
           description: Public admission view (enabled flag, timestamps, version, role).
-        structuralRevision:
+        revision:
           type: integer
           format: int64
           minimum: 0
-          description: Structure revision that moved.
+          description: Live revision of the commit that changed the admission view.
       required:
       - roomId
       - security
-      - structuralRevision
-      description: "`room:admission:changed` payload: the public admission view nested as a typed field, plus the room id and the structure revision that moved (never the password hash/salt)."
+      - revision
+      description: "`room:admission:changed` payload: the public admission view nested as a typed field, plus the room id and the live revision of the commit (never the password hash/salt)."
     AdvanceReason:
       type: string
       enum:
@@ -1709,9 +1709,9 @@ components:
       description: |-
         Room structure-change notice.
 
-        Emitted whenever `structural_revision` moves (join included). The join and ticker shape carries `{roomId, state: {playlist, position: {playback}, structuralRevision, createdAt}}`; the playback-mutation shape carries `{generation, position: {playback}, updatedAt, serverWallNowMs, createdAt}`.
+        Emitted when the playlist changes (join included), and by the ticker when the cached playlist differs from the last one it saw. The join and ticker shape carries `{roomId, state: {playlist, position: {playback}, revision, createdAt}}`; the playback-mutation shape carries `{generation, position: {playback}, updatedAt, serverWallNowMs, createdAt}`.
 
-        Ordering: a client keeps the highest `structuralRevision` (and `generation`) it applied for the room instance identified by `createdAt`, and drops any frame older than that, whichever node or path sent it. A frame with a later `createdAt` is a recreated room and replaces the clock.
+        Ordering: a client keeps the highest `revision` (and `generation`) it applied for the room record, and drops any frame older than that, whichever node or path sent it.
     RoomControlPayload:
       anyOf:
       - $ref: "#/components/schemas/RoomStructurePayload"
@@ -2027,7 +2027,7 @@ components:
           description: Display name, null when unset (falls back to the slug).
         state:
           $ref: "#/components/schemas/RoomStateView"
-          description: Shared playlist + position + structural revision slice.
+          description: Shared playlist + position + revision slice.
         participants:
           type: object
           additionalProperties:
@@ -2091,11 +2091,13 @@ components:
         position:
           $ref: "#/components/schemas/PlaybackPosition"
           description: Playback anchor plus the current index.
-        structuralRevision:
+        revision:
           type: integer
           format: int64
           minimum: 0
-          description: Structure revision that moved; the ordering key within one room instance.
+          description: >-
+            Live revision of the commit that produced this view; the ordering key within
+            one room instance.
         createdAt:
           type: integer
           format: int64
@@ -2103,9 +2105,9 @@ components:
       required:
       - playlist
       - position
-      - structuralRevision
+      - revision
       - createdAt
-      description: "Shared room-state view: the playlist slice plus the playback position, the structure revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `structural_revision` is the mutation counter and the ordering key clients compare; it is monotonic per room record, across every writer and across renames. `created_at` identifies the record: a room deleted and recreated under the same slug starts over at revision 1 with a later `created_at`. The CAS `revision` counter never rides the wire."
+      description: "Shared room-state view: the playlist slice plus the playback position, the live revision and the room instance. Nested by the snapshot, the join/ticker `room:control` shape, and the REST playlist state response, so the three carry one definition. `revision` is the live fence: every commit moves it, durable or ephemeral, and it is the ordering key clients compare within one room instance. `created_at` is informational (the creation time of the record); it does not identify the instance."
     RoomStructurePayload:
       type: object
       properties:
@@ -2114,7 +2116,7 @@ components:
           description: Room the state belongs to.
         state:
           $ref: "#/components/schemas/RoomStateView"
-          description: Shared playlist + position + structural revision slice.
+          description: Shared playlist + position + revision slice.
       required:
       - roomId
       - state

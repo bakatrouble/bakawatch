@@ -67,7 +67,7 @@ verified against the room's stored identity hash.
      (`bakawatch_egress::guard::assert_public_http_url_resolved_with_allowlist`
      over `SystemDns` and the configured allow list) → `ssrf_blocked` with the
      reason as `detail`;
-   - appends `PlaylistItem {id: "item-{structural_revision}", source_kind:
+   - appends `PlaylistItem {id: "item-{revision}", source_kind:
      "remote_url", ingest_status: "resolving", source_url}` and logs
      `playlist.add {itemId, url}`.
 4. `update_and_fanout` persists with the fenced CAS write and publishes
@@ -512,7 +512,7 @@ end; two snapshots arrive (add + advance). The Logs tab shows
 (`ingestStatus`, `playbackMode`, `playableUrl`, `mediaStreams`, `textTracks`,
 `audioTracks`, `unavailableTextTracks`, `defaultStreamId`, `isLive`) is stored
 in the item's Valkey key, `room:{id}:resolved:{item}`. The write also bumps
-`structural_revision`, so the room row is updated in SQL too. The
+`revision`, so the room row is updated in SQL too. The
 durable fields it also sets (chapters, sponsor segments, `thumbnailUrl`,
 `durationSeconds`, `author`) are SQL rows. The playlist row and the player's
 track menus read the merged item.

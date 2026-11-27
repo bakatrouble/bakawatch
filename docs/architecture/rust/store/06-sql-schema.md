@@ -81,7 +81,7 @@ columns already have their final types):
    `sponsor_block` (native JSON), `join_password_enabled`,
    `join_password_updated_at` (`timestamp with time zone`),
    `join_password_hash`, `join_password_salt`, `admission_version`,
-   `default_join_role`, `structural_revision`. Each new `NOT NULL` column has a
+   `default_join_role`. Each new `NOT NULL` column has a
    default.
 2. Creates `room_roles`, `playlist_items` (with `idx_playlist_items_position`),
    `playlist_item_chapters`, and `playlist_item_sponsor_segments`, each with its
@@ -195,7 +195,6 @@ converted in one module, `sql/instants.rs`; see the timestamp table below.
 | `join_password_salt` | TEXT | nullable; server-side only |
 | `admission_version` | BIGINT | not null |
 | `default_join_role` | TEXT | not null; `Role` (`owner`, `moderator`, or `guest`) |
-| `structural_revision` | BIGINT | not null |
 | `revision` | BIGINT | not null, default `0`; durable CAS fence |
 | `created_at` | timestamp with time zone | not null; room creation |
 | `updated_at` | timestamp with time zone | not null; the last durable write |
@@ -429,7 +428,6 @@ erDiagram
     string join_password_hash
     bigint admission_version
     string default_join_role
-    bigint structural_revision
     bigint revision
     timestamp created_at
     timestamp updated_at

@@ -100,7 +100,6 @@ pub fn apply_thumbnail_result(
         return false;
     }
     item.thumbnail_url = Some(thumbnail_url(key));
-    state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = now;
     true
 }

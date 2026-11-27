@@ -165,7 +165,7 @@ fn probe_result_is_stored_as_duration_seconds() {
     );
     // Once known, the item is never probed or stamped again: one probe max.
     assert!(duration_job_for(&state, "room-1", "item-1").is_none());
-    let revision = state.structural_revision;
+    let before = state.clone();
     assert!(
         stamp_duration(
             &mut state,
@@ -176,7 +176,7 @@ fn probe_result_is_stored_as_duration_seconds() {
         )
         .is_err()
     );
-    assert_eq!(state.structural_revision, revision);
+    assert_eq!(state, before, "a refused stamp changes nothing");
     assert_eq!(
         state.playlist[0].duration_seconds,
         Some(10.0),
@@ -191,7 +191,7 @@ fn failed_probe_leaves_the_item_unchanged() {
         "https://cdn.example/v.mp4",
         "https://cdn.example/v.mp4",
     ));
-    let revision = state.structural_revision;
+    let before = state.clone();
     // A failed probe never reaches the stamp (the job returns `None` first);
     // even a direct bad-value stamp is refused without touching the item.
     for bad in [f64::NAN, -3.0, f64::INFINITY] {
@@ -223,7 +223,7 @@ fn failed_probe_leaves_the_item_unchanged() {
         .expect("item");
     assert_eq!(item.duration_seconds, None);
     assert_eq!(known_duration_secs(item), None);
-    assert_eq!(state.structural_revision, revision);
+    assert_eq!(state, before, "a refused stamp changes nothing");
     // Still unknown, so the next resolve may try again exactly once more —
     // the job decision itself is unchanged by the failure.
     assert!(duration_job_for(&state, "room-1", "item-1").is_some());

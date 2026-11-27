@@ -100,17 +100,13 @@ fn structure_frames_carry_revisions_and_room_instance() {
     );
     let mut frames = Vec::new();
     for revision in [1_u64, 2, 3] {
-        state.structural_revision = revision;
+        state.revision = revision;
         frames.push(ServerMessage::room_control_structure(&state).into_value());
     }
     // Delivered newest first, then older ones: the revisions order them.
     let delivered: Vec<u64> = [2_usize, 1, 0]
         .into_iter()
-        .map(|i| {
-            frames[i]["payload"]["state"]["structuralRevision"]
-                .as_u64()
-                .unwrap()
-        })
+        .map(|i| frames[i]["payload"]["state"]["revision"].as_u64().unwrap())
         .collect();
     assert_eq!(delivered, vec![3, 2, 1]);
     for frame in &frames {
@@ -130,7 +126,7 @@ fn recreated_room_frame_has_a_later_created_at_and_a_low_revision() {
         bakawatch_schema::room::OwnerKind::User,
         100,
     );
-    old_live.structural_revision = 9;
+    old_live.revision = 9;
     let recreated = bakawatch_schema::room::create_room_state(
         "room-4",
         "owner-1",
@@ -139,8 +135,8 @@ fn recreated_room_frame_has_a_later_created_at_and_a_low_revision() {
     );
     let old_frame = ServerMessage::room_control_structure(&old_live).into_value();
     let new_frame = ServerMessage::room_control_structure(&recreated).into_value();
-    assert_eq!(old_frame["payload"]["state"]["structuralRevision"], 9);
-    assert_eq!(new_frame["payload"]["state"]["structuralRevision"], 1);
+    assert_eq!(old_frame["payload"]["state"]["revision"], 9);
+    assert_eq!(new_frame["payload"]["state"]["revision"], 0);
     let later = new_frame["payload"]["state"]["createdAt"].as_i64().unwrap();
     let earlier = old_frame["payload"]["state"]["createdAt"].as_i64().unwrap();
     assert!(later > earlier);

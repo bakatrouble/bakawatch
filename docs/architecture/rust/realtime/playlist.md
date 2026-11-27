@@ -16,16 +16,13 @@ Files:
 have their own pages ([playlist-preview.md](playlist-preview.md),
 [playlist-rest.md](playlist-rest.md)).
 
-All functions here are pure over `RoomState`. Playlist commands bump
-`structural_revision`, append one action-log entry, and touch `updated_at`.
-Resolver write-backs (`apply_resolved`, `apply_resolve_error`, the player's
-`item_error`, the local `ready` flip) append the log entry and touch
-`updated_at` through `touch_resolver`, and bump `structural_revision` like
-any playlist change. The structure bump is required: clients order the
-`room:control` structure frame (which carries the playlist) only by that
-counter, so a resolve that left it unchanged let a frame built before the
-resolve overwrite the ready item. The store writes the room row (the bumped
-counter) and the item's resolved key in one transaction.
+All functions here are pure over `RoomState`. Playlist commands append one
+action-log entry and touch `updated_at`. The commit that stores the change moves
+the live `revision`, and clients order the `room:control` structure frame by
+it. Resolver write-backs (`apply_resolved`, `apply_resolve_error`, the player's
+`item_error`, the local `ready` flip) log through `touch_resolver`, which is the
+same as `touch`. Their commit writes the item's resolved key and moves the live
+revision; it writes SQL only when the write changed a durable field.
 The caller persists (fenced CAS write) and fans out `room:snapshot`; the WS
 path gates in `dispatch::router`, the REST path authorizes in
 `playlist::rest::auth`.
@@ -56,10 +53,10 @@ path gates in `dispatch::router`, the REST path authorizes in
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `touch` | `pub(crate) fn touch(state, ctx, action: &str, detail: Value)` | `structural_revision += 1`, `updated_at = ctx.now_ms`, append one entry. Shared with `advance` and `local` (via direct calls). |
-| `touch_resolver` | `pub(crate) fn touch_resolver(state, ctx, action: &str, detail: Value)` | `structural_revision += 1`, `updated_at = ctx.now_ms`, append one entry (same as `touch`; resolver write-backs are structure changes for ordering) |
+| `touch` | `pub(crate) fn touch(state, ctx, action: &str, detail: Value)` | `updated_at = ctx.now_ms`, append one entry. Shared with `advance` and `local` (via direct calls). |
+| `touch_resolver` | `pub(crate) fn touch_resolver(state, ctx, action: &str, detail: Value)` | `updated_at = ctx.now_ms`, append one entry (same as `touch`; the commit decides what is written) |
 | `find` | `pub(crate) fn find<'a>(state: &'a mut RoomState, item_id: &str) -> Result<&'a mut PlaylistItem, PlaylistCmdError>` | Item by id, else `NotFound`. Shared with `player_writeback`. |
-| `add_resolving` | `fn add_resolving(state, url_raw: &str, name: Option<&str>, ctx, dns: &dyn DnsLookup, allow: &AllowList) -> Result<String, PlaylistCmdError>` | Trims the URL (`BadPayload` when empty); enforces the cap (`Limit`); SSRF-gates with `assert_public_http_url_resolved_with_allowlist` (`Ssrf(reason)`); pushes a `remote_url` item with `ingestStatus: "resolving"`, empty `playableUrl`, name defaulting to the URL when blank, id `item-{structural_revision}` (the revision before this op's bump); logs `playlist.add` `{itemId, url}`. Returns the id. |
+| `add_resolving` | `fn add_resolving(state, url_raw: &str, name: Option<&str>, ctx, dns: &dyn DnsLookup, allow: &AllowList) -> Result<String, PlaylistCmdError>` | Trims the URL (`BadPayload` when empty); enforces the cap (`Limit`); SSRF-gates with `assert_public_http_url_resolved_with_allowlist` (`Ssrf(reason)`); pushes a `remote_url` item with `ingestStatus: "resolving"`, empty `playableUrl`, name defaulting to the URL when blank, id `item-{revision}` (see `next_item_id`); logs `playlist.add` `{itemId, url}`. Returns the id. |
 | `apply_resolved` | `fn apply_resolved(state, item_id, resolved: &ResolvedMedia, ctx) -> Result<(), PlaylistCmdError>` | Logs with `touch_resolver`. `NotFound` when the item is gone. Copies title, `playbackMode` (`direct`/`relay`), `source_kind = remote_url`, `playable_url`, sets `ready`, clears `ingestError`, writes extras `mediaStreams`, `textTracks`, `audioTracks`, `unavailableTextTracks`, `defaultStreamId`, `isLive`, sets chapters and sponsor segments, writes/removes `thumbnailUrl`, writes `durationSeconds` when known, writes/removes `author`. Logs `playlist.resolve` `{itemId, status: "ready"}`. |
 | `apply_resolve_error` | `fn apply_resolve_error(state, item_id, message: &str, ctx) -> Result<(), PlaylistCmdError>` | Sets `ingestStatus: "error"`, `ingestError`, logs `playlist.resolve` `{status:"error", error}` with `touch_resolver`. |
 | `reset_timeline` | `pub(super) fn reset_timeline(state, now_ms)` | Anchor 0, monotonic `server_now_ms`, clears `playback.sponsor`, clears `playback.pointers`. Does not touch `paused`. |

@@ -164,7 +164,6 @@ async fn membership_reads_participants_and_stores_nothing() {
         Participant::new(Role::Guest, 100),
         100,
     );
-    let before = room.structural_revision;
     state
         .hub()
         .store()
@@ -172,6 +171,15 @@ async fn membership_reads_participants_and_stores_nothing() {
         .put_state(&room)
         .await
         .expect("seed room");
+    let before = state
+        .hub()
+        .store()
+        .live
+        .get_state("room-1")
+        .await
+        .expect("read")
+        .expect("room")
+        .revision;
     assert!(target_in_room(&state, "room-1", "provider-1").await);
     assert!(!target_in_room(&state, "room-1", "ghost").await);
     assert!(!target_in_room(&state, "no-room", "provider-1").await);
@@ -183,5 +191,5 @@ async fn membership_reads_participants_and_stores_nothing() {
         .await
         .expect("read")
         .expect("room kept");
-    assert_eq!(live.structural_revision, before, "check writes nothing");
+    assert_eq!(live.revision, before, "check writes nothing");
 }

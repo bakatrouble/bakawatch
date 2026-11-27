@@ -17,7 +17,6 @@ fn create_sets_owner_creator_and_counters() {
     assert_eq!(s.creator.id, "owner-1");
     assert_eq!(s.creator.kind, OwnerKind::User);
     assert_eq!(s.generation, 1);
-    assert_eq!(s.structural_revision, 1);
     assert_eq!(s.playlist, [] as [PlaylistItem; 0]);
     assert!(s.participants.is_empty());
     assert_eq!(s.action_log, [] as [ActionLogEntry; 0]);
@@ -149,7 +148,6 @@ fn json_round_trip_uses_camel_case_names() {
         "emptySinceMs",
         "updatedAt",
         "generation",
-        "structuralRevision",
         "revision",
     ] {
         assert!(json.contains(&format!("\"{name}\"")), "missing {name}");

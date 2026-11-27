@@ -1,6 +1,6 @@
 //! Playlist commands: pure [`RoomState`] ops.
 //!
-//! Every mutation bumps `structural_revision` and appends one T13 action-log
+//! Every mutation appends one T13 action-log
 //! entry. The caller fans out `room:snapshot`. The socket path gates in
 //! router/gate first; the REST path authorizes in its `playlist_access`
 //! module first. Live store + T19 resolver wiring
@@ -84,30 +84,44 @@ pub struct PlaylistCtx<'a> {
     pub action_log_limit: u32,
 }
 
-/// Bump revision and log one entry. Shared with [`crate::playlist::advance`].
+/// Log one entry and stamp `updated_at`. The commit that stores the mutation
+/// moves the live revision. Shared with [`crate::playlist::advance`].
 pub(crate) fn touch(state: &mut RoomState, ctx: &PlaylistCtx<'_>, action: &str, detail: Value) {
-    state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
     let mut entry = ActionLogEntry::new(action, ctx.actor_id, ctx.now_ms);
     entry.detail = Some(detail);
     append_with_limit(state, entry, ctx.action_log_limit);
 }
 
-/// Log one resolver write-back. Like [`touch`], it bumps `structural_revision`:
-/// the room:control structure frame carries the playlist and clients order it
-/// only by that counter, so a resolve that left it unchanged let a stale
-/// frame (built before the resolve) overwrite the ready item.
+/// Log one resolver write-back. Resolver output is Valkey-only unless it
+/// changes a durable field, and the commit decides that from the record: this
+/// only logs and stamps `updated_at`. Clients order frames by the live
+/// revision, which the resolver commit moves like any other commit.
 pub(crate) fn touch_resolver(
     state: &mut RoomState,
     ctx: &PlaylistCtx<'_>,
     action: &str,
     detail: Value,
 ) {
-    state.structural_revision = state.structural_revision.saturating_add(1);
     state.updated_at = ctx.now_ms;
     let mut entry = ActionLogEntry::new(action, ctx.actor_id, ctx.now_ms);
     entry.detail = Some(detail);
     append_with_limit(state, entry, ctx.action_log_limit);
+}
+
+/// A fresh item id: `item-{revision}`, where `revision` is the live revision
+/// the commit starts from. Each commit moves the revision, so the ids of
+/// successive commits differ. Several adds in one commit step past the ids
+/// already in the playlist.
+pub(crate) fn next_item_id(state: &RoomState) -> String {
+    let mut n = state.revision;
+    loop {
+        let id = format!("item-{n}");
+        if !state.playlist.iter().any(|item| item.id == id) {
+            return id;
+        }
+        n = n.saturating_add(1);
+    }
 }
 
 /// Find an item by id.
@@ -140,7 +154,7 @@ pub fn add_resolving(
     }
     assert_public_http_url_resolved_with_allowlist(url, dns, allow)
         .map_err(|e| PlaylistCmdError::Ssrf(e.to_string()))?;
-    let id = format!("item-{}", state.structural_revision);
+    let id = next_item_id(state);
     state.playlist.push(PlaylistItem {
         id: id.clone(),
         name: name

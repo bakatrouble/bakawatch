@@ -63,7 +63,6 @@ fn no_op_keeps_the_anchor_while_the_projection_runs() {
     assert_eq!(state.playback.timeline_anchor_ms, 10_000);
     assert_eq!(state.playback.server_now_ms, NOW);
     assert_eq!(state.generation, base.generation);
-    assert_eq!(state.structural_revision, base.structural_revision);
     assert!(state.action_log.is_empty());
 }
 
@@ -91,7 +90,6 @@ fn play_pause_play_inside_the_window_is_one_entry_per_transition() {
         vec!["playback:pause", "playback:unpause", "playback:pause"]
     );
     assert_eq!(state.generation, base.generation + 3);
-    assert_eq!(state.structural_revision, base.structural_revision + 3);
     assert!(state.playback.paused);
 }
 

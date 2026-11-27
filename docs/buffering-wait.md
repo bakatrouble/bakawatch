@@ -47,7 +47,7 @@ its notice text (`web/src/player/buffering-wait.ts`).
 The room ticker (every 250 ms, per room with members) runs the evaluation on the
 cached state. A tick that would change nothing never writes. A real change is
 saved with the compare-and-set update, and the usual `room:control` follows
-from the structural revision.
+from the live revision.
 
 ## Action log
 

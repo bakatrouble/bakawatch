@@ -36,7 +36,6 @@ what the in-memory join shell is today.
 | `PRESENCE_BATCH_INTERVAL_MS` | `pub const i64 = 250` | Cadence (~250 ms clocks). |
 | `should_emit_presence_batch` | `fn should_emit_presence_batch(now_ms: i64, last_emit_ms: Option<i64>) -> bool` | `None` always emits; otherwise `now - last >= 250`. A backwards clock emits nothing until time catches up. |
 | `presence_batch_event` | `fn presence_batch_event(room_id: &str, entries: Vec<PresenceEntry>) -> Value` | `presence:batch` envelope. |
-| `control_changed` | `fn control_changed(before_revision: u64, after_revision: u64) -> bool` | `before != after`. |
 | Re-exports | `join::{JoinPayload, JoinReject, SessionKind, capabilities_event, control_event, parse_join_payload, rejected_event, resolve_caller}`, `router::{HandlerId, INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, RouteOutcome, Router, error_event}`, `snapshot::build_snapshot_value` | Public surface for the transport and the API. |
 
 The module doc lists S2C events "not yet emitted on a timer" (structure ticks,

@@ -137,7 +137,7 @@ included.
 | --- | --- | --- |
 | `playlist` | `playlist` | Ordered `PlaylistItem` list |
 | `position` | `position` | `PlaybackPosition` |
-| `structural_revision` | `structuralRevision` | Mutation counter and the client ordering key within one room instance; the CAS `revision` never rides the wire |
+| `revision` | `revision` | Live fence: every commit moves it. The client ordering key within one room instance |
 | `created_at` | `createdAt` | Creation time of the room record; identifies the room instance |
 
 Used by the snapshot, the join/ticker `room:control`, and the REST playlist
@@ -190,8 +190,9 @@ Built by `of(state, server_wall_now_ms)`.
 ### `RoomControlMessage` — `room:control`
 
 `{ type, roomId, payload: RoomControlPayload }`. `structure(state)` and
-`playback(state, server_wall_now_ms)` build the two shapes. Emitted whenever
-`structuralRevision` moves (join included) and on playback mutations. Both
+`playback(state, server_wall_now_ms)` build the two shapes. The structure shape
+is emitted on join, on a playlist change (the ticker compares the cached
+playlist), and the playback shape on each playback mutation. Both
 shapes carry `createdAt` (the room instance); the web client drops frames older
 than the newest it applied per instance (see `flows/ws/07-server-state.md`).
 
@@ -224,7 +225,7 @@ top-level `roomId`). Documented reasons: `password_required`,
 `identity_mismatch`.
 
 `AdmissionChangedPayload`: `{ roomId, security: RoomSecurityPublic,
-structuralRevision }`.
+revision }`.
 
 `AdmissionChangedMessage` — `room:admission:changed`: `{ type, roomId, payload }`.
 Built by `of(state)`; never carries the password hash/salt.

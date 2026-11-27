@@ -133,7 +133,7 @@ flowchart TD
 The task publishes nothing to the fan-out. `put_state` publishes
 `room:{id}:state` on Valkey pub/sub, which the room's subscriber applies to the
 cache ([02](02-room-runtime.md#room-state-subscriber)); the ticker then emits
-`room:control` on the next tick because `structural_revision` moved. So clients
+`room:control` on the next tick because the playlist changed. So clients
 learn about a reclaimed item indirectly, at tick latency, and only while the
 room has an active ticker.
 

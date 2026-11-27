@@ -19,7 +19,7 @@
 //!   The REST caller resolves the new queue head after the save (it plays
 //!   next); the rest resolve when the queue advances onto them.
 //!
-//! Each added item bumps `structural_revision` and records one `playlist.add`
+//! Each added item records one `playlist.add`
 //! action-log entry whose detail carries `importedFromPlaylistId`; the item
 //! itself stores the same id in its extra fields. The REST import route
 //! answers with the per-entry outcome, and the room gets `room:snapshot`

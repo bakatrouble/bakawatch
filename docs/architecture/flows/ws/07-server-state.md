@@ -28,7 +28,7 @@ handler serialises the struct directly).
 | `displayName` | string \| null | room display name |
 | `state.playlist` | `PlaylistItem[]` | full queue; each item is the durable fields merged with its resolver output |
 | `state.position.playback` | `Playback` | anchor block (see below) |
-| `state.structuralRevision` | u64 | mutation counter |
+| `state.revision` | u64 | mutation counter |
 | `participants` | map userId → `Participant` | `{role, username?, connectedAt, …PresenceFields}` |
 | `actionLog` | `ActionLogEntry[]` | newest first (`action_log_newest_first`) |
 | `roomSecurity` | public view | `joinPasswordEnabled`, `joinPasswordUpdatedAt?`, `admissionVersion`, `defaultJoinRole` (never hash/salt) |
@@ -101,7 +101,7 @@ shapes (`RoomControlPayload`, `#[serde(untagged)]`):
 Structure shape (join and ticker):
 
 ```
-{ roomId, state: { playlist, position: { playback }, structuralRevision, createdAt } }
+{ roomId, state: { playlist, position: { playback }, revision, createdAt } }
 ```
 
 Playback shape (playback mutations, seek preview, pointer):
@@ -117,7 +117,7 @@ playback shape carries `generation` and `serverWallNowMs`.
 
 Every frame of a room carries the ordering counters and the room instance:
 
-- `structuralRevision` (structure shape) is the record's durable mutation
+- `revision` (structure shape) is the record's durable mutation
   counter. It starts at 1 when the record is created and every writer bumps it
   under the CAS: playlist edits, local and thumbnail writes, resolver
   write-backs, playback commands. A rename keeps the record, so it keeps the
@@ -128,37 +128,34 @@ Every frame of a room carries the ordering counters and the room instance:
   recreated under the same slug starts again at revision 1 with a later
   `createdAt`.
 
-The web client keeps the highest `structuralRevision` and `generation` it
+The web client keeps the highest `revision` and `generation` it
 applied for the instance named by `createdAt`, and drops any older frame or
 snapshot (`web/src/stores/control-clock.ts`). A frame with a later `createdAt`
 is a recreated room: it replaces the clock instead of being compared against
 the old instance. A frame with an earlier `createdAt` belongs to a deleted
 instance and is dropped. Frames from a single node are still ordered by the
-ticker's per-process guard (`announced_revision`), which is an optimisation;
-the client guard is the one that holds across nodes.
+client guard is the one that holds across nodes.
 
 ### Emitters
 
 | Emitter | Shape | Recipients | Trigger |
 | --- | --- | --- | --- |
 | `inbound::join::announce_join` | structure | room (sender included) | every accepted join |
-| `hub::ticker::ensure_started` loop | structure | room | cached `structuralRevision` differs from the ticker's baseline (250 ms tick) |
+| `hub::ticker::ensure_started` loop | structure | room | cached playlist differs from the last one announced (250 ms tick) |
 | `inbound::playback::handle_playback` | playback | room | a playback command that changed state |
 | `inbound::playback::handle_playback` (no-op branch) | playback | sender only | play/pause already in the requested state |
 | `inbound::presence_media::handle_seek_preview` | playback | room | `seek:preview` accepted |
 | `inbound::cursor_point::handle_cursor_point` | playback | room | `cursor:point` accepted |
 
 The ticker suppresses the first `room:control` after it starts: the baseline is
-the first cached state, and only a later revision change emits (see
-`crates/realtime/src/hub/ticker.rs`). Because the ticker watches
-`structuralRevision`, every state change that bumps the revision (playlist
-edits, playback commands, REST edits)
-produces the structure shape within one 250 ms tick if the acting handler did
-not already publish it. Presence and viewer preferences do not bump
-`structuralRevision` (they bump only the CAS `revision` and `updatedAt`), and
-and so do the resolver write-backs (resolve, resolve error, player item error,
-local-media readiness): they are playlist structure changes, so the ticker emits
-the structure shape for them too, and clients order it by the counter.
+the first cached playlist, and only a later playlist change emits (see
+`crates/realtime/src/hub/ticker.rs`). Playlist edits (REST and socket) and the
+resolver write-backs (resolve, resolve error, player item error, local-media
+readiness) change the playlist, so the ticker emits the structure shape for
+them within one 250 ms tick if the acting handler did not already publish it.
+Playback commands publish their own frames. Presence and viewer preferences
+move the live `revision` (every commit does) but not the playlist, so they
+emit no structure frame. Clients order the structure shape by `revision`.
 
 ```mermaid
 sequenceDiagram
@@ -167,7 +164,7 @@ sequenceDiagram
     participant F as Fanout
     participant W as "room sockets"
     T->>C: get(room)
-    alt revision moved past baseline
+    alt playlist changed since the last announcement
         T->>F: FanoutEvent::room(room:control structure)
         F->>W: room:control
     end
@@ -180,7 +177,7 @@ sequenceDiagram
 
 1. `toRoomPlayback(message)`; unparsable frames are dropped.
 2. `isStaleControl(controlClock, message)` — a frame whose `generation` or
-   `structuralRevision` is below the applied clock is dropped
+   `revision` is below the applied clock is dropped
    (`control-clock.ts`).
 3. Advance the clock (never backwards), store the playback block, parse the
    SponsorBlock skip state and the seek preview.

@@ -247,7 +247,7 @@ and renders from the snapshot.
 **Backend chain.** `room/settings/sponsor.rs:set_sponsor_block`: unknown
 category → `invalid_payload`; otherwise merge into
 `state.sponsor_block` (defaults when absent), `updated_at = now`. Persist +
-snapshot + admission. Note: this path does not bump `structural_revision`;
+snapshot + admission. Note: this path does not bump `revision`;
 clients learn the new settings from the snapshot, and the ticker's control
 frame only follows if something else moved the revision.
 
