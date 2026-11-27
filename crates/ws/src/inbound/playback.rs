@@ -41,7 +41,7 @@ async fn apply_update(
         .backend()
         .update_room(room, |room_state| {
             let cmd = playback_command_from_message(msg).map_err(|_| "invalid_payload")?;
-            debug_assert_eq!(cmd.op(), op);
+            debug_assert_eq!(PlaybackOp::from(&cmd), op);
             Ok::<bool, &'static str>(playback::apply_command(room_state, &cmd, actor, now, limit))
         })
         .await;

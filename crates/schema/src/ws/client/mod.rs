@@ -5,7 +5,6 @@ pub mod message;
 
 use serde::{Deserialize, Serialize};
 
-use crate::shared::playback::command::check_command;
 use crate::shared::{PlaybackCommand, PlaybackError, PlaylistCommand};
 use crate::ws::ClientMessage;
 use crate::ws::Envelope;
@@ -56,7 +55,7 @@ pub fn playback_command_from_message(
         ClientMessage::SponsorBlockUndo(inner) => PlaybackCommand::SponsorUndo(inner.clone()),
         _ => return Err(PlaybackError::InvalidPayload),
     };
-    check_command(&cmd)?;
+    cmd.validate()?;
     Ok(cmd)
 }
 

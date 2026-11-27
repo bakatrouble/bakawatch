@@ -187,17 +187,16 @@ pub enum PlaybackCommand {
     SponsorUndo(SponsorUndoMessage),
 }
 
-impl PlaybackCommand {
+impl From<&PlaybackCommand> for PlaybackOp {
     /// Which of the six C2S playback commands this is.
-    #[must_use]
-    pub fn op(&self) -> PlaybackOp {
-        match self {
-            Self::Play(_) => PlaybackOp::Play,
-            Self::Pause(_) => PlaybackOp::Pause,
-            Self::Seek(_) => PlaybackOp::Seek,
-            Self::Rate(_) => PlaybackOp::Rate,
-            Self::SponsorCancel(_) => PlaybackOp::SponsorCancel,
-            Self::SponsorUndo(_) => PlaybackOp::SponsorUndo,
+    fn from(cmd: &PlaybackCommand) -> Self {
+        match cmd {
+            PlaybackCommand::Play(_) => Self::Play,
+            PlaybackCommand::Pause(_) => Self::Pause,
+            PlaybackCommand::Seek(_) => Self::Seek,
+            PlaybackCommand::Rate(_) => Self::Rate,
+            PlaybackCommand::SponsorCancel(_) => Self::SponsorCancel,
+            PlaybackCommand::SponsorUndo(_) => Self::SponsorUndo,
         }
     }
 }
@@ -210,39 +209,30 @@ fn check_current_time_ms(current: Option<f64>) -> Result<Option<f64>, PlaybackEr
     Ok(current)
 }
 
-/// Range-check one seek target (`0..=1 day`).
-fn check_target_ms(target: f64) -> Result<f64, PlaybackError> {
-    if !target.is_finite() || target < 0.0 || target > MAX_POSITION_MS {
-        return Err(PlaybackError::InvalidPayload);
+impl PlaybackCommand {
+    /// Range-check this command's bounds. `Err` means nack `invalid_payload`.
+    pub fn validate(&self) -> Result<(), PlaybackError> {
+        match self {
+            Self::Play(msg) => {
+                check_current_time_ms(msg.current_time_ms)?;
+            }
+            Self::Pause(msg) => {
+                check_current_time_ms(msg.current_time_ms)?;
+            }
+            Self::Seek(msg) => {
+                let target = msg.target_ms;
+                if !target.is_finite() || target < 0.0 || target > MAX_POSITION_MS {
+                    return Err(PlaybackError::InvalidPayload);
+                }
+            }
+            Self::Rate(msg) => {
+                let rate = msg.playback_rate;
+                if !rate.is_finite() || !(MIN_PLAYBACK_RATE..=MAX_PLAYBACK_RATE).contains(&rate) {
+                    return Err(PlaybackError::InvalidPayload);
+                }
+            }
+            Self::SponsorCancel(_) | Self::SponsorUndo(_) => {}
+        }
+        Ok(())
     }
-    Ok(target)
-}
-
-/// Range-check one playback rate (`0.25..=3.0`).
-fn check_rate(rate: f64) -> Result<f64, PlaybackError> {
-    if !rate.is_finite() || rate < MIN_PLAYBACK_RATE || rate > MAX_PLAYBACK_RATE {
-        return Err(PlaybackError::InvalidPayload);
-    }
-    Ok(rate)
-}
-
-/// Range-check one decoded command's bounds. `Err` means nack
-/// `invalid_payload`.
-pub fn check_command(cmd: &PlaybackCommand) -> Result<(), PlaybackError> {
-    match cmd {
-        PlaybackCommand::Play(msg) => {
-            check_current_time_ms(msg.current_time_ms)?;
-        }
-        PlaybackCommand::Pause(msg) => {
-            check_current_time_ms(msg.current_time_ms)?;
-        }
-        PlaybackCommand::Seek(msg) => {
-            check_target_ms(msg.target_ms)?;
-        }
-        PlaybackCommand::Rate(msg) => {
-            check_rate(msg.playback_rate)?;
-        }
-        PlaybackCommand::SponsorCancel(_) | PlaybackCommand::SponsorUndo(_) => {}
-    }
-    Ok(())
 }
