@@ -20,28 +20,30 @@ use crate::sql::entities::{account, identity};
 use crate::sql::{SqlStore, SqlStoreError, is_unique_violation};
 use bakawatch_schema::room::SiteRole;
 
-async fn name_taken(db: &DatabaseConnection, lower: &str) -> Result<bool, SqlStoreError> {
-    Ok(account::Entity::find()
-        .filter(account::Column::UsernameLower.eq(lower))
-        .one(db)
-        .await?
-        .is_some())
-}
-
-async fn uid_taken(db: &DatabaseConnection, uid: &str) -> Result<bool, SqlStoreError> {
-    Ok(account::Entity::find_by_id(uid.to_owned())
-        .one(db)
-        .await?
-        .is_some())
-}
-
 impl SqlStore {
+    /// `true` when a `username_lower` value already belongs to a row.
+    async fn name_taken(&self, lower: &str) -> Result<bool, SqlStoreError> {
+        Ok(account::Entity::find()
+            .filter(account::Column::UsernameLower.eq(lower))
+            .one(&self.db)
+            .await?
+            .is_some())
+    }
+
+    /// `true` when the uid already has a row.
+    async fn uid_taken(&self, uid: &str) -> Result<bool, SqlStoreError> {
+        Ok(account::Entity::find_by_id(uid.to_owned())
+            .one(&self.db)
+            .await?
+            .is_some())
+    }
+
     pub(crate) async fn claim_account(
         &self,
         new: NewAccount<'_>,
     ) -> Result<ClaimOutcome, SqlStoreError> {
         let lower = username_lower(new.username);
-        if name_taken(&self.db, &lower).await? {
+        if self.name_taken(&lower).await? {
             return Ok(ClaimOutcome::NameTaken);
         }
         let row = account::ActiveModel {
@@ -57,7 +59,7 @@ impl SqlStore {
         match account::Entity::insert(row).exec(&self.db).await {
             Ok(_) => Ok(ClaimOutcome::Created),
             Err(err) if is_unique_violation(&err) => {
-                if name_taken(&self.db, &lower).await? {
+                if self.name_taken(&lower).await? {
                     Ok(ClaimOutcome::NameTaken)
                 } else {
                     Ok(ClaimOutcome::UidCollision)
@@ -106,10 +108,10 @@ impl SqlStore {
         new: NewOidcAccount<'_>,
     ) -> Result<ClaimOidcOutcome, SqlStoreError> {
         let lower = username_lower(new.username);
-        if name_taken(&self.db, &lower).await? {
+        if self.name_taken(&lower).await? {
             return Ok(ClaimOidcOutcome::NameTaken);
         }
-        if uid_taken(&self.db, new.uid).await? {
+        if self.uid_taken(new.uid).await? {
             return Ok(ClaimOidcOutcome::UidCollision);
         }
         let (provider, subject) = (new.provider, new.subject);
@@ -155,9 +157,9 @@ impl SqlStore {
                     | sea_orm::TransactionError::Connection(err) => err,
                 };
                 if is_unique_violation(&db_err) {
-                    if name_taken(&self.db, &lower).await? {
+                    if self.name_taken(&lower).await? {
                         Ok(ClaimOidcOutcome::NameTaken)
-                    } else if uid_taken(&self.db, new.uid).await? {
+                    } else if self.uid_taken(new.uid).await? {
                         Ok(ClaimOidcOutcome::UidCollision)
                     } else {
                         Ok(ClaimOidcOutcome::IdentityTaken)

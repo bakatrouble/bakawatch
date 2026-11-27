@@ -15,8 +15,8 @@ They return `Result<_, SqlStoreError>`.
 | --- | --- |
 | `From<account::Model> for StoredAccount` (`sql/entities/account.rs`) | Maps the row; `display_name` is filtered so an empty string becomes `None` |
 | `username_lower(username) -> String` (`repos/accounts.rs`) | The one normalization: `username.to_lowercase()`, stored as `username_lower` and used for every lookup |
-| `name_taken(db, lower) -> Result<bool>` | `SELECT ... WHERE username_lower = lower` |
-| `uid_taken(db, uid) -> Result<bool>` | `find_by_id` |
+| `SqlStore::name_taken(lower) -> Result<bool>` | `SELECT ... WHERE username_lower = lower` |
+| `SqlStore::uid_taken(uid) -> Result<bool>` | `find_by_id` |
 
 ### `claim_account(new: NewAccount<'_>) -> Result<ClaimOutcome, SqlStoreError>`
 
