@@ -86,22 +86,9 @@ impl SponsorCategory {
         Self::Filler,
         Self::MusicOfftopic,
     ];
-
-    /// The category id as SponsorBlock names it (also the stored text).
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::Sponsor => "sponsor",
-            Self::Selfpromo => "selfpromo",
-            Self::Interaction => "interaction",
-            Self::Intro => "intro",
-            Self::Outro => "outro",
-            Self::Preview => "preview",
-            Self::Filler => "filler",
-            Self::MusicOfftopic => "music_offtopic",
-        }
-    }
 }
+
+crate::variant_name::variant_str!(SponsorCategory);
 
 /// SponsorBlock action type of a segment. The resolver keeps only `skip`,
 /// so this set has one member; it is typed so the stored text is checked.

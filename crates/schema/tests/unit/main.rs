@@ -6,4 +6,5 @@
 
 mod http;
 mod instant;
+mod variant_names;
 mod ws;

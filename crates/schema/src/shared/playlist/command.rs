@@ -19,16 +19,7 @@ pub enum AdvanceReason {
     Ended,
 }
 
-impl AdvanceReason {
-    /// Wire spelling, for the action log and the advance gate.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Skip => "skip",
-            Self::Ended => "ended",
-        }
-    }
-}
+crate::variant_name::variant_str!(AdvanceReason);
 
 /// Advance the queue past its current item.
 ///

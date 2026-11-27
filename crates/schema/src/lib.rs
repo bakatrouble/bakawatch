@@ -21,3 +21,5 @@ pub mod room;
 pub mod shared;
 pub mod tri_state;
 pub mod ws;
+
+pub(crate) mod variant_name;

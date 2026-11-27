@@ -33,16 +33,7 @@ pub enum SiteRole {
     Admin,
 }
 
-impl SiteRole {
-    /// The stored and wire text of the role.
-    #[must_use]
-    pub const fn as_str(self) -> &'static str {
-        match self {
-            Self::User => "user",
-            Self::Admin => "admin",
-        }
-    }
-}
+crate::variant_name::variant_str!(SiteRole);
 
 /// Who is asking: a browser-kept anonymous `userId + userSecret` pair
 /// or a logged-in account.

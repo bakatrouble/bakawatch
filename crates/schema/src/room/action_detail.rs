@@ -26,17 +26,7 @@ pub enum TransferReason {
     JoinMissing,
 }
 
-impl TransferReason {
-    /// Wire string for this reason.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Prune => "prune",
-            Self::Cleanup => "cleanup",
-            Self::JoinMissing => "join-missing",
-        }
-    }
-}
+crate::variant_name::variant_str!(TransferReason);
 
 /// Why a buffering wait ended: playback resumed, a stall outlived the cap,
 /// a user released the wait by playing, or a user pause cancelled it.
