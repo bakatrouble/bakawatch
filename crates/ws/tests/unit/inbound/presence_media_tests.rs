@@ -20,7 +20,6 @@ use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 use bakawatch_schema::shared::RoomControlPayload;
 use bakawatch_schema::ws::ServerMessage;
 use bakawatch_ws::WsState;
-use bakawatch_ws::inbound::dispatch_inbound_envelope;
 
 fn mod_sock() -> SocketState {
     let mut sock = SocketState::new(2);
@@ -97,8 +96,7 @@ async fn participant_update_stored_and_broadcast_as_presence_batch() {
     let (out_tx, mut out_rx) = mpsc::channel(16);
     let mut sock = mod_sock();
 
-    let ok = Box::pin(dispatch_inbound_envelope(
-        &state,
+    let ok = Box::pin(state.dispatch_inbound_envelope(
         &out_tx,
         &mut sock,
         &None,
@@ -151,8 +149,7 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
         .playback
         .timeline_anchor_ms;
 
-    let ok = Box::pin(dispatch_inbound_envelope(
-        &state,
+    let ok = Box::pin(state.dispatch_inbound_envelope(
         &out_tx,
         &mut sock,
         &None,
@@ -181,8 +178,7 @@ async fn seek_preview_sets_clears_and_leaves_anchor_alone() {
     assert_eq!(preview.target_ms, 5000.0);
     assert_eq!(preview.user_id, "owner-1");
 
-    let ok = Box::pin(dispatch_inbound_envelope(
-        &state,
+    let ok = Box::pin(state.dispatch_inbound_envelope(
         &out_tx,
         &mut sock,
         &None,
@@ -226,8 +222,7 @@ async fn seek_preview_bad_target_nacks_invalid_payload() {
         json!({"roomId": "room-1", "active": true, "targetMs": -5.0}),
         json!({"roomId": "room-1", "active": true, "targetMs": 86_400_000.0 + 1.0}),
     ] {
-        let ok = Box::pin(dispatch_inbound_envelope(
-            &state,
+        let ok = Box::pin(state.dispatch_inbound_envelope(
             &out_tx,
             &mut sock,
             &None,
@@ -278,8 +273,7 @@ async fn viewer_preferences_stored_per_item_and_bounded() {
     let mut sock = owner_sock();
 
     for index in 1..=51 {
-        let ok = Box::pin(dispatch_inbound_envelope(
-            &state,
+        let ok = Box::pin(state.dispatch_inbound_envelope(
             &out_tx,
             &mut sock,
             &None,
@@ -311,8 +305,7 @@ async fn viewer_preferences_unknown_item_nacks_invalid_payload() {
     let (out_tx, mut out_rx) = mpsc::channel(16);
     let mut sock = owner_sock();
 
-    let ok = Box::pin(dispatch_inbound_envelope(
-        &state,
+    let ok = Box::pin(state.dispatch_inbound_envelope(
         &out_tx,
         &mut sock,
         &None,
@@ -346,8 +339,7 @@ async fn not_joined_rejected_without_fanout() {
             json!({"itemId": "item-1", "streamId": "s1"}),
         ),
     ] {
-        let ok = Box::pin(dispatch_inbound_envelope(
-            &state,
+        let ok = Box::pin(state.dispatch_inbound_envelope(
             &out_tx,
             &mut sock,
             &None,

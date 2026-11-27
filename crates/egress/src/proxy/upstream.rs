@@ -104,49 +104,6 @@ pub async fn tunnel(
     Ok(TokioIo::new(upgraded))
 }
 
-/// Forward one absolute-form plain-HTTP request through `upstream`.
-///
-/// The request keeps its absolute URI, which is what an HTTP proxy expects.
-/// The upstream resolves the name, so no address pin applies on this path,
-/// the same residual gap as CONNECT chaining. The response streams back.
-///
-/// # Errors
-///
-/// See [`UpstreamError`]; the caller reports them as 502.
-pub async fn forward(
-    upstream: &UpstreamProxy,
-    request: Request<Incoming>,
-) -> Result<Response<Incoming>, UpstreamError> {
-    let stream = tokio::time::timeout(UPSTREAM_TIMEOUT, TcpStream::connect(&upstream.authority))
-        .await
-        .map_err(|_| UpstreamError::Timeout)?
-        .map_err(UpstreamError::Connect)?;
-    let (mut sender, connection) =
-        hyper::client::conn::http1::handshake::<_, Incoming>(TokioIo::new(stream))
-            .await
-            .map_err(|err| UpstreamError::Handshake(err.to_string()))?;
-    tokio::spawn(async move {
-        if let Err(err) = connection.await {
-            tracing::debug!(%err, "upstream proxy connection ended");
-        }
-    });
-
-    let (mut parts, body) = request.into_parts();
-    prepare_headers(&mut parts.headers);
-    if let Some(authorization) = &upstream.authorization {
-        let value = HeaderValue::from_str(authorization)
-            .map_err(|err| UpstreamError::Request(err.to_string()))?;
-        parts.headers.insert(PROXY_AUTHORIZATION, value);
-    }
-    tokio::time::timeout(
-        UPSTREAM_TIMEOUT,
-        sender.send_request(Request::from_parts(parts, body)),
-    )
-    .await
-    .map_err(|_| UpstreamError::Timeout)?
-    .map_err(|err| UpstreamError::Request(err.to_string()))
-}
-
 /// Authority-form target, bracketing an IPv6 host (`[::1]:443`).
 #[must_use]
 pub fn authority_form(host: &str, port: u16) -> String {
@@ -154,5 +111,50 @@ pub fn authority_form(host: &str, port: u16) -> String {
         format!("[{host}]:{port}")
     } else {
         format!("{host}:{port}")
+    }
+}
+
+impl UpstreamProxy {
+    /// Forward one absolute-form plain-HTTP request through `upstream`.
+    ///
+    /// The request keeps its absolute URI, which is what an HTTP proxy expects.
+    /// The upstream resolves the name, so no address pin applies on this path,
+    /// the same residual gap as CONNECT chaining. The response streams back.
+    ///
+    /// # Errors
+    ///
+    /// See [`UpstreamError`]; the caller reports them as 502.
+    pub async fn forward(
+        &self,
+        request: Request<Incoming>,
+    ) -> Result<Response<Incoming>, UpstreamError> {
+        let stream = tokio::time::timeout(UPSTREAM_TIMEOUT, TcpStream::connect(&self.authority))
+            .await
+            .map_err(|_| UpstreamError::Timeout)?
+            .map_err(UpstreamError::Connect)?;
+        let (mut sender, connection) =
+            hyper::client::conn::http1::handshake::<_, Incoming>(TokioIo::new(stream))
+                .await
+                .map_err(|err| UpstreamError::Handshake(err.to_string()))?;
+        tokio::spawn(async move {
+            if let Err(err) = connection.await {
+                tracing::debug!(%err, "upstream proxy connection ended");
+            }
+        });
+
+        let (mut parts, body) = request.into_parts();
+        prepare_headers(&mut parts.headers);
+        if let Some(authorization) = &self.authorization {
+            let value = HeaderValue::from_str(authorization)
+                .map_err(|err| UpstreamError::Request(err.to_string()))?;
+            parts.headers.insert(PROXY_AUTHORIZATION, value);
+        }
+        tokio::time::timeout(
+            UPSTREAM_TIMEOUT,
+            sender.send_request(Request::from_parts(parts, body)),
+        )
+        .await
+        .map_err(|_| UpstreamError::Timeout)?
+        .map_err(|err| UpstreamError::Request(err.to_string()))
     }
 }

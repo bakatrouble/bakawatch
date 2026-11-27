@@ -126,7 +126,7 @@ pub async fn run_thumbnail_job(
     // Single-flight per item: a concurrent request for the same item does
     // not start a second generation.
     let _guard = cache.try_acquire(&job.key)?;
-    if cache.cached_path(&job.key).is_none() && !generate_into_cache(job, serve, &dest).await {
+    if cache.cached_path(&job.key).is_none() && !job.generate_into_cache(serve, &dest).await {
         return None;
     }
     let expected_source = job.source_url.clone();
@@ -143,41 +143,6 @@ pub async fn run_thumbnail_job(
             None
         }
     }
-}
-
-/// Generate the JPEG for `job` into `dest`; `false` (with a log) on failure.
-async fn generate_into_cache(job: &ThumbnailJob, serve: &WsConfig, dest: &std::path::Path) -> bool {
-    let allow = AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default();
-    match generate_thumbnail(&job.fetch_url, job.duration_secs, dest, &allow, &SystemDns).await {
-        Ok(source) => {
-            log_generated(job, &source);
-            true
-        }
-        Err(e) => {
-            log_generation_failed(job, &e);
-            false
-        }
-    }
-}
-
-/// Log a finished generation with its source.
-fn log_generated(job: &ThumbnailJob, source: &impl std::fmt::Debug) {
-    tracing::debug!(
-        room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
-        item = %job.item_id,
-        source = ?source,
-        "thumbnail generated"
-    );
-}
-
-/// Log a failed generation.
-fn log_generation_failed(job: &ThumbnailJob, error: &impl std::fmt::Debug) {
-    tracing::debug!(
-        room = %bakawatch_telemetry::redact::redact("roomId", &job.room_id),
-        item = %job.item_id,
-        error = ?error,
-        "thumbnail generation failed; leaving the item without a thumbnail"
-    );
 }
 
 /// Stamp the generated thumbnail onto the freshly loaded item, refusing when
@@ -200,5 +165,54 @@ fn stamp_thumbnail(
         Ok(())
     } else {
         Err(ThumbnailSkip::Skipped)
+    }
+}
+
+impl ThumbnailJob {
+    /// Generate the JPEG for `job` into `dest`; `false` (with a log) on failure.
+    async fn generate_into_cache(&self, serve: &WsConfig, dest: &std::path::Path) -> bool {
+        let allow = AllowList::from_entries(&serve.proxy_allow_private_hosts).unwrap_or_default();
+        match generate_thumbnail(
+            &self.fetch_url,
+            self.duration_secs,
+            dest,
+            &allow,
+            &SystemDns,
+        )
+        .await
+        {
+            Ok(source) => {
+                self.log_generated(&source);
+                true
+            }
+            Err(e) => {
+                self.log_generation_failed(&e);
+                false
+            }
+        }
+    }
+}
+
+impl ThumbnailJob {
+    /// Log a finished generation with its source.
+    fn log_generated(&self, source: &impl std::fmt::Debug) {
+        tracing::debug!(
+            room = %bakawatch_telemetry::redact::redact("roomId", &self.room_id),
+            item = %self.item_id,
+            source = ?source,
+            "thumbnail generated"
+        );
+    }
+}
+
+impl ThumbnailJob {
+    /// Log a failed generation.
+    fn log_generation_failed(&self, error: &impl std::fmt::Debug) {
+        tracing::debug!(
+            room = %bakawatch_telemetry::redact::redact("roomId", &self.room_id),
+            item = %self.item_id,
+            error = ?error,
+            "thumbnail generation failed; leaving the item without a thumbnail"
+        );
     }
 }

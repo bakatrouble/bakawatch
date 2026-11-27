@@ -213,14 +213,6 @@ impl RoomState {
     }
 }
 
-/// Effective YouTube IFrame playback for a room: the per-room
-/// override wins when set, otherwise the `YOUTUBE_IFRAME_DEFAULT` server
-/// setting applies.
-#[must_use]
-pub fn youtube_iframe_effective(state: &RoomState, default: bool) -> bool {
-    state.youtube_iframe.unwrap_or(default)
-}
-
 /// Build a fresh room state: the creator is also the first owner. `now_ms` is
 /// the clock reading: the playback clock takes it as millis, the stamped
 /// instants take it as [`from_unix_millis`].
@@ -261,5 +253,15 @@ pub fn create_room_state(
         updated_at: now,
         generation: 1,
         revision: 0,
+    }
+}
+
+impl RoomState {
+    /// Effective YouTube IFrame playback for a room: the per-room
+    /// override wins when set, otherwise the `YOUTUBE_IFRAME_DEFAULT` server
+    /// setting applies.
+    #[must_use]
+    pub fn youtube_iframe_effective(&self, default: bool) -> bool {
+        self.youtube_iframe.unwrap_or(default)
     }
 }

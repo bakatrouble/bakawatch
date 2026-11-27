@@ -54,9 +54,7 @@ use sea_orm::DatabaseTransaction;
 use super::LiveRoomsRepo;
 use super::lock::RoomLock;
 use crate::repos::live::{CasOutcome, LockedUpdate, RoomStoreError};
-use crate::repos::room_record::{
-    CommitWrite, encode_resolved, ephemeral_commit, ephemeral_load, load_resolved, load_states,
-};
+use crate::repos::room_record::{CommitWrite, encode_resolved, load_states};
 use crate::sql::SqlStoreError;
 use crate::sql::helpers::room_load::DurableRow;
 use crate::valkey::{StoreError, keys};
@@ -203,7 +201,7 @@ impl LiveRoomsRepo {
         let Some(loaded) = self.sql.load_durable_room(room_id).await? else {
             return Ok(Planned::Done(Box::new(CasOutcome::Missing)));
         };
-        let stored = ephemeral_load(&self.cache, room_id).await?;
+        let stored = self.cache.ephemeral_load(room_id).await?;
         let current = stored.as_ref().map_or(0, |live| live.revision);
         if current != expected {
             return Ok(Planned::Done(Box::new(CasOutcome::Conflict(
@@ -211,8 +209,10 @@ impl LiveRoomsRepo {
             ))));
         }
         let parts = SplitRoom::from(&next);
-        let loaded_items =
-            load_resolved(&self.cache, room_id, &item_ids(&loaded.record.playlist)).await?;
+        let loaded_items = self
+            .cache
+            .load_resolved(room_id, &item_ids(&loaded.record.playlist))
+            .await?;
         let items = item_writes(
             &loaded.record,
             &parts.durable,
@@ -336,15 +336,15 @@ impl LiveRoomsRepo {
         token: &str,
         plan: &CommitPlan,
     ) -> Result<CommitWrite, StoreError> {
-        ephemeral_commit(
-            &self.cache,
-            room_id,
-            token,
-            plan.fence,
-            &plan.ephemeral,
-            &plan.item_pairs(),
-        )
-        .await
+        self.cache
+            .ephemeral_commit(
+                room_id,
+                token,
+                plan.fence,
+                &plan.ephemeral,
+                &plan.item_pairs(),
+            )
+            .await
     }
 
     /// Put the live half and the resolved items back to their values before
@@ -357,15 +357,10 @@ impl LiveRoomsRepo {
         };
         // The script left the live half at `prior.revision + 1`.
         let fence = prior.revision.saturating_add(1);
-        let restored = ephemeral_commit(
-            &self.cache,
-            room_id,
-            token,
-            Some(fence),
-            prior,
-            &plan.prior_pairs(),
-        )
-        .await;
+        let restored = self
+            .cache
+            .ephemeral_commit(room_id, token, Some(fence), prior, &plan.prior_pairs())
+            .await;
         log_restore(room_id, &restored);
     }
 

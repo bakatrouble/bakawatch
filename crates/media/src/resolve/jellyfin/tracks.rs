@@ -61,96 +61,6 @@ pub struct SourceTracks {
     pub unavailable: Vec<String>,
 }
 
-/// Audio and subtitle tracks for `source_id` of `item_id`.
-///
-/// # Errors
-///
-/// Only when a track URL cannot be built from the server base URL.
-pub fn source_tracks(
-    server: &JellyfinServer,
-    item_id: &str,
-    source_id: &str,
-    streams: &[MediaStreamDto],
-) -> Result<SourceTracks, ResolveFailure> {
-    let audio = audio_tracks(server, item_id, source_id, streams)?;
-    let (text, unavailable) = text_tracks(server, item_id, source_id, streams)?;
-    Ok(SourceTracks {
-        audio,
-        text,
-        unavailable,
-    })
-}
-
-fn audio_tracks(
-    server: &JellyfinServer,
-    item_id: &str,
-    source_id: &str,
-    streams: &[MediaStreamDto],
-) -> Result<Vec<AudioTrack>, ResolveFailure> {
-    let mut out = Vec::new();
-    for (position, stream) in default_first(of_kind(streams, "Audio"))
-        .into_iter()
-        .enumerate()
-    {
-        let Some(index) = stream.index else {
-            continue;
-        };
-        let src = server.video_master_url(item_id, source_id, Some(index))?;
-        out.push(AudioTrack {
-            id: index.to_string(),
-            label: stream.label("Audio"),
-            language: stream.language(),
-            is_default: position == 0,
-            auto_dubbed: false,
-            src: Some(src.to_string()),
-        });
-    }
-    Ok(out)
-}
-
-fn text_tracks(
-    server: &JellyfinServer,
-    item_id: &str,
-    source_id: &str,
-    streams: &[MediaStreamDto],
-) -> Result<(Vec<TextTrack>, Vec<String>), ResolveFailure> {
-    let (text, image): (Vec<&MediaStreamDto>, Vec<&MediaStreamDto>) = of_kind(streams, "Subtitle")
-        .into_iter()
-        .partition(|stream| is_text_codec(stream.codec.as_deref()));
-    let unavailable = image
-        .into_iter()
-        .map(|stream| stream.label("Subtitles"))
-        .collect();
-    let mut out = Vec::new();
-    for (position, stream) in default_first(text).into_iter().enumerate() {
-        let Some(index) = stream.index else {
-            continue;
-        };
-        let language = stream.language();
-        let src = server.keyed_url(
-            &format!("Videos/{item_id}/{source_id}/Subtitles/{index}/Stream.vtt"),
-            &[],
-        )?;
-        out.push(TextTrack {
-            id: format!(
-                "{}-{}",
-                language.as_deref().unwrap_or("track"),
-                position + 1
-            ),
-            src: src.to_string(),
-            label: stream.label("Subtitles"),
-            language,
-            kind: TrackKind::Subtitles,
-            track_type: "vtt".to_owned(),
-            // Only a stream Jellyfin flags as default is selected by default;
-            // an unflagged subtitle never turns on by itself.
-            is_default: stream.is_default,
-            needs_mint: true,
-        });
-    }
-    Ok((out, unavailable))
-}
-
 /// Streams of one Jellyfin `Type` that have an index.
 fn of_kind<'a>(streams: &'a [MediaStreamDto], kind: &str) -> Vec<&'a MediaStreamDto> {
     streams
@@ -204,5 +114,102 @@ impl MediaStreamDto {
         .chars()
         .take(MAX_LABEL_CHARS)
         .collect()
+    }
+}
+
+impl JellyfinServer {
+    /// Audio and subtitle tracks for `source_id` of `item_id`.
+    ///
+    /// # Errors
+    ///
+    /// Only when a track URL cannot be built from the server base URL.
+    pub fn source_tracks(
+        &self,
+        item_id: &str,
+        source_id: &str,
+        streams: &[MediaStreamDto],
+    ) -> Result<SourceTracks, ResolveFailure> {
+        let audio = self.audio_tracks(item_id, source_id, streams)?;
+        let (text, unavailable) = self.text_tracks(item_id, source_id, streams)?;
+        Ok(SourceTracks {
+            audio,
+            text,
+            unavailable,
+        })
+    }
+}
+
+impl JellyfinServer {
+    fn audio_tracks(
+        &self,
+        item_id: &str,
+        source_id: &str,
+        streams: &[MediaStreamDto],
+    ) -> Result<Vec<AudioTrack>, ResolveFailure> {
+        let mut out = Vec::new();
+        for (position, stream) in default_first(of_kind(streams, "Audio"))
+            .into_iter()
+            .enumerate()
+        {
+            let Some(index) = stream.index else {
+                continue;
+            };
+            let src = self.video_master_url(item_id, source_id, Some(index))?;
+            out.push(AudioTrack {
+                id: index.to_string(),
+                label: stream.label("Audio"),
+                language: stream.language(),
+                is_default: position == 0,
+                auto_dubbed: false,
+                src: Some(src.to_string()),
+            });
+        }
+        Ok(out)
+    }
+}
+
+impl JellyfinServer {
+    fn text_tracks(
+        &self,
+        item_id: &str,
+        source_id: &str,
+        streams: &[MediaStreamDto],
+    ) -> Result<(Vec<TextTrack>, Vec<String>), ResolveFailure> {
+        let (text, image): (Vec<&MediaStreamDto>, Vec<&MediaStreamDto>) =
+            of_kind(streams, "Subtitle")
+                .into_iter()
+                .partition(|stream| is_text_codec(stream.codec.as_deref()));
+        let unavailable = image
+            .into_iter()
+            .map(|stream| stream.label("Subtitles"))
+            .collect();
+        let mut out = Vec::new();
+        for (position, stream) in default_first(text).into_iter().enumerate() {
+            let Some(index) = stream.index else {
+                continue;
+            };
+            let language = stream.language();
+            let src = self.keyed_url(
+                &format!("Videos/{item_id}/{source_id}/Subtitles/{index}/Stream.vtt"),
+                &[],
+            )?;
+            out.push(TextTrack {
+                id: format!(
+                    "{}-{}",
+                    language.as_deref().unwrap_or("track"),
+                    position + 1
+                ),
+                src: src.to_string(),
+                label: stream.label("Subtitles"),
+                language,
+                kind: TrackKind::Subtitles,
+                track_type: "vtt".to_owned(),
+                // Only a stream Jellyfin flags as default is selected by default;
+                // an unflagged subtitle never turns on by itself.
+                is_default: stream.is_default,
+                needs_mint: true,
+            });
+        }
+        Ok((out, unavailable))
     }
 }

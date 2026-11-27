@@ -260,7 +260,7 @@ fn reclaim_task_interval_matches_derived_formula() {
     // Port of `derivedResolveReclaimIntervalMs`: max(5 s, ttl * 500 ms).
     for (timeout_ms, expected_ms) in [(30_000, 10_000), (10_000, 5_000), (1_000, 5_000)] {
         assert_eq!(
-            reclaim_task_interval(&serve_with_timeout(timeout_ms)),
+            serve_with_timeout(timeout_ms).reclaim_task_interval(),
             Duration::from_millis(expected_ms),
             "timeout_ms={timeout_ms}"
         );

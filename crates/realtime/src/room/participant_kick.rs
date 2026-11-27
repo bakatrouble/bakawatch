@@ -14,7 +14,6 @@ use std::future::Future;
 use crate::dispatch::presence_batch_event;
 use crate::dispatch::s2c::{presence_entries, room_kicked_event};
 use crate::hub::RoomHub;
-use crate::hub::changes::publish_room_changed;
 use crate::room::actionlog::{append_with_limit, participant_kick_entry};
 use crate::room::lifecycle::delete::check_owner;
 use crate::room::moderation::{ActorError, resolve_actor};
@@ -138,7 +137,7 @@ where
             target,
             room_kicked_event(attempt.room_id),
         ));
-        publish_room_changed(hub, attempt.room_id, &next);
+        hub.publish_room_changed(attempt.room_id, &next);
         hub.fanout().publish(FanoutEvent::room(
             attempt.room_id,
             presence_batch_event(attempt.room_id, presence_entries(&next)),

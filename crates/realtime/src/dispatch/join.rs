@@ -100,21 +100,6 @@ impl JoinReject {
     }
 }
 
-/// Resolve who is joining: an already-authenticated account [`Caller`] when
-/// the session source supplies one, otherwise the anonymous `userId` +
-/// `userSecret` pair. Anything else is `identity_mismatch` — never a silent
-/// anonymous join.
-pub fn resolve_caller(
-    payload: &JoinPayload,
-    account: Option<Caller>,
-) -> Result<Caller, JoinReject> {
-    if let Some(caller) = account {
-        return Ok(caller);
-    }
-    anonymous_caller(payload.user_id.as_deref(), payload.user_secret.as_deref())
-        .ok_or(JoinReject::IdentityMismatch)
-}
-
 /// The join-password decision, taken off-thread before the commit.
 ///
 /// `hash` is the stored PHC string the candidate was checked against (`None`
@@ -173,4 +158,18 @@ pub fn capabilities_event(room_id: &str, user_id: &str, role: Role) -> ServerMes
 #[must_use]
 pub fn control_event(state: &RoomState) -> ServerMessage {
     ServerMessage::room_control_structure(state)
+}
+
+impl JoinPayload {
+    /// Resolve who is joining: an already-authenticated account [`Caller`] when
+    /// the session source supplies one, otherwise the anonymous `userId` +
+    /// `userSecret` pair. Anything else is `identity_mismatch` — never a silent
+    /// anonymous join.
+    pub fn resolve_caller(&self, account: Option<Caller>) -> Result<Caller, JoinReject> {
+        if let Some(caller) = account {
+            return Ok(caller);
+        }
+        anonymous_caller(self.user_id.as_deref(), self.user_secret.as_deref())
+            .ok_or(JoinReject::IdentityMismatch)
+    }
 }

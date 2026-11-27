@@ -64,32 +64,34 @@ async fn complete_close_handshake(stream: &mut SplitStream<WebSocket>) {
     .await;
 }
 
-/// Record the departure, emit the close frame, and complete the closing
-/// handshake when the peer still owes a reply.
-pub(super) async fn close_socket(
-    state: &WsState,
-    sock: &SocketState,
-    exit: SocketExit,
-    close_tx: oneshot::Sender<CloseFrame>,
-    out_tx: mpsc::Sender<Message>,
-    writer: tokio::task::JoinHandle<()>,
-    stream: &mut SplitStream<WebSocket>,
-) {
-    bakawatch_realtime::hub::local_media::provider_socket_closed(state.hub(), sock.id);
-    let departed = state.registry().leave_all(sock.id).await;
-    state.note_participants_left(&departed).await; // Drop rows, announce the room.
-    state.note_rooms_quiet(&sock.rooms).await; // Stamp emptied rooms.
-    tracing::info!(
-        socket_id = sock.id,
-        close_code = exit.frame.code,
-        rooms = sock.rooms.len(),
-        "ws disconnected"
-    );
-    let wait_for_reply = exit.wait_for_reply;
-    let _ = close_tx.send(exit.frame);
-    drop(out_tx);
-    let _ = writer.await;
-    if wait_for_reply {
-        complete_close_handshake(stream).await;
+impl WsState {
+    /// Record the departure, emit the close frame, and complete the closing
+    /// handshake when the peer still owes a reply.
+    pub(super) async fn close_socket(
+        &self,
+        sock: &SocketState,
+        exit: SocketExit,
+        close_tx: oneshot::Sender<CloseFrame>,
+        out_tx: mpsc::Sender<Message>,
+        writer: tokio::task::JoinHandle<()>,
+        stream: &mut SplitStream<WebSocket>,
+    ) {
+        (self.hub()).provider_socket_closed(sock.id);
+        let departed = self.registry().leave_all(sock.id).await;
+        self.note_participants_left(&departed).await; // Drop rows, announce the room.
+        self.note_rooms_quiet(&sock.rooms).await; // Stamp emptied rooms.
+        tracing::info!(
+            socket_id = sock.id,
+            close_code = exit.frame.code,
+            rooms = sock.rooms.len(),
+            "ws disconnected"
+        );
+        let wait_for_reply = exit.wait_for_reply;
+        let _ = close_tx.send(exit.frame);
+        drop(out_tx);
+        let _ = writer.await;
+        if wait_for_reply {
+            complete_close_handshake(stream).await;
+        }
     }
 }

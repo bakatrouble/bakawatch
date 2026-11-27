@@ -3,7 +3,7 @@
 use super::LiveRoomsRepo;
 use bakawatch_schema::room::RoomState;
 
-use crate::repos::room_record::{encode_resolved, ephemeral_put};
+use crate::repos::room_record::encode_resolved;
 use crate::sql::SqlStoreError;
 use crate::valkey::{StoreError, keys};
 
@@ -51,7 +51,7 @@ impl LiveRoomsRepo {
         slug: &str,
         parts: &bakawatch_schema::room::split::SplitRoom,
     ) -> Result<(), StoreError> {
-        ephemeral_put(&self.cache, slug, &parts.ephemeral).await?;
+        self.cache.ephemeral_put(slug, &parts.ephemeral).await?;
         for item in &parts.durable.playlist {
             let Some(resolved) = parts.resolved.get(&item.id) else {
                 continue;

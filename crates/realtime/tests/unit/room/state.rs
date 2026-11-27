@@ -2,7 +2,7 @@ use bakawatch_realtime::room::state::{add_participant, append_action_log, remove
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::{
     ActionLogEntry, OwnerKind, Participant, PlaylistItem, PresenceFields, Role, RoomState,
-    create_room_state, youtube_iframe_effective,
+    create_room_state,
 };
 use bakawatch_store::repos::rooms::is_permanent;
 
@@ -36,12 +36,12 @@ fn create_sets_owner_creator_and_counters() {
 #[test]
 fn youtube_iframe_effective_prefers_override() {
     let mut s = sample_state();
-    assert!(!youtube_iframe_effective(&s, false));
-    assert!(youtube_iframe_effective(&s, true));
+    assert!(!s.youtube_iframe_effective(false));
+    assert!(s.youtube_iframe_effective(true));
     s.youtube_iframe = Some(true);
-    assert!(youtube_iframe_effective(&s, false));
+    assert!(s.youtube_iframe_effective(false));
     s.youtube_iframe = Some(false);
-    assert!(!youtube_iframe_effective(&s, true));
+    assert!(!s.youtube_iframe_effective(true));
 }
 
 #[test]

@@ -47,10 +47,10 @@ fn signal_specific_var_overrides_generic() {
         ),
         ("OTEL_EXPORTER_OTLP_HEADERS", "Authorization=generic-token"),
     ]);
-    let traces = otlp_headers_with(Signal::Traces, &both);
+    let traces = Signal::Traces.otlp_headers_with(&both);
     assert_eq!(traces.get("authorization").unwrap(), "traces-token");
     // Logs has no specific var set, so it falls back to the generic one.
-    let logs = otlp_headers_with(Signal::Logs, &both);
+    let logs = Signal::Logs.otlp_headers_with(&both);
     assert_eq!(logs.get("authorization").unwrap(), "generic-token");
 }
 
@@ -58,15 +58,14 @@ fn signal_specific_var_overrides_generic() {
 fn generic_var_used_when_specific_unset() {
     let generic = lookup_from(&[("OTEL_EXPORTER_OTLP_HEADERS", "x-a=1")]);
     assert_eq!(
-        otlp_headers_with(Signal::Traces, &generic)
+        Signal::Traces
+            .otlp_headers_with(&generic)
             .get("x-a")
             .unwrap(),
         "1"
     );
     assert_eq!(
-        otlp_headers_with(Signal::Logs, &generic)
-            .get("x-a")
-            .unwrap(),
+        Signal::Logs.otlp_headers_with(&generic).get("x-a").unwrap(),
         "1"
     );
 }
@@ -74,6 +73,6 @@ fn generic_var_used_when_specific_unset() {
 #[test]
 fn nothing_set_yields_empty_map() {
     let none = lookup_from(&[]);
-    assert!(otlp_headers_with(Signal::Traces, &none).is_empty());
-    assert!(otlp_headers_with(Signal::Logs, &none).is_empty());
+    assert!(Signal::Traces.otlp_headers_with(&none).is_empty());
+    assert!(Signal::Logs.otlp_headers_with(&none).is_empty());
 }

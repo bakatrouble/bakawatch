@@ -131,27 +131,6 @@ fn log_cache_failure(media: &str, detail: &str) {
     tracing::warn!(media = %media, %detail, "local block cache failed");
 }
 
-/// Read the span's bytes, mapping a fetch failure to its refusal and logging
-/// the provider/cache details.
-async fn fetch_span(
-    service: &RangeService,
-    meta: &LocalMediaMeta,
-    span: PlannedSpan,
-) -> Result<Vec<u8>, RangeRefusal> {
-    match fetch_bytes(service, meta, span.start, span.end).await {
-        Ok(bytes) => Ok(bytes),
-        Err(FetchError::Timeout) => Err(RangeRefusal::ProviderTimeout),
-        Err(FetchError::Provider(detail)) => {
-            log_provider_failure(&meta.id, &detail);
-            Err(RangeRefusal::ProviderError)
-        }
-        Err(FetchError::Store(detail)) => {
-            log_cache_failure(&meta.id, &detail);
-            Err(RangeRefusal::StoreUnavailable)
-        }
-    }
-}
-
 /// Serve `range` of the media `media_id` to the viewer identified by `uid`
 /// with capability `vt`, from `client_ip`. Missing values are refusals.
 ///
@@ -165,10 +144,10 @@ pub async fn serve(
     client_ip: Option<IpAddr>,
     range: Option<&str>,
 ) -> Result<ServedRange, RangeRefusal> {
-    let meta = gate(service, media_id, vt, uid, client_ip).await?;
+    let meta = service.gate(media_id, vt, uid, client_ip).await?;
     let size = meta.size_bytes.unwrap_or(0);
     let span = planned_span(range, size)?;
-    let bytes = fetch_span(service, &meta, span).await?;
+    let bytes = service.fetch_span(&meta, span).await?;
     Ok(ServedRange {
         kind: span.kind,
         start: span.start,
@@ -179,115 +158,143 @@ pub async fn serve(
     })
 }
 
-#[allow(
-    clippy::cast_possible_truncation,
-    reason = "caller clamps the span to MAX_SINGLE_READ_BYTES; block offsets fit usize."
-)]
-async fn fetch_bytes(
-    service: &RangeService,
-    meta: &LocalMediaMeta,
-    start: u64,
-    end: u64,
-) -> Result<Vec<u8>, FetchError> {
-    let mut assembled = Vec::with_capacity((end - start + 1) as usize);
-    for block_start in super::blocks_for_range(start, end) {
-        let block = match service.store.media.block_get(&meta.id, block_start).await {
-            Ok(Some(bytes)) => bytes,
-            Ok(None) => read_block_from_provider(service, meta, block_start).await?,
-            Err(e) => return Err(FetchError::Store(e.to_string())),
-        };
-        let from = start.saturating_sub(block_start) as usize;
-        let to = (end - block_start + 1).min(block.len() as u64) as usize;
-        if from >= block.len() || from >= to {
-            return Err(FetchError::Timeout);
+impl RangeService {
+    /// Read the span's bytes, mapping a fetch failure to its refusal and logging
+    /// the provider/cache details.
+    async fn fetch_span(
+        &self,
+        meta: &LocalMediaMeta,
+        span: PlannedSpan,
+    ) -> Result<Vec<u8>, RangeRefusal> {
+        match self.fetch_bytes(meta, span.start, span.end).await {
+            Ok(bytes) => Ok(bytes),
+            Err(FetchError::Timeout) => Err(RangeRefusal::ProviderTimeout),
+            Err(FetchError::Provider(detail)) => {
+                log_provider_failure(&meta.id, &detail);
+                Err(RangeRefusal::ProviderError)
+            }
+            Err(FetchError::Store(detail)) => {
+                log_cache_failure(&meta.id, &detail);
+                Err(RangeRefusal::StoreUnavailable)
+            }
         }
-        assembled.extend_from_slice(&block[from..to]);
     }
-    Ok(assembled)
 }
 
-async fn read_block_from_provider(
-    service: &RangeService,
-    meta: &LocalMediaMeta,
-    block_start: u64,
-) -> Result<Vec<u8>, FetchError> {
-    use super::BLOCK_BYTES;
-
-    let size = meta.size_bytes.ok_or(FetchError::Timeout)?;
-    let end = (block_start + BLOCK_BYTES - 1).min(size - 1);
-    let (request_id, rx) = service.pending.begin(&meta.room_id, &meta.id);
-    // Addressed to the owner's sockets only: other members never see it.
-    // Dropped when no socket is subscribed: the read then times out.
-    let _ = service.events.send(FanoutEvent::room_target(
-        &meta.room_id,
-        &meta.owner_user_id,
-        local_media_read_event_for(
-            &meta.room_id,
-            &meta.owner_user_id,
-            &request_id,
-            &meta.id,
-            block_start,
-            end,
-        ),
-    ));
-    let result = tokio::time::timeout(service.provider_timeout, rx).await;
-    service.pending.cancel(&request_id);
-    match result {
-        Err(_) | Ok(Err(_) | Ok(Err(ChunkError::Timeout))) => Err(FetchError::Timeout),
-        Ok(Ok(Err(ChunkError::Provider(message)))) => Err(FetchError::Provider(message)),
-        Ok(Ok(Ok(bytes))) => {
-            if bytes.is_empty() {
+impl RangeService {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "caller clamps the span to MAX_SINGLE_READ_BYTES; block offsets fit usize."
+    )]
+    async fn fetch_bytes(
+        &self,
+        meta: &LocalMediaMeta,
+        start: u64,
+        end: u64,
+    ) -> Result<Vec<u8>, FetchError> {
+        let mut assembled = Vec::with_capacity((end - start + 1) as usize);
+        for block_start in super::blocks_for_range(start, end) {
+            let block = match self.store.media.block_get(&meta.id, block_start).await {
+                Ok(Some(bytes)) => bytes,
+                Ok(None) => self.read_block_from_provider(meta, block_start).await?,
+                Err(e) => return Err(FetchError::Store(e.to_string())),
+            };
+            let from = start.saturating_sub(block_start) as usize;
+            let to = (end - block_start + 1).min(block.len() as u64) as usize;
+            if from >= block.len() || from >= to {
                 return Err(FetchError::Timeout);
             }
-            service
-                .store
-                .media
-                .block_put(&meta.id, block_start, &bytes)
-                .await
-                .map_err(|e| FetchError::Store(e.to_string()))?;
-            Ok(bytes)
+            assembled.extend_from_slice(&block[from..to]);
+        }
+        Ok(assembled)
+    }
+}
+
+impl RangeService {
+    async fn read_block_from_provider(
+        &self,
+        meta: &LocalMediaMeta,
+        block_start: u64,
+    ) -> Result<Vec<u8>, FetchError> {
+        use super::BLOCK_BYTES;
+
+        let size = meta.size_bytes.ok_or(FetchError::Timeout)?;
+        let end = (block_start + BLOCK_BYTES - 1).min(size - 1);
+        let (request_id, rx) = self.pending.begin(&meta.room_id, &meta.id);
+        // Addressed to the owner's sockets only: other members never see it.
+        // Dropped when no socket is subscribed: the read then times out.
+        let _ = self.events.send(FanoutEvent::room_target(
+            &meta.room_id,
+            &meta.owner_user_id,
+            local_media_read_event_for(
+                &meta.room_id,
+                &meta.owner_user_id,
+                &request_id,
+                &meta.id,
+                block_start,
+                end,
+            ),
+        ));
+        let result = tokio::time::timeout(self.provider_timeout, rx).await;
+        self.pending.cancel(&request_id);
+        match result {
+            Err(_) | Ok(Err(_) | Ok(Err(ChunkError::Timeout))) => Err(FetchError::Timeout),
+            Ok(Ok(Err(ChunkError::Provider(message)))) => Err(FetchError::Provider(message)),
+            Ok(Ok(Ok(bytes))) => {
+                if bytes.is_empty() {
+                    return Err(FetchError::Timeout);
+                }
+                self.store
+                    .media
+                    .block_put(&meta.id, block_start, &bytes)
+                    .await
+                    .map_err(|e| FetchError::Store(e.to_string()))?;
+                Ok(bytes)
+            }
         }
     }
 }
 
-/// The checks every read and playlist needs before any byte or text goes out:
-/// the capability, the store's record, the readiness, and the owner's
-/// presence. Returns the record on success.
-///
-/// # Errors
-/// [`RangeRefusal`] for the first check that fails.
-pub async fn gate(
-    service: &RangeService,
-    media_id: &str,
-    vt: Option<&str>,
-    uid: Option<&str>,
-    client_ip: Option<IpAddr>,
-) -> Result<LocalMediaMeta, RangeRefusal> {
-    let (Some(vt), Some(uid)) = (vt, uid) else {
-        return Err(RangeRefusal::InvalidCapability);
-    };
-    let Some(ip) = client_ip else {
-        return Err(RangeRefusal::ConnectInfoMissing);
-    };
-    let meta = match service.store.media.meta_get(media_id).await {
-        Ok(Some(meta)) => meta,
-        Ok(None) => return Err(RangeRefusal::NotFound),
-        Err(_) => return Err(RangeRefusal::StoreUnavailable),
-    };
-    if !meta.ready || meta.size_bytes.unwrap_or(0) == 0 {
-        return Err(RangeRefusal::NotReady);
+impl RangeService {
+    /// The checks every read and playlist needs before any byte or text goes out:
+    /// the capability, the store's record, the readiness, and the owner's
+    /// presence. Returns the record on success.
+    ///
+    /// # Errors
+    /// [`RangeRefusal`] for the first check that fails.
+    pub async fn gate(
+        &self,
+        media_id: &str,
+        vt: Option<&str>,
+        uid: Option<&str>,
+        client_ip: Option<IpAddr>,
+    ) -> Result<LocalMediaMeta, RangeRefusal> {
+        let (Some(vt), Some(uid)) = (vt, uid) else {
+            return Err(RangeRefusal::InvalidCapability);
+        };
+        let Some(ip) = client_ip else {
+            return Err(RangeRefusal::ConnectInfoMissing);
+        };
+        let meta = match self.store.media.meta_get(media_id).await {
+            Ok(Some(meta)) => meta,
+            Ok(None) => return Err(RangeRefusal::NotFound),
+            Err(_) => return Err(RangeRefusal::StoreUnavailable),
+        };
+        if !meta.ready || meta.size_bytes.unwrap_or(0) == 0 {
+            return Err(RangeRefusal::NotReady);
+        }
+        match validate_viewer_capability(&self.store, &meta.room_id, uid, vt, &ip.to_string()).await
+        {
+            Ok(ValidateOutcome::Valid) => {}
+            Ok(ValidateOutcome::Invalid) => return Err(RangeRefusal::InvalidCapability),
+            Err(_) => return Err(RangeRefusal::StoreUnavailable),
+        }
+        // The capability stays valid while the owner is away: the answer is the
+        // owner-offline 410, not a 403, and the viewer resumes without a remint
+        // once the owner's provider is back.
+        if !self.providers.is_online(&meta.room_id, &meta.id) {
+            return Err(RangeRefusal::OwnerOffline);
+        }
+        Ok(meta)
     }
-    match validate_viewer_capability(&service.store, &meta.room_id, uid, vt, &ip.to_string()).await
-    {
-        Ok(ValidateOutcome::Valid) => {}
-        Ok(ValidateOutcome::Invalid) => return Err(RangeRefusal::InvalidCapability),
-        Err(_) => return Err(RangeRefusal::StoreUnavailable),
-    }
-    // The capability stays valid while the owner is away: the answer is the
-    // owner-offline 410, not a 403, and the viewer resumes without a remint
-    // once the owner's provider is back.
-    if !service.providers.is_online(&meta.room_id, &meta.id) {
-        return Err(RangeRefusal::OwnerOffline);
-    }
-    Ok(meta)
 }

@@ -14,7 +14,6 @@ use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::room::create_room_state;
 use bakawatch_schema::room::{OwnerKind, Participant, PlaylistItem, Role};
 use bakawatch_ws::WsState;
-use bakawatch_ws::inbound::dispatch_inbound_envelope;
 
 fn owner_sock() -> SocketState {
     let mut sock = SocketState::new(1);
@@ -81,8 +80,7 @@ async fn send(
     sock: &mut SocketState,
     msg_type: &str,
 ) -> bool {
-    Box::pin(dispatch_inbound_envelope(
-        state,
+    Box::pin(state.dispatch_inbound_envelope(
         out_tx,
         sock,
         &None,

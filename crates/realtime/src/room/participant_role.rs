@@ -11,7 +11,6 @@ use bakawatch_schema::shared::FanoutEvent;
 
 use crate::dispatch::join::capabilities_event;
 use crate::hub::RoomHub;
-use crate::hub::changes::publish_room_changed;
 use crate::room::lifecycle::delete::check_owner;
 use bakawatch_store::Store;
 
@@ -117,7 +116,7 @@ where
         _ => RoleRefusal::Internal,
     })?;
     if let Some(hub) = hub {
-        publish_room_changed(hub, attempt.room_id, &next);
+        hub.publish_room_changed(attempt.room_id, &next);
         hub.fanout().publish(FanoutEvent::room_target(
             attempt.room_id,
             target,

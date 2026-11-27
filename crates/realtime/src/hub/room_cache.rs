@@ -92,18 +92,9 @@ pub async fn apply_payload(room: &str, cache: &RoomCache, backend: &RoomBackend,
         return;
     };
     match inline {
-        Some(state) => apply_inline(cache, state, envelope_rev).await,
+        Some(state) => cache.apply_inline(state, envelope_rev).await,
         None => resync_from_store(room, cache, backend).await,
     }
-}
-
-/// Insert an inline state, warning when its revision disagrees with the
-/// envelope's.
-async fn apply_inline(cache: &RoomCache, state: RoomState, envelope_rev: u64) {
-    if state.revision != envelope_rev {
-        tracing::warn!("room state envelope revision mismatch");
-    }
-    cache.insert_newer(state).await;
 }
 
 /// Load the room from the store and insert it when newer.
@@ -182,5 +173,16 @@ async fn shutdown_sleep(shutdown: &mut watch::Receiver<bool>) -> bool {
     tokio::select! {
         _ = shutdown.changed() => true,
         () = tokio::time::sleep(Duration::from_secs(1)) => *shutdown.borrow(),
+    }
+}
+
+impl RoomCache {
+    /// Insert an inline state, warning when its revision disagrees with the
+    /// envelope's.
+    async fn apply_inline(&self, state: RoomState, envelope_rev: u64) {
+        if state.revision != envelope_rev {
+            tracing::warn!("room state envelope revision mismatch");
+        }
+        self.insert_newer(state).await;
     }
 }

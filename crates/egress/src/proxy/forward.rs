@@ -10,7 +10,7 @@
 //! the proxy's own hop headers are removed. Chained: when an upstream proxy
 //! is configured for the port (and the host is not in `MEDIA__NO_PROXY`), the
 //! absolute-form request goes to the upstream unchanged, with its
-//! `Proxy-Authorization`, as [`super::upstream::forward`] does. The upstream
+//! `Proxy-Authorization`, as [`UpstreamProxy::forward`] does. The upstream
 //! resolves the name, so the address pin does not apply on that path (the
 //! same residual gap as CONNECT chaining).
 //!
@@ -27,7 +27,6 @@ use crate::guard::UrlSafetyError;
 use crate::target::{GuardedTarget, guard_target};
 
 use super::server::{Policy, ProxyBody, connect_pinned, refusal_for, refuse};
-use super::upstream;
 
 /// Hop-by-hop and proxy-only headers that must not reach the origin.
 const STRIPPED_HEADERS: &[&str] = &[
@@ -62,7 +61,7 @@ pub async fn handle(request: Request<Incoming>, policy: &Policy) -> Response<Pro
 
     if let Some(upstream) = chain_upstream(policy, &target.host, port) {
         tracing::debug!(host = %target.host, port, upstream = %upstream.authority, "egress plain-HTTP chain");
-        return forward_via_upstream(upstream, request).await;
+        return upstream.forward_via_upstream(request).await;
     }
 
     forward_direct(request, &target, port, authority.as_str()).await
@@ -92,20 +91,6 @@ fn chain_upstream<'a>(policy: &'a Policy, host: &str, port: u16) -> Option<&'a U
         return None;
     }
     policy.config.upstream_for(port)
-}
-
-/// Forward the request unchanged through `upstream`.
-async fn forward_via_upstream(
-    upstream: &UpstreamProxy,
-    request: Request<Incoming>,
-) -> Response<ProxyBody> {
-    match upstream::forward(upstream, request).await {
-        Ok(response) => response.map(BodyExt::boxed),
-        Err(err) => refuse(
-            StatusCode::BAD_GATEWAY,
-            &format!("upstream proxy failed: {err}"),
-        ),
-    }
 }
 
 /// Dial a checked address, send the origin-form request, stream the answer.
@@ -187,4 +172,17 @@ pub(super) fn prepare_headers(headers: &mut header::HeaderMap) {
         header::CONNECTION,
         header::HeaderValue::from_static("close"),
     );
+}
+
+impl UpstreamProxy {
+    /// Forward the request unchanged through `upstream`.
+    async fn forward_via_upstream(&self, request: Request<Incoming>) -> Response<ProxyBody> {
+        match self.forward(request).await {
+            Ok(response) => response.map(BodyExt::boxed),
+            Err(err) => refuse(
+                StatusCode::BAD_GATEWAY,
+                &format!("upstream proxy failed: {err}"),
+            ),
+        }
+    }
 }

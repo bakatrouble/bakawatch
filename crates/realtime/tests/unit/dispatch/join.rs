@@ -67,14 +67,14 @@ fn typed_join_decoding_rejects_bad_envelopes() {
 fn caller_needs_pair_or_session() {
     let bare = JoinPayload::default();
     assert_eq!(
-        resolve_caller(&bare, None).unwrap_err(),
+        bare.resolve_caller(None).unwrap_err(),
         JoinReject::IdentityMismatch
     );
     let account = Caller::Account {
         user_id: "u1".to_owned(),
         site_role: bakawatch_schema::room::caller::SiteRole::User,
     };
-    assert!(resolve_caller(&bare, Some(account)).is_ok());
+    assert!(bare.resolve_caller(Some(account)).is_ok());
 }
 
 #[test]

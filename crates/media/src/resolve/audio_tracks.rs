@@ -20,29 +20,6 @@ use bakawatch_schema::room::AudioTrack;
 /// Label cap, matching the caption track sanitizer's 64-char slice.
 const MAX_LABEL_CHARS: usize = 64;
 
-/// Display label: the note prefix before `" - "` (`"العربية - dubbed-auto"`
-/// → `"العربية"`), else the full note, else the language tag.
-fn audio_label(format: &FormatInfo) -> String {
-    let raw = format
-        .format_note
-        .as_deref()
-        .map(|note| note.split(" - ").next().unwrap_or_default().trim())
-        .filter(|s| !s.is_empty())
-        .or(format.language.as_deref())
-        .unwrap_or("Audio");
-    raw.chars().take(MAX_LABEL_CHARS).collect()
-}
-
-/// Dedupe key: lowercased language tag, else the format id (kept whole).
-fn dedupe_key(format: &FormatInfo) -> String {
-    format
-        .language
-        .as_deref()
-        .map(|l| l.trim().to_ascii_lowercase())
-        .filter(|l| !l.is_empty())
-        .unwrap_or_else(|| format.format_id.clone())
-}
-
 /// Ordered pairable audio renditions, one per language: yt-dlp order is
 /// preserved for the default pick (first original wins, else first
 /// pairable), duplicates keep the original over a dub and otherwise the
@@ -56,7 +33,7 @@ pub fn ordered_pairable_audio<'a>(
     let mut keys: Vec<String> = Vec::new();
     let mut picks: Vec<&'a FormatInfo> = Vec::new();
     for format in formats.iter().filter(|f| f.is_pairable_audio()) {
-        let key = dedupe_key(format);
+        let key = format.dedupe_key();
         if let Some(index) = keys.iter().position(|k| k == &key) {
             // Prefer the original; same-signal duplicates keep the
             // later (higher-quality itag) rendition.
@@ -94,7 +71,7 @@ pub fn build_audio_tracks(formats: &[FormatInfo], video_language: Option<&str>) 
         .enumerate()
         .map(|(index, format)| AudioTrack {
             id: format.format_id.clone(),
-            label: audio_label(format),
+            label: format.audio_label(),
             language: format
                 .language
                 .clone()
@@ -143,5 +120,31 @@ impl FormatInfo {
             Some(acodec) if acodec.to_ascii_lowercase().starts_with("mp4a") => true,
             _ => false,
         }
+    }
+}
+
+impl FormatInfo {
+    /// Display label: the note prefix before `" - "` (`"العربية - dubbed-auto"`
+    /// → `"العربية"`), else the full note, else the language tag.
+    fn audio_label(&self) -> String {
+        let raw = self
+            .format_note
+            .as_deref()
+            .map(|note| note.split(" - ").next().unwrap_or_default().trim())
+            .filter(|s| !s.is_empty())
+            .or(self.language.as_deref())
+            .unwrap_or("Audio");
+        raw.chars().take(MAX_LABEL_CHARS).collect()
+    }
+}
+
+impl FormatInfo {
+    /// Dedupe key: lowercased language tag, else the format id (kept whole).
+    fn dedupe_key(&self) -> String {
+        self.language
+            .as_deref()
+            .map(|l| l.trim().to_ascii_lowercase())
+            .filter(|l| !l.is_empty())
+            .unwrap_or_else(|| self.format_id.clone())
     }
 }

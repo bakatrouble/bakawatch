@@ -7,6 +7,8 @@ use openidconnect::core::CoreResponseType;
 use openidconnect::{AuthenticationFlow, CsrfToken, Nonce, PkceCodeChallenge};
 use tower_sessions::Session;
 
+use crate::oidc::provider::exchange_code_for_claims;
+
 use bakawatch_store::Store;
 use bakawatch_store::repos::identities::{
     FindOrCreateError, FindOrCreateOutcome, LinkOutcome, OIDC_IDENTITY_MEMBER, OIDC_PROVIDER,
@@ -15,7 +17,7 @@ use bakawatch_store::repos::identities::{
 
 use super::flow::{OidcConfig, PendingLogin, save_pending, take_pending};
 use super::link::{save_link_for, take_link_for};
-use super::provider::{NoProxyAdapter, OidcFailure, discover_client, exchange_code_for_claims};
+use super::provider::{NoProxyAdapter, OidcFailure};
 
 use crate::caller;
 use crate::local::flow::SignedIn;
@@ -89,86 +91,6 @@ pub enum UnlinkError {
     LastLoginMethod,
     /// A store or session failure.
     Store,
-}
-
-/// Complete the callback for `query`, using the session's pending login.
-///
-/// # Errors
-/// [`CallbackError`] for the refusal or failure the api maps to a status.
-pub async fn complete_callback(
-    config: &OidcConfig,
-    store: &Store,
-    session: &Session,
-    query: CallbackInput,
-) -> Result<CallbackSuccess, CallbackError> {
-    if query.provider_error {
-        return Err(CallbackError::ProviderRefused);
-    }
-    let (Some(code), Some(received_state)) = (query.code, query.state) else {
-        return Err(CallbackError::MissingParams);
-    };
-    // Consumed before the pending login: a failed callback must clear the
-    // marker so a later plain login is never treated as a link.
-    let link_for_uid = take_link_for(session).await;
-    // One-time use: consumed even when the state check below fails.
-    let Some(pending) = take_pending(session).await else {
-        return Err(CallbackError::NoPendingLogin);
-    };
-    if pending.state != received_state {
-        return Err(CallbackError::StateMismatch);
-    }
-    let adapter = NoProxyAdapter::new().map_err(|error| CallbackError::Provider {
-        failure: OidcFailure::Client(format!("oidc http client failed: {error}")),
-        fallback: "identity provider unavailable",
-    })?;
-    let client =
-        discover_client(config, &adapter)
-            .await
-            .map_err(|failure| CallbackError::Provider {
-                failure,
-                fallback: "identity provider unavailable",
-            })?;
-    let (sub, preferred) = exchange_code_for_claims(
-        &client,
-        &adapter,
-        code,
-        pending.pkce_verifier.clone(),
-        &pending.nonce,
-    )
-    .await
-    .map_err(|failure| CallbackError::Provider {
-        failure,
-        fallback: "code exchange failed",
-    })?;
-    if let Some(link_uid) = link_for_uid {
-        return link_identity(store, session, &link_uid, &sub)
-            .await
-            .map(CallbackSuccess::Linked);
-    }
-    let outcome = store
-        .identities
-        .find_or_create_account(preferred.as_deref(), &sub)
-        .await
-        .map_err(|error| match error {
-            FindOrCreateError::Store(_) | FindOrCreateError::RowMissing => CallbackError::Store,
-            FindOrCreateError::UsernameExhausted => CallbackError::UsernameExhausted,
-        })?;
-    let account = match &outcome {
-        FindOrCreateOutcome::Found { account } | FindOrCreateOutcome::Created { account } => {
-            account
-        }
-    };
-    if account.disabled {
-        return Err(CallbackError::AccountDisabled);
-    }
-    login_session(session, &account.uid)
-        .await
-        .map_err(|_| CallbackError::Session)?;
-    Ok(CallbackSuccess::SignedIn(SignedIn {
-        uid: account.uid.clone(),
-        username: account.username.clone(),
-        site_role: account.site_role,
-    }))
 }
 
 /// The link branch: attach `sub` to `link_uid` when the session still belongs
@@ -278,39 +200,123 @@ pub enum BeginError {
     Session,
 }
 
-/// Start a login: discover the provider, remember the state, nonce, and PKCE
-/// verifier in the session, and return the authorization URL to redirect to.
-///
-/// # Errors
-/// [`BeginError`] when discovery or the session write fails.
-pub async fn begin_login(config: &OidcConfig, session: &Session) -> Result<String, BeginError> {
-    let adapter = NoProxyAdapter::new().map_err(|error| BeginError::Provider {
-        failure: OidcFailure::Client(format!("oidc http client failed: {error}")),
-        fallback: "identity provider unavailable",
-    })?;
-    let client =
-        discover_client(config, &adapter)
-            .await
-            .map_err(|failure| BeginError::Provider {
-                failure,
-                fallback: "identity provider unavailable",
-            })?;
-    let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
-    let (auth_url, csrf, nonce) = client
-        .authorize_url(
-            AuthenticationFlow::<CoreResponseType>::AuthorizationCode,
-            CsrfToken::new_random,
-            Nonce::new_random,
+impl OidcConfig {
+    /// Complete the callback for `query`, using the session's pending login.
+    ///
+    /// # Errors
+    /// [`CallbackError`] for the refusal or failure the api maps to a status.
+    pub async fn complete_callback(
+        &self,
+        store: &Store,
+        session: &Session,
+        query: CallbackInput,
+    ) -> Result<CallbackSuccess, CallbackError> {
+        if query.provider_error {
+            return Err(CallbackError::ProviderRefused);
+        }
+        let (Some(code), Some(received_state)) = (query.code, query.state) else {
+            return Err(CallbackError::MissingParams);
+        };
+        // Consumed before the pending login: a failed callback must clear the
+        // marker so a later plain login is never treated as a link.
+        let link_for_uid = take_link_for(session).await;
+        // One-time use: consumed even when the state check below fails.
+        let Some(pending) = take_pending(session).await else {
+            return Err(CallbackError::NoPendingLogin);
+        };
+        if pending.state != received_state {
+            return Err(CallbackError::StateMismatch);
+        }
+        let adapter = NoProxyAdapter::new().map_err(|error| CallbackError::Provider {
+            failure: OidcFailure::Client(format!("oidc http client failed: {error}")),
+            fallback: "identity provider unavailable",
+        })?;
+        let client =
+            self.discover_client(&adapter)
+                .await
+                .map_err(|failure| CallbackError::Provider {
+                    failure,
+                    fallback: "identity provider unavailable",
+                })?;
+        let (sub, preferred) = exchange_code_for_claims(
+            &client,
+            &adapter,
+            code,
+            pending.pkce_verifier.clone(),
+            &pending.nonce,
         )
-        .set_pkce_challenge(pkce_challenge)
-        .url();
-    let pending = PendingLogin {
-        state: csrf.secret().clone(),
-        nonce: nonce.secret().clone(),
-        pkce_verifier: pkce_verifier.secret().clone(),
-    };
-    save_pending(session, &pending)
         .await
-        .map_err(|_| BeginError::Session)?;
-    Ok(auth_url.to_string())
+        .map_err(|failure| CallbackError::Provider {
+            failure,
+            fallback: "code exchange failed",
+        })?;
+        if let Some(link_uid) = link_for_uid {
+            return link_identity(store, session, &link_uid, &sub)
+                .await
+                .map(CallbackSuccess::Linked);
+        }
+        let outcome = store
+            .identities
+            .find_or_create_account(preferred.as_deref(), &sub)
+            .await
+            .map_err(|error| match error {
+                FindOrCreateError::Store(_) | FindOrCreateError::RowMissing => CallbackError::Store,
+                FindOrCreateError::UsernameExhausted => CallbackError::UsernameExhausted,
+            })?;
+        let account = match &outcome {
+            FindOrCreateOutcome::Found { account } | FindOrCreateOutcome::Created { account } => {
+                account
+            }
+        };
+        if account.disabled {
+            return Err(CallbackError::AccountDisabled);
+        }
+        login_session(session, &account.uid)
+            .await
+            .map_err(|_| CallbackError::Session)?;
+        Ok(CallbackSuccess::SignedIn(SignedIn {
+            uid: account.uid.clone(),
+            username: account.username.clone(),
+            site_role: account.site_role,
+        }))
+    }
+}
+
+impl OidcConfig {
+    /// Start a login: discover the provider, remember the state, nonce, and PKCE
+    /// verifier in the session, and return the authorization URL to redirect to.
+    ///
+    /// # Errors
+    /// [`BeginError`] when discovery or the session write fails.
+    pub async fn begin_login(&self, session: &Session) -> Result<String, BeginError> {
+        let adapter = NoProxyAdapter::new().map_err(|error| BeginError::Provider {
+            failure: OidcFailure::Client(format!("oidc http client failed: {error}")),
+            fallback: "identity provider unavailable",
+        })?;
+        let client =
+            self.discover_client(&adapter)
+                .await
+                .map_err(|failure| BeginError::Provider {
+                    failure,
+                    fallback: "identity provider unavailable",
+                })?;
+        let (pkce_challenge, pkce_verifier) = PkceCodeChallenge::new_random_sha256();
+        let (auth_url, csrf, nonce) = client
+            .authorize_url(
+                AuthenticationFlow::<CoreResponseType>::AuthorizationCode,
+                CsrfToken::new_random,
+                Nonce::new_random,
+            )
+            .set_pkce_challenge(pkce_challenge)
+            .url();
+        let pending = PendingLogin {
+            state: csrf.secret().clone(),
+            nonce: nonce.secret().clone(),
+            pkce_verifier: pkce_verifier.secret().clone(),
+        };
+        save_pending(session, &pending)
+            .await
+            .map_err(|_| BeginError::Session)?;
+        Ok(auth_url.to_string())
+    }
 }

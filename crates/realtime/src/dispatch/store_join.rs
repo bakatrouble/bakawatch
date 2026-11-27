@@ -13,7 +13,7 @@
 use bakawatch_schema::ws::ServerMessage;
 use serde_json::Value;
 
-use super::join::{JoinPayload, JoinReject, check_password, parse_join_payload, resolve_caller};
+use super::join::{JoinPayload, JoinReject, check_password, parse_join_payload};
 use super::join_core;
 use super::router::error_event;
 use crate::config::WsConfig;
@@ -89,7 +89,7 @@ pub async fn handle_join_live<C: Clock>(
         .as_deref()
         .map(str::trim)
         .filter(|s| !s.is_empty());
-    let caller = match resolve_caller(&parsed, account) {
+    let caller = match parsed.resolve_caller(account) {
         Ok(caller) => caller,
         Err(reason) => return vec![reason.rejected_event(requested)],
     };

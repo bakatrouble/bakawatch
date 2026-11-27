@@ -5,7 +5,7 @@
 use serde_json::json;
 
 use bakawatch_media::config::{JellyfinApiKey, JellyfinServer};
-use bakawatch_media::resolve::jellyfin::tracks::{MediaStreamDto, source_tracks};
+use bakawatch_media::resolve::jellyfin::tracks::MediaStreamDto;
 use bakawatch_schema::room::TrackKind;
 
 const ITEM: &str = "0123456789abcdef0123456789abcdef";
@@ -44,7 +44,9 @@ fn sample() -> Vec<MediaStreamDto> {
 
 #[test]
 fn audio_tracks_list_every_language_with_the_flagged_default_first() {
-    let tracks = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
+    let tracks = (server())
+        .source_tracks(ITEM, SOURCE, &sample())
+        .expect("tracks");
     let ids: Vec<&str> = tracks.audio.iter().map(|t| t.id.as_str()).collect();
     assert_eq!(ids, ["2", "1", "3"]);
     let langs: Vec<Option<&str>> = tracks.audio.iter().map(|t| t.language.as_deref()).collect();
@@ -58,7 +60,9 @@ fn audio_tracks_list_every_language_with_the_flagged_default_first() {
 
 #[test]
 fn each_audio_track_names_its_own_master_with_audio_stream_index() {
-    let tracks = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
+    let tracks = (server())
+        .source_tracks(ITEM, SOURCE, &sample())
+        .expect("tracks");
     let srcs: Vec<String> = tracks
         .audio
         .iter()
@@ -81,8 +85,12 @@ fn each_audio_choice_has_its_own_stable_play_session() {
             .map(|(_, v)| v.into_owned())
             .expect("PlaySessionId")
     };
-    let first = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
-    let again = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
+    let first = (server())
+        .source_tracks(ITEM, SOURCE, &sample())
+        .expect("tracks");
+    let again = (server())
+        .source_tracks(ITEM, SOURCE, &sample())
+        .expect("tracks");
     let sessions: Vec<String> = first
         .audio
         .iter()
@@ -102,7 +110,9 @@ fn each_audio_choice_has_its_own_stable_play_session() {
 
 #[test]
 fn text_subtitles_are_served_as_vtt_and_image_subtitles_are_unavailable() {
-    let tracks = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
+    let tracks = (server())
+        .source_tracks(ITEM, SOURCE, &sample())
+        .expect("tracks");
     assert_eq!(tracks.unavailable, ["Signs (PGS)", "ara"]);
     let srcs: Vec<&str> = tracks.text.iter().map(|t| t.src.as_str()).collect();
     assert_eq!(
@@ -126,7 +136,9 @@ fn text_subtitles_are_served_as_vtt_and_image_subtitles_are_unavailable() {
 
 #[test]
 fn only_flagged_subtitles_are_default_and_labels_fall_back() {
-    let tracks = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
+    let tracks = (server())
+        .source_tracks(ITEM, SOURCE, &sample())
+        .expect("tracks");
     let defaults: Vec<bool> = tracks.text.iter().map(|t| t.is_default).collect();
     assert_eq!(defaults, [false, false, false]);
     assert_eq!(tracks.text[0].id, "en-1");
@@ -143,7 +155,9 @@ fn a_flagged_text_subtitle_moves_first_and_is_the_default() {
         {"Type": "Subtitle", "Index": 3, "Language": "eng", "Title": "Forced", "Codec": "srt",
          "IsDefault": true}
     ]);
-    let tracks = source_tracks(&server(), ITEM, SOURCE, &streams(&value)).expect("tracks");
+    let tracks = (server())
+        .source_tracks(ITEM, SOURCE, &streams(&value))
+        .expect("tracks");
     assert_eq!(tracks.text[0].label, "Forced");
     assert!(tracks.text[0].is_default);
     assert!(!tracks.text[1].is_default);
@@ -155,7 +169,9 @@ fn audio_without_any_flag_defaults_to_the_first_stream() {
         {"Type": "Audio", "Index": 1, "Language": "eng", "Codec": "aac"},
         {"Type": "Audio", "Index": 2, "Language": "jpn", "Codec": "aac"}
     ]);
-    let tracks = source_tracks(&server(), ITEM, SOURCE, &streams(&value)).expect("tracks");
+    let tracks = (server())
+        .source_tracks(ITEM, SOURCE, &streams(&value))
+        .expect("tracks");
     assert_eq!(tracks.audio[0].id, "1");
     assert!(tracks.audio[0].is_default);
     assert!(!tracks.audio[1].is_default);
@@ -163,7 +179,7 @@ fn audio_without_any_flag_defaults_to_the_first_stream() {
 
 #[test]
 fn no_streams_means_no_tracks() {
-    let tracks = source_tracks(&server(), ITEM, SOURCE, &[]).expect("tracks");
+    let tracks = (server()).source_tracks(ITEM, SOURCE, &[]).expect("tracks");
     assert!(tracks.audio.is_empty());
     assert!(tracks.text.is_empty());
     assert!(tracks.unavailable.is_empty());
@@ -171,7 +187,9 @@ fn no_streams_means_no_tracks() {
 
 #[test]
 fn every_track_url_carries_the_key_and_no_other_secret() {
-    let tracks = source_tracks(&server(), ITEM, SOURCE, &sample()).expect("tracks");
+    let tracks = (server())
+        .source_tracks(ITEM, SOURCE, &sample())
+        .expect("tracks");
     let urls = tracks
         .audio
         .iter()

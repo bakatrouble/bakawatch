@@ -11,7 +11,7 @@ use sea_orm::{Condition, DatabaseTransaction, Set};
 use time::{Duration, OffsetDateTime};
 
 use super::room_load::DurableRow;
-use crate::repos::room_record::{load_states, move_live_keys};
+use crate::repos::room_record::load_states;
 use crate::repos::rooms::RenameOutcome;
 use crate::repos::rooms::normalize_custom_slug;
 use crate::sql::entities::room;
@@ -194,7 +194,9 @@ impl SqlStore {
         txn.commit().await?;
         // The durable rows moved; relocate the live key families too.
         if let Some(valkey) = self.valkey.as_ref() {
-            move_live_keys(valkey, &old_slug, &new_slug, &item_ids).await?;
+            valkey
+                .move_live_keys(&old_slug, &new_slug, &item_ids)
+                .await?;
         }
         let Some(row) = self.load_durable_room(&new_slug).await? else {
             return Ok(RenameOutcome::NotFound);

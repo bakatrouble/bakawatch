@@ -26,9 +26,7 @@ use tower_sessions::Session;
 use super::oidc_link;
 use crate::routes::http_problem::problem_response;
 use bakawatch_auth::config::AuthArgs;
-use bakawatch_auth::oidc::complete::{
-    BeginError, CallbackError, CallbackInput, CallbackSuccess, begin_login, complete_callback,
-};
+use bakawatch_auth::oidc::complete::{BeginError, CallbackError, CallbackInput, CallbackSuccess};
 use bakawatch_auth::oidc::flow::OidcConfig;
 use bakawatch_auth::oidc::provider::OidcFailure;
 use bakawatch_schema::http::AuthUser;
@@ -138,7 +136,7 @@ fn redirect_response(outcome: Result<String, BeginError>) -> Response {
 /// `link_for_uid` first, the callback branches on it). `502` when the IdP
 /// is unreachable, `500` when the session is unwritable.
 pub async fn begin_authorize(config: &OidcConfig, session: &Session) -> Response {
-    redirect_response(begin_login(config, session).await)
+    redirect_response(config.begin_login(session).await)
 }
 
 /// Start OIDC login.
@@ -253,7 +251,11 @@ pub async fn callback(
         code: query.code,
         state: query.state,
     };
-    match complete_callback(&state.config, &state.store, &session, input).await {
+    match state
+        .config
+        .complete_callback(&state.store, &session, input)
+        .await
+    {
         Ok(CallbackSuccess::SignedIn(user) | CallbackSuccess::Linked(user)) => (
             StatusCode::OK,
             Json(AuthUser {

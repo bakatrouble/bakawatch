@@ -11,7 +11,7 @@ use bakawatch_schema::room::split::EphemeralRoom;
 use thiserror::Error;
 
 use crate::repos::media::RoomCheckError;
-use crate::repos::room_record::{ephemeral_load, ephemeral_put, load_states};
+use crate::repos::room_record::load_states;
 use crate::sql::SqlStore;
 use crate::valkey::{self, StoreError, keys};
 use bakawatch_schema::room::SplitRoom;
@@ -36,14 +36,6 @@ pub struct LiveRoomsRepo {
 /// Reads of the merged record before [`LiveRoomsRepo::get_state`] gives up on
 /// a read that a commit kept interleaving with.
 const GET_STATE_ATTEMPTS: usize = 8;
-
-/// The ephemeral fence of `room_id` (`0` when the half is absent, as the CAS
-/// reads it).
-async fn fence_of(cache: &valkey::Store, room_id: &str) -> Result<u64, RoomStoreError> {
-    Ok(ephemeral_load(cache, room_id)
-        .await?
-        .map_or(0, |live| live.revision))
-}
 
 impl LiveRoomsRepo {
     pub(crate) fn new(sql: SqlStore, cache: valkey::Store) -> Self {
@@ -83,13 +75,13 @@ impl LiveRoomsRepo {
         // The fence is read before and after the row: an unchanged fence means
         // no commit landed in between. A moved fence retries the read.
         for _ in 0..GET_STATE_ATTEMPTS {
-            let before = fence_of(&self.cache, room_id).await?;
+            let before = self.cache.fence_of(room_id).await?;
             let Some(row) = self.sql.load_durable_room(room_id).await? else {
                 return Ok(None);
             };
             after_row().await;
             let state = load_states(Some(&self.cache), vec![row]).await?.pop();
-            if fence_of(&self.cache, room_id).await? == before {
+            if self.cache.fence_of(room_id).await? == before {
                 return Ok(state);
             }
         }
@@ -108,7 +100,7 @@ impl LiveRoomsRepo {
     /// A SQL, Valkey, or serialization failure, or a lost concurrent write.
     pub async fn put_state(&self, state: &RoomState) -> Result<(), RoomStoreError> {
         if self.sql.load_durable_room(&state.room_id).await?.is_some() {
-            let stored = ephemeral_load(&self.cache, &state.room_id).await?;
+            let stored = self.cache.ephemeral_load(&state.room_id).await?;
             let current = stored.map_or(0, |live| live.revision);
             return match self
                 .cas_state(&state.room_id, current, state.clone())
@@ -129,7 +121,7 @@ impl LiveRoomsRepo {
         }
         let mut ephemeral: EphemeralRoom = parts.ephemeral;
         ephemeral.revision = 1;
-        ephemeral_put(&self.cache, &state.room_id, &ephemeral).await?;
+        self.cache.ephemeral_put(&state.room_id, &ephemeral).await?;
         for item in &parts.durable.playlist {
             let Some(resolved) = parts.resolved.get(&item.id) else {
                 continue;
@@ -273,5 +265,16 @@ impl From<RoomStoreError> for crate::sql::SqlStoreError {
             RoomStoreError::Store(err) => Self::Valkey(err),
             RoomStoreError::Json(err) => Self::Json(err),
         }
+    }
+}
+
+impl valkey::Store {
+    /// The ephemeral fence of `room_id` (`0` when the half is absent, as the CAS
+    /// reads it).
+    async fn fence_of(&self, room_id: &str) -> Result<u64, RoomStoreError> {
+        Ok(self
+            .ephemeral_load(room_id)
+            .await?
+            .map_or(0, |live| live.revision))
     }
 }

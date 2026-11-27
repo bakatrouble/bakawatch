@@ -125,25 +125,27 @@ pub type DiscoveredClient = CoreClient<
     EndpointMaybeSet,
 >;
 
-/// Run discovery against `OIDC_ISSUER` and build the client.
-pub async fn discover_client(
-    config: &OidcConfig,
-    http: &NoProxyAdapter,
-) -> Result<DiscoveredClient, OidcFailure> {
-    let issuer =
-        IssuerUrl::new(config.issuer.clone()).map_err(|_| OidcFailure::BadConfig("OIDC_ISSUER"))?;
-    let metadata = CoreProviderMetadata::discover_async(issuer, http)
-        .await
-        .map_err(|err| OidcFailure::Discovery(err.to_string()))?;
-    Ok(CoreClient::from_provider_metadata(
-        metadata,
-        ClientId::new(config.client_id.clone()),
-        Some(ClientSecret::new(config.client_secret.clone())),
-    )
-    .set_redirect_uri(
-        RedirectUrl::new(config.redirect_url.clone())
-            .map_err(|_| OidcFailure::BadConfig("OIDC_REDIRECT_URL"))?,
-    ))
+impl OidcConfig {
+    /// Run discovery against `OIDC_ISSUER` and build the client.
+    pub async fn discover_client(
+        &self,
+        http: &NoProxyAdapter,
+    ) -> Result<DiscoveredClient, OidcFailure> {
+        let issuer = IssuerUrl::new(self.issuer.clone())
+            .map_err(|_| OidcFailure::BadConfig("OIDC_ISSUER"))?;
+        let metadata = CoreProviderMetadata::discover_async(issuer, http)
+            .await
+            .map_err(|err| OidcFailure::Discovery(err.to_string()))?;
+        Ok(CoreClient::from_provider_metadata(
+            metadata,
+            ClientId::new(self.client_id.clone()),
+            Some(ClientSecret::new(self.client_secret.clone())),
+        )
+        .set_redirect_uri(
+            RedirectUrl::new(self.redirect_url.clone())
+                .map_err(|_| OidcFailure::BadConfig("OIDC_REDIRECT_URL"))?,
+        ))
+    }
 }
 
 /// Exchange `code` (PKCE) and verify the ID token signature and `nonce`.

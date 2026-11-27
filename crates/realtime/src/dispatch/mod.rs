@@ -26,7 +26,6 @@ pub mod store_join;
 
 pub use join::{
     JoinPayload, JoinReject, SessionKind, capabilities_event, control_event, parse_join_payload,
-    resolve_caller,
 };
 pub use router::{
     HandlerId, INVALID_PAYLOAD_CODE, RATE_LIMITED_CODE, RouteOutcome, Router, error_event,

@@ -213,7 +213,7 @@ async fn extract_streams<E: Extractor, T: ProbeTransport>(
     // The generic extractor resolves anything it cannot parse as a "direct
     // video link". Verify that claim against what the server serves before the
     // URL becomes a playable stream: a text page is not media.
-    if direct_link::is_generic_direct_link(&info, shaped) {
+    if info.is_generic_direct_link(shaped) {
         direct_link::verify_serves_media(input.cors, shaped).await?;
     }
 
@@ -260,7 +260,7 @@ async fn choose_playback<E: Extractor, T: ProbeTransport>(
     // Split-AV (YouTube-style separate video/audio HLS): the paired master
     // is the playable stream, not the ladder leftover.
     let (url, streams, default_stream_id) = if let Some(paired) = paired {
-        paired_hls::apply_paired_master(selected, paired)
+        selected.apply_paired_master(paired)
     } else {
         let Selectable {
             playable_url,

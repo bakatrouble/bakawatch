@@ -107,7 +107,7 @@ pub fn suffixed(base: &str, n: u32) -> String {
     format!("{truncated}{suffix}")
 }
 
-/// Outcome of [`find_or_create_account`].
+/// Outcome of [`SqlStore::find_or_create_account`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FindOrCreateOutcome {
     /// The `(provider, sub)` link already pointed at a live row.
@@ -122,7 +122,7 @@ pub enum FindOrCreateOutcome {
     },
 }
 
-/// Why [`find_or_create_account`] failed without a backend error.
+/// Why [`SqlStore::find_or_create_account`] failed without a backend error.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FindOrCreateError<E> {
     /// The backend failed (fail-closed).
@@ -135,82 +135,6 @@ pub enum FindOrCreateError<E> {
     RowMissing,
 }
 
-/// Find the account linked to `(provider, sub)` or create it: derive the
-/// username from `preferred_username`/`sub`, claim it atomically, and append
-/// `-2`, `-3`, … on collisions. A raced identity link re-reads the winner.
-/// Never merges by email: the email claim is not even an input.
-pub async fn find_or_create_account(
-    store: &SqlStore,
-    preferred_username: Option<&str>,
-    sub: &str,
-) -> Result<FindOrCreateOutcome, FindOrCreateError<SqlStoreError>> {
-    let linked: Option<StoredAccount> = match store
-        .lookup_identity(OIDC_PROVIDER, sub)
-        .await
-        .map_err(FindOrCreateError::Store)?
-    {
-        Some(uid) => store
-            .load_account(&uid)
-            .await
-            .map_err(FindOrCreateError::Store)?,
-        None => None,
-    };
-    if let Some(account) = linked {
-        return Ok(FindOrCreateOutcome::Found {
-            account: account.into_view(),
-        });
-    }
-    let created_at = OffsetDateTime::now_utc();
-    let base = derive_username(preferred_username, sub);
-    for attempt in 0..64u32 {
-        let username = if attempt == 0 {
-            base.clone()
-        } else {
-            suffixed(&base, attempt + 1)
-        };
-        let uid = new_uid();
-        match store
-            .claim_oidc_account(NewOidcAccount {
-                provider: OIDC_PROVIDER,
-                subject: sub,
-                uid: &uid,
-                username: &username,
-                created_at,
-            })
-            .await
-            .map_err(FindOrCreateError::Store)?
-        {
-            ClaimOidcOutcome::Created => {
-                let account = store
-                    .load_account(&uid)
-                    .await
-                    .map_err(FindOrCreateError::Store)?
-                    .ok_or(FindOrCreateError::RowMissing)?;
-                return Ok(FindOrCreateOutcome::Created {
-                    account: account.into_view(),
-                });
-            }
-            ClaimOidcOutcome::NameTaken | ClaimOidcOutcome::UidCollision => {}
-            ClaimOidcOutcome::IdentityTaken => {
-                let uid = store
-                    .lookup_identity(OIDC_PROVIDER, sub)
-                    .await
-                    .map_err(FindOrCreateError::Store)?
-                    .ok_or(FindOrCreateError::RowMissing)?;
-                let account = store
-                    .load_account(&uid)
-                    .await
-                    .map_err(FindOrCreateError::Store)?
-                    .ok_or(FindOrCreateError::RowMissing)?;
-                return Ok(FindOrCreateOutcome::Found {
-                    account: account.into_view(),
-                });
-            }
-        }
-    }
-    Err(FindOrCreateError::UsernameExhausted)
-}
-
 /// OIDC identity repo, durable in SQL.
 #[derive(Clone, Debug)]
 pub struct IdentitiesRepo {
@@ -219,7 +143,7 @@ pub struct IdentitiesRepo {
 
 impl IdentitiesRepo {
     /// Find the account linked to `(provider, sub)` or create it. See
-    /// [`find_or_create_account`].
+    /// [`SqlStore::find_or_create_account`].
     ///
     /// # Errors
     ///
@@ -232,7 +156,9 @@ impl IdentitiesRepo {
         crate::repos::identities::FindOrCreateOutcome,
         crate::repos::identities::FindOrCreateError<SqlStoreError>,
     > {
-        crate::repos::identities::find_or_create_account(&self.sql, preferred_username, sub).await
+        self.sql
+            .find_or_create_account(preferred_username, sub)
+            .await
     }
 
     /// The uid linked to `(provider, sub)`, if any.
@@ -307,5 +233,83 @@ impl IdentitiesRepo {
         uid: &str,
     ) -> Result<UnlinkOutcome, SqlStoreError> {
         self.sql.unlink_identity(provider, uid).await
+    }
+}
+
+impl SqlStore {
+    /// Find the account linked to `(provider, sub)` or create it: derive the
+    /// username from `preferred_username`/`sub`, claim it atomically, and append
+    /// `-2`, `-3`, … on collisions. A raced identity link re-reads the winner.
+    /// Never merges by email: the email claim is not even an input.
+    pub async fn find_or_create_account(
+        &self,
+        preferred_username: Option<&str>,
+        sub: &str,
+    ) -> Result<FindOrCreateOutcome, FindOrCreateError<SqlStoreError>> {
+        let linked: Option<StoredAccount> = match self
+            .lookup_identity(OIDC_PROVIDER, sub)
+            .await
+            .map_err(FindOrCreateError::Store)?
+        {
+            Some(uid) => self
+                .load_account(&uid)
+                .await
+                .map_err(FindOrCreateError::Store)?,
+            None => None,
+        };
+        if let Some(account) = linked {
+            return Ok(FindOrCreateOutcome::Found {
+                account: account.into_view(),
+            });
+        }
+        let created_at = OffsetDateTime::now_utc();
+        let base = derive_username(preferred_username, sub);
+        for attempt in 0..64u32 {
+            let username = if attempt == 0 {
+                base.clone()
+            } else {
+                suffixed(&base, attempt + 1)
+            };
+            let uid = new_uid();
+            match self
+                .claim_oidc_account(NewOidcAccount {
+                    provider: OIDC_PROVIDER,
+                    subject: sub,
+                    uid: &uid,
+                    username: &username,
+                    created_at,
+                })
+                .await
+                .map_err(FindOrCreateError::Store)?
+            {
+                ClaimOidcOutcome::Created => {
+                    let account = self
+                        .load_account(&uid)
+                        .await
+                        .map_err(FindOrCreateError::Store)?
+                        .ok_or(FindOrCreateError::RowMissing)?;
+                    return Ok(FindOrCreateOutcome::Created {
+                        account: account.into_view(),
+                    });
+                }
+                ClaimOidcOutcome::NameTaken | ClaimOidcOutcome::UidCollision => {}
+                ClaimOidcOutcome::IdentityTaken => {
+                    let uid = self
+                        .lookup_identity(OIDC_PROVIDER, sub)
+                        .await
+                        .map_err(FindOrCreateError::Store)?
+                        .ok_or(FindOrCreateError::RowMissing)?;
+                    let account = self
+                        .load_account(&uid)
+                        .await
+                        .map_err(FindOrCreateError::Store)?
+                        .ok_or(FindOrCreateError::RowMissing)?;
+                    return Ok(FindOrCreateOutcome::Found {
+                        account: account.into_view(),
+                    });
+                }
+            }
+        }
+        Err(FindOrCreateError::UsernameExhausted)
     }
 }

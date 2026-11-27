@@ -16,9 +16,7 @@ use tower_sessions::MemoryStore;
 
 use bakawatch_auth::oidc::flow::{PendingLogin, save_pending, take_pending};
 use bakawatch_auth::session::test_session;
-use bakawatch_store::repos::identities::{
-    FindOrCreateOutcome, derive_username, find_or_create_account, suffixed,
-};
+use bakawatch_store::repos::identities::{FindOrCreateOutcome, derive_username, suffixed};
 use bakawatch_store::test_helpers::{live_sql, live_valkey};
 
 #[tokio::test]
@@ -58,7 +56,8 @@ async fn pending_roundtrip_is_one_time() {
 async fn find_creates_then_finds_without_email() {
     let valkey = live_valkey().await;
     let store = live_sql(&valkey.store).await;
-    let created = find_or_create_account(&store, Some("Alice"), "sub-1")
+    let created = store
+        .find_or_create_account(Some("Alice"), "sub-1")
         .await
         .unwrap();
     let uid = match created {
@@ -71,7 +70,8 @@ async fn find_creates_then_finds_without_email() {
     };
     // Same sub, different username hint: the link wins, no new account,
     // no email merge involved.
-    let found = find_or_create_account(&store, Some("SomeoneElse"), "sub-1")
+    let found = store
+        .find_or_create_account(Some("SomeoneElse"), "sub-1")
         .await
         .unwrap();
     match found {
@@ -87,10 +87,12 @@ async fn find_creates_then_finds_without_email() {
 async fn find_or_create_suffixes_taken_names() {
     let valkey = live_valkey().await;
     let store = live_sql(&valkey.store).await;
-    let first = find_or_create_account(&store, Some("Bob"), "sub-1")
+    let first = store
+        .find_or_create_account(Some("Bob"), "sub-1")
         .await
         .unwrap();
-    let second = find_or_create_account(&store, Some("Bob"), "sub-2")
+    let second = store
+        .find_or_create_account(Some("Bob"), "sub-2")
         .await
         .unwrap();
     let (FindOrCreateOutcome::Created { account: a }, FindOrCreateOutcome::Created { account: b }) =

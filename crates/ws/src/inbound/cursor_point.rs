@@ -30,40 +30,43 @@ async fn nack(out_tx: &mpsc::Sender<axum::extract::ws::Message>, code: &str) -> 
 // Run `cursor:point`: set or clear the sender's pointer, persist, and fan
 // out `room:control`.
 //
-/// @channel /api/ws
-/// Show or move your shared pointer on the video.
-/// Places a labelled marker at normalized `x`/`y` for every viewer; `active:
-/// false` clears it. Never seeks playback.
-/// @tag presence
-/// @send CursorPoint: $CursorPointMessage
-/// @openapi message CursorPoint
-/// name: cursor:point
-pub(crate) async fn handle_cursor_point(
-    state: &WsState,
-    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
-    sock: &mut SocketState,
-    msg: &CursorPointMessage,
-) -> bool {
-    let Some(room) = resolve_room(sock, msg.envelope.room_slug()) else {
-        return nack(out_tx, "invalid_payload").await;
-    };
-    let actor = sock.user_id.clone().unwrap_or_default();
-    let now = now_ms();
-    let updated = state
-        .backend()
-        .update_room(&room, |room_state| {
-            apply_cursor_point(room_state, &actor, msg, now)
-                .map_err(|_| PresenceError::InvalidPayload)
-        })
-        .await;
-    match updated {
-        Ok((saved, ())) => {
-            let event = control_event(&saved, now);
-            state.fanout().publish(FanoutEvent::room(&room, event));
-            true
+
+impl WsState {
+    /// @channel /api/ws
+    /// Show or move your shared pointer on the video.
+    /// Places a labelled marker at normalized `x`/`y` for every viewer; `active:
+    /// false` clears it. Never seeks playback.
+    /// @tag presence
+    /// @send CursorPoint: $CursorPointMessage
+    /// @openapi message CursorPoint
+    /// name: cursor:point
+    pub(crate) async fn handle_cursor_point(
+        &self,
+        out_tx: &mpsc::Sender<axum::extract::ws::Message>,
+        sock: &mut SocketState,
+        msg: &CursorPointMessage,
+    ) -> bool {
+        let Some(room) = resolve_room(sock, msg.envelope.room_slug()) else {
+            return nack(out_tx, "invalid_payload").await;
+        };
+        let actor = sock.user_id.clone().unwrap_or_default();
+        let now = now_ms();
+        let updated = self
+            .backend()
+            .update_room(&room, |room_state| {
+                apply_cursor_point(room_state, &actor, msg, now)
+                    .map_err(|_| PresenceError::InvalidPayload)
+            })
+            .await;
+        match updated {
+            Ok((saved, ())) => {
+                let event = control_event(&saved, now);
+                self.fanout().publish(FanoutEvent::room(&room, event));
+                true
+            }
+            Err(RoomStateUpdateError::Mutate(_)) => nack(out_tx, "invalid_payload").await,
+            Err(RoomStateUpdateError::NotFound) => nack(out_tx, "room_not_found").await,
+            Err(_) => nack(out_tx, "internal").await,
         }
-        Err(RoomStateUpdateError::Mutate(_)) => nack(out_tx, "invalid_payload").await,
-        Err(RoomStateUpdateError::NotFound) => nack(out_tx, "room_not_found").await,
-        Err(_) => nack(out_tx, "internal").await,
     }
 }

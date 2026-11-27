@@ -27,46 +27,6 @@ pub struct ResolveJob {
     pub item_id: String,
 }
 
-/// Run one playlist command for `room` and publish what it changes.
-///
-/// Returns the events the sender must receive directly (the errors); every
-/// other event fans out through the hub. A resolve is queued, not run here:
-/// its snapshot and any `room:error` fan out later, from [`run_resolve_job`].
-/// Fake rooms have no store, so they skip the resolve and the probes, as they
-/// always have.
-pub async fn run_playlist_command(
-    hub: &RoomHub,
-    serve: &WsConfig,
-    cmd: &PlaylistCommand,
-    room: &str,
-    actor: Option<&str>,
-    now: i64,
-    can_mutate: bool,
-) -> Vec<ServerMessage> {
-    let (room_state, outcome) =
-        match live::begin_playlist_live(hub.backend(), serve, cmd, room, actor, now, can_mutate)
-            .await
-        {
-            Ok(ok) => ok,
-            Err(event) => return vec![*event],
-        };
-    hub.fanout().publish(FanoutEvent::room(
-        room,
-        build_snapshot_message(&room_state, serve.youtube_iframe_default),
-    ));
-    if let SyncOutcome::Resolve { item_id, .. } = outcome {
-        hub.resolve_queue().enqueue(ResolveJob {
-            store: hub.store().clone(),
-            fanout: hub.fanout().clone(),
-            serve: serve.clone(),
-            room: room.to_owned(),
-            actor: actor.map(str::to_owned),
-            item_id,
-        });
-    }
-    Vec::new()
-}
-
 /// Worker side of a queued resolve: run it, then fan out what it produced.
 /// The saved snapshot goes to the room, a `room:error` goes to the actor
 /// alone, and the duration and thumbnail probes run in the background.
@@ -143,4 +103,46 @@ fn spawn_background_jobs(
             ));
         }
     });
+}
+
+impl RoomHub {
+    /// Run one playlist command for `room` and publish what it changes.
+    ///
+    /// Returns the events the sender must receive directly (the errors); every
+    /// other event fans out through the hub. A resolve is queued, not run here:
+    /// its snapshot and any `room:error` fan out later, from [`run_resolve_job`].
+    /// Fake rooms have no store, so they skip the resolve and the probes, as they
+    /// always have.
+    pub async fn run_playlist_command(
+        &self,
+        serve: &WsConfig,
+        cmd: &PlaylistCommand,
+        room: &str,
+        actor: Option<&str>,
+        now: i64,
+        can_mutate: bool,
+    ) -> Vec<ServerMessage> {
+        let (room_state, outcome) = match (self.backend())
+            .begin_playlist_live(serve, cmd, room, actor, now, can_mutate)
+            .await
+        {
+            Ok(ok) => ok,
+            Err(event) => return vec![*event],
+        };
+        self.fanout().publish(FanoutEvent::room(
+            room,
+            build_snapshot_message(&room_state, serve.youtube_iframe_default),
+        ));
+        if let SyncOutcome::Resolve { item_id, .. } = outcome {
+            self.resolve_queue().enqueue(ResolveJob {
+                store: self.store().clone(),
+                fanout: self.fanout().clone(),
+                serve: serve.clone(),
+                room: room.to_owned(),
+                actor: actor.map(str::to_owned),
+                item_id,
+            });
+        }
+        Vec::new()
+    }
 }

@@ -11,8 +11,7 @@
 pub mod inbound;
 pub mod transport;
 
-pub(crate) use inbound::handle_binary_chunk;
-pub use inbound::{MaybeSession, SocketState, dispatch_inbound_envelope};
+pub use inbound::{MaybeSession, SocketState};
 pub use transport::heartbeat::{
     HeartbeatConfig, PING_INTERVAL, PONG_TIMEOUT, clock_message, now_ms,
 };

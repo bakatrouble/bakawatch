@@ -1,5 +1,4 @@
 use bakawatch_realtime::hub::RoomHub;
-use bakawatch_realtime::hub::changes::*;
 use bakawatch_realtime::room::state::add_participant;
 use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::create_room_state;
@@ -16,7 +15,7 @@ async fn publish_carries_snapshot_and_admission() {
         Participant::new(Role::Owner, from_unix_millis(100)),
         100,
     );
-    publish_room_changed(&hub, "room-1", &saved);
+    hub.publish_room_changed("room-1", &saved);
     let mut events = Vec::new();
     while let Ok(event) = rx.try_recv() {
         events.push(event.value);

@@ -10,7 +10,7 @@
 //! copy of the spec format: comma-separated `key=value` pairs, split on the
 //! first `=`, values percent-decoded. Malformed pairs are skipped.
 //!
-//! This module never mutates the environment. [`otlp_headers_with`] takes
+//! This module never mutates the environment. [`Signal::otlp_headers_with`] takes
 //! the lookup as a closure so tests feed explicit pairs.
 
 use axum::http::{HeaderMap, HeaderName, HeaderValue};
@@ -41,16 +41,7 @@ impl Signal {
 /// environment. Empty when neither variable is set or nothing parses.
 #[must_use]
 pub fn otlp_headers(signal: Signal) -> HeaderMap {
-    otlp_headers_with(signal, |name| std::env::var(name).ok())
-}
-
-/// Headers for `signal` resolved through `lookup` (a variable name to its
-/// value). The signal-specific variable wins; the generic one is the fallback.
-#[must_use]
-pub fn otlp_headers_with(signal: Signal, lookup: impl Fn(&str) -> Option<String>) -> HeaderMap {
-    lookup(signal.specific_var())
-        .or_else(|| lookup(GENERIC_HEADERS_VAR))
-        .map_or_else(HeaderMap::new, |raw| parse_header_string(&raw))
+    signal.otlp_headers_with(|name| std::env::var(name).ok())
 }
 
 /// Parse `key=value,key=value` into a header map. Pairs with no `=`, an
@@ -93,4 +84,15 @@ fn percent_decode(raw: &str) -> Vec<u8> {
         }
     }
     out
+}
+
+impl Signal {
+    /// Headers for `signal` resolved through `lookup` (a variable name to its
+    /// value). The signal-specific variable wins; the generic one is the fallback.
+    #[must_use]
+    pub fn otlp_headers_with(self, lookup: impl Fn(&str) -> Option<String>) -> HeaderMap {
+        lookup(self.specific_var())
+            .or_else(|| lookup(GENERIC_HEADERS_VAR))
+            .map_or_else(HeaderMap::new, |raw| parse_header_string(&raw))
+    }
 }

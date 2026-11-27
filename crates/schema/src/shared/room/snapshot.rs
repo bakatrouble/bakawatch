@@ -13,7 +13,7 @@ use time::OffsetDateTime;
 use crate::room::ActionLogSnapshotEntry;
 use crate::room::PresenceFields;
 use crate::room::SponsorMode;
-use crate::room::{Participant, Playback, PlaylistItem, Role, RoomState, youtube_iframe_effective};
+use crate::room::{Participant, Playback, PlaylistItem, Role, RoomState};
 use crate::shared::room::security::RoomSecurityPublic;
 
 /// Shared playback position: the anchor block plus the playlist index.
@@ -148,7 +148,7 @@ pub fn snapshot_payload(
         participants: state.participants.clone(),
         action_log: Vec::from(state),
         room_security: RoomSecurityPublic::from(state),
-        youtube_iframe: youtube_iframe_effective(state, youtube_iframe_default),
+        youtube_iframe: state.youtube_iframe_effective(youtube_iframe_default),
         youtube_iframe_override: state.youtube_iframe,
         sponsor_block: SponsorBlockView::from(state),
         permanent,

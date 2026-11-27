@@ -47,105 +47,12 @@ fn split_join_events(events: Vec<ServerMessage>) -> JoinReply {
 // Run `room:join`: resolve the account caller, run the backend flow, send
 // the direct replies, register membership, and fan out `room:control`.
 //
-/// @channel /api/ws
-/// Join a room.
-/// Authenticates as owner, member, or guest; answers with room:snapshot
-/// or room:join:rejected.
-/// @tag room
-/// @send RoomJoin: $RoomJoinMessage
-/// @openapi message RoomJoin
-/// name: room:join
-pub(crate) async fn handle_join(
-    state: &WsState,
-    out_tx: &mpsc::Sender<axum::extract::ws::Message>,
-    sock: &mut SocketState,
-    session: Option<&tower_sessions::Session>,
-    msg: &RoomJoinMessage,
-) -> bool {
-    let JoinRequest { account, msg } = prepare_join(state, session, msg).await;
-    // The message already parsed once into its typed struct at the
-    // transport; a shape violation nacks `invalid_payload` there. Only
-    // overlong display fields use the `invalid_payload` path below — every
-    // other rejection follows the `room:join:rejected` flow.
-    if !join_display_fields_valid(msg.username.as_deref()) {
-        return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
-    }
-    // The backend decodes its `JoinPayload` from this value; unknown fields
-    // (the `type` tag, the envelope meta) are ignored there.
-    let payload = serde_json::to_value(&msg).unwrap_or(Value::Null);
-    let events = state
-        .backend()
-        .handle_join(
-            &payload,
-            account.clone(),
-            state.router().limits(),
-            state.serve_config(),
-            now_ms(),
-        )
-        .await;
-    let mut reply = split_join_events(events);
-    attach_viewer_token(state, account.as_ref(), &msg, &mut reply).await;
-    // The gate context is read off the direct reply before it is handed to
-    // the socket (sending consumes the messages).
-    let Some(room_id) = reply.room_id.clone() else {
-        // Join rejected: the direct reply carries the reason.
-        log_join_rejection(&reply.direct);
-        return send_values(out_tx, reply.direct).await;
-    };
-    record_join_identity(sock, &msg, account.as_ref(), &reply.direct);
-    if !send_values(out_tx, std::mem::take(&mut reply.direct)).await {
-        return false;
-    }
-    announce_join(state, sock, &room_id, reply.control).await;
-    true
-}
 
 /// The account this socket joins as, plus the message with its display name
 /// filled in from that account.
 struct JoinRequest {
     account: Option<Caller>,
     msg: RoomJoinMessage,
-}
-
-async fn prepare_join(
-    state: &WsState,
-    session: Option<&tower_sessions::Session>,
-    msg: &RoomJoinMessage,
-) -> JoinRequest {
-    let account_session = state.account_session(session).await;
-    let account = account_session.as_ref().map(|a| a.caller.clone());
-    let mut msg = msg.clone();
-    fill_account_name(
-        &mut msg,
-        account_session.as_ref().map(|a| a.presence_name.as_str()),
-    );
-    JoinRequest { account, msg }
-}
-
-/// Register the joined socket, start the room ticker, and fan out
-/// `room:control` so the whole room sees the new member.
-async fn announce_join(
-    state: &WsState,
-    sock: &mut SocketState,
-    room: &str,
-    control: Option<ServerMessage>,
-) {
-    sock.rooms.insert(room.to_owned());
-    state
-        .registry()
-        .join(room, sock.id, sock.user_id.as_deref())
-        .await;
-    tracing::debug!(
-        outcome = "joined",
-        room = %bakawatch_telemetry::redact::redact("roomId", room),
-        session_kind = ?sock.session_kind,
-        role = ?sock.role,
-        "room join"
-    );
-    bakawatch_realtime::hub::ticker::ensure_started(room, state.hub().clone());
-    if let Some(control) = control {
-        state.fanout().publish(FanoutEvent::room(room, control));
-    }
 }
 
 /// Accounts join under their display name (else the username): an explicit
@@ -207,18 +114,119 @@ fn joined_role(direct: &[ServerMessage]) -> Role {
         .unwrap_or(Role::Guest)
 }
 
-/// Remember the gate context for later mutations: the joined surface, the
-/// identity's room role from `session:capabilities`, and the rate-limit
-/// identity.
-fn record_join_identity(
-    sock: &mut SocketState,
-    msg: &RoomJoinMessage,
-    account: Option<&Caller>,
-    direct: &[ServerMessage],
-) {
-    sock.session_kind = msg.session_kind;
-    sock.role = joined_role(direct);
-    sock.user_id = account
-        .map(|caller| caller.user_id().to_owned())
-        .or_else(|| msg.user_id.clone());
+impl WsState {
+    /// @channel /api/ws
+    /// Join a room.
+    /// Authenticates as owner, member, or guest; answers with room:snapshot
+    /// or room:join:rejected.
+    /// @tag room
+    /// @send RoomJoin: $RoomJoinMessage
+    /// @openapi message RoomJoin
+    /// name: room:join
+    pub(crate) async fn handle_join(
+        &self,
+        out_tx: &mpsc::Sender<axum::extract::ws::Message>,
+        sock: &mut SocketState,
+        session: Option<&tower_sessions::Session>,
+        msg: &RoomJoinMessage,
+    ) -> bool {
+        let JoinRequest { account, msg } = self.prepare_join(session, msg).await;
+        // The message already parsed once into its typed struct at the
+        // transport; a shape violation nacks `invalid_payload` there. Only
+        // overlong display fields use the `invalid_payload` path below — every
+        // other rejection follows the `room:join:rejected` flow.
+        if !join_display_fields_valid(msg.username.as_deref()) {
+            return send_values(out_tx, vec![error_event("invalid_payload", None)]).await;
+        }
+        // The backend decodes its `JoinPayload` from this value; unknown fields
+        // (the `type` tag, the envelope meta) are ignored there.
+        let payload = serde_json::to_value(&msg).unwrap_or(Value::Null);
+        let events = self
+            .backend()
+            .handle_join(
+                &payload,
+                account.clone(),
+                self.router().limits(),
+                self.serve_config(),
+                now_ms(),
+            )
+            .await;
+        let mut reply = split_join_events(events);
+        attach_viewer_token(self, account.as_ref(), &msg, &mut reply).await;
+        // The gate context is read off the direct reply before it is handed to
+        // the socket (sending consumes the messages).
+        let Some(room_id) = reply.room_id.clone() else {
+            // Join rejected: the direct reply carries the reason.
+            log_join_rejection(&reply.direct);
+            return send_values(out_tx, reply.direct).await;
+        };
+        sock.record_join_identity(&msg, account.as_ref(), &reply.direct);
+        if !send_values(out_tx, std::mem::take(&mut reply.direct)).await {
+            return false;
+        }
+        self.announce_join(sock, &room_id, reply.control).await;
+        true
+    }
+}
+
+impl WsState {
+    async fn prepare_join(
+        &self,
+        session: Option<&tower_sessions::Session>,
+        msg: &RoomJoinMessage,
+    ) -> JoinRequest {
+        let account_session = self.account_session(session).await;
+        let account = account_session.as_ref().map(|a| a.caller.clone());
+        let mut msg = msg.clone();
+        fill_account_name(
+            &mut msg,
+            account_session.as_ref().map(|a| a.presence_name.as_str()),
+        );
+        JoinRequest { account, msg }
+    }
+}
+
+impl WsState {
+    /// Register the joined socket, start the room ticker, and fan out
+    /// `room:control` so the whole room sees the new member.
+    async fn announce_join(
+        &self,
+        sock: &mut SocketState,
+        room: &str,
+        control: Option<ServerMessage>,
+    ) {
+        sock.rooms.insert(room.to_owned());
+        self.registry()
+            .join(room, sock.id, sock.user_id.as_deref())
+            .await;
+        tracing::debug!(
+            outcome = "joined",
+            room = %bakawatch_telemetry::redact::redact("roomId", room),
+            session_kind = ?sock.session_kind,
+            role = ?sock.role,
+            "room join"
+        );
+        bakawatch_realtime::hub::ticker::ensure_started(room, self.hub().clone());
+        if let Some(control) = control {
+            self.fanout().publish(FanoutEvent::room(room, control));
+        }
+    }
+}
+
+impl SocketState {
+    /// Remember the gate context for later mutations: the joined surface, the
+    /// identity's room role from `session:capabilities`, and the rate-limit
+    /// identity.
+    fn record_join_identity(
+        &mut self,
+        msg: &RoomJoinMessage,
+        account: Option<&Caller>,
+        direct: &[ServerMessage],
+    ) {
+        self.session_kind = msg.session_kind;
+        self.role = joined_role(direct);
+        self.user_id = account
+            .map(|caller| caller.user_id().to_owned())
+            .or_else(|| msg.user_id.clone());
+    }
 }

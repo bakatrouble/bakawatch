@@ -32,4 +32,4 @@ pub use sponsor::{
     SponsorBlockPatch, SponsorBlockSettings, SponsorCategory, SponsorMode, SponsorPlayback,
     SponsorSegment,
 };
-pub use state::{OwnerKind, Role, RoomState, create_room_state, youtube_iframe_effective};
+pub use state::{OwnerKind, Role, RoomState, create_room_state};

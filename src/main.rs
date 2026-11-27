@@ -193,7 +193,7 @@ async fn build_ytdlp(config: &ServeArgs) -> Option<bakawatch_media::ytdlp::YtDlp
 /// yt-dlp resolve-lease reclaim: re-queue abandoned resolves on
 /// `media:ytdlp:pending-resolves` every `derivedResolveReclaimIntervalMs`.
 fn spawn_resolve_reclaim(store: &Store, hub: &RoomHub, ws_config: &WsConfig) {
-    let interval = bakawatch_realtime::resolve::reclaim::reclaim_task_interval(ws_config);
+    let interval = ws_config.reclaim_task_interval();
     let reclaim_store = store.clone();
     let serve_cfg = ws_config.clone();
     bakawatch_media::ytdlp::spawn_reclaim_task_with_shutdown(

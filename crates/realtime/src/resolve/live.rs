@@ -24,7 +24,6 @@ use bakawatch_egress::guard::AllowList;
 use bakawatch_media::model::{ResolveFailure, ResolvedMedia};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
 use bakawatch_media::resolve::{ResolveInput, resolve_media_source};
-use bakawatch_media::sponsorblock::enrich_resolved;
 use bakawatch_media::ytdlp::locked::LockedExtractor;
 use bakawatch_media::ytdlp::{YtDlp, YtDlpConfig};
 use bakawatch_schema::room::RoomState;
@@ -177,54 +176,14 @@ async fn resolve_with(
                 jellyfin: &serve.jellyfin,
             })
             .await?;
-            enrich_resolved(&mut resolved, url, serve.sponsorblock_base_url.as_deref()).await;
+            resolved
+                .enrich_resolved(url, serve.sponsorblock_base_url.as_deref())
+                .await;
             Ok(resolved)
         }
         Err(e) => Err(ResolveFailure::MetadataFailed(format!(
             "resolver unavailable: {e}"
         ))),
-    }
-}
-
-/// Sync mutation only: persists the playlist op and returns the saved state
-/// plus whether a resolve must run. `Err` is the direct `room:error`.
-/// The caller fans out the resolving snapshot immediately and then awaits
-/// [`finish_playlist_resolve`]: that split is what makes a new `add:url` row
-/// appear before its metadata finishes.
-#[allow(
-    clippy::too_many_arguments,
-    reason = "playlist live entry point takes each backend and config handle"
-)]
-pub async fn begin_playlist_live(
-    backend: &crate::hub::backend::RoomBackend,
-    serve: &WsConfig,
-    cmd: &PlaylistCommand,
-    room_id: &str,
-    actor_id: Option<&str>,
-    now_ms: i64,
-    can_mutate: bool,
-) -> Result<(RoomState, SyncOutcome), Box<ServerMessage>> {
-    let ctx = PlaylistCtx {
-        actor_id,
-        now_ms,
-        playlist_limit: serve.room_playlist_limit,
-        action_log_limit: serve.room_action_log_limit,
-    };
-    let updated = backend
-        .update_room(room_id, |state| apply_sync_op(state, cmd, &ctx, can_mutate))
-        .await;
-    match updated {
-        Ok(ok) => {
-            tracing::debug!(
-                room = %bakawatch_telemetry::redact::redact("roomId", room_id),
-                revision = ok.0.revision,
-                "playlist command"
-            );
-            Ok(ok)
-        }
-        Err(RoomStateUpdateError::Mutate(e)) => Err(Box::new(e.event())),
-        Err(RoomStateUpdateError::NotFound) => Err(Box::new(error_event("room_not_found", None))),
-        Err(_) => Err(Box::new(error_event("internal", None))),
     }
 }
 
@@ -285,6 +244,52 @@ pub async fn finish_playlist_resolve(
         crate::resolve::first_play::ResolveOnce::Skipped => (vec![], None, None),
         crate::resolve::first_play::ResolveOnce::Failed => {
             (vec![error_event("internal", None)], None, None)
+        }
+    }
+}
+
+impl crate::hub::backend::RoomBackend {
+    /// Sync mutation only: persists the playlist op and returns the saved state
+    /// plus whether a resolve must run. `Err` is the direct `room:error`.
+    /// The caller fans out the resolving snapshot immediately and then awaits
+    /// [`finish_playlist_resolve`]: that split is what makes a new `add:url` row
+    /// appear before its metadata finishes.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "playlist live entry point takes each backend and config handle"
+    )]
+    pub async fn begin_playlist_live(
+        &self,
+        serve: &WsConfig,
+        cmd: &PlaylistCommand,
+        room_id: &str,
+        actor_id: Option<&str>,
+        now_ms: i64,
+        can_mutate: bool,
+    ) -> Result<(RoomState, SyncOutcome), Box<ServerMessage>> {
+        let ctx = PlaylistCtx {
+            actor_id,
+            now_ms,
+            playlist_limit: serve.room_playlist_limit,
+            action_log_limit: serve.room_action_log_limit,
+        };
+        let updated = self
+            .update_room(room_id, |state| apply_sync_op(state, cmd, &ctx, can_mutate))
+            .await;
+        match updated {
+            Ok(ok) => {
+                tracing::debug!(
+                    room = %bakawatch_telemetry::redact::redact("roomId", room_id),
+                    revision = ok.0.revision,
+                    "playlist command"
+                );
+                Ok(ok)
+            }
+            Err(RoomStateUpdateError::Mutate(e)) => Err(Box::new(e.event())),
+            Err(RoomStateUpdateError::NotFound) => {
+                Err(Box::new(error_event("room_not_found", None)))
+            }
+            Err(_) => Err(Box::new(error_event("internal", None))),
         }
     }
 }

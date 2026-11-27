@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use url::Url;
 
 use super::JellyfinLink;
-use super::tracks::{MediaStreamDto, SourceTracks, source_tracks};
+use super::tracks::{MediaStreamDto, SourceTracks};
 use crate::config::JellyfinServer;
 use crate::model::{ResolveFailure, ResolvedMedia};
 use crate::upstream::upstream_buffered_client;
@@ -88,7 +88,7 @@ struct MediaSourceDto {
 /// Item not found (404), key rejected (401/403), unsupported item type,
 /// unreachable server, or an unexpected body. No message carries the key.
 pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, ResolveFailure> {
-    let item = fetch_item(link.server, &link.item_id).await?;
+    let item = link.server.fetch_item(&link.item_id).await?;
     let audio = match item.kind.as_str() {
         "Movie" | "Episode" | "Video" => false,
         "Audio" => true,
@@ -106,12 +106,15 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
     };
     let source = item.media_sources.first();
     let media_source_id = source.map_or_else(|| link.item_id.clone(), |source| source.id.clone());
-    let master = playable_master_url(link.server, &link.item_id, &media_source_id, audio)?;
+    let master = link
+        .server
+        .playable_master_url(&link.item_id, &media_source_id, audio)?;
     let tracks = if audio {
         SourceTracks::default()
     } else {
         let streams = source.map_or(&[][..], |source| source.media_streams.as_slice());
-        source_tracks(link.server, &link.item_id, &media_source_id, streams)?
+        link.server
+            .source_tracks(&link.item_id, &media_source_id, streams)?
     };
     let thumbnail_url = if item.image_tags.contains_key("Primary") {
         Some(
@@ -153,26 +156,6 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
     })
 }
 
-/// `GET /Items?ids={id}` with the server key. Jellyfin 12.4 answers
-/// `GET /Items/{id}` with 400 unless a user id is given, and an API key has no
-/// user; the list query needs none. List items carry `MediaSources` (with
-/// their streams) only when asked for in `Fields`.
-pub(super) async fn fetch_item(
-    server: &JellyfinServer,
-    item_id: &str,
-) -> Result<ItemDto, ResolveFailure> {
-    let page: ItemsPage = get_json(
-        server,
-        "Items",
-        &[("ids", item_id), ("Fields", ITEM_FIELDS)],
-    )
-    .await?;
-    page.items
-        .into_iter()
-        .next()
-        .ok_or_else(|| ResolveFailure::MetadataFailed(ITEM_NOT_FOUND.to_owned()))
-}
-
 /// `GET <base>/<path>?<pairs…>&ApiKey=<key>`, decoded as JSON. Status and
 /// transport failures map to fixed wording (see [`unreachable_text`]).
 pub(super) async fn get_json<T: DeserializeOwned>(
@@ -208,29 +191,6 @@ pub(super) async fn get_json<T: DeserializeOwned>(
         .json::<T>()
         .await
         .map_err(|_| ResolveFailure::MetadataFailed("unexpected response from Jellyfin".to_owned()))
-}
-
-/// The item's default playable master: `Videos/{id}/master.m3u8` (or
-/// `Audio/{id}/master.m3u8` for audio items), with the transcode params.
-fn playable_master_url(
-    server: &JellyfinServer,
-    item_id: &str,
-    media_source_id: &str,
-    audio: bool,
-) -> Result<Url, ResolveFailure> {
-    if audio {
-        let bitrate = MAX_STREAMING_BITRATE.to_string();
-        let session = play_session_id(&["audio", item_id, media_source_id]);
-        let pairs = [
-            ("MediaSourceId", media_source_id),
-            ("PlaySessionId", session.as_str()),
-            ("AudioCodec", "aac"),
-            ("SegmentContainer", "ts"),
-            ("MaxStreamingBitrate", bitrate.as_str()),
-        ];
-        return server.keyed_url(&format!("Audio/{item_id}/master.m3u8"), &pairs);
-    }
-    server.video_master_url(item_id, media_source_id, None)
 }
 
 /// Deterministic Jellyfin `PlaySessionId` for one transcode choice: the first
@@ -334,5 +294,45 @@ impl ItemDto {
             }
             _ => self.name.clone(),
         }
+    }
+}
+
+impl JellyfinServer {
+    /// `GET /Items?ids={id}` with the server key. Jellyfin 12.4 answers
+    /// `GET /Items/{id}` with 400 unless a user id is given, and an API key has no
+    /// user; the list query needs none. List items carry `MediaSources` (with
+    /// their streams) only when asked for in `Fields`.
+    pub(super) async fn fetch_item(&self, item_id: &str) -> Result<ItemDto, ResolveFailure> {
+        let page: ItemsPage =
+            get_json(self, "Items", &[("ids", item_id), ("Fields", ITEM_FIELDS)]).await?;
+        page.items
+            .into_iter()
+            .next()
+            .ok_or_else(|| ResolveFailure::MetadataFailed(ITEM_NOT_FOUND.to_owned()))
+    }
+}
+
+impl JellyfinServer {
+    /// The item's default playable master: `Videos/{id}/master.m3u8` (or
+    /// `Audio/{id}/master.m3u8` for audio items), with the transcode params.
+    fn playable_master_url(
+        &self,
+        item_id: &str,
+        media_source_id: &str,
+        audio: bool,
+    ) -> Result<Url, ResolveFailure> {
+        if audio {
+            let bitrate = MAX_STREAMING_BITRATE.to_string();
+            let session = play_session_id(&["audio", item_id, media_source_id]);
+            let pairs = [
+                ("MediaSourceId", media_source_id),
+                ("PlaySessionId", session.as_str()),
+                ("AudioCodec", "aac"),
+                ("SegmentContainer", "ts"),
+                ("MaxStreamingBitrate", bitrate.as_str()),
+            ];
+            return self.keyed_url(&format!("Audio/{item_id}/master.m3u8"), &pairs);
+        }
+        self.video_master_url(item_id, media_source_id, None)
     }
 }

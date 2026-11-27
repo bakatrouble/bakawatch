@@ -24,46 +24,6 @@ use crate::room::state::now_ms;
 use bakawatch_schema::room::{PlaylistItem, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
 
-/// Advance the buffering wait on the cached state. The change is computed on a
-/// copy first, so a tick with nothing to do never writes; a real change is
-/// persisted through the compare-and-set update.
-async fn tick_buffering_wait(state: &RoomHub, room: &str, cached: &RoomState) {
-    let limit = state.serve_config().room_action_log_limit;
-    let mut probe = cached.clone();
-    if !evaluate_wait(&mut probe, now_ms(), limit) {
-        return;
-    }
-    let saved = state
-        .backend()
-        .update_room(room, |live| {
-            Ok::<bool, Infallible>(evaluate_wait(live, now_ms(), limit))
-        })
-        .await;
-    if saved.is_err() {
-        tracing::debug!("buffering wait tick not saved");
-    }
-}
-
-/// Advance the SponsorBlock skip on the cached state: the server seeks the room
-/// past a skip segment once its grace has run. Same copy-then-write shape as
-/// the buffering wait.
-async fn tick_sponsor(state: &RoomHub, room: &str, cached: &RoomState) {
-    let limit = state.serve_config().room_action_log_limit;
-    let mut probe = cached.clone();
-    if !evaluate_skip(&mut probe, now_ms(), limit) {
-        return;
-    }
-    let saved = state
-        .backend()
-        .update_room(room, |live| {
-            Ok::<bool, Infallible>(evaluate_skip(live, now_ms(), limit))
-        })
-        .await;
-    if saved.is_err() {
-        tracing::debug!("sponsor skip tick not saved");
-    }
-}
-
 /// Start the ticker for `room` unless one is already running. The claim is
 /// released by [`TickerClaim`] on every exit of the task, panics included.
 pub fn ensure_started(room_id: &str, state: RoomHub) {
@@ -108,10 +68,10 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
                 baselined = true;
             }
             if wait_pending(&cached) {
-                tick_buffering_wait(&state, &room, &cached).await;
+                state.tick_buffering_wait(&room, &cached).await;
             }
             if sponsor_pending(&cached) {
-                tick_sponsor(&state, &room, &cached).await;
+                state.tick_sponsor(&room, &cached).await;
             }
             let now = now_ms();
             if should_emit_presence_batch(now, last_emit) {
@@ -134,4 +94,48 @@ pub fn ensure_started(room_id: &str, state: RoomHub) {
         // Draining: the claim drops here and is released.
         state.room_cache().evict(&room).await;
     });
+}
+
+impl RoomHub {
+    /// Advance the buffering wait on the cached state. The change is computed on a
+    /// copy first, so a tick with nothing to do never writes; a real change is
+    /// persisted through the compare-and-set update.
+    async fn tick_buffering_wait(&self, room: &str, cached: &RoomState) {
+        let limit = self.serve_config().room_action_log_limit;
+        let mut probe = cached.clone();
+        if !evaluate_wait(&mut probe, now_ms(), limit) {
+            return;
+        }
+        let saved = self
+            .backend()
+            .update_room(room, |live| {
+                Ok::<bool, Infallible>(evaluate_wait(live, now_ms(), limit))
+            })
+            .await;
+        if saved.is_err() {
+            tracing::debug!("buffering wait tick not saved");
+        }
+    }
+}
+
+impl RoomHub {
+    /// Advance the SponsorBlock skip on the cached state: the server seeks the room
+    /// past a skip segment once its grace has run. Same copy-then-write shape as
+    /// the buffering wait.
+    async fn tick_sponsor(&self, room: &str, cached: &RoomState) {
+        let limit = self.serve_config().room_action_log_limit;
+        let mut probe = cached.clone();
+        if !evaluate_skip(&mut probe, now_ms(), limit) {
+            return;
+        }
+        let saved = self
+            .backend()
+            .update_room(room, |live| {
+                Ok::<bool, Infallible>(evaluate_skip(live, now_ms(), limit))
+            })
+            .await;
+        if saved.is_err() {
+            tracing::debug!("sponsor skip tick not saved");
+        }
+    }
 }

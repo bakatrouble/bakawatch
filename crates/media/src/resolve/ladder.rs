@@ -71,16 +71,6 @@ fn nearest_rung(height: u32, cap: u32) -> Option<u32> {
         .min_by_key(|rung| rung.abs_diff(height))
 }
 
-/// Combined `vcodec/acodec` display string for a ladder stream.
-fn codecs_label(format: &FormatInfo) -> Option<String> {
-    match (&format.video_codec, &format.audio_codec) {
-        (Some(v), Some(a)) => Some(format!("{v},{a}")),
-        (Some(v), None) => Some(v.clone()),
-        (None, Some(a)) => Some(a.clone()),
-        (None, None) => None,
-    }
-}
-
 /// Result of ladder selection: bounded streams plus the default pick.
 pub struct Selectable {
     /// Bounded ladder (`Auto` adaptive first when present, then by height).
@@ -174,7 +164,7 @@ pub fn build_selectable(
             src: url.to_owned(),
             height: Some(height),
             label: format!("{rung}p"),
-            codecs: codecs_label(format),
+            codecs: format.codecs_label(),
             adaptive: false,
         };
         // Keep the taller source per rung.
@@ -212,5 +202,17 @@ pub fn build_selectable(
         streams,
         default_id,
         playable_url,
+    }
+}
+
+impl FormatInfo {
+    /// Combined `vcodec/acodec` display string for a ladder stream.
+    fn codecs_label(&self) -> Option<String> {
+        match (&self.video_codec, &self.audio_codec) {
+            (Some(v), Some(a)) => Some(format!("{v},{a}")),
+            (Some(v), None) => Some(v.clone()),
+            (None, Some(a)) => Some(a.clone()),
+            (None, None) => None,
+        }
     }
 }

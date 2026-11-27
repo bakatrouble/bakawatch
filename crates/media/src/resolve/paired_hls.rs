@@ -65,41 +65,11 @@ fn to_video_rung(format: &FormatInfo, cap_height: u32) -> Option<PairedVideo> {
     })
 }
 
-fn to_audio(format: &FormatInfo) -> Option<PairedAudio> {
-    if !format.is_pairable_audio() {
-        return None;
-    }
-    let url = format.url.as_deref()?;
-    let codec = match format.audio_codec.as_deref() {
-        // YouTube itag 233/234 report no audio codec: AAC renditions.
-        None => DEFAULT_AUDIO_CODEC.to_owned(),
-        Some(acodec) if acodec.to_ascii_lowercase().starts_with("mp4a") => acodec.to_owned(),
-        // Explicit `none`, opus, …: not a pairable AAC track.
-        Some(_) => return None,
-    };
-    let label = format
-        .format_note
-        .as_deref()
-        .map(|note| note.split(" - ").next().unwrap_or_default().trim())
-        .filter(|s| !s.is_empty())
-        .or(format.language.as_deref())
-        .unwrap_or("Audio")
-        .chars()
-        .take(64)
-        .collect();
-    Some(PairedAudio {
-        id: format.format_id.clone(),
-        src: url.to_owned(),
-        codec,
-        language: format.language.clone(),
-        label,
-    })
-}
-
 /// Pick one H.264 rung per height plus every AAC audio rendition, default
 /// (original-language, else first) first. `video_language` is the extract's
 /// original language (`Video::language`). Returns `None` unless both video
 /// and audio exist (mirrors `pickPairedHls`).
+#[must_use]
 pub fn pick_paired_hls(
     formats: &[FormatInfo],
     cap_height: u32,
@@ -118,7 +88,7 @@ pub fn pick_paired_hls(
 
     let audios: Vec<PairedAudio> = ordered_pairable_audio(formats, video_language)
         .into_iter()
-        .filter_map(to_audio)
+        .filter_map(FormatInfo::to_audio)
         .collect();
     if audios.is_empty() || by_height.is_empty() {
         return None;
@@ -133,46 +103,6 @@ pub fn pick_paired_hls(
     })
 }
 
-/// Pre-mint playable for a paired master: the anchor child URL (first video
-/// rung, else the default audio rendition) plus the Auto stream that points
-/// at it. The resolver has no token store, so it returns source URLs; media proxy
-/// anchors the synthetic token at the anchor child and the served master
-/// replaces this URL at mint time.
-#[must_use]
-pub fn paired_anchor(paired: &PairedHls) -> (String, MediaStream) {
-    let anchor = paired
-        .videos
-        .first()
-        .map(|v| v.src.clone())
-        .or_else(|| paired.audios.first().map(|a| a.src.clone()))
-        .unwrap_or_default();
-    let auto = MediaStream {
-        id: "auto".to_owned(),
-        src: anchor.clone(),
-        height: None,
-        label: "Auto".to_owned(),
-        codecs: None,
-        adaptive: true,
-    };
-    (anchor, auto)
-}
-
-/// Fold a paired master into the ladder result (pre-mint): the Auto entry
-/// for the anchor child leads, ladder rungs follow, and the anchor child URL
-/// is the playable URL. media proxy anchors the synthetic token at the anchor and
-/// serves the master instead.
-#[must_use]
-pub fn apply_paired_master(
-    selected: Selectable,
-    paired: &PairedHls,
-) -> (String, Vec<MediaStream>, Option<String>) {
-    let (anchor, auto) = paired_anchor(paired);
-    let mut streams = Vec::with_capacity(selected.streams.len() + 1);
-    streams.push(auto);
-    streams.extend(selected.streams);
-    (anchor, streams, Some("auto".to_owned()))
-}
-
 impl FormatInfo {
     fn is_hls_format(&self) -> bool {
         if self.ext.eq_ignore_ascii_case("m3u8") {
@@ -181,5 +111,82 @@ impl FormatInfo {
         self.url
             .as_deref()
             .is_some_and(|url| url.to_ascii_lowercase().contains(".m3u8"))
+    }
+}
+
+impl FormatInfo {
+    fn to_audio(&self) -> Option<PairedAudio> {
+        if !self.is_pairable_audio() {
+            return None;
+        }
+        let url = self.url.as_deref()?;
+        let codec = match self.audio_codec.as_deref() {
+            // YouTube itag 233/234 report no audio codec: AAC renditions.
+            None => DEFAULT_AUDIO_CODEC.to_owned(),
+            Some(acodec) if acodec.to_ascii_lowercase().starts_with("mp4a") => acodec.to_owned(),
+            // Explicit `none`, opus, …: not a pairable AAC track.
+            Some(_) => return None,
+        };
+        let label = self
+            .format_note
+            .as_deref()
+            .map(|note| note.split(" - ").next().unwrap_or_default().trim())
+            .filter(|s| !s.is_empty())
+            .or(self.language.as_deref())
+            .unwrap_or("Audio")
+            .chars()
+            .take(64)
+            .collect();
+        Some(PairedAudio {
+            id: self.format_id.clone(),
+            src: url.to_owned(),
+            codec,
+            language: self.language.clone(),
+            label,
+        })
+    }
+}
+
+impl PairedHls {
+    /// Pre-mint playable for a paired master: the anchor child URL (first video
+    /// rung, else the default audio rendition) plus the Auto stream that points
+    /// at it. The resolver has no token store, so it returns source URLs; media proxy
+    /// anchors the synthetic token at the anchor child and the served master
+    /// replaces this URL at mint time.
+    #[must_use]
+    pub fn paired_anchor(&self) -> (String, MediaStream) {
+        let anchor = self
+            .videos
+            .first()
+            .map(|v| v.src.clone())
+            .or_else(|| self.audios.first().map(|a| a.src.clone()))
+            .unwrap_or_default();
+        let auto = MediaStream {
+            id: "auto".to_owned(),
+            src: anchor.clone(),
+            height: None,
+            label: "Auto".to_owned(),
+            codecs: None,
+            adaptive: true,
+        };
+        (anchor, auto)
+    }
+}
+
+impl Selectable {
+    /// Fold a paired master into the ladder result (pre-mint): the Auto entry
+    /// for the anchor child leads, ladder rungs follow, and the anchor child URL
+    /// is the playable URL. media proxy anchors the synthetic token at the anchor and
+    /// serves the master instead.
+    #[must_use]
+    pub fn apply_paired_master(
+        self,
+        paired: &PairedHls,
+    ) -> (String, Vec<MediaStream>, Option<String>) {
+        let (anchor, auto) = paired.paired_anchor();
+        let mut streams = Vec::with_capacity(self.streams.len() + 1);
+        streams.push(auto);
+        streams.extend(self.streams);
+        (anchor, streams, Some("auto".to_owned()))
     }
 }

@@ -10,7 +10,7 @@ use crate::WsState;
 use crate::inbound::SocketState;
 
 use super::CLOSE_DRAINING;
-use super::close::{SocketExit, close_frame, close_socket};
+use super::close::{SocketExit, close_frame};
 use super::frame::{FrameContext, Heartbeat, next_event};
 use super::queue::RequestIdDedupe;
 
@@ -83,5 +83,7 @@ pub async fn handle_socket(socket: WebSocket, state: WsState, session: Option<Se
         }
     };
 
-    close_socket(&state, &sock, exit, close_tx, out_tx, writer, &mut stream).await;
+    state
+        .close_socket(&sock, exit, close_tx, out_tx, writer, &mut stream)
+        .await;
 }

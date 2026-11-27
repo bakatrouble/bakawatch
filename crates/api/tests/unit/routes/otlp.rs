@@ -6,7 +6,7 @@ use axum::body::Body;
 use axum::extract::ConnectInfo;
 use axum::http::HeaderMap;
 use bakawatch_ratelimit::keys::ClientIpExtractor;
-use bakawatch_telemetry::otlp_headers::{GENERIC_HEADERS_VAR, Signal, otlp_headers_with};
+use bakawatch_telemetry::otlp_headers::{GENERIC_HEADERS_VAR, Signal};
 use http::{Request, StatusCode};
 use tower::ServiceExt as _;
 
@@ -157,8 +157,8 @@ async fn forwards_signal_specific_auth_header() {
     };
     let app = proxy_with(
         addr,
-        otlp_headers_with(Signal::Traces, lookup),
-        otlp_headers_with(Signal::Logs, lookup),
+        (Signal::Traces).otlp_headers_with(lookup),
+        (Signal::Logs).otlp_headers_with(lookup),
     );
 
     let res = app
@@ -195,7 +195,7 @@ async fn no_auth_header_forwarded_when_unset() {
 #[tokio::test]
 async fn configured_header_replaces_client_supplied_value() {
     let (addr, seen) = fake_collector().await;
-    let headers = otlp_headers_with(Signal::Traces, |name| {
+    let headers = (Signal::Traces).otlp_headers_with(|name| {
         (name == GENERIC_HEADERS_VAR).then(|| "Authorization=from-config".to_owned())
     });
     let app = proxy_with(addr, headers.clone(), headers);

@@ -15,7 +15,6 @@ use bakawatch_store::repos::rooms::RenameOutcome;
 
 use crate::dispatch::s2c::room_renamed_event;
 use crate::hub::RoomHub;
-use crate::hub::changes::publish_room_changed;
 use crate::room::lifecycle::delete::check_owner;
 
 pub mod sponsor;
@@ -150,7 +149,7 @@ where
         }
         _ => {
             if let Some(hub) = hub {
-                publish_room_changed(hub, attempt.room_id, &written);
+                hub.publish_room_changed(attempt.room_id, &written);
             }
             Ok(written)
         }
@@ -192,7 +191,7 @@ async fn rename(
                     room_id,
                     room_renamed_event(room_id, &moved.room_id),
                 ));
-                publish_room_changed(hub, &moved.room_id, &moved);
+                hub.publish_room_changed(&moved.room_id, &moved);
                 hub.room_cache().evict(room_id).await;
             }
             Ok(*moved)

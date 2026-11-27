@@ -37,24 +37,6 @@ const MANIFEST_TYPES: &[&str] = &[
 /// already accepted them as a direct link.
 const GENERIC_BINARY_TYPES: &[&str] = &["application/octet-stream", "binary/octet-stream"];
 
-/// True when `info` is the generic extractor's direct-link fallback for `url`.
-///
-/// The yt-dlp crate's model keeps only `formats`, so the fallback's single
-/// top-level format arrives as an empty list; a format list with the input
-/// URL as its only entry and no known extension is the same signal.
-#[must_use]
-pub fn is_generic_direct_link(info: &VideoInfo, url: &str) -> bool {
-    if info.extractor != GENERIC_EXTRACTOR {
-        return false;
-    }
-    if info.formats.is_empty() {
-        return true;
-    }
-    info.formats.len() == 1
-        && info.formats[0].url.as_deref() == Some(url)
-        && info.formats[0].ext == UNKNOWN_EXT
-}
-
 /// Whether a served `Content-Type` is media the room can play. Parameters
 /// (`; charset=…`) and case are ignored.
 #[must_use]
@@ -94,4 +76,24 @@ pub async fn verify_serves_media<T: ProbeTransport>(
     Err(ResolveFailure::MetadataFailed(format!(
         "this URL is not a media file (upstream Content-Type: {content_type})"
     )))
+}
+
+impl VideoInfo {
+    /// True when `info` is the generic extractor's direct-link fallback for `url`.
+    ///
+    /// The yt-dlp crate's model keeps only `formats`, so the fallback's single
+    /// top-level format arrives as an empty list; a format list with the input
+    /// URL as its only entry and no known extension is the same signal.
+    #[must_use]
+    pub fn is_generic_direct_link(&self, url: &str) -> bool {
+        if self.extractor != GENERIC_EXTRACTOR {
+            return false;
+        }
+        if self.formats.is_empty() {
+            return true;
+        }
+        self.formats.len() == 1
+            && self.formats[0].url.as_deref() == Some(url)
+            && self.formats[0].ext == UNKNOWN_EXT
+    }
 }

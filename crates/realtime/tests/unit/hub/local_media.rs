@@ -2,7 +2,7 @@ use base64::Engine as _;
 
 use bakawatch_media::local::relay::encode_chunk_frame;
 use bakawatch_realtime::hub::RoomHub;
-use bakawatch_realtime::hub::local_media::{self, ReadyMeta};
+use bakawatch_realtime::hub::local_media::ReadyMeta;
 use bakawatch_schema::room::{OwnerKind, create_room_state};
 use bakawatch_schema::ws::ServerMessage;
 use bakawatch_store::repos::media::LocalMediaMeta;
@@ -32,10 +32,9 @@ async fn only_the_serving_socket_completes_a_parked_read() {
     let encoded = base64::engine::general_purpose::STANDARD.encode(data);
 
     // Guest answers as JSON, then as a binary frame: both are dropped.
-    let reply =
-        local_media::accept_chunk_json(&hub, GUEST_SOCKET, &id, Some(&media), Some(&encoded), None);
+    let reply = hub.accept_chunk_json(GUEST_SOCKET, &id, Some(&media), Some(&encoded), None);
     assert!(reply.is_empty());
-    local_media::accept_chunk_frame(&hub, GUEST_SOCKET, &encode_chunk_frame(&id, &data));
+    hub.accept_chunk_frame(GUEST_SOCKET, &encode_chunk_frame(&id, &data));
     assert!(
         parked.try_recv().is_err(),
         "a guest answer must not complete the read"
@@ -43,7 +42,7 @@ async fn only_the_serving_socket_completes_a_parked_read() {
     assert_eq!(hub.pending_chunks().pending_count(), 1);
 
     // The owner's socket completes it.
-    local_media::accept_chunk_frame(&hub, OWNER_SOCKET, &encode_chunk_frame(&id, &data));
+    hub.accept_chunk_frame(OWNER_SOCKET, &encode_chunk_frame(&id, &data));
     assert_eq!(parked.try_recv(), Ok(Ok(data.to_vec())));
     assert_eq!(hub.pending_chunks().pending_count(), 0);
 }
@@ -74,7 +73,9 @@ async fn a_guest_cannot_announce_another_users_media() {
         size_bytes: Some(8),
         content_type: Some("video/webm".to_owned()),
     };
-    let reply = local_media::mark_ready(&hub, &room, "guest", GUEST_SOCKET, &media, meta).await;
+    let reply = hub
+        .mark_ready(&room, "guest", GUEST_SOCKET, &media, meta)
+        .await;
     assert_eq!(reply.len(), 1);
     assert_eq!(reply[0].message_type(), "room:error");
     let ServerMessage::RoomError(error) = &reply[0] else {

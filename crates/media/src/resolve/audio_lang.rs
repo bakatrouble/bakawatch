@@ -9,17 +9,6 @@
 
 use crate::ytdlp::FormatInfo;
 
-/// True when the note marks an original-language rendition: it contains
-/// `original` (e.g. `"American English - original (original)"` or
-/// `"English (US) original (default), medium"`). Dubbed tracks use the
-/// `"… - dubbed-auto"` shape, which never contains that word.
-fn note_marks_original(format: &FormatInfo) -> bool {
-    format
-        .format_note
-        .as_deref()
-        .is_some_and(|note| note.to_ascii_lowercase().contains("original"))
-}
-
 fn languages_match(left: &str, right: &str) -> bool {
     left.trim().eq_ignore_ascii_case(right.trim())
 }
@@ -34,12 +23,24 @@ impl FormatInfo {
         if self.audio_is_default {
             return true;
         }
-        if note_marks_original(self) {
+        if self.note_marks_original() {
             return true;
         }
         matches!(
             (self.language.as_deref(), video_language),
             (Some(track), Some(video)) if languages_match(track, video)
         )
+    }
+}
+
+impl FormatInfo {
+    /// True when the note marks an original-language rendition: it contains
+    /// `original` (e.g. `"American English - original (original)"` or
+    /// `"English (US) original (default), medium"`). Dubbed tracks use the
+    /// `"… - dubbed-auto"` shape, which never contains that word.
+    fn note_marks_original(&self) -> bool {
+        self.format_note
+            .as_deref()
+            .is_some_and(|note| note.to_ascii_lowercase().contains("original"))
     }
 }

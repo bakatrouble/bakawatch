@@ -196,18 +196,18 @@ pub async fn fetch_segments<T: SegmentTransport>(
     parse_segments(&body, duration_ms)
 }
 
-/// Attach SponsorBlock segments to a resolved YouTube item. A no-op when the
-/// base URL is not configured, the source is not YouTube, or the client
-/// cannot be built.
-pub async fn enrich_resolved(resolved: &mut ResolvedMedia, source_url: &str, base: Option<&str>) {
-    let (Some(base), Some(video_id)) = (base, youtube_video_id(source_url)) else {
-        return;
-    };
-    let Ok(transport) = ReqwestSegments::with_upstream() else {
-        return;
-    };
-    let duration_ms = resolved
-        .duration_secs
-        .and_then(|secs| secs.checked_mul(1000));
-    resolved.sponsor_segments = fetch_segments(&transport, base, &video_id, duration_ms).await;
+impl ResolvedMedia {
+    /// Attach SponsorBlock segments to a resolved YouTube item. A no-op when the
+    /// base URL is not configured, the source is not YouTube, or the client
+    /// cannot be built.
+    pub async fn enrich_resolved(&mut self, source_url: &str, base: Option<&str>) {
+        let (Some(base), Some(video_id)) = (base, youtube_video_id(source_url)) else {
+            return;
+        };
+        let Ok(transport) = ReqwestSegments::with_upstream() else {
+            return;
+        };
+        let duration_ms = self.duration_secs.and_then(|secs| secs.checked_mul(1000));
+        self.sponsor_segments = fetch_segments(&transport, base, &video_id, duration_ms).await;
+    }
 }

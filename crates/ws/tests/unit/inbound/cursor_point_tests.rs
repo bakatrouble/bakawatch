@@ -16,7 +16,6 @@ use bakawatch_schema::shared::RoomControlPayload;
 use bakawatch_schema::ws::ServerMessage;
 use bakawatch_ws::WsState;
 use bakawatch_ws::inbound::SocketState;
-use bakawatch_ws::inbound::dispatch_inbound_envelope;
 
 fn guest_sock() -> SocketState {
     let mut sock = SocketState::new(4);
@@ -91,8 +90,7 @@ async fn point_fans_out_room_control_and_keeps_the_anchor() {
     let mut sock = owner_sock();
     let before = anchor(&state).await;
 
-    let ok = Box::pin(dispatch_inbound_envelope(
-        &state,
+    let ok = Box::pin(state.dispatch_inbound_envelope(
         &out_tx,
         &mut sock,
         &None,
@@ -146,8 +144,7 @@ async fn guest_may_point_and_clear_only_their_own_marker() {
             json!({"roomId": "room-1", "active": true, "x": 0.9, "y": 0.9}),
         ),
     ] {
-        let ok = Box::pin(dispatch_inbound_envelope(
-            &state,
+        let ok = Box::pin(state.dispatch_inbound_envelope(
             &out_tx,
             sock,
             &None,
@@ -161,8 +158,7 @@ async fn guest_may_point_and_clear_only_their_own_marker() {
     assert_eq!(pointers["guest-1"]["x"], 0.9);
     assert_eq!(pointers["owner-1"]["x"], 0.1);
 
-    let ok = Box::pin(dispatch_inbound_envelope(
-        &state,
+    let ok = Box::pin(state.dispatch_inbound_envelope(
         &out_tx,
         &mut guest,
         &None,
@@ -183,8 +179,7 @@ async fn out_of_range_point_nacks_invalid_payload_without_fanout() {
     let (out_tx, mut out_rx) = mpsc::channel(16);
     let mut sock = owner_sock();
 
-    let ok = Box::pin(dispatch_inbound_envelope(
-        &state,
+    let ok = Box::pin(state.dispatch_inbound_envelope(
         &out_tx,
         &mut sock,
         &None,

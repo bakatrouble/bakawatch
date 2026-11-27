@@ -40,14 +40,14 @@ pub(crate) async fn load_states(
         .iter()
         .map(|row| keys::room_state(&row.record.room_id))
         .collect();
-    let states = read_keys(cache, &state_keys).await?;
+    let states = cache.read_keys(&state_keys).await?;
     let mut resolved_keys = Vec::new();
     for row in &rows {
         for item in &row.record.playlist {
             resolved_keys.push(keys::room_resolved(&row.record.room_id, &item.id));
         }
     }
-    let resolved_raw = read_keys(cache, &resolved_keys).await?;
+    let resolved_raw = cache.read_keys(&resolved_keys).await?;
     let mut resolved_by_key: HashMap<String, ResolvedItem> = HashMap::new();
     for (key, raw) in resolved_keys.into_iter().zip(resolved_raw) {
         if let Some(item) = raw.and_then(|json| decode_resolved(&key, &json)) {
@@ -71,39 +71,6 @@ pub(crate) async fn load_states(
     Ok(out)
 }
 
-/// The resolved items of one room, keyed by item id. Absent keys are
-/// pending and corrupt values read as absent, so they are simply left out.
-pub(crate) async fn load_resolved(
-    cache: &crate::valkey::Store,
-    room_id: &str,
-    item_ids: &[String],
-) -> Result<HashMap<String, ResolvedItem>, StoreError> {
-    let resolved_keys: Vec<String> = item_ids
-        .iter()
-        .map(|id| keys::room_resolved(room_id, id))
-        .collect();
-    let raw = read_keys(cache, &resolved_keys).await?;
-    let mut out = HashMap::new();
-    for ((item_id, key), json) in item_ids.iter().zip(&resolved_keys).zip(raw) {
-        if let Some(item) = json.and_then(|json| decode_resolved(key, &json)) {
-            out.insert(item_id.clone(), item);
-        }
-    }
-    Ok(out)
-}
-
-/// Read `keys` in MGET chunks, aligned with the input.
-async fn read_keys(
-    cache: &crate::valkey::Store,
-    keys: &[String],
-) -> Result<Vec<Option<String>>, StoreError> {
-    let mut out = Vec::with_capacity(keys.len());
-    for chunk in keys.chunks(MGET_CHUNK) {
-        out.extend(cache.mget(chunk).await?);
-    }
-    Ok(out)
-}
-
 /// Decode one resolved item. A corrupt value reads as absent (the item is
 /// pending and resolves again on its next play), and the fault is logged.
 fn decode_resolved(key: &str, json: &str) -> Option<ResolvedItem> {
@@ -114,25 +81,6 @@ fn decode_resolved(key: &str, json: &str) -> Option<ResolvedItem> {
             None
         }
     }
-}
-
-/// Read the ephemeral half of one room. `None` means no live record exists.
-pub(crate) async fn ephemeral_load(
-    cache: &crate::valkey::Store,
-    room_id: &str,
-) -> Result<Option<EphemeralRoom>, StoreError> {
-    let raw: Option<String> = cache.get(&keys::room_state(room_id)).await?;
-    Ok(raw.and_then(|json| serde_json::from_str(&json).ok()))
-}
-
-/// Write the ephemeral half without a fence (fresh claim path).
-pub(crate) async fn ephemeral_put(
-    cache: &crate::valkey::Store,
-    room_id: &str,
-    next: &EphemeralRoom,
-) -> Result<(), StoreError> {
-    let json = encode_ephemeral(next)?;
-    cache.set(&keys::room_state(room_id), &json).await
 }
 
 /// Store the room-state commit: the ephemeral half and the item writes
@@ -151,78 +99,6 @@ pub(crate) enum CommitWrite {
     LockLost,
 }
 
-/// Run the commit script: the state key and `items` are written only when
-/// `lock_token` still holds the room's commit lock and `expected` still
-/// matches the fence (`None` writes without a fence, for a state key that
-/// does not exist yet).
-pub(crate) async fn ephemeral_commit(
-    cache: &crate::valkey::Store,
-    room_id: &str,
-    lock_token: &str,
-    expected: Option<u64>,
-    next: &EphemeralRoom,
-    items: &[(String, String)],
-) -> Result<CommitWrite, StoreError> {
-    let json = encode_ephemeral(next)?;
-    let expected = expected.map_or_else(String::new, |rev| rev.to_string());
-    let state_key = keys::room_state(room_id);
-    let lock_key = keys::room_cas_lock(room_id);
-    let mut key_refs: Vec<&str> = vec![state_key.as_str(), lock_key.as_str()];
-    let mut argv: Vec<&str> = vec![expected.as_str(), json.as_str(), lock_token];
-    for (key, value) in items {
-        key_refs.push(key.as_str());
-        argv.push(value.as_str());
-    }
-    let (applied, _current): (i32, String) = cache
-        .eval(
-            crate::valkey::scripts::ROOM_STATE_CAS_SCRIPT,
-            &key_refs,
-            &argv,
-        )
-        .await?;
-    Ok(match applied {
-        1 => CommitWrite::Applied,
-        -1 => CommitWrite::LockLost,
-        _ => CommitWrite::FenceMismatch,
-    })
-}
-
-/// Move a room's key families from `old_slug` to `new_slug`, including the
-/// resolved key of each item (`item_ids` are the item ids of the room).
-pub(crate) async fn move_live_keys(
-    cache: &crate::valkey::Store,
-    old_slug: &str,
-    new_slug: &str,
-    item_ids: &[String],
-) -> Result<(), StoreError> {
-    let mut owned: Vec<String> = vec![
-        keys::room_state(old_slug),
-        keys::room_state(new_slug),
-        keys::room_identity(old_slug),
-        keys::room_identity(new_slug),
-        keys::room_pending_prunes().to_owned(),
-        keys::playlist_room_previews(old_slug),
-        keys::playlist_room_previews(new_slug),
-        keys::local_media_room_ids(old_slug),
-        keys::local_media_room_ids(new_slug),
-        keys::viewer_room_members(old_slug),
-        keys::viewer_room_members(new_slug),
-    ];
-    for item in item_ids {
-        owned.push(keys::room_resolved(old_slug, item));
-        owned.push(keys::room_resolved(new_slug, item));
-    }
-    let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
-    let _: i64 = cache
-        .eval(
-            crate::valkey::scripts::RENAME_LIVE_KEYS_SCRIPT,
-            &refs,
-            &[old_slug, new_slug],
-        )
-        .await?;
-    Ok(())
-}
-
 /// The stored JSON of a resolved item, or empty when the item is in its
 /// pending state (the key is then deleted, not written).
 pub(crate) fn encode_resolved(
@@ -239,4 +115,137 @@ pub(crate) fn encode_resolved(
 fn encode_ephemeral(next: &EphemeralRoom) -> Result<String, StoreError> {
     serde_json::to_string(next)
         .map_err(|err| StoreError::client_detail("room live", err.to_string()))
+}
+
+impl crate::valkey::Store {
+    /// The resolved items of one room, keyed by item id. Absent keys are
+    /// pending and corrupt values read as absent, so they are simply left out.
+    pub(crate) async fn load_resolved(
+        &self,
+        room_id: &str,
+        item_ids: &[String],
+    ) -> Result<HashMap<String, ResolvedItem>, StoreError> {
+        let resolved_keys: Vec<String> = item_ids
+            .iter()
+            .map(|id| keys::room_resolved(room_id, id))
+            .collect();
+        let raw = self.read_keys(&resolved_keys).await?;
+        let mut out = HashMap::new();
+        for ((item_id, key), json) in item_ids.iter().zip(&resolved_keys).zip(raw) {
+            if let Some(item) = json.and_then(|json| decode_resolved(key, &json)) {
+                out.insert(item_id.clone(), item);
+            }
+        }
+        Ok(out)
+    }
+}
+
+impl crate::valkey::Store {
+    /// Read `keys` in MGET chunks, aligned with the input.
+    async fn read_keys(&self, keys: &[String]) -> Result<Vec<Option<String>>, StoreError> {
+        let mut out = Vec::with_capacity(keys.len());
+        for chunk in keys.chunks(MGET_CHUNK) {
+            out.extend(self.mget(chunk).await?);
+        }
+        Ok(out)
+    }
+}
+
+impl crate::valkey::Store {
+    /// Read the ephemeral half of one room. `None` means no live record exists.
+    pub(crate) async fn ephemeral_load(
+        &self,
+        room_id: &str,
+    ) -> Result<Option<EphemeralRoom>, StoreError> {
+        let raw: Option<String> = self.get(&keys::room_state(room_id)).await?;
+        Ok(raw.and_then(|json| serde_json::from_str(&json).ok()))
+    }
+}
+
+impl crate::valkey::Store {
+    /// Write the ephemeral half without a fence (fresh claim path).
+    pub(crate) async fn ephemeral_put(
+        &self,
+        room_id: &str,
+        next: &EphemeralRoom,
+    ) -> Result<(), StoreError> {
+        let json = encode_ephemeral(next)?;
+        self.set(&keys::room_state(room_id), &json).await
+    }
+}
+
+impl crate::valkey::Store {
+    /// Run the commit script: the state key and `items` are written only when
+    /// `lock_token` still holds the room's commit lock and `expected` still
+    /// matches the fence (`None` writes without a fence, for a state key that
+    /// does not exist yet).
+    pub(crate) async fn ephemeral_commit(
+        &self,
+        room_id: &str,
+        lock_token: &str,
+        expected: Option<u64>,
+        next: &EphemeralRoom,
+        items: &[(String, String)],
+    ) -> Result<CommitWrite, StoreError> {
+        let json = encode_ephemeral(next)?;
+        let expected = expected.map_or_else(String::new, |rev| rev.to_string());
+        let state_key = keys::room_state(room_id);
+        let lock_key = keys::room_cas_lock(room_id);
+        let mut key_refs: Vec<&str> = vec![state_key.as_str(), lock_key.as_str()];
+        let mut argv: Vec<&str> = vec![expected.as_str(), json.as_str(), lock_token];
+        for (key, value) in items {
+            key_refs.push(key.as_str());
+            argv.push(value.as_str());
+        }
+        let (applied, _current): (i32, String) = self
+            .eval(
+                crate::valkey::scripts::ROOM_STATE_CAS_SCRIPT,
+                &key_refs,
+                &argv,
+            )
+            .await?;
+        Ok(match applied {
+            1 => CommitWrite::Applied,
+            -1 => CommitWrite::LockLost,
+            _ => CommitWrite::FenceMismatch,
+        })
+    }
+}
+
+impl crate::valkey::Store {
+    /// Move a room's key families from `old_slug` to `new_slug`, including the
+    /// resolved key of each item (`item_ids` are the item ids of the room).
+    pub(crate) async fn move_live_keys(
+        &self,
+        old_slug: &str,
+        new_slug: &str,
+        item_ids: &[String],
+    ) -> Result<(), StoreError> {
+        let mut owned: Vec<String> = vec![
+            keys::room_state(old_slug),
+            keys::room_state(new_slug),
+            keys::room_identity(old_slug),
+            keys::room_identity(new_slug),
+            keys::room_pending_prunes().to_owned(),
+            keys::playlist_room_previews(old_slug),
+            keys::playlist_room_previews(new_slug),
+            keys::local_media_room_ids(old_slug),
+            keys::local_media_room_ids(new_slug),
+            keys::viewer_room_members(old_slug),
+            keys::viewer_room_members(new_slug),
+        ];
+        for item in item_ids {
+            owned.push(keys::room_resolved(old_slug, item));
+            owned.push(keys::room_resolved(new_slug, item));
+        }
+        let refs: Vec<&str> = owned.iter().map(String::as_str).collect();
+        let _: i64 = self
+            .eval(
+                crate::valkey::scripts::RENAME_LIVE_KEYS_SCRIPT,
+                &refs,
+                &[old_slug, new_slug],
+            )
+            .await?;
+        Ok(())
+    }
 }

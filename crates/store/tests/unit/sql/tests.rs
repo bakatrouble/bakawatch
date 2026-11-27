@@ -13,15 +13,14 @@
 //! Without `BAKAWATCH_TEST_POSTGRES_URL` the Postgres test prints SKIP and
 //! passes; nothing about Postgres is asserted in that case.
 
-use bakawatch_store::sql::contract::{run_concurrent_renames, run_storage_contract};
-
 #[tokio::test]
 async fn storage_contract_holds_for_sql_backend() {
     let dir = tempfile::tempdir().expect("tempdir");
     let store = bakawatch_store::test_helpers::connect_sqlite_test(&dir.path().join("contract.db"))
         .await
         .expect("sqlite connect plus migrations");
-    run_storage_contract(&store)
+    store
+        .run_storage_contract()
         .await
         .expect("storage contract");
 }
@@ -30,9 +29,7 @@ async fn storage_contract_holds_for_sql_backend() {
 /// the identity link, a second login finds it, and the link unlinks.
 #[tokio::test]
 async fn oidc_login_flow_creates_finds_and_links_through_sql() {
-    use bakawatch_store::repos::identities::{
-        FindOrCreateOutcome, LinkOutcome, UnlinkOutcome, find_or_create_account,
-    };
+    use bakawatch_store::repos::identities::{FindOrCreateOutcome, LinkOutcome, UnlinkOutcome};
 
     let dir = tempfile::tempdir().expect("tempdir");
     let store =
@@ -41,7 +38,8 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
             .expect("sqlite connect plus migrations");
 
     // First login with no linked identity creates an OIDC-only account.
-    let uid = match find_or_create_account(&store, Some("Olivia"), "oidc-sub-1")
+    let uid = match store
+        .find_or_create_account(Some("Olivia"), "oidc-sub-1")
         .await
         .expect("create")
     {
@@ -55,7 +53,8 @@ async fn oidc_login_flow_creates_finds_and_links_through_sql() {
 
     // Same sub with a different username hint finds the linked account:
     // no new account, no email merge involved.
-    match find_or_create_account(&store, Some("SomeoneElse"), "oidc-sub-1")
+    match store
+        .find_or_create_account(Some("SomeoneElse"), "oidc-sub-1")
         .await
         .expect("find")
     {
@@ -134,7 +133,7 @@ async fn storage_contract_holds_for_postgres_backend() {
     let store = bakawatch_store::test_helpers::connect_postgres_scratch(&base_url, &scratch)
         .await
         .expect("create scratch postgres database");
-    let outcome = run_storage_contract(&store).await;
+    let outcome = store.run_storage_contract().await;
     bakawatch_store::test_helpers::drop_postgres_scratch(&base_url, &scratch).await;
     outcome.expect("storage contract");
 }
@@ -151,7 +150,8 @@ async fn concurrent_renames_and_claims_complete_on_sqlite() {
             .await
             .expect("sqlite connect plus migrations");
     for round in 0..3 {
-        run_concurrent_renames(&store, &format!("conc{round}"))
+        store
+            .run_concurrent_renames(&format!("conc{round}"))
             .await
             .unwrap_or_else(|e| panic!("round {round}: {e}"));
     }

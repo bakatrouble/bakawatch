@@ -26,12 +26,6 @@ use bakawatch_schema::room::RoomState;
 use bakawatch_store::Store;
 use bakawatch_store::repos::leases::{RESOLVE_ABANDONED, ReclaimDecision, reclaim_interval_ms};
 
-/// Reclaim tick from `YTDLP_TIMEOUT_MS` (same port as resolve-lease).
-#[must_use]
-pub fn reclaim_task_interval(serve: &WsConfig) -> Duration {
-    Duration::from_millis(reclaim_interval_ms(serve.ytdlp_timeout_ms))
-}
-
 /// The still-`resolving` item selected for a re-run, with its room state.
 struct PendingResolve {
     url: String,
@@ -144,4 +138,12 @@ pub async fn handle_abandoned_resolve_live(
         },
     ))
     .await
+}
+
+impl WsConfig {
+    /// Reclaim tick from `YTDLP_TIMEOUT_MS` (same port as resolve-lease).
+    #[must_use]
+    pub fn reclaim_task_interval(&self) -> Duration {
+        Duration::from_millis(reclaim_interval_ms(self.ytdlp_timeout_ms))
+    }
 }

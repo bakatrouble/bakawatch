@@ -18,7 +18,7 @@ use std::collections::HashMap;
 
 use serde::Deserialize;
 
-use super::client::{ItemDto, TICKS_PER_SECOND, fetch_item, get_json};
+use super::client::{ItemDto, TICKS_PER_SECOND, get_json};
 use super::{JellyfinLink, valid_item_id};
 use crate::config::JellyfinServer;
 use crate::model::ResolveFailure;
@@ -80,7 +80,7 @@ struct EpisodeDto {
 pub async fn collection_entries(
     link: &JellyfinLink<'_>,
 ) -> Result<Option<Vec<CollectionEntry>>, ResolveFailure> {
-    let item = fetch_item(link.server, &link.item_id).await?;
+    let item = link.server.fetch_item(&link.item_id).await?;
     let (series, season) = match item.kind.as_str() {
         "Series" => (link.item_id.clone(), None),
         "Season" => (item.series_of()?, Some(link.item_id.clone())),
@@ -98,7 +98,7 @@ pub async fn collection_entries(
         episodes
             .iter()
             .filter(|episode| valid_item_id(&episode.id).is_some())
-            .map(|episode| entry(link.server, episode))
+            .map(|episode| link.server.entry(episode))
             .collect(),
     ))
 }
@@ -110,7 +110,7 @@ pub async fn collection_entries(
 ///
 /// As [`collection_entries`].
 pub async fn is_collection(link: &JellyfinLink<'_>) -> Result<bool, ResolveFailure> {
-    let item = fetch_item(link.server, &link.item_id).await?;
+    let item = link.server.fetch_item(&link.item_id).await?;
     Ok(matches!(item.kind.as_str(), "Series" | "Season"))
 }
 
@@ -123,34 +123,6 @@ fn order_key(is_series: bool, episode: &EpisodeDto) -> (bool, i64, i64) {
         season,
         episode.index_number.unwrap_or(i64::MAX),
     )
-}
-
-/// One preview entry for `episode`.
-fn entry(server: &JellyfinServer, episode: &EpisodeDto) -> CollectionEntry {
-    let unavailable = (episode.location_type.as_deref() == Some("Virtual"))
-        .then(|| VIRTUAL_EPISODE_REASON.to_owned());
-    let thumbnail_source = episode
-        .image_tags
-        .contains_key("Primary")
-        .then(|| {
-            server
-                .keyed_url(&format!("Items/{}/Images/Primary", episode.id), &[])
-                .ok()
-                .map(|url| url.to_string())
-        })
-        .flatten();
-    CollectionEntry {
-        url: server.item_page_url(&episode.id),
-        title: episode.episode_title(),
-        // Whole seconds, as the single-item path reports them.
-        duration_secs: episode
-            .run_time_ticks
-            .filter(|ticks| *ticks > 0)
-            .and_then(|ticks| u32::try_from(ticks / TICKS_PER_SECOND).ok())
-            .map(f64::from),
-        unavailable,
-        thumbnail_source,
-    }
 }
 
 impl ItemDto {
@@ -173,6 +145,35 @@ impl EpisodeDto {
                 format!("S{season:02}E{number:02} – {}", self.name)
             }
             _ => self.name.clone(),
+        }
+    }
+}
+
+impl JellyfinServer {
+    /// One preview entry for `episode`.
+    fn entry(&self, episode: &EpisodeDto) -> CollectionEntry {
+        let unavailable = (episode.location_type.as_deref() == Some("Virtual"))
+            .then(|| VIRTUAL_EPISODE_REASON.to_owned());
+        let thumbnail_source = episode
+            .image_tags
+            .contains_key("Primary")
+            .then(|| {
+                self.keyed_url(&format!("Items/{}/Images/Primary", episode.id), &[])
+                    .ok()
+                    .map(|url| url.to_string())
+            })
+            .flatten();
+        CollectionEntry {
+            url: self.item_page_url(&episode.id),
+            title: episode.episode_title(),
+            // Whole seconds, as the single-item path reports them.
+            duration_secs: episode
+                .run_time_ticks
+                .filter(|ticks| *ticks > 0)
+                .and_then(|ticks| u32::try_from(ticks / TICKS_PER_SECOND).ok())
+                .map(f64::from),
+            unavailable,
+            thumbnail_source,
         }
     }
 }

@@ -10,8 +10,8 @@ use axum::routing::get;
 use super::*;
 use bakawatch_media::resolve::check::{CheckDeps, CheckReport};
 use bakawatch_media::resolve::cors_probe::{CorsProbe, ReqwestTransport};
+use bakawatch_media::resolve::direct_link::content_type_is_media;
 use bakawatch_media::resolve::direct_link::verify_serves_media;
-use bakawatch_media::resolve::direct_link::{content_type_is_media, is_generic_direct_link};
 use bakawatch_media::ytdlp::FormatInfo;
 use bakawatch_schema::shared::PlaybackMode;
 
@@ -167,23 +167,23 @@ fn detection_matches_the_direct_link_fallback_shapes() {
     let url = "https://cdn.example/noext";
     let (mut generic, _) = FakeExtractor::ok(Vec::new());
     generic.extractor = "generic".to_owned();
-    assert!(is_generic_direct_link(&info_of(&generic), url));
+    assert!((info_of(&generic)).is_generic_direct_link(url));
 
     // A format list carrying the input URL with an unknown extension is the
     // same fallback when a crate version keeps the single format.
     let (mut single, _) = FakeExtractor::ok(vec![unknown_format(url)]);
     single.extractor = "generic".to_owned();
-    assert!(is_generic_direct_link(&info_of(&single), url));
+    assert!((info_of(&single)).is_generic_direct_link(url));
 
     // A recognized extension means yt-dlp probed the content type itself.
     let (mut known, _) = FakeExtractor::ok(vec![progressive(720)]);
     known.extractor = "generic".to_owned();
-    assert!(!is_generic_direct_link(&info_of(&known), url));
+    assert!(!(info_of(&known)).is_generic_direct_link(url));
 
     // Only the generic extractor's fallback is checked.
     let (mut other, _) = FakeExtractor::ok(Vec::new());
     other.extractor = "youtube".to_owned();
-    assert!(!is_generic_direct_link(&info_of(&other), url));
+    assert!(!(info_of(&other)).is_generic_direct_link(url));
 }
 
 #[test]

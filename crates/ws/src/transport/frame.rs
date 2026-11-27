@@ -17,7 +17,7 @@ use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_schema::ws::{ClientMessage, ServerMessage};
 
 use crate::WsState;
-use crate::inbound::{SocketState, dispatch_inbound_envelope, room_for_message};
+use crate::inbound::SocketState;
 
 use super::close::{SocketExit, send_or_close};
 use super::heartbeat::{clock_message, now_ms};
@@ -132,17 +132,14 @@ impl FrameContext<'_> {
         // Duplicate requestIds are silently ignored: no ack, no dispatch. Kept
         // simple per WS transport; no cached ack is stored. The span carries the
         // message type and the room slug only, never the payload.
-        let room = room_for_message(sock, &msg);
+        let room = sock.room_for_message(&msg);
         let ws_span =
             bakawatch_telemetry::ws_span::ws_message_span(msg.message_type(), room.as_deref());
         if fresh
-            && !Box::pin(dispatch_inbound_envelope(
-                self.state,
-                self.out_tx,
-                sock,
-                self.session,
-                msg,
-            ))
+            && !Box::pin(
+                self.state
+                    .dispatch_inbound_envelope(self.out_tx, sock, self.session, msg),
+            )
             .instrument(ws_span)
             .await
         {
@@ -156,7 +153,9 @@ impl FrameContext<'_> {
         // Malformed frames are dropped inside the handler (documented in
         // relay); only a full outbound queue closes the socket.
         let room = sock.rooms.iter().next().cloned();
-        let ok = crate::handle_binary_chunk(self.state, self.out_tx, sock, data)
+        let ok = self
+            .state
+            .handle_binary_chunk(self.out_tx, sock, data)
             .instrument(bakawatch_telemetry::ws_span::ws_message_span(
                 "local-media:chunk",
                 room.as_deref(),
