@@ -132,6 +132,7 @@ impl SqlStore {
     /// Connect without Valkey: the four storage repos work, the
     /// Valkey-backed halves fail with [`SqlStoreError::Unavailable`].
     /// Unit tests (and only they) use this.
+    #[cfg(any(test, feature = "test-helpers"))]
     pub async fn connect_sql_only(database_url: &str) -> Result<Self, SqlStoreError> {
         Ok(Self {
             db: connect_db(database_url).await?,

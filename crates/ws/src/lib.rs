@@ -83,6 +83,7 @@ impl WsState {
 
     /// Override the per-socket config (heartbeat intervals, caps).
     /// Tests use this to run the heartbeat fast.
+    #[cfg(feature = "test-helpers")]
     #[must_use]
     pub fn with_socket_config(mut self, config: SocketConfig) -> Self {
         self.socket_config = config;

@@ -84,6 +84,8 @@ impl MediaCacheRepo {
 }
 
 impl MediaCacheRepo {
+    /// Test observer: the stored viewer capability, read back for assertions.
+    #[cfg(any(test, feature = "test-helpers"))]
     pub async fn viewer_get(
         &self,
         room_id: &str,

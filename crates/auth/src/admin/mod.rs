@@ -278,9 +278,3 @@ pub async fn revoke_all_sessions(store: &Store, uid: &str) -> Result<(), UpdateE
     tracing::info!(outcome = "revoked", user = %bakawatch_telemetry::redact::redact("userId", uid), revoked = revoked, "sessions revoked");
     Ok(())
 }
-
-/// Whether `session` belongs to a logged-in account (used by callers that
-/// need the id only).
-pub async fn session_uid(session: &Session) -> Option<String> {
-    session_user(session).await
-}

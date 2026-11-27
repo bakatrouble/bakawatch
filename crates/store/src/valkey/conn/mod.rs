@@ -52,6 +52,7 @@ impl StoreError {
     /// `redis::RedisError` construction so no other crate names the
     /// `redis` crate: callers report the condition, the store owns the
     /// client type.
+    #[cfg(any(test, feature = "test-helpers"))]
     #[must_use]
     pub fn client_msg(msg: &'static str) -> Self {
         Self::Redis(redis::RedisError::from((redis::ErrorKind::Client, msg)))
@@ -128,6 +129,7 @@ impl Store {
     /// script key this store touches. The prefix is invisible to callers: keys
     /// are passed and returned unprefixed. Used by tests for per-test
     /// keyspaces.
+    #[cfg(any(test, feature = "test-helpers"))]
     #[must_use]
     pub fn with_key_prefix(&self, prefix: &str) -> Self {
         let mut store = self.clone();
