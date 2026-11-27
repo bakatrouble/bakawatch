@@ -9,22 +9,20 @@
 //!
 //! The server builds one [`SqlStore`] in `run_serve` (and one in
 //! `run_admin_create`) and passes it to every metadata state; the choice
-//! of SQL over Valkey lives in that one construction site.
+//! of SQL over Valkey lives in that one construction site. Per-entity SQL
+//! helpers (the room loader, the row conversions, the room writer) live in
+//! [`helpers`].
 //!
 
-mod accounts;
-pub(crate) mod audit_log;
 pub mod entities;
-mod identities;
+pub(crate) mod helpers;
 mod migration;
-pub(crate) mod room_load;
-mod room_rows;
-mod room_write;
-mod rooms;
-mod txn;
 
 pub use entities::{account, audit, identity, room};
-use sea_orm::{ConnectOptions, Database, DatabaseConnection};
+use sea_orm::{
+    ConnectOptions, Database, DatabaseConnection, DatabaseTransaction, DbBackend, DbErr,
+    SqliteTransactionMode, TransactionOptions, TransactionTrait,
+};
 use sea_orm_migration::MigratorTrait;
 
 use crate::valkey::Store;
@@ -144,6 +142,25 @@ impl SqlStore {
     #[must_use]
     pub fn db(&self) -> &DatabaseConnection {
         &self.db
+    }
+
+    /// Open a write transaction for a SQL operation that spans statements.
+    ///
+    /// A transaction that reads before it writes starts with `BEGIN
+    /// IMMEDIATE` on SQLite: the write lock is taken at `BEGIN`, so a
+    /// concurrent writer waits instead of failing a lock upgrade. Postgres
+    /// keeps the plain `BEGIN`: its row locks serialize the same writers.
+    pub(crate) async fn begin_write(&self) -> Result<DatabaseTransaction, DbErr> {
+        if self.db.get_database_backend() == DbBackend::Sqlite {
+            self.db
+                .begin_with_options(TransactionOptions {
+                    sqlite_transaction_mode: Some(SqliteTransactionMode::Immediate),
+                    ..TransactionOptions::default()
+                })
+                .await
+        } else {
+            self.db.begin().await
+        }
     }
 }
 

@@ -10,14 +10,14 @@ use sea_orm::entity::prelude::*;
 use sea_orm::{IntoActiveModel, TransactionTrait};
 use sea_orm::{QueryOrder, Set};
 
-use super::entities::{account, identity};
-use super::{SqlStore, SqlStoreError, is_unique_violation};
 use crate::repos::accounts::{
     ClaimOutcome, NewAccount, RegisterOutcome, StoredAccount, find_account_by_name,
     register_account, username_lower,
 };
 use crate::repos::admin::IdentityLink;
 use crate::repos::identities::{ClaimOidcOutcome, NewOidcAccount};
+use crate::sql::entities::{account, identity};
+use crate::sql::{SqlStore, SqlStoreError, is_unique_violation};
 use bakawatch_schema::room::SiteRole;
 
 async fn name_taken(db: &DatabaseConnection, lower: &str) -> Result<bool, SqlStoreError> {

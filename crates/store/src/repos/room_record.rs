@@ -13,7 +13,7 @@ use bakawatch_schema::room::split::{EphemeralRoom, merge};
 use bakawatch_schema::room::{ItemSourceKind, ResolvedItem, RoomState};
 
 use crate::sql::SqlStoreError;
-use crate::sql::room_load::DurableRow;
+use crate::sql::helpers::room_load::DurableRow;
 use crate::valkey::{StoreError, keys};
 
 /// Keys per MGET: keeps one read bounded on a long list of rooms.

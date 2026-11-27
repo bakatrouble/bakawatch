@@ -8,9 +8,9 @@ use sea_orm::entity::prelude::*;
 use sea_orm::{Condition, Set};
 use time::OffsetDateTime;
 
-use super::entities::identity;
-use super::{SqlStore, SqlStoreError};
 use crate::repos::identities::{LinkOutcome, UnlinkOutcome};
+use crate::sql::entities::identity;
+use crate::sql::{SqlStore, SqlStoreError};
 
 impl SqlStore {
     pub async fn link_identity(
@@ -32,7 +32,7 @@ impl SqlStore {
                 };
                 match identity::Entity::insert(row).exec(&self.db).await {
                     Ok(_) => Ok(LinkOutcome::Linked),
-                    Err(err) if super::is_unique_violation(&err) => {
+                    Err(err) if crate::sql::is_unique_violation(&err) => {
                         // Lost a concurrent attach: re-read the winner.
                         match identity::Entity::find_by_id((provider.to_owned(), sub.to_owned()))
                             .one(&self.db)

@@ -1,13 +1,13 @@
 # SQL operations: accounts, identities, rooms, admin
 
-Files: `crates/store/src/sql/accounts.rs`,
-`crates/store/src/sql/identities.rs`, `crates/store/src/sql/rooms.rs`,
+Files: `crates/store/src/sql/helpers/accounts.rs`,
+`crates/store/src/sql/helpers/identities.rs`, `crates/store/src/sql/helpers/rooms.rs`,
 `crates/store/src/admin.rs`, `crates/store/src/cli_admin.rs`.
 
 All methods here are `impl SqlStore` and `pub(crate)` unless marked otherwise.
 They return `Result<_, SqlStoreError>`.
 
-## Accounts (`sql/accounts.rs`)
+## Accounts (`sql/helpers/accounts.rs`)
 
 ### Helpers
 
@@ -74,7 +74,7 @@ maps to provider names, sorts and dedups.
 `delete_account` does not delete the account's rooms, sessions, or media. Room
 and session cleanup is the caller's concern (the API's account-delete route).
 
-## Identities (`sql/identities.rs`)
+## Identities (`sql/helpers/identities.rs`)
 
 `link_identity(provider, sub, uid) -> LinkOutcome`:
 
@@ -102,10 +102,10 @@ to a write lock fails at once with `SQLITE_BUSY` ("database is locked") when
 another connection has written meanwhile, and the busy timeout does not apply
 to that case. Postgres ignores the SQLite mode and runs a plain `BEGIN`.
 
-`SqlStore::begin_write` (in `sql/txn.rs`) is the one place that opens these
+`SqlStore::begin_write` (in `sql/mod.rs`) is the one place that opens these
 transactions. Audit (`crates/store`, every transaction):
 
-- Room registry (`sql/rooms.rs`): `insert_durable`, `commit_durable`,
+- Room registry (`sql/helpers/rooms.rs`): `insert_durable`, `commit_durable`,
   `delete_durable`, and `rename_room` all go through `SqlStore::begin_write`. Each reads
   before it writes (the fence, the existence check), so each is immediate.
 - `claim_oidc` (accounts): inserts only. The first insert takes the write lock,
@@ -115,7 +115,7 @@ transactions. Audit (`crates/store`, every transaction):
 
 Any new transaction that reads before it writes follows the rule.
 
-## Rooms (`sql/rooms.rs`, `sql/room_load.rs`, `sql/room_write.rs`)
+## Rooms (`sql/helpers/rooms.rs`, `sql/helpers/room_load.rs`, `sql/helpers/room_write.rs`)
 
 The registry methods are thin: the batched loader, the row conversions, and
 the transactional writer do the work. All of them are associated functions on

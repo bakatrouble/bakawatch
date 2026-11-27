@@ -4,9 +4,11 @@ Files: `crates/store/src/room_state.rs`,
 `crates/store/src/repos/room_record.rs`, `crates/store/src/repos/live/mod.rs`,
 `crates/store/src/repos/live/cas.rs`, `crates/store/src/repos/live/slug.rs`,
 `crates/store/src/repos/live/sweep.rs`, `crates/store/src/publish.rs`,
-`crates/store/src/sql/room_load.rs`, `crates/store/src/sql/room_rows.rs`,
-`crates/store/src/sql/room_write.rs`, `crates/store/src/sql/rooms.rs`,
-`crates/store/src/sql/txn.rs`.
+`crates/store/src/sql/helpers/room_load.rs`,
+`crates/store/src/sql/helpers/room_rows.rs`,
+`crates/store/src/sql/helpers/room_write.rs`,
+`crates/store/src/sql/helpers/rooms.rs`, and `crates/store/src/sql/mod.rs` (the
+store handle and its transactions).
 
 The engine works on one shape, `RoomState` (`crates/schema/src/room/state.rs`),
 whose playlist is `Vec<PlaylistItem>` (`crates/schema/src/room/playlist.rs`).
@@ -92,7 +94,7 @@ graph TD
 
 ## Durable half in SQL
 
-### Batched loading (`sql/room_load.rs`)
+### Batched loading (`sql/helpers/room_load.rs`)
 
 `SqlStore::load_rooms(db, condition, lenient)` returns the matching `rooms`
 rows in slug order with their children. The room rows load first; then the
@@ -110,7 +112,7 @@ Each entity type converts itself in `sql/entities/`:
 `room::Model::from_record(record, revision)` and `record_parts()`, and the
 `from_item`/`into_item`, `from_chapter`/`into_chapter`,
 `from_segment`/`into_segment`, and `from_role`/`into_pair` pairs for the child
-rows. `sql/room_rows.rs` keeps only the assembly that no single entity owns:
+rows. `sql/helpers/room_rows.rs` keeps only the assembly that no single entity owns:
 `SqlStore::record_from_rows(room, children)` ties the room row and the child
 rows it was loaded with into one `DurableRoom`, and
 `SqlStore::role_models(record)` fans a record's role map out into rows. The
@@ -121,13 +123,14 @@ that does not decode after the query (a negative count) is
 `SqlStoreError::Corrupt`, never a silent default; a fixed-set text
 column outside its enum fails the row query itself.
 
-### Write transactions (`sql/room_write.rs`, `sql/txn.rs`)
+### Write transactions (`sql/helpers/room_write.rs`)
 
-Every durable write is one transaction, opened by `SqlStore::begin_write`. On SQLite
-that is `BEGIN IMMEDIATE` (through SeaORM's `begin_with_options` with
-`SqliteTransactionMode::Immediate`), so the write lock is taken at `BEGIN` and
-a concurrent writer waits instead of failing a lock upgrade. Postgres keeps a
-plain `BEGIN`; row locks serialize the same writers.
+Every durable write is one transaction, opened by `SqlStore::begin_write`
+(`sql/mod.rs`). On SQLite that is `BEGIN IMMEDIATE` (through SeaORM's
+`begin_with_options` with `SqliteTransactionMode::Immediate`), so the write
+lock is taken at `BEGIN` and a concurrent writer waits instead of failing a
+lock upgrade. Postgres keeps a plain `BEGIN`; row locks serialize the same
+writers.
 
 `SqlStore::update_room(txn, loaded, next)`:
 

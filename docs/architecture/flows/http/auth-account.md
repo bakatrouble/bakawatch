@@ -41,7 +41,7 @@ Handler chain:
    `check_registration` (`validate_username` + `effective_password_min`), hashes off-thread.
 3. `create_and_login` → `store.accounts.create_account(username, hash)`.
    `AccountsRepo` writes one SQL insert; the unique `username_lower` index decides the
-   first claim (`crates/store/src/sql/accounts.rs:claim_account`), so a case variation of a
+   first claim (`crates/store/src/sql/helpers/accounts.rs:claim_account`), so a case variation of a
    taken name loses with `RegisterOutcome::NameTaken`.
 4. `bakawatch_auth::session::login_session` cycles the session id (`session.cycle_id`) and
    stores `uid`; the session store writes `session:{id}` and `SADD user:{uid}:sessions`.

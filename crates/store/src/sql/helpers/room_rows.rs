@@ -10,9 +10,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use bakawatch_schema::room::{DurableRoom, SponsorBlockSettings};
 
-use super::SqlStore;
-use super::SqlStoreError;
-use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
+use crate::sql::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
+use crate::sql::{SqlStore, SqlStoreError};
 
 /// The child rows of one room, as the loader groups them: roles in any
 /// order, items by position, chapters and segments by `ord`.

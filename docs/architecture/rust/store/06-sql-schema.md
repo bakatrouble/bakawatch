@@ -3,7 +3,8 @@
 Files: `crates/store/src/sql/mod.rs`,
 `crates/store/src/sql/entities/{mod,account,identity,room,room_role,playlist_item,playlist_chapter,playlist_segment,audit,sponsor_block}.rs`,
 `crates/store/src/sql/migration/{mod,m20261119_000001_init,m20261120_000001_account_display_name,m20261126_000001_room_columns,m20261127_000001_typed_columns,m20261128_000001_rename_empty_since}.rs`,
-`crates/store/src/sql/{room_load,room_rows,room_write,rooms,txn,audit_log}.rs`.
+`crates/store/src/sql/helpers/{mod,accounts,identities,rooms,room_load,room_rows,room_write,audit_log}.rs`
+(one module per entity; the room's internals split into load, rows, and write).
 
 `SqlStore` holds the durable operations as crate-private inherent methods. The
 public surface is the repo structs in `repos/` (see
@@ -300,7 +301,7 @@ type, which is `time::OffsetDateTime`; the workspace enables the feature on
 sea-orm). The domain types on the other side are `time::OffsetDateTime` too
 (room `owner_updated_at`, `created_at`, `updated_at`, `empty_since`,
 `join_password_updated_at`; account and identity `created_at`; audit
-`occurred_at`), so the entity conversions (`sql/entities/`, `room_rows.rs`) map
+`occurred_at`), so the entity conversions (`sql/entities/`, `helpers/room_rows.rs`) map
 the values straight through with no conversion module.
 
 The realtime engine reads its clock as unix milliseconds (its playback and wait
@@ -378,14 +379,14 @@ Matches the message text: `"UNIQUE constraint failed"` (SQLite) or
 `"duplicate key"` (Postgres). It turns a lost claim race (slug taken, name
 taken, uid collision) into an outcome by re-reading.
 
-## Transactions (`sql/txn.rs`)
+## Transactions (`sql/mod.rs`)
 
 `SqlStore::begin_write` opens every durable write transaction. On SQLite it is
 `BEGIN IMMEDIATE` (`TransactionOptions { sqlite_transaction_mode: Immediate }`),
 so the write lock is taken at `BEGIN` and a concurrent writer waits rather than
 failing an upgrade mid-transaction. On Postgres it is the plain `BEGIN`.
 
-## Audit log (`sql/audit_log.rs`)
+## Audit log (`sql/helpers/audit_log.rs`)
 
 `SqlStore::append_audit(entry: &AuditEntry)` inserts one row (the actor, the action,
 the target, and `occurred_at` as the entry's instant) and then trims to the newest

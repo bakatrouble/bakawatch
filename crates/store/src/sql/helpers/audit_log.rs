@@ -8,9 +8,9 @@
 use sea_orm::entity::prelude::*;
 use sea_orm::{QueryOrder, QuerySelect};
 
-use super::entities::audit;
-use super::{SqlStore, SqlStoreError};
 use crate::repos::audit::AuditEntry;
+use crate::sql::entities::audit;
+use crate::sql::{SqlStore, SqlStoreError};
 
 impl SqlStore {
     /// Append one entry and trim the table to the newest

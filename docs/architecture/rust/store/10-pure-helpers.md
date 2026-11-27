@@ -118,7 +118,7 @@ Covered in [09-repos-ephemeral.md](09-repos-ephemeral.md#pure-helpers-leasesrs):
 
 | Helper | Consumer |
 | --- | --- |
-| `normalize_custom_slug` | `sql/rooms.rs` (`find_room`, `rename_room`, `remove_room`), and `bakawatch-ws` for the wire error |
+| `normalize_custom_slug` | `sql/helpers/rooms.rs` (`find_room`, `rename_room`, `remove_room`), and `bakawatch-ws` for the wire error |
 | `is_permanent` | `crates/realtime/src/room/lifecycle/sweep.rs` |
 | `looks_like_random_slug` | `is_permanent`; room creation decides temporary vs permanent |
 | `state_publish_payload` | `LiveRoomsRepo::publish` |

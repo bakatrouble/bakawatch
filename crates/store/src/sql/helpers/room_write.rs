@@ -14,11 +14,9 @@ use sea_orm::{Condition, Set};
 
 use bakawatch_schema::room::{DurableItem, DurableRoom, Role};
 
-use super::SqlStore;
-use super::SqlStoreError;
-use super::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
-use super::is_unique_violation;
 use super::room_load::DurableRow;
+use crate::sql::entities::{playlist_chapter, playlist_item, playlist_segment, room, room_role};
+use crate::sql::{SqlStore, SqlStoreError, is_unique_violation};
 
 /// Set the active-model fields whose values differ between `old` and `new`.
 macro_rules! set_changed {

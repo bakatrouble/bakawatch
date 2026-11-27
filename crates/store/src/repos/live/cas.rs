@@ -58,7 +58,7 @@ use crate::repos::room_record::{
 };
 use crate::room_state::{CasOutcome, LockedUpdate, RoomStoreError};
 use crate::sql::SqlStoreError;
-use crate::sql::room_load::DurableRow;
+use crate::sql::helpers::room_load::DurableRow;
 use crate::valkey::{StoreError, keys};
 
 impl LiveRoomsRepo {
