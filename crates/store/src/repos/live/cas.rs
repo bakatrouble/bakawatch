@@ -44,6 +44,7 @@
 //! that changes only resolved items (or nothing durable) writes no SQL.
 
 use std::collections::{HashMap, HashSet};
+#[cfg(any(test, feature = "test-helpers"))]
 use std::future::Future;
 
 use bakawatch_schema::room::split::{DurableRoom, EphemeralRoom, merge, split};
@@ -162,6 +163,7 @@ impl LiveRoomsRepo {
     /// `pause` run after the plan is fixed and before the Valkey script. A test
     /// uses it to move the live half under the holder, so the script refuses.
     #[doc(hidden)]
+    #[cfg(any(test, feature = "test-helpers"))]
     pub async fn cas_state_as_holder_paused<F, Fut>(
         &self,
         room_id: &str,

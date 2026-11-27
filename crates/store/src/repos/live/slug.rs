@@ -97,6 +97,7 @@ impl LiveRoomsRepo {
     /// # Errors
     ///
     /// A Valkey failure.
+    #[cfg(any(test, feature = "test-helpers"))]
     pub async fn slug_indexed(&self, slug: &str) -> Result<bool, StoreError> {
         self.cache
             .set_contains(crate::valkey::keys::room_index(), slug)

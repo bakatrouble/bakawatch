@@ -30,8 +30,14 @@
 pub mod admin;
 pub mod cli_admin;
 pub mod config;
+// Test-only behind `test-helpers`: the storage contract drives the SQL
+// backend's crate-private methods, so it cannot live in an external test
+// crate. Its checks are in `contract_checks` and `contract_rename`.
+#[cfg(any(test, feature = "test-helpers"))]
 pub mod contract;
+#[cfg(any(test, feature = "test-helpers"))]
 mod contract_checks;
+#[cfg(any(test, feature = "test-helpers"))]
 mod contract_rename;
 mod json_codec;
 pub mod leases;

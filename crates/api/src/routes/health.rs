@@ -118,6 +118,7 @@ impl HealthState {
 
     /// Test state: canned Valkey/drain results, caller-supplied metrics and
     /// statistics (`None` for the no-handle shape).
+    #[cfg(feature = "test-helpers")]
     #[must_use]
     pub fn fake(
         valkey_up: bool,
