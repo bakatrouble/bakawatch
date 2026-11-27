@@ -44,6 +44,8 @@
 //! that changes only resolved items (or nothing durable) writes no SQL.
 
 use std::collections::{HashMap, HashSet};
+#[cfg(any(test, feature = "test-helpers"))]
+use std::future::Future;
 
 use bakawatch_schema::room::split::{DurableRoom, EphemeralRoom, merge, split};
 use bakawatch_schema::room::{DurableItem, ResolvedItem, RoomState};
@@ -155,6 +157,32 @@ impl LiveRoomsRepo {
         next: RoomState,
     ) -> Result<CasOutcome, RoomStoreError> {
         Box::pin(self.cas_locked(room_id, token, expected, next)).await
+    }
+
+    /// Test seam: [`cas_state_as_holder`](Self::cas_state_as_holder) with
+    /// `pause` run after the plan is fixed and before the Valkey script. A test
+    /// uses it to move the live half under the holder, so the script refuses.
+    #[doc(hidden)]
+    #[cfg(any(test, feature = "test-helpers"))]
+    pub async fn cas_state_as_holder_paused<F, Fut>(
+        &self,
+        room_id: &str,
+        token: &str,
+        expected: u64,
+        next: RoomState,
+        pause: F,
+    ) -> Result<CasOutcome, RoomStoreError>
+    where
+        F: FnOnce() -> Fut,
+        Fut: Future<Output = ()>,
+    {
+        match self.plan_commit(room_id, token, expected, next).await? {
+            Planned::Done(outcome) => Ok(*outcome),
+            Planned::Write(plan) => {
+                pause().await;
+                self.execute_commit(room_id, token, plan).await
+            }
+        }
     }
 
     /// Steps 2 and 3 and the plan of step 4: reads only. Returns the outcome

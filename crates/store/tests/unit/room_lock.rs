@@ -283,3 +283,56 @@ async fn a_late_release_does_not_take_over_the_lock() {
     );
     manager.unlock(&new).await;
 }
+
+/// The durable write of a commit comes before the Valkey script, inside one
+/// SQL transaction. When the script refuses (a writer that ignored the lock
+/// moved the live fence), the transaction rolls back: the SQL row keeps its
+/// playlist, and the caller gets a conflict, not an error.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refused_script_rolls_the_durable_write_back() {
+    let valkey = live_valkey().await;
+    let store = fixture(&valkey, "refused-room").await;
+    let lock_key = keys::room_cas_lock("refused-room");
+    let state_key = keys::room_state("refused-room");
+    valkey.kv.set_ex(&lock_key, "refused-holder", 30).await;
+    let token = hex(b"refused-holder");
+    let current = store
+        .live
+        .get_state("refused-room")
+        .await
+        .expect("read")
+        .expect("room");
+    let mut attempt = current.clone();
+    attempt.playlist.push(item("rolled-back"));
+
+    // The fence moves under the holder: the live half at revision + 1.
+    let mut moved = bakawatch_schema::room::split::split(&current).ephemeral;
+    moved.revision = current.revision.saturating_add(1);
+    let moved_json = serde_json::to_string(&moved).expect("json");
+    let kv = valkey.kv.clone();
+    let outcome = store
+        .live
+        .cas_state_as_holder_paused(
+            "refused-room",
+            &token,
+            current.revision,
+            attempt,
+            move || async move { kv.set(&state_key, &moved_json).await },
+        )
+        .await
+        .expect("a refused script is a conflict, not an error");
+    assert!(
+        matches!(outcome, CasOutcome::Conflict(_)),
+        "the script accepted a stale fence"
+    );
+    let room = store
+        .live
+        .get_state("refused-room")
+        .await
+        .expect("read")
+        .expect("room");
+    assert!(
+        !room.playlist.iter().any(|item| item.id == "rolled-back"),
+        "the durable write of a refused commit was not rolled back"
+    );
+}
