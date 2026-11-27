@@ -20,10 +20,9 @@ else's row is read-only. Data comes from the room feed's presenceUsers.
         kick: [userId: string];
     }>();
 
-    // A viewer whose last update is older than STALE_MS is dimmed; older than HIDE_MS it is
-    // dropped from the list (a frozen background tab stops sending its heartbeat).
-    const STALE_MS = 10_000;
-    const HIDE_MS = 60_000;
+    // A viewer with no heartbeat yet, or whose last one is older than STALE_MS, is dimmed.
+    // Every viewer stays in the list; the server drops rows that never heartbeat.
+    const STALE_MS = 5_000;
     const nowMs = ref(Date.now());
     useIntervalFn(() => {
         nowMs.value = Date.now();
@@ -37,16 +36,10 @@ else's row is read-only. Data comes from the room feed's presenceUsers.
         return serverNowEstimateMs(nowMs.value) - user.updatedAt;
     }
 
-    const shown = computed(() =>
-        props.users.filter((user) => {
-            const age = ageMs(user);
-            return age === null || age <= HIDE_MS;
-        }),
-    );
-
+    // Dimmed when there is no heartbeat yet, or the last one is too old.
     function isStale(user: PresenceUser): boolean {
         const age = ageMs(user);
-        return age !== null && age > STALE_MS;
+        return age === null || age > STALE_MS;
     }
 
     // The menu for one entry; empty when the clicker may take no action on it.
@@ -78,12 +71,12 @@ else's row is read-only. Data comes from the room feed's presenceUsers.
 
 <template>
     <section class="room-presence" aria-label="Viewers">
-        <p class="room-presence-total" :aria-label="`${shown.length} viewers`">
+        <p class="room-presence-total" :aria-label="`${users.length} viewers`">
             <users-icon class="size-3.5" aria-hidden="true" />
-            {{ shown.length }}
+            {{ users.length }}
         </p>
-        <ul v-if="shown.length > 0" class="room-presence-list">
-            <li v-for="user in shown" :key="user.userId" :class="isStale(user) ? 'opacity-50' : ''">
+        <ul v-if="users.length > 0" class="room-presence-list">
+            <li v-for="user in users" :key="user.userId" :class="isStale(user) ? 'opacity-50' : ''">
                 <u-dropdown-menu
                     v-if="menuItems(user).length > 0"
                     :items="menuItems(user)"

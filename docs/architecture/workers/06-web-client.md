@@ -169,7 +169,7 @@ File: `web/src/components/player/YoutubeIframePlayer.vue`.
 | Surface | File | Period | Purpose |
 |---------|------|--------|---------|
 | Control page clock | `web/src/pages/Control.vue` | 500 ms | refreshes `nowMs` so the projected position advances between `room:control` frames |
-| Presence list | `web/src/components/room/RoomPresence.vue` | 1 s | ages each viewer; dims past `STALE_MS` 10 s, hides past `HIDE_MS` 60 s |
+| Presence list | `web/src/components/room/RoomPresence.vue` | 1 s | ages each viewer; dims with no heartbeat yet or past `STALE_MS` 5 s, never hides |
 
 The presence list's aging uses `serverNowEstimateMs(nowMs) - user.updatedAt`, so
 a viewer whose background tab stopped sending `participant:update` is hidden

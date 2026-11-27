@@ -176,16 +176,16 @@ Children: `UDropdownMenu`, `RoomPresenceRow`, `UsersIcon`.
 Composable/helpers: `useIntervalFn` (1 s tick), `serverNowEstimateMs`,
 `presenceActions` from `presence-view.ts`.
 
-Constants: `STALE_MS = 10_000` (dim), `HIDE_MS = 60_000` (drop). State:
+Constants: `STALE_MS = 5_000` (dim). Nothing is hidden; the server removes
+participants that never heartbeat (see the lifecycle leftovers module). State:
 `nowMs = ref(Date.now())`, updated every second by `useIntervalFn`.
 
 Functions:
 
 - `ageMs(user)` — `null` when `user.updatedAt` is null; otherwise
   `serverNowEstimateMs(nowMs) - user.updatedAt` (age on the server clock).
-- `shown` (computed) — users with unknown age or age ≤ 60 s. A frozen
-  background tab therefore disappears after a minute.
-- `isStale(user)` — known age > 10 s; the row is rendered at `opacity-50`.
+- `isStale(user)` — unknown age (no heartbeat yet) or age > 5 s; the row is
+  rendered at `opacity-50`. Every user is listed; none is filtered out.
 - `menuItems(user): DropdownMenuItem[][]` — asks `presenceActions(user,
   viewerRole)`; builds:
   - `changeRole` → a checkbox item "Moderator", checked when
