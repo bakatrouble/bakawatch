@@ -144,21 +144,6 @@ export function readClock(player: YTPlayer | null): PlayerClock | null {
     }
 }
 
-export function readAvailableRates(player: YTPlayer | null): number[] | null {
-    if (!player) {
-        return null;
-    }
-    try {
-        const rates = player.getAvailablePlaybackRates();
-        if (Array.isArray(rates) && rates.length > 0) {
-            return [...rates].sort((a, b) => a - b);
-        }
-        return null;
-    } catch {
-        return null;
-    }
-}
-
 export function readVolume(player: YTPlayer | null): { volume: number; muted: boolean } | null {
     if (!player) {
         return null;

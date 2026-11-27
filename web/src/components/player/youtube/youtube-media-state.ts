@@ -7,7 +7,6 @@
 import { YOUTUBE_PLAYER_STATE } from '../../../player/youtube';
 import type { YTPlayer } from '../../../player/youtube-api';
 import {
-    readAvailableRates,
     readCaptions,
     readClock,
     readDuration,
@@ -265,15 +264,4 @@ export function shouldSettleSeek(
         return true;
     }
     return nowMs - startedAtMs >= 2000;
-}
-
-// Rates the provider reports, narrowed to its range and sorted, for
-// debugging and for the element's rate surface.
-export function availableRateOptions(player: YoutubePlayer): number[] {
-    const rates = readAvailableRates(player) ?? [];
-    return rates
-        .filter((rate) => Number.isFinite(rate) && rate > 0)
-        .map((rate) => clampPlaybackRate(rate))
-        .filter((rate, index, all) => all.indexOf(rate) === index)
-        .sort((a, b) => a - b);
 }

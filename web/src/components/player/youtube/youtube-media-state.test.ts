@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { YOUTUBE_PLAYER_STATE } from '../../../player/youtube';
 import type { YTPlayer } from '../../../player/youtube-api';
 import {
-    availableRateOptions,
     clampPlaybackRate,
     defaultYoutubeMediaSnapshot,
     diffMediaEvents,
@@ -203,14 +202,5 @@ describe('shouldSettleSeek', () => {
         expect(shouldSettleSeek(10, 10.4, 0, 500)).toBe(true);
         expect(shouldSettleSeek(10, 5, 0, 500)).toBe(false);
         expect(shouldSettleSeek(10, 5, 0, 2000)).toBe(true);
-    });
-});
-
-describe('availableRateOptions', () => {
-    it('narrows reported rates to the provider range, sorted', () => {
-        const player = fakePlayer({
-            getAvailablePlaybackRates: () => [2, 0.25, 1.5, 1, 4, 0.1],
-        });
-        expect(availableRateOptions(player)).toEqual([0.25, 1, 1.5, 2]);
     });
 });
