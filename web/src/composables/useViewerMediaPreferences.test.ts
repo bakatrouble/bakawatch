@@ -1,4 +1,4 @@
-// Audio choice on the preferences composable (SYNC-246): a switchable
+// Audio choice on the preferences composable: a switchable
 // rendition sends audioTrackId, plays its own source, and is published to
 // the skin menu; a paired (sourceless) or default rendition plays the room
 // source as before.
@@ -163,7 +163,7 @@ describe('useViewerMediaPreferences audio choice', () => {
         expect(useSwitchableAudio().published.value).toEqual([]);
     });
 
-    // SYNC-283: the labeled default is a per-track master too; a deliberate
+    // The labeled default is a per-track master too; a deliberate
     // pick of it plays its own source, not the item's base source.
     it('plays the labeled default own source when it is picked', () => {
         const { socket, sent, fire } = fakeSocket();

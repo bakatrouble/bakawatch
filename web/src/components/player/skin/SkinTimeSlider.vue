@@ -21,9 +21,9 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
     } from '../../../player/sponsorblock';
     import { findPlayerStore, formatTime, seekToAction } from './usePlayerSkin';
 
-    // Chapters of the current item (SYNC-260): the rail splits into segments at
+    // Chapters of the current item: the rail splits into segments at
     // their boundaries. Empty (or a single entry) keeps the plain seekbar.
-    // SponsorBlock segments the room shows (SYNC-259): a thin bar along the rail
+    // SponsorBlock segments the room shows: a thin bar along the rail
     // in each category's color; the hover legend names the segment under the pointer.
     const props = withDefaults(
         defineProps<{ chapters?: ChapterMark[]; sponsorMarks?: SponsorMark[] }>(),

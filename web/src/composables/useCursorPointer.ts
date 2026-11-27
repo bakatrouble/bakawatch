@@ -1,4 +1,4 @@
-// Local side of the shared pointer (`cursor:point`, SYNC-270): while the
+// Local side of the shared pointer (`cursor:point`): while the
 // activation is held over the picture, the local marker follows the pointer
 // and positions are sent, throttled, normalized to the picture rect. Release
 // (button up, key up, leaving the picture, blur, tab hidden, disable) sends

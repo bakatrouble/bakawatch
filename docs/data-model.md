@@ -233,4 +233,4 @@ erDiagram
   stale schema ("index already exists", reproduced in 3 of 10 full test runs).
   The runtime pool keeps 8 connections: about 9,900 concurrent `find_room`
   reads per second against 5,900 on one connection (16 tasks, 6,400 reads,
-  SYNC-198 probe).
+  probe).

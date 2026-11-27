@@ -1,4 +1,4 @@
-// Chapters of the current playlist item (SYNC-260): parsing of the item's
+// Chapters of the current playlist item: parsing of the item's
 // `chapters` wire entries and the seekbar layout built from them. Pure helpers;
 // the skin components draw the result.
 

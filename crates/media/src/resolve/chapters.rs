@@ -1,4 +1,4 @@
-//! Chapter list for a resolved item (SYNC-260).
+//! Chapter list for a resolved item.
 //!
 //! The extractor's chapters (`start_time`/`end_time` in seconds) become
 //! millisecond spans on the item timeline: malformed spans are dropped, the

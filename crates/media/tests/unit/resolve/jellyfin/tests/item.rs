@@ -54,7 +54,7 @@ async fn item_tracks_come_from_the_first_media_source() {
     assert_eq!(param(&url, "MediaSourceId").as_deref(), Some("src1"));
     assert_eq!(param(&url, "ApiKey").as_deref(), Some(KEY));
 
-    // SYNC-283: each audio choice gets its own session; the base master
+    // Each audio choice gets its own session; the base master
     // (default audio) gets another, and each one is stable across resolves.
     let session_of = |src: &str| {
         let url = Url::parse(src).expect("track url");

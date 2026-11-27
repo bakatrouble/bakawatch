@@ -62,7 +62,7 @@ pub async fn add_url_handler(
     let Ok(url) = normalize_pasted(req.url.trim(), &engine.jellyfin) else {
         return error_response(PlaylistRestError::InvalidPayload);
     };
-    // A series or season link imports through the preview (SYNC-247).
+    // A series or season link imports through the preview.
     if names_collection(&url, &engine.jellyfin).await {
         return error_response(PlaylistRestError::PreviewRequired);
     }

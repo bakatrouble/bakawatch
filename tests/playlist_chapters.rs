@@ -1,4 +1,4 @@
-//! Chapters on a resolved playlist item (SYNC-260): the resolver's chapter
+//! Chapters on a resolved playlist item: the resolver's chapter
 //! list is stamped on the item and cleared when a re-resolve has none.
 
 #![allow(

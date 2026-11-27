@@ -135,7 +135,7 @@ renamed slug is live, so the join joins it.
 | `attempts` | Consecutive failed opens; reset to `0` on a successful open. Also selects `'connecting'` vs `'reconnecting'` in `open()`. |
 | `closed` | Set by `close()`; suppresses reconnect and the connect callbacks. |
 | `joinRejected` | Set when a `room:join:rejected` frame with a non-empty marker arrives; suppresses reconnect until a snapshot/capabilities frame or `retryJoin`/`connect` clears it. |
-| `roomGone` | Set by a `room:deleted` frame; cleared only by `connect()`. Suppresses every reconnect, so a deleted room is never re-joined. A join naming a missing room is refused (`room_not_found`) and creates nothing. SYNC-289. |
+| `roomGone` | Set by a `room:deleted` frame; cleared only by `connect()`. Suppresses every reconnect, so a deleted room is never re-joined. A join naming a missing room is refused (`room_not_found`) and creates nothing. |
 
 ### Private method reference
 

@@ -1,4 +1,4 @@
-// SponsorBlock toasts (SYNC-259): an in-progress "Skipping sponsor…" toast with
+// SponsorBlock toasts: an in-progress "Skipping sponsor…" toast with
 // Cancel while the room waits out the grace before a skip, and a "Skipped
 // sponsor" toast with Undo after it. Everyone sees both; only owners and
 // moderators get the actions. All toast code for SponsorBlock lives here, on

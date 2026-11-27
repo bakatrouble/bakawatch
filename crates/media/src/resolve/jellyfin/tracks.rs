@@ -1,4 +1,4 @@
-//! Audio and subtitle tracks of a Jellyfin item (SYNC-246).
+//! Audio and subtitle tracks of a Jellyfin item.
 //!
 //! The lists come from the chosen media source's `MediaStreams`:
 //!

@@ -170,7 +170,7 @@ Callers: `RoomPlayerArea.vue` (room page) passes every prop; `pages/Embed.vue` a
 
 ## `RoomPointerLayer.vue`
 
-Draws the shared pointer (`cursor:point`, SYNC-270) over the player box.
+Draws the shared pointer (`cursor:point`) over the player box.
 
 | Item | Detail |
 | --- | --- |

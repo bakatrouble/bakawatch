@@ -1,4 +1,4 @@
-//! SponsorBlock vocabulary (SYNC-259): segments on an item, the room's
+//! SponsorBlock vocabulary: segments on an item, the room's
 //! SponsorBlock settings, and the ephemeral skip state of the playhead.
 //!
 //! Segments are fetched once per item at resolve time and ride on the

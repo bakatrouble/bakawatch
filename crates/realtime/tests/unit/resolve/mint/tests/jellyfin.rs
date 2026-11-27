@@ -1,4 +1,4 @@
-//! A Jellyfin item (SYNC-245): the master playlist, its stream copy and the
+//! A Jellyfin item: the master playlist, its stream copy and the
 //! thumbnail all carry the server key upstream. The stored item must hold
 //! only minted proxy paths, so the key never reaches a snapshot.
 
@@ -76,7 +76,7 @@ async fn jellyfin_item_stores_no_key_in_playable_streams_or_thumbnail() {
     assert!(!item.source_url.contains(KEY));
 }
 
-/// Audio and subtitle tracks (SYNC-246) carry the key upstream: each minted
+/// Audio and subtitle tracks carry the key upstream: each minted
 /// track keeps its place, and a track whose source is refused is dropped.
 #[tokio::test]
 async fn jellyfin_tracks_store_only_minted_sources() {

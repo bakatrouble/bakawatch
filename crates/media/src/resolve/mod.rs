@@ -1,6 +1,6 @@
 //! Remote media resolve pipeline.
 //!
-//! Order: SSRF gate → configured Jellyfin link (SYNC-245, server API, relay)
+//! Order: SSRF gate → configured Jellyfin link (server API, relay)
 //! → `.ts` reject → Jellyfin/Emby HLS shape → native fast path → yt-dlp
 //! extract → generic direct-link content check ([`direct_link`]) →
 //! ladder → paired HLS master → probe.
@@ -42,7 +42,7 @@ pub(crate) use self::classify::{
     can_play_natively, has_direct_extension, is_native_provider, is_unsupported_mpeg_ts,
 };
 
-/// The Jellyfin branch (SYNC-245): `None` when `url` is not a configured
+/// The Jellyfin branch: `None` when `url` is not a configured
 /// Jellyfin link. A configured-server URL that carries a key in an
 /// unsupported shape is refused, so its key cannot reach `source_url` or the
 /// yt-dlp path.

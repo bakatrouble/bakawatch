@@ -1,4 +1,4 @@
-//! Room deletion sweeps the room's local-media viewer capabilities (SYNC-271)
+//! Room deletion sweeps the room's local-media viewer capabilities
 //! over the real store (live Valkey plus in-memory SQLite).
 #![allow(
     clippy::unwrap_used,

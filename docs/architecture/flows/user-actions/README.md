@@ -141,9 +141,9 @@ These are facts from the code, not opinions:
 1. **The in-room Speed row is local-only.** The player skin changes the media
    element's rate but sends no `playback:rate`; the next sync tick restores the
    room rate. Only `/room/:id/control` sends `playback:rate`.
-2. **The video loop was removed (SYNC-301).** `playback:loop:video` and its
+2. **The video loop was removed.** `playback:loop:video` and its
    action-log label no longer exist.
-3. **The embed `?media=` seed was removed from the join (SYNC-302).** The
+3. **The embed `?media=` seed was removed from the join.** The
    value only feeds the unsupported-media view.
 4. **Embed-only join reasons are unreachable.** `Embed.vue` handles
    `media_unsupported` / `media_url_unsupported`; the backend emits neither.

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    // Room settings: the SponsorBlock section (SYNC-259). The owner switches
+    // Room settings: the SponsorBlock section. The owner switches
     // SponsorBlock on or off for the room and picks Skip, Show only, or Off per
     // category. Every change is a PATCH; the snapshot that answers it updates the
     // list, so the section never guesses the stored state.

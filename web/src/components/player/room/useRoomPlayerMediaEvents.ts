@@ -19,7 +19,7 @@ interface RoomPlayerMediaEventsOptions {
     autoplayBlocked: Ref<boolean>;
     // The current item's id when a next item exists, else null.
     advanceOnEnded: () => string | null;
-    // The current item's id, for the item write-backs (SYNC-300).
+    // The current item's id, for the item write-backs.
     itemId: () => string | null;
 }
 
@@ -139,7 +139,7 @@ export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) 
         reportDuration();
     }
 
-    // Item write-backs (SYNC-300): the element's duration once it is known and
+    // Item write-backs: the element's duration once it is known and
     // finite (live streams report Infinity and are skipped).
     function reportDuration(): void {
         const itemId = options.itemId();

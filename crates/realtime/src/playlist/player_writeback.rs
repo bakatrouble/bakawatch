@@ -1,5 +1,5 @@
 //! Player write-backs: the item error, duration and title a viewer's player
-//! reports for the current queue item (SYNC-246 split of [`crate::playlist::cmd`]).
+//! reports for the current queue item (split of [`crate::playlist::cmd`]).
 
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::action_detail::{

@@ -1,4 +1,4 @@
-# Configuration (SYNC-235; egress in SYNC-236)
+# Configuration (egress)
 
 The server builds its settings from ordered layers with `rune-config`.
 Precedence, highest first:
@@ -40,7 +40,7 @@ change.
 
 ## Old-to-new environment names
 
-Every environment variable was renamed by SYNC-235. Update deployment
+Every environment variable was renamed. Update deployment
 manifests and `.env` files; the old names are ignored (they are not read and
 not reported as an error).
 
@@ -76,10 +76,10 @@ not reported as an error).
 | `PUBLIC_DOMAIN` | `API__PUBLIC_DOMAIN` |
 | `EMBED_FRAME_ANCESTORS` | `API__EMBED_FRAME_ANCESTORS` |
 
-New in SYNC-235: `BAKAWATCH_CONFIG` (same as `--config`) and
+New: `BAKAWATCH_CONFIG` (same as `--config`) and
 `BAKAWATCH_ENV_FILE` (same as `--env-file`).
 
-New in SYNC-236: `MEDIA__EGRESS_LISTEN` (`[media] egress_listen`, flag
+New: `MEDIA__EGRESS_LISTEN` (`[media] egress_listen`, flag
 `--egress-listen`). The three proxy values keep their names but changed
 meaning: they are the upstream the in-process egress forwards to, not the
 proxy the HTTP clients read.
@@ -133,7 +133,7 @@ with another tool does not break startup. Keys keep the flag names in
 
 - **Booleans** accept `true`/`false`, `1`/`0`, `yes`/`no`, `on`/`off` (any
   case) from the environment and the `.env` file. That is a superset of the
-  `true`/`false` clap's parser accepted before SYNC-235: `.env` files
+  `true`/`false` clap's parser accepted before the rename: `.env` files
   commonly carry `1`/`0`, and the wider spelling set cannot be mistaken for
   anything else. Flags stay strict (`--allow-anonymous`, or
   `--allow-anonymous=false`); a TOML file uses real TOML booleans. An empty
@@ -228,7 +228,7 @@ The duration probe also passes `-probesize 5M`, `-analyzeduration 5000000`
 `httpproxy` when the egress is used, because ffmpeg opens HTTPS through a
 proxy with that internal protocol.
 
-## Jellyfin links (SYNC-245)
+## Jellyfin links
 
 A pasted Jellyfin link on a configured server plays as one transcoded item
 through the relay. Configure each server with `[[media.jellyfin]]` in TOML
@@ -254,7 +254,7 @@ another shape is refused. Movie, episode, video and audio items resolve to one
 playable item; the playable URL is the minted `/api/media/proxy/{token}`. The
 master playlist URL, with the key, lives only in the proxy token record.
 
-Series and season links (SYNC-247) are collections, not single items. Pasted
+Series and season links are collections, not single items. Pasted
 into the Media URL field, they open the playlist preview instead of adding
 an item (the REST add answers `playlist_preview_required`). The preview lists
 the episodes through `GET /Shows/{seriesId}/Episodes` (with `SeasonId` for a
@@ -273,7 +273,7 @@ A configured Jellyfin host joins the private-host allowlist automatically, so
 a Jellyfin server on a private address needs no `proxy_allow_private_hosts`
 entry. The configured hosts are the only addresses this rule adds.
 
-Tracks (SYNC-246), read from the chosen media source's streams:
+Tracks, read from the chosen media source's streams:
 
 - audio: every audio stream is an `audioTracks` entry. Each names its own
   transcoded master with `AudioStreamIndex`, and a viewer's pick swaps to that
@@ -285,7 +285,7 @@ Tracks (SYNC-246), read from the chosen media source's streams:
   are listed in `unavailableTextTracks` on the item.
 - every track URL carries the key and is minted before it is stored.
 
-## SponsorBlock segments (SYNC-259)
+## SponsorBlock segments
 
 YouTube items can carry SponsorBlock segments (sponsor, self-promo, intro,
 outro, …): they are drawn on the room seekbar and the room skips the
@@ -311,7 +311,7 @@ source, or an unknown body shape also just leaves the item without segments.
 Only `skip` actions in the eight known categories are kept, clamped to the
 item duration, sorted, and capped at 100 per item.
 
-## Client IP behind a reverse proxy (SYNC-296)
+## Client IP behind a reverse proxy
 
 Rate limits, the login throttle and the local-media viewer binding all key on
 one client address, resolved by `ClientIpExtractor::resolve`

@@ -53,7 +53,7 @@ bar moved into the skin.
         (e: 'local-ended', itemId: string): void;
         (e: 'presence-change'): void;
         (e: 'seek-preview', active: boolean, targetMs: number | null): void;
-        // Item write-backs (SYNC-300): the duration and title the IFrame API knows, and the failure.
+        // Item write-backs: the duration and title the IFrame API knows, and the failure.
         (e: 'item-error', message: string): void;
         (e: 'item-duration', secs: number): void;
         (e: 'item-title', title: string): void;
@@ -328,7 +328,7 @@ bar moved into the skin.
                             pollPlayer();
                             volume.apply();
                             emit('ready');
-                            // Item write-backs (SYNC-300): the duration and title the API knows.
+                            // Item write-backs: the duration and title the API knows.
                             const secs = readDuration(player);
                             const title = readVideoTitle(player);
                             if (secs !== null) emit('item-duration', secs);

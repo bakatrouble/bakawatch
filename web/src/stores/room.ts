@@ -140,7 +140,7 @@ export const useRoomStore = defineStore('room', () => {
     // Optional room display name from the latest snapshot (null
     // means the slug shows). Never logged; the slug stays the telemetry key.
     const displayName = ref<string | null>(null);
-    // SponsorBlock (SYNC-259): the room's settings from the snapshot, and the
+    // SponsorBlock: the room's settings from the snapshot, and the
     // skip state (pending and last skip) from the room clock.
     const sponsorSettings = ref<SponsorBlockSettings>(DEFAULT_SPONSOR_SETTINGS);
     const sponsor = ref<SponsorPlaybackView | null>(null);

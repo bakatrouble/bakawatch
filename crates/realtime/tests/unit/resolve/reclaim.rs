@@ -267,7 +267,7 @@ fn reclaim_task_interval_matches_derived_formula() {
     }
 }
 
-/// SYNC-285: a WS write that lands while the resolve is in flight must
+/// A WS write that lands while the resolve is in flight must
 /// survive the reclaim save. The save applies the resolve to the record
 /// re-read under the CAS, so it cannot write back the pre-resolve snapshot.
 #[tokio::test]
@@ -306,7 +306,7 @@ async fn concurrent_write_during_resolve_survives_the_save() {
     assert_eq!(saved_item(&store).await.ingest_status, "ready");
 }
 
-/// SYNC-285: the first-play resolve (`resolve_item_once`) has the same
+/// The first-play resolve (`resolve_item_once`) has the same
 /// window. A WS write that lands while the resolver runs must survive the
 /// save that follows it.
 #[tokio::test]

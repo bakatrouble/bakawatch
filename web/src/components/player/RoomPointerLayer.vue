@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    // Shared pointer (SYNC-270) over the player box: other viewers' markers on
+    // Shared pointer over the player box: other viewers' markers on
     // the picture rect, and this viewer's own hold. Mounted as the box's child,
     // so the box is the parent element and receives the pointer events.
     import { useElementSize } from '@vueuse/core';

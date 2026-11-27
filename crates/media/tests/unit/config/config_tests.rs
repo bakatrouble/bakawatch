@@ -1,5 +1,5 @@
 //! Jellyfin settings: validation, normalization, the single-server form,
-//! the allowlist merge, and key redaction (SYNC-245).
+//! the allowlist merge, and key redaction.
 
 use bakawatch_media::config::{JellyfinApiKey, JellyfinConfigError, JellyfinServer, MediaArgs};
 

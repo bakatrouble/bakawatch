@@ -1,4 +1,4 @@
-//! Preview logic for Jellyfin entries (SYNC-247): key-free normalization of
+//! Preview logic for Jellyfin entries: key-free normalization of
 //! pasted links, duplicates on canonical item ids, the import cap with
 //! `totalCount`, the single-item refusal, and the key staying out of the
 //! stored and wire shapes. The HTTP side is covered by the media crate's

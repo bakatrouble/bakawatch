@@ -60,9 +60,9 @@ export interface PlaylistSnapshotItem {
     // Local-file MIME from the server's flattened `localMimeType` extra
     // (extensionless range-route URLs need it for the player source type).
     mimeType: string | null;
-    // Resolver chapters of the item (SYNC-260); empty when there are fewer than two.
+    // Resolver chapters of the item; empty when there are fewer than two.
     chapters: ChapterMark[];
-    // SponsorBlock segments of the item (SYNC-259), without the room's modes:
+    // SponsorBlock segments of the item, without the room's modes:
     // the room settings decide what shows (see visibleSponsorMarks).
     sponsorSegments: Array<Omit<SponsorMark, 'mode'>>;
 }

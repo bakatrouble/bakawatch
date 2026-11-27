@@ -1,5 +1,5 @@
 //! Trusted-proxy client-IP resolution through the assembled API router
-//! (SYNC-296): the login throttle, the per-IP governor limit, and the
+//!: the login throttle, the per-IP governor limit, and the
 //! local-media viewer binding all key on the same resolved client address.
 //!
 //! Live Valkey through `live_store()`; no stand-ins. Requests run through

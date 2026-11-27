@@ -79,7 +79,7 @@ pub(crate) fn looks_like_jellyfin_emby(raw_url: &str) -> bool {
     if path.contains(".m3u8") || path.ends_with("/main.m3u8") || path.ends_with("/master.m3u8") {
         return true;
     }
-    // Jellyfin 12.4 rejects `api_key` and takes `ApiKey` (SYNC-245); both
+    // Jellyfin 12.4 rejects `api_key` and takes `ApiKey`; both
     // spellings still mark a Jellyfin/Emby playback path.
     url.query_pairs().any(|(k, _)| {
         k.eq_ignore_ascii_case("mediasourceid")

@@ -4,7 +4,7 @@
 //! flag the user passed and would outrank the environment in the layered
 //! loader, so the defaults live in each crate's `Default` impl instead and
 //! the flags are handed to [`rune_config::CliOverrides`] one by one. Flag
-//! names, flag help, and defaults are unchanged from the pre-SYNC-235
+//! names, flag help, and defaults are unchanged from the pre-rename
 //! parsing.
 
 use std::path::PathBuf;

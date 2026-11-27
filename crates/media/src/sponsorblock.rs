@@ -1,4 +1,4 @@
-//! SponsorBlock segments for YouTube items (SYNC-259).
+//! SponsorBlock segments for YouTube items.
 //!
 //! Spike result: the pinned yt-dlp crate exposes no SponsorBlock field on
 //! `Video` (its `-J` output carries none without `--sponsorblock-mark`, a

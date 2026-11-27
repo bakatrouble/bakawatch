@@ -55,9 +55,9 @@ player store. */
             // MIME type for extensionless sources (local-file range route);
             // null leaves source selection exactly as before.
             mimeType?: string | null;
-            // Chapters of the item for the seekbar (SYNC-260); empty for none.
+            // Chapters of the item for the seekbar; empty for none.
             chapters?: ChapterMark[];
-            // SponsorBlock segments the room shows on the seekbar (SYNC-259).
+            // SponsorBlock segments the room shows on the seekbar.
             sponsorMarks?: SponsorMark[];
         }>(),
         {

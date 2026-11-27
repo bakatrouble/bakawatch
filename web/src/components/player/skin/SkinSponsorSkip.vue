@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    // "Skip segment" (SYNC-259): while the playhead is inside a show-only
+    // "Skip segment": while the playhead is inside a show-only
     // SponsorBlock segment, a viewer who may control playback can jump to its end.
     // The jump is a normal seek, so the room follows it like any other seek.
     import { selectTime, type VideoPlayerStore } from '@videojs/html';
@@ -12,7 +12,7 @@
     } from '../../../player/sponsorblock';
     import { findPlayerStore, seekToAction } from './usePlayerSkin';
 
-    // The current item's segments the room shows (SYNC-259); only `show` ones are skipped by hand.
+    // The current item's segments the room shows; only `show` ones are skipped by hand.
     const props = withDefaults(defineProps<{ marks?: SponsorMark[] }>(), {
         marks: () => [],
     });

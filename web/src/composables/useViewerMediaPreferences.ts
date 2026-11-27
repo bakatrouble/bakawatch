@@ -6,7 +6,7 @@
 // directly so captions never remount the player. The chosen non-default
 // stream surfaces as `preferredSrc` for the page to feed the player.
 //
-// Captions have three states (SYNC-268): no choice yet keeps the item
+// Captions have three states: no choice yet keeps the item
 // default, an explicit off, and a chosen track. The server preference cannot
 // tell "off" from "no choice" (`textTrackId: null` clears the key), so off is
 // kept client-side and in the device prefs store together with the preferred

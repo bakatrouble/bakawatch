@@ -279,7 +279,7 @@ the same pages): `Room.vue` through `useRoomPlayback.sendRate`, `Player.vue` and
 takes the rate, so every viewer follows it and sync keeps it. Viewers without
 playback rights have no Speed row (`v-if="canControl"`), and their Settings
 trigger is not visible. A pick with no rate sender (no page provides one) stays
-local. SYNC-292.
+local.
 
 **The server logs a permitted pick as in A** (`playback:rate {playbackRate}`),
 once it accepts the command.
@@ -308,7 +308,7 @@ sequenceDiagram
 ## 6. Video loop (removed)
 
 The `playback:loop:video` message, its loop mode and its action-log label were
-removed (SYNC-301). There is no playlist-loop message either.
+removed. There is no playlist-loop message either.
 
 ---
 

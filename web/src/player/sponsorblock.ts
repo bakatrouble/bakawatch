@@ -1,4 +1,4 @@
-// SponsorBlock on the room (SYNC-259): parsing of the wire segments, room
+// SponsorBlock on the room: parsing of the wire segments, room
 // settings and skip state, plus the seekbar overlay and label helpers. Pure;
 // the skin components draw the result and the server does the skipping.
 

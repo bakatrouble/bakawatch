@@ -21,7 +21,7 @@ function clip(overrides: Partial<ReportableItem> = {}): ReportableItem {
     return { id: 'item-1', name: 'Clip', ingestStatus: 'ready', ...overrides };
 }
 
-describe('item write-back senders (SYNC-300)', () => {
+describe('item write-back senders', () => {
     it('sends playlist:item:error for the current item with the player message', () => {
         const { send, playback } = setup();
         playback.sendItemError('item-1', 'source not supported');

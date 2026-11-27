@@ -69,7 +69,7 @@ function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity> {
     return partial;
 }
 
-// SponsorBlock settings patch (SYNC-259): absent parts keep their value.
+// SponsorBlock settings patch: absent parts keep their value.
 interface SponsorBlockPatchInput {
     enabled?: boolean;
     categories?: Record<string, SponsorMode>;
@@ -97,7 +97,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
     // Current room slug from room:snapshot (the rename target moves
     // here, so the page can navigate after an upgrade).
     const slug = ref<string | null>(null);
-    // SponsorBlock settings from room:snapshot (SYNC-259); defaults until one arrives.
+    // SponsorBlock settings from room:snapshot; defaults until one arrives.
     const sponsorBlock = ref<SponsorBlockSettings>(DEFAULT_SPONSOR_SETTINGS);
 
     function markPending(): void {

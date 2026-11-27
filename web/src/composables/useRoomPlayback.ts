@@ -1,6 +1,6 @@
 // Room playback senders (extracted from Room.vue to keep the page under
 // the file cap): the playback:* control sender, the seek:preview and
-// cursor:point senders, and the player's item write-backs (SYNC-300), each
+// cursor:point senders, and the player's item write-backs, each
 // gated on the caller's mutate/join state.
 
 import {
@@ -65,7 +65,7 @@ export function useRoomPlayback(options: {
         });
     }
 
-    // cursor:point {active, x, y} (SYNC-270): any joined member, guests
+    // cursor:point {active, x, y}: any joined member, guests
     // included, so like sendAdvanceEnded only connected plus a seen snapshot
     // gate it. Positions are normalized to the picture rect.
     function sendCursorPoint(active: boolean, x?: number, y?: number): void {
@@ -90,7 +90,7 @@ export function useRoomPlayback(options: {
         socket.send({ type: 'playlist:advance', roomId: getRoomId(), itemId, reason: 'ended' });
     }
 
-    // sponsorblock:cancel / sponsorblock:undo (SYNC-259): owner or moderator,
+    // sponsorblock:cancel / sponsorblock:undo: owner or moderator,
     // so gated like the playback senders.
     function sendSponsorCommand(type: SponsorCommandType): void {
         if (!canSend()) {
@@ -99,7 +99,7 @@ export function useRoomPlayback(options: {
         socket.send({ type, roomId: getRoomId() });
     }
 
-    // playlist:item:error / :duration / :title (SYNC-300): the server takes
+    // playlist:item:error / :duration / :title: the server takes
     // these from owners and moderators only, so the sender holds to the same
     // gate, and only the room's current item is written. Duration and title
     // go once per item; an error is not resent while the snapshot shows the

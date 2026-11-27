@@ -92,11 +92,11 @@ pub struct WsConfig {
     /// `MEDIA__PROXY_ALLOW_PRIVATE_HOSTS`: SSRF exemptions for the media gate.
     pub proxy_allow_private_hosts: Vec<String>,
     /// `[media] jellyfin`: the configured Jellyfin servers the resolver may
-    /// fetch from (SYNC-245). Validated at startup.
+    /// fetch from. Validated at startup.
     pub jellyfin: Vec<JellyfinServer>,
     /// `MEDIA__SPONSORBLOCK_BASE_URL`: SponsorBlock API base for YouTube
     /// items, the public API unless configured empty; `None` leaves items
-    /// without segments (SYNC-259).
+    /// without segments.
     pub sponsorblock_base_url: Option<String>,
     /// Media-pipeline config (yt-dlp binary, proxy, timeouts, Valkey URL),
     /// filled from the same media settings the API `ws_config` helper reads.

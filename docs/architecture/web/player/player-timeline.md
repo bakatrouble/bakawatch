@@ -77,7 +77,7 @@ Consumers: `stores/room.ts` (`sponsorSettings`, `sponsor`, `sponsorMarks` comput
 
 ## `cursor-point.ts`
 
-Geometry and timing for the shared pointer (`cursor:point`, SYNC-270).
+Geometry and timing for the shared pointer (`cursor:point`).
 
 | Export | Value / behaviour |
 | --- | --- |

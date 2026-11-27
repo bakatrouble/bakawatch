@@ -60,7 +60,7 @@ minted by `room:join`.
 | `mutate` | `async fn mutate<F, T>(store, mutation: RestMutation<'_, F>, room_id, identity: RestIdentity<'_>, now: i64, op: impl FnMut(&mut RoomState, &PlaylistCtx<'_>, &str) -> Result<(T, Option<FollowUp>), PlaylistCmdError>) -> Result<Mutated<T>, PlaylistRestError>` | `load_and_authorize` (authorization reads the room once), then `update_and_fanout`: `op` runs inside `room_state_update` on the record re-read under the CAS (retried on conflict), errors through `From<&PlaylistCmdError>`, and the stored snapshot is fanned out. Then `finish_resolve` when the op asked for it. |
 | `import_preview` | `async fn import_preview<F>(store, mutation, room_id, identity, now, preview_id, entry_ids) -> Result<Mutated<ImportOutcome>, PlaylistRestError>` | `load_and_authorize`; `load_import_preview` (room + caller binding); `import::import_entries` inside `update_and_fanout`; resolve the head when it is lazy (`finish_resolve`); then, with a hub, enqueue every remaining `is_lazy_remote()` item on the process-wide resolve queue (`hub.resolve_queue().enqueue(ResolveJob {...})`). The queue's lease makes a later advance onto such an item race-safe. Without a hub (tests) they stay lazy. |
 
-Note: every write here goes through `room_state_update` (SYNC-285). The load
+Note: every write here goes through `room_state_update`. The load
 that authorizes the caller is a snapshot; the write itself never stores a
 pre-read record, so a concurrent WS or REST write is kept, not overwritten.
 

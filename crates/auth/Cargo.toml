@@ -38,7 +38,7 @@ bakawatch-store = { workspace = true, features = ["test-helpers"] }
 [features]
 test-helpers = ["dep:axum", "dep:base64", "dep:hmac", "dep:sha2"]
 
-# SYNC-225: test helpers and doubles behind a `test-helpers` feature, so
+# Test helpers and doubles behind a `test-helpers` feature, so
 # release builds never contain them (`test_session` and `test_helpers`).
 [lints]
 workspace = true

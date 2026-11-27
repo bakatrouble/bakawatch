@@ -1,4 +1,4 @@
-//! SYNC-217 regression check: every Valkey and SQL operation lives in
+//! Regression check: every Valkey and SQL operation lives in
 //! `crates/store`.
 //!
 //! Fails if any crate other than `bakawatch-store` (production code or

@@ -17,7 +17,7 @@
 //! false here; live items are marked during lazy resolution at import.
 //!
 //! A configured Jellyfin series or season link is enumerated through the
-//! Jellyfin API instead (SYNC-247, [`super::preview_jellyfin`]); it shares
+//! Jellyfin API instead ([`super::preview_jellyfin`]); it shares
 //! the cap, the duplicate flags, and the stored record. `totalCount` is the
 //! listed size before the cap.
 

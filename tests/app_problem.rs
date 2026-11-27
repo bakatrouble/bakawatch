@@ -9,7 +9,7 @@
 // Test-only crate: tests fail loudly on bugs instead of threading typed
 // errors everywhere (see `Cargo.toml [lints]`).
 
-//! SYNC-295: every error answer of the assembled router is an RFC 9457
+//! Every error answer of the assembled router is an RFC 9457
 //! problem, including the answers of the merged OTLP proxy and SPA.
 //!
 //! The router is `bakawatch::app::build_app`, the same assembly the binary

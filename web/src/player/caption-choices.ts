@@ -1,4 +1,4 @@
-// Caption picks from the control bar (SYNC-268). The skin's captions button,
+// Caption picks from the control bar. The skin's captions button,
 // hotkey and track menu still apply a pick to their own media element, so the
 // provider-owned YouTube IFrame path keeps working; they also report it here,
 // and the preferences composable records it (per-item preference, device
@@ -19,7 +19,7 @@ export function requestCaptionPick(pick: CaptionPick): void {
     picker?.(pick);
 }
 
-// Subtitle tracks the player cannot show for the current item (SYNC-246):
+// Subtitle tracks the player cannot show for the current item:
 // image subtitles (PGS, VobSub, DVB) that the server lists by label. The skin
 // menu shows them disabled with a note, so the viewer sees they exist. The
 // preferences composable publishes the current item's labels; a label never

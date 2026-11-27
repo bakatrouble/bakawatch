@@ -171,7 +171,7 @@ secrets leave the browser.
 Notes:
 
 - `logBufferEvent` puts `itemId` in `item.id-hash` as an FNV-1a hash (same as
-  `logPreferenceSend`). The raw item id is never sent (SYNC-290, finding 7).
+  `logPreferenceSend`). The raw item id is never sent (finding 7).
 - `logSyncDecision(decision: SyncDecisionLike, roomId?)`
   (`{actions: {kind, targetSec?}[], driftSec: number | null}`): no actions →
   `logSyncSkipped(driftSec === null ? 'no-drift' : 'in-sync')`; otherwise one log

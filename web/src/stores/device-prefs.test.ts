@@ -230,7 +230,7 @@ describe('device prefs store, subtitle language', () => {
     });
 });
 
-describe('shared pointer preferences (SYNC-270)', () => {
+describe('shared pointer preferences', () => {
     it('activation defaults to the right button', () => {
         expect(storeWith().pointerActivation).toBe('right');
     });

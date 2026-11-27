@@ -1,4 +1,4 @@
-//! HLS rewrite over Jellyfin-shaped playlists (SYNC-245): children are
+//! HLS rewrite over Jellyfin-shaped playlists: children are
 //! relative URIs that carry `ApiKey`. Every child must become a proxy path
 //! and no key may survive in the rewritten body.
 

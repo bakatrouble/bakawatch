@@ -26,9 +26,9 @@ pill and a top secondary pill.
             lt480?: boolean;
             fullscreenSupported?: boolean;
             isFullscreen?: boolean;
-            // Chapters of the current item (SYNC-260); fewer than two draws no chapter UI.
+            // Chapters of the current item; fewer than two draws no chapter UI.
             chapters?: ChapterMark[];
-            // SponsorBlock segments of the item the room shows (SYNC-259).
+            // SponsorBlock segments of the item the room shows.
             sponsorMarks?: SponsorMark[];
         }>(),
         {

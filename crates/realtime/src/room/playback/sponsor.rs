@@ -1,4 +1,4 @@
-//! SponsorBlock skips in a synced room (SYNC-259). The server skips, so every
+//! SponsorBlock skips in a synced room. The server skips, so every
 //! member lands on the same frame.
 //!
 //! When the projected playhead enters a segment whose category the room sets

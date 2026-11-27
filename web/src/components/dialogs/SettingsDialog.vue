@@ -38,7 +38,7 @@
         { value: false, label: 'Off' },
     ];
 
-    // Shared pointer (SYNC-270): the hold that shows the pointer over the video.
+    // Shared pointer: the hold that shows the pointer over the video.
     const activationOptions: { value: PointerActivation; label: string }[] = [
         { value: 'right', label: 'Right button' },
         { value: 'middle', label: 'Middle button' },

@@ -525,7 +525,7 @@ These message types are implemented but nothing in `web/src` sends them
 (grep: only generated types and the action-log labels):
 
 The player write-backs `playlist:item:error`, `playlist:item:duration`, and
-`playlist:item:title` are sent by the owner's or a moderator's player (SYNC-300).
+`playlist:item:title` are sent by the owner's or a moderator's player.
 The resolver and duration probes still fill duration and title when the
 player does not.
 

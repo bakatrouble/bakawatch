@@ -68,7 +68,7 @@ crates/media/src/
 │   ├── captions.rs            textTracks[] builder
 │   ├── track_order.rs         shared track ordering
 │   ├── chapters.rs            chapter spans
-│   └── jellyfin/              Jellyfin links (SYNC-245..247)
+│   └── jellyfin/              Jellyfin links
 │       ├── mod.rs             link classification
 │       ├── client.rs          item fetch + master URL
 │       ├── tracks.rs          audio/subtitle tracks

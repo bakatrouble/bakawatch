@@ -1,4 +1,4 @@
-// Switchable audio renditions for the current item (SYNC-246). Only
+// Switchable audio renditions for the current item. Only
 // renditions with their own source (Jellyfin per-track masters) are
 // published: the skin menu lists them when the player has no native audio
 // tracks, and a pick goes back to the preferences composable, which swaps

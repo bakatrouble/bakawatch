@@ -16,7 +16,7 @@ the served router:
 5. `routes::otlp::router(...)` is merged after the guard (only when the OTLP endpoint is set).
 6. `bakawatch::web::spa_router()` is merged.
 7. `with_problem_layer` wraps everything merged so far (API, WS, OTLP and SPA), so every error
-   answer is a problem body (SYNC-295).
+   answer is a problem body.
 8. `http_span_middleware` is layered over the whole result.
 
 `serve_inner` also spawns the two startup background tasks before building the app

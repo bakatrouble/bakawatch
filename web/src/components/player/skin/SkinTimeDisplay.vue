@@ -1,6 +1,6 @@
 // Time displays: current time value plus the remaining/duration toggle // button. Formatting
-mirrors the packaged time element. The 'chapter' part shows the title of the chapter playing
-(SYNC-260); clicking it seeks to the chapter start.
+mirrors the packaged time element. The 'chapter' part shows the title of the chapter playing;
+clicking it seeks to the chapter start.
 <script setup lang="ts">
     import { selectBuffer, selectTime, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';

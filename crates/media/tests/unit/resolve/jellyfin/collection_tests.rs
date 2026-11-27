@@ -1,4 +1,4 @@
-//! Series and season enumeration tests (SYNC-247) against a fake Jellyfin:
+//! Series and season enumeration tests against a fake Jellyfin:
 //! ordering (specials last for a series), virtual episodes, the key on the
 //! Primary image only, season scoping, and the single-item fall-through.
 

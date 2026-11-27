@@ -60,7 +60,7 @@ pub struct RoomHub {
     router: Arc<DispatchRouter>,
     pending: PendingChunks,
     providers: ProviderTable,
-    /// Lazy-item resolves, paced across every room (SYNC-281).
+    /// Lazy-item resolves, paced across every room.
     resolve_queue: ResolveQueue<ResolveJob>,
     /// Server-wide drain flag: every socket closes once it is set.
     shutdown_tx: watch::Sender<bool>,

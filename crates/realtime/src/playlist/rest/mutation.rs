@@ -147,7 +147,7 @@ where
 /// preview against the room and caller, import, persist, and fan out. The
 /// queue head resolves right after the save — it is the item that plays
 /// next, so its first play is now; every other imported entry is handed to
-/// the process-wide paced resolve queue (SYNC-281), so a season or series
+/// the process-wide paced resolve queue, so a season or series
 /// import resolves in the background instead of waiting for playback to
 /// reach each entry. A backend with no hub (tests) leaves them lazy, same as
 /// before.

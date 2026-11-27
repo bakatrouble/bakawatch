@@ -1,4 +1,4 @@
-//! Jellyfin series and season links in the playlist preview (SYNC-247).
+//! Jellyfin series and season links in the playlist preview.
 //!
 //! A configured Jellyfin link to a Series or Season enumerates its episodes
 //! through the media crate ([`collection_entries`]) and feeds the same

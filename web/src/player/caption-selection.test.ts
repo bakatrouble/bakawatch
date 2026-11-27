@@ -1,4 +1,4 @@
-// Caption decision rules (SYNC-268): no choice keeps the item default, an
+// Caption decision rules: no choice keeps the item default, an
 // explicit off never turns back on, a chosen track stays chosen, and the
 // device state picks a language, then the default, then the first track.
 

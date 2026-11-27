@@ -1,4 +1,4 @@
-//! `API__TRUSTED_PROXIES` / `--trusted-proxies` (SYNC-296): the default trusts
+//! `API__TRUSTED_PROXIES` / `--trusted-proxies`: the default trusts
 //! no proxy, both layers parse a list, and a malformed entry fails validation.
 
 use super::{VALKEY_URL, serve_cfg, serve_env};

@@ -26,7 +26,7 @@
 //! section prefix and split by `__`, so `STORE__VALKEY_URL`. `PORT` is the
 //! only top-level key. Flags keep the kebab-case flag name
 //! (`--valkey-url`). `docs/configuration.md` carries the old-to-new table
-//! for the SYNC-235 rename.
+//! for the rename.
 //!
 //! Each owning crate keeps its settings struct (serde, with defaults); clap
 //! only defines flags, in [`flags`].

@@ -1,4 +1,4 @@
-//! Language tags from Jellyfin stream metadata (SYNC-246).
+//! Language tags from Jellyfin stream metadata.
 //!
 //! Jellyfin reports `Language` as an ISO 639-2 code (`eng`, `jpn`, `fre`).
 //! The wire wants BCP-47. The `rust_iso639` table maps each code to its

@@ -1,4 +1,4 @@
-//! Process-wide pacing for lazy playlist resolves (SYNC-281).
+//! Process-wide pacing for lazy playlist resolves.
 //!
 //! Every queued resolve goes through one worker, so the shared external
 //! sources (yt-dlp, Jellyfin) see at most one resolve start per `delay`,

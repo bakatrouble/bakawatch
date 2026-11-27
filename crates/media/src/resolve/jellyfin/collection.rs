@@ -1,4 +1,4 @@
-//! Jellyfin series and season links as playlist previews (SYNC-247).
+//! Jellyfin series and season links as playlist previews.
 //!
 //! A Series or Season item enumerates its episodes through
 //! `GET /Shows/{seriesId}/Episodes`: a season adds `SeasonId`, a series takes

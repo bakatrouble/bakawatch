@@ -30,7 +30,7 @@
             useHls: boolean;
             playbackRate: number;
             remoteSeeker?: string | null;
-            // Other viewers' shared pointers (SYNC-270), already faded.
+            // Other viewers' shared pointers, already faded.
             remotePointers?: RemotePointerView[];
             youtubeIframe?: boolean;
             sourceUrl?: string;
@@ -43,9 +43,9 @@
             caption?: CaptionSelection;
             // MIME type for extensionless local sources; null leaves the type to the HEAD probe.
             mimeType?: string | null;
-            // Chapters of the current item for the seekbar (SYNC-260).
+            // Chapters of the current item for the seekbar.
             chapters?: ChapterMark[];
-            // SponsorBlock segments the room shows on the seekbar (SYNC-259).
+            // SponsorBlock segments the room shows on the seekbar.
             sponsorMarks?: SponsorMark[];
             // Queue advance: the current item's id when a next
             // item exists, else null. End-of-media emits `local-ended` instead

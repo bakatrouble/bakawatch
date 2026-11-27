@@ -21,7 +21,7 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
     import SkinSubtitles from './SkinSubtitles.vue';
     import type { PlayerHost } from './usePlayerSkin';
 
-    // Chapters of the current item (SYNC-260), drawn on the seekbar; empty for none.
+    // Chapters of the current item, drawn on the seekbar; empty for none.
     withDefaults(defineProps<{ chapters?: ChapterMark[]; sponsorMarks?: SponsorMark[] }>(), {
         chapters: () => [],
         sponsorMarks: () => [],

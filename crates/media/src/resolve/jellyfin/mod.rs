@@ -1,4 +1,4 @@
-//! Jellyfin links (SYNC-245): classify item-page, Download and stream links
+//! Jellyfin links: classify item-page, Download and stream links
 //! on a configured server, and resolve one item to a relay plan over its
 //! transcoded master playlist.
 //!

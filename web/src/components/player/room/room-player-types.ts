@@ -22,10 +22,10 @@ export interface RoomPlayerEmits {
     (e: 'local-ended', itemId: string): void;
     (e: 'presence-change'): void;
     (e: 'seek-preview', active: boolean, targetMs: number | null): void;
-    // This viewer's shared pointer (SYNC-270): normalized x/y in the picture rect.
+    // This viewer's shared pointer: normalized x/y in the picture rect.
     (e: 'cursor-point', active: boolean, x?: number, y?: number): void;
     (e: 'stream-change', id: string | null): void;
-    // Item write-backs (SYNC-300): the item the player plays, then its failure,
+    // Item write-backs: the item the player plays, then its failure,
     // duration or title.
     (e: 'item-error', itemId: string, message: string): void;
     (e: 'item-duration', itemId: string, secs: number): void;

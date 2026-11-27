@@ -1,4 +1,4 @@
-//! Jellyfin item fetch and the single-item relay plan (SYNC-245).
+//! Jellyfin item fetch and the single-item relay plan.
 //!
 //! The item comes from `GET /Items/{id}` over the egress client. The plan
 //! plays the server's transcoded master playlist: `Relay` mode, so the
@@ -289,7 +289,7 @@ impl JellyfinServer {
     ///
     /// Each choice carries its own `PlaySessionId`. Jellyfin keys its transcode
     /// job on the session, not on `AudioStreamIndex` alone, so without one a
-    /// different audio pick reuses the job of the first (SYNC-283).
+    /// different audio pick reuses the job of the first.
     pub(super) fn video_master_url(
         &self,
         item_id: &str,

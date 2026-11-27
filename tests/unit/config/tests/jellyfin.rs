@@ -1,4 +1,4 @@
-//! Jellyfin settings through the layers (SYNC-245): the TOML list, the
+//! Jellyfin settings through the layers: the TOML list, the
 //! single-server env form, startup validation, and key redaction.
 
 use super::{VALKEY_URL, serve_all, serve_env, write};

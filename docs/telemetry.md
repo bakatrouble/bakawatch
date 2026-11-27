@@ -1,4 +1,4 @@
-# Backend telemetry (SYNC-100)
+# Backend telemetry
 
 Off by default. Set `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` to ship traces, logs
 and errors to a self-hosted SigNoz stack (or any OTel collector).

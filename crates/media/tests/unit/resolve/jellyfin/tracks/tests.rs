@@ -1,4 +1,4 @@
-//! Track discovery over Jellyfin `MediaStreams` shapes (SYNC-246): mixed
+//! Track discovery over Jellyfin `MediaStreams` shapes: mixed
 //! text and image subtitles, several audio languages, default flags, and
 //! external subtitle files.
 

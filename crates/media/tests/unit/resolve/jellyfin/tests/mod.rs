@@ -1,4 +1,4 @@
-//! Jellyfin link tests (SYNC-245): classifier cases, normalization, the
+//! Jellyfin link tests: classifier cases, normalization, the
 //! single-item relay plan, error mapping, and the pipeline branch. A local
 //! axum server stands in for Jellyfin; no live server is contacted.
 

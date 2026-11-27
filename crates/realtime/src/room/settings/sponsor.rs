@@ -1,4 +1,4 @@
-//! SponsorBlock room settings (SYNC-259): the owner's on/off switch and the
+//! SponsorBlock room settings: the owner's on/off switch and the
 //! per-category modes. A patch names only what it changes; the rest keeps
 //! its value, or the default when the room has no settings yet.
 

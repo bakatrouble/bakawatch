@@ -182,7 +182,7 @@ fn plain_proxy_env_is_not_a_setting() {
 
 #[test]
 fn stray_dotenv_and_toml_in_the_working_directory_are_not_read() {
-    // SYNC-235: production never reads a `.env` or a project file unless one
+    // Production never reads a `.env` or a project file unless one
     // is named. Both files here would make the server start if they were
     // read.
     let dir = tempfile::tempdir().unwrap();

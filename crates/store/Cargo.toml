@@ -32,12 +32,12 @@ tempfile.workspace = true
 # SQL and Valkey contract tests.
 bakawatch-store = { path = ".", features = ["test-helpers"] }
 
-# SYNC-223: test helpers and doubles behind a `test-helpers` feature, so
+# Test helpers and doubles behind a `test-helpers` feature, so
 # release builds never contain them (`test_helpers` is gated on it).
 [features]
 test-helpers = []
 
-# SYNC-205 step 4: mirrors the root and domain crates' lint policy.
+# Mirrors the root and domain crates' lint policy.
 # `unsafe_code` is forbidden everywhere, and the panicking/debug helpers
 # warn so new code threads typed errors instead. Test code (`#[cfg(test)]`)
 # is exempt via `lib.rs`, like the root crate: tests fail loudly instead
