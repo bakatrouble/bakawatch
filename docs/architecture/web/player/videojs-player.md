@@ -167,7 +167,9 @@ export interface VideoSourceOptions {
     mimeType: () => string | null;
     media: () => PlayableMedia | null;
     onError: () => void;
+    onResolving?: () => void;   // proxy source whose upstream link expired (409)
     pageOrigin?: string;   // defaults to window.location.origin
+    fetchImpl?: typeof fetch;   // status probe for proxy sources; defaults to fetch
 }
 ```
 
@@ -179,8 +181,19 @@ Returns `{ isHlsMedia, crossOrigin, applySource, onMediaError, cancel }`.
 | `crossOrigin` | `Ref<boolean>` | Whether the element carries `crossorigin="anonymous"` |
 | `wantsCrossOrigin(src)` (internal) | – | False for the source that already refused CORS, else `isCrossOriginSource(src, pageOrigin)` |
 | `applySource()` | – | Resolves the source, flips the engine/CORS with `nextTick()` waits, then assigns |
-| `onMediaError()` | – | Retries once without CORS mode, else calls `options.onError()` |
-| `cancel()` | – | Bumps the sequence so an in-flight load is discarded |
+| `onMediaError()` | – | Retries once without CORS mode; a `/api/media/proxy/` source goes to the status probe below; anything else calls `options.onError()` |
+| `cancel()` | – | Bumps the sequence so an in-flight load is discarded; clears any resolve wait |
+
+Proxy sources and expired links: on an element error for a `/api/media/proxy/` source, the
+probe sends a one-byte `GET` (`Range: bytes=0-0`, body dropped). A `409` (`upstream_expired`,
+the server is re-resolving the item) calls `options.onResolving()` and starts a
+`RESOLVING_TIMEOUT_MS` (30 s) timer. The timer's `options.onError()` runs only if no new
+source arrives first; `applySource()` on a different source clears the wait. Any other probe
+answer, or a network failure, calls `options.onError()` straight away.
+
+The room player maps `onResolving` to a "Resolving…" progress toast (`room-resolving`), dismisses
+the engine's error dialog, and reports nothing to the room. The toast clears on `loadstart`,
+on recovered playback, or on error.
 
 `applySource()` step by step:
 

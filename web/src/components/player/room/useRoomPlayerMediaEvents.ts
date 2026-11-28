@@ -2,6 +2,7 @@
 // room's local-* / presence emits, using the echo guard, seek lockout and
 // buffering state kept by useRoomPlayerSync.
 import { type Ref, watch } from 'vue';
+import { useRoomToast } from '../../../composables/useRoomToast';
 import { mediaSnapshot, playerLog } from '../../../player/playerLog';
 import { scrubbing } from '../../../player/scrubbing';
 import { reportUiError } from '../../../telemetry/ui-error';
@@ -9,6 +10,8 @@ import { dismissPlayerError } from '../skin/usePlayerSkin';
 import type { VideoJsPlayerApi } from '../video/VideoJsPlayer.vue';
 import type { RoomPlayerEmits } from './room-player-types';
 import type { RoomPlayerSync } from './useRoomPlayerSync';
+
+const RESOLVING_TOAST_ID = 'room-resolving';
 
 interface RoomPlayerMediaEventsOptions {
     sync: RoomPlayerSync;
@@ -26,6 +29,7 @@ interface RoomPlayerMediaEventsOptions {
 
 export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) {
     const { sync, emit, volume, autoplayBlocked } = options;
+    const toasts = useRoomToast();
 
     // Whether the media element of this player has a source attached. A fresh
     // element on its way to the item's stream has none yet (its `currentSrc`
@@ -159,13 +163,32 @@ export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) 
         sync.logTransition('loading-start', sync.readTimeSec());
         sync.setBuffering(true);
         sync.setMediaError(null);
+        clearResolving();
         volume.apply();
+    }
+
+    // The item's link expired and the server is re-resolving it. Not a playback
+    // error: the viewer sees a "Resolving" toast, the engine's error dialog is
+    // dismissed, and nothing is reported to the room. The toast clears when the
+    // new source loads, or when the wait ends in an error.
+    function onMediaResolving(): void {
+        sync.setMediaError(null);
+        dismissPlayerError(sync.mediaElement());
+        toasts.progress(RESOLVING_TOAST_ID, {
+            title: 'Resolving…',
+            description: 'The link for this item expired. Getting a fresh one.',
+        });
+    }
+
+    function clearResolving(): void {
+        toasts.clearProgress(RESOLVING_TOAST_ID);
     }
 
     // Playback is running again on an element without an error: drop the
     // presence error and the engine's error dialog left by an earlier failed
     // load (a transient start error that recovered must not stay on screen).
     function clearRecoveredError(): void {
+        clearResolving();
         const media = sync.mediaElement();
         if (!media || media.error !== null) {
             return;
@@ -176,6 +199,7 @@ export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) 
 
     // Reached only after the source's own retry gave up (see useVideoSource).
     function onMediaError(): void {
+        clearResolving();
         sync.setBuffering(false);
         sync.setMediaError(sync.describeError());
         reportUiError('player', sync.describeError());
@@ -249,6 +273,7 @@ export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) 
         onCanplay,
         onLoadstart,
         onMediaError,
+        onMediaResolving,
         onEnded,
         onAutoplayBlocked,
         resumeFromPrompt,

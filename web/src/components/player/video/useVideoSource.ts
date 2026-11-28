@@ -13,6 +13,11 @@ export interface HlsJsMedia extends PlayableMedia {
     source: { src: string; type?: string } | null;
 }
 
+/** How long a proxy source may wait for its re-resolved link before it is an error. */
+export const RESOLVING_TIMEOUT_MS = 30_000;
+
+const PROXY_PREFIX = '/api/media/proxy/';
+
 interface VideoSourceOptions {
     /** The source to play. */
     src: () => string;
@@ -24,12 +29,20 @@ interface VideoSourceOptions {
     media: () => PlayableMedia | null;
     /** A source that truly failed (not just the CORS attempt). */
     onError: () => void;
+    /** A proxy source whose upstream link expired: the server is re-resolving it. */
+    onResolving?: () => void;
     /** Origin to compare sources against; the page's by default. */
     pageOrigin?: string;
+    /** Fetch used for the proxy status probe; the global fetch by default. */
+    fetchImpl?: typeof fetch;
 }
 
 export function useVideoSource(options: VideoSourceOptions) {
     const pageOrigin = options.pageOrigin ?? window.location.origin;
+    const fetchStatus = options.fetchImpl ?? fetch;
+    // The proxy source whose re-resolve is awaited, and the bound on that wait.
+    let resolvingSrc: string | null = null;
+    let resolvingTimer: ReturnType<typeof setTimeout> | null = null;
     // The resolved playback engine: the useHls prop (extension-based URLs) plus
     // extensionless proxy URLs whose probed Content-Type is an HLS manifest.
     const isHlsMedia = ref(options.useHls());
@@ -42,12 +55,60 @@ export function useVideoSource(options: VideoSourceOptions) {
         return src !== corsRejectedFor && isCrossOriginSource(src, pageOrigin);
     }
 
+    function clearResolving(): void {
+        resolvingSrc = null;
+        if (resolvingTimer !== null) {
+            clearTimeout(resolvingTimer);
+            resolvingTimer = null;
+        }
+    }
+
+    // One-byte GET of a proxy source. An expired upstream link answers 409,
+    // and that answer starts the server-side re-resolve. The body is dropped unread.
+    async function proxyStatus(src: string): Promise<number | null> {
+        try {
+            const response = await fetchStatus(src, { headers: { Range: 'bytes=0-0' } });
+            void response.body?.cancel();
+            return response.status;
+        } catch {
+            return null;
+        }
+    }
+
+    // A failed proxy source: a 409 means the item's link expired and the server
+    // is re-resolving it, so the viewer sees "resolving" until the new source
+    // arrives (applySource clears it). Any other answer is a real failure. The
+    // wait is bounded by RESOLVING_TIMEOUT_MS.
+    async function onProxyError(src: string): Promise<void> {
+        const status = await proxyStatus(src);
+        if (src !== options.src()) {
+            return;
+        }
+        if (status !== 409 || options.onResolving === undefined) {
+            options.onError();
+            return;
+        }
+        clearResolving();
+        resolvingSrc = src;
+        options.onResolving();
+        resolvingTimer = setTimeout(() => {
+            resolvingTimer = null;
+            if (resolvingSrc === src) {
+                resolvingSrc = null;
+                options.onError();
+            }
+        }, RESOLVING_TIMEOUT_MS);
+    }
+
     // Latest request wins: a slow HEAD for an old source never overwrites a newer one.
     let sourceSeq = 0;
     function applySource(): void {
         const src = options.src();
         if (src === '') {
             return;
+        }
+        if (src !== resolvingSrc) {
+            clearResolving();
         }
         const seq = ++sourceSeq;
         void sourceForLoaded(src, options.useHls(), options.mimeType()).then(async (source) => {
@@ -108,12 +169,17 @@ export function useVideoSource(options: VideoSourceOptions) {
             applySource();
             return;
         }
+        if (src.startsWith(PROXY_PREFIX)) {
+            void onProxyError(src);
+            return;
+        }
         options.onError();
     }
 
     // Drop any in-flight load (the media element is going away).
     function cancel(): void {
         sourceSeq += 1;
+        clearResolving();
     }
 
     return { isHlsMedia, crossOrigin, applySource, onMediaError, cancel };

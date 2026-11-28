@@ -85,6 +85,7 @@ player store. */
         (e: 'timeupdate'): void;
         (e: 'ended'): void;
         (e: 'error'): void;
+        (e: 'resolving'): void;
         (e: 'stream-change', id: string | null): void;
         (e: 'autoplay-blocked'): void;
     }>();
@@ -236,6 +237,7 @@ player store. */
         mimeType: () => props.mimeType,
         media: () => mediaRef.value,
         onError: () => emit('error'),
+        onResolving: () => emit('resolving'),
     });
 
     function onLoadedMetadata(): void {

@@ -106,6 +106,7 @@
         onCanplay,
         onLoadstart,
         onMediaError,
+        onMediaResolving,
         onEnded,
         onAutoplayBlocked,
         resumeFromPrompt,
@@ -199,6 +200,7 @@
             @canplay="onCanplay"
             @loadstart="onLoadstart"
             @error="onMediaError"
+            @resolving="onMediaResolving"
             @ended="onEnded"
             @autoplay-blocked="onAutoplayBlocked"
             @stream-change="$emit('stream-change', $event)"

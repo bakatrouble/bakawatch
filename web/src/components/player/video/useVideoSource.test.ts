@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import type { PlayableMedia } from './useVideoJsControls';
-import { useVideoSource } from './useVideoSource';
+import { RESOLVING_TIMEOUT_MS, useVideoSource } from './useVideoSource';
 
 const PAGE = 'http://127.0.0.1:4321';
 
@@ -129,5 +129,71 @@ describe('useVideoSource', () => {
         source.applySource();
         await settle();
         expect(source.crossOrigin.value).toBe(false);
+    });
+
+    function statusFetch(status: number): typeof fetch {
+        return vi.fn(async () => ({ status, body: null }) as unknown as Response) as typeof fetch;
+    }
+
+    it('reports a proxy 409 as resolving, not as an error', async () => {
+        const onError = vi.fn();
+        const onResolving = vi.fn();
+        const source = useVideoSource({
+            src: () => '/api/media/proxy/tok',
+            useHls: () => false,
+            mimeType: () => null,
+            media: () => fakeMedia(),
+            onError,
+            onResolving,
+            fetchImpl: statusFetch(409),
+            pageOrigin: PAGE,
+        });
+        source.onMediaError();
+        await settle();
+        expect(onResolving).toHaveBeenCalledTimes(1);
+        expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('reports any other proxy failure as an error', async () => {
+        const onError = vi.fn();
+        const onResolving = vi.fn();
+        const source = useVideoSource({
+            src: () => '/api/media/proxy/tok',
+            useHls: () => false,
+            mimeType: () => null,
+            media: () => fakeMedia(),
+            onError,
+            onResolving,
+            fetchImpl: statusFetch(502),
+            pageOrigin: PAGE,
+        });
+        source.onMediaError();
+        await settle();
+        expect(onResolving).not.toHaveBeenCalled();
+        expect(onError).toHaveBeenCalledTimes(1);
+    });
+
+    it('gives up on a resolve that never delivers a new source', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+        try {
+            const onError = vi.fn();
+            const source = useVideoSource({
+                src: () => '/api/media/proxy/tok',
+                useHls: () => false,
+                mimeType: () => null,
+                media: () => fakeMedia(),
+                onError,
+                onResolving: () => undefined,
+                fetchImpl: statusFetch(409),
+                pageOrigin: PAGE,
+            });
+            source.onMediaError();
+            await settle();
+            expect(onError).not.toHaveBeenCalled();
+            vi.advanceTimersByTime(RESOLVING_TIMEOUT_MS);
+            expect(onError).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
