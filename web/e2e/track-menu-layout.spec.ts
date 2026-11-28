@@ -75,6 +75,8 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
     await togglePlayback(page);
 
     await page.locator('.skin-settings-menu-trigger').click();
+    // The popup's open animation scales it: measure once that has settled.
+    await settle(page);
 
     let sawWidthChange = false; // a view switch that changes the popup's height
     for (const view of ['Audio', 'Captions'] as const) {
@@ -90,6 +92,7 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
                     backWidths: number[];
                     opacities: number[];
                     offsets: number[];
+                    pageRightOffsets: number[];
                 }>((resolve) => {
                     const sample = {
                         widths: [] as number[],
@@ -98,6 +101,7 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
                         backWidths: [] as number[],
                         opacities: [] as number[],
                         offsets: [] as number[],
+                        pageRightOffsets: [] as number[],
                     };
                     const start = performance.now();
                     const tick = (): void => {
@@ -119,7 +123,18 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
                                 ':scope > .skin-menu-column',
                             );
                             if (page) {
+                                // The page's place relative to the popup's right edge: the slide
+                                // ends at this place, which must not move while the popup grows.
                                 const style = getComputedStyle(page);
+                                // Without the slide's own translate: the slide is the motion.
+                                const slideX = parseFloat(style.translate.split(' ')[0]) || 0;
+                                sample.pageRightOffsets.push(
+                                    Math.round(
+                                        (box.right -
+                                            (page.getBoundingClientRect().right - slideX)) *
+                                            10,
+                                    ) / 10,
+                                );
                                 sample.opacities.push(Number(style.opacity));
                                 // Tailwind's translate-x-* sets the `translate` property.
                                 sample.offsets.push(parseFloat(style.translate.split(' ')[0]) || 0);
@@ -146,6 +161,13 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
             Math.max(...motion.rights) - Math.min(...motion.rights),
             JSON.stringify(motion.rights),
         ).toBeLessThan(1);
+        // The page's final place is fixed to the popup's right edge while the popup grows.
+        if (motion.pageRightOffsets.length > 0) {
+            expect(
+                Math.max(...motion.pageRightOffsets) - Math.min(...motion.pageRightOffsets),
+                JSON.stringify(motion.pageRightOffsets),
+            ).toBeLessThan(1);
+        }
         // The pages are laid out at their final width: the Back row does not change width while
         // the popup grows over it.
         if (motion.backWidths.length > 0) {

@@ -244,7 +244,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                     :enter-from-class="viewSlide.enterFrom"
                     :leave-to-class="viewSlide.leaveTo"
                     enter-active-class="transition-[opacity,translate] duration-250 ease-out"
-                    leave-active-class="absolute inset-x-0 top-0 pointer-events-none transition-[opacity,translate] duration-250 ease-out"
+                    leave-active-class="absolute right-0 top-0 pointer-events-none transition-[opacity,translate] duration-250 ease-out"
                 >
                     <div
                         v-if="submenu === ''"
@@ -407,8 +407,11 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     /* Compact (player under 360 px): narrower popover and tighter, smaller rows. */
     /* Every page is laid out at the popup's content width (set by usePopupSize), so during a
        size transition the page does not reflow: the popup box grows over it. */
+    /* Anchored to the popup's right edge (the popup is right-aligned to the control bar), so a
+       page's final place does not move while the popup grows: the slide ends there. */
     .skin-settings-menu-popover > * {
         width: var(--skin-menu-inner-width, auto);
+        align-self: flex-end;
     }
 
     .skin-settings-menu-compact.skin-settings-menu-popover {
