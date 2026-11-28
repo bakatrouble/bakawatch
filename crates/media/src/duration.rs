@@ -3,7 +3,7 @@
 //! Direct-file playlist items resolved without metadata (the native fast path
 //! in [`crate::resolve`] sets `duration_secs: None`) leave the queue's `ended`
 //! check and the thumbnail frame offset
-//! ([`crate::thumbnail::keys::offset_secs`]) without a duration. This module
+//! ([`crate::thumbnail::offset_secs`]) without a duration. This module
 //! owns what may be probed and which lengths are acceptable; the ffprobe read
 //! itself lives in [`crate::ffprobe`] (ffprobe seeks over HTTP, so it reads
 //! the moov box wherever it sits — measured ~0.44 s on the BBB test URL,

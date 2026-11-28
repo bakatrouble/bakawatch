@@ -6,9 +6,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use bakawatch_egress::dns::SystemDns;
 use bakawatch_egress::guard::AllowList;
 use bakawatch_media::ffprobe::probe_attached_pic;
-use bakawatch_media::thumbnail::keys::{is_valid_key, offset_secs, thumbnail_key, thumbnail_url};
 use bakawatch_media::thumbnail::{
-    GenerateError, ThumbnailCache, ThumbnailSource, generate_thumbnail,
+    GenerateError, ThumbnailCache, ThumbnailSource, generate_thumbnail, is_valid_key, offset_secs,
+    thumbnail_key, thumbnail_url,
 };
 
 use crate::support::ffmpeg_available;

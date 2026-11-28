@@ -1,20 +1,18 @@
 # Thumbnails, ffprobe, duration policy, SponsorBlock
 
-Files: `crates/media/src/thumbnail/mod.rs`, `thumbnail/keys.rs`,
-`crates/media/src/ffprobe.rs`, `crates/media/src/duration.rs`,
+Files: `crates/media/src/thumbnail.rs`, `crates/media/src/ffprobe.rs`, `crates/media/src/duration.rs`,
 `crates/media/src/sponsorblock.rs`.
 
 | File | Owns | Depends on |
 | --- | --- | --- |
-| `thumbnail/mod.rs` | disk cache, single-flight guard, ffmpeg generation | `bakawatch_egress::guard`, `bakawatch_egress::endpoint::proxy_url`, `crate::ffprobe::probe_attached_pic`, `thumbnail::keys`, `tokio::fs`, `tokio::process`, `std::sync::LazyLock/Mutex` |
-| `thumbnail/keys.rs` | cache key, served URL, key validation, frame offset | `bakawatch_store::repos::tokens::url_sha256_hex` |
+| `thumbnail.rs` | cache key, served URL, key validation, frame offset (the helpers at the end of the file), disk cache, single-flight guard, ffmpeg generation | `bakawatch_egress::guard`, `bakawatch_store::repos::tokens::url_sha256_hex`, `crate::ffmpeg`, `crate::ffprobe::probe_attached_pic`, `tokio::fs`, `std::sync::LazyLock/Mutex` |
 | `ffprobe.rs` | every ffprobe read | `easy-ffprobe`, `url`, `tokio::time`, `bakawatch_egress::endpoint::proxy_url` |
 | `duration.rs` | duration acceptance policy | `bakawatch_egress::guard`, `crate::ffprobe::{probe_duration, DurationError}` |
 | `sponsorblock.rs` | segment fetch, video-id parsing, `enrich_resolved` | `bakawatch_schema::room::{SPONSOR_CATEGORIES, SponsorSegment}`, `serde`, `serde_json`, `url`, `crate::model::ResolvedMedia`, `crate::upstream::upstream_buffered_client`, `tokio::time`, `reqwest` |
 
-## `thumbnail/keys.rs`
+## Cache-key helpers (end of `thumbnail.rs`)
 
-Pure key/URL/offset helpers.
+Pure key/URL/offset helpers, reached as `thumbnail::thumbnail_key` and so on.
 
 | Function | Signature | Rules |
 | --- | --- | --- |
@@ -23,7 +21,7 @@ Pure key/URL/offset helpers.
 | `is_valid_key` | `(key) -> bool` | Exactly 64 ASCII hex characters; the route rejects anything else, so keys cannot escape the cache dir |
 | `offset_secs` | `(Option<f64>) -> f64` | 10 % of a known finite duration when that is > 1 s, clamped to 10 s; otherwise 1.0 |
 
-## `thumbnail/mod.rs`
+## `thumbnail.rs`
 
 Builds one JPEG into a disk cache for progressive video URLs that have no
 client-side thumbnail. The fetch URL is always the item's playable URL and only

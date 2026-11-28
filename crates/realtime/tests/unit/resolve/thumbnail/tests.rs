@@ -115,7 +115,7 @@ fn snapshot_carries_thumbnail_after_a_generation_result() {
         "https://cdn.example/v.mp4",
         "https://cdn.example/v.mp4",
     ));
-    let key = bakawatch_media::thumbnail::keys::thumbnail_key("https://cdn.example/v.mp4");
+    let key = bakawatch_media::thumbnail::thumbnail_key("https://cdn.example/v.mp4");
     assert!(apply_thumbnail_result(
         &mut state, "item-1", &key, true, 200
     ));

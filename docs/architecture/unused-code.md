@@ -28,5 +28,5 @@ Evidence for every row: the declaration is exported, but no file under `web/src`
 
 ## Uncertain items
 
-- `THUMBNAIL_WIDTH`: ripgrep of stripped code shows no reference, but `format!("scale={THUMBNAIL_WIDTH}:-1")` uses inline capture at `crates/media/src/thumbnail/mod.rs:215`; it is live.
+- `THUMBNAIL_WIDTH`: ripgrep of stripped code shows no reference, but `format!("scale={THUMBNAIL_WIDTH}:-1")` uses inline capture at `crates/media/src/thumbnail.rs`; it is live.
 - `lenient::opt_lenient`, `tri_state::opt_opt`: appear unused to identifier analysis but are named by `#[serde(deserialize_with = "...")]`; live.

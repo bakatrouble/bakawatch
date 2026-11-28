@@ -240,7 +240,7 @@ Background tasks spawned by this crate (file → function):
   (interval loop running `reclaim_abandoned_resolves`).
 - `crates/media/src/ytdlp/reclaim.rs` → `spawn_reclaim_task_with_shutdown`
   (same loop, stops on a `watch` shutdown signal).
-- `crates/media/src/thumbnail/mod.rs` → `generate_thumbnail` /
+- `crates/media/src/thumbnail.rs` → `generate_thumbnail` /
   `ffmpeg::run_to_jpeg` (spawns `ffmpeg` child processes, not tokio tasks; timed
   with `tokio::time::timeout`; `child.start_kill()` on timeout).
 

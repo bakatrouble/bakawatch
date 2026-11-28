@@ -3,8 +3,7 @@ use axum::http::StatusCode;
 use tower::ServiceExt as _;
 
 use bakawatch_api::routes::media::thumbnails::*;
-use bakawatch_media::thumbnail::keys::thumbnail_key;
-use bakawatch_media::thumbnail::{THUMBNAIL_CACHE_CONTROL, ThumbnailCache};
+use bakawatch_media::thumbnail::{THUMBNAIL_CACHE_CONTROL, ThumbnailCache, thumbnail_key};
 
 fn test_app(dir: &std::path::Path) -> Router {
     router_with_cache(ThumbnailCache::new(dir.to_path_buf()))
