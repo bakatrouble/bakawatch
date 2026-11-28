@@ -158,6 +158,15 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
         expect(motion.opacities.length, JSON.stringify(kids)).toBeGreaterThan(0);
         expect(Math.min(...motion.opacities), JSON.stringify(motion)).toBeLessThan(0.9);
         expect(Math.max(...motion.offsets) - Math.min(...motion.offsets)).toBeGreaterThan(4);
+        // When the width changes, it passes through intermediate widths too, also on the first
+        // switch after opening (the first change once the menu is open used to jump).
+        const widthSpan = Math.max(...motion.widths) - Math.min(...motion.widths);
+        if (widthSpan > 4) {
+            expect(
+                new Set(motion.widths).size,
+                JSON.stringify(motion.widths),
+            ).toBeGreaterThanOrEqual(4);
+        }
         // When the height changes, it passes through intermediate sizes (it animates).
         const distinct = new Set(motion.heights).size;
         const span = Math.max(...motion.heights) - Math.min(...motion.heights);

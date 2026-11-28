@@ -4,7 +4,7 @@
 // their final width. The heads of its menus are inset by the scrollbar of the active list.
 
 import { useEventListener, useMutationObserver, useResizeObserver } from '@vueuse/core';
-import type { Ref } from 'vue';
+import { type Ref, watch } from 'vue';
 import { fitInsidePlayer } from './fitInsidePlayer';
 
 const SIZE_MS = 250;
@@ -92,6 +92,23 @@ export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void 
             fitInsidePlayer(pop, false);
         }
     }
+
+    // The popup is rendered only while open. Its observers attach after its first content is
+    // in place, so that content is measured here: otherwise the first size change after opening
+    // has no starting size and jumps.
+    watch(
+        popupRef,
+        (pop) => {
+            running?.cancel();
+            running = null;
+            target = null;
+            if (pop) {
+                fitSize(pop);
+                refresh();
+            }
+        },
+        { flush: 'post' },
+    );
 
     // The size changes when its content changes (a view switch, a track list filling in), so
     // the content is watched. The resize observer only re-centres: a size animation resizes
