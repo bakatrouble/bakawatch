@@ -177,6 +177,10 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
         expect(fits.lastRowBottom ?? 0).toBeLessThanOrEqual(fits.popoverBottom);
         // Rows span the same width as the heads above them.
         expect(Math.abs((fits.rowRight ?? 0) - (fits.headRight ?? 0))).toBeLessThan(1);
+        // The Back row spans the head too, like the rows do.
+        const back = await page.locator('[data-menu-back]').boundingBox();
+        const headBox = await page.locator('.skin-menu-head').first().boundingBox();
+        expect(Math.abs((back?.width ?? 0) - (headBox?.width ?? 0))).toBeLessThan(1);
         expect(Math.abs((fits.rowLeft ?? 0) - (fits.headLeft ?? 0))).toBeLessThan(1);
 
         if (view === 'Captions') {
