@@ -2,7 +2,7 @@
 //!
 //! Reached over REST only: `POST /api/rooms/{id}/playlist/items/local` with
 //! `{localMediaId, name, mimeType, sizeBytes, durationSeconds?}` (owner or
-//! moderator only; the REST mutation gate runs first): validates the payload
+//! co-host only; the REST mutation gate runs first): validates the payload
 //! against the `playlistAddLocalSchema`
 //! bounds, enforces `ROOM_PLAYLIST_LIMIT`, and inserts a `local_file` item
 //! with `playbackMode: relay` and `ingestStatus: resolving`. The item stays

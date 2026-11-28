@@ -3,7 +3,7 @@
 Files: `crates/realtime/src/playlist/preview.rs` (386 lines),
 `crates/realtime/src/playlist/preview_jellyfin.rs` (86 lines).
 
-Purpose: `playlist:preview {url}` (owner/moderator; gate and the per-user
+Purpose: `playlist:preview {url}` (owner/co-host; gate and the per-user
 bucket run in the router). The URL is SSRF-validated, entries are enumerated in
 flat mode through yt-dlp, or through the Jellyfin API for a configured series
 or season link; the list is capped at `playlist_import_max_items`; each entry is

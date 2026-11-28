@@ -16,7 +16,7 @@ Source files in `web/src/composables/`:
 Settings go through `PATCH /api/rooms/{id}/settings`. The answer is merged into
 local state exactly like the snapshot fan-out that follows it.
 
-Exports: `DefaultJoinRole = 'guest' | 'moderator'`,
+Exports: `DefaultJoinRole = 'guest' | 'cohost'`,
 `YoutubeIframeOverride = boolean | null`, `RoomSecurity`
 (`{joinPasswordEnabled, joinPasswordUpdatedAt: string | null, admissionVersion,
 defaultJoinRole}`), `defaultRoomSecurity` (`false`, `null`, `0`, `'guest'`),
@@ -30,7 +30,7 @@ onRoomRenamed?}`), and `useRoomSecurity(socket, options | getRoomId)`.
 else `frame.security`, else the frame itself. Copies only well-typed fields:
 boolean `joinPasswordEnabled`; string-or-null `joinPasswordUpdatedAt`; finite
 numeric `admissionVersion` (floored); `defaultJoinRole` when it is `'guest'` or
-`'moderator'`. Unknown shapes return `{}`, so a merge never resets state.
+`'cohost'`. Unknown shapes return `{}`, so a merge never resets state.
 
 The module also exports `RoomSecurityController =
 ReturnType<typeof useRoomSecurity>`.

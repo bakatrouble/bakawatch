@@ -1,4 +1,4 @@
-// Control-page URL for a room. Anonymous owners and moderators get the
+// Control-page URL for a room. Anonymous owners and co-hosts get the
 // identity pair in the hash (`#uid=&secret=`), which is never sent to the
 // server. Logged-in users get the bare URL; their session cookie identifies
 // them there.

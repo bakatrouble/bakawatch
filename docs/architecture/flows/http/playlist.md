@@ -34,7 +34,7 @@ the pair is ignored. `hub` is `Some` in production.
    - role = `owner` when the caller holds the owner role, else the participant row's role,
      else `room_security.default_join_role`;
    - `can_mutate(Room, role)` (`crates/schema/src/room/rules/gate.rs`) must pass; otherwise
-     `403 unauthorized` ("owner or moderator role required for playlist mutations").
+     `403 unauthorized` ("owner or co-host role required for playlist mutations").
 3. **Apply** (`mutation.rs:mutate`): `PlaylistCtx {actor_id, now_ms, playlist_limit,
    action_log_limit}` from `WsConfig`; the op mutates the state and may return a
    `FollowUp {item_id, url, name}`.
@@ -106,7 +106,7 @@ sequenceDiagram
   A->>A: normalize Jellyfin and names_collection check
   A->>R: mutate add_resolving
   R->>DB: get_state
-  R->>R: authorize owner or moderator
+  R->>R: authorize owner or co-host
   R->>R: SSRF gate and limit check
   R->>DB: CAS write
   R->>H: room:snapshot
@@ -253,7 +253,7 @@ sequenceDiagram
   D->>A: POST playlist import previewId entryIds
   A->>R: import_preview
   R->>DB: get_state and preview_json
-  R->>R: authorize owner or moderator and caller binding
+  R->>R: authorize owner or co-host and caller binding
   R->>R: import_entries per entry
   R->>DB: CAS write
   R->>H: room:snapshot

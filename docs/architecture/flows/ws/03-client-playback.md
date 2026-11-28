@@ -10,7 +10,7 @@ Sources: `crates/schema/src/shared/playback.rs`,
 `web/src/stores/room.ts`, `web/src/composables/useSponsorBlockToasts.ts`.
 
 Seven message types share one path. All are `OpClass::Mutate`
-(owner or moderator; `crates/schema/src/room/rules/gate.rs`), the router maps them
+(owner or co-host; `crates/schema/src/room/rules/gate.rs`), the router maps them
 to `RouteOutcome::Playback(PlaybackOp)`, and
 `crates/ws/src/inbound/playback.rs::handle_playback` runs them.
 
@@ -102,7 +102,7 @@ structure clock; the accompanying snapshot does.
 - Errors: `invalid_payload`, `unauthorized`, `rate_limited` (`retryAfterMs`),
   `room_not_found`, `internal`.
 - Web: `useRoomPlayback.sendPlayback('playback:play', positionMs)` — gated on
-  `canSend()` (owner/moderator), sends `currentTimeMs`. The store applies the
+  `canSend()` (owner/co-host), sends `currentTimeMs`. The store applies the
   resulting `room:control` through `toRoomPlayback` + `decideSyncAction` →
   `player.applyActions`.
 
@@ -181,7 +181,7 @@ Same bucket, gate, validation, outputs and errors. Web sender:
   settings skip, then seeks to the segment end after `SKIP_GRACE_MS`. The
   pending/skip state rides `room:control` as `playback.sponsor`.
 - Web: `useSponsorBlockToasts` shows the "Skipping …" toast with a Cancel
-  action for owner/moderator; `sendSponsorCommand('sponsorblock:cancel')`.
+  action for owner/co-host; `sendSponsorCommand('sponsorblock:cancel')`.
 
 ## `sponsorblock:undo`
 

@@ -219,7 +219,7 @@ None. It only reads.
 File: `crates/schema/src/room/rules/playback/wait.rs`.
 
 - Constants: `WAIT_THRESHOLD_MS = 500`, `WAIT_CAP_MS = 30_000`.
-- Only `Owner` and `Moderator` participants are waited on
+- Only `Owner` and `Co-host` participants are waited on
   (`waited_on`), and only when their presence says `loading` with a positive
   `loading_since_ms`.
 - `wait_pending` is the cheap gate: a wait is active, or some waited-on viewer

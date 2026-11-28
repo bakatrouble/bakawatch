@@ -634,8 +634,8 @@ export type PresenceBatchMessage = { readonly type: "presence:batch" } & {
     roomId: string;
     entries: ({
       userId: string;
-      /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
-      role: ("owner" | "moderator" | "guest");
+      /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
+      role: ("owner" | "cohost" | "guest");
       username?: (string | null);
       connectedAt: string;
       /** Presence write-back flattened onto [`Participant`](super::state::Participant): the per-viewer heartbeat (`paused`, `loading`, `error`, `currentTimeMs`, `updatedAt`) plus the per-item `preferences` map. All serde defaults so pre-existing records parse unchanged. */
@@ -688,8 +688,8 @@ export type RoomAdmissionChangedMessage = { readonly type: "room:admission:chang
       joinPasswordEnabled: boolean;
       joinPasswordUpdatedAt?: (string | null);
       admissionVersion: number;
-      /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
-      defaultJoinRole: ("owner" | "moderator" | "guest");
+      /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
+      defaultJoinRole: ("owner" | "cohost" | "guest");
     };
     /** Live revision of the commit that changed the admission view. */
     revision: number;
@@ -707,8 +707,8 @@ export type SessionCapabilitiesMessage = { readonly type: "session:capabilities"
     roomId: string;
     /** Joined user id. */
     userId: string;
-    /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
-    role: ("owner" | "moderator" | "guest");
+    /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
+    role: ("owner" | "cohost" | "guest");
     /** Whether the user may mutate (false for guests). */
     canMutate: boolean;
     /** Range-route capability, present for local-file rooms only. */
@@ -982,8 +982,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           };
         };
       } & {
-        /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
-        role: ("owner" | "moderator" | "guest");
+        /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
+        role: ("owner" | "cohost" | "guest");
         username?: (string | null);
         /** Join time; decides prune succession order. */
         connectedAt: string;
@@ -1003,8 +1003,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
        */
       payload?: ({
         targetId: string;
-        /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
-        role: ("owner" | "moderator" | "guest");
+        /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
+        role: ("owner" | "cohost" | "guest");
       } | {
         atMs: number;
         clientCurrentTimeMs?: (number | null);
@@ -1074,8 +1074,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
       joinPasswordEnabled: boolean;
       joinPasswordUpdatedAt?: (string | null);
       admissionVersion: number;
-      /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
-      defaultJoinRole: ("owner" | "moderator" | "guest");
+      /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
+      defaultJoinRole: ("owner" | "cohost" | "guest");
     };
     /** Effective YouTube IFrame value (room override over server default). */
     youtubeIframe: boolean;

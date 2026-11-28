@@ -59,7 +59,7 @@ Reads no config; the caller passes `limit` (the configured action-log cap).
 
 ## room/playback/wait.rs — buffering wait
 
-A waited-on viewer (owner or moderator) whose presence reports `loading` for at
+A waited-on viewer (owner or co-host) whose presence reports `loading` for at
 least `WAIT_THRESHOLD_MS` pauses the room for everyone. The wait ends when none
 of the held viewers is loading; playback then resumes if the wait paused it. A
 stall reaching `WAIT_CAP_MS` stops being waited on and is named in
@@ -69,7 +69,7 @@ stall reaching `WAIT_CAP_MS` stops being waited on and is named in
 | --- | --- | --- |
 | `WAIT_THRESHOLD_MS` | `pub const i64 = 500` | Stall age before the room waits. |
 | `WAIT_CAP_MS` | `pub const i64 = 30_000` | Longest wait for one stall; past it the viewer is dropped from the wait and named in the notice. |
-| `waited_on` (private) | `fn waited_on(role: Role) -> bool` | Owner or moderator. |
+| `waited_on` (private) | `fn waited_on(role: Role) -> bool` | Owner or co-host. |
 | `stall_start` (private) | `fn stall_start(participant: &Participant) -> Option<i64>` | `loading_since_ms` when the role is waited-on, `presence.loading` is true and the stamp is non-zero. |
 | `wait_pending` | `fn wait_pending(state: &RoomState) -> bool` | A wait is active, or a waited-on viewer reports a stall. The ticker uses it to skip a write. |
 | `evaluate_wait` | `fn evaluate_wait(state: &mut RoomState, now_ms: i64, limit: u32) -> bool` | Returns whether the state moved. Prunes `waived` entries whose viewer stopped loading (or re-stalled at a new stamp). If a wait exists and the room is not paused, the wait is void: cleared, `playback:wait:end` with reason `cancelled`. Collects `ready` (age ≥ threshold, not waived for this stall) and `expired` (age ≥ cap), both sorted. No wait → `start`; wait → `update`. |
@@ -109,7 +109,7 @@ Notes:
 The server skips, so every member lands on the same frame. When the projected
 playhead enters a segment whose category the room skips, a pending skip is
 recorded; after `SKIP_GRACE_MS` (2 s, schema constant) the room seeks to the
-segment end and logs `playback.skip`. Owner/moderator may cancel during the
+segment end and logs `playback.skip`. Owner/co-host may cancel during the
 grace (that segment instance plays through) or undo the last skip (seek back to
 the segment start). A seek back before a cancelled segment clears the
 cancellation. A segment that runs to the item end seeks to the duration; the
@@ -130,7 +130,7 @@ Depends on `super::{apply_seek_logged, bump, projected_ms}`,
 | `current` (private) | `fn current(state, item_id) -> SponsorPlayback` | Item's sponsor state, reset when the item changed. |
 | `active_skip` (private) | `fn active_skip(state, sponsor, playhead) -> Option<(i64, i64, String)>` | First segment containing the playhead that the room skips and has not cancelled. |
 | `evaluate_skip` | `fn evaluate_skip(state: &mut RoomState, now_ms, limit: u32) -> bool` | Returns whether `playback.sponsor` changed. Drops cancellations behind the playhead; paused → no active segment (a pending skip is dropped and bumped). New segment → set `PendingSkip {start_ms, end_ms, category, since_ms}`, bump. Same segment past the grace → take the pending skip, `apply_seek_logged(end)` without a log entry, append `playback.skip` `{category, startMs, fromMs, toMs}`, set `last_skip`. Always re-stores the sponsor block. |
-| `cancel` | `fn cancel(state, actor: &str, now_ms, limit)` | Owner/moderator action (gated in the router). Takes the pending skip, records its `start_ms` in `cancelled`, bumps, logs `playback.skip.cancelled` `{category, startMs, endMs}`. No pending skip → no change. |
+| `cancel` | `fn cancel(state, actor: &str, now_ms, limit)` | Owner/co-host action (gated in the router). Takes the pending skip, records its `start_ms` in `cancelled`, bumps, logs `playback.skip.cancelled` `{category, startMs, endMs}`. No pending skip → no change. |
 | `undo` | `fn undo(state, actor, now_ms, limit)` | Takes `last_skip`, records its start in `cancelled`, seeks back to the start (unlogged), logs `playback.skip.undone` `{category, fromMs, toMs}`. No last skip → no change. |
 
 State machine:
@@ -141,9 +141,9 @@ stateDiagram-v2
   Idle --> Pending: playhead enters a skipped segment
   Pending --> Idle: playhead leaves the segment
   Pending --> Skipped: grace 2 s elapsed
-  Pending --> Cancelled: owner/moderator cancel
+  Pending --> Cancelled: owner/co-host cancel
   Skipped --> Idle: last skip recorded
-  Skipped --> Undone: owner/moderator undo
+  Skipped --> Undone: owner/co-host undo
   Cancelled --> Idle: plays through
   Undone --> Idle: seeks back to segment start
   Cancelled --> Pending: seek back before the segment

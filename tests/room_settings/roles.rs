@@ -1,4 +1,4 @@
-//! Guest and moderator limits: guests and moderators change nothing in the
+//! Guest and co-host limits: guests and co-hosts change nothing in the
 //! room settings. Only the owner (and a site admin, for the YouTube mode)
 //! may change them.
 
@@ -23,7 +23,7 @@ async fn guest_cannot_change_any_field() {
     for body in [
         json!({ "joinPassword": "nope" }),
         json!({ "joinPassword": null }),
-        json!({ "defaultRole": "moderator" }),
+        json!({ "defaultRole": "cohost" }),
         json!({ "youtubeIframe": true }),
         json!({ "displayName": "Hijack" }),
         json!({ "slug": "new-slug" }),
@@ -45,7 +45,7 @@ async fn guest_cannot_change_any_field() {
 }
 
 #[tokio::test]
-async fn moderator_may_change_no_room_setting() {
+async fn cohost_may_change_no_room_setting() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
     let (owner_cookie, owner_uid) = register(&sessions, &store, "Owner").await;
@@ -54,10 +54,7 @@ async fn moderator_may_change_no_room_setting() {
     let mut state = owner_room(&owner_uid);
     state.add_participant(
         &mod_uid,
-        Participant::new(
-            Role::Moderator,
-            bakawatch_schema::instant::from_unix_millis(1),
-        ),
+        Participant::new(Role::CoHost, bakawatch_schema::instant::from_unix_millis(1)),
         1,
     );
     put_room(&store, &state).await;
@@ -76,7 +73,7 @@ async fn moderator_may_change_no_room_setting() {
             Some(&mod_cookie),
         )
         .await;
-        assert_eq!(status, StatusCode::FORBIDDEN, "moderator refused {body}");
+        assert_eq!(status, StatusCode::FORBIDDEN, "co-host refused {body}");
         assert_eq!(body["error"], "unauthorized");
     }
     let _ = owner_cookie;

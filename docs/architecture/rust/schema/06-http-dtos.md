@@ -66,7 +66,7 @@ Every mutating body nests `identity: AnonymousIdentity` (defaulted).
 
 | Type | Endpoint | Wire shape | Notes |
 | --- | --- | --- | --- |
-| `ParticipantRoleRequest` | `PUT /api/rooms/{id}/participants/{userId}/role` | `{role, identity}` | Role `moderator` or `guest`; `owner` is rejected as `invalid_payload` |
+| `ParticipantRoleRequest` | `PUT /api/rooms/{id}/participants/{userId}/role` | `{role, identity}` | Role `cohost` or `guest`; `owner` is rejected as `invalid_payload` |
 | `ParticipantKickRequest` | `POST /api/rooms/{id}/participants/{userId}/kick` | `{identity}` | Body may be empty `{}` for a logged-in caller |
 | `DeleteRequest` | `DELETE /api/rooms/{id}` | `{confirm, identity}` | `confirm` must equal the slug exactly |
 | `CreateRoomRequest` | `POST /api/rooms` | `{roomId?, identity?}` | `roomId` is a custom slug (logged-in only); absent or blank takes a random slug |
@@ -92,7 +92,7 @@ and the handler answers `invalid_payload`.
 | Field | JSON | Rule |
 | --- | --- | --- |
 | `join_password` | `joinPassword` | String sets (empty rejected), `null` clears |
-| `default_role` | `defaultRole` | `moderator` or `guest`; explicit `null` is rejected (`invalid_payload`) — there is no "clear" |
+| `default_role` | `defaultRole` | `cohost` or `guest`; explicit `null` is rejected (`invalid_payload`) — there is no "clear" |
 | `youtube_iframe` | `youtubeIframe` | Bool pins the room, `null` clears to the server default |
 | `display_name` | `displayName` | String sets (blank clears to the slug), `null` clears |
 | `slug` | `slug` | New custom slug; signed-in owner only |

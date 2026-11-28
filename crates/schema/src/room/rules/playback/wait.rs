@@ -1,6 +1,6 @@
-//! Buffering wait: a moderator or owner whose player stalls holds the room.
+//! Buffering wait: a co-host or owner whose player stalls holds the room.
 //!
-//! A waited-on viewer (owner or moderator) whose presence reports `loading`
+//! A waited-on viewer (owner or co-host) whose presence reports `loading`
 //! for at least [`WAIT_THRESHOLD_MS`] pauses the room for everyone: `paused`
 //! turns true and `wait` lists the viewers. The wait ends when none of them is
 //! loading any more, and playback resumes if the wait paused it. A stall that
@@ -41,7 +41,7 @@ fn record(
 
 impl Role {
     fn waited_on(self) -> bool {
-        matches!(self, Role::Owner | Role::Moderator)
+        matches!(self, Role::Owner | Role::CoHost)
     }
 }
 
@@ -102,7 +102,7 @@ impl RoomState {
         }
     }
 
-    /// No wait yet: a stalled moderator or owner holds a playing room.
+    /// No wait yet: a stalled co-host or owner holds a playing room.
     fn start(&mut self, ready: Vec<String>, now_ms: i64, limit: u32) -> bool {
         if ready.is_empty() || self.playback.paused {
             return false;

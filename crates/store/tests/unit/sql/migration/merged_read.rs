@@ -32,8 +32,8 @@ pub(super) async fn check_merged_read(url: &str) {
     assert_eq!(room.created_at, from_unix_millis(1_700_000_000_000));
     assert_eq!(room.updated_at, from_unix_millis(1_700_000_200_000));
     assert_eq!(room.room_security.admission_version, 3);
-    assert_eq!(room.room_security.default_join_role, Role::Moderator);
-    assert_eq!(room.participants["u-mod"].role, Role::Moderator);
+    assert_eq!(room.room_security.default_join_role, Role::CoHost);
+    assert_eq!(room.participants["u-mod"].role, Role::CoHost);
     assert_eq!(room.participants["u-owner"].role, Role::Owner);
 
     let first = &room.playlist[0];

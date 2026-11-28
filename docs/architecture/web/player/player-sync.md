@@ -48,7 +48,7 @@ import from `sync.ts`.
 | `toRoomPlayback(message)` | `WireMessage` (flat S2C frame) | `RoomPlayback \| null` |
 | `toRoomWait(raw)` | unknown | `RoomWait \| null` (null when no viewers) |
 | `toStallNotice(raw)` | unknown | `StallNotice \| null` (needs ids and a numeric `atMs`) |
-| `toRoomRole(message)` | `WireMessage` | `'owner' \| 'moderator' \| 'guest' \| null` (fails closed) |
+| `toRoomRole(message)` | `WireMessage` | `'owner' \| 'cohost' \| 'guest' \| null` (fails closed) |
 | `toSeekPreview(message)` | `WireMessage` | `RemoteSeekPreview \| null` (only when `active === true`) |
 
 `toRoomPlayback` field resolution:

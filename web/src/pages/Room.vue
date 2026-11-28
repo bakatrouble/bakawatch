@@ -208,7 +208,7 @@
         getCurrentItem: () => currentItem.value,
     });
     providePlaybackRateSender(send.sendRate);
-    // SponsorBlock toasts: Skipping/Skipped with owner and moderator actions.
+    // SponsorBlock toasts: Skipping/Skipped with owner and co-host actions.
     useSponsorBlockToasts({
         sponsor,
         canControl: () => canMutate.value,

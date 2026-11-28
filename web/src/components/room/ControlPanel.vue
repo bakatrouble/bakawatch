@@ -107,7 +107,7 @@
             </button>
         </fieldset>
         <p v-if="!props.canMutate" class="text-xs text-gray-500">
-            View-only: owner or moderator role required to control playback.
+            View-only: owner or co-host role required to control playback.
         </p>
     </section>
 </template>

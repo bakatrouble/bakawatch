@@ -152,7 +152,7 @@ fn playlist_types_route_to_playlist_for_mutators() {
                 rate_kind(msg_type),
                 None,
                 SessionKind::Room,
-                Role::Moderator
+                Role::CoHost
             ),
             RouteOutcome::Playlist
         ));

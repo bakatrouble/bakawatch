@@ -21,6 +21,7 @@ mod m20261127_000001_typed_columns;
 mod m20261128_000001_rename_empty_since;
 mod m20261129_000001_camel_item_source_kind;
 mod m20261130_000001_owner_roles;
+mod m20261201_000001_cohost_role;
 
 use sea_orm_migration::prelude::*;
 
@@ -37,6 +38,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261128_000001_rename_empty_since::Migration),
             Box::new(m20261129_000001_camel_item_source_kind::Migration),
             Box::new(m20261130_000001_owner_roles::Migration),
+            Box::new(m20261201_000001_cohost_role::Migration),
         ]
     }
 }

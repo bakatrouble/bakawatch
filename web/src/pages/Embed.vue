@@ -63,7 +63,7 @@
         return typeof raw === 'string' && raw !== '' ? raw : null;
     });
 
-    const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
+    const canMutate = computed(() => role.value === 'owner' || role.value === 'cohost');
 
     const currentItem = computed<EmbedItem | null>(() => {
         const list = items.value;
@@ -201,7 +201,7 @@
         });
     }
 
-    // playback:rate (the Speed row): owner or moderator only, like sendPlayback.
+    // playback:rate (the Speed row): owner or co-host only, like sendPlayback.
     function sendRate(rate: number): void {
         if (!canMutate.value) {
             return;

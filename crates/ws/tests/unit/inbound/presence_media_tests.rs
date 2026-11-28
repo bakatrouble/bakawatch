@@ -25,7 +25,7 @@ fn mod_sock() -> SocketState {
     sock.rooms.insert("room-1".to_owned());
     sock.user_id = Some("mod-1".to_owned());
     sock.session_kind = SessionKind::Room;
-    sock.role = Role::Moderator;
+    sock.role = Role::CoHost;
     sock
 }
 
@@ -37,7 +37,7 @@ fn loner_sock() -> SocketState {
     sock
 }
 
-/// One owner-held room with a moderator and two playlist items.
+/// One owner-held room with a co-host and two playlist items.
 async fn seed_room(state: &WsState) {
     let mut room = create_room_state("room-1", "owner-1", OwnerKind::User, 100);
     room.add_participant(
@@ -51,7 +51,7 @@ async fn seed_room(state: &WsState) {
     room.add_participant(
         "mod-1",
         Participant::new(
-            Role::Moderator,
+            Role::CoHost,
             bakawatch_schema::instant::from_unix_millis(101),
         ),
         101,

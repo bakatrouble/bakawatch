@@ -19,7 +19,7 @@ async fn owner_sees_own_rooms_only() {
     let (_, other_uid) = account_in(&store, "Bob").await;
     let mut own = create_room_state("own-room", &uid, OwnerKind::User, 2000);
     own.room_security.join_password_hash = Some("phc-hash".to_owned());
-    own.room_security.default_join_role = Role::Moderator;
+    own.room_security.default_join_role = Role::CoHost;
     put_room(&store, &own).await;
     put_room(
         &store,
@@ -46,7 +46,7 @@ async fn owner_sees_own_rooms_only() {
             "roomId": "own-room",
             "createdAt": "1970-01-01T00:00:02Z",
             "hasPassword": true,
-            "defaultJoinRole": "moderator",
+            "defaultJoinRole": "cohost",
             "permanent": true,
             "currentItem": null,
             "viewerCount": 0,

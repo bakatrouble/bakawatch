@@ -47,7 +47,7 @@
         </div>
         <p class="text-xs text-muted-foreground">
             Segments from SponsorBlock are drawn on the seekbar. Skip is done by the room, so every
-            viewer skips together. Owners and moderators can cancel or undo a skip.
+            viewer skips together. Owners and co-hosts can cancel or undo a skip.
         </p>
         <div class="row-2">
             <span class="text-xs text-muted-foreground" id="sponsorblock-enabled-label"

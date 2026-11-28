@@ -193,7 +193,7 @@ enabled/disabled accordingly. New joiners get `password_required`
 ## 4. Change the default join role
 
 **Where it starts.** Settings → Security → `Default join role` select
-(`guest` / `moderator`) → `onRoleSelect`.
+(`guest` / `cohost`) → `onRoleSelect`.
 
 **Preconditions.** Owner. `owner` is not offered and is refused if sent
 (`invalid_payload`); explicit `null` is also refused (this field is not
@@ -262,7 +262,7 @@ new modes (see `02-playback.md` §8).
 ## 7. Change a participant's role
 
 **Where it starts.** Viewers strip (`RoomPresence.vue`), the owner's
-per-viewer menu (`aria-label="Actions for <name>"`) → `Owner`, `Moderator` or
+per-viewer menu (`aria-label="Actions for <name>"`) → `Owner`, `Co-host` or
 `Guest` checkbox (one checked). Rendered only when `presenceActions` allows it:
 owner on any viewer other than themselves.
 
@@ -271,7 +271,7 @@ owner on any viewer other than themselves.
 `PUT /api/rooms/{id}/participants/{userId}/role` body `{role, identity?}`.
 Failures toast `Role not changed` + message; success needs no local step.
 
-**Wire.** `PUT …/role` body `ParticipantRoleRequest {role: "moderator" |
+**Wire.** `PUT …/role` body `ParticipantRoleRequest {role: "cohost" |
 "guest", identity?}` → `200` snapshot payload.
 
 **Backend chain.** `crates/api/src/routes/rooms/role.rs:
@@ -304,7 +304,7 @@ set_role`: resolve actor (session or verified pair), owner-only
 ## 8. Kick a participant
 
 **Where it starts.** Same per-viewer menu → `Kick` (owner: any non-owner;
-moderator: guests only).
+co-host: guests only).
 
 **Frontend chain.** `useParticipantModeration.kick(userId)` →
 `web/src/api/http/rooms.ts:kickParticipant` →
@@ -314,7 +314,7 @@ moderator: guests only).
 
 **Backend chain.** `crates/api/src/routes/rooms/kick.rs:kick_participant` →
 `crates/realtime/src/room/participant_kick.rs:apply_kick`:
-resolve actor; owner or moderator (`unauthorized`); target non-blank and not
+resolve actor; owner or co-host (`unauthorized`); target non-blank and not
 self (`cannot_kick_self`); target a participant (`target_not_in_room`);
 owner only (anyone but self); remove the participant
 (drops their pointer), log `participant.kick`, persist, then publish in this

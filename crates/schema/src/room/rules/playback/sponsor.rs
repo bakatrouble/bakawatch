@@ -4,8 +4,8 @@
 //! When the projected playhead enters a segment whose category the room sets
 //! to `skip`, the room records a pending skip. After [`SKIP_GRACE_MS`] the
 //! room seeks to the segment end and logs `playback.skip`. An owner or
-//! moderator can cancel the pending skip during the grace: the room then
-//! plays through that segment instance. An owner or moderator can undo the
+//! co-host can cancel the pending skip during the grace: the room then
+//! plays through that segment instance. An owner or co-host can undo the
 //! last skip: the room seeks back to the segment start and plays it through.
 //! A seek back before a cancelled segment clears the cancellation, so the
 //! segment is skipped again on the next pass. A segment that runs to the end
@@ -175,7 +175,7 @@ impl RoomState {
         before != self.playback.sponsor
     }
 
-    // Owner or moderator cancels the pending skip. Infallible once parsed.
+    // Owner or co-host cancels the pending skip. Infallible once parsed.
     //
     /// @channel /api/ws
     /// Cancel the pending SponsorBlock skip.
@@ -210,7 +210,7 @@ impl RoomState {
         );
     }
 
-    // Owner or moderator undoes the last automatic skip. Infallible once parsed.
+    // Owner or co-host undoes the last automatic skip. Infallible once parsed.
     //
     /// @channel /api/ws
     /// Undo the last automatic SponsorBlock skip.

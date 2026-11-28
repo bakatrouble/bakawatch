@@ -40,7 +40,7 @@ pub struct Model {
     pub join_password_hash: Option<String>,
     pub join_password_salt: Option<String>,
     pub admission_version: i64,
-    /// `owner`, `moderator`, or `guest`.
+    /// `owner`, `cohost`, or `guest`.
     pub default_join_role: Role,
     /// Durable CAS fence, bumped on every durable write.
     pub revision: i64,

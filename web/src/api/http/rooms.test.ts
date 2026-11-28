@@ -45,11 +45,11 @@ describe('updateParticipantRole', () => {
     it('sends role plus the anonymous pair and resolves the snapshot', async () => {
         ok(snapshot());
         const pair = { userId: 'anon-1', userSecret: 's3cret' };
-        const data = await updateParticipantRole('room-1', 'guest-1', 'moderator', pair);
+        const data = await updateParticipantRole('room-1', 'guest-1', 'cohost', pair);
         expect(data.roomId).toBe('room-1');
         expect(sdkMock).toHaveBeenCalledWith({
             path: { id: 'room-1', userId: 'guest-1' },
-            body: { role: 'moderator', identity: { userId: 'anon-1', userSecret: 's3cret' } },
+            body: { role: 'cohost', identity: { userId: 'anon-1', userSecret: 's3cret' } },
         });
     });
 

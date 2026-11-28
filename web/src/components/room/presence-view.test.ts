@@ -18,12 +18,12 @@ function viewer(overrides: Partial<PresenceUser>): PresenceUser {
 }
 
 describe('presenceActions', () => {
-    it('gives the owner a role change and kick on guests and moderators', () => {
+    it('gives the owner a role change and kick on guests and co-hosts', () => {
         expect(presenceActions(viewer({ role: 'guest' }), 'owner')).toEqual({
             changeRole: true,
             kick: true,
         });
-        expect(presenceActions(viewer({ role: 'moderator' }), 'owner')).toEqual({
+        expect(presenceActions(viewer({ role: 'cohost' }), 'owner')).toEqual({
             changeRole: true,
             kick: true,
         });
@@ -36,9 +36,9 @@ describe('presenceActions', () => {
         });
     });
 
-    it('gives a moderator no role or kick actions on anyone', () => {
-        for (const role of ['guest', 'moderator', 'owner', null] as const) {
-            expect(presenceActions(viewer({ role }), 'moderator')).toEqual({
+    it('gives a co-host no role or kick actions on anyone', () => {
+        for (const role of ['guest', 'cohost', 'owner', null] as const) {
+            expect(presenceActions(viewer({ role }), 'cohost')).toEqual({
                 changeRole: false,
                 kick: false,
             });
@@ -46,7 +46,7 @@ describe('presenceActions', () => {
     });
 
     it('gives a guest no actions on anyone', () => {
-        for (const role of ['guest', 'moderator', 'owner', null] as const) {
+        for (const role of ['guest', 'cohost', 'owner', null] as const) {
             expect(presenceActions(viewer({ role }), 'guest')).toEqual({
                 changeRole: false,
                 kick: false,
@@ -59,7 +59,7 @@ describe('presenceActions', () => {
             changeRole: false,
             kick: false,
         });
-        expect(presenceActions(viewer({ isSelf: true, role: 'guest' }), 'moderator')).toEqual({
+        expect(presenceActions(viewer({ isSelf: true, role: 'guest' }), 'cohost')).toEqual({
             changeRole: false,
             kick: false,
         });
@@ -76,7 +76,7 @@ describe('presenceActions', () => {
 describe('presence labels', () => {
     it('names a missing role as a viewer', () => {
         expect(roleLabel(null)).toBe('Viewer');
-        expect(roleLabel('moderator')).toBe('Moderator');
+        expect(roleLabel('cohost')).toBe('Co-host');
     });
 
     it('puts the error text on the tooltip', () => {

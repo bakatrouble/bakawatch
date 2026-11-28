@@ -14,7 +14,7 @@ Data comes from the room feed's presenceUsers.
     import { presenceActions, roleLabel } from './presence-view';
     import RoomPresenceRow from './RoomPresenceRow.vue';
 
-    const ROLE_OPTIONS: ParticipantRole[] = ['owner', 'moderator', 'guest'];
+    const ROLE_OPTIONS: ParticipantRole[] = ['owner', 'cohost', 'guest'];
 
     const props = defineProps<{ users: PresenceUser[]; viewerRole: RoomRole | null }>();
     const emit = defineEmits<{

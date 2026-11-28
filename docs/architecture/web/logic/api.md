@@ -231,7 +231,7 @@ Re-exports `ParticipantKickRequest`, `ParticipantRoleRequest`,
 | `MyRoomRow` | `{roomId, displayName?, createdAt, hasPassword, defaultJoinRole, permanent, currentItem: MyRoomCurrentItem \| null, viewerCount}`; `createdAt` is an RFC 3339 string. |
 | `listMyRooms()` | Plain `fetch` to `<API_BASE>/api/me/rooms` with `credentials: 'same-origin'` (no generated operation exists). 401 → `not-logged-in`; other non-2xx → `rooms-failed`; a JSON parse error or a body without a `rooms` array → `rooms-failed`. Validates rows with `isMyRoomRow`, returns at most 200. Telemetry: `logApiFailure` on every failure path. |
 | `deleteRoom(id, confirm)` | `DELETE /api/rooms/{id}` with `{confirm, identity?}` (pair when present). 400 `confirm_mismatch` → `confirm-mismatch`; 401 `not-logged-in`; 403 `not-allowed`; 404 `not-found`; else `delete-failed`. |
-| `ParticipantRole` | `'moderator' \| 'guest'`. |
+| `ParticipantRole` | `'cohost' \| 'guest'`. |
 | `updateParticipantRole(id, targetUserId, role, anonymous?)` | `PUT /api/rooms/{id}/participants/{userId}/role {role, identity?}` → `RoomSnapshotPayload`. `last_owner` → `last-owner`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `role-failed`. |
 | `AnonymousRoomPair` | `{userId, userSecret}`. |
 | `patchRoomSettings(id, patch, anonymous?)` | `PATCH /api/rooms/{id}/settings {…patch, identity?}` → `RoomSnapshotPayload` (the new `roomId` after a rename). `slug_taken` → `slug-taken`; `slug_invalid` → `slug-invalid`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `settings-failed`. Tri-state fields clear on explicit `null` (`joinPassword`, `youtubeIframe`, `displayName`). |

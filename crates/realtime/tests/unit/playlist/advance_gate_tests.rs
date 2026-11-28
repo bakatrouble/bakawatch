@@ -126,7 +126,7 @@ fn guest_ended_with_unknown_duration_is_rejected() {
 }
 
 /// A member with the mutation permission may still end an item whose
-/// duration the server does not know (a moderator's player really ended).
+/// duration the server does not know (a co-host's player really ended).
 #[test]
 fn mutator_ended_with_unknown_duration_is_accepted() {
     let mut state = paused_state(None, 600_000);

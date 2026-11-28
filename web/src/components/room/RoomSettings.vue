@@ -76,7 +76,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
 
     const roleItems = [
         { label: 'guest', value: 'guest' },
-        { label: 'moderator', value: 'moderator' },
+        { label: 'Co-host', value: 'cohost' },
     ];
 
     const youtubeItems = [
@@ -116,7 +116,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
     }
 
     async function onRoleSelect(value: unknown): Promise<void> {
-        if (value === 'guest' || value === 'moderator') {
+        if (value === 'guest' || value === 'cohost') {
             roleDraft.value = value;
             await props.controller.setDefaultRole(value);
         }

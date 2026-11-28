@@ -112,7 +112,7 @@ fn json_round_trip_uses_camel_case_names() {
     s.add_participant(
         "u1",
         Participant {
-            role: Role::Moderator,
+            role: Role::CoHost,
             username: Some("mo".to_owned()),
             connected_at: from_unix_millis(42),
             presence: PresenceFields::default(),

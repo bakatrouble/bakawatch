@@ -1,7 +1,7 @@
 //! Presence, seek-preview, shared-pointer, and viewer-preference mutations.
 //!
 //! Pure `apply_*` functions over [`RoomState`](crate::room::RoomState): the transport persists
-//! (CAS on live, direct on fake) and fans out. The gate restricts these to owner/moderator;
+//! (CAS on live, direct on fake) and fans out. The gate restricts these to owner/co-host;
 //! the WS buckets for `seek:preview` and `participant:update` run in the router. Every failure
 //! nacks `invalid_payload` (`room_not_found` for unknown rooms at the call site).
 
@@ -63,7 +63,7 @@ impl RoomState {
     /// Guests that never sent a heartbeat (`updatedAt` still `0`) and joined
     /// before `cutoff_ms`. A row like that is a leftover, not a viewer: an
     /// unknown age is never hidden, so it would stay in the list forever.
-    /// Owners and moderators keep their offline rows on purpose and are
+    /// Owners and co-hosts keep their offline rows on purpose and are
     /// never leftovers.
     #[must_use]
     pub fn unheartbeated_before(&self, cutoff_ms: i64) -> Vec<String> {

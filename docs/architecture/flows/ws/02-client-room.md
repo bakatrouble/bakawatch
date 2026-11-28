@@ -174,7 +174,7 @@ per `(room, user)` before the password verify (`RoomLimits`,
   name, SponsorBlock settings, control clock baseline). The page adopts a
   slug only when the snapshot names a different one (a rename,
   `adoptRoomId` → `router.replace`).
-- `session:capabilities` → role (`owner`/`moderator`/`guest`), `isOwner`,
+- `session:capabilities` → role (`owner`/`cohost`/`guest`), `isOwner`,
   `viewerToken` + `userId` stored as the viewer capability used to build
   `/api/media/local/...` sources.
 - `room:join:rejected` with `room_not_found` → `useRoomConnection`

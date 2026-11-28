@@ -87,7 +87,7 @@ pub struct PlaybackSkipDetail {
     pub to_ms: i64,
 }
 
-/// A moderator cancelled the pending skip.
+/// A co-host cancelled the pending skip.
 /// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -97,7 +97,7 @@ pub struct PlaybackSkipCancelledDetail {
     pub end_ms: i64,
 }
 
-/// A moderator undid the last automatic skip.
+/// A co-host undid the last automatic skip.
 /// @openapi
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]

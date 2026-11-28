@@ -87,7 +87,7 @@ where
             "anonymous identity does not match this room",
         ));
     }
-    // Room role: the stored participant row (owners and moderators keep one
+    // Room role: the stored participant row (owners and co-hosts keep one
     // while offline), else the room's default join role (what a joined socket
     // without a stored row would gate as). The final call is the shared gate
     // decision, not a copy of it.
@@ -99,7 +99,7 @@ where
         });
     if !(SessionKind::Room).can_mutate(role) {
         return Err(AuthDeny::denied(
-            "owner or moderator role required for playlist mutations",
+            "owner or co-host role required for playlist mutations",
         ));
     }
     Ok(PlaylistAccess {

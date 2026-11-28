@@ -28,7 +28,7 @@ crate::variant_name::variant_str!(AdvanceReason);
 ///
 /// Applies only when `itemId` is the current item's id (duplicates and
 /// stale reports are no-ops); the last item is never removed. `reason` is
-/// `skip` (the skip button, owner/moderator only) or `ended` (a viewer's
+/// `skip` (the skip button, owner/co-host only) or `ended` (a viewer's
 /// end-of-media report, accepted from any joined member and deduped by id).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

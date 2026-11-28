@@ -163,8 +163,8 @@ capabilities frame, `retryJoin`, or `connect` clears it.
 
 `security` is `RoomSecurityPublic`:
 `joinPasswordEnabled` (bool), `joinPasswordUpdatedAt` (i64?, omitted when
-absent), `admissionVersion` (u64), `defaultJoinRole` (`owner`/`moderator`/`guest`
-— in practice `guest` or `moderator`). The password hash and salt never leave
+absent), `admissionVersion` (u64), `defaultJoinRole` (`owner`/`cohost`/`guest`
+— in practice `guest` or `cohost`). The password hash and salt never leave
 the server.
 
 ### Emitters
@@ -194,7 +194,7 @@ state.
 
 `{type: "session:capabilities", roomId, payload: {roomId, userId, role, canMutate, viewerToken?}}`.
 
-`role` is `owner` / `moderator` / `guest`; `canMutate` is `role != guest`;
+`role` is `owner` / `cohost` / `guest`; `canMutate` is `role != guest`;
 `viewerToken` appears only when a range-route capability was minted (join on a
 local-file-capable store, or `viewer:remint`).
 

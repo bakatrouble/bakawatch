@@ -24,18 +24,18 @@ async fn non_owner_sessions_cannot_change_roles() {
     let mut state = owner_room_with_guest(&owner_uid, &guest_uid);
     state.add_participant(
         &mod_uid,
-        Participant::new(Role::Moderator, from_unix_millis(1)),
+        Participant::new(Role::CoHost, from_unix_millis(1)),
         1,
     );
     put_room(&store, &state).await;
 
-    // Moderators and guests both read `unauthorized`.
+    // Co-hosts and guests both read `unauthorized`.
     for cookie in [&mod_cookie, &guest_cookie] {
         let (status, body) = put_role(
             app(store.clone(), &sessions),
             "room-1",
             &guest_uid,
-            json!({ "role": "moderator" }),
+            json!({ "role": "cohost" }),
             Some(cookie),
         )
         .await;
@@ -47,7 +47,7 @@ async fn non_owner_sessions_cannot_change_roles() {
         app(store.clone(), &sessions),
         "room-1",
         &guest_uid,
-        json!({ "role": "moderator" }),
+        json!({ "role": "cohost" }),
         None,
     )
     .await;
@@ -88,7 +88,8 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
         .await
         .expect("identity hash");
 
-    let pair = json!({ "identity": {"userId": "anon-1", "userSecret": "anon-secret"}, "role": "moderator" });
+    let pair =
+        json!({ "identity": {"userId": "anon-1", "userSecret": "anon-secret"}, "role": "cohost" });
     let (status, _) = put_role(
         app(store.clone(), &sessions),
         "room-1",
@@ -100,7 +101,7 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
         read_room(&store, "room-1").await.participants["anon-2"].role,
-        Role::Moderator
+        Role::CoHost
     );
 
     // A wrong secret never reaches the role decision.
@@ -116,7 +117,7 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
     assert_eq!(body["error"], "unauthorized");
     assert_eq!(
         read_room(&store, "room-1").await.participants["anon-2"].role,
-        Role::Moderator
+        Role::CoHost
     );
 
     // A verified non-owner still reads `unauthorized`.
@@ -124,7 +125,7 @@ async fn anonymous_owner_uses_the_browser_kept_pair() {
         app(store.clone(), &sessions),
         "room-1",
         "anon-2",
-        json!({ "identity": {"userId": "anon-2", "userSecret": "guest-secret"}, "role": "moderator" }),
+        json!({ "identity": {"userId": "anon-2", "userSecret": "guest-secret"}, "role": "cohost" }),
         None,
     )
     .await;

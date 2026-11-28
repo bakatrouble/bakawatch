@@ -87,7 +87,7 @@ The last item is never removed by advance.
 
 ## rooms/playlist/import.rs
 
-`playlist:import {previewId, entryIds[]}` (owner/moderator; gated in the
+`playlist:import {previewId, entryIds[]}` (owner/co-host; gated in the
 router). The preview is loaded by id, the room id and caller id must both match
 the record, then each entry is handled on its own. No resolver runs per entry
 here; resolution stays lazy (first play), except the REST driver resolving the

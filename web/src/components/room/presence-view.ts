@@ -4,7 +4,7 @@
 import type { PresenceUser } from '../../composables/useRoomFeed';
 
 interface PresenceActions {
-    // Set the target to owner, moderator or guest (owner only).
+    // Set the target to owner, co-host or guest (owner only).
     changeRole: boolean;
     // Remove the target from the room.
     kick: boolean;
@@ -14,7 +14,7 @@ const NO_ACTIONS: PresenceActions = { changeRole: false, kick: false };
 
 // Owner: any entry but their own; the role change covers all three roles
 // (the server refuses demoting the last owner). Kick on everyone but owners.
-// Everyone else, including moderators, gets nothing.
+// Everyone else, including co-hosts, gets nothing.
 export function presenceActions(
     user: Pick<PresenceUser, 'isSelf' | 'role'>,
     viewerRole: string | null,
@@ -32,15 +32,18 @@ export function roleLabel(role: string | null): string {
     if (!role) {
         return 'Viewer';
     }
+    if (role === 'cohost') {
+        return 'Co-host';
+    }
     return role.charAt(0).toUpperCase() + role.slice(1);
 }
 
-// Owner red, moderator orange (the app's primary), everyone else neutral.
+// Owner red, co-host orange (the app's primary), everyone else neutral.
 export function roleClass(role: string | null): string {
     if (role === 'owner') {
         return 'bg-destructive';
     }
-    if (role === 'moderator') {
+    if (role === 'cohost') {
         return 'bg-primary';
     }
     return 'bg-muted-foreground';

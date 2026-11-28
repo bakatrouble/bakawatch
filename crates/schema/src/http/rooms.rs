@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 // /api/rooms/{id}/participants/{userId}/role`).
 
 /// `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new
-/// role for one participant (`moderator` or `guest`; `owner` is rejected
+/// role for one participant (`cohost` or `guest`; `owner` is rejected
 /// as `invalid_payload`). Anonymous owners pass their browser-kept identity;
 /// logged-in callers only send the role.
 /// @openapi
@@ -111,7 +111,7 @@ pub struct MyRoomRow {
     /// swept; random-slug rooms are temporary and cleaned up after 24 h empty.
     /// Effective value (custom-slug rooms read as permanent via `is_permanent`).
     pub permanent: bool,
-    /// Role newcomers join with (`guest` or `moderator`).
+    /// Role newcomers join with (`guest` or `cohost`).
     pub default_join_role: Role,
     /// Current playlist item; null when nothing is queued.
     pub current_item: Option<CurrentItem>,
@@ -248,7 +248,7 @@ pub struct RoomSettingsPatch {
     /// Join password: string sets it (empty is rejected), null clears it.
     #[serde(default, deserialize_with = "crate::tri_state::opt_opt")]
     pub join_password: Option<Option<String>>,
-    /// Default role for newly joined users (`moderator` or `guest`).
+    /// Default role for newly joined users (`cohost` or `guest`).
     /// Explicit null is rejected (`invalid_payload`): unlike the tri-state
     /// fields, there is no "clear" for the default role.
     #[serde(default, deserialize_with = "crate::tri_state::opt_opt")]

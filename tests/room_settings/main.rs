@@ -3,7 +3,7 @@
 //! via `oneshot` with a real `SessionManagerLayer` over `MemoryStore`).
 //! Shared plumbing lives in [`helpers`]; scenarios are [`owner`]
 //! (owner password, empty, and invalid payloads), [`roles`] (guest and
-//! moderator limits), and [`anonymous`] (anonymous owner/moderator pairs).
+//! co-host limits), and [`anonymous`] (anonymous owner/co-host pairs).
 
 #![allow(
     clippy::unwrap_used,

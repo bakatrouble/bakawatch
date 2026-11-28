@@ -51,7 +51,7 @@ function setup(canControl: boolean, initial: SponsorPlaybackView | null = null) 
 }
 
 describe('useSponsorBlockToasts', () => {
-    it('shows the in-progress toast with Cancel for an owner or moderator', async () => {
+    it('shows the in-progress toast with Cancel for an owner or co-host', async () => {
         const { sponsor, sent } = setup(true);
         sponsor.value = pending(10);
         await nextTick();

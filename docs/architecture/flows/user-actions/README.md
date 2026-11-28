@@ -90,7 +90,7 @@ flowchart LR
 
 - **No test ids.** The web app sets no `data-testid` attributes; elements are
   named by visible text, `aria-label`, `title`, or component.
-- **Roles.** `owner` / `moderator` / `guest` come from the room record. The
+- **Roles.** `owner` / `cohost` / `guest` come from the room record. The
   server gate (`crates/schema/src/room/rules/gate.rs`) is authoritative; the UI
   hides or disables controls for guests but the server re-checks every
   mutation.

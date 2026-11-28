@@ -5,7 +5,7 @@
 //! remove, retry, move, import — live here.
 //! Each handler loads the room, authorizes through
 //! [`authorize_playlist_mutation`](self::access::authorize_playlist_mutation)
-//! (session account or anonymous pair, owner-or-moderator via the shared
+//! (session account or anonymous pair, owner-or-co-host via the shared
 //! gate), runs the same pure reducer the WS path ran
 //! ([`playlist_cmd`](bakawatch_realtime::playlist::cmd),
 //! [`playlist_local`](bakawatch_realtime::playlist::local),

@@ -82,7 +82,7 @@ pub fn room_renamed_event(old_room_id: &str, next_room_id: &str) -> ServerMessag
     ServerMessage::room_renamed(old_room_id, next_room_id)
 }
 
-// `room:kicked`: this socket's user was removed from the room by a moderator
+// `room:kicked`: this socket's user was removed from the room by a co-host
 // or the owner. Fanned out with a room-target so only the removed user's
 // sockets get it; the transport then drops the room from their membership.
 //
@@ -106,7 +106,7 @@ pub fn room_kicked_event(room_id: &str) -> ServerMessage {
 pub fn presence_entries(state: &RoomState) -> Vec<PresenceEntry> {
     // Join order, then id: iterating the participant map alone reorders the
     // list between batches, which made the viewers strip jump around. Offline
-    // owners and moderators keep their role but are not viewers.
+    // owners and co-hosts keep their role but are not viewers.
     let mut ids: Vec<&String> = state
         .participants
         .iter()

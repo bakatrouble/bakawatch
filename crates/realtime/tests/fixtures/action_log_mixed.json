@@ -25,7 +25,7 @@
         "action": "participant.role",
         "actorId": "owner-0",
         "at": "2024-01-01T00:00:04Z",
-        "detail": { "targetId": "guest-1", "role": "moderator" }
+        "detail": { "targetId": "guest-1", "role": "cohost" }
     },
     {
         "action": "playback:pause",

@@ -60,7 +60,7 @@ pub fn apply_join(
         return Err(JoinReject::InvalidPassword);
     }
     password.verdict?;
-    // A user who still holds a durable owner or moderator role joins with it;
+    // A user who still holds a durable owner or co-host role joins with it;
     // everyone else joins with the room's default role.
     let role = match state.participants.get(caller.user_id()) {
         Some(entry) if entry.role != Role::Guest => entry.role,

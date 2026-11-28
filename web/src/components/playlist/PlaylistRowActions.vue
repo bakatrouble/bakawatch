@@ -1,4 +1,4 @@
-<!-- The owner/moderator action group of one playlist row, drawn inline in the row's
+<!-- The owner/co-host action group of one playlist row, drawn inline in the row's
 URL line beside the media link. The current row (index 0) gets skip plus the
 advance dropdown; other rows get remove. An errored row gets retry and remove. -->
 <script setup lang="ts">

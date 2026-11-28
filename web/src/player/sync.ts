@@ -18,7 +18,7 @@ export type { RemoteSeekPreview };
 // room:control never sends the same mutation straight back.
 export const REMOTE_SEEK_LOCKOUT_MS = 750;
 
-// Buffering wait from room:control: the moderators and owners the room is
+// Buffering wait from room:control: the co-hosts and owners the room is
 // holding for, and the ones dropped at the stall cap during this wait.
 export interface RoomWait {
     viewers: string[];
@@ -136,10 +136,10 @@ function toStallNotice(raw: unknown): StallNotice | null {
 }
 
 // session:capabilities decides who may mutate: owner and
-// moderator may, guests may not. Unknown shapes fail closed to null.
+// co-host may, guests may not. Unknown shapes fail closed to null.
 export function toRoomRole(message: WireMessage): RoomRole | null {
     const role = asString(message.role) ?? asString(message.roomRole);
-    return role === 'owner' || role === 'moderator' || role === 'guest' ? role : null;
+    return role === 'owner' || role === 'cohost' || role === 'guest' ? role : null;
 }
 
 // An in-progress scrub by another user, when the frame carries one.

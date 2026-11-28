@@ -97,7 +97,7 @@ merged record on the room state channel on a successful CAS (inside
 Purpose: a user is an owner while its participant role is `Role::Owner`. Owners
 are equal; the room record has no owner field. A departed owner keeps its role
 as an offline entry (`Participant::offline`). The room keeps a connected owner
-through succession: when none is connected, the oldest connected moderator
+through succession: when none is connected, the oldest connected co-host
 (then the oldest connected guest) is promoted.
 
 Depends on: `crate::room::state::append_action_log`,
@@ -109,7 +109,7 @@ Depends on: `crate::room::state::append_action_log`,
 | `owner_count` | `fn owner_count(&self) -> usize` | Owners, connected or not. |
 | `is_owner` | `fn is_owner(&self, user_id: &str) -> bool` | Role check. |
 | `has_connected_owner` | `fn has_connected_owner(&self) -> bool` | An owner with a socket. |
-| `successor_candidate` | `fn successor_candidate(&self) -> Option<String>` | Oldest connected moderator, else oldest connected guest; ties break on user id. |
+| `successor_candidate` | `fn successor_candidate(&self) -> Option<String>` | Oldest connected co-host, else oldest connected guest; ties break on user id. |
 | `promote_successor` | `fn promote_successor(&mut self, now_ms: i64, action_log_limit: usize) -> Option<String>` | `None` while a connected owner exists or no candidate is connected. Otherwise sets the candidate's role to `Owner`, bumps `generation` and `updated_at`, and appends `participant.role` (target = candidate, role = `owner`, no actor). Pure. |
 
 Side effects: mutates state only; the caller persists (fenced CAS write) and
@@ -152,7 +152,7 @@ Depends on: `crate::dispatch::join::SessionKind`, `bakawatch_schema::room::Role`
 | `UNAUTHORIZED_CODE` | `pub const &str = "unauthorized"` | `room:error` code. |
 | `OpClass` | `enum { Mutate }` | Mutation class of a C2S type. |
 | `op_class_for` | `fn op_class_for(msg_type: &str) -> Option<OpClass>` | Playback commands, `sponsorblock:cancel/undo`, `playlist:item:error/duration/title`, `playlist:preview`, `seek:preview`, `viewer:media:preferences`, `local-media:chunk/ready` → `Mutate`. Everything else (including `room:join`, `playlist:advance`, `participant:update`) → `None` (not gated here). |
-| `can_mutate` | `fn can_mutate(_session_kind: SessionKind, role: Role) -> bool` | `Owner | Moderator`. |
+| `can_mutate` | `fn can_mutate(_session_kind: SessionKind, role: Role) -> bool` | `Owner | Co-host`. |
 | `authorize_advance` | `fn authorize_advance(role: Role, reason: &str) -> bool` | `skip` needs `can_mutate`; `ended` is allowed for every role; unknown reasons `false`. Runs in the transport; the advance op adds the duration check. |
 | `authorize` | `fn authorize(session_kind: SessionKind, role: Role, msg_type: &str) -> bool` | `None` class → `true`; `Mutate` → `can_mutate`. |
 
@@ -170,7 +170,7 @@ Depends on: `bakawatch_schema::room::{Role, RoomState}`, `thiserror`.
 
 | Item | Signature | Behaviour |
 | --- | --- | --- |
-| `RoomSecurityError` | `enum { Hash(String), EmptyPassword, InvalidDefaultRole }` | `password hashing failed: {0}`, `join password must not be empty`, `default join role must be guest or moderator, not owner`. `PartialEq, Eq`. |
+| `RoomSecurityError` | `enum { Hash(String), EmptyPassword, InvalidDefaultRole }` | `password hashing failed: {0}`, `join password must not be empty`, `default join role must be guest or co-host, not owner`. `PartialEq, Eq`. |
 | `ParticipantRoleError` | `enum { UnknownParticipant, LastOwner }` | Wire `target_not_in_room` / `last_owner`. |
 | `apply_join_password` | `fn apply_join_password(state: &mut RoomState, phc_hash: String, salt: Option<String>, now_ms: i64)` | Stores hash+salt, enables the password, stamps `join_password_updated_at`, calls `bump_admission`. |
 | `clear_join_password` | `fn clear_join_password(state: &mut RoomState, now_ms: i64)` | Clears hash+salt, disables, stamps, bumps admission. |
@@ -217,7 +217,7 @@ Side effects: one Valkey hash read for anonymous callers.
 
 ## room/participant_kick.rs — kick a participant
 
-Purpose: enforce who may kick (owner: anyone but self; moderators: none
+Purpose: enforce who may kick (owner: anyone but self; co-hosts: none
 only), remove the row, log `participant.kick`, and publish the removal. A
 kicked user may rejoin immediately.
 
@@ -232,8 +232,8 @@ Depends on: `crate::dispatch::presence_batch_event`,
 | --- | --- | --- |
 | `KickRefusal` | `enum { Forbidden, Unauthorized, RoomNotFound, TargetNotInRoom, CannotKickSelf, Internal }` | Mapped by the API to HTTP statuses. |
 | `KickAttempt<'a, F>` | `struct { room_id: &'a str, target: &'a str, session_actor: F, anonymous: Option<(&'a str, &'a str)>, action_log_limit: u32 }` | One request as the API received it; `target` is trimmed inside. |
-| `may_kick` (private) | `fn may_kick(actor_is_owner: bool, actor_role: Option<Role>, target_role: Role) -> bool` | Owner: anyone; moderator: guests only. |
-| `apply_kick` | `async fn apply_kick<F>(store: &Store, hub: Option<&RoomHub>, attempt: KickAttempt<'_, F>) -> Result<RoomState, KickRefusal>` | Loads the room (`RoomNotFound`/`Internal`), resolves the actor, checks owner via `check_owner`, requires owner or moderator, trims and validates the target (non-empty, not self, participant), applies `may_kick`, then mutates a clone: `remove_participant` + `participant_action_entry("participant.kick", ...)`, the fenced CAS write, and finally publishes `room:kicked` (targeted to the kicked user, first), `room:snapshot` + `room:admission:changed` (`publish_room_changed`), and `presence:batch`. |
+| `may_kick` (private) | `fn may_kick(actor_is_owner: bool, actor_role: Option<Role>, target_role: Role) -> bool` | Owner: anyone; co-host: guests only. |
+| `apply_kick` | `async fn apply_kick<F>(store: &Store, hub: Option<&RoomHub>, attempt: KickAttempt<'_, F>) -> Result<RoomState, KickRefusal>` | Loads the room (`RoomNotFound`/`Internal`), resolves the actor, checks owner via `check_owner`, requires owner or co-host, trims and validates the target (non-empty, not self, participant), applies `may_kick`, then mutates a clone: `remove_participant` + `participant_action_entry("participant.kick", ...)`, the fenced CAS write, and finally publishes `room:kicked` (targeted to the kicked user, first), `room:snapshot` + `room:admission:changed` (`publish_room_changed`), and `presence:batch`. |
 
 Side effects: one fenced CAS write; two room-wide publishes and one
 targeted publish when a hub is present; one action-log entry.

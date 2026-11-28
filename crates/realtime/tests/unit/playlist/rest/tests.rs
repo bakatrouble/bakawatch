@@ -11,7 +11,7 @@ fn state_with_roles() -> RoomState {
     let mut state = create_room_state("room-1", "owner-1", OwnerKind::User, 1);
     state.participants.insert(
         "mod-1".to_owned(),
-        Participant::new(Role::Moderator, from_unix_millis(1)),
+        Participant::new(Role::CoHost, from_unix_millis(1)),
     );
     state.participants.insert(
         "guest-1".to_owned(),
@@ -57,7 +57,7 @@ fn denied(result: &Result<Role, AuthDeny>) -> bool {
 }
 
 #[tokio::test]
-async fn anonymous_owner_and_moderator_are_allowed() {
+async fn anonymous_owner_and_cohost_are_allowed() {
     let rooms = fake().await;
     let state = rooms.live.get_state("room-1").await.unwrap().unwrap();
     assert_eq!(
@@ -66,7 +66,7 @@ async fn anonymous_owner_and_moderator_are_allowed() {
     );
     assert_eq!(
         decide(&rooms, &state, Some("mod-1"), Some("s-mod")).await,
-        Ok(Role::Moderator)
+        Ok(Role::CoHost)
     );
 }
 
@@ -111,7 +111,7 @@ async fn denials_carry_the_shared_gate_rule() {
     let state = rooms.live.get_state("room-1").await.unwrap().unwrap();
     for (user, secret, role) in [
         ("owner-1", "s-owner", Role::Owner),
-        ("mod-1", "s-mod", Role::Moderator),
+        ("mod-1", "s-mod", Role::CoHost),
     ] {
         let access = authorize_playlist_mutation(
             &rooms,

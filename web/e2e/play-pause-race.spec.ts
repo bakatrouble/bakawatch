@@ -1,4 +1,4 @@
-// Two moderators press the same play/pause button at nearly the same moment.
+// Two co-hosts press the same play/pause button at nearly the same moment.
 // The room must settle on one state, write one action-log entry per real
 // transition, and no client may re-send a command in reaction to a remote
 // apply (the echo guard).
@@ -105,7 +105,7 @@ function pressPlayPause(page: Page) {
     return page.keyboard.press('k');
 }
 
-test('two moderators pressing play/pause together settle with one entry per transition', async ({
+test('two co-hosts pressing play/pause together settle with one entry per transition', async ({
     page,
     browser,
 }) => {
@@ -116,7 +116,7 @@ test('two moderators pressing play/pause together settle with one entry per tran
     await addMedia(page, MEDIA.long);
     await expectReady(page, 0);
 
-    // A second member, promoted to moderator so both can toggle playback.
+    // A second member, promoted to co-host so both can toggle playback.
     const other = await browser.newContext();
     const otherPage = await other.newPage();
     const otherFrames = await holdRoomFrames(otherPage);
@@ -124,7 +124,7 @@ test('two moderators pressing play/pause together settle with one entry per tran
     await joinRoom(otherPage, roomId);
     const otherName = await ownName(otherPage);
     await actionsFor(page, otherName).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Moderator', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true }).click();
     await expect(otherPage.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
@@ -226,7 +226,7 @@ test('a CPU-throttled viewer converges with the room after a race', async ({ pag
     await joinRoom(otherPage, roomId);
     const otherName = await ownName(otherPage);
     await actionsFor(page, otherName).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Moderator', exact: true }).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true }).click();
     await expect(otherPage.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
         timeout: TIMEOUTS.ui,
     });

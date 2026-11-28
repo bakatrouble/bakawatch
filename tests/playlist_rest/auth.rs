@@ -1,4 +1,4 @@
-//! Who may mutate the playlist: signed-in owners, anonymous moderators
+//! Who may mutate the playlist: signed-in owners, anonymous co-hosts
 //! and guests, outsiders, and signed-in non-participants.
 
 use axum::http::StatusCode;
@@ -18,7 +18,7 @@ fn plain_hub(store: &Store) -> RoomHub {
 }
 
 #[tokio::test]
-async fn anonymous_moderator_remove_ok_guest_forbidden() {
+async fn anonymous_cohost_remove_ok_guest_forbidden() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
 
@@ -29,7 +29,7 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
     );
     state.participants.insert(
         "mod-1".to_owned(),
-        Participant::new(Role::Moderator, from_unix_millis(1)),
+        Participant::new(Role::CoHost, from_unix_millis(1)),
     );
     state.participants.insert(
         "guest-1".to_owned(),
@@ -40,7 +40,7 @@ async fn anonymous_moderator_remove_ok_guest_forbidden() {
         store_identity(&store, "room-1", user, secret).await;
     }
 
-    // Moderator removes through the anonymous pair.
+    // Co-host removes through the anonymous pair.
     let (status, body) = call(
         app(store.clone(), &sessions, plain_hub(&store)),
         "DELETE",
@@ -129,17 +129,17 @@ async fn outsiders_unknown_rooms_and_bad_pairs_are_rejected() {
 }
 
 #[tokio::test]
-async fn signed_in_moderator_participant_allowed_stranger_denied() {
+async fn signed_in_cohost_participant_allowed_stranger_denied() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
     let (owner, _) = register(&sessions, &store, "Owner").await;
-    let (moderator, mod_cookie) = register(&sessions, &store, "Mod").await;
+    let (cohost, mod_cookie) = register(&sessions, &store, "Mod").await;
     let (_, stranger_cookie) = register(&sessions, &store, "Stranger").await;
 
     let mut state = room_with_items("room-1", &owner, vec![item("item-0", "a")]);
     state.participants.insert(
-        moderator.clone(),
-        Participant::new(Role::Moderator, from_unix_millis(1)),
+        cohost.clone(),
+        Participant::new(Role::CoHost, from_unix_millis(1)),
     );
     put_room(&store, &state).await;
     let build = || app(store.clone(), &sessions, plain_hub(&store));

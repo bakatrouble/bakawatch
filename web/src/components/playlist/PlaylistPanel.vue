@@ -1,8 +1,8 @@
 // Playlist panel: the room playlist from room:snapshot with // ingestStatus badges, mutation
-actions for owner/moderator (read-only for // guests), a single-URL add form, and the
-playlist-import dialog. // All sends go through the usePlaylist controller prop; snapshot // fan-out
-refreshes the list, so the panel emits no change events. Local-file // shares go through the
-useLocalShare controller prop.
+actions for owner/co-host (read-only for // guests), a single-URL add form, and the playlist-import
+dialog. // All sends go through the usePlaylist controller prop; snapshot // fan-out refreshes the
+list, so the panel emits no change events. Local-file // shares go through the useLocalShare
+controller prop.
 <script setup lang="ts">
     import {
         CheckIcon,

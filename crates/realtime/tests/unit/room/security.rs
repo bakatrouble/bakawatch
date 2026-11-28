@@ -74,12 +74,11 @@ fn public_view_contains_no_hash_or_salt() {
 }
 
 #[test]
-fn default_role_accepts_guest_and_moderator_but_rejects_owner() {
+fn default_role_accepts_guest_and_cohost_but_rejects_owner() {
     let mut s = sample_state();
     assert_eq!(s.room_security.default_join_role, Role::Guest);
-    s.set_default_role(Role::Moderator, 100)
-        .expect("moderator ok");
-    assert_eq!(s.room_security.default_join_role, Role::Moderator);
+    s.set_default_role(Role::CoHost, 100).expect("co-host ok");
+    assert_eq!(s.room_security.default_join_role, Role::CoHost);
     s.set_default_role(Role::Guest, 101).expect("guest ok");
     assert_eq!(s.room_security.default_join_role, Role::Guest);
     assert_eq!(
@@ -95,7 +94,7 @@ fn admission_version_increments_on_every_change() {
     let v0 = s.room_security.admission_version;
     set_test_password(&mut s, 100);
     assert_eq!(s.room_security.admission_version, v0 + 1);
-    s.set_default_role(Role::Moderator, 101).expect("role");
+    s.set_default_role(Role::CoHost, 101).expect("role");
     assert_eq!(s.room_security.admission_version, v0 + 2);
     s.clear_join_password(102);
     assert_eq!(s.room_security.admission_version, v0 + 3);
@@ -123,7 +122,7 @@ fn join_password_updated_at_changes_on_set_and_clear() {
 }
 
 #[test]
-fn participant_role_update_guest_to_moderator() {
+fn participant_role_update_guest_to_cohost() {
     use bakawatch_schema::room::Participant;
 
     let mut s = sample_state();
@@ -137,9 +136,9 @@ fn participant_role_update_guest_to_moderator() {
         Participant::new(Role::Guest, from_unix_millis(12)),
         13,
     );
-    s.set_participant_role("guest-1", Role::Moderator, 200)
+    s.set_participant_role("guest-1", Role::CoHost, 200)
         .expect("promote");
-    assert_eq!(s.participants["guest-1"].role, Role::Moderator);
+    assert_eq!(s.participants["guest-1"].role, Role::CoHost);
     assert_eq!(s.updated_at, from_unix_millis(200));
     assert_eq!(
         s.owner_ids(),
@@ -164,7 +163,7 @@ fn owner_role_edit_promotes_and_demotes_but_keeps_one_owner() {
     s.set_participant_role("guest-1", Role::Owner, 20)
         .expect("promote a guest to owner");
     assert_eq!(s.owner_ids(), ["guest-1", "owner-1"]);
-    s.set_participant_role("owner-1", Role::Moderator, 21)
+    s.set_participant_role("owner-1", Role::CoHost, 21)
         .expect("demote an offline owner while another owner exists");
     assert_eq!(s.owner_ids(), ["guest-1"]);
     assert_eq!(
@@ -202,7 +201,7 @@ fn participant_role_update_rejects_unknown_participant() {
         11,
     );
     assert_eq!(
-        s.set_participant_role("nobody", Role::Moderator, 200),
+        s.set_participant_role("nobody", Role::CoHost, 200),
         Err(ParticipantRoleError::UnknownParticipant)
     );
 }

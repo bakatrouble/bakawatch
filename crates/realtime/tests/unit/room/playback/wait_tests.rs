@@ -1,4 +1,4 @@
-//! Buffering wait: the room holds for a stalled moderator or owner, resumes
+//! Buffering wait: the room holds for a stalled co-host or owner, resumes
 //! when they recover, drops a stall at the cap, and yields to user intent.
 
 use bakawatch_schema::instant::from_unix_millis;
@@ -13,7 +13,7 @@ use bakawatch_schema::shared::ParticipantUpdateMessage;
 const NOW: i64 = 1_700_000_000_000;
 const LIMIT: u32 = 500;
 
-/// A playing room (not paused) with an owner, a moderator, and a guest.
+/// A playing room (not paused) with an owner, a co-host, and a guest.
 fn playing_room() -> RoomState {
     let mut state = create_room_state("room-1", "owner", OwnerKind::User, NOW);
     state.add_participant(
@@ -23,7 +23,7 @@ fn playing_room() -> RoomState {
     );
     state.add_participant(
         "mod",
-        Participant::new(Role::Moderator, from_unix_millis(NOW)),
+        Participant::new(Role::CoHost, from_unix_millis(NOW)),
         NOW,
     );
     state.add_participant(
@@ -85,7 +85,7 @@ fn stall_shorter_than_threshold_does_not_wait() {
 }
 
 #[test]
-fn moderator_stall_past_threshold_pauses_the_room_for_everyone() {
+fn cohost_stall_past_threshold_pauses_the_room_for_everyone() {
     let mut state = playing_room();
     stall(&mut state, "mod", NOW - 1_000);
     assert!(state.evaluate_wait(NOW, LIMIT));
@@ -97,7 +97,7 @@ fn moderator_stall_past_threshold_pauses_the_room_for_everyone() {
 }
 
 #[test]
-fn owner_stall_counts_like_a_moderator() {
+fn owner_stall_counts_like_a_cohost() {
     let mut state = playing_room();
     stall(&mut state, "owner", NOW - 1_000);
     assert!(state.evaluate_wait(NOW, LIMIT));

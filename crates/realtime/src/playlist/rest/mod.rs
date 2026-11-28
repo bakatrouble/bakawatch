@@ -50,7 +50,7 @@ impl From<&PlaylistCmdError> for PlaylistRestError {
             PlaylistCmdError::Ssrf(reason) => Self::Ssrf(reason.clone()),
             PlaylistCmdError::NotFound => Self::ItemNotFound,
             PlaylistCmdError::Unauthorized => {
-                Self::Unauthorized("owner or moderator role required for playlist mutations")
+                Self::Unauthorized("owner or co-host role required for playlist mutations")
             }
             PlaylistCmdError::OutOfRange | PlaylistCmdError::BadPayload => Self::InvalidPayload,
         }

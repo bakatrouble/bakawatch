@@ -25,7 +25,7 @@ async fn anonymous_owner_kicks_with_a_verified_pair() {
     );
     state.add_participant(
         "anon-mod",
-        Participant::new(Role::Moderator, from_unix_millis(1)),
+        Participant::new(Role::CoHost, from_unix_millis(1)),
         1,
     );
     state.add_participant(
@@ -66,7 +66,7 @@ async fn anonymous_owner_kicks_with_a_verified_pair() {
             .contains_key("anon-guest")
     );
 
-    // A verified moderator pair is still refused: kick is the owner's alone.
+    // A verified co-host pair is still refused: kick is the owner's alone.
     let (status, _) = kick(
         app(store.clone(), &sessions),
         "room-1",

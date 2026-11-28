@@ -28,16 +28,16 @@ async fn owner_promotes_guest_and_fans_out_snapshot_and_admission() {
         app_with_hub(store.clone(), &sessions, hub),
         "room-1",
         &guest_uid,
-        json!({ "role": "moderator" }),
+        json!({ "role": "cohost" }),
         Some(&cookie),
     )
     .await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["roomId"], "room-1");
-    assert_eq!(body["participants"][&guest_uid]["role"], "moderator");
+    assert_eq!(body["participants"][&guest_uid]["role"], "cohost");
     assert_eq!(
         read_room(&store, "room-1").await.participants[&guest_uid].role,
-        Role::Moderator
+        Role::CoHost
     );
     let mut events = Vec::new();
     while let Ok(event) = rx.try_recv() {
@@ -52,10 +52,7 @@ async fn owner_promotes_guest_and_fans_out_snapshot_and_admission() {
     let ServerMessage::RoomSnapshot(snapshot) = &events[0] else {
         panic!("expected room:snapshot");
     };
-    assert_eq!(
-        snapshot.payload.participants[&guest_uid].role,
-        Role::Moderator
-    );
+    assert_eq!(snapshot.payload.participants[&guest_uid].role, Role::CoHost);
     assert_eq!(events[1].message_type(), "room:admission:changed");
     assert_eq!(events[2].message_type(), "session:capabilities");
 }
@@ -100,7 +97,7 @@ async fn role_change_is_logged_and_sent_to_the_target_as_capabilities() {
         app_with_hub(store.clone(), &sessions, hub),
         "room-1",
         &guest_uid,
-        json!({ "role": "moderator" }),
+        json!({ "role": "cohost" }),
         Some(&cookie),
     )
     .await;
@@ -114,7 +111,7 @@ async fn role_change_is_logged_and_sent_to_the_target_as_capabilities() {
         panic!("role change logs a typed detail");
     };
     assert_eq!(detail.target_id, guest_uid);
-    assert_eq!(detail.role, Role::Moderator);
+    assert_eq!(detail.role, Role::CoHost);
 
     let mut capabilities = None;
     while let Ok(event) = rx.try_recv() {
@@ -131,6 +128,6 @@ async fn role_change_is_logged_and_sent_to_the_target_as_capabilities() {
     let ServerMessage::SessionCapabilities(capabilities) = &capabilities.value else {
         panic!("expected session:capabilities");
     };
-    assert_eq!(capabilities.payload.role, Role::Moderator);
+    assert_eq!(capabilities.payload.role, Role::CoHost);
     assert!(capabilities.payload.can_mutate);
 }

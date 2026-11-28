@@ -1,11 +1,11 @@
 # Buffering wait
 
 A viewer whose player stalls used to fall behind silently. The room now waits
-for stalled moderators and owners. Guests never hold the room.
+for stalled co-hosts and owners. Guests never hold the room.
 
 ## Behaviour
 
-- A viewer with role **owner** or **moderator** that reports `loading` for
+- A viewer with role **owner** or **co-host** that reports `loading` for
   longer than **0.5 s** pauses the room for everyone: `playback.paused` is true
   while the wait runs.
 - Every viewer sees a notice on the player: `Waiting for <a>, <b>…`. Names come
@@ -18,7 +18,7 @@ for stalled moderators and owners. Guests never hold the room.
 - **Play anyway** (owner only): the owner's notice has a button that resumes at
   once. It sends the ordinary `playback:play` command. The stalls the wait held
   are waived: they do not restart the wait until the viewer stops loading and
-  stalls again. Any owner or moderator play does the same on the server.
+  stalls again. Any owner or co-host play does the same on the server.
 - A user **pause** during a wait cancels it. The room stays paused as the user
   left it.
 - A **seek** during a wait keeps it. The room stays held at the new position.

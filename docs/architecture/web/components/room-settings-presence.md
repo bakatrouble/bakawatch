@@ -81,7 +81,7 @@ State (all drafts):
 Computed: `security` (`controller.security`), `settingsError`,
 `settingsPending`.
 
-Option tables: `roleItems` (`guest`, `moderator`); `youtubeItems` (`on` "IFrame
+Option tables: `roleItems` (`guest`, `cohost`); `youtubeItems` (`on` "IFrame
 player", `off` "Proxy / HLS", `default` "Server default"); `tabItems` (General,
 Security, Playback with slots `general`/`security`/`playback`).
 
@@ -99,7 +99,7 @@ Functions:
 - `onClearPassword(): Promise<void>` — `controller.clearPassword()` (`PATCH
   {joinPassword: null}`).
 - `onRoleSelect(value: unknown): Promise<void>` — accepts only `guest` /
-  `moderator`, updates `roleDraft`, awaits `controller.setDefaultRole(value)`
+  `cohost`, updates `roleDraft`, awaits `controller.setDefaultRole(value)`
   (`PATCH {defaultRole}`).
 - `onYoutubeSelect(value: unknown): Promise<void>` — accepts `on`/`off`/`default`,
   updates the draft, sends `true` / `false` / `null`
@@ -154,7 +154,7 @@ Functions:
   (`PATCH {sponsorBlock: {categories}}`).
 
 Template: heading, an explanatory paragraph (segments drawn on the seekbar,
-skips are room-wide, owner/moderator can cancel or undo), a switch row labelled
+skips are room-wide, owner/co-host can cancel or undo), a switch row labelled
 "SponsorBlock in this room", then one row per category with a select
 (`sponsorModeOf(settings, category)` as the model, width 9 rem). Rows are dimmed
 (`opacity-60`) while SponsorBlock itself is off, but the selects remain editable
@@ -189,9 +189,9 @@ Functions:
   rendered at `opacity-50`. Every user is listed; none is filtered out.
 - `menuItems(user): DropdownMenuItem[][]` — asks `presenceActions(user,
   viewerRole)`; builds:
-  - `changeRole` → a checkbox item "Moderator", checked when
-    `user.role === 'moderator'`, `onUpdateChecked` emits `setRole(userId,
-    checked ? 'moderator' : 'guest')`.
+  - `changeRole` → a checkbox item "Co-host", checked when
+    `user.role === 'cohost'`, `onUpdateChecked` emits `setRole(userId,
+    checked ? 'cohost' : 'guest')`.
   - `kick` → a destructive "Kick" item emitting `kick(userId)`.
   Returns `[]` when neither is allowed (the row then renders as a plain box).
 
@@ -202,8 +202,8 @@ opens upward (`side: 'top'`, `align: 'start'`); otherwise a plain div. "No
 viewers yet." when empty.
 
 Moderation semantics (`presence-view.ts`): no actions on your own row, none for
-guests; the owner may change role of guests/moderators and kick anyone but the
-owner. Moderators get no viewer menu.
+guests; the owner may change role of guests/co-hosts and kick anyone but the
+owner. Co-hosts get no viewer menu.
 
 ## `RoomPresenceRow.vue`
 
@@ -234,7 +234,7 @@ Pure helpers, unit-tested separately:
 - `presenceActions(user, viewerRole)` — described above; returns
   `{changeRole, kick}`. `NO_ACTIONS` for self, null role, or a guest viewer.
 - `roleLabel(role)` — `'Viewer'` for null, else capitalised role.
-- `roleClass(role)` — owner `bg-destructive`, moderator `bg-primary`, else
+- `roleClass(role)` — owner `bg-destructive`, co-host `bg-primary`, else
   `bg-muted-foreground`.
 - `stateLabel(user)` — `'Error'`, `'Buffering'` (when loading), `'Paused'`,
   `'Playing'`.

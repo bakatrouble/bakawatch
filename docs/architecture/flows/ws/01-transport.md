@@ -141,7 +141,7 @@ their own `gate::authorize` where a gate applies.
    no bucket is consulted and the message flows on. Denial returns
    `RouteOutcome::Reply([room:error rate_limited with retryAfterMs])`.
 2. **Role gate** — `gate::authorize(session_kind, role, msg_type)`.
-   - `OpClass::Mutate` → `can_mutate` = `role ∈ {Owner, Moderator}` on every
+   - `OpClass::Mutate` → `can_mutate` = `role ∈ {Owner, Co-host}` on every
      session kind. Covered types: the five `playback:*` mutators, the two
      `sponsorblock:*`, `playlist:item:error`, `playlist:item:duration`,
      `playlist:item:title`, `playlist:preview`, `seek:preview`,

@@ -628,7 +628,7 @@ export type MyRoomRow = {
      */
     permanent: boolean;
     /**
-     * Role newcomers join with (`guest` or `moderator`).
+     * Role newcomers join with (`guest` or `cohost`).
      */
     defaultJoinRole: Role;
     /**
@@ -674,7 +674,7 @@ export type ParticipantKickRequest = {
 };
 
 /**
- * `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role.
+ * `PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`cohost` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role.
  */
 export type ParticipantRoleRequest = {
     /**
@@ -822,7 +822,7 @@ export type PlaybackSeekDetail = {
 };
 
 /**
- * A moderator cancelled the pending skip.
+ * A co-host cancelled the pending skip.
  */
 export type PlaybackSkipCancelledDetail = {
     category: SponsorCategory;
@@ -841,7 +841,7 @@ export type PlaybackSkipDetail = {
 };
 
 /**
- * A moderator undid the last automatic skip.
+ * A co-host undid the last automatic skip.
  */
 export type PlaybackSkipUndoneDetail = {
     category: SponsorCategory;
@@ -850,7 +850,7 @@ export type PlaybackSkipUndoneDetail = {
 };
 
 /**
- * Buffering wait: the room is held paused while a moderator or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause.
+ * Buffering wait: the room is held paused while a co-host or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause.
  */
 export type PlaybackWait = {
     /**
@@ -1203,9 +1203,9 @@ export type ReadyResponse = {
 export type ResolveStatus = 'ready' | 'error';
 
 /**
- * Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field.
+ * Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field.
  */
-export type Role = 'owner' | 'moderator' | 'guest';
+export type Role = 'owner' | 'cohost' | 'guest';
 
 /**
  * The client-facing room-security view: exactly `{joinPasswordEnabled, joinPasswordUpdatedAt, admissionVersion, defaultJoinRole}`. The hash and salt are never included.
@@ -1226,7 +1226,7 @@ export type RoomSettingsPatch = {
      */
     joinPassword?: string | null;
     /**
-     * Default role for newly joined users (`moderator` or `guest`). Explicit null is rejected (`invalid_payload`): unlike the tri-state fields, there is no "clear" for the default role.
+     * Default role for newly joined users (`cohost` or `guest`). Explicit null is rejected (`invalid_payload`): unlike the tri-state fields, there is no "clear" for the default role.
      */
     defaultRole?: Role | null;
     /**
@@ -1351,7 +1351,7 @@ export type SeekPreview = {
 export type SiteRole = 'user' | 'admin';
 
 /**
- * The last automatic skip, kept so an owner or moderator can undo it.
+ * The last automatic skip, kept so an owner or co-host can undo it.
  */
 export type SkipRecord = {
     /**

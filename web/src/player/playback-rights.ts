@@ -1,5 +1,5 @@
 // Whether this viewer may change the room's playback (play, pause, seek, speed). The server allows
-// those only to owners and moderators (gate::can_mutate); the room page provides the flag and the
+// those only to owners and co-hosts (gate::can_mutate); the room page provides the flag and the
 // player controls read it. Without a provider, controls stay enabled, as before.
 //
 // The room page also provides the playback:rate sender, so a permitted Speed pick reaches the room.

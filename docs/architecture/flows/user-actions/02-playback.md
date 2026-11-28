@@ -11,7 +11,7 @@ socket.
 
 The server gate (`crates/schema/src/room/rules/gate.rs`) classifies:
 `playback:play|pause|seek|rate`, `sponsorblock:cancel|undo` and
-`seek:preview` as `Mutate` → owner/moderator only. `playlist:advance` is
+`seek:preview` as `Mutate` → owner/co-host only. `playlist:advance` is
 special: `skip` needs the mutation right, `ended` is accepted from any role
 and checked again inside the op.
 
@@ -51,7 +51,7 @@ also only exists while the skin renders. The server re-checks the role.
 3. `RoomPlayerArea.vue` forwards `local-play` / `local-pause` to
    `web/src/pages/Room.vue`, which calls
    `useRoomPlayback.sendPlayback('playback:play' | 'playback:pause')`.
-4. `useRoomPlayback.sendPlayback` (owner/moderator only, `canSend =
+4. `useRoomPlayback.sendPlayback` (owner/co-host only, `canSend =
    canMutate`) sends `{type, roomId, currentTimeMs?}`. `Room.vue` passes no
    time for play/pause (`positionMs` is undefined), so the field is omitted.
    `Player.vue` and `Embed.vue` have their own `sendPlayback` with the same
@@ -287,7 +287,7 @@ once it accepts the command.
 ```mermaid
 sequenceDiagram
     autonumber
-    actor M as Moderator
+    actor M as Co-host
     participant CP as ControlPanel
     participant CV as Control.vue
     participant RT as ws inbound
@@ -316,7 +316,7 @@ removed. There is no playlist-loop message either.
 
 **Where it starts.** A viewer's own `participant:update` heartbeat (automatic,
 see `04-presence-and-cursor.md`) reports `loading: true`. The server starts a wait only
-for owner/moderator stalls: `crates/schema/src/room/rules/playback/wait.rs`.
+for owner/co-host stalls: `crates/schema/src/room/rules/playback/wait.rs`.
 
 **Backend chain.**
 
@@ -346,7 +346,7 @@ id.
 **Action.** `Play anyway` → `onRelease` → `sendPlayback('playback:play')`.
 The action is only attached for `role === 'owner'`; the message itself is a
 normal play command, so the server would accept it from any owner or
-moderator. `set_paused` runs `end_for_user` first (waiving the stalls), then
+co-host. `set_paused` runs `end_for_user` first (waiving the stalls), then
 reanchors and unpauses, so the room resumes and the wait is gone.
 
 **Resulting UI.** Everyone sees the toast while the wait is active and a

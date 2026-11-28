@@ -26,7 +26,7 @@ pub const SPONSOR_CATEGORIES: [&str; 8] = [
 ];
 
 /// Grace (ms) between the room entering a skip segment and the server seeking
-/// past it. Owners and moderators can cancel during the grace.
+/// past it. Owners and co-hosts can cancel during the grace.
 pub const SKIP_GRACE_MS: i64 = 2_000;
 
 /// Per-category choice: `skip` seeks past the segment, `show` only draws it,
@@ -227,7 +227,7 @@ pub struct PendingSkip {
     pub since_ms: i64,
 }
 
-/// The last automatic skip, kept so an owner or moderator can undo it.
+/// The last automatic skip, kept so an owner or co-host can undo it.
 /// @openapi
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

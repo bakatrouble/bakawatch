@@ -21,7 +21,7 @@ import {
 import type { RoomSocket, WireMessage } from '../realtime/ws';
 import { parseRoomErrorText, unwrapPayload } from './usePlaylist';
 
-export type DefaultJoinRole = 'guest' | 'moderator';
+export type DefaultJoinRole = 'guest' | 'cohost';
 
 // Per-room YouTube IFrame override. Null means "server default".
 export type YoutubeIframeOverride = boolean | null;
@@ -63,7 +63,7 @@ function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity> {
     if (typeof source.admissionVersion === 'number' && Number.isFinite(source.admissionVersion)) {
         partial.admissionVersion = Math.floor(source.admissionVersion);
     }
-    if (source.defaultJoinRole === 'guest' || source.defaultJoinRole === 'moderator') {
+    if (source.defaultJoinRole === 'guest' || source.defaultJoinRole === 'cohost') {
         partial.defaultJoinRole = source.defaultJoinRole;
     }
     return partial;
@@ -231,7 +231,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         return sendPatch({ joinPassword: null });
     }
 
-    // defaultRole set: guest or moderator only.
+    // defaultRole set: guest or co-host only.
     async function setDefaultRole(role: DefaultJoinRole): Promise<boolean> {
         if (role === security.value.defaultJoinRole) {
             return false;

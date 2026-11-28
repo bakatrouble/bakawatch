@@ -23,7 +23,7 @@ async fn unknown_target_nacks_target_not_in_room() {
         app(store.clone(), &sessions),
         "room-1",
         "nobody",
-        json!({ "role": "moderator" }),
+        json!({ "role": "cohost" }),
         Some(&cookie),
     )
     .await;
@@ -66,7 +66,7 @@ async fn bad_roles_nack_invalid_payload() {
             "unprocessable_entity",
         ),
         (
-            json!("moderator"),
+            json!("cohost"),
             StatusCode::UNPROCESSABLE_ENTITY,
             "unprocessable_entity",
         ),
@@ -107,7 +107,7 @@ async fn unknown_room_nacks_room_not_found() {
         app(store.clone(), &sessions),
         "missing-room",
         "anyone",
-        json!({ "role": "moderator" }),
+        json!({ "role": "cohost" }),
         Some(&cookie),
     )
     .await;

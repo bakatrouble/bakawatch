@@ -48,7 +48,7 @@ from the anonymous `userId`/`userSecret` pair in the body.
 | --- | --- | --- | --- |
 | `err` | `fn err(status, code) -> Response` (private) | Problem helper. | None. |
 | `refusal_response` | `fn refusal_response(RoleRefusal) -> Response` (private) | `InvalidPayload` 400; `Forbidden`/`Unauthorized` 403; `RoomNotFound`/`TargetNotInRoom` 404; `LastOwner` 400; `Internal` 500. | None. |
-| `update_participant_role` | `pub async fn update_participant_role(State, session: Session, Path((room_id, target_id)), body: Bytes) -> Response` | Parses `ParticipantRoleRequest` (`role` = `moderator` or `guest`; `owner` rejected), calls `set_role`. Owner only. `200 RoomSnapshotPayload`. | Persists the new role on the participant entry, fans `room:snapshot` and `room:admission:changed`. Body parse failure → 400 `invalid_payload`. |
+| `update_participant_role` | `pub async fn update_participant_role(State, session: Session, Path((room_id, target_id)), body: Bytes) -> Response` | Parses `ParticipantRoleRequest` (`role` = `cohost` or `guest`; `owner` rejected), calls `set_role`. Owner only. `200 RoomSnapshotPayload`. | Persists the new role on the participant entry, fans `room:snapshot` and `room:admission:changed`. Body parse failure → 400 `invalid_payload`. |
 
 ## `rooms/settings.rs` — `PATCH /api/rooms/{id}/settings`
 
@@ -56,7 +56,7 @@ from the anonymous `userId`/`userSecret` pair in the body.
 | --- | --- | --- | --- |
 | `err` | `fn err(status, code) -> Response` (private) | Problem helper. | None. |
 | `refusal_response` | `fn refusal_response(SettingsRefusal) -> Response` (private) | `InvalidPayload`/`SlugInvalid` 400; `Unauthorized`/`Forbidden` 403; `RoomNotFound` 404; `SlugTaken` 409; `Internal` 500. | None. |
-| `patch_room_settings` | `pub async fn patch_room_settings(State, session: Session, Path(room_id): Path<String>, body: Bytes) -> Response` | Whitespace-only body reads as `{}`; other non-object JSON → 400. Maps the wire body with `into_settings_patch` into `SettingsAttempt` and calls `patch_settings`. `200 RoomSnapshotPayload` (the new `roomId` after a rename, `admissionVersion` in `roomSecurity`). | All fields validate before anything persists. Non-slug changes land in one `SET`; a slug change persists the mutated record, then moves the SQL registry row and the Valkey record (rolling both back when the move refuses). Fans `room:snapshot` + `room:admission:changed`. Owner-only fields: password, default role, display name, slug; YouTube IFrame also site admins; slug requires a signed-in owner. Moderators change no setting. |
+| `patch_room_settings` | `pub async fn patch_room_settings(State, session: Session, Path(room_id): Path<String>, body: Bytes) -> Response` | Whitespace-only body reads as `{}`; other non-object JSON → 400. Maps the wire body with `into_settings_patch` into `SettingsAttempt` and calls `patch_settings`. `200 RoomSnapshotPayload` (the new `roomId` after a rename, `admissionVersion` in `roomSecurity`). | All fields validate before anything persists. Non-slug changes land in one `SET`; a slug change persists the mutated record, then moves the SQL registry row and the Valkey record (rolling both back when the move refuses). Fans `room:snapshot` + `room:admission:changed`. Owner-only fields: password, default role, display name, slug; YouTube IFrame also site admins; slug requires a signed-in owner. Co-hosts change no setting. |
 
 ## `rooms/settings_patch.rs`
 

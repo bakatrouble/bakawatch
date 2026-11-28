@@ -43,7 +43,7 @@ pub enum MessageKind {
 }
 
 /// Flat C2S playback commands: the typed-message conversion (it needs the
-/// [`ClientMessage`] union). Owner or moderator only; guests are nacked before
+/// [`ClientMessage`] union). Owner or co-host only; guests are nacked before
 /// the handler runs. Success answers nothing directly — the sender learns the
 /// new state through the fanned-out `room:control`, like every other member.
 impl TryFrom<&ClientMessage> for PlaybackCommand {
@@ -97,7 +97,7 @@ impl TryFrom<&ClientMessage> for PlaylistCommand {
 
 // Flat C2S playlist ingest: preview.
 //
-// Owner or moderator only. Preview answers
+// Owner or co-host only. Preview answers
 // `playlist:preview:result` on the sender's socket only. Adds and import
 // moved to REST (`src/rest/playlist.rs`); their reducers live in
 // [`bakawatch_realtime::playlist::cmd`], [`bakawatch_realtime::playlist::local`],

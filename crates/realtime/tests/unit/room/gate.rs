@@ -8,7 +8,7 @@ const SESSIONS: [SessionKind; 4] = [
     SessionKind::Control,
     SessionKind::Embed,
 ];
-const ROLES: [Role; 3] = [Role::Owner, Role::Moderator, Role::Guest];
+const ROLES: [Role; 3] = [Role::Owner, Role::CoHost, Role::Guest];
 
 #[test]
 fn mutate_matrix_role_decides_on_every_session() {
@@ -61,7 +61,7 @@ fn advance_is_reason_gated_not_role_gated() {
     }
     // Skip needs the mutation permission on every session kind.
     assert!((Role::Owner).authorize_advance("skip"));
-    assert!((Role::Moderator).authorize_advance("skip"));
+    assert!((Role::CoHost).authorize_advance("skip"));
     assert!(!(Role::Guest).authorize_advance("skip"));
     // Ended reports come from every joined member, guests included
     // (each viewer's player reports; the op dedupes by item id and
@@ -78,13 +78,13 @@ fn advance_is_reason_gated_not_role_gated() {
 }
 
 #[test]
-fn sponsor_cancel_and_undo_are_owner_or_moderator_only() {
+fn sponsor_cancel_and_undo_are_owner_or_cohost_only() {
     for msg_type in ["sponsorblock:cancel", "sponsorblock:undo"] {
         for session in [SessionKind::Room, SessionKind::Player] {
             assert!(session.authorize(Role::Owner, msg_type), "{msg_type} owner");
             assert!(
-                session.authorize(Role::Moderator, msg_type),
-                "{msg_type} moderator"
+                session.authorize(Role::CoHost, msg_type),
+                "{msg_type} co-host"
             );
             assert!(
                 !session.authorize(Role::Guest, msg_type),
@@ -99,8 +99,8 @@ fn player_owner_may_mutate_and_control_needs_no_token() {
     // No token exists anywhere in this module: the pure (session, role)
     // pair is the whole input, so control/player authorize on role alone.
     assert!((SessionKind::Player).authorize(Role::Owner, "playback:pause"));
-    assert!((SessionKind::Player).authorize(Role::Moderator, "playlist:preview"));
-    assert!((SessionKind::Control).authorize(Role::Moderator, "playback:seek"));
+    assert!((SessionKind::Player).authorize(Role::CoHost, "playlist:preview"));
+    assert!((SessionKind::Control).authorize(Role::CoHost, "playback:seek"));
     assert!(!(SessionKind::Control).authorize(Role::Guest, "playback:seek"));
 }
 

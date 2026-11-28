@@ -1,6 +1,6 @@
 //! Kick a participant out of the room.
 //!
-//! Who may kick: the owner kicks any participant except themself. Moderators,
+//! Who may kick: the owner kicks any participant except themself. Co-hosts,
 //! guests and anyone else are refused. The
 //! target's row is removed, a `participant.kick` entry is logged with the
 //! actor and target, the target's sockets get a targeted `room:kicked`

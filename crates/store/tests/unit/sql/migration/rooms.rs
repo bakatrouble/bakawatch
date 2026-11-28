@@ -111,7 +111,7 @@ pub(super) async fn check_room_columns(db: &DatabaseConnection, backend: DbBacke
     );
     assert_eq!(opt_text("join_password_salt").as_deref(), Some("c2FsdA"));
     assert_eq!(int("admission_version"), 3);
-    assert_eq!(text("default_join_role"), "moderator");
+    assert_eq!(text("default_join_role"), "cohost");
     assert_eq!(int("revision"), 9, "the durable fence is kept, not reset");
     assert_eq!(at("created_at"), millis(1_700_000_000_000));
     assert_eq!(at("updated_at"), millis(1_700_000_200_000));
@@ -187,7 +187,7 @@ pub(super) async fn check_children(db: &DatabaseConnection, backend: DbBackend) 
     .await
     .try_get("", "role")
     .expect("role");
-    assert_eq!(mod_role, "moderator");
+    assert_eq!(mod_role, "cohost");
 
     let items = query_all(
         db,
@@ -314,12 +314,12 @@ pub(super) async fn check_item_source_kinds(db: &DatabaseConnection, backend: Db
 
 /// Owners are `room_roles` rows with role `owner`. The seeded owner keeps its
 /// row, a room without one gets the row from its old `owner_id`, and the
-/// seeded moderator row stays a moderator row.
+/// seeded moderator row becomes a cohost row.
 pub(super) async fn check_owner_roles(db: &DatabaseConnection, backend: DbBackend) {
     for (slug, user, role) in [
         ("lounge", "u-owner", "owner"),
         ("bare", "anon-browser", "owner"),
-        ("lounge", "u-mod", "moderator"),
+        ("lounge", "u-mod", "cohost"),
     ] {
         let sql = format!(
             "SELECT COUNT(*) AS n FROM room_roles \

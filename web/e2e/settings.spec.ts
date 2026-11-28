@@ -86,9 +86,9 @@ test('a display name change and a slug rename reach the owner', async ({ page, b
 
     // The default-join-role select is on the Security tab of the same dialog.
     await settings.getByRole('tab', { name: 'Security', exact: true }).click();
-    await chooseSelectOption(page, 'Default join role', 'moderator');
+    await chooseSelectOption(page, 'Default join role', 'Co-host');
     await expect(settings.getByRole('combobox', { name: 'Default join role' })).toContainText(
-        'moderator',
+        'Co-host',
     );
 
     await viewer.close();

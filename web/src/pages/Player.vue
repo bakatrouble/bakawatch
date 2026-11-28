@@ -56,8 +56,8 @@
         Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
     );
 
-    // Playback commands leave this surface only for owner/moderator identities.
-    const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
+    // Playback commands leave this surface only for owner/co-host identities.
+    const canMutate = computed(() => role.value === 'owner' || role.value === 'cohost');
 
     const currentSrc = computed(() => {
         const list = items.value;
@@ -186,7 +186,7 @@
         });
     }
 
-    // playback:rate (the Speed row): owner or moderator only, like sendPlayback.
+    // playback:rate (the Speed row): owner or co-host only, like sendPlayback.
     function sendRate(rate: number): void {
         if (!canMutate.value) {
             return;

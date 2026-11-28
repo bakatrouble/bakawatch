@@ -29,11 +29,22 @@ fn tristate_distinguishes_absent_null_and_value() {
 }
 
 #[test]
-fn default_role_accepts_guest_and_moderator() {
-    let parsed = patch(serde_json::json!({ "defaultRole": "moderator" }));
-    assert_eq!(parsed.default_role, Some(Some(Role::Moderator)));
+fn default_role_accepts_guest_and_cohost() {
+    let parsed = patch(serde_json::json!({ "defaultRole": "cohost" }));
+    assert_eq!(parsed.default_role, Some(Some(Role::CoHost)));
     let parsed = patch(serde_json::json!({ "defaultRole": "guest" }));
     assert_eq!(parsed.default_role, Some(Some(Role::Guest)));
+}
+
+#[test]
+fn role_writes_cohost_and_reads_legacy_moderator() {
+    assert_eq!(
+        serde_json::to_value(Role::CoHost).expect("role json"),
+        serde_json::json!("cohost")
+    );
+    // Live room records written before the rename still hold "moderator".
+    let legacy: Role = serde_json::from_value(serde_json::json!("moderator")).expect("legacy");
+    assert_eq!(legacy, Role::CoHost);
 }
 
 #[test]

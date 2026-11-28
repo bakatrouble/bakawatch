@@ -141,7 +141,7 @@ pub struct PlaybackRateMessage {
     pub playback_rate: f64,
 }
 
-/// Cancel the room's pending SponsorBlock skip (owner or moderator).
+/// Cancel the room's pending SponsorBlock skip (owner or co-host).
 /// The room plays through that segment.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -158,7 +158,7 @@ pub struct SponsorCancelMessage {
     pub envelope: Envelope,
 }
 
-/// Undo the room's last automatic SponsorBlock skip (owner or moderator):
+/// Undo the room's last automatic SponsorBlock skip (owner or co-host):
 /// seeks back to the segment start, which then plays through.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

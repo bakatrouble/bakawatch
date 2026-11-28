@@ -6,7 +6,7 @@ and advancing, skipping, and the resolver follow-ups that fill item metadata.
 
 Where the UI lives: `web/src/components/playlist/PlaylistPanel.vue` and
 `PlaylistRowActions.vue` inside the room sidebar's Playlist tab. The add form
-and the row actions render only when `canMutate` is true (owner/moderator).
+and the row actions render only when `canMutate` is true (owner/co-host).
 The playlist is a **queue**: the head is the playing item; clicking a row
 never switches playback (the socket has no select message; only
 `playlist:advance` moves the playing item).
@@ -25,7 +25,7 @@ reorder preview.
 (`aria-label="media url"`) + `Add Media` submit button inside
 `<form @submit.prevent="onAdd">`. Submit is disabled while the input is blank.
 
-**Preconditions.** `canMutate` (owner/moderator). The server also requires a
+**Preconditions.** `canMutate` (owner/co-host). The server also requires a
 resolvable caller: session account, or for anonymous callers the browser pair
 verified against the room's stored identity hash.
 
@@ -145,7 +145,7 @@ entries[], truncated, totalCount}` on the sender's socket only, or
 **Backend chain.** `crates/ws/src/inbound/playlist.rs:handle_playlist_preview`
 → `hub::preview::run_preview`:
 
-- gate: `Mutate` (owner/moderator); bucket `PlaylistPreview` 30-message
+- gate: `Mutate` (owner/co-host); bucket `PlaylistPreview` 30-message
   burst, one cell per 2 s (30/min) per `(room, user)`;
 - SSRF-gated enumeration of a flat playlist, capped at
   `PLAYLIST_IMPORT_MAX_ITEMS`;
@@ -367,7 +367,7 @@ sequenceDiagram
 and not starting on a button/link/input
 (`web/src/composables/playlistDrag.ts`).
 
-**Preconditions.** Owner/moderator. The row's current item cannot be dragged.
+**Preconditions.** Owner/co-host. The row's current item cannot be dragged.
 
 **Frontend chain.**
 
@@ -525,7 +525,7 @@ These message types are implemented but nothing in `web/src` sends them
 (grep: only generated types and the action-log labels):
 
 The player write-backs `playlist:item:error`, `playlist:item:duration`, and
-`playlist:item:title` are sent by the owner's or a moderator's player.
+`playlist:item:title` are sent by the owner's or a co-host's player.
 The resolver and duration probes still fill duration and title when the
 player does not.
 

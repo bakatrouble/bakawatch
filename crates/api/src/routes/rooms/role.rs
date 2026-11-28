@@ -2,7 +2,7 @@
 //! room role in one REST call.
 //!
 //! Body is a [`ParticipantRoleRequest`](crate::routes::schema::rooms::ParticipantRoleRequest)
-//! JSON object with the new `role` (`moderator` or `guest`; `owner` is
+//! JSON object with the new `role` (`cohost` or `guest`; `owner` is
 //! rejected as `invalid_payload`, like the default-role rule). This replaces
 //! the WS `participant:role:update` message; that message type no longer
 //! exists.

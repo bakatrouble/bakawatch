@@ -1,4 +1,4 @@
-//! Anonymous owner/moderator pairs: verified pairs keep their fields but
+//! Anonymous owner/co-host pairs: verified pairs keep their fields but
 //! never the slug; wrong secrets get 403 and persist nothing.
 
 use axum::http::StatusCode;
@@ -76,7 +76,7 @@ async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
 
     for body in [
         json!({ "identity": {"userId": "anon-1", "userSecret": "wrong"}, "joinPassword": "nope" }),
-        json!({ "identity": {"userId": "anon-1", "userSecret": "wrong"}, "defaultRole": "moderator" }),
+        json!({ "identity": {"userId": "anon-1", "userSecret": "wrong"}, "defaultRole": "cohost" }),
         json!({ "identity": {"userId": "anon-1", "userSecret": "wrong"}, "youtubeIframe": true }),
     ] {
         let (status, response) =
@@ -91,10 +91,10 @@ async fn anonymous_owner_wrong_secret_gets_403_and_persists_nothing() {
     );
 }
 
-/// The anonymous moderator's public id with the wrong secret must
-/// not keep the moderator role for the display name.
+/// The anonymous co-host's public id with the wrong secret must
+/// not keep the co-host role for the display name.
 #[tokio::test]
-async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
+async fn anonymous_cohost_wrong_secret_gets_403_on_display_name() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
 
@@ -106,10 +106,7 @@ async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
     );
     state.add_participant(
         "mod-1",
-        Participant::new(
-            Role::Moderator,
-            bakawatch_schema::instant::from_unix_millis(1),
-        ),
+        Participant::new(Role::CoHost, bakawatch_schema::instant::from_unix_millis(1)),
         1,
     );
     put_room(&store, &state).await;
@@ -137,7 +134,7 @@ async fn anonymous_moderator_wrong_secret_gets_403_on_display_name() {
 }
 
 /// The verified pairs still succeed on the fields each role may
-/// change (and the moderator role is still enforced for owner-only fields).
+/// change (and the co-host role is still enforced for owner-only fields).
 #[tokio::test]
 async fn anonymous_correct_pairs_still_succeed() {
     let sessions = MemoryStore::default();
@@ -151,10 +148,7 @@ async fn anonymous_correct_pairs_still_succeed() {
     );
     state.add_participant(
         "mod-1",
-        Participant::new(
-            Role::Moderator,
-            bakawatch_schema::instant::from_unix_millis(1),
-        ),
+        Participant::new(Role::CoHost, bakawatch_schema::instant::from_unix_millis(1)),
         1,
     );
     put_room(&store, &state).await;
@@ -184,7 +178,7 @@ async fn anonymous_correct_pairs_still_succeed() {
             .join_password_enabled
     );
 
-    // A verified moderator pair may not change the name: owner only.
+    // A verified co-host pair may not change the name: owner only.
     let (status, body) = patch(
         app(store.clone(), &sessions),
         "room-1",

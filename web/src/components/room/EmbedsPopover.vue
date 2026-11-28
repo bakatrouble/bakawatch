@@ -1,6 +1,6 @@
 <script setup lang="ts">
     // Embeds popover on the sidebar tab row (icon trigger): open links for the room, and for
-    // owners and moderators the control page as a QR code to scan on a phone.
+    // owners and co-hosts the control page as a QR code to scan on a phone.
     import { CheckIcon, CodeXmlIcon, CopyIcon, ExternalLinkIcon } from '@lucide/vue';
     import UButton from '@nuxt/ui/components/Button.vue';
     import UPopover from '@nuxt/ui/components/Popover.vue';

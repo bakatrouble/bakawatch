@@ -39,12 +39,12 @@ async fn owner_kicks_a_guest_and_the_row_and_log_entry_go() {
 }
 
 #[tokio::test]
-async fn owner_kicks_a_moderator() {
+async fn owner_kicks_a_cohost() {
     let f = fixture().await;
     let (status, _) = kick(
         app(f.store.clone(), &f.sessions),
         "room-1",
-        &f.moderator.1,
+        &f.cohost.1,
         json!({}),
         Some(&f.owner.0),
     )
@@ -54,18 +54,18 @@ async fn owner_kicks_a_moderator() {
         !read_room(&f.store, "room-1")
             .await
             .participants
-            .contains_key(&f.moderator.1)
+            .contains_key(&f.cohost.1)
     );
 }
 
 #[tokio::test]
-async fn moderator_cannot_kick_anyone() {
+async fn cohost_cannot_kick_anyone() {
     let f = fixture().await;
     let second_mod = register(&f.sessions, &f.store, "Mod2").await;
     let mut state = read_room(&f.store, "room-1").await;
     state.add_participant(
         &second_mod.1,
-        Participant::new(Role::Moderator, from_unix_millis(1)),
+        Participant::new(Role::CoHost, from_unix_millis(1)),
         1,
     );
     put_room(&f.store, &state).await;
@@ -76,7 +76,7 @@ async fn moderator_cannot_kick_anyone() {
             "room-1",
             target,
             json!({}),
-            Some(&f.moderator.0),
+            Some(&f.cohost.0),
         )
         .await;
         assert_eq!(status, StatusCode::FORBIDDEN, "target {target}");

@@ -9,7 +9,7 @@ page. Each opens its own `RoomSocket` with a `sessionKind` (`player`, `embed`,
 
 | Route | Page | Socket kind | Role in the room |
 | --- | --- | --- | --- |
-| `/room/:id/player` | `Player.vue` | `player` | plays the current item, can send playback commands if owner/moderator |
+| `/room/:id/player` | `Player.vue` | `player` | plays the current item, can send playback commands if owner/co-host |
 | `/room/:id/embed` | `Embed.vue` | `embed` | same, plus the `?media=` link for the unsupported-media view |
 | `/room/:id/control` | `Control.vue` | `control` | phone remote: play/pause, ±10 s, rate; no player element |
 
@@ -23,7 +23,7 @@ All three:
   `room:error`, `room:join:rejected`. `Player` and `Embed` also register
   `session:clock` for the server clock estimate; `Control` uses it only for the
   clock display.
-- Derive `canMutate = role === 'owner' || role === 'moderator'` from
+- Derive `canMutate = role === 'owner' || role === 'cohost'` from
   `session:capabilities`.
 - Close the socket in `onBeforeUnmount`.
 - Track a `joinLogged` boolean so `logRoomJoin('accepted')` fires once per page
@@ -54,7 +54,7 @@ Computed:
 - `currentSrc` — first item's `playableUrl ?? sourceUrl`, `''` when none.
 - `isHls` — `/\.m3u8(?:[?#]|$)/i` on `currentSrc`.
 - `roomRate` — `playback.playbackRate ?? 1`.
-- `canMutate` — owner/moderator.
+- `canMutate` — owner/co-host.
 
 Functions:
 
@@ -161,7 +161,7 @@ State: `playback`, `role`, `currentName` (`'Nothing queued'`), `nowMs`,
 Computed:
 
 - `roomId` — route param.
-- `canMutate` — owner/moderator.
+- `canMutate` — owner/co-host.
 - `positionSec` — 0 without playback; otherwise `expectedTimeSec` with the room's
   pause state, rate and anchor (`positionSec * 1000`, `serverNowMs`) evaluated at
   `serverNowEstimateMs() - (Date.now() - nowMs)`, clamped at ≥ 0. The 500 ms
@@ -226,7 +226,7 @@ Functions:
 Template: a status line (`position · rate× · paused|playing`, `aria-live="polite"`),
 a three-button row (−10s / toggle / +10s, all disabled without `canMutate`), a
 rate fieldset with one button per rate (`aria-pressed` and a highlighted class
-for the current rate), and, without `canMutate`, "View-only: owner or moderator
+for the current rate), and, without `canMutate`, "View-only: owner or co-host
 role required to control playback.". Styling is a self-contained grey card
 (`bg-gray-900`), independent of the app theme.
 

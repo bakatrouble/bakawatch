@@ -63,7 +63,7 @@ earlier controllers.
     isSnapshotSeen})` — `sendPlayback`, `sendSeekPreview`, `sendCursorPoint`,
     `sendAdvanceEnded`, `sendSponsorCommand`.
 21. `useSponsorBlockToasts({sponsor, canControl, send})` — skipping/skipped
-    toasts with Cancel/Undo for owner and moderator.
+    toasts with Cancel/Undo for owner and co-host.
 22. `useBufferingWaitToast({playback, presence, selfUserId, canRelease: role === 'owner', onRelease: () => sendPlayback('playback:play')})`.
 23. `connection.bind({feed, join, confirmDelete})` — registers socket handlers
     and the connect/teardown lifecycle.
@@ -75,7 +75,7 @@ earlier controllers.
   `ensureAnonymousIdentity()` (`localStorage` uid/secret, created on first use)
   and verifies `identity.uid === selfUid`; a mismatch returns `null`. The pair
   is sent on REST calls (settings PATCH, participant role/kick) so anonymous
-  owners/moderators authenticate the same way as their socket join.
+  owners/co-hosts authenticate the same way as their socket join.
 - `onRoomRenamed(nextId: string)` (option passed to `useRoomSecurity`) — updates
   `room.value`'s `id` and `slug` in place (when a room exists) and
   `router.replace({name:'room', params:{id: nextId}})`. This covers the slug

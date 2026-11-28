@@ -32,8 +32,8 @@ pub enum RoomSecurityError {
     /// An empty join password was supplied.
     #[error("join password must not be empty")]
     EmptyPassword,
-    /// `owner` is not a valid default join role (guest or moderator only).
-    #[error("default join role must be guest or moderator, not owner")]
+    /// `owner` is not a valid default join role (guest or co-host only).
+    #[error("default join role must be guest or co-host, not owner")]
     InvalidDefaultRole,
 }
 
@@ -75,7 +75,7 @@ impl RoomState {
         self.bump_admission(now_ms);
     }
 
-    /// Set the role newcomers join with. Only guest or moderator are allowed;
+    /// Set the role newcomers join with. Only guest or co-host are allowed;
     /// `owner` is rejected. Bumps `admissionVersion` on success. See the module
     /// docs for the authorization boundary.
     pub fn set_default_role(&mut self, role: Role, now_ms: i64) -> Result<(), RoomSecurityError> {

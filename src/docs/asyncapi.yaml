@@ -1188,7 +1188,7 @@ components:
       - startMs
       - endMs
       additionalProperties: false
-      description: A moderator cancelled the pending skip.
+      description: A co-host cancelled the pending skip.
     PlaybackSkipDetail:
       type: object
       properties:
@@ -1226,7 +1226,7 @@ components:
       - fromMs
       - toMs
       additionalProperties: false
-      description: A moderator undid the last automatic skip.
+      description: A co-host undid the last automatic skip.
     PlaybackWait:
       type: object
       properties:
@@ -1247,7 +1247,7 @@ components:
       required:
       - sinceMs
       - viewers
-      description: "Buffering wait: the room is held paused while a moderator or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause."
+      description: "Buffering wait: the room is held paused while a co-host or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause."
     PlaybackWaitEndDetail:
       type: object
       properties:
@@ -1341,7 +1341,7 @@ components:
       description: |-
         Advance the queue past its current item.
 
-        Applies only when `itemId` is the current item's id (duplicates and stale reports are no-ops); the last item is never removed. `reason` is `skip` (the skip button, owner/moderator only) or `ended` (a viewer's end-of-media report, accepted from any joined member and deduped by id).
+        Applies only when `itemId` is the current item's id (duplicates and stale reports are no-ops); the last item is never removed. `reason` is `skip` (the skip button, owner/co-host only) or `ended` (a viewer's end-of-media report, accepted from any joined member and deduped by id).
     PlaylistChapter:
       type: object
       properties:
@@ -1826,10 +1826,10 @@ components:
       type: string
       enum:
       - owner
-      - moderator
+      - cohost
       - guest
       default: guest
-      description: "Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field."
+      description: "Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field."
     RoomControlMessage:
       type: object
       properties:
@@ -2014,7 +2014,7 @@ components:
       - roomId
       - payload
       description: |-
-        The socket was removed from the room by a moderator or the owner.
+        The socket was removed from the room by a co-host or the owner.
 
         Sent only to the removed user's sockets in the room. The socket leaves the room (the transport drops its membership); the client shows the notice and leaves the room page. The user may rejoin at once.
     RoomKickedPayload:
@@ -2410,7 +2410,7 @@ components:
       - category
       - fromMs
       - atMs
-      description: The last automatic skip, kept so an owner or moderator can undo it.
+      description: The last automatic skip, kept so an owner or co-host can undo it.
     SponsorActionType:
       type: string
       enum:
@@ -2443,8 +2443,8 @@ components:
       allOf:
       - $ref: "#/components/schemas/Envelope"
       description: >-
-        Cancel the room's pending SponsorBlock skip (owner or moderator). The room
-        plays through that segment.
+        Cancel the room's pending SponsorBlock skip (owner or co-host). The room plays
+        through that segment.
     SponsorCategory:
       type: string
       enum:
@@ -2527,7 +2527,7 @@ components:
           const: sponsorblock:undo
       allOf:
       - $ref: "#/components/schemas/Envelope"
-      description: "Undo the room's last automatic SponsorBlock skip (owner or moderator): seeks back to the segment start, which then plays through."
+      description: "Undo the room's last automatic SponsorBlock skip (owner or co-host): seeks back to the segment start, which then plays through."
     StallNotice:
       type: object
       properties:

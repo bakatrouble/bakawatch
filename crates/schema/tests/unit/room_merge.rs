@@ -5,12 +5,12 @@ use bakawatch_schema::room::{
     EphemeralRoom, OwnerKind, Participant, Role, RoomState, SplitRoom, create_room_state,
 };
 
-/// A room with a moderator and a guest, both joined, then split into halves.
+/// A room with a co-host and a guest, both joined, then split into halves.
 fn split_with_two_joined() -> SplitRoom {
     let mut state = create_room_state("r", "owner", OwnerKind::User, 1);
     state.add_participant(
         "mod",
-        Participant::new(Role::Moderator, from_unix_millis(2)),
+        Participant::new(Role::CoHost, from_unix_millis(2)),
         2,
     );
     state.add_participant(
@@ -32,7 +32,7 @@ fn presence_less_guest_is_not_a_participant() {
     let merged = RoomState::merge(split.durable, ephemeral, &HashMap::new());
 
     assert!(!merged.participants.contains_key("guest"));
-    assert_eq!(merged.participants["mod"].role, Role::Moderator);
+    assert_eq!(merged.participants["mod"].role, Role::CoHost);
 }
 
 #[test]

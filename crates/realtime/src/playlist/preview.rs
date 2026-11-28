@@ -1,6 +1,6 @@
 //! Playlist preview over WS.
 //!
-//! `playlist:preview {url}` (owner or moderator only; the gate and the
+//! `playlist:preview {url}` (owner or co-host only; the gate and the
 //! 30/min-per-user bucket run in the router before this module): the URL is
 //! validated with the SSRF rules, the entries are enumerated in flat mode
 //! through [`YtDlp::fetch_playlist`], which calls the crate's

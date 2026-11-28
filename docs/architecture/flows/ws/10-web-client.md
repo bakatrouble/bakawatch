@@ -116,7 +116,7 @@ flowchart LR
 | `sponsorblock:cancel` | `useRoomPlayback.sendSponsorCommand` ← `useSponsorBlockToasts` | `canSend()` |
 | `sponsorblock:undo` | same | `canSend()` |
 | `playlist:advance` | `usePlaylist.advanceItem` (skip), `useRoomPlayback.sendAdvanceEnded` (ended) | skip: caller gated by panel; ended: connected + snapshot |
-| `playlist:item:error` | `useRoomPlayback.sendItemError` (owner or moderator; player failure after its retry) | `canMutate` |
+| `playlist:item:error` | `useRoomPlayback.sendItemError` (owner or co-host; player failure after its retry) | `canMutate` |
 | `playlist:item:duration` | `useRoomPlayback.sendItemDuration` (current item without a known duration, once per item) | `canMutate` |
 | `playlist:item:title` | `useRoomPlayback.sendItemTitle` (YouTube IFrame title, once per item) | `canMutate` |
 | `playlist:preview` | `usePlaylist.requestPreview` | connected (send returns false otherwise) |
@@ -130,7 +130,7 @@ flowchart LR
 
 Client-side gates are stricter than the server's in two places:
 `participant:update` and `viewer:media:preferences` are only sent by
-owner/moderator tabs (the server would accept `participant:update` from a guest
+owner/co-host tabs (the server would accept `participant:update` from a guest
 and rejects `viewer:media:preferences` from a guest); `seek:preview` is
 mutate-only on both sides.
 

@@ -1,6 +1,6 @@
 //! Playlist import over WS.
 //!
-//! `playlist:import {previewId, entryIds[]}` (owner or moderator only; the
+//! `playlist:import {previewId, entryIds[]}` (owner or co-host only; the
 //! gate runs in the router before this module): the preview is loaded by id
 //! (missing or expired gives `room:error` / `preview_not_found`), the room id
 //! and the caller id must both match the preview record (else `room:error` /

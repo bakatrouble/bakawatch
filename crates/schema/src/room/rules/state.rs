@@ -28,7 +28,7 @@ impl RoomState {
         self.updated_at = from_unix_millis(now_ms);
     }
 
-    /// A participant's socket left. Guests are dropped; owners and moderators
+    /// A participant's socket left. Guests are dropped; owners and co-hosts
     /// keep their durable role as an [`Participant::offline`] entry, so the
     /// role survives until it is edited. The room becomes empty when no
     /// connected participant remains (leaving stamps `empty_since`).

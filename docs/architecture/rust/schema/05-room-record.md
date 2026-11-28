@@ -56,9 +56,9 @@ the caller's account kind; it is not stored per owner.
 
 ### `Role`
 
-`#[serde(rename_all = "lowercase")]`: `owner`, `moderator`, `guest`
+`#[serde(rename_all = "lowercase")]`: `owner`, `cohost`, `guest`
 (default). Owners are equal: any owner may change settings, roles, kick, and manage
-the playlist. Moderators may mutate; the room keeps at least one owner.
+the playlist. Co-hosts may mutate; the room keeps at least one owner.
 
 ### `Creator`
 

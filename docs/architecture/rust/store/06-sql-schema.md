@@ -151,11 +151,16 @@ Only the values change; `down` reverses them.
 
 Migration 7 (`m20261130_000001_owner_roles`) makes owners rows of `room_roles`
 with role `owner`. In order: a `room_roles` row with role `owner` whose user is
-not the room's `owner_id` becomes `moderator` (a former owner kept the role after a
+not the room's `owner_id` becomes `cohost` (a former owner kept the role after a
 transfer); each `rooms.owner_id` gets an `owner` row, and an existing row for that
 user is kept; the `idx_rooms_owner` index and the columns `owner_id`, `owner_kind`,
 and `owner_updated_at` are dropped. `down` restores the columns (`owner_id` from the
 room's first owner, `owner_kind` as `user`, `owner_updated_at` nullable).
+
+Migration 8 (`m20261201_000001_cohost_role`) renames the room role `moderator` to
+`cohost`: `room_roles.role` and `rooms.default_join_role` values change, the
+columns do not. `down` maps them back. Live Valkey records written with
+`moderator` before the rename still read as `cohost` (the `Role` serde alias).
 
 Nothing is written to Valkey by the migrations. Every remote item reads as
 `resolving` and resolves again on its first play. A `localFile` item reads as
@@ -212,7 +217,7 @@ section below.
 | `join_password_hash` | TEXT | nullable; PHC argon2id, server-side only |
 | `join_password_salt` | TEXT | nullable; server-side only |
 | `admission_version` | BIGINT | not null |
-| `default_join_role` | TEXT | not null; `Role` (`owner`, `moderator`, or `guest`) |
+| `default_join_role` | TEXT | not null; `Role` (`owner`, `cohost`, or `guest`) |
 | `instance_id` | TEXT | not null; the room instance uuid (canonical text). Set once at creation; the migration gives each converted room a fresh one |
 | `revision` | BIGINT | not null, default `0`; durable CAS fence |
 | `created_at` | timestamp with time zone | not null; room creation |
@@ -291,7 +296,7 @@ on SeaORM otherwise.
 | Column(s) | Domain type | Stored values |
 | --- | --- | --- |
 | `rooms.creator_kind` | `OwnerKind` (`bakawatch_schema::room`) | `user`, `anonymous` |
-| `rooms.default_join_role`, `room_roles.role` | `Role` | `owner`, `moderator`, `guest` |
+| `rooms.default_join_role`, `room_roles.role` | `Role` | `owner`, `cohost`, `guest` |
 | `accounts.site_role` | `SiteRole` (`bakawatch_schema::room::caller`) | `user`, `admin` |
 | `playlist_items.source_kind` | `ItemSourceKind` (`bakawatch_schema::room`) | `remoteUrl`, `localFile` |
 | `playlist_item_sponsor_segments.category` | `SponsorCategory` | `sponsor`, `selfpromo`, `interaction`, `intro`, `outro`, `preview`, `filler`, `music_offtopic` |

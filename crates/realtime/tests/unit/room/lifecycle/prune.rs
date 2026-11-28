@@ -10,7 +10,7 @@ use bakawatch_store::Store;
 
 const LOG_LIMIT: u32 = 500;
 
-/// Owner `owner-1`, plus moderator `mod-1` and guest `guest-1` when
+/// Owner `owner-1`, plus co-host `mod-1` and guest `guest-1` when
 /// `others` is set.
 async fn seed(store: &Store, room: &str, owner_kind: OwnerKind, others: bool) {
     let mut record = create_room_state(room, "owner-1", owner_kind, 1_700_000_000_000);
@@ -22,7 +22,7 @@ async fn seed(store: &Store, room: &str, owner_kind: OwnerKind, others: bool) {
     if others {
         record.add_participant(
             "mod-1",
-            Participant::new(Role::Moderator, from_unix_millis(20)),
+            Participant::new(Role::CoHost, from_unix_millis(20)),
             2,
         );
         record.add_participant(
@@ -64,7 +64,7 @@ async fn queued(store: &Store) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn owner_gone_past_grace_hands_over_to_moderator_and_logs_it() {
+async fn owner_gone_past_grace_hands_over_to_cohost_and_logs_it() {
     let room = "prune-handover";
     let store = bakawatch_store::test_helpers::live_store().await;
     seed(&store, room, OwnerKind::Anonymous, true).await;

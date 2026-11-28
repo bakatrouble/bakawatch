@@ -90,25 +90,22 @@ test('a guest gets no playlist form, settings or delete until the default role c
 
     const settings = await openRoomSettings(page);
     await settings.getByRole('tab', { name: 'Security', exact: true }).click();
-    await chooseSelectOption(page, 'Default join role', 'moderator');
+    await chooseSelectOption(page, 'Default join role', 'Co-host');
     await expect(settings.getByRole('combobox', { name: 'Default join role' })).toContainText(
-        'moderator',
+        'Co-host',
     );
     await settings.getByRole('button', { name: 'Done' }).click();
 
-    const moderator = await browser.newContext();
-    const moderatorPage = await moderator.newPage();
-    await joinRoom(moderatorPage, roomId);
-    await expect(
-        moderatorPage.getByRole('textbox', { name: 'media url', exact: true }),
-    ).toBeVisible({ timeout: TIMEOUTS.ui });
-    // A moderator opens settings but the Danger zone (Delete room) is owner/admin only.
-    await expect(moderatorPage.getByRole('button', { name: 'Room settings' })).toBeVisible();
-    await moderatorPage.getByRole('button', { name: 'Room settings' }).click();
-    const modSettings = moderatorPage.getByRole('dialog', { name: 'Room settings' });
-    await expect(modSettings).toBeVisible({ timeout: TIMEOUTS.ui });
-    await expect(modSettings.getByRole('button', { name: 'Delete room' })).toHaveCount(0);
-    await expect(moderatorPage.getByRole('button', { name: 'Delete room' })).toHaveCount(0);
+    const cohost = await browser.newContext();
+    const cohostPage = await cohost.newPage();
+    await joinRoom(cohostPage, roomId);
+    await expect(cohostPage.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    // A co-host has no room settings at all (owner or site admin only), so no
+    // Room settings button and no Delete room.
+    await expect(cohostPage.getByRole('button', { name: 'Room settings' })).toHaveCount(0);
+    await expect(cohostPage.getByRole('button', { name: 'Delete room' })).toHaveCount(0);
 });
 
 test('a join password gates the room until it is cleared', async ({ page, browser }) => {

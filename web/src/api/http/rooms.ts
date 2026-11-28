@@ -235,7 +235,7 @@ export async function deleteRoom(id: string, confirm: string): Promise<void> {
 // anonymous owners pass their browser-kept userId + userSecret pair, which
 // the server ignores when a session is present. Success resolves with the
 // updated snapshot payload; failures throw ApiError with a stable code.
-export type ParticipantRole = 'owner' | 'moderator' | 'guest';
+export type ParticipantRole = 'owner' | 'cohost' | 'guest';
 
 export async function updateParticipantRole(
     id: string,
@@ -341,7 +341,7 @@ export async function patchRoomSettings(
 }
 
 // POST /api/rooms/{id}/participants/{userId}/kick: the owner removes any
-// participant but themself; a moderator removes guests only. The removed
+// participant but themself; a co-host removes guests only. The removed
 // user's sockets get room:kicked. Resolves with the snapshot without them.
 export async function kickParticipant(
     id: string,

@@ -96,7 +96,7 @@ application/server — the two labels are inverted. See
 | `local-media:ready` | mutate | none | Announce a provider-held file; flips a waiting playlist item to ready. | [06](06-client-local-media.md) |
 | `viewer:remint` | none | none | Rotate the range-route capability; answers `session:capabilities`. | [06](06-client-local-media.md) |
 
-"mutate" is `gate::can_mutate`: room role owner or moderator, on every
+"mutate" is `gate::can_mutate`: room role owner or co-host, on every
 session kind (`crates/schema/src/room/rules/gate.rs`).
 
 ### Server → client (13 names)

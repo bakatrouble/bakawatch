@@ -45,13 +45,13 @@ async fn capabilities_notice_updates_the_gate_role() {
         ServerMessage::SessionCapabilities(SessionCapabilitiesMessage::new(
             "room-1",
             "guest-1",
-            Role::Moderator,
+            Role::CoHost,
             None,
         )),
     );
     apply_targeted_notice(&notice, &mut sock, &registry).await;
 
-    assert_eq!(sock.role, Role::Moderator);
+    assert_eq!(sock.role, Role::CoHost);
     assert!(sock.rooms.contains("room-1"));
 }
 

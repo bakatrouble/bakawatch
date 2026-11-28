@@ -107,7 +107,7 @@ pub struct RoomKickedPayload {
     pub room_id: String,
 }
 
-/// The socket was removed from the room by a moderator or the owner.
+/// The socket was removed from the room by a co-host or the owner.
 ///
 /// Sent only to the removed user's sockets in the room. The socket leaves
 /// the room (the transport drops its membership); the client shows the

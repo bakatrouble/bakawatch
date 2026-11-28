@@ -69,7 +69,7 @@ viewer's role and identity, and the S2C frames the page's features do not own
 | `selfUid` | `Ref<string \| null>` | Anonymous uid or the account user id. |
 | `snapshotSeen` | `Ref<boolean>` | Set on the first `room:snapshot`; gates presence/seek-preview sends. |
 | `isOwner` | `ComputedRef<boolean>` | `role === 'owner'`. |
-| `canMutate` | `ComputedRef<boolean>` | Owner or moderator. |
+| `canMutate` | `ComputedRef<boolean>` | Owner or co-host. |
 | `canSettings` | `ComputedRef<boolean>` | `room !== null && (canMutate \|\| session.role === 'admin')`. |
 | `canDelete` | `ComputedRef<boolean>` | `room !== null && (isOwner \|\| session.role === 'admin')`. |
 
@@ -90,7 +90,7 @@ viewer's role and identity, and the S2C frames the page's features do not own
 | `onJoinRejected(message)` | `room_not_found` → `handleRoomNotFound()` ("This room does not exist." toast, leave to `/`, no retry); any other reason → `bindings.join.onJoinRejected(message)`. |
 | `adoptRoomId(id)` | Sets `room = {...room, id, slug: id}` (only when `room` exists) and `router.replace({name: 'room', params: {id}})`. |
 | `onSocketRenamed(message)` | `nextRoomId` from `unwrapPayload(message)`; ignores empty/non-string; `socket.rejoin(next)` then `adoptRoomId(next)`. The re-join is harmless when the owner's own PATCH already moved the URL. |
-| `onCapabilities(message)` | `toRoomRole(frame)` sets `role`; otherwise `canMutate === true` → `'moderator'`, `false` → `'guest'`. Mirrors `room.isOwner`. Then forwards the frame to `bindings.feed.onCapabilities` so the viewer token is kept. |
+| `onCapabilities(message)` | `toRoomRole(frame)` sets `role`; otherwise `canMutate === true` → `'cohost'`, `false` → `'guest'`. Mirrors `room.isOwner`. Then forwards the frame to `bindings.feed.onCapabilities` so the viewer token is kept. |
 
 `bind` registers, inside `onMounted`:
 

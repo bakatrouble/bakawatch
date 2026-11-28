@@ -7,7 +7,7 @@
 //!
 //! A departed owner keeps its role. When no connected owner remains while
 //! participants are still connected, [`RoomState::promote_successor`] gives
-//! the owner role to the oldest connected moderator, then the oldest
+//! the owner role to the oldest connected co-host, then the oldest
 //! connected guest.
 
 use std::cmp::Ordering;
@@ -83,11 +83,11 @@ impl RoomState {
         Some(next)
     }
 
-    /// The connected moderator who joined first, else the connected guest
+    /// The connected co-host who joined first, else the connected guest
     /// who joined first. Ties break on user id.
     #[must_use]
     pub fn successor_candidate(&self) -> Option<String> {
-        self.oldest_connected(Role::Moderator)
+        self.oldest_connected(Role::CoHost)
             .or_else(|| self.oldest_connected(Role::Guest))
     }
 

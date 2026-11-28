@@ -27,7 +27,7 @@ fn enum_string_values_are_the_stored_text() {
     assert_eq!(OwnerKind::User.to_value(), "user");
     assert_eq!(OwnerKind::Anonymous.to_value(), "anonymous");
     assert_eq!(Role::Owner.to_value(), "owner");
-    assert_eq!(Role::Moderator.to_value(), "moderator");
+    assert_eq!(Role::CoHost.to_value(), "cohost");
     assert_eq!(Role::Guest.to_value(), "guest");
     assert_eq!(SiteRole::User.to_value(), "user");
     assert_eq!(SiteRole::Admin.to_value(), "admin");

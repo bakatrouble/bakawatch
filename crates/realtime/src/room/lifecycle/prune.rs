@@ -4,7 +4,7 @@
 //! queues the room in `room:pending-prunes` with a deadline
 //! [`OWNER_PRUNE_GRACE_MS`] ahead. [`prune_once`] runs on a timer: each due
 //! room that still has no connected owner gets a new owner through
-//! [`RoomState::promote_successor`]: the oldest connected moderator, else the
+//! [`RoomState::promote_successor`]: the oldest connected co-host, else the
 //! oldest connected guest. The change is written with the room-state CAS, so
 //! the log entry and the role land together. Rooms that have a connected
 //! owner again, whose state is gone, or with no connected candidate leave

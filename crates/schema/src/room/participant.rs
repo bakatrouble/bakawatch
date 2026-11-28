@@ -15,7 +15,7 @@ pub struct Creator {
     pub kind: OwnerKind,
 }
 
-/// Buffering wait: the room is held paused while a moderator or owner stalls.
+/// Buffering wait: the room is held paused while a co-host or owner stalls.
 /// Set only while `paused` is true; cleared on resume, play, or pause.
 /// @openapi
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

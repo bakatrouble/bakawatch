@@ -11,7 +11,7 @@ use bakawatch_schema::room::{
 const NOW: i64 = 1_700_000_000_000;
 const LIMIT: u32 = 500;
 
-/// A playing room with one owner and one moderator, anchored at 10 s.
+/// A playing room with one owner and one co-host, anchored at 10 s.
 fn room(paused: bool) -> RoomState {
     let mut state = create_room_state("room-1", "owner", OwnerKind::User, NOW);
     state.add_participant(
@@ -21,7 +21,7 @@ fn room(paused: bool) -> RoomState {
     );
     state.add_participant(
         "mod",
-        Participant::new(Role::Moderator, from_unix_millis(NOW)),
+        Participant::new(Role::CoHost, from_unix_millis(NOW)),
         NOW,
     );
     state.playlist.push(PlaylistItem {

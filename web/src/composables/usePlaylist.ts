@@ -183,7 +183,7 @@ export function usePlaylist(
     }
 
     // POST /api/rooms/{id}/playlist/items {url} — single-URL add,
-    // owner/moderator only. The snapshot fan-out renders the new row. A
+    // owner/co-host only. The snapshot fan-out renders the new row. A
     // series or season link answers playlist-preview-required: it opens the
     // import preview instead (the input keeps the pasted link).
     async function addUrl(url: string): Promise<boolean> {

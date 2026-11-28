@@ -129,7 +129,7 @@ fn presence_handlers_route_for_mutators_and_reject_guests() {
         ("viewer:media:preferences", HandlerId::ViewerPreferences),
     ] {
         assert_eq!(HandlerId::for_message_type(msg_type), Some(handler));
-        for role in [Role::Owner, Role::Moderator] {
+        for role in [Role::Owner, Role::CoHost] {
             let decision =
                 router.route(msg_type, rate_kind(msg_type), None, SessionKind::Room, role);
             let matched = match handler {
@@ -281,7 +281,7 @@ fn removed_playlist_mutations_have_no_handler() {
 }
 
 #[test]
-fn playback_ops_route_for_owner_and_moderator() {
+fn playback_ops_route_for_owner_and_cohost() {
     let router = Router::new();
     for (msg_type, op) in [
         ("playback:play", PlaybackOp::Play),
@@ -302,7 +302,7 @@ fn playback_ops_route_for_owner_and_moderator() {
             SessionKind::Control,
             SessionKind::Embed,
         ] {
-            for role in [Role::Owner, Role::Moderator] {
+            for role in [Role::Owner, Role::CoHost] {
                 assert!(
                     matches!(
                         router.route(msg_type, rate_kind(msg_type), None, session, role),

@@ -31,7 +31,7 @@ fn sample_state() -> RoomState {
     state.add_participant(
         "mod-1",
         Participant::new(
-            Role::Moderator,
+            Role::CoHost,
             bakawatch_schema::instant::from_unix_millis(100),
         ),
         100,
@@ -74,20 +74,20 @@ fn owner_may_change_everything() {
         false,
         patch(serde_json::json!({
             "joinPassword": "s3cret",
-            "defaultRole": "moderator",
+            "defaultRole": "cohost",
             "youtubeIframe": true,
             "displayName": "Lounge",
         })),
     )
     .expect("owner passes");
     assert_eq!(validated.join_password, Some(Some("s3cret".to_owned())));
-    assert_eq!(validated.default_role, Some(Some(Role::Moderator)));
+    assert_eq!(validated.default_role, Some(Some(Role::CoHost)));
     assert_eq!(validated.youtube_iframe, Some(Some(true)));
     assert_eq!(validated.display_name, Some(Some("Lounge".to_owned())));
 }
 
 /// Every unauthorized combination the WS gate enforced: owners pass
-/// everything, moderators only the display name, guests nothing, site
+/// everything, co-hosts only the display name, guests nothing, site
 /// admins only the iframe, and anonymous owners everything but slug.
 #[test]
 fn auth_matrix_matches_the_ws_rules() {
@@ -102,7 +102,7 @@ fn auth_matrix_matches_the_ws_rules() {
         user_secret: "s3cret".to_owned(),
     };
     let owner = owner_actor();
-    let moderator = account("mod-1", SiteRole::User);
+    let cohost = account("mod-1", SiteRole::User);
     let guest = account("guest-9", SiteRole::User);
     let admin = account("guest-9", SiteRole::Admin);
     // (caller, owner?, admin?, state, allowed fields). `slug`
@@ -118,7 +118,7 @@ fn auth_matrix_matches_the_ws_rules() {
     ];
     let cases: &[(&Caller, bool, bool, &RoomState, &[&str])] = &[
         (&owner, true, false, &saved, &all),
-        (&moderator, false, false, &saved, &[]),
+        (&cohost, false, false, &saved, &[]),
         (&guest, false, false, &saved, &[]),
         (&admin, false, true, &saved, &["youtubeIframe"]),
         (
@@ -286,7 +286,7 @@ async fn apply_is_all_or_nothing() {
         false,
         patch(serde_json::json!({
             "joinPassword": "s3cret",
-            "defaultRole": "moderator",
+            "defaultRole": "cohost",
             "youtubeIframe": true,
             "displayName": "  Lounge  ",
         })),
@@ -297,7 +297,7 @@ async fn apply_is_all_or_nothing() {
     let join = validated.hash_join_change().await.expect("hashes");
     apply_patch_with(&mut next, &validated, &join).expect("applies");
     assert!(next.room_security.join_password_enabled);
-    assert_eq!(next.room_security.default_join_role, Role::Moderator);
+    assert_eq!(next.room_security.default_join_role, Role::CoHost);
     assert_eq!(next.youtube_iframe, Some(true));
     assert_eq!(next.display_name.as_deref(), Some("Lounge"));
     assert_eq!(next.room_security.admission_version, version + 2);

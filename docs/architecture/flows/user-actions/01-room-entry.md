@@ -8,9 +8,9 @@ UI selectors: the web app sets no `data-testid` attributes (verified: zero
 occurrences under `web/src`). This document names elements by their visible
 text, `aria-label`, `title`, or component instead.
 
-Roles used below: `owner`, `moderator`, `guest`. The server derives the role
+Roles used below: `owner`, `cohost`, `guest`. The server derives the role
 from the room record, never from the surface: `can_mutate` is true for owner
-and moderator only (`crates/schema/src/room/rules/gate.rs:can_mutate`). Surface
+and co-host only (`crates/schema/src/room/rules/gate.rs:can_mutate`). Surface
 (`room`, `player`, `control`, `embed`) is carried on the socket but does not
 change the gate.
 
@@ -477,7 +477,7 @@ itself in place; sweeping is a separate lifecycle (`crates/realtime/src/room/lif
 
 ## 10. Being kicked
 
-**Where it starts.** Another user (owner, or a moderator on a guest) runs the
+**Where it starts.** Another user (owner, or a co-host on a guest) runs the
 kick action (`05-settings-and-moderation.md`).
 
 **Wire.** Server → target user's sockets only:

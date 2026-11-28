@@ -96,7 +96,7 @@ test('a stalled guest does not pause the room for the others', async ({ page, br
         await expectReady(page, 0);
 
         await togglePlayback(page);
-        // The owner's clip keeps advancing past the threshold a moderator's
+        // The owner's clip keeps advancing past the threshold a co-host's
         // stall would have held it at; no notice appears on either side.
         await expect
             .poll(async () => (await mediaState(page))?.currentTime ?? 0, {

@@ -1,7 +1,7 @@
 // SponsorBlock toasts: an in-progress "Skipping sponsor…" toast with
 // Cancel while the room waits out the grace before a skip, and a "Skipped
 // sponsor" toast with Undo after it. Everyone sees both; only owners and
-// moderators get the actions. All toast code for SponsorBlock lives here, on
+// co-hosts get the actions. All toast code for SponsorBlock lives here, on
 // Nuxt UI's useToast, so the shared in-progress toast helper can replace it.
 import { useToast } from '@nuxt/ui/composables';
 import { type Ref, watch } from 'vue';
@@ -16,7 +16,7 @@ const SPONSOR_SKIPPED_TOAST_MS = 8000;
 interface SponsorToastOptions {
     // The room's skip state (`sponsor` in the store); null when nothing is pending or skipped.
     sponsor: Readonly<Ref<SponsorPlaybackView | null>>;
-    // Owner or moderator: gets the Cancel and Undo actions.
+    // Owner or co-host: gets the Cancel and Undo actions.
     canControl: () => boolean;
     send: (type: SponsorCommandType) => void;
 }

@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 
 fn rigged_state() -> RoomState {
     let mut s = create_room_state("room-9", "owner-0", OwnerKind::User, 1000);
-    let mut mod_p = Participant::new(Role::Moderator, from_unix_millis(10));
+    let mut mod_p = Participant::new(Role::CoHost, from_unix_millis(10));
     mod_p.username = Some("mod-name".to_owned());
     s.participants.insert("mod-1".to_owned(), mod_p);
     s

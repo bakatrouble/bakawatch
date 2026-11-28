@@ -291,10 +291,10 @@ are not deleted.
 
 1. `pending_prunes_due(now, 100)`: room ids with deadline at or before now.
 2. Per room: no state, or a connected owner is present again → dequeue.
-3. No successor (`promote_successor` finds no connected moderator or guest) →
+3. No successor (`promote_successor` finds no connected co-host or guest) →
    dequeue, nothing changes.
 4. Otherwise `promote_successor` on a copy, written with `cas_state` on the
-   revision read at step 2. The successor (the oldest connected moderator, else
+   revision read at step 2. The successor (the oldest connected co-host, else
    the oldest connected guest) gets the `Owner` role, and the log entry
    `participant.role` (target = successor, role = `owner`, no actor) is part of
    that write. On success → dequeue. On a CAS conflict the room stays queued and

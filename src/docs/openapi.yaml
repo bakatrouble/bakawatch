@@ -2555,7 +2555,7 @@ components:
           description: "Room permanence: custom-slug rooms are permanent and never swept; random-slug rooms are temporary and cleaned up after 24 h empty. Effective value (custom-slug rooms read as permanent via `is_permanent`)."
         defaultJoinRole:
           $ref: "#/components/schemas/Role"
-          description: Role newcomers join with (`guest` or `moderator`).
+          description: Role newcomers join with (`guest` or `cohost`).
         currentItem:
           anyOf:
           - $ref: "#/components/schemas/CurrentItem"
@@ -2623,7 +2623,7 @@ components:
           description: Anonymous owner identity (ignored when a session is present).
       required:
       - role
-      description: "`PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`moderator` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role."
+      description: "`PUT /api/rooms/{id}/participants/{userId}/role` JSON body: the new role for one participant (`cohost` or `guest`; `owner` is rejected as `invalid_payload`). Anonymous owners pass their browser-kept identity; logged-in callers only send the role."
     ParticipantTargetDetail:
       type: object
       properties:
@@ -2812,7 +2812,7 @@ components:
       - startMs
       - endMs
       additionalProperties: false
-      description: A moderator cancelled the pending skip.
+      description: A co-host cancelled the pending skip.
     PlaybackSkipDetail:
       type: object
       properties:
@@ -2850,7 +2850,7 @@ components:
       - fromMs
       - toMs
       additionalProperties: false
-      description: A moderator undid the last automatic skip.
+      description: A co-host undid the last automatic skip.
     PlaybackWait:
       type: object
       properties:
@@ -2871,7 +2871,7 @@ components:
       required:
       - sinceMs
       - viewers
-      description: "Buffering wait: the room is held paused while a moderator or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause."
+      description: "Buffering wait: the room is held paused while a co-host or owner stalls. Set only while `paused` is true; cleared on resume, play, or pause."
     PlaybackWaitEndDetail:
       type: object
       properties:
@@ -3326,10 +3326,10 @@ components:
       type: string
       enum:
       - owner
-      - moderator
+      - cohost
       - guest
       default: guest
-      description: "Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Moderators may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field."
+      description: "Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field."
     RoomSecurityPublic:
       type: object
       properties:
@@ -3363,7 +3363,7 @@ components:
           anyOf:
           - $ref: "#/components/schemas/Role"
           - type: "null"
-          description: "Default role for newly joined users (`moderator` or `guest`). Explicit null is rejected (`invalid_payload`): unlike the tri-state fields, there is no \"clear\" for the default role."
+          description: "Default role for newly joined users (`cohost` or `guest`). Explicit null is rejected (`invalid_payload`): unlike the tri-state fields, there is no \"clear\" for the default role."
         youtubeIframe:
           type:
           - boolean
@@ -3545,7 +3545,7 @@ components:
       - category
       - fromMs
       - atMs
-      description: The last automatic skip, kept so an owner or moderator can undo it.
+      description: The last automatic skip, kept so an owner or co-host can undo it.
     SponsorActionType:
       type: string
       enum:

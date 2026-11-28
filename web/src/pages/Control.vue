@@ -44,8 +44,8 @@
         Array.isArray(route.params.id) ? (route.params.id[0] ?? '') : (route.params.id ?? ''),
     );
 
-    // Mutations leave this surface only for owner/moderator identities.
-    const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
+    // Mutations leave this surface only for owner/co-host identities.
+    const canMutate = computed(() => role.value === 'owner' || role.value === 'cohost');
 
     // Room clock rendered as of the last display tick, so the readout advances
     // while playing without waiting for the next room:control frame.

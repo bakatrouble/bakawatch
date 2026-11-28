@@ -310,7 +310,7 @@ protocol has no inbound binary frames. Outbound binary is only used for
 
 | Symbol | Definition | Why it exists |
 | --- | --- | --- |
-| `RoomRole` | `'owner' \| 'moderator' \| 'guest'` | Declared locally, not derived: roles also change over `PUT /api/rooms/{id}/participants/{userId}/role`. |
+| `RoomRole` | `'owner' \| 'cohost' \| 'guest'` | Declared locally, not derived: roles also change over `PUT /api/rooms/{id}/participants/{userId}/role`. |
 | `PresenceEntry` | `PresenceBatchMessage['payload']['entries'][number]` | The generated template inlines enum/object schemas, so the entry shape is derived from the message that contains it. |
 | `PresenceBatchBody` | `PresenceBatchMessage['payload']` | Same reason; used by the room store's `onPresence`. |
 

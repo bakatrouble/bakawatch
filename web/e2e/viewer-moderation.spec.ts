@@ -25,7 +25,7 @@ function mediaUrl(page: Page) {
     return page.getByRole('textbox', { name: 'media url', exact: true });
 }
 
-test('the owner makes a guest a moderator from the viewer menu', async ({ page, browser }) => {
+test('the owner makes a guest a co-host from the viewer menu', async ({ page, browser }) => {
     const roomId = await createRandomRoom(page);
     const ownerName = await ownName(page);
 
@@ -43,33 +43,33 @@ test('the owner makes a guest a moderator from the viewer menu', async ({ page, 
     await expect(actionsFor(page, ownerName)).toHaveCount(0);
 
     await actionsFor(page, guestName).click();
-    const moderatorItem = page.getByRole('menuitemcheckbox', { name: 'Moderator', exact: true });
-    await expect(moderatorItem).toHaveAttribute('aria-checked', 'false');
-    await moderatorItem.click();
+    const cohostItem = page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true });
+    await expect(cohostItem).toHaveAttribute('aria-checked', 'false');
+    await cohostItem.click();
 
     // The guest's client learns the new role from the server and gains the add form.
     await expect(mediaUrl(guestPage)).toBeVisible({ timeout: TIMEOUTS.ui });
 
     await actionsFor(page, guestName).click();
     await expect(
-        page.getByRole('menuitemcheckbox', { name: 'Moderator', exact: true }),
+        page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true }),
     ).toHaveAttribute('aria-checked', 'true');
     await page.keyboard.press('Escape');
 
     await guest.close();
 });
 
-test('a moderator gets no viewer menu; the owner removes a guest: the guest is told and the viewer count drops', async ({
+test('a co-host gets no viewer menu; the owner removes a guest: the guest is told and the viewer count drops', async ({
     page,
     browser,
 }) => {
     const roomId = await createRandomRoom(page);
     const ownerName = await ownName(page);
 
-    const moderator = await browser.newContext();
-    const moderatorPage = await moderator.newPage();
-    await joinRoom(moderatorPage, roomId);
-    const moderatorName = await ownName(moderatorPage);
+    const cohost = await browser.newContext();
+    const cohostPage = await cohost.newPage();
+    await joinRoom(cohostPage, roomId);
+    const cohostName = await ownName(cohostPage);
 
     const guest = await browser.newContext();
     const guestPage = await guest.newPage();
@@ -79,13 +79,13 @@ test('a moderator gets no viewer menu; the owner removes a guest: the guest is t
     const total = viewers(page).locator('.room-presence-total');
     await expect(total).toHaveAttribute('aria-label', '3 viewers', { timeout: TIMEOUTS.ui });
 
-    await actionsFor(page, moderatorName).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Moderator', exact: true }).click();
-    await expect(mediaUrl(moderatorPage)).toBeVisible({ timeout: TIMEOUTS.ui });
+    await actionsFor(page, cohostName).click();
+    await page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true }).click();
+    await expect(mediaUrl(cohostPage)).toBeVisible({ timeout: TIMEOUTS.ui });
 
-    // A moderator has no viewer menu at all: no kick, no role change, on anyone.
-    const modViewers = moderatorPage.getByRole('region', { name: 'Viewers' });
-    for (const name of [ownerName, moderatorName, guestName]) {
+    // A co-host has no viewer menu at all: no kick, no role change, on anyone.
+    const modViewers = cohostPage.getByRole('region', { name: 'Viewers' });
+    for (const name of [ownerName, cohostName, guestName]) {
         await expect(
             modViewers.getByRole('button', { name: `Actions for ${name}`, exact: true }),
         ).toHaveCount(0);
@@ -106,7 +106,7 @@ test('a moderator gets no viewer menu; the owner removes a guest: the guest is t
     await joinRoom(guestPage, roomId);
     await expect(total).toHaveAttribute('aria-label', '3 viewers', { timeout: TIMEOUTS.ui });
 
-    await moderator.close();
+    await cohost.close();
     await guest.close();
 });
 

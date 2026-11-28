@@ -83,7 +83,7 @@ File: `web/src/composables/usePresenceReporter.ts`.
   `loading` flipped, `error` text changed, playhead moved ≥ 750 ms
   (`PRESENCE_DRIFT_MS`), or 2000 ms elapsed (`PRESENCE_HEARTBEAT_MS`).
 - Gated on `isJoined()` (socket open and first snapshot seen) and `canSend()`
-  (owner/moderator only; guests do not send).
+  (owner/co-host only; guests do not send).
 - Message: `participant:update { roomId, paused, loading, error, currentTimeMs }`.
   With no player it reports `IDLE_PRESENCE` (`paused: true`, `loading: false`,
   `currentTimeMs: 0`) so the viewer still appears in the strip.

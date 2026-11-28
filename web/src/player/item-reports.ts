@@ -1,7 +1,7 @@
 // Player write-back rules: what a viewer's player reports for the
 // room's current item. Pure: the room passes the snapshot item and the
 // player's value, and gets back what to send, or null when the rule says
-// not to send. The server accepts these from owners and moderators only, so
+// not to send. The server accepts these from owners and co-hosts only, so
 // the sender checks that first (see useRoomPlayback).
 
 export interface ReportableItem {

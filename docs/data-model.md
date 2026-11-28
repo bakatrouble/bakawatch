@@ -132,7 +132,7 @@ classDiagram
     ViewerMediaPreference "0..*" --> "1" RoomState : roomId
 ```
 
-Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `moderator`,
+Enums: `OwnerKind` (`user`, `anonymous`), `Role` (`owner`, `cohost`,
 `guest`; owners are equal, a room keeps at least one),
 `WaitEndReason` (`resumed`, `capped`, `released`, `cancelled`), `ResolveStatus`
 (`ready`, `error`). An action-log `detail` is an `ActionLogDetail` that decodes

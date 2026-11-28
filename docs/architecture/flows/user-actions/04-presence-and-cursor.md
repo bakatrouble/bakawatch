@@ -5,7 +5,7 @@ on the video, and the per-viewer stream / caption / audio choices.
 
 All three go over the room WebSocket. Presence comes from the room page and
 is sent for every joined member; the player/embed/control surfaces do not send
-it. The pointer is open to guests; media preferences are owner/moderator only.
+it. The pointer is open to guests; media preferences are owner/co-host only.
 
 ---
 
@@ -75,7 +75,7 @@ them.
   (`presenceLine`). A hidden/background tab has its timers throttled by the
   browser, so it stops sending and its row ages out this way.
 - Actor: same strip; no direct feedback.
-- The same entries feed the buffering-wait logic (owner/moderator
+- The same entries feed the buffering-wait logic (owner/co-host
   `loading` → wait, see `02-playback.md` §7) and the My-rooms viewer count on
   the server side.
 
@@ -325,6 +325,6 @@ sequenceDiagram
 
 `RoomPresence.vue` builds the per-viewer menu from `presenceActions(user,
 viewerRole)` (`web/src/components/room/presence-view.ts`): the owner may
-set the role to `Owner`, `Moderator` or `Guest`, and `Kick`. Moderators and guests
+set the role to `Owner`, `Co-host` or `Guest`, and `Kick`. Co-hosts and guests
 get no menu. Those items call `useParticipantModeration.setRole` / `kick` (HTTP,
 see `05-settings-and-moderation.md`).

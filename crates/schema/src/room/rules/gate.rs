@@ -1,6 +1,6 @@
 //! Role gate for WS mutations.
 //!
-//! Pure predicates over ([`SessionKind`], [`Role`]): owner and moderator may
+//! Pure predicates over ([`SessionKind`], [`Role`]): owner and co-host may
 //! mutate, guests may not. `player` and `control` sessions are not
 //! token-gated — the identity's room role decides, exactly like `room`
 //! sessions. `embed` follows the `room` rule. Owner-only security ops stay
@@ -14,7 +14,7 @@ use crate::shared::SessionKind;
 pub const UNAUTHORIZED_CODE: &str = "unauthorized";
 
 /// Mutation class of a C2S message type: general mutations need owner or
-/// moderator; security ops need the owner. `None` (via [`OpClass::for_message_type`]) is
+/// co-host; security ops need the owner. `None` (via [`OpClass::for_message_type`]) is
 /// not a mutation at all (`room:join`, unknown types) and is never gated —
 /// except `playlist:advance`, whose `reason` splits permission out of the
 /// router's reach (see [`authorize_advance`]).
@@ -35,7 +35,7 @@ impl OpClass {
     pub fn for_message_type(msg_type: &str) -> Option<OpClass> {
         match msg_type {
             // Playback state; playlist state, preview, and import
-            // (owner/moderator only); preferences and local-media relay
+            // (owner/co-host only); preferences and local-media relay
             // chunks/ready. `playlist:advance` is reason-gated in the transport
             // instead (see [`authorize_advance`]). The user-driven mutations
             // (add url, add local, reorder, remove, retry, import) moved to REST
@@ -68,7 +68,7 @@ impl SessionKind {
     /// `embed` follows the `room` rule — only the identity's room role decides.
     #[must_use]
     pub fn can_mutate(self, role: Role) -> bool {
-        matches!(role, Role::Owner | Role::Moderator)
+        matches!(role, Role::Owner | Role::CoHost)
     }
 
     /// Whether (`session_kind`, `role`) may send `msg_type`. Non-mutating and

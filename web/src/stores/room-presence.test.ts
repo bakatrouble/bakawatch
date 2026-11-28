@@ -41,7 +41,7 @@ describe('buildPresenceUsers', () => {
 
     it('uses the snapshot name when the batch entry has none', () => {
         const info: ParticipantInfo = new Map([
-            ['user-late', { name: 'snapshot-name', role: 'moderator' }],
+            ['user-late', { name: 'snapshot-name', role: 'cohost' }],
         ]);
 
         const users = buildPresenceUsers([entry({ username: null })], info, null);

@@ -59,7 +59,7 @@ on the Valkey channel `room:{id}:state` (the room-cache invalidation feed, not t
 fan-out).
 
 Room roles: `owner` is the caller's participant role `owner` (plus the secret check for anonymous
-owners); otherwise the caller's participant row holds `moderator` or `guest`; an outsider reads as
+owners); otherwise the caller's participant row holds `cohost` or `guest`; an outsider reads as
 the room's `defaultJoinRole`. Several users may hold `owner`.
 
 ---
@@ -147,7 +147,7 @@ One REST call for every room setting; replaces the removed WS setting messages.
 - **Request**: `RoomSettingsPatch` — every field optional, absent means unchanged, `{}`
   changes nothing. Tri-state fields (`joinPassword`, `youtubeIframe`, `displayName`) clear on
   explicit `null`; `defaultRole` rejects explicit `null` and `owner`. Fields:
-  `joinPassword`, `defaultRole` (`moderator`|`guest`), `youtubeIframe` (bool|null),
+  `joinPassword`, `defaultRole` (`cohost`|`guest`), `youtubeIframe` (bool|null),
   `displayName` (string|null, max 64 chars, no control characters), `slug` (new custom
   slug), `sponsorBlock` (`{enabled?, categories?: {category: mode}}`), `identity`
   (`{userId?, userSecret?}`).
@@ -240,7 +240,7 @@ sequenceDiagram
 ## PUT /api/rooms/{id}/participants/{userId}/role
 
 - **Auth**: room owner only (session account or anonymous owner pair).
-- **Request**: `ParticipantRoleRequest {role: "owner"|"moderator"|"guest", identity: {userId?,
+- **Request**: `ParticipantRoleRequest {role: "owner"|"cohost"|"guest", identity: {userId?,
   userSecret?}}`.
 - **Responses**: `200 RoomSnapshotPayload`. Problems: `400 invalid_payload` (bad JSON,
   blank target), `400 last_owner` (demoting the only owner), `403 forbidden` (no
@@ -264,13 +264,13 @@ Handler chain: `crates/api/src/routes/rooms/role.rs:update_participant_role` →
 
 Store: room state read/write (role + action log). No background work.
 Web: `updateParticipantRole` → `useParticipantModeration.setRole` →
-`web/src/components/room/RoomPresence.vue` moderator toggle → `RoomSidebarBody.vue`.
+`web/src/components/room/RoomPresence.vue` co-host toggle → `RoomSidebarBody.vue`.
 
 ---
 
 ## POST /api/rooms/{id}/participants/{userId}/kick
 
-- **Auth**: room owner (any participant but themself), or a moderator (guests only).
+- **Auth**: room owner (any participant but themself), or a co-host (guests only).
 - **Request**: `ParticipantKickRequest {identity: {userId?, userSecret?}}`; the body may be
   empty (`{}` or absent) for a logged-in caller. Invalid JSON → `400 invalid_payload`.
 - **Responses**: `200 RoomSnapshotPayload`. Problems: `400 invalid_payload`, `400
@@ -281,7 +281,7 @@ Handler chain: `crates/api/src/routes/rooms/kick.rs:kick_participant` →
 `crates/realtime/src/room/participant_kick.rs:apply_kick`:
 
 1. `store.live.get_state`; `resolve_actor`; `check_owner`;
-2. the actor must be owner, or hold role `moderator`, else `Unauthorized`;
+2. the actor must be owner, or hold role `cohost`, else `Unauthorized`;
 3. blank target → `TargetNotInRoom`; target == actor → `CannotKickSelf`; target must have a
    participant row, else `TargetNotInRoom`;
 4. Owner only: the owner may remove anyone but themself;
@@ -310,7 +310,7 @@ sequenceDiagram
   V->>A: POST kick userId identity
   A->>K: apply_kick
   K->>DB: get_state
-  K->>K: resolve actor and check owner or moderator
+  K->>K: resolve actor and check owner or co-host
   K->>DB: CAS write without target
   K->>H: room_target room:kicked
   K->>H: room:snapshot plus admission

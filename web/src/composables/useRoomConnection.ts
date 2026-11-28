@@ -64,7 +64,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
     );
 
     const isOwner = computed(() => role.value === 'owner');
-    const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
+    const canMutate = computed(() => role.value === 'owner' || role.value === 'cohost');
     // Owners and site admins (YouTube mode) may open settings.
     const canSettings = computed(
         () => room.value !== null && (isOwner.value || session.value.role === 'admin'),
@@ -121,7 +121,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         if (parsed) {
             role.value = parsed;
         } else if (frame.canMutate === true) {
-            role.value = 'moderator';
+            role.value = 'cohost';
         } else if (frame.canMutate === false) {
             role.value = 'guest';
         }
@@ -162,7 +162,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         bindings?.join.onJoinRejected(message);
     }
 
-    // A moderator or the owner removed this viewer: say so on the landing
+    // A co-host or the owner removed this viewer: say so on the landing
     // page and leave the room. The socket closes with the page.
     async function handleRoomKicked(): Promise<void> {
         toasts.warning('You were removed from this room');

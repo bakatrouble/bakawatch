@@ -44,7 +44,7 @@ export function useRoomPlayback(options: {
         });
     }
 
-    // playback:rate (the Speed row): owner or moderator, like the other playback senders.
+    // playback:rate (the Speed row): owner or co-host, like the other playback senders.
     function sendRate(rate: number): void {
         if (!canSend()) {
             return;
@@ -90,7 +90,7 @@ export function useRoomPlayback(options: {
         socket.send({ type: 'playlist:advance', roomId: getRoomId(), itemId, reason: 'ended' });
     }
 
-    // sponsorblock:cancel / sponsorblock:undo: owner or moderator,
+    // sponsorblock:cancel / sponsorblock:undo: owner or co-host,
     // so gated like the playback senders.
     function sendSponsorCommand(type: SponsorCommandType): void {
         if (!canSend()) {
@@ -100,7 +100,7 @@ export function useRoomPlayback(options: {
     }
 
     // playlist:item:error / :duration / :title: the server takes
-    // these from owners and moderators only, so the sender holds to the same
+    // these from owners and co-hosts only, so the sender holds to the same
     // gate, and only the room's current item is written. Duration and title
     // go once per item; an error is not resent while the snapshot shows the
     // item failed (see errorToReport).

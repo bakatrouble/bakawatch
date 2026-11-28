@@ -116,13 +116,13 @@ pub(crate) async fn kick(
     (status, body)
 }
 
-/// Owner, one moderator, two guests in `room-1`. The moderator and both
+/// Owner, one co-host, two guests in `room-1`. The co-host and both
 /// guests have session accounts so each can act as itself.
 pub(crate) struct Fixture {
     pub(crate) sessions: MemoryStore,
     pub(crate) store: Store,
     pub(crate) owner: (String, String),
-    pub(crate) moderator: (String, String),
+    pub(crate) cohost: (String, String),
     pub(crate) guest: (String, String),
     pub(crate) other_guest: (String, String),
 }
@@ -131,7 +131,7 @@ pub(crate) async fn fixture() -> Fixture {
     let sessions = MemoryStore::default();
     let store = live_store().await;
     let owner = register(&sessions, &store, "Owner").await;
-    let moderator = register(&sessions, &store, "Mod").await;
+    let cohost = register(&sessions, &store, "Mod").await;
     let guest = register(&sessions, &store, "Guest").await;
     let other_guest = register(&sessions, &store, "Other").await;
 
@@ -142,8 +142,8 @@ pub(crate) async fn fixture() -> Fixture {
         1,
     );
     state.add_participant(
-        &moderator.1,
-        Participant::new(Role::Moderator, from_unix_millis(1)),
+        &cohost.1,
+        Participant::new(Role::CoHost, from_unix_millis(1)),
         1,
     );
     state.add_participant(
@@ -161,7 +161,7 @@ pub(crate) async fn fixture() -> Fixture {
         sessions,
         store,
         owner,
-        moderator,
+        cohost,
         guest,
         other_guest,
     }

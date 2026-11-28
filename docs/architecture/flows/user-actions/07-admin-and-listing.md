@@ -161,7 +161,7 @@ served OpenAPI/AsyncAPI documents. The app header hides on `/docs*`
 | --- | --- | --- |
 | Copy room link | `RoomHeader.vue`, `aria-label="Copy room link"` | `navigator.clipboard.writeText(origin + /room/<slug>)`; the icon flips to a check for the copied window (`useCopiedFlag`); failure just leaves the copy icon |
 | Open player embed | `EmbedsPopover.vue` `Player embed` link | new tab `/room/<id>/player` |
-| Open control embed | `EmbedsPopover.vue` `Control embed` link (owner/moderator) | new tab `controlUrlFor(roomId, loggedIn)` (a hash identity is appended for anonymous owners, see `useHashIdentity`) |
+| Open control embed | `EmbedsPopover.vue` `Control embed` link (owner/co-host) | new tab `controlUrlFor(roomId, loggedIn)` (a hash identity is appended for anonymous owners, see `useHashIdentity`) |
 | Copy control URL | `EmbedsPopover.vue` button | clipboard; inline `Copy failed.` on rejection |
 | Show QR for the control URL | `EmbedsPopover.vue` | `qrcode.vue` renders the same URL as SVG |
 | Toggle the sidebar | `RoomHeader.vue`, `aria-label` `Show panel` / `Hide panel` | `useRoomShell.onToggleClick`: closes a mobile sheet with its animation, else toggles collapse; focus returns to the toggle |

@@ -97,7 +97,7 @@ Store: one CAS update writing `participants[user].presence.*` and
 flips (paused/loading/error), when the playhead drifts ≥ 750 ms from the last
 send, or every 2000 ms as a heartbeat; it sends `IDLE_PRESENCE`
 (`paused: true, currentTimeMs: 0`) when there is no player. It is gated on
-`isJoined()` (open + first snapshot) **and** `canSend()` (owner/moderator), so
+`isJoined()` (open + first snapshot) **and** `canSend()` (owner/co-host), so
 the web client never sends presence as a guest even though the server would
 accept it.
 
@@ -118,7 +118,7 @@ for a missing position.
 
 ### Gate, limits, validation
 
-- Gate: mutate (owner or moderator).
+- Gate: mutate (owner or co-host).
 - Bucket `seek_preview`: 480 cells, 1 per 50 ms.
 - Reducer `apply_seek_preview`: sender must be a participant; `active: false`
   clears `playback.seekPreview` without inspecting `targetMs`; `active: true`
@@ -193,7 +193,7 @@ The three choice fields are three-state (`crate::tri_state::opt_opt`).
 ### Gate, limits, validation
 
 - Gate: mutate. Despite the message name ("viewer"), guests get
-  `unauthorized`; the web client only sends it for owner/moderator.
+  `unauthorized`; the web client only sends it for owner/co-host.
 - Bucket: none.
 - Reducer `apply_viewer_preferences`:
   - `itemId` trimmed, 1–128 chars, and must exist in `state.playlist` →

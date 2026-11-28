@@ -47,7 +47,7 @@ pub enum OwnerKind {
 
 /// Room role. Owners are equal: any owner may change settings, roles,
 /// kick, and manage the playlist, and the room always keeps at least one.
-/// Moderators may mutate; guests may not. Owner status is the role itself,
+/// Co-hosts may mutate; guests may not. Owner status is the role itself,
 /// stored per user id in the room's roles, so there is no single owner field.
 /// @openapi
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -63,7 +63,12 @@ pub enum OwnerKind {
 #[serde(rename_all = "camelCase")]
 pub enum Role {
     Owner,
-    Moderator,
+    /// Runs playback and the playlist; cannot change settings, roles or kick.
+    /// Serialized as `cohost`. `moderator` is read too, for live records
+    /// written before the rename.
+    #[serde(rename = "cohost", alias = "moderator")]
+    #[cfg_attr(feature = "sea-orm", sea_orm(string_value = "cohost"))]
+    CoHost,
     #[default]
     Guest,
 }
@@ -71,7 +76,7 @@ pub enum Role {
 /// The persisted room record (`room:{id}:state`, no TTL).
 ///
 /// Owners are the participants whose [`Role`] is [`Role::Owner`]. A
-/// participant who has left keeps its durable role (owner or moderator) with
+/// participant who has left keeps its durable role (owner or co-host) with
 /// the offline placeholder from [`Participant::offline`]; only guests are
 /// dropped on departure.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

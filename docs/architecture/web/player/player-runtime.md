@@ -81,12 +81,12 @@ export function providePlaybackRights(canControl: ComputedRef<boolean>): void
 export function usePlaybackRights(): ComputedRef<boolean>
 ```
 
-The server allows `playback:*` mutations only to owners and moderators (`gate::can_mutate`
+The server allows `playback:*` mutations only to owners and co-hosts (`gate::can_mutate`
 in the Rust server); the room page provides that flag:
 
 ```ts
 // pages/Room.vue
-const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
+const canMutate = computed(() => role.value === 'owner' || role.value === 'cohost');
 providePlaybackRights(canMutate);
 ```
 

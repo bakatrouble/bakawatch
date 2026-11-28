@@ -68,12 +68,12 @@ on the route, if any.
 | 18 | PATCH | `/api/rooms/{id}/settings` | Change room settings, rename slug | per-field room role | — | `routes/rooms/settings.rs:patch_room_settings` | yes |
 | 19 | PUT | `/api/rooms/{id}/participants/{userId}/role` | Change a participant role | room owner | — | `routes/rooms/role.rs:update_participant_role` | yes |
 | 20 | POST | `/api/rooms/{id}/participants/{userId}/kick` | Remove a participant | room owner (anyone but self) | — | `routes/rooms/kick.rs:kick_participant` | yes |
-| 21 | POST | `/api/rooms/{id}/playlist/items` | Queue a remote URL | room owner/moderator | — | `routes/rooms/playlist/add.rs:add_url_handler` | yes |
-| 22 | POST | `/api/rooms/{id}/playlist/items/local` | Queue a provider-held local file | room owner/moderator | — | `routes/rooms/playlist/add.rs:add_local_handler` | yes |
-| 23 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | Remove an item | room owner/moderator | — | `routes/rooms/playlist/edit.rs:remove_handler` | yes |
-| 24 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | Re-run the resolver | room owner/moderator | — | `routes/rooms/playlist/edit.rs:retry_handler` | yes |
-| 25 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | Move an item | room owner/moderator | — | `routes/rooms/playlist/edit.rs:move_handler` | yes |
-| 26 | POST | `/api/rooms/{id}/playlist/import` | Import preview entries | room owner/moderator | — | `routes/rooms/playlist/import.rs:import_handler` | yes |
+| 21 | POST | `/api/rooms/{id}/playlist/items` | Queue a remote URL | room owner/co-host | — | `routes/rooms/playlist/add.rs:add_url_handler` | yes |
+| 22 | POST | `/api/rooms/{id}/playlist/items/local` | Queue a provider-held local file | room owner/co-host | — | `routes/rooms/playlist/add.rs:add_local_handler` | yes |
+| 23 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | Remove an item | room owner/co-host | — | `routes/rooms/playlist/edit.rs:remove_handler` | yes |
+| 24 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | Re-run the resolver | room owner/co-host | — | `routes/rooms/playlist/edit.rs:retry_handler` | yes |
+| 25 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | Move an item | room owner/co-host | — | `routes/rooms/playlist/edit.rs:move_handler` | yes |
+| 26 | POST | `/api/rooms/{id}/playlist/import` | Import preview entries | room owner/co-host | — | `routes/rooms/playlist/import.rs:import_handler` | yes |
 | 27 | GET | `/api/media/proxy/{token}` | Fetch upstream media through a proxy token | token capability | IP 2400/min + token 1200/min | `media/proxy/handler.rs:proxy_handler` | yes |
 | 28 | HEAD | `/api/media/proxy/{token}` | Same, headers only | token capability | IP 2400/min + token 1200/min | `media/proxy/handler.rs:proxy_handler` | yes |
 | 29 | GET | `/api/media/local/{id}` | Local-file byte range | `vt` + `uid` capability, IP-bound | IP 2400/min + viewer 1200/min | `routes/local/range.rs:local_range_handler` | yes |
@@ -145,7 +145,7 @@ Authentication is the `bakawatch_session` cookie (`crates/api/src/session.rs`), 
 the session's `uid` to an account row and treats a disabled or missing account as anonymous.
 Room-level authorization is separate: the session account (or the browser-kept anonymous
 `userId` + `userSecret` pair, verified against `room:{id}:identity`) is the caller, and the
-room role (`owner`, `moderator`, `guest`) decides mutations. Site admins gain no room role;
+room role (`owner`, `cohost`, `guest`) decides mutations. Site admins gain no room role;
 they only pass the explicit site-admin checks (room deletion, admin routes, the YouTube
 IFrame setting).
 

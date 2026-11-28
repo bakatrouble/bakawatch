@@ -2,7 +2,7 @@ use bakawatch_schema::instant::from_unix_millis;
 use bakawatch_schema::room::action_detail::{ActionLogDetail, ParticipantTargetDetail};
 use bakawatch_schema::room::{OwnerKind, Participant, Role, RoomState, create_room_state};
 
-/// The creator `owner` (joined at 10), a moderator who joined at 20 and one
+/// The creator `owner` (joined at 10), a co-host who joined at 20 and one
 /// at 30, and a guest who joined at 5.
 fn rigged_state() -> RoomState {
     let mut s = create_room_state("r1", "owner", OwnerKind::User, 1000);
@@ -13,12 +13,12 @@ fn rigged_state() -> RoomState {
     );
     s.add_participant(
         "late-mod",
-        Participant::new(Role::Moderator, from_unix_millis(30)),
+        Participant::new(Role::CoHost, from_unix_millis(30)),
         1002,
     );
     s.add_participant(
         "early-mod",
-        Participant::new(Role::Moderator, from_unix_millis(20)),
+        Participant::new(Role::CoHost, from_unix_millis(20)),
         1003,
     );
     s.add_participant(
@@ -57,7 +57,7 @@ fn promotion_is_skipped_while_a_connected_owner_remains() {
 }
 
 #[test]
-fn successor_is_the_oldest_connected_moderator_before_any_guest() {
+fn successor_is_the_oldest_connected_cohost_before_any_guest() {
     let mut s = rigged_state();
     s.remove_participant("owner", 3000);
     assert_eq!(s.successor_candidate().as_deref(), Some("early-mod"));

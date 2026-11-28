@@ -40,7 +40,7 @@ Props:
 | Prop | Type | Meaning |
 | --- | --- | --- |
 | `items` | `PlaylistSnapshotItem[]` | rows, current item first (store `panelItems`) |
-| `canMutate` | `boolean` | owner/moderator: shows the forms and row actions |
+| `canMutate` | `boolean` | owner/co-host: shows the forms and row actions |
 | `controller` | `PlaylistController` | `usePlaylist` instance owned by the page |
 | `share` | `LocalShareController \| null` (optional) | `useLocalShare` instance or null |
 
@@ -139,7 +139,7 @@ cap).
 
 ## `PlaylistRowActions.vue`
 
-Purpose: the owner/moderator action group inside one row's URL line.
+Purpose: the owner/co-host action group inside one row's URL line.
 
 Props: `item: PlaylistSnapshotItem`, `index: number`, `count: number`,
 `controller: PlaylistController`. Emits/exposes: none.

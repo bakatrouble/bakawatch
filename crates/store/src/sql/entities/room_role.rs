@@ -12,7 +12,7 @@ pub struct Model {
     pub slug: String,
     #[sea_orm(primary_key, auto_increment = false)]
     pub user_id: String,
-    /// `owner`, `moderator`, or `guest`.
+    /// `owner`, `cohost`, or `guest`.
     pub role: Role,
 }
 
