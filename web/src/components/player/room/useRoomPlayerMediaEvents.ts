@@ -200,6 +200,10 @@ export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) 
     // Reached only after the source's own retry gave up (see useVideoSource).
     function onMediaError(): void {
         clearResolving();
+        // The click-to-play prompt answers an autoplay refusal only. Over an
+        // error dialog it would sit on top of the dialog, and a click cannot
+        // fix a failed load, so the prompt is dropped here.
+        autoplayBlocked.value = false;
         sync.setBuffering(false);
         sync.setMediaError(sync.describeError());
         reportUiError('player', sync.describeError());
