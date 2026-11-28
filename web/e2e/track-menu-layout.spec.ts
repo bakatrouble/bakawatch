@@ -80,7 +80,7 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
     for (const view of ['Audio', 'Captions'] as const) {
         await page.getByRole('menuitem', { name: new RegExp(`^${view}`) }).click();
         // Opening the view changes the popover's size, which must animate.
-        // A transition restarted on every frame would show up as many distinct objects.
+
         // Sample the popup over 600 ms of frames: its centre and width.
         const motion = await page.evaluate(
             () =>
@@ -141,9 +141,13 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
                     tick();
                 }),
         );
-        // No horizontal jump while it animates: the centre moves smoothly frame to frame.
-        // (It may drift as a whole when the popup meets the player's edge.)
-        expect(motion.largestStep, JSON.stringify(motion)).toBeLessThan(3);
+        // No horizontal jump while it animates: the centre never moves more per frame than
+        // the width does (near the player's edge it follows the clamp as the width grows).
+        let widthStep = 0;
+        for (let i = 1; i < motion.widths.length; i += 1) {
+            widthStep = Math.max(widthStep, Math.abs(motion.widths[i] - motion.widths[i - 1]));
+        }
+        expect(motion.largestStep, JSON.stringify(motion)).toBeLessThanOrEqual(widthStep + 2);
         // The page fades and slides: opacity and horizontal offset pass through intermediate values.
         const kids = await page.evaluate(() =>
             [...(document.querySelector('.skin-settings-menu-popover')?.children ?? [])].map(

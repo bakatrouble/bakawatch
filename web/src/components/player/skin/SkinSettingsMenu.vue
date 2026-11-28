@@ -8,7 +8,6 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
         selectTextTrack,
         type VideoPlayerStore,
     } from '@videojs/html';
-    import { motion } from 'motion-v';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { usePlaybackRateSender, usePlaybackRights } from '../../../player/playback-rights';
     import SkinIcon from './SkinIcon';
@@ -40,16 +39,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
             ? { enterFrom: 'opacity-0 translate-x-6', leaveTo: 'opacity-0 -translate-x-6' }
             : { enterFrom: 'opacity-0 -translate-x-6', leaveTo: 'opacity-0 translate-x-6' },
     );
-    // The popup: a motion component (its instance exposes the element as $el).
-    const menuRef = ref<unknown>(null);
-    const menuEl = computed<HTMLElement | null>(() => {
-        const value = menuRef.value;
-        if (value instanceof HTMLElement) {
-            return value;
-        }
-        const el = (value as { $el?: unknown } | null)?.$el;
-        return el instanceof HTMLElement ? el : null;
-    });
+    const menuRef = ref<HTMLDivElement | null>(null);
     const {
         qualityValue,
         qualityHint,
@@ -65,7 +55,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
         speedItems,
     } = useSettingsState();
     let unsubscribe: (() => void) | null = null;
-    usePopupSize(menuEl);
+    usePopupSize(menuRef);
 
     watch(open, async (value) => {
         emit('open-change', value);
@@ -73,7 +63,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
             submenu.value = '';
         } else {
             await nextTick();
-            const first = menuEl.value?.querySelector<HTMLElement>('[data-menu-item]');
+            const first = menuRef.value?.querySelector<HTMLElement>('[data-menu-item]');
             first?.focus();
         }
     });
@@ -160,14 +150,14 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 
     function rootItems(): HTMLElement[] {
         return [
-            ...(menuEl.value?.querySelectorAll<HTMLElement>('.skin-menu-root [data-menu-item]') ??
+            ...(menuRef.value?.querySelectorAll<HTMLElement>('.skin-menu-root [data-menu-item]') ??
                 []),
         ];
     }
 
     function subItems(): HTMLElement[] {
         return [
-            ...(menuEl.value?.querySelectorAll<HTMLElement>(
+            ...(menuRef.value?.querySelectorAll<HTMLElement>(
                 '[aria-label="Settings submenu"] [data-menu-item]',
             ) ?? []),
         ];
@@ -238,12 +228,9 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
             enter-from-class="opacity-0 scale-95 blur-xs"
             leave-to-class="opacity-0 scale-95 blur-xs"
         >
-            <motion.div
+            <div
                 v-if="open"
                 ref="menuRef"
-                layout
-                :layout-dependency="submenu"
-                :transition="{ duration: 0.25, ease: 'easeInOut' }"
                 role="menu"
                 aria-label="Settings"
                 tabindex="-1"
@@ -389,7 +376,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                         <skin-track-menu v-else-if="submenu === 'captions'" kind="captions" />
                     </div>
                 </transition>
-            </motion.div>
+            </div>
         </transition>
     </span>
 </template>

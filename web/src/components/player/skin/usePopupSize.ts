@@ -1,12 +1,25 @@
-// Keeps a settings popup centred on its anchor inside the player, and keeps the heads of its
-// menus inset by the scrollbar of the active list. The popup's own size animation is left to
-// motion-v (layout animation on the popup element, see SkinSettingsMenu).
+// Sizes and centres a settings popup. The popup's width and height animate on the element
+// itself (Web Animations, no transform): the content lays out at each step of the size, so
+// nothing is stretched. The popup stays centred on its anchor because its centring is
+// `translate: calc(-50% + shift)` (fitInsidePlayer), resolved against the width every frame.
+// The heads of its menus are inset by the scrollbar of the active list.
 
 import { useMutationObserver, useResizeObserver } from '@vueuse/core';
 import type { Ref } from 'vue';
 import { fitInsidePlayer } from './fitInsidePlayer';
 
+const SIZE_MS = 250;
+
+interface Size {
+    width: number;
+    height: number;
+}
+
 export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void {
+    // The natural size the popup last settled at, and the animation running towards it.
+    let target: Size | null = null;
+    let running: Animation | null = null;
+
     // The scrollbar of the active list takes width from it, so the heads are inset by
     // that much (see `.skin-menu-head`): head and rows then share one right edge.
     function syncScrollbarInset(): void {
@@ -19,6 +32,35 @@ export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void 
         pop.style.setProperty('--skin-menu-scrollbar', `${inset}px`);
     }
 
+    // Animate from the size on screen to the natural size of the new content. A change
+    // during a running animation starts from the size it has reached, so it never jumps.
+    function fitSize(pop: HTMLElement): void {
+        // A running animation has set the size: the layout reads its current value. With
+        // none running, the last settled size is the one on screen.
+        const from: Size | null =
+            running !== null && running.playState !== 'finished'
+                ? { width: pop.offsetWidth, height: pop.offsetHeight }
+                : target;
+        running?.cancel();
+        running = null;
+        // The natural size of the new content (no animation is running now).
+        const to: Size = { width: pop.offsetWidth, height: pop.offsetHeight };
+        target = to;
+        if (from === null || (from.width === to.width && from.height === to.height)) {
+            return;
+        }
+        running = pop.animate(
+            [
+                { width: `${from.width}px`, height: `${from.height}px` },
+                { width: `${to.width}px`, height: `${to.height}px` },
+            ],
+            { duration: SIZE_MS, easing: 'ease-in-out' },
+        );
+        running.onfinish = () => {
+            running = null;
+        };
+    }
+
     function refresh(): void {
         syncScrollbarInset();
         const pop = popupRef.value;
@@ -27,12 +69,19 @@ export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void 
         }
     }
 
-    // The popup's size changes when its content changes and while it animates, so its
-    // own box is watched too; both re-run the inset and the centring.
+    // The size changes when its content changes (a view switch, a track list filling in), so
+    // the content is watched. The resize observer only re-centres: a size animation resizes
+    // the popup every frame, which must not trigger a new one.
     useResizeObserver(popupRef, refresh);
-    useMutationObserver(popupRef, refresh, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-    });
+    useMutationObserver(
+        popupRef,
+        () => {
+            const pop = popupRef.value;
+            if (pop) {
+                fitSize(pop);
+            }
+            refresh();
+        },
+        { childList: true, subtree: true, characterData: true },
+    );
 }

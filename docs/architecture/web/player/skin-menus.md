@@ -30,7 +30,7 @@ module-level hand-offs in `web/src/player/`.
 | `open` | Menu open |
 | `canControl` | `usePlaybackRights()` — the Speed row is hidden without it |
 | `submenu` | `'' \| 'quality' \| 'audio' \| 'speed' \| 'captions'` |
-| `menuRef` | Popup (a `motion.div` with `layout`), inset by `usePopupSize` |
+| `menuRef` | Popup: sized and animated by `usePopupSize`, inset by it too |
 | `useSettingsState()` | Labels and option lists (`qualityValue`, `qualityHint`, `hasQuality`, `hasAudio`, `audioHint`, `hasCaptions`, `captionsHint`, `speedValue`, `speedHint`, `qualityItems`, `speedItems`, `refresh`) |
 
 ### Functions
@@ -189,9 +189,8 @@ Selection is applied by the parent: quality → `selectVideoRendition(id)`, spee
 ## Where the popup geometry comes from
 
 `usePopupSize(menuRef)` (`skin/usePopupSize.ts`) keeps the popover centred on its anchor inside
-the player and the menu heads inset by the list's scrollbar; a `layout` motion component on the popover animates
-its size between panels; `SkinTooltip` uses
-`fitInsidePlayer` directly. Both are described in `skin-shared.md`.
+the player, animates its size between panels, and insets the menu heads by the list's scrollbar.
+`SkinTooltip` uses `fitInsidePlayer` directly. Both are described in `skin-shared.md`.
 
 Layout: the popover is a column (`max-h-56`) whose children are the panels. Every panel uses
 the shared classes in `style.css`: `skin-menu-column`, `skin-menu-head` (fixed: the Back row,

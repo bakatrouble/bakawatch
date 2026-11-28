@@ -101,17 +101,21 @@ element (the CSS uses `left`/`bottom` placement).
 export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void
 ```
 
-Keeps the settings popover centred on its anchor inside the player, and keeps the menu
-heads inset by the scrollbar of the active list. It does not size the popover: the popover is
-a `motion.div` with `layout` (`SkinSettingsMenu.vue`), so its width and height animate when its
-panel changes.
+Keeps the settings popover centred on its anchor inside the player, sizes it to its panel, and
+keeps the menu heads inset by the scrollbar of the active list.
+
+- `fitSize()` (on the popover's `MutationObserver`): the size on screen is the last settled
+  size, or the size a running animation has reached. It measures the natural size of the new
+  content and animates width and height from one to the other with Web Animations (250 ms,
+  ease-in-out, no transform). A change during a running animation starts from the size it has
+  reached, so the popover never jumps.
 
 - `syncScrollbarInset()` sets `--skin-menu-scrollbar` on the popover: the `.skin-menu-scroll`
   list's `offsetWidth - clientWidth`. `.skin-menu-head` takes it as `margin-right`, so heads and
   rows end at the same edge with or without a scrollbar.
 - `refresh()` runs the inset and `fitInsidePlayer(pop, true)`. It runs on the popover's
-  `ResizeObserver` and on its `MutationObserver` (childList, subtree, characterData).
+  `ResizeObserver` (which only re-centres: the animation resizes the popover every frame) and
+  after each `fitSize()`.
 
-`fitInsidePlayer` writes the individual `translate` property, not `transform`: centring is
-`calc(-50% + shift)`, resolved against the element's own width each frame, and `shift` is the
-edge clamp. Motion's layout animation animates `transform`, so the two never fight.
+`fitInsidePlayer` writes the individual `translate` property: centring is `calc(-50% + shift)`,
+resolved against the element's own width each frame, and `shift` is the edge clamp.
