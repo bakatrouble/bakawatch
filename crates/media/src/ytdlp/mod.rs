@@ -22,13 +22,13 @@
 //!   [`runner::VideoInfo`] only carries the fields those need;
 //! * no room or lease policy: the single-flight extract lock ([`lock`]) is
 //!   wired into the live pipeline by [`locked`]; resolve leases ([`lease`])
-//!   and the reclaim pass ([`reclaim`]) are separate modules.
+//!   and the reclaim pass ([`reclaim`]) are separate modules. The lease and
+//!   lock helpers live in `bakawatch_store::repos::leases`.
 
 pub mod error;
 pub mod format_info;
 pub mod gate;
 pub mod heartbeat;
-pub mod lease;
 pub mod lock;
 pub mod locked;
 pub mod metrics;
@@ -38,14 +38,9 @@ pub mod runner;
 pub use error::YtDlpError;
 pub use gate::with_slot;
 pub use heartbeat::HeartbeatGuard;
-pub use lease::{encode_pending_member, parse_pending_member};
-pub use lock::{
-    LockError, extract_failover_wait_ms, heartbeat_interval, lock_heartbeat_ttl_secs,
-    with_extract_lock,
-};
+pub use lock::with_extract_lock;
 pub use metrics::{HookCounters, MetricsHook};
 pub use reclaim::{
-    ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
-    spawn_reclaim_task_with_shutdown,
+    reclaim_abandoned_resolves, spawn_reclaim_task, spawn_reclaim_task_with_shutdown,
 };
 pub use runner::{FormatInfo, VideoInfo, YtDlp, YtDlpConfig};

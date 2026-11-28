@@ -11,9 +11,10 @@ use bakawatch_store::Store;
 use bakawatch_store::repos::tokens::url_sha256_hex;
 use bakawatch_store::valkey::StoreError;
 
-use super::lock::{LockError, with_extract_lock};
+use super::lock::with_extract_lock;
 use super::runner::VideoInfo;
 use crate::resolve::{ExtractFailure, Extractor};
+use bakawatch_store::repos::leases::LockError;
 
 /// The live [`Extractor`]: every extract runs under the URL's single-flight
 /// lock.

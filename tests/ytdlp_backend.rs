@@ -22,11 +22,11 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use bakawatch_media::ytdlp::heartbeat::HeartbeatGuard;
-use bakawatch_media::ytdlp::lock::{LockError, with_extract_lock_impl};
+use bakawatch_media::ytdlp::lock::with_extract_lock_impl;
 use bakawatch_media::ytdlp::reclaim::{
-    ReclaimDecision, ReclaimOutcome, reclaim_abandoned_resolves, spawn_reclaim_task,
-    spawn_reclaim_task_with_shutdown,
+    reclaim_abandoned_resolves, spawn_reclaim_task, spawn_reclaim_task_with_shutdown,
 };
+use bakawatch_store::repos::leases::{LockError, ReclaimDecision, ReclaimOutcome};
 use bakawatch_store::test_helpers::{LiveValkey, live_valkey};
 use bakawatch_store::valkey::keys;
 

@@ -1,4 +1,4 @@
-use bakawatch_media::ytdlp::reclaim::*;
+use bakawatch_store::repos::leases::*;
 
 #[test]
 fn reclaim_interval_table() {

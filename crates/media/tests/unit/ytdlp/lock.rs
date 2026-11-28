@@ -1,4 +1,4 @@
-use bakawatch_media::ytdlp::lock::*;
+use bakawatch_store::repos::leases::*;
 
 use std::time::Duration;
 

@@ -15,9 +15,7 @@ use bakawatch_store::Store;
 use bakawatch_store::valkey::StoreError;
 use bakawatch_store::valkey::keys;
 
-pub use bakawatch_store::repos::leases::{
-    RESOLVE_ABANDONED, ReclaimDecision, ReclaimOutcome, reclaim_interval_ms,
-};
+use bakawatch_store::repos::leases::{ReclaimDecision, ReclaimOutcome};
 
 /// Scan the reclaim SET: drop malformed members, skip live leases, and
 /// resolve each abandoned `(room, item)` through `on_abandoned`.
@@ -33,7 +31,9 @@ where
     let mut outcome = ReclaimOutcome::default();
     for member in store.leases.pending_members().await? {
         outcome.scanned += 1;
-        let Some((room_id, item_id)) = super::lease::parse_pending_member(&member) else {
+        let Some((room_id, item_id)) =
+            bakawatch_store::repos::leases::parse_pending_member(&member)
+        else {
             store.leases.untrack_pending(&member).await?;
             outcome.dropped_malformed += 1;
             continue;

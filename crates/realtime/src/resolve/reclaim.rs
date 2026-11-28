@@ -6,11 +6,11 @@
 //! state: an item still `resolving` is re-run through the resolver plus
 //! the proxy mint (exactly like [`playlist_live`](crate::resolve::live)),
 //! anything else is dropped without a re-run. A failed re-run marks the item error
-//! with reason [`RESOLVE_ABANDONED`](bakawatch_media::ytdlp::reclaim::RESOLVE_ABANDONED).
+//! with reason [`RESOLVE_ABANDONED`](bakawatch_store::repos::leases::RESOLVE_ABANDONED).
 //! Every write goes through the room store and logs through the playlist
 //! [`touch`](crate::playlist::cmd) helpers.
 //! [`WsConfig::reclaim_task_interval`] ports `derivedResolveReclaimIntervalMs`
-//! through [`reclaim_interval_ms`](bakawatch_media::ytdlp::reclaim::reclaim_interval_ms).
+//! through [`reclaim_interval_ms`](bakawatch_store::repos::leases::reclaim_interval_ms).
 
 use bakawatch_egress::guard::AllowList;
 use std::future::Future;

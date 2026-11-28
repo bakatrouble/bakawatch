@@ -16,7 +16,7 @@ use bakawatch_store::Store;
 use bakawatch_store::valkey::StoreError;
 use bakawatch_store::valkey::keys;
 
-pub use bakawatch_store::repos::leases::{
+use bakawatch_store::repos::leases::{
     LOCK_WAIT_POLL, LockError, extract_failover_wait_ms, fresh_lock_token, heartbeat_interval,
     lock_heartbeat_ttl_secs,
 };
