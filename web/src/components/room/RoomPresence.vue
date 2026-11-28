@@ -1,6 +1,6 @@
 // Viewers at the bottom of the room sidebar: the total count, then one row per viewer. // A viewer
-the clicker may moderate opens a menu (owner: role and kick; moderator: kick // guests); everyone
-else's row is read-only. Data comes from the room feed's presenceUsers.
+the clicker may moderate opens a menu (owner only: role and kick); everyone else's row is read-only.
+Data comes from the room feed's presenceUsers.
 <script setup lang="ts">
     import { UsersIcon } from '@lucide/vue';
     import type { DropdownMenuItem } from '@nuxt/ui';

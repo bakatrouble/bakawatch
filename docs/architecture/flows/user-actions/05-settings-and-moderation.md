@@ -262,9 +262,9 @@ new modes (see `02-playback.md` §8).
 ## 7. Change a participant's role
 
 **Where it starts.** Viewers strip (`RoomPresence.vue`), the owner's
-per-viewer menu (`aria-label="Actions for <name>"`) → `Moderator` checkbox.
-Rendered only when `presenceActions` allows it: owner on a guest/moderator,
-never on themselves or the owner.
+per-viewer menu (`aria-label="Actions for <name>"`) → `Owner`, `Moderator` or
+`Guest` checkbox (one checked). Rendered only when `presenceActions` allows it:
+owner on any viewer other than themselves.
 
 **Frontend chain.** `useParticipantModeration.setRole(userId, role)` →
 `web/src/api/http/rooms.ts:updateParticipantRole` →
@@ -316,7 +316,7 @@ moderator: guests only).
 `crates/realtime/src/room/participant_kick.rs:apply_kick`:
 resolve actor; owner or moderator (`unauthorized`); target non-blank and not
 self (`cannot_kick_self`); target a participant (`target_not_in_room`);
-`may_kick` (owner anyone, moderator guests only); remove the participant
+owner only (anyone but self); remove the participant
 (drops their pointer), log `participant.kick`, persist, then publish in this
 order:
 1. targeted `room:kicked` to the target's sockets;

@@ -25,8 +25,8 @@ pub struct ParticipantRoleRequest {
     pub identity: AnonymousIdentity,
 }
 
-/// `POST /api/rooms/{id}/participants/{userId}/kick` JSON body. Moderators
-/// and owners pass their browser-kept identity when there is no session;
+/// `POST /api/rooms/{id}/participants/{userId}/kick` JSON body. The owner
+/// passes their browser-kept identity when there is no session;
 /// the body may be empty `{}` for a logged-in caller.
 /// @openapi
 #[derive(Debug, Default, Deserialize)]

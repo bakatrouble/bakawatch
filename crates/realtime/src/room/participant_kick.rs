@@ -1,7 +1,7 @@
 //! Kick a participant out of the room.
 //!
-//! Who may kick: the owner kicks any participant except themself; a
-//! moderator kicks guests only. Guests and anyone else are refused. The
+//! Who may kick: the owner kicks any participant except themself. Moderators,
+//! guests and anyone else are refused. The
 //! target's row is removed, a `participant.kick` entry is logged with the
 //! actor and target, the target's sockets get a targeted `room:kicked`
 //! (the transport then drops the room from their membership), and the room
@@ -17,10 +17,10 @@ use crate::hub::RoomHub;
 use crate::room::lifecycle::delete::check_owner;
 use crate::room::moderation::{ActorError, resolve_actor};
 use crate::room::store::{RoomStateUpdateError, room_state_update};
+use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::caller::Caller;
 use bakawatch_schema::room::rules::actionlog::participant_kick_entry;
 use bakawatch_schema::room::rules::state::now_ms;
-use bakawatch_schema::room::{Role, RoomState};
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::Store;
 
@@ -29,8 +29,7 @@ use bakawatch_store::Store;
 pub enum KickRefusal {
     /// No session and no anonymous pair.
     Forbidden,
-    /// Anonymous secret mismatch, the caller is neither owner nor
-    /// moderator, or the target is outside the moderator's reach.
+    /// Anonymous secret mismatch, or the caller is not the owner.
     Unauthorized,
     /// Unknown room.
     RoomNotFound,
@@ -54,16 +53,6 @@ pub struct KickAttempt<'a, F> {
     pub anonymous: Option<(&'a str, &'a str)>,
     /// Room action-log cap (the configured `ROOM_ACTION_LOG_LIMIT`).
     pub action_log_limit: u32,
-}
-
-/// Whether `actor` may remove a participant holding `target_role`.
-///
-/// The owner may remove anyone; a moderator may remove guests only.
-fn may_kick(actor_is_owner: bool, actor_role: Option<Role>, target_role: Role) -> bool {
-    if actor_is_owner {
-        return true;
-    }
-    actor_role == Some(Role::Moderator) && target_role == Role::Guest
 }
 
 /// Remove `attempt.target` from the room and publish the removal.
@@ -93,8 +82,7 @@ where
     let actor_is_owner = check_owner(store, &saved, &actor)
         .await
         .map_err(|_| KickRefusal::Internal)?;
-    let actor_role = saved.participants.get(actor.user_id()).map(|p| p.role);
-    if !actor_is_owner && actor_role != Some(Role::Moderator) {
+    if !actor_is_owner {
         return Err(KickRefusal::Unauthorized);
     }
     let target = attempt.target.trim();
@@ -109,9 +97,6 @@ where
         .get(target)
         .map(|participant| participant.role)
         .ok_or(KickRefusal::TargetNotInRoom)?;
-    if !may_kick(actor_is_owner, actor_role, target_role) {
-        return Err(KickRefusal::Unauthorized);
-    }
 
     let now = now_ms();
     let (next, ()) = room_state_update(store, attempt.room_id, |state: &mut RoomState| {

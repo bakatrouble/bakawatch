@@ -217,7 +217,7 @@ Side effects: one Valkey hash read for anonymous callers.
 
 ## room/participant_kick.rs — kick a participant
 
-Purpose: enforce who may kick (owner: anyone but self; moderator: guests
+Purpose: enforce who may kick (owner: anyone but self; moderators: none
 only), remove the row, log `participant.kick`, and publish the removal. A
 kicked user may rejoin immediately.
 

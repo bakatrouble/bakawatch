@@ -67,7 +67,7 @@ on the route, if any.
 | 17 | DELETE | `/api/rooms/{id}` | Delete a room | session owner, anonymous owner pair, or site admin | — | `routes/rooms/mod.rs:delete_room_handler` | yes |
 | 18 | PATCH | `/api/rooms/{id}/settings` | Change room settings, rename slug | per-field room role | — | `routes/rooms/settings.rs:patch_room_settings` | yes |
 | 19 | PUT | `/api/rooms/{id}/participants/{userId}/role` | Change a participant role | room owner | — | `routes/rooms/role.rs:update_participant_role` | yes |
-| 20 | POST | `/api/rooms/{id}/participants/{userId}/kick` | Remove a participant | room owner, or moderator for guests | — | `routes/rooms/kick.rs:kick_participant` | yes |
+| 20 | POST | `/api/rooms/{id}/participants/{userId}/kick` | Remove a participant | room owner (anyone but self) | — | `routes/rooms/kick.rs:kick_participant` | yes |
 | 21 | POST | `/api/rooms/{id}/playlist/items` | Queue a remote URL | room owner/moderator | — | `routes/rooms/playlist/add.rs:add_url_handler` | yes |
 | 22 | POST | `/api/rooms/{id}/playlist/items/local` | Queue a provider-held local file | room owner/moderator | — | `routes/rooms/playlist/add.rs:add_local_handler` | yes |
 | 23 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | Remove an item | room owner/moderator | — | `routes/rooms/playlist/edit.rs:remove_handler` | yes |

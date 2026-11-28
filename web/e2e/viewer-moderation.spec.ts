@@ -59,7 +59,7 @@ test('the owner makes a guest a moderator from the viewer menu', async ({ page, 
     await guest.close();
 });
 
-test('a moderator removes a guest: the guest is told and the viewer count drops', async ({
+test('a moderator gets no viewer menu; the owner removes a guest: the guest is told and the viewer count drops', async ({
     page,
     browser,
 }) => {
@@ -83,21 +83,17 @@ test('a moderator removes a guest: the guest is told and the viewer count drops'
     await page.getByRole('menuitemcheckbox', { name: 'Moderator', exact: true }).click();
     await expect(mediaUrl(moderatorPage)).toBeVisible({ timeout: TIMEOUTS.ui });
 
-    // A moderator's menu offers the kick on guests only: none on the owner
-    // or on the moderator's own row, and no role toggle.
+    // A moderator has no viewer menu at all: no kick, no role change, on anyone.
     const modViewers = moderatorPage.getByRole('region', { name: 'Viewers' });
-    await expect(
-        modViewers.getByRole('button', { name: `Actions for ${ownerName}`, exact: true }),
-    ).toHaveCount(0);
-    await expect(
-        modViewers.getByRole('button', { name: `Actions for ${moderatorName}`, exact: true }),
-    ).toHaveCount(0);
+    for (const name of [ownerName, moderatorName, guestName]) {
+        await expect(
+            modViewers.getByRole('button', { name: `Actions for ${name}`, exact: true }),
+        ).toHaveCount(0);
+    }
 
-    await actionsFor(moderatorPage, guestName).click();
-    await expect(
-        moderatorPage.getByRole('menuitemcheckbox', { name: 'Moderator', exact: true }),
-    ).toHaveCount(0);
-    await moderatorPage.getByRole('menuitem', { name: 'Kick', exact: true }).click();
+    // The owner removes the guest.
+    await actionsFor(page, guestName).click();
+    await page.getByRole('menuitem', { name: 'Kick', exact: true }).click();
 
     await expect(guestPage).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
     // Exact match: the toast's live-region copy starts with "Notification".

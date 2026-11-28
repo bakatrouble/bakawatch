@@ -1,7 +1,7 @@
 //! `POST /api/rooms/{id}/participants/{userId}/kick`: remove one participant
 //! from the room.
 //!
-//! The owner may kick anyone but themself; a moderator may kick guests only.
+//! The owner may kick anyone but themself; nobody else may kick.
 //! Identity comes from the same source as the role change: the session
 //! account, or the anonymous `userId + userSecret` pair in the body (verified
 //! against the stored identity hash). The body may be empty for a logged-in
@@ -45,7 +45,7 @@ fn refusal_response(refusal: KickRefusal) -> Response {
 }
 
 /// Remove one participant from the room.
-/// Owner may kick anyone but themself; a moderator may kick guests only.
+/// Owner only; the owner may kick anyone but themself.
 /// The removed user's sockets get `room:kicked` and leave the room; they may
 /// rejoin at once.
 /// @route POST /api/rooms/{id}/participants/{userId}/kick

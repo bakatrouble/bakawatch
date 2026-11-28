@@ -184,6 +184,7 @@ async fn anonymous_correct_pairs_still_succeed() {
             .join_password_enabled
     );
 
+    // A verified moderator pair may not change the name: owner only.
     let (status, body) = patch(
         app(store.clone(), &sessions),
         "room-1",
@@ -191,8 +192,18 @@ async fn anonymous_correct_pairs_still_succeed() {
         None,
     )
     .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(body["error"], "unauthorized");
+
+    let (status, body) = patch(
+        app(store.clone(), &sessions),
+        "room-1",
+        json!({ "identity": {"userId": "anon-1", "userSecret": "anon-secret"}, "displayName": "Anon Lounge" }),
+        None,
+    )
+    .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["displayName"], "Mod Lounge");
+    assert_eq!(body["displayName"], "Anon Lounge");
 
     let (status, response) = patch(
         app(store.clone(), &sessions),

@@ -284,7 +284,7 @@ Handler chain: `crates/api/src/routes/rooms/kick.rs:kick_participant` →
 2. the actor must be owner, or hold role `moderator`, else `Unauthorized`;
 3. blank target → `TargetNotInRoom`; target == actor → `CannotKickSelf`; target must have a
    participant row, else `TargetNotInRoom`;
-4. `may_kick`: owner may remove anyone; a moderator may remove guests only;
+4. Owner only: the owner may remove anyone but themself;
 5. `remove_participant` (also drops the target's playback pointer and stamps
    `empty_since` when the room becomes empty) and appends `participant.kick`
    (`{targetId, role}` = the removed role);

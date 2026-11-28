@@ -59,25 +59,7 @@ async fn owner_kicks_a_moderator() {
 }
 
 #[tokio::test]
-async fn moderator_kicks_a_guest() {
-    let f = fixture().await;
-    let (status, _) = kick(
-        app(f.store.clone(), &f.sessions),
-        "room-1",
-        &f.guest.1,
-        json!({}),
-        Some(&f.moderator.0),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    let stored = read_room(&f.store, "room-1").await;
-    assert!(!stored.participants.contains_key(&f.guest.1));
-    let entry = stored.action_log.last().expect("kick logged");
-    assert_eq!(entry.actor_id.as_deref(), Some(f.moderator.1.as_str()));
-}
-
-#[tokio::test]
-async fn moderator_cannot_kick_a_moderator_or_the_owner() {
+async fn moderator_cannot_kick_anyone() {
     let f = fixture().await;
     let second_mod = register(&f.sessions, &f.store, "Mod2").await;
     let mut state = read_room(&f.store, "room-1").await;
@@ -88,7 +70,7 @@ async fn moderator_cannot_kick_a_moderator_or_the_owner() {
     );
     put_room(&f.store, &state).await;
 
-    for target in [&second_mod.1, &f.owner.1] {
+    for target in [&f.guest.1, &second_mod.1, &f.owner.1] {
         let (status, body) = kick(
             app(f.store.clone(), &f.sessions),
             "room-1",
@@ -101,6 +83,7 @@ async fn moderator_cannot_kick_a_moderator_or_the_owner() {
         assert_eq!(body["error"], "unauthorized");
     }
     let stored = read_room(&f.store, "room-1").await;
+    assert!(stored.participants.contains_key(&f.guest.1));
     assert!(stored.participants.contains_key(&second_mod.1));
     assert!(stored.participants.contains_key(&f.owner.1));
 }

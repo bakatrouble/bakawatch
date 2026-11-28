@@ -1,4 +1,4 @@
-//! Anonymous rooms: the moderator acts with a verified `(userId, userSecret)`
+//! Anonymous rooms: the owner acts with a verified `(userId, userSecret)`
 //! pair instead of a session.
 
 use axum::http::StatusCode;
@@ -14,7 +14,7 @@ use bakawatch_store::test_helpers::live_store;
 use super::common::*;
 
 #[tokio::test]
-async fn anonymous_moderator_kicks_with_a_verified_pair() {
+async fn anonymous_owner_kicks_with_a_verified_pair() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
     let mut state = create_room_state("room-1", "anon-owner", OwnerKind::Anonymous, 1);
@@ -36,6 +36,15 @@ async fn anonymous_moderator_kicks_with_a_verified_pair() {
     put_room(&store, &state).await;
     store
         .live
+        .set_identity_hash(
+            "room-1",
+            "anon-owner",
+            &hash_secret("owner-secret").unwrap(),
+        )
+        .await
+        .expect("identity hash");
+    store
+        .live
         .set_identity_hash("room-1", "anon-mod", &hash_secret("mod-secret").unwrap())
         .await
         .expect("identity hash");
@@ -44,7 +53,7 @@ async fn anonymous_moderator_kicks_with_a_verified_pair() {
         app(store.clone(), &sessions),
         "room-1",
         "anon-guest",
-        json!({ "identity": { "userId": "anon-mod", "userSecret": "wrong" } }),
+        json!({ "identity": { "userId": "anon-owner", "userSecret": "wrong" } }),
         None,
     )
     .await;
@@ -57,11 +66,22 @@ async fn anonymous_moderator_kicks_with_a_verified_pair() {
             .contains_key("anon-guest")
     );
 
+    // A verified moderator pair is still refused: kick is the owner's alone.
     let (status, _) = kick(
         app(store.clone(), &sessions),
         "room-1",
         "anon-guest",
         json!({ "identity": { "userId": "anon-mod", "userSecret": "mod-secret" } }),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (status, _) = kick(
+        app(store.clone(), &sessions),
+        "room-1",
+        "anon-guest",
+        json!({ "identity": { "userId": "anon-owner", "userSecret": "owner-secret" } }),
         None,
     )
     .await;

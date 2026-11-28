@@ -36,23 +36,13 @@ describe('presenceActions', () => {
         });
     });
 
-    it('lets a moderator kick guests only', () => {
-        expect(presenceActions(viewer({ role: 'guest' }), 'moderator')).toEqual({
-            changeRole: false,
-            kick: true,
-        });
-        expect(presenceActions(viewer({ role: 'moderator' }), 'moderator')).toEqual({
-            changeRole: false,
-            kick: false,
-        });
-        expect(presenceActions(viewer({ role: 'owner' }), 'moderator')).toEqual({
-            changeRole: false,
-            kick: false,
-        });
-        expect(presenceActions(viewer({ role: null }), 'moderator')).toEqual({
-            changeRole: false,
-            kick: false,
-        });
+    it('gives a moderator no role or kick actions on anyone', () => {
+        for (const role of ['guest', 'moderator', 'owner', null] as const) {
+            expect(presenceActions(viewer({ role }), 'moderator')).toEqual({
+                changeRole: false,
+                kick: false,
+            });
+        }
     });
 
     it('gives a guest no actions on anyone', () => {

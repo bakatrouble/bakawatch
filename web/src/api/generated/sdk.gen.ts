@@ -317,7 +317,7 @@ export const createRoomHandler = <ThrowOnError extends boolean = false>(options:
 /**
  * Remove one participant from the room.
  *
- * Owner may kick anyone but themself; a moderator may kick guests only.
+ * Owner only; the owner may kick anyone but themself.
  * The removed user's sockets get `room:kicked` and leave the room; they may
  * rejoin at once.
  */

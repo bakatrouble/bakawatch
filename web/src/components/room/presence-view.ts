@@ -14,25 +14,18 @@ const NO_ACTIONS: PresenceActions = { changeRole: false, kick: false };
 
 // Owner: any entry but their own; the role change covers all three roles
 // (the server refuses demoting the last owner). Kick on everyone but owners.
-// Moderator: kick guests only. Everyone else, and every entry for guests,
-// gets nothing.
+// Everyone else, including moderators, gets nothing.
 export function presenceActions(
     user: Pick<PresenceUser, 'isSelf' | 'role'>,
     viewerRole: string | null,
 ): PresenceActions {
-    if (user.isSelf || viewerRole === null) {
+    if (user.isSelf || viewerRole !== 'owner') {
         return NO_ACTIONS;
     }
-    if (viewerRole === 'owner') {
-        return {
-            changeRole: true,
-            kick: user.role !== 'owner',
-        };
-    }
-    if (viewerRole === 'moderator') {
-        return { changeRole: false, kick: user.role === 'guest' };
-    }
-    return NO_ACTIONS;
+    return {
+        changeRole: true,
+        kick: user.role !== 'owner',
+    };
 }
 
 export function roleLabel(role: string | null): string {

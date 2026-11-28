@@ -1027,7 +1027,7 @@ paths:
     post:
       summary: Remove one participant from the room.
       description: |-
-        Owner may kick anyone but themself; a moderator may kick guests only.
+        Owner only; the owner may kick anyone but themself.
         The removed user's sockets get `room:kicked` and leave the room; they may
         rejoin at once.
       operationId: kick_participant
@@ -2611,7 +2611,7 @@ components:
         identity:
           $ref: "#/components/schemas/AnonymousIdentity"
           description: Anonymous caller identity (ignored when a session is present).
-      description: "`POST /api/rooms/{id}/participants/{userId}/kick` JSON body. Moderators and owners pass their browser-kept identity when there is no session; the body may be empty `{}` for a logged-in caller."
+      description: "`POST /api/rooms/{id}/participants/{userId}/kick` JSON body. The owner passes their browser-kept identity when there is no session; the body may be empty `{}` for a logged-in caller."
     ParticipantRoleRequest:
       type: object
       properties:

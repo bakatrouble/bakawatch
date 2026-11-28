@@ -325,6 +325,6 @@ sequenceDiagram
 
 `RoomPresence.vue` builds the per-viewer menu from `presenceActions(user,
 viewerRole)` (`web/src/components/room/presence-view.ts`): the owner may
-toggle `Moderator` and `Kick`; a moderator may `Kick` guests. Those items call
-`useParticipantModeration.setRole` / `kick` (HTTP, see
-`05-settings-and-moderation.md`). The menu itself is read-only for guests.
+set the role to `Owner`, `Moderator` or `Guest`, and `Kick`. Moderators and guests
+get no menu. Those items call `useParticipantModeration.setRole` / `kick` (HTTP,
+see `05-settings-and-moderation.md`).

@@ -51,8 +51,9 @@ section explaining that the room ends for everyone and that the slug is the
 confirmation, with a "Delete room" outline error button → `onDelete`. Footer:
 "Done" → `close`.
 
-The page only mounts the dialog when `canSettings` (owner, moderator or site
-admin).
+The page only mounts the dialog when `canSettings` (owner or site admin). The
+General and Security tabs show for the owner only; the Playback tab shows for
+both, and its YouTube selector shows for the owner and site admins.
 
 ## `RoomSettings.vue`
 
@@ -202,7 +203,7 @@ viewers yet." when empty.
 
 Moderation semantics (`presence-view.ts`): no actions on your own row, none for
 guests; the owner may change role of guests/moderators and kick anyone but the
-owner; a moderator may kick guests only.
+owner. Moderators get no viewer menu.
 
 ## `RoomPresenceRow.vue`
 
