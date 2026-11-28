@@ -1,6 +1,7 @@
 <script setup lang="ts">
     import UApp from '@nuxt/ui/components/App.vue';
-    import { computed } from 'vue';
+    import { useEventListener } from '@vueuse/core';
+    import { computed, onMounted, ref } from 'vue';
     import { useRoute } from 'vue-router';
     import logoSvg from '../assets/favicon.svg';
     import AccountControls from './components/account/AccountControls.vue';
@@ -22,10 +23,23 @@
     // Reference pages render their own minimal bar (toggle + back link),
     // so the global shell chrome hides there just like in rooms.
     const isBare = computed(() => route.name === 'room' || route.path.startsWith('/docs'));
+    // Toasts portal to the body, which the browser does not show while an element is
+    // fullscreen. In fullscreen they portal into the fullscreen element instead (the same
+    // target the subtitle style dialog uses).
+    const inFullscreen = ref(false);
+    function syncFullscreen(): void {
+        inFullscreen.value = document.fullscreenElement !== null;
+    }
+    onMounted(syncFullscreen);
+    useEventListener(document, 'fullscreenchange', syncFullscreen);
+    const toaster = computed(() => ({
+        position: 'bottom-center' as const,
+        portal: inFullscreen.value ? ':fullscreen' : true,
+    }));
 </script>
 
 <template>
-    <u-app :toaster="{ position: 'bottom-center' }">
+    <u-app :toaster="toaster">
         <div class="app-root app-shell">
             <header v-if="!isBare" class="border-b border-border">
                 <div class="app-header-inner">
