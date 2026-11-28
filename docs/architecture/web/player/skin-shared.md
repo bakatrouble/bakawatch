@@ -101,8 +101,9 @@ element (the CSS uses `left`/`bottom` placement).
 export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void
 ```
 
-Keeps the settings popover centred on its anchor inside the player, sizes it to its panel, and
-keeps the menu heads inset by the scrollbar of the active list.
+Aligns the settings popover's right edge with the control bar's content edge (`right` in CSS,
+so the width can change freely), keeps it inside the player, sizes it to its panel, and keeps the
+menu heads inset by the scrollbar of the active list.
 
 - `fitSize()` (on the popover's `MutationObserver`): the size on screen is the last settled
   size, or the size a running animation has reached. It measures the natural size of the new
@@ -117,5 +118,5 @@ keeps the menu heads inset by the scrollbar of the active list.
   `ResizeObserver` (which only re-centres: the animation resizes the popover every frame) and
   after each `fitSize()`.
 
-`fitInsidePlayer` writes the individual `translate` property: centring is `calc(-50% + shift)`,
-resolved against the element's own width each frame, and `shift` is the edge clamp.
+`fitInsidePlayer` writes the individual `translate` property (the edge clamp). The settings popover
+is not centred: it is right-aligned, and `fitInsidePlayer(pop, false)` only clamps it.

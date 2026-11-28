@@ -188,8 +188,8 @@ Selection is applied by the parent: quality → `selectVideoRendition(id)`, spee
 
 ## Where the popup geometry comes from
 
-`usePopupSize(menuRef)` (`skin/usePopupSize.ts`) keeps the popover centred on its anchor inside
-the player, animates its size between panels, and insets the menu heads by the list's scrollbar.
+`usePopupSize(menuRef)` (`skin/usePopupSize.ts`) right-aligns the popover with the control bar's
+content edge (`.skin-control-bar-pill`, inside its right padding), keeps it inside the player, animates its size between panels, and insets the menu heads by the list's scrollbar.
 `SkinTooltip` uses `fitInsidePlayer` directly. Both are described in `skin-shared.md`.
 
 Layout: the popover is a column (`max-h-56`) whose children are the panels. Every panel uses

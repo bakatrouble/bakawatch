@@ -1,14 +1,15 @@
-// Sizes and centres a settings popup. The popup's width and height animate on the element
-// itself (Web Animations, no transform): the content lays out at each step of the size, so
-// nothing is stretched. The popup stays centred on its anchor because its centring is
-// `translate: calc(-50% + shift)` (fitInsidePlayer), resolved against the width every frame.
-// The heads of its menus are inset by the scrollbar of the active list.
+// Sizes and places a settings popup. Its right edge is aligned with the right edge of the
+// control bar (its content, inside the padding), so it grows to the left. Its width and height
+// animate on the element itself (Web Animations, no transform), with the pages already at
+// their final width. The heads of its menus are inset by the scrollbar of the active list.
 
-import { useMutationObserver, useResizeObserver } from '@vueuse/core';
+import { useEventListener, useMutationObserver, useResizeObserver } from '@vueuse/core';
 import type { Ref } from 'vue';
 import { fitInsidePlayer } from './fitInsidePlayer';
 
 const SIZE_MS = 250;
+// The width every page of the popup is laid out at: the popup's content width.
+const INNER_WIDTH = '--skin-menu-inner-width';
 
 interface Size {
     width: number;
@@ -43,9 +44,17 @@ export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void 
                 : target;
         running?.cancel();
         running = null;
-        // The natural size of the new content (no animation is running now).
+        // The natural size of the new content. The pages take the width of the last
+        // target while they are shown, so they are released to measure the new content.
+        pop.style.setProperty(INNER_WIDTH, 'auto');
         const to: Size = { width: pop.offsetWidth, height: pop.offsetHeight };
         target = to;
+        // The pages are laid out at their final width from the first frame; the popup box
+        // grows over them (clipped), so rows do not reflow, wrap or change width.
+        const padding =
+            parseFloat(getComputedStyle(pop).paddingLeft) +
+            parseFloat(getComputedStyle(pop).paddingRight);
+        pop.style.setProperty(INNER_WIDTH, `${to.width - padding}px`);
         if (from === null || (from.width === to.width && from.height === to.height)) {
             return;
         }
@@ -61,11 +70,26 @@ export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void 
         };
     }
 
+    // Right-align the popup with the control bar's content edge: its `right` is the gap
+    // between the anchor's right edge and that edge, so the width can change freely.
+    function alignToBar(pop: HTMLElement): void {
+        const bar = pop.closest<HTMLElement>('.skin-control-bar-pill');
+        const anchor = pop.offsetParent as HTMLElement | null;
+        if (!bar || !anchor) {
+            return;
+        }
+        const padRight = parseFloat(getComputedStyle(bar).paddingRight) || 0;
+        const edge = bar.getBoundingClientRect().right - padRight;
+        pop.style.left = 'auto';
+        pop.style.right = `${anchor.getBoundingClientRect().right - edge}px`;
+    }
+
     function refresh(): void {
         syncScrollbarInset();
         const pop = popupRef.value;
         if (pop) {
-            fitInsidePlayer(pop, true);
+            alignToBar(pop);
+            fitInsidePlayer(pop, false);
         }
     }
 
@@ -73,6 +97,7 @@ export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void 
     // the content is watched. The resize observer only re-centres: a size animation resizes
     // the popup every frame, which must not trigger a new one.
     useResizeObserver(popupRef, refresh);
+    useEventListener(window, 'resize', refresh);
     useMutationObserver(
         popupRef,
         () => {

@@ -393,7 +393,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     }
 
     .skin-settings-menu-popover {
-        @apply absolute bottom-[calc(100%+12px)] left-1/2 flex max-h-56 min-w-44 flex-col overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale] duration-100;
+        @apply absolute right-0 bottom-[calc(100%+12px)] flex max-h-56 min-w-44 flex-col overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale] duration-100;
     }
 
     .skin-settings-menu-back {
@@ -405,6 +405,12 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     }
 
     /* Compact (player under 360 px): narrower popover and tighter, smaller rows. */
+    /* Every page is laid out at the popup's content width (set by usePopupSize), so during a
+       size transition the page does not reflow: the popup box grows over it. */
+    .skin-settings-menu-popover > * {
+        width: var(--skin-menu-inner-width, auto);
+    }
+
     .skin-settings-menu-compact.skin-settings-menu-popover {
         @apply min-w-36;
     }

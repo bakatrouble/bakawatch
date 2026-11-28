@@ -71,7 +71,7 @@ pill and a top secondary pill.
             <span v-if="narrow" class="skin-control-bar-top-scrim" aria-hidden="true" />
         </div>
         <div
-            class="transition-[filter,opacity,scale,translate] duration-50 ease-out text-shadow-skin-bar"
+            class="skin-control-bar-pill transition-[filter,opacity,scale,translate] duration-50 ease-out text-shadow-skin-bar"
             :class="[
                 narrow
                     ? 'contents'

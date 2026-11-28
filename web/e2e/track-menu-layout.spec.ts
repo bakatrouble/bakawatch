@@ -80,23 +80,25 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
     for (const view of ['Audio', 'Captions'] as const) {
         await page.getByRole('menuitem', { name: new RegExp(`^${view}`) }).click();
         // Opening the view changes the popover's size, which must animate.
-
-        // Sample the popup over 600 ms of frames: its centre and width.
+        // Sample the popup over 600 ms of frames: its right edge, size, the Back row and the page.
         const motion = await page.evaluate(
             () =>
                 new Promise<{
                     widths: number[];
                     heights: number[];
-                    centreSpread: number;
-                    largestStep: number;
+                    rights: number[];
+                    backWidths: number[];
                     opacities: number[];
                     offsets: number[];
                 }>((resolve) => {
-                    const centres: number[] = [];
-                    const widths: number[] = [];
-                    const heights: number[] = [];
-                    const opacities: number[] = [];
-                    const offsets: number[] = [];
+                    const sample = {
+                        widths: [] as number[],
+                        heights: [] as number[],
+                        rights: [] as number[],
+                        backWidths: [] as number[],
+                        opacities: [] as number[],
+                        offsets: [] as number[],
+                    };
                     const start = performance.now();
                     const tick = (): void => {
                         const popover = document.querySelector<HTMLElement>(
@@ -104,50 +106,49 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
                         );
                         if (popover) {
                             const box = popover.getBoundingClientRect();
-                            centres.push(box.left + box.width / 2);
-                            widths.push(Math.round(box.width));
-                            heights.push(Math.round(box.height));
+                            sample.widths.push(Math.round(box.width));
+                            sample.heights.push(Math.round(box.height));
+                            sample.rights.push(Math.round(box.right * 10) / 10);
                             // The entering page (the submenu column) fades and slides in.
                             const page = popover.querySelector<HTMLElement>(
                                 ':scope > .skin-menu-column',
                             );
                             if (page) {
                                 const style = getComputedStyle(page);
-                                opacities.push(Number(style.opacity));
+                                sample.opacities.push(Number(style.opacity));
                                 // Tailwind's translate-x-* sets the `translate` property.
-                                offsets.push(parseFloat(style.translate.split(' ')[0]) || 0);
+                                sample.offsets.push(parseFloat(style.translate.split(' ')[0]) || 0);
                             }
+                        }
+                        const back = document.querySelector<HTMLElement>('[data-menu-back]');
+                        if (back) {
+                            sample.backWidths.push(
+                                Math.round(back.getBoundingClientRect().width * 10) / 10,
+                            );
                         }
                         if (performance.now() - start < 600) {
                             requestAnimationFrame(tick);
                             return;
                         }
-                        let largestStep = 0;
-                        for (let i = 1; i < centres.length; i += 1) {
-                            largestStep = Math.max(
-                                largestStep,
-                                Math.abs(centres[i] - centres[i - 1]),
-                            );
-                        }
-                        resolve({
-                            widths,
-                            heights,
-                            opacities,
-                            offsets,
-                            centreSpread: Math.max(...centres) - Math.min(...centres),
-                            largestStep,
-                        });
+                        resolve(sample);
                     };
                     tick();
                 }),
         );
-        // No horizontal jump while it animates: the centre never moves more per frame than
-        // the width does (near the player's edge it follows the clamp as the width grows).
-        let widthStep = 0;
-        for (let i = 1; i < motion.widths.length; i += 1) {
-            widthStep = Math.max(widthStep, Math.abs(motion.widths[i] - motion.widths[i - 1]));
+        // The popup is aligned to the control bar's right edge: that edge does not move while the
+        // popup grows or shrinks (it grows to the left).
+        expect(
+            Math.max(...motion.rights) - Math.min(...motion.rights),
+            JSON.stringify(motion.rights),
+        ).toBeLessThan(1);
+        // The pages are laid out at their final width: the Back row does not change width while
+        // the popup grows over it.
+        if (motion.backWidths.length > 0) {
+            expect(
+                Math.max(...motion.backWidths) - Math.min(...motion.backWidths),
+                JSON.stringify(motion.backWidths),
+            ).toBeLessThan(1);
         }
-        expect(motion.largestStep, JSON.stringify(motion)).toBeLessThanOrEqual(widthStep + 2);
         // The page fades and slides: opacity and horizontal offset pass through intermediate values.
         const kids = await page.evaluate(() =>
             [...(document.querySelector('.skin-settings-menu-popover')?.children ?? [])].map(
@@ -170,6 +171,22 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
             page.getByRole('menu', { name: 'Tracks' }).getByRole('menuitemradio').first(),
         ).toBeVisible({ timeout: TIMEOUTS.ui });
         await settle(page);
+
+        // Right-aligned with the control bar's content edge (inside its right padding).
+        const aligned = await page.evaluate(() => {
+            const popover = document.querySelector<HTMLElement>('.skin-settings-menu-popover');
+            const bar = document.querySelector<HTMLElement>('.skin-control-bar-pill');
+            if (!popover || !bar) {
+                return null;
+            }
+            const padRight = parseFloat(getComputedStyle(bar).paddingRight) || 0;
+            return {
+                popRight: popover.getBoundingClientRect().right,
+                barEdge: bar.getBoundingClientRect().right - padRight,
+            };
+        });
+        expect(aligned, 'control bar found').not.toBeNull();
+        expect(Math.abs((aligned?.popRight ?? 0) - (aligned?.barEdge ?? 0))).toBeLessThan(1);
 
         // The fixture's few tracks fit: every row sits inside the popover.
         const fits = await readLayout(page);
