@@ -135,17 +135,36 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         });
     }
 
-    // Send a locally saved choice to the server, which holds no record of it
-    // (the viewer rejoined after the server restarted or the entry was dropped).
-    function restoreToServer(itemId: string, choice: StoredMediaPreference): void {
+    // Each field: the server's value when it holds one, else the saved one.
+    function mergePreference(
+        server: StoredMediaPreference | null,
+        saved: StoredMediaPreference | null,
+    ): StoredMediaPreference | null {
+        if (server === null && saved === null) {
+            return null;
+        }
+        return {
+            streamId: server?.streamId ?? saved?.streamId ?? null,
+            textTrackId: server?.textTrackId ?? saved?.textTrackId ?? null,
+            audioTrackId: server?.audioTrackId ?? saved?.audioTrackId ?? null,
+        };
+    }
+
+    // Send the fields of `choice` that the server does not hold (`server`), so
+    // the presence entry matches the restored choice again.
+    function restoreToServer(
+        itemId: string,
+        choice: StoredMediaPreference,
+        server: StoredMediaPreference | null,
+    ): void {
         const fields: Record<string, string> = {};
-        if (choice.streamId !== null) {
+        if (choice.streamId !== null && choice.streamId !== server?.streamId) {
             fields.streamId = choice.streamId;
         }
-        if (choice.textTrackId !== null) {
+        if (choice.textTrackId !== null && choice.textTrackId !== server?.textTrackId) {
             fields.textTrackId = choice.textTrackId;
         }
-        if (choice.audioTrackId !== null) {
+        if (choice.audioTrackId !== null && choice.audioTrackId !== server?.audioTrackId) {
             fields.audioTrackId = choice.audioTrackId;
         }
         if (Object.keys(fields).length > 0) {
@@ -249,14 +268,13 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         // current item's auto-dubbed labels, not the full audio list.
         setAutoDubbedAudioLabels(autoDubbedLabelSet(choices?.audios ?? []));
         const serverPref = itemId ? (stored.get(itemId) ?? null) : null;
-        // No server record (restart, or the entry was dropped on leave): the
-        // saved choice applies and goes back to the server.
-        const savedPref =
-            itemId && serverPref === null ? loadMediaChoice(options.getRoomId(), itemId) : null;
-        if (itemId && savedPref !== null) {
-            restoreToServer(itemId, savedPref);
+        const savedPref = itemId ? loadMediaChoice(options.getRoomId(), itemId) : null;
+        const pref = mergePreference(serverPref, savedPref);
+        // Fields the server does not hold (after a restart the presence entry is
+        // gone, or a field was never sent) go back to the server from the saved copy.
+        if (itemId && pref !== null) {
+            restoreToServer(itemId, pref, serverPref);
         }
-        const pref = serverPref ?? savedPref;
         streamId.value =
             pref?.streamId && streams.value.some((stream) => stream.id === pref.streamId)
                 ? pref.streamId

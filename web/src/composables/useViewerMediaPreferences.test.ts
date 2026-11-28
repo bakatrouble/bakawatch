@@ -370,3 +370,76 @@ describe('useViewerMediaPreferences saved choice', () => {
         expect(api.audioId.value).toBe('2');
     });
 });
+
+describe('useViewerMediaPreferences saved caption track', () => {
+    function stubStorage(): void {
+        const map = new Map<string, string>();
+        vi.stubGlobal('localStorage', {
+            getItem: (key: string) => map.get(key) ?? null,
+            setItem: (key: string, value: string) => void map.set(key, value),
+            removeItem: (key: string) => void map.delete(key),
+        });
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('saves a chosen caption track per room item', () => {
+        stubStorage();
+        const { socket, fire } = fakeSocket();
+        const api = mount(socket);
+        fire(captionSnapshot(TEXT_TRACKS));
+        api.chooseCaption({ kind: 'track', label: 'Spanish' });
+        expect(loadMediaChoice('room-1', ITEM)?.textTrackId).toBe('es-2');
+    });
+
+    it('restores a saved caption track the server has no record of', () => {
+        stubStorage();
+        saveMediaChoice('room-1', ITEM, {
+            streamId: null,
+            textTrackId: 'es-2',
+            audioTrackId: null,
+        });
+        const { socket, fire } = fakeSocket();
+        const api = mount(socket);
+        fire(captionSnapshot(TEXT_TRACKS));
+        expect(api.captionSelection.value).toEqual({ kind: 'track', id: 'es-2' });
+    });
+});
+
+describe('useViewerMediaPreferences merged saved choice', () => {
+    it('fills the caption track from the saved copy when the server holds only an audio choice', () => {
+        const map = new Map<string, string>();
+        vi.stubGlobal('localStorage', {
+            getItem: (key: string) => map.get(key) ?? null,
+            setItem: (key: string, value: string) => void map.set(key, value),
+            removeItem: (key: string) => void map.delete(key),
+        });
+        try {
+            saveMediaChoice('room-1', ITEM, {
+                streamId: null,
+                textTrackId: 'es-2',
+                audioTrackId: null,
+            });
+            const { socket, sent, fire } = fakeSocket();
+            const api = mount(socket);
+            fire({
+                type: 'room:snapshot',
+                playlist: [
+                    { id: ITEM, audioTracks: JELLY, mediaStreams: [], textTracks: TEXT_TRACKS },
+                ],
+                participants: [{ userId: 'me', preferences: { [ITEM]: { audioTrackId: '1' } } }],
+            } as WireMessage);
+            expect(api.captionSelection.value).toEqual({ kind: 'track', id: 'es-2' });
+            expect(sent).toContainEqual({
+                type: 'viewer:media:preferences',
+                roomId: 'room-1',
+                itemId: ITEM,
+                textTrackId: 'es-2',
+            });
+        } finally {
+            vi.unstubAllGlobals();
+        }
+    });
+});
