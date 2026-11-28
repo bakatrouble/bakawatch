@@ -108,7 +108,12 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
                             const box = popover.getBoundingClientRect();
                             sample.widths.push(Math.round(box.width));
                             sample.heights.push(Math.round(box.height));
-                            sample.rights.push(Math.round(box.right * 10) / 10);
+                            // Relative to the control bar: the bar scales in when the controls show, and
+                            // the popup scales with it.
+                            const barEl =
+                                document.querySelector<HTMLElement>('.skin-control-bar-pill');
+                            const barRight = barEl ? barEl.getBoundingClientRect().right : 0;
+                            sample.rights.push(Math.round((box.right - barRight) * 10) / 10);
                             // The entering page (the submenu column) fades and slides in.
                             const page = popover.querySelector<HTMLElement>(
                                 ':scope > .skin-menu-column',
