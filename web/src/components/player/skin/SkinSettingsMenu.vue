@@ -227,7 +227,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                 @keydown="onRootKeyDown"
                 :class="['skin-settings-menu-popover', ...settingsMenuLayoutClasses(compact)]"
             >
-                <div ref="contentRef" class="relative max-h-54 overflow-y-auto p-1">
+                <div ref="contentRef" class="relative flex min-h-0 flex-auto flex-col p-1">
                     <transition
                         enter-from-class="opacity-0 translate-x-3"
                         leave-to-class="opacity-0 -translate-x-3"
@@ -238,7 +238,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                             key="root"
                             role="menu"
                             aria-label="Settings options"
-                            class="skin-menu-root"
+                            class="skin-menu-root skin-view-scroll"
                             @keydown="onListKeyDown($event, rootItems)"
                         >
                             <button
@@ -320,43 +320,55 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                             class="skin-submenu"
                             @keydown="onListKeyDown($event, subItems)"
                         >
-                            <button
-                                type="button"
-                                data-menu-item
-                                data-menu-back
-                                role="menuitem"
-                                class="skin-settings-menu-back"
-                                @click="goBack"
-                            >
-                                <skin-icon
-                                    name="chevron"
-                                    class="skin-menu-icon size-3.5 rotate-180"
+                            <div class="skin-submenu-head">
+                                <button
+                                    type="button"
+                                    data-menu-item
+                                    data-menu-back
+                                    role="menuitem"
+                                    class="skin-settings-menu-back"
+                                    @click="goBack"
+                                >
+                                    <skin-icon
+                                        name="chevron"
+                                        class="skin-menu-icon size-3.5 rotate-180"
+                                    />
+                                    <span>{{
+                                        submenu === 'quality'
+                                            ? 'Quality'
+                                            : submenu === 'audio'
+                                              ? 'Audio'
+                                              : submenu === 'speed'
+                                                ? 'Speed'
+                                                : 'Captions'
+                                    }}</span>
+                                </button>
+                                <span class="skin-settings-menu-divider" />
+                            </div>
+                            <div v-if="submenu === 'quality'" class="skin-view-scroll">
+                                <skin-radio-list
+                                    :items="qualityItems"
+                                    :selected="qualityValue"
+                                    @select="applyQuality"
                                 />
-                                <span>{{
-                                    submenu === 'quality'
-                                        ? 'Quality'
-                                        : submenu === 'audio'
-                                          ? 'Audio'
-                                          : submenu === 'speed'
-                                            ? 'Speed'
-                                            : 'Captions'
-                                }}</span>
-                            </button>
-                            <span class="skin-settings-menu-divider" />
-                            <skin-radio-list
-                                v-if="submenu === 'quality'"
-                                :items="qualityItems"
-                                :selected="qualityValue"
-                                @select="applyQuality"
+                            </div>
+                            <div v-else-if="submenu === 'speed'" class="skin-view-scroll">
+                                <skin-radio-list
+                                    :items="speedItems"
+                                    :selected="String(speedValue)"
+                                    @select="(value: string) => selectSpeed(Number(value))"
+                                />
+                            </div>
+                            <skin-track-menu
+                                v-else-if="submenu === 'audio'"
+                                kind="audio"
+                                class="skin-view-fill"
                             />
-                            <skin-radio-list
-                                v-else-if="submenu === 'speed'"
-                                :items="speedItems"
-                                :selected="String(speedValue)"
-                                @select="(value: string) => selectSpeed(Number(value))"
+                            <skin-track-menu
+                                v-else-if="submenu === 'captions'"
+                                kind="captions"
+                                class="skin-view-fill"
                             />
-                            <skin-track-menu v-else-if="submenu === 'audio'" kind="audio" />
-                            <skin-track-menu v-else-if="submenu === 'captions'" kind="captions" />
                         </div>
                     </transition>
                 </div>
@@ -377,7 +389,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     }
 
     .skin-settings-menu-popover {
-        @apply absolute bottom-[calc(100%+12px)] left-1/2 max-h-56 min-w-44 overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] duration-[100ms,100ms,100ms,250ms,250ms];
+        @apply absolute bottom-[calc(100%+12px)] left-1/2 flex max-h-56 min-w-44 flex-col overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] duration-[100ms,100ms,100ms,250ms,250ms];
     }
 
     .skin-settings-menu-back {
@@ -386,6 +398,25 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 
     .skin-settings-menu-divider {
         @apply my-1 block border-b border-skin-edge shadow-skin-divider;
+    }
+
+    /* A submenu is a column: the head (back row and divider) stays put, and the list below
+       it is the only part that scrolls. Parts use a content basis (flex-auto, not flex-1's
+       zero basis) so the popover's natural height, which usePopupSize measures, counts them. */
+    .skin-submenu {
+        @apply flex min-h-0 flex-auto flex-col;
+    }
+
+    .skin-submenu-head {
+        @apply flex-none;
+    }
+
+    .skin-view-scroll {
+        @apply min-h-0 flex-auto overflow-y-auto;
+    }
+
+    .skin-view-fill {
+        @apply min-h-0 flex-auto;
     }
 
     /* Compact (player under 360 px): narrower popover and tighter, smaller rows. */

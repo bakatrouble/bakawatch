@@ -104,22 +104,24 @@ export function usePopupSize(
 )
 ```
 
-Sizes a popup to its active panel, with a transition between the old and new size, then
-re-centres it.
+Sizes a popup to its active panel, animating the change, then re-centres it.
 
 `fitPopup()`:
 
-1. Read `before = { width: pop.offsetWidth, height: pop.offsetHeight }`.
-2. Set `width`/`height` to `auto`, measure `next`.
-3. If `before.width > 0`: write `before` back and force a reflow (`void pop.offsetHeight`)
-   — this is what makes the CSS width/height transition run from the old size.
-4. Write `next` in px.
-5. `fitInsidePlayer(pop, true)`.
+1. Read `from = { width: pop.offsetWidth, height: pop.offsetHeight }` (layout sizes, so a
+   size mid-transition is the start of the next animation).
+2. Set `width`/`height` to `auto` and read `to` (the natural size; `max-h-56` still caps it).
+3. Write `from` back in px, force a reflow (`void pop.offsetHeight`), then write `to` in px.
+   The CSS `width`/`height` transition (250 ms) runs from `from` to `to`.
+4. `fitInsidePlayer(pop, true)`.
 
-`useResizeObserver(contentRef, () => fitPopup())` re-runs whenever the observed panel
-changes and stops on unmount. Side effects are inline `style.width`/`style.height` writes
-plus the transform write inside `fitInsidePlayer`.
+Triggers: a `ResizeObserver` on the content (its callback defers to `requestAnimationFrame`,
+since fitting resizes the panel inside the observer's cycle otherwise), and a
+`MutationObserver` on the content (childList, subtree, characterData) so rows added,
+removed or relabelled later (a track list filling in) resize the popup too.
 
-Used by `SkinSettingsMenu.vue` with the popover element and its scrolling content div, so
-switching between the root panel and a submenu animates the popover between the two
-panels' sizes.
+Used by `SkinSettingsMenu.vue` with the popover element and its content div. Switching
+between the root panel and a submenu, or a list changing, animates the popover between the
+sizes. The panel layout (`.skin-submenu`, `.skin-view-scroll`, `.skin-view-fill`,
+`.skin-track-menu-body`) uses `flex-auto`, not `flex-1`: a zero flex basis would make the
+natural size measure too small.
