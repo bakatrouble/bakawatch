@@ -311,23 +311,6 @@ export type SponsorblockUndoMessage = { readonly type: "sponsorblock:undo" } & (
   type?: "sponsorblock:undo";
 });
 
-export type LocalMediaReadMessage = { readonly type: "local-media:read" } & {
-  /** Message name, fixed to `local-media:read`. */
-  type: "local-media:read";
-  /** Room the read belongs to. */
-  roomId: string;
-  /** Parked read this addresses; doubles as the `requestId` dedupe id. */
-  requestId: string;
-  /** Owner socket this targets. */
-  targetUserId: string;
-  /** Provider's local media id. */
-  localMediaId: string;
-  /** First byte wanted (inclusive). */
-  start: number;
-  /** Last byte wanted (inclusive). */
-  end: number;
-};
-
 export type SessionClockMessage = { readonly type: "session:clock" } & {
   /** Message name, fixed to `session:clock`. */
   type: "session:clock";
@@ -1150,10 +1133,27 @@ export type PlaylistPreviewResultMessage = { readonly type: "playlist:preview:re
   })[];
 };
 
+export type LocalMediaReadMessage = { readonly type: "local-media:read" } & {
+  /** Message name, fixed to `local-media:read`. */
+  type: "local-media:read";
+  /** Room the read belongs to. */
+  roomId: string;
+  /** Parked read this addresses; doubles as the `requestId` dedupe id. */
+  requestId: string;
+  /** Owner socket this targets. */
+  targetUserId: string;
+  /** Provider's local media id. */
+  localMediaId: string;
+  /** First byte wanted (inclusive). */
+  start: number;
+  /** Last byte wanted (inclusive). */
+  end: number;
+};
+
 /** Messages the client sends (AsyncAPI "send" operations). */
 export type ClientMessage = CursorPointMessage | RoomJoinMessage | LocalMediaChunkMessage | LocalMediaReadyMessage | ViewerRemintMessage | PlaylistPreviewMessage | ParticipantUpdateMessage | SeekPreviewMessage | ViewerMediaPreferencesMessage | PlaylistAdvanceMessage | PlaylistItemErrorMessage | PlaylistItemDurationMessage | PlaylistItemTitleMessage | PlaybackPlayMessage | PlaybackPauseMessage | PlaybackSeekMessage | PlaybackRateMessage | SponsorblockCancelMessage | SponsorblockUndoMessage;
 /** Messages the server sends (AsyncAPI "receive" operations). */
-export type ServerMessage = LocalMediaReadMessage | SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage;
+export type ServerMessage = SessionClockMessage | RoomJoinRejectedMessage | RoomControlMessage | PresenceBatchMessage | RoomErrorMessage | RoomAdmissionChangedMessage | SessionCapabilitiesMessage | RoomDeletedMessage | RoomRenamedMessage | RoomKickedMessage | RoomSnapshotMessage | PlaylistPreviewResultMessage | LocalMediaReadMessage;
 export type ServerMessageType = ServerMessage["type"];
 export type ServerMessageOf<T extends ServerMessageType> = Extract<ServerMessage, { type: T }>;
 

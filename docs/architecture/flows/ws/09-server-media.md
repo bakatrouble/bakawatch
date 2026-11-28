@@ -77,15 +77,14 @@ the owner the request is addressed to; `start`/`end` are inclusive byte offsets.
 1. A block miss in the range route (`GET /api/media/local/{id}` with a viewer
    capability) parks a oneshot in `hub.pending_chunks()`; `begin()` returns a
    32-hex-char `requestId`.
-2. It sends `FanoutEvent::room_target(room, owner, local_media_read_event_for(...))`
+2. It sends `FanoutEvent::room_target(room, owner, ServerMessage::local_media_read(...))`
    through the hub's fan-out sender (`RangeService { events: hub.fanout().sender(), … }`,
    wired in `crates/api/src/routes/local/range.rs`). `FanoutEvent::delivers_to`
    passes it only to sockets of the owner; other members never receive it.
 3. It waits `provider_timeout` for the chunk; on timeout it cancels the parked
    read and the HTTP route answers 504.
 
-The alternate builder `local_media_read_event` (with `targetUserId: ""`) is used
-by unit tests only.
+Tests build the same message with an empty `targetUserId`.
 
 Chunk acceptance (`hub::local_media::accept_chunk_json` / `accept_chunk_frame`)
 completes a parked read only when the answering socket serves that read's media

@@ -12,8 +12,6 @@ channels:
   api_ws:
     address: /api/ws
     messages:
-      LocalMediaRead:
-        $ref: "#/components/messages/LocalMediaRead"
       CursorPoint:
         $ref: "#/components/messages/CursorPoint"
       RoomJoin:
@@ -76,17 +74,9 @@ channels:
         $ref: "#/components/messages/SponsorBlockCancel"
       SponsorBlockUndo:
         $ref: "#/components/messages/SponsorBlockUndo"
+      LocalMediaRead:
+        $ref: "#/components/messages/LocalMediaRead"
 operations:
-  local_media_read_event:
-    action: receive
-    channel:
-      $ref: "#/channels/api_ws"
-    messages:
-    - $ref: "#/channels/api_ws/messages/LocalMediaRead"
-    summary: Read a byte range of a provider-held file.
-    description: Answered with the requested chunk or an error.
-    tags:
-    - name: local-media
   handle_cursor_point:
     action: send
     channel:
@@ -420,6 +410,16 @@ operations:
       undo nothing changes.
     tags:
     - name: playback
+  local_media_read:
+    action: receive
+    channel:
+      $ref: "#/channels/api_ws"
+    messages:
+    - $ref: "#/channels/api_ws/messages/LocalMediaRead"
+    summary: Read a byte range of a provider-held file.
+    description: Answered with the requested chunk or an error.
+    tags:
+    - name: local-media
 components:
   messages:
     AdmissionChanged:

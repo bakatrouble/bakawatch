@@ -6,12 +6,13 @@ use std::net::IpAddr;
 use std::time::Duration;
 
 use bakawatch_schema::shared::FanoutEvent;
+use bakawatch_schema::ws::ServerMessage;
 use tokio::sync::broadcast;
 
 use super::range::{ParsedRange, RangeError, parse_range_header};
 use super::relay::{PendingChunks, ProviderTable};
 use super::viewer::{ValidateOutcome, validate_viewer_capability};
-use super::{ChunkError, MAX_SINGLE_READ_BYTES, local_media_read_event_for};
+use super::{ChunkError, MAX_SINGLE_READ_BYTES};
 use bakawatch_ratelimit::keys::ClientIpExtractor;
 use bakawatch_store::Store;
 use bakawatch_store::repos::media::LocalMediaMeta;
@@ -222,10 +223,10 @@ impl RangeService {
         let _ = self.events.send(FanoutEvent::room_target(
             &meta.room_id,
             &meta.owner_user_id,
-            local_media_read_event_for(
+            ServerMessage::local_media_read(
                 &meta.room_id,
-                &meta.owner_user_id,
                 &request_id,
+                &meta.owner_user_id,
                 &meta.id,
                 block_start,
                 end,

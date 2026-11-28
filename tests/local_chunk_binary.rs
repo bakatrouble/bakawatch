@@ -111,7 +111,7 @@ async fn binary_chunk_completes_pending_read() {
 
     let (request_id, parked) = pending.begin("r", "m");
     fanout.publish(bakawatch_schema::shared::FanoutEvent::broadcast(
-        bakawatch_media::local::relay::local_media_read_event("r", &request_id, "m", 0, 4),
+        bakawatch_schema::ws::ServerMessage::local_media_read("r", &request_id, "", "m", 0, 4),
     ));
     let got = tokio::time::timeout(Duration::from_secs(5), parked)
         .await

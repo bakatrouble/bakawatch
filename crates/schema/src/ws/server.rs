@@ -181,7 +181,17 @@ impl ServerMessage {
         ))
     }
 
-    /// Byte-range read addressed to `target_user_id`'s sockets.
+    // S2C `local-media:read`: ask the provider for `[start, end]` (inclusive).
+    // `targetUserId` addresses the owner's socket; other members ignore it.
+    // The media crate sends it to the owner; tests use an empty target.
+    //
+    /// @channel /api/ws
+    /// Read a byte range of a provider-held file.
+    /// Answered with the requested chunk or an error.
+    /// @tag local-media
+    /// @receive LocalMediaRead: $LocalMediaReadMessage
+    /// @openapi message LocalMediaRead
+    /// name: local-media:read
     #[must_use]
     pub fn local_media_read(
         room_id: &str,

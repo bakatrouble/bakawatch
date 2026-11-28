@@ -21,7 +21,6 @@
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 
-use bakawatch_schema::ws::ServerMessage;
 use base64::Engine as _;
 use rand::RngExt as _;
 use tokio::sync::oneshot;
@@ -216,49 +215,6 @@ impl ProviderTable {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .contains_key(&(room_id.to_owned(), media_id.to_owned()))
     }
-}
-
-// S2C `local-media:read`: ask the provider for `[start, end]` (inclusive).
-// `targetUserId` addresses the owner's socket; other members ignore it.
-// Built through the schema's `ServerMessage`, so this crate depends on the
-// message types but not on the WS transport.
-//
-/// @channel /api/ws
-/// Read a byte range of a provider-held file.
-/// Answered with the requested chunk or an error.
-/// @tag local-media
-/// @receive LocalMediaRead: $LocalMediaReadMessage
-/// @openapi message LocalMediaRead
-/// name: local-media:read
-#[must_use]
-pub fn local_media_read_event(
-    room_id: &str,
-    request_id: &str,
-    local_media_id: &str,
-    start: u64,
-    end: u64,
-) -> ServerMessage {
-    ServerMessage::local_media_read(room_id, request_id, "", local_media_id, start, end)
-}
-
-/// Same event with the owner filled in as the target.
-#[must_use]
-pub fn local_media_read_event_for(
-    room_id: &str,
-    owner_user_id: &str,
-    request_id: &str,
-    local_media_id: &str,
-    start: u64,
-    end: u64,
-) -> ServerMessage {
-    ServerMessage::local_media_read(
-        room_id,
-        request_id,
-        owner_user_id,
-        local_media_id,
-        start,
-        end,
-    )
 }
 
 /// Decoded C2S `local-media:chunk` fields the WS transport hands over.
