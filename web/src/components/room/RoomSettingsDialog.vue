@@ -12,6 +12,7 @@ v-if on canSettings.
         controller: RoomSecurityController;
         open: boolean;
         isOwner?: boolean;
+        isSiteAdmin?: boolean;
         signedIn?: boolean;
         canDelete?: boolean;
     }>();
@@ -43,6 +44,7 @@ v-if on canSettings.
             <room-settings
                 :controller="props.controller"
                 :is-owner="props.isOwner ?? true"
+                :is-site-admin="props.isSiteAdmin ?? false"
                 :signed-in="props.signedIn ?? false"
             />
             <section

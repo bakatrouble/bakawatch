@@ -12,7 +12,7 @@
 //! upgrade (`room:slug:set`); that message type does not exist.
 //!
 //! Authorization matches the WS rules exactly: passwords, the default role,
-//! and the slug are owner-only; the display name admits moderators too; the
+//! and the slug are owner-only, and so is the display name; the
 //! YouTube IFrame setting additionally admits site admins in any room; the
 //! slug additionally requires a signed-in account owner (anonymous owners
 //! get `unauthorized`). Identity comes from the same source as

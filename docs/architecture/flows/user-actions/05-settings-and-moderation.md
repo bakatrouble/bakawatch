@@ -51,7 +51,7 @@ authorize_and_validate`):
 | `joinPassword` | owner |
 | `defaultRole` | owner |
 | `youtubeIframe` | owner, or site admin |
-| `displayName` | owner or moderator |
+| `displayName` | owner |
 | `sponsorBlock` | owner |
 | `slug` | owner **and** signed-in account |
 
@@ -72,7 +72,7 @@ detail).
 **Where it starts.** Settings → General → `Room display name` input
 (`aria-label="room display name"`, max 64) → `Save name` → `onSaveName`.
 
-**Preconditions.** Owner or moderator. Blank clears back to the slug.
+**Preconditions.** Owner only. Blank clears back to the slug.
 
 **Frontend chain.** `setDisplayName(name)` trims; no-op when unchanged; else
 `sendPatch({displayName: trimmed === '' ? null : trimmed})`. The response

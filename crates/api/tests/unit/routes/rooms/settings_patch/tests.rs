@@ -118,7 +118,7 @@ fn auth_matrix_matches_the_ws_rules() {
     ];
     let cases: &[(&Caller, bool, bool, &RoomState, &[&str])] = &[
         (&owner, true, false, &saved, &all),
-        (&moderator, false, false, &saved, &["displayName"]),
+        (&moderator, false, false, &saved, &[]),
         (&guest, false, false, &saved, &[]),
         (&admin, false, true, &saved, &["youtubeIframe"]),
         (

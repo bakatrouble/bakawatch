@@ -7,7 +7,7 @@
 //! # Authorization boundary
 //!
 //! Permission checks are **not** done here. The caller (WS dispatch) verifies
-//! the caller's room role first — owner or moderator — and only then calls
+//! the caller's room role first — owner only — and only then calls
 //! into this module with an already authorized request. These functions
 //! mutate the room state unconditionally.
 

@@ -21,9 +21,11 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
         defineProps<{
             controller: RoomSecurityController;
             isOwner?: boolean;
+            // A site admin may change the YouTube mode without owning the room.
+            isSiteAdmin?: boolean;
             signedIn?: boolean;
         }>(),
-        { isOwner: true, signedIn: false },
+        { isOwner: true, isSiteAdmin: false, signedIn: false },
     );
 
     const security = computed(() => props.controller.security.value);
@@ -83,11 +85,17 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
         { label: 'Server default', value: 'default' },
     ];
 
-    const tabItems = [
-        { label: 'General', value: 'general', slot: 'general' },
-        { label: 'Security', value: 'security', slot: 'security' },
+    // Only the owner has a General and a Security tab; everyone who opens the
+    // panel has Playback (the owner or a site admin changes the YouTube mode).
+    const tabItems = computed(() => [
+        ...(props.isOwner
+            ? [
+                  { label: 'General', value: 'general', slot: 'general' },
+                  { label: 'Security', value: 'security', slot: 'security' },
+              ]
+            : []),
         { label: 'Playback', value: 'playback', slot: 'playback' },
-    ];
+    ]);
 
     async function onSetPassword(): Promise<void> {
         if (await props.controller.setPassword(password.value)) {
@@ -130,26 +138,33 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
 
 <template>
     <section class="flex flex-col gap-2" aria-label="room settings">
-        <u-tabs default-value="general" :unmount-on-hide="false" :items="tabItems" class="w-full">
+        <u-tabs
+            :default-value="props.isOwner ? 'general' : 'playback'"
+            :unmount-on-hide="false"
+            :items="tabItems"
+            class="w-full"
+        >
             <template #general>
                 <div class="flex flex-col gap-2 pt-2">
-                    <div class="flex gap-2">
-                        <u-input
-                            v-model="nameDraft"
-                            type="text"
-                            placeholder="Room display name"
-                            aria-label="room display name"
-                            maxlength="64"
-                            :disabled="settingsPending"
-                        />
-                        <u-button type="button" :disabled="settingsPending" @click="onSaveName">
-                            Save name
-                        </u-button>
-                    </div>
-                    <p class="text-xs text-muted-foreground">
-                        Shown in the header and My rooms instead of the room id. Blank clears back
-                        to the id. Owners and moderators can change it.
-                    </p>
+                    <template v-if="isOwner">
+                        <div class="flex gap-2">
+                            <u-input
+                                v-model="nameDraft"
+                                type="text"
+                                placeholder="Room display name"
+                                aria-label="room display name"
+                                maxlength="64"
+                                :disabled="settingsPending"
+                            />
+                            <u-button type="button" :disabled="settingsPending" @click="onSaveName">
+                                Save name
+                            </u-button>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            Shown in the header and My rooms instead of the room id. Blank clears
+                            back to the id. Only the owner can change it.
+                        </p>
+                    </template>
                     <template v-if="isOwner && signedIn">
                         <div class="flex gap-2">
                             <u-input
@@ -229,7 +244,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
             </template>
             <template #playback>
                 <div class="flex flex-col gap-2 pt-2">
-                    <div class="row-2">
+                    <div v-if="isOwner || isSiteAdmin" class="row-2">
                         <span class="text-xs text-muted-foreground" id="youtube-iframe-label"
                             >YouTube player</span
                         >

@@ -165,7 +165,7 @@ evaluated for every requested field before anything is written:
 | `joinPassword` | owner only |
 | `defaultRole` | owner only |
 | `youtubeIframe` | owner, or site admin in any room |
-| `displayName` | owner or moderator |
+| `displayName` | owner only |
 | `sponsorBlock` | owner only |
 | `slug` | owner, signed-in account (`Caller::Account`), room owned by a user |
 

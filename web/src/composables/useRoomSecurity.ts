@@ -248,7 +248,7 @@ export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions
         return sendPatch({ youtubeIframe: enabled });
     }
 
-    // displayName set: owner or moderator. The trimmed value goes
+    // displayName set: owner only. The trimmed value goes
     // on the wire; a blank name clears back to the slug.
     async function setDisplayName(name: string): Promise<boolean> {
         const trimmed = name.trim();

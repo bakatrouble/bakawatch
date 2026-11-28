@@ -52,7 +52,7 @@ pub fn authorize_and_validate(
     if patch.youtube_iframe.is_some() && role != Role::Owner && !admin {
         return Err(SettingsRefusal::Unauthorized);
     }
-    if patch.display_name.is_some() && !matches!(role, Role::Owner | Role::Moderator) {
+    if patch.display_name.is_some() && role != Role::Owner {
         return Err(SettingsRefusal::Unauthorized);
     }
     if patch.sponsor_block.is_some() && role != Role::Owner {

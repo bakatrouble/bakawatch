@@ -362,6 +362,7 @@
                 v-if="canSettings"
                 :controller="security"
                 :is-owner="isOwner"
+                :is-site-admin="session.role === 'admin'"
                 :signed-in="session.userId !== null"
                 :can-delete="canDelete"
                 :open="settingsOpen"

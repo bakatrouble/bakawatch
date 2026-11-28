@@ -65,9 +65,9 @@ export function useRoomConnection(options: RoomConnectionOptions) {
 
     const isOwner = computed(() => role.value === 'owner');
     const canMutate = computed(() => role.value === 'owner' || role.value === 'moderator');
-    // Owners, moderators (display name), and admins (YouTube) may open settings.
+    // Owners and site admins (YouTube mode) may open settings.
     const canSettings = computed(
-        () => room.value !== null && (canMutate.value || session.value.role === 'admin'),
+        () => room.value !== null && (isOwner.value || session.value.role === 'admin'),
     );
     const canDelete = computed(
         () => room.value !== null && (isOwner.value || session.value.role === 'admin'),

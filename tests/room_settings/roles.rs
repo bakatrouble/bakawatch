@@ -1,5 +1,6 @@
-//! Guest and moderator limits: guests change nothing, moderators may only
-//! change the display name.
+//! Guest and moderator limits: guests and moderators change nothing in the
+//! room settings. Only the owner (and a site admin, for the YouTube mode)
+//! may change them.
 
 use axum::http::StatusCode;
 use serde_json::json;
@@ -44,7 +45,7 @@ async fn guest_cannot_change_any_field() {
 }
 
 #[tokio::test]
-async fn moderator_may_only_change_the_display_name() {
+async fn moderator_may_change_no_room_setting() {
     let sessions = MemoryStore::default();
     let store = live_store().await;
     let (owner_cookie, owner_uid) = register(&sessions, &store, "Owner").await;
@@ -61,21 +62,8 @@ async fn moderator_may_only_change_the_display_name() {
     );
     put_room(&store, &state).await;
 
-    let (status, body) = patch(
-        app(store.clone(), &sessions),
-        "room-1",
-        json!({ "displayName": "Mod Lounge" }),
-        Some(&mod_cookie),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    assert_eq!(body["displayName"], "Mod Lounge");
-    assert_eq!(
-        read_room(&store, "room-1").await.display_name.as_deref(),
-        Some("Mod Lounge")
-    );
-
     for body in [
+        json!({ "displayName": "Mod Lounge" }),
         json!({ "joinPassword": "nope" }),
         json!({ "defaultRole": "guest" }),
         json!({ "youtubeIframe": false }),
