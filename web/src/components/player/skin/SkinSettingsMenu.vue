@@ -1,7 +1,6 @@
 // Settings button + menu (quality, audio, speed, captions rows with hints, // sliding submenus with
 radio groups). Search + empty states for audio and // captions lists are kept via SkinTrackMenu.
 <script setup lang="ts">
-    import { vAutoAnimate } from '@formkit/auto-animate/vue';
     import {
         selectAudioTrack,
         selectPlaybackRate,
@@ -9,6 +8,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
         selectTextTrack,
         type VideoPlayerStore,
     } from '@videojs/html';
+    import { motion } from 'motion-v';
     import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
     import { usePlaybackRateSender, usePlaybackRights } from '../../../player/playback-rights';
     import SkinIcon from './SkinIcon';
@@ -32,7 +32,16 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     const canControl = usePlaybackRights();
     const sendRate = usePlaybackRateSender();
     const submenu = ref<'' | 'quality' | 'audio' | 'speed' | 'captions'>('');
-    const menuRef = ref<HTMLDivElement | null>(null);
+    // The popup: a motion component (its instance exposes the element as $el).
+    const menuRef = ref<unknown>(null);
+    const menuEl = computed<HTMLElement | null>(() => {
+        const value = menuRef.value;
+        if (value instanceof HTMLElement) {
+            return value;
+        }
+        const el = (value as { $el?: unknown } | null)?.$el;
+        return el instanceof HTMLElement ? el : null;
+    });
     const {
         qualityValue,
         qualityHint,
@@ -48,7 +57,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
         speedItems,
     } = useSettingsState();
     let unsubscribe: (() => void) | null = null;
-    usePopupSize(menuRef);
+    usePopupSize(menuEl);
 
     watch(open, async (value) => {
         emit('open-change', value);
@@ -56,7 +65,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
             submenu.value = '';
         } else {
             await nextTick();
-            const first = menuRef.value?.querySelector<HTMLElement>('[data-menu-item]');
+            const first = menuEl.value?.querySelector<HTMLElement>('[data-menu-item]');
             first?.focus();
         }
     });
@@ -141,14 +150,14 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 
     function rootItems(): HTMLElement[] {
         return [
-            ...(menuRef.value?.querySelectorAll<HTMLElement>('.skin-menu-root [data-menu-item]') ??
+            ...(menuEl.value?.querySelectorAll<HTMLElement>('.skin-menu-root [data-menu-item]') ??
                 []),
         ];
     }
 
     function subItems(): HTMLElement[] {
         return [
-            ...(menuRef.value?.querySelectorAll<HTMLElement>(
+            ...(menuEl.value?.querySelectorAll<HTMLElement>(
                 '[aria-label="Settings submenu"] [data-menu-item]',
             ) ?? []),
         ];
@@ -219,14 +228,16 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
             enter-from-class="opacity-0 scale-95 blur-xs"
             leave-to-class="opacity-0 scale-95 blur-xs"
         >
-            <div
+            <motion.div
                 v-if="open"
                 ref="menuRef"
+                layout
+                :layout-dependency="submenu"
+                :transition="{ duration: 0.25, ease: 'easeInOut' }"
                 role="menu"
                 aria-label="Settings"
                 tabindex="-1"
                 @keydown="onRootKeyDown"
-                v-auto-animate="{ duration: 250, easing: 'ease-in-out' }"
                 :class="[
                     'skin-settings-menu-popover skin-menu-column p-1',
                     ...settingsMenuLayoutClasses(compact),
@@ -367,7 +378,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                         <skin-track-menu v-else-if="submenu === 'captions'" kind="captions" />
                     </div>
                 </transition>
-            </div>
+            </motion.div>
         </transition>
     </span>
 </template>

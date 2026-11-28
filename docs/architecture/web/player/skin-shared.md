@@ -98,13 +98,13 @@ element (the CSS uses `left`/`bottom` placement).
 ## `usePopupSize.ts`
 
 ```ts
-export function usePopupSize(popupRef: Ref<HTMLElement | null>): void
+export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void
 ```
 
 Keeps the settings popover centred on its anchor inside the player, and keeps the menu
-heads inset by the scrollbar of the active list. It does not size the popover:
-`@formkit/auto-animate` (`v-auto-animate` on the popover, `SkinSettingsMenu.vue`) animates the
-popover's width and height when its children change (a view switch).
+heads inset by the scrollbar of the active list. It does not size the popover: the popover is
+a `motion.div` with `layout` (`SkinSettingsMenu.vue`), so its width and height animate when its
+panel changes.
 
 - `syncScrollbarInset()` sets `--skin-menu-scrollbar` on the popover: the `.skin-menu-scroll`
   list's `offsetWidth - clientWidth`. `.skin-menu-head` takes it as `margin-right`, so heads and
@@ -112,6 +112,6 @@ popover's width and height when its children change (a view switch).
 - `refresh()` runs the inset and `fitInsidePlayer(pop, true)`. It runs on the popover's
   `ResizeObserver` and on its `MutationObserver` (childList, subtree, characterData).
 
-Shared menu layout (`style.css`): `skin-menu-column` (flex column), `skin-menu-head` (fixed
-block), `skin-menu-scroll` (the only scrolling part). Menu rows (`skin-menu-item`) are
-`w-full`: a `<button>` does not stretch to its container by itself.
+`fitInsidePlayer` writes the individual `translate` property, not `transform`: centring is
+`calc(-50% + shift)`, resolved against the element's own width each frame, and `shift` is the
+edge clamp. Motion's layout animation animates `transform`, so the two never fight.

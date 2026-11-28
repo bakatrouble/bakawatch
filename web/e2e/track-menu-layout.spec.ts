@@ -76,35 +76,67 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
 
     await page.locator('.skin-settings-menu-trigger').click();
 
+    let sawWidthChange = false; // a view switch that changes the popup's height
     for (const view of ['Audio', 'Captions'] as const) {
         await page.getByRole('menuitem', { name: new RegExp(`^${view}`) }).click();
         // Opening the view changes the popover's size, which must animate.
         // A transition restarted on every frame would show up as many distinct objects.
-        const transitions = await page.evaluate(
+        // Sample the popup over 600 ms of frames: its centre and width.
+        const motion = await page.evaluate(
             () =>
-                new Promise<number>((resolve) => {
-                    const seen = new Set<Animation>();
+                new Promise<{
+                    widths: number[];
+                    heights: number[];
+                    centreSpread: number;
+                    largestStep: number;
+                }>((resolve) => {
+                    const centres: number[] = [];
+                    const widths: number[] = [];
+                    const heights: number[] = [];
                     const start = performance.now();
                     const tick = (): void => {
-                        const popover = document.querySelector('.skin-settings-menu-popover');
-                        for (const a of popover?.getAnimations() ?? []) {
-                            const keyframes =
-                                (a.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
-                            if (keyframes.some((frame) => 'height' in frame)) {
-                                seen.add(a);
-                            }
+                        const popover = document.querySelector<HTMLElement>(
+                            '.skin-settings-menu-popover',
+                        );
+                        if (popover) {
+                            const box = popover.getBoundingClientRect();
+                            centres.push(box.left + box.width / 2);
+                            widths.push(Math.round(box.width));
+                            heights.push(Math.round(box.height));
                         }
                         if (performance.now() - start < 600) {
                             requestAnimationFrame(tick);
-                        } else {
-                            resolve(seen.size);
+                            return;
                         }
+                        let largestStep = 0;
+                        for (let i = 1; i < centres.length; i += 1) {
+                            largestStep = Math.max(
+                                largestStep,
+                                Math.abs(centres[i] - centres[i - 1]),
+                            );
+                        }
+                        resolve({
+                            widths,
+                            heights,
+                            centreSpread: Math.max(...centres) - Math.min(...centres),
+                            largestStep,
+                        });
                     };
                     tick();
                 }),
         );
-        expect(transitions).toBeGreaterThanOrEqual(1);
-        expect(transitions).toBeLessThanOrEqual(2);
+        // No horizontal jump while it animates: the centre moves smoothly frame to frame.
+        // (It may drift as a whole when the popup meets the player's edge.)
+        expect(motion.largestStep, JSON.stringify(motion)).toBeLessThan(3);
+        // When the height changes, it passes through intermediate sizes (it animates).
+        const distinct = new Set(motion.heights).size;
+        const span = Math.max(...motion.heights) - Math.min(...motion.heights);
+        if (span > 4) {
+            sawWidthChange = true;
+        }
+        if (span > 4) {
+            expect(distinct, JSON.stringify(motion)).toBeGreaterThanOrEqual(4);
+        }
         await expect(
             page.getByRole('menu', { name: 'Tracks' }).getByRole('menuitemradio').first(),
         ).toBeVisible({ timeout: TIMEOUTS.ui });
@@ -150,4 +182,6 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
         await page.screenshot({ path: `/tmp/opencode/track-menu-${view.toLowerCase()}.png` });
         await page.locator('[data-menu-back]').click();
     }
+    // At least one of the view switches changes the height, so the animation was exercised.
+    expect(sawWidthChange, String(sawWidthChange)).toBe(true);
 });

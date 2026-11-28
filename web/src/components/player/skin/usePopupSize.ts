@@ -1,12 +1,12 @@
 // Keeps a settings popup centred on its anchor inside the player, and keeps the heads of its
 // menus inset by the scrollbar of the active list. The popup's own size animation is left to
-// @formkit/auto-animate on the popup element (see SkinSettingsMenu).
+// motion-v (layout animation on the popup element, see SkinSettingsMenu).
 
 import { useMutationObserver, useResizeObserver } from '@vueuse/core';
 import type { Ref } from 'vue';
 import { fitInsidePlayer } from './fitInsidePlayer';
 
-export function usePopupSize(popupRef: Ref<HTMLElement | null>): void {
+export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void {
     // The scrollbar of the active list takes width from it, so the heads are inset by
     // that much (see `.skin-menu-head`): head and rows then share one right edge.
     function syncScrollbarInset(): void {

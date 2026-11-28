@@ -2,8 +2,11 @@
 // element sits at the middle of its anchor (its offsetParent); if it would cross the player
 // edge, it is shifted horizontally by the overshoot. The 12px margin matches the packaged
 // positioner's boundary offset (--media-popover-boundary-offset).
-// Layout values are used (offsetLeft/offsetWidth), not transformed rects, so an element in the
-// middle of its scale/fade transition is placed exactly as it will be when the transition ends.
+//
+// The offset is written to the individual `translate` property, not `transform`. The centring
+// part is `-50%` of the element's own width, which the browser resolves every frame, so the
+// element stays centred while its width animates (auto-animate on the settings popover). Only
+// the edge shift is written from here, and `transform` stays free for other animations.
 const BOUNDARY_PAD = 12;
 
 export function fitInsidePlayer(el: HTMLElement, centred: boolean): void {
@@ -19,12 +22,12 @@ export function fitInsidePlayer(el: HTMLElement, centred: boolean): void {
     const layoutLeft = a.left + el.offsetLeft;
     const base = centred ? -width / 2 : 0;
     const left = layoutLeft + base;
-    let dx = 0;
+    let shift = 0;
     if (left < c.left + BOUNDARY_PAD) {
-        dx = c.left + BOUNDARY_PAD - left;
+        shift = c.left + BOUNDARY_PAD - left;
     } else if (left + width > c.right - BOUNDARY_PAD) {
-        dx = c.right - BOUNDARY_PAD - (left + width);
+        shift = c.right - BOUNDARY_PAD - (left + width);
     }
-    const tx = base + dx;
-    el.style.transform = tx === 0 ? '' : `translateX(${tx}px)`;
+    const origin = centred ? '-50%' : '0px';
+    el.style.translate = shift === 0 && !centred ? '' : `calc(${origin} + ${shift}px) 0`;
 }

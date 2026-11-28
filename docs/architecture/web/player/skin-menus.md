@@ -30,7 +30,7 @@ module-level hand-offs in `web/src/player/`.
 | `open` | Menu open |
 | `canControl` | `usePlaybackRights()` — the Speed row is hidden without it |
 | `submenu` | `'' \| 'quality' \| 'audio' \| 'speed' \| 'captions'` |
-| `menuRef` | Popup: animated by `v-auto-animate`, inset by `usePopupSize` |
+| `menuRef` | Popup (a `motion.div` with `layout`), inset by `usePopupSize` |
 | `useSettingsState()` | Labels and option lists (`qualityValue`, `qualityHint`, `hasQuality`, `hasAudio`, `audioHint`, `hasCaptions`, `captionsHint`, `speedValue`, `speedHint`, `qualityItems`, `speedItems`, `refresh`) |
 
 ### Functions
@@ -187,7 +187,7 @@ Selection is applied by the parent: quality → `selectVideoRendition(id)`, spee
 ## Where the popup geometry comes from
 
 `usePopupSize(menuRef)` (`skin/usePopupSize.ts`) keeps the popover centred on its anchor inside
-the player and the menu heads inset by the list's scrollbar; `v-auto-animate` on the popover animates
+the player and the menu heads inset by the list's scrollbar; a `layout` motion component on the popover animates
 its size between panels; `SkinTooltip` uses
 `fitInsidePlayer` directly. Both are described in `skin-shared.md`.
 
