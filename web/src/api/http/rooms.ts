@@ -235,7 +235,7 @@ export async function deleteRoom(id: string, confirm: string): Promise<void> {
 // anonymous owners pass their browser-kept userId + userSecret pair, which
 // the server ignores when a session is present. Success resolves with the
 // updated snapshot payload; failures throw ApiError with a stable code.
-export type ParticipantRole = 'moderator' | 'guest';
+export type ParticipantRole = 'owner' | 'moderator' | 'guest';
 
 export async function updateParticipantRole(
     id: string,

@@ -11,8 +11,10 @@ else's row is read-only. Data comes from the room feed's presenceUsers.
     import type { PresenceUser } from '../../composables/useRoomFeed';
     import { serverNowEstimateMs } from '../../player/server-clock';
     import type { RoomRole } from '../../realtime/wire-types';
-    import { presenceActions } from './presence-view';
+    import { presenceActions, roleLabel } from './presence-view';
     import RoomPresenceRow from './RoomPresenceRow.vue';
+
+    const ROLE_OPTIONS: ParticipantRole[] = ['owner', 'moderator', 'guest'];
 
     const props = defineProps<{ users: PresenceUser[]; viewerRole: RoomRole | null }>();
     const emit = defineEmits<{
@@ -47,14 +49,19 @@ else's row is read-only. Data comes from the room feed's presenceUsers.
         const actions = presenceActions(user, props.viewerRole);
         const items: DropdownMenuItem[] = [];
         if (actions.changeRole) {
-            items.push({
-                label: 'Moderator',
-                type: 'checkbox',
-                checked: user.role === 'moderator',
-                onUpdateChecked: (checked: boolean) => {
-                    emit('setRole', user.userId, checked ? 'moderator' : 'guest');
-                },
-            });
+            // One role at a time: picking an option sets it; the current one is ignored.
+            for (const role of ROLE_OPTIONS) {
+                items.push({
+                    label: roleLabel(role),
+                    type: 'checkbox',
+                    checked: user.role === role,
+                    onUpdateChecked: (checked: boolean) => {
+                        if (checked && user.role !== role) {
+                            emit('setRole', user.userId, role);
+                        }
+                    },
+                });
+            }
         }
         if (actions.kick) {
             items.push({

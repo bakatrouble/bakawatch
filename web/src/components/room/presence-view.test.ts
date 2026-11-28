@@ -18,7 +18,7 @@ function viewer(overrides: Partial<PresenceUser>): PresenceUser {
 }
 
 describe('presenceActions', () => {
-    it('gives the owner a role toggle and kick on everyone but the owner', () => {
+    it('gives the owner a role change and kick on guests and moderators', () => {
         expect(presenceActions(viewer({ role: 'guest' }), 'owner')).toEqual({
             changeRole: true,
             kick: true,
@@ -29,9 +29,9 @@ describe('presenceActions', () => {
         });
     });
 
-    it('gives the owner nothing on the owner entry', () => {
+    it('lets the owner change another owner role but not kick them', () => {
         expect(presenceActions(viewer({ role: 'owner' }), 'owner')).toEqual({
-            changeRole: false,
+            changeRole: true,
             kick: false,
         });
     });

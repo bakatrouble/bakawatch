@@ -4,7 +4,7 @@
 import type { PresenceUser } from '../../composables/useRoomFeed';
 
 interface PresenceActions {
-    // Toggle the target between moderator and guest (owner only).
+    // Set the target to owner, moderator or guest (owner only).
     changeRole: boolean;
     // Remove the target from the room.
     kick: boolean;
@@ -12,9 +12,10 @@ interface PresenceActions {
 
 const NO_ACTIONS: PresenceActions = { changeRole: false, kick: false };
 
-// Owner: any entry but their own (the owner entry has no actions); the
-// role toggle only for guests and moderators. Moderator: kick guests only.
-// Everyone else, and every entry for guests, gets nothing.
+// Owner: any entry but their own; the role change covers all three roles
+// (the server refuses demoting the last owner). Kick on everyone but owners.
+// Moderator: kick guests only. Everyone else, and every entry for guests,
+// gets nothing.
 export function presenceActions(
     user: Pick<PresenceUser, 'isSelf' | 'role'>,
     viewerRole: string | null,
@@ -24,7 +25,7 @@ export function presenceActions(
     }
     if (viewerRole === 'owner') {
         return {
-            changeRole: user.role === 'guest' || user.role === 'moderator',
+            changeRole: true,
             kick: user.role !== 'owner',
         };
     }
