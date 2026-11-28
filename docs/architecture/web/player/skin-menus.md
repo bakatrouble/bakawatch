@@ -76,8 +76,10 @@ flowchart TD
 ```
 
 Rows show a hint on the right (`qualityHint`, `audioHint`, `speedHint`, `captionsHint`)
-before the chevron. The two panels are swapped by a transition that slides the new panel
-in and leaves the old one absolutely positioned with `pointer-events-none`. The popover is
+before the chevron. The two panels are swapped by a 250 ms transition of opacity and
+translate: forward (into a submenu) slides the new panel in from the right and the old one out
+to the left; back reverses it. The direction is `viewDirection`, set by `openSub` and `goBack`.
+The leaving panel is absolutely positioned with `pointer-events-none`. The popover is
 `role="menu"` and `tabindex="-1"`, and each row is `role="menuitem"` with
 `data-menu-item`.
 

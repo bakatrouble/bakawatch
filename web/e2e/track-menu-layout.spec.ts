@@ -89,10 +89,14 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
                     heights: number[];
                     centreSpread: number;
                     largestStep: number;
+                    opacities: number[];
+                    offsets: number[];
                 }>((resolve) => {
                     const centres: number[] = [];
                     const widths: number[] = [];
                     const heights: number[] = [];
+                    const opacities: number[] = [];
+                    const offsets: number[] = [];
                     const start = performance.now();
                     const tick = (): void => {
                         const popover = document.querySelector<HTMLElement>(
@@ -103,6 +107,16 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
                             centres.push(box.left + box.width / 2);
                             widths.push(Math.round(box.width));
                             heights.push(Math.round(box.height));
+                            // The entering page (the submenu column) fades and slides in.
+                            const page = popover.querySelector<HTMLElement>(
+                                ':scope > .skin-menu-column',
+                            );
+                            if (page) {
+                                const style = getComputedStyle(page);
+                                opacities.push(Number(style.opacity));
+                                // Tailwind's translate-x-* sets the `translate` property.
+                                offsets.push(parseFloat(style.translate.split(' ')[0]) || 0);
+                            }
                         }
                         if (performance.now() - start < 600) {
                             requestAnimationFrame(tick);
@@ -118,6 +132,8 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
                         resolve({
                             widths,
                             heights,
+                            opacities,
+                            offsets,
                             centreSpread: Math.max(...centres) - Math.min(...centres),
                             largestStep,
                         });
@@ -128,6 +144,15 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
         // No horizontal jump while it animates: the centre moves smoothly frame to frame.
         // (It may drift as a whole when the popup meets the player's edge.)
         expect(motion.largestStep, JSON.stringify(motion)).toBeLessThan(3);
+        // The page fades and slides: opacity and horizontal offset pass through intermediate values.
+        const kids = await page.evaluate(() =>
+            [...(document.querySelector('.skin-settings-menu-popover')?.children ?? [])].map(
+                (c) => c.tagName + '.' + (c as HTMLElement).className.toString(),
+            ),
+        );
+        expect(motion.opacities.length, JSON.stringify(kids)).toBeGreaterThan(0);
+        expect(Math.min(...motion.opacities), JSON.stringify(motion)).toBeLessThan(0.9);
+        expect(Math.max(...motion.offsets) - Math.min(...motion.offsets)).toBeGreaterThan(4);
         // When the height changes, it passes through intermediate sizes (it animates).
         const distinct = new Set(motion.heights).size;
         const span = Math.max(...motion.heights) - Math.min(...motion.heights);

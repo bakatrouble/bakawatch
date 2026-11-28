@@ -32,6 +32,14 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     const canControl = usePlaybackRights();
     const sendRate = usePlaybackRateSender();
     const submenu = ref<'' | 'quality' | 'audio' | 'speed' | 'captions'>('');
+    // Page changes slide in the direction of travel: forward (into a submenu) moves left,
+    // back moves right. Each view fades as it slides.
+    const viewDirection = ref<'forward' | 'back'>('forward');
+    const viewSlide = computed(() =>
+        viewDirection.value === 'forward'
+            ? { enterFrom: 'opacity-0 translate-x-6', leaveTo: 'opacity-0 -translate-x-6' }
+            : { enterFrom: 'opacity-0 -translate-x-6', leaveTo: 'opacity-0 translate-x-6' },
+    );
     // The popup: a motion component (its instance exposes the element as $el).
     const menuRef = ref<unknown>(null);
     const menuEl = computed<HTMLElement | null>(() => {
@@ -93,10 +101,12 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 
     // Opening a submenu selects nothing: focus stays on the row that was clicked.
     function openSub(name: 'quality' | 'audio' | 'speed' | 'captions'): void {
+        viewDirection.value = 'forward';
         submenu.value = name;
     }
 
     function goBack(): void {
+        viewDirection.value = 'back';
         submenu.value = '';
     }
 
@@ -244,9 +254,10 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                 ]"
             >
                 <transition
-                    enter-from-class="opacity-0 translate-x-3"
-                    leave-to-class="opacity-0 -translate-x-3"
-                    leave-active-class="absolute inset-x-0 top-0 pointer-events-none"
+                    :enter-from-class="viewSlide.enterFrom"
+                    :leave-to-class="viewSlide.leaveTo"
+                    enter-active-class="transition-[opacity,translate] duration-250 ease-out"
+                    leave-active-class="absolute inset-x-0 top-0 pointer-events-none transition-[opacity,translate] duration-250 ease-out"
                 >
                     <div
                         v-if="submenu === ''"
