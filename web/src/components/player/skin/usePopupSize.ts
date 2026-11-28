@@ -1,42 +1,36 @@
-// Sizes a settings popup to its panel and keeps it centred on its anchor inside the player.
-// The popup's width and height animate (CSS transition on both) from the size on screen to
-// the panel's natural size, so a change of panel grows or shrinks the popup smoothly.
+// Keeps a settings popup centred on its anchor inside the player, and keeps the heads of its
+// menus inset by the scrollbar of the active list. The popup's own size animation is left to
+// @formkit/auto-animate on the popup element (see SkinSettingsMenu).
 
 import { useMutationObserver, useResizeObserver } from '@vueuse/core';
 import type { Ref } from 'vue';
 import { fitInsidePlayer } from './fitInsidePlayer';
 
-export function usePopupSize(
-    popupRef: Ref<HTMLElement | null>,
-    contentRef: Ref<HTMLElement | null>,
-): void {
-    function fitPopup(): void {
+export function usePopupSize(popupRef: Ref<HTMLElement | null>): void {
+    // The scrollbar of the active list takes width from it, so the heads are inset by
+    // that much (see `.skin-menu-head`): head and rows then share one right edge.
+    function syncScrollbarInset(): void {
         const pop = popupRef.value;
-        if (!pop) {
+        const list = pop?.querySelector<HTMLElement>('.skin-menu-scroll');
+        if (!pop || !list) {
             return;
         }
-        // Layout sizes (not transformed rects): the scale of the enter animation is ignored,
-        // and a size mid-transition is the start of the next animation.
-        const from = { width: pop.offsetWidth, height: pop.offsetHeight };
-        // The natural size: the panel laid out with auto width and height (the popup's
-        // max-height still caps it).
-        pop.style.width = 'auto';
-        pop.style.height = 'auto';
-        const to = { width: pop.offsetWidth, height: pop.offsetHeight };
-        pop.style.width = `${from.width}px`;
-        pop.style.height = `${from.height}px`;
-        void pop.offsetHeight;
-        pop.style.width = `${to.width}px`;
-        pop.style.height = `${to.height}px`;
-        fitInsidePlayer(pop, true);
+        const inset = Math.max(0, list.offsetWidth - list.clientWidth);
+        pop.style.setProperty('--skin-menu-scrollbar', `${inset}px`);
     }
 
-    // Size changes arrive from the panel's own box (resize) and from its content (rows
-    // added, removed or relabelled, a track list filling in), so both are watched. The
-    // resize callback defers to the next frame: fitting resizes the panel inside the
-    // observer's own cycle otherwise ("ResizeObserver loop" errors).
-    useResizeObserver(contentRef, () => requestAnimationFrame(fitPopup));
-    useMutationObserver(contentRef, () => fitPopup(), {
+    function refresh(): void {
+        syncScrollbarInset();
+        const pop = popupRef.value;
+        if (pop) {
+            fitInsidePlayer(pop, true);
+        }
+    }
+
+    // The popup's size changes when its content changes and while it animates, so its
+    // own box is watched too; both re-run the inset and the centring.
+    useResizeObserver(popupRef, refresh);
+    useMutationObserver(popupRef, refresh, {
         childList: true,
         subtree: true,
         characterData: true,

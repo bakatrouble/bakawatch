@@ -10,16 +10,22 @@ const MOVIE = '00000000000000000000000000005000';
 async function readLayout(page: Page) {
     return page.evaluate(() => {
         const popover = document.querySelector<HTMLElement>('.skin-settings-menu-popover');
-        const body = popover?.querySelector<HTMLElement>('.skin-track-menu-body');
+        const body = popover?.querySelector<HTMLElement>('.skin-menu-scroll');
         if (!popover || !body) {
             throw new Error('track list missing');
         }
-        const head = popover.querySelector<HTMLElement>('.skin-submenu-head');
-        const search = popover.querySelector<HTMLElement>('.skin-track-menu-head');
+        // Submenu heads: the back row first, the track search second.
+        const heads = popover.querySelectorAll<HTMLElement>('.skin-menu-head');
+        const head = heads[0] ?? null;
+        const search = heads[1] ?? null;
         const rows = [...body.querySelectorAll<HTMLElement>('[role=menuitemradio]')];
         const last = rows[rows.length - 1];
         const top = (el: HTMLElement | null) => el?.getBoundingClientRect().top ?? null;
         return {
+            headRight: head?.getBoundingClientRect().right ?? null,
+            rowRight: rows[0]?.getBoundingClientRect().right ?? null,
+            rowLeft: rows[0]?.getBoundingClientRect().left ?? null,
+            headLeft: head?.getBoundingClientRect().left ?? null,
             popoverTop: popover.getBoundingClientRect().top,
             popoverBottom: popover.getBoundingClientRect().bottom,
             popoverHeight: popover.getBoundingClientRect().height,
@@ -73,15 +79,32 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
     for (const view of ['Audio', 'Captions'] as const) {
         await page.getByRole('menuitem', { name: new RegExp(`^${view}`) }).click();
         // Opening the view changes the popover's size, which must animate.
-        await expect
-            .poll(() =>
-                page.evaluate(() =>
-                    (
-                        document.querySelector('.skin-settings-menu-popover')?.getAnimations() ?? []
-                    ).some((a) => a instanceof CSSTransition && a.transitionProperty === 'height'),
-                ),
-            )
-            .toBe(true);
+        // A transition restarted on every frame would show up as many distinct objects.
+        const transitions = await page.evaluate(
+            () =>
+                new Promise<number>((resolve) => {
+                    const seen = new Set<Animation>();
+                    const start = performance.now();
+                    const tick = (): void => {
+                        const popover = document.querySelector('.skin-settings-menu-popover');
+                        for (const a of popover?.getAnimations() ?? []) {
+                            const keyframes =
+                                (a.effect as KeyframeEffect | null)?.getKeyframes() ?? [];
+                            if (keyframes.some((frame) => 'height' in frame)) {
+                                seen.add(a);
+                            }
+                        }
+                        if (performance.now() - start < 600) {
+                            requestAnimationFrame(tick);
+                        } else {
+                            resolve(seen.size);
+                        }
+                    };
+                    tick();
+                }),
+        );
+        expect(transitions).toBeGreaterThanOrEqual(1);
+        expect(transitions).toBeLessThanOrEqual(2);
         await expect(
             page.getByRole('menu', { name: 'Tracks' }).getByRole('menuitemradio').first(),
         ).toBeVisible({ timeout: TIMEOUTS.ui });
@@ -91,11 +114,14 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
         const fits = await readLayout(page);
         expect(fits.bodyScrollable).toBe(false);
         expect(fits.lastRowBottom ?? 0).toBeLessThanOrEqual(fits.popoverBottom);
+        // Rows span the same width as the heads above them.
+        expect(Math.abs((fits.rowRight ?? 0) - (fits.headRight ?? 0))).toBeLessThan(1);
+        expect(Math.abs((fits.rowLeft ?? 0) - (fits.headLeft ?? 0))).toBeLessThan(1);
 
         if (view === 'Captions') {
             // Add rows in the page so the list overflows. The head and search must not
             // move when the list scrolls, and the last row must be reachable.
-            await page.locator('.skin-track-menu-body').evaluate((body) => {
+            await page.locator('.skin-menu-scroll').evaluate((body) => {
                 const list = body.querySelector('[role=menu][aria-label=Tracks]');
                 const row = list?.querySelector<HTMLElement>('[role=menuitemradio]');
                 if (!list || !row) {
@@ -108,8 +134,10 @@ test('track submenus fit their rows, pin the head and search, and scroll the lis
             await settle(page);
             const before = await readLayout(page);
             expect(before.bodyScrollable).toBe(true);
+            // With the scrollbar showing, the rows still reach the heads' right edge.
+            expect(Math.abs((before.rowRight ?? 0) - (before.headRight ?? 0))).toBeLessThan(1);
 
-            await page.locator('.skin-track-menu-body').evaluate((body) => {
+            await page.locator('.skin-menu-scroll').evaluate((body) => {
                 body.scrollTop = body.scrollHeight;
             });
             const after = await readLayout(page);

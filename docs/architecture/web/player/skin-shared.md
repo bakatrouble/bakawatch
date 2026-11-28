@@ -98,30 +98,20 @@ element (the CSS uses `left`/`bottom` placement).
 ## `usePopupSize.ts`
 
 ```ts
-export function usePopupSize(
-    popupRef: Ref<HTMLElement | null>,
-    contentRef: Ref<HTMLElement | null>,
-)
+export function usePopupSize(popupRef: Ref<HTMLElement | null>): void
 ```
 
-Sizes a popup to its active panel, animating the change, then re-centres it.
+Keeps the settings popover centred on its anchor inside the player, and keeps the menu
+heads inset by the scrollbar of the active list. It does not size the popover:
+`@formkit/auto-animate` (`v-auto-animate` on the popover, `SkinSettingsMenu.vue`) animates the
+popover's width and height when its children change (a view switch).
 
-`fitPopup()`:
+- `syncScrollbarInset()` sets `--skin-menu-scrollbar` on the popover: the `.skin-menu-scroll`
+  list's `offsetWidth - clientWidth`. `.skin-menu-head` takes it as `margin-right`, so heads and
+  rows end at the same edge with or without a scrollbar.
+- `refresh()` runs the inset and `fitInsidePlayer(pop, true)`. It runs on the popover's
+  `ResizeObserver` and on its `MutationObserver` (childList, subtree, characterData).
 
-1. Read `from = { width: pop.offsetWidth, height: pop.offsetHeight }` (layout sizes, so a
-   size mid-transition is the start of the next animation).
-2. Set `width`/`height` to `auto` and read `to` (the natural size; `max-h-56` still caps it).
-3. Write `from` back in px, force a reflow (`void pop.offsetHeight`), then write `to` in px.
-   The CSS `width`/`height` transition (250 ms) runs from `from` to `to`.
-4. `fitInsidePlayer(pop, true)`.
-
-Triggers: a `ResizeObserver` on the content (its callback defers to `requestAnimationFrame`,
-since fitting resizes the panel inside the observer's cycle otherwise), and a
-`MutationObserver` on the content (childList, subtree, characterData) so rows added,
-removed or relabelled later (a track list filling in) resize the popup too.
-
-Used by `SkinSettingsMenu.vue` with the popover element and its content div. Switching
-between the root panel and a submenu, or a list changing, animates the popover between the
-sizes. The panel layout (`.skin-submenu`, `.skin-view-scroll`, `.skin-view-fill`,
-`.skin-track-menu-body`) uses `flex-auto`, not `flex-1`: a zero flex basis would make the
-natural size measure too small.
+Shared menu layout (`style.css`): `skin-menu-column` (flex column), `skin-menu-head` (fixed
+block), `skin-menu-scroll` (the only scrolling part). Menu rows (`skin-menu-item`) are
+`w-full`: a `<button>` does not stretch to its container by itself.

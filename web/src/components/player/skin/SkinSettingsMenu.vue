@@ -1,6 +1,7 @@
 // Settings button + menu (quality, audio, speed, captions rows with hints, // sliding submenus with
 radio groups). Search + empty states for audio and // captions lists are kept via SkinTrackMenu.
 <script setup lang="ts">
+    import { vAutoAnimate } from '@formkit/auto-animate/vue';
     import {
         selectAudioTrack,
         selectPlaybackRate,
@@ -47,8 +48,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
         speedItems,
     } = useSettingsState();
     let unsubscribe: (() => void) | null = null;
-    const contentRef = ref<HTMLDivElement | null>(null);
-    usePopupSize(menuRef, contentRef);
+    usePopupSize(menuRef);
 
     watch(open, async (value) => {
         emit('open-change', value);
@@ -148,8 +148,9 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 
     function subItems(): HTMLElement[] {
         return [
-            ...(menuRef.value?.querySelectorAll<HTMLElement>('.skin-submenu [data-menu-item]') ??
-                []),
+            ...(menuRef.value?.querySelectorAll<HTMLElement>(
+                '[aria-label="Settings submenu"] [data-menu-item]',
+            ) ?? []),
         ];
     }
 
@@ -225,153 +226,147 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                 aria-label="Settings"
                 tabindex="-1"
                 @keydown="onRootKeyDown"
-                :class="['skin-settings-menu-popover', ...settingsMenuLayoutClasses(compact)]"
+                v-auto-animate="{ duration: 250, easing: 'ease-in-out' }"
+                :class="[
+                    'skin-settings-menu-popover skin-menu-column p-1',
+                    ...settingsMenuLayoutClasses(compact),
+                ]"
             >
-                <div ref="contentRef" class="relative flex min-h-0 flex-auto flex-col p-1">
-                    <transition
-                        enter-from-class="opacity-0 translate-x-3"
-                        leave-to-class="opacity-0 -translate-x-3"
-                        leave-active-class="absolute inset-x-0 top-0 pointer-events-none"
+                <transition
+                    enter-from-class="opacity-0 translate-x-3"
+                    leave-to-class="opacity-0 -translate-x-3"
+                    leave-active-class="absolute inset-x-0 top-0 pointer-events-none"
+                >
+                    <div
+                        v-if="submenu === ''"
+                        key="root"
+                        role="menu"
+                        aria-label="Settings options"
+                        class="skin-menu-root skin-menu-scroll"
+                        @keydown="onListKeyDown($event, rootItems)"
                     >
-                        <div
-                            v-if="submenu === ''"
-                            key="root"
-                            role="menu"
-                            aria-label="Settings options"
-                            class="skin-menu-root skin-view-scroll"
-                            @keydown="onListKeyDown($event, rootItems)"
+                        <button
+                            v-if="hasQuality"
+                            type="button"
+                            data-menu-item
+                            role="menuitem"
+                            class="skin-menu-item"
+                            @click="openSub('quality')"
                         >
+                            <skin-icon name="switches" class="skin-menu-icon size-4.5" />
+                            <span class="flex-1">Quality</span>
+                            <span class="skin-menu-tail">
+                                <span class="skin-menu-hint">{{ qualityHint }}</span>
+                                <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
+                            </span>
+                        </button>
+                        <button
+                            v-if="hasAudio"
+                            type="button"
+                            data-menu-item
+                            role="menuitem"
+                            class="skin-menu-item"
+                            @click="openSub('audio')"
+                        >
+                            <skin-icon name="speech" class="skin-menu-icon size-4.5" />
+                            <span class="flex-1">Audio</span>
+                            <span class="skin-menu-tail">
+                                <span class="skin-menu-hint">{{ audioHint }}</span>
+                                <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
+                            </span>
+                        </button>
+                        <button
+                            v-if="canControl"
+                            type="button"
+                            data-menu-item
+                            role="menuitem"
+                            class="skin-menu-item"
+                            @click="openSub('speed')"
+                        >
+                            <skin-icon name="speed" class="skin-menu-icon size-4.5" />
+                            <span class="flex-1">Speed</span>
+                            <span class="skin-menu-tail">
+                                <span class="skin-menu-hint">{{ speedHint }}</span>
+                                <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
+                            </span>
+                        </button>
+                        <button
+                            v-if="hasCaptions"
+                            type="button"
+                            data-menu-item
+                            role="menuitem"
+                            class="skin-menu-item"
+                            @click="openSub('captions')"
+                        >
+                            <skin-icon name="captions-off" class="skin-menu-icon size-4.5" />
+                            <span class="flex-1">Captions</span>
+                            <span class="skin-menu-tail">
+                                <span class="skin-menu-hint">{{ captionsHint }}</span>
+                                <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            data-menu-item
+                            role="menuitem"
+                            class="skin-menu-item"
+                            @click="openSubtitleStyle"
+                        >
+                            <skin-icon name="type" class="skin-menu-icon size-4.5" />
+                            <span class="flex-1">Subtitle style</span>
+                        </button>
+                    </div>
+                    <div
+                        v-else
+                        key="sub"
+                        role="menu"
+                        aria-label="Settings submenu"
+                        class="skin-menu-column"
+                        @keydown="onListKeyDown($event, subItems)"
+                    >
+                        <div class="skin-menu-head">
                             <button
-                                v-if="hasQuality"
                                 type="button"
                                 data-menu-item
+                                data-menu-back
                                 role="menuitem"
-                                class="skin-menu-item"
-                                @click="openSub('quality')"
+                                class="skin-settings-menu-back"
+                                @click="goBack"
                             >
-                                <skin-icon name="switches" class="skin-menu-icon size-4.5" />
-                                <span class="flex-1">Quality</span>
-                                <span class="skin-menu-tail">
-                                    <span class="skin-menu-hint">{{ qualityHint }}</span>
-                                    <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
-                                </span>
+                                <skin-icon
+                                    name="chevron"
+                                    class="skin-menu-icon size-3.5 rotate-180"
+                                />
+                                <span>{{
+                                    submenu === 'quality'
+                                        ? 'Quality'
+                                        : submenu === 'audio'
+                                          ? 'Audio'
+                                          : submenu === 'speed'
+                                            ? 'Speed'
+                                            : 'Captions'
+                                }}</span>
                             </button>
-                            <button
-                                v-if="hasAudio"
-                                type="button"
-                                data-menu-item
-                                role="menuitem"
-                                class="skin-menu-item"
-                                @click="openSub('audio')"
-                            >
-                                <skin-icon name="speech" class="skin-menu-icon size-4.5" />
-                                <span class="flex-1">Audio</span>
-                                <span class="skin-menu-tail">
-                                    <span class="skin-menu-hint">{{ audioHint }}</span>
-                                    <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
-                                </span>
-                            </button>
-                            <button
-                                v-if="canControl"
-                                type="button"
-                                data-menu-item
-                                role="menuitem"
-                                class="skin-menu-item"
-                                @click="openSub('speed')"
-                            >
-                                <skin-icon name="speed" class="skin-menu-icon size-4.5" />
-                                <span class="flex-1">Speed</span>
-                                <span class="skin-menu-tail">
-                                    <span class="skin-menu-hint">{{ speedHint }}</span>
-                                    <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
-                                </span>
-                            </button>
-                            <button
-                                v-if="hasCaptions"
-                                type="button"
-                                data-menu-item
-                                role="menuitem"
-                                class="skin-menu-item"
-                                @click="openSub('captions')"
-                            >
-                                <skin-icon name="captions-off" class="skin-menu-icon size-4.5" />
-                                <span class="flex-1">Captions</span>
-                                <span class="skin-menu-tail">
-                                    <span class="skin-menu-hint">{{ captionsHint }}</span>
-                                    <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
-                                </span>
-                            </button>
-                            <button
-                                type="button"
-                                data-menu-item
-                                role="menuitem"
-                                class="skin-menu-item"
-                                @click="openSubtitleStyle"
-                            >
-                                <skin-icon name="type" class="skin-menu-icon size-4.5" />
-                                <span class="flex-1">Subtitle style</span>
-                            </button>
+                            <span class="skin-settings-menu-divider" />
                         </div>
-                        <div
-                            v-else
-                            key="sub"
-                            role="menu"
-                            aria-label="Settings submenu"
-                            class="skin-submenu"
-                            @keydown="onListKeyDown($event, subItems)"
-                        >
-                            <div class="skin-submenu-head">
-                                <button
-                                    type="button"
-                                    data-menu-item
-                                    data-menu-back
-                                    role="menuitem"
-                                    class="skin-settings-menu-back"
-                                    @click="goBack"
-                                >
-                                    <skin-icon
-                                        name="chevron"
-                                        class="skin-menu-icon size-3.5 rotate-180"
-                                    />
-                                    <span>{{
-                                        submenu === 'quality'
-                                            ? 'Quality'
-                                            : submenu === 'audio'
-                                              ? 'Audio'
-                                              : submenu === 'speed'
-                                                ? 'Speed'
-                                                : 'Captions'
-                                    }}</span>
-                                </button>
-                                <span class="skin-settings-menu-divider" />
-                            </div>
-                            <div v-if="submenu === 'quality'" class="skin-view-scroll">
-                                <skin-radio-list
-                                    :items="qualityItems"
-                                    :selected="qualityValue"
-                                    @select="applyQuality"
-                                />
-                            </div>
-                            <div v-else-if="submenu === 'speed'" class="skin-view-scroll">
-                                <skin-radio-list
-                                    :items="speedItems"
-                                    :selected="String(speedValue)"
-                                    @select="(value: string) => selectSpeed(Number(value))"
-                                />
-                            </div>
-                            <skin-track-menu
-                                v-else-if="submenu === 'audio'"
-                                kind="audio"
-                                class="skin-view-fill"
-                            />
-                            <skin-track-menu
-                                v-else-if="submenu === 'captions'"
-                                kind="captions"
-                                class="skin-view-fill"
+                        <div v-if="submenu === 'quality'" class="skin-menu-scroll">
+                            <skin-radio-list
+                                :items="qualityItems"
+                                :selected="qualityValue"
+                                @select="applyQuality"
                             />
                         </div>
-                    </transition>
-                </div>
+                        <div v-else-if="submenu === 'speed'" class="skin-menu-scroll">
+                            <skin-radio-list
+                                :items="speedItems"
+                                :selected="String(speedValue)"
+                                @select="(value: string) => selectSpeed(Number(value))"
+                            />
+                        </div>
+                        <skin-track-menu v-else-if="submenu === 'audio'" kind="audio" />
+                        <skin-track-menu v-else-if="submenu === 'captions'" kind="captions" />
+                    </div>
+                </transition>
             </div>
         </transition>
     </span>
@@ -389,7 +384,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     }
 
     .skin-settings-menu-popover {
-        @apply absolute bottom-[calc(100%+12px)] left-1/2 flex max-h-56 min-w-44 flex-col overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale,width,height] duration-[100ms,100ms,100ms,250ms,250ms];
+        @apply absolute bottom-[calc(100%+12px)] left-1/2 flex max-h-56 min-w-44 flex-col overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale] duration-100;
     }
 
     .skin-settings-menu-back {
@@ -398,25 +393,6 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 
     .skin-settings-menu-divider {
         @apply my-1 block border-b border-skin-edge shadow-skin-divider;
-    }
-
-    /* A submenu is a column: the head (back row and divider) stays put, and the list below
-       it is the only part that scrolls. Parts use a content basis (flex-auto, not flex-1's
-       zero basis) so the popover's natural height, which usePopupSize measures, counts them. */
-    .skin-submenu {
-        @apply flex min-h-0 flex-auto flex-col;
-    }
-
-    .skin-submenu-head {
-        @apply flex-none;
-    }
-
-    .skin-view-scroll {
-        @apply min-h-0 flex-auto overflow-y-auto;
-    }
-
-    .skin-view-fill {
-        @apply min-h-0 flex-auto;
     }
 
     /* Compact (player under 360 px): narrower popover and tighter, smaller rows. */

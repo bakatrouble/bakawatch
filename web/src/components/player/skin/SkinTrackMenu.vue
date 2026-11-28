@@ -249,8 +249,8 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
 </script>
 
 <template>
-    <div ref="rootRef" class="skin-track-menu">
-        <div class="skin-track-menu-head">
+    <div ref="rootRef" class="skin-menu-column">
+        <div class="skin-menu-head">
             <input
                 v-model="query"
                 type="search"
@@ -260,7 +260,7 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
                 @keydown="onSearchKeydown"
             >
         </div>
-        <div class="skin-track-menu-body">
+        <div class="skin-menu-scroll">
             <div role="menu" aria-label="Tracks" class="contents" @keydown="onListKeyDown">
                 <template v-if="!showAuto">
                     <button
@@ -350,17 +350,9 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
 <style scoped>
     @reference "../../../style.css";
 
-    /* The search row is fixed above the list, which scrolls (see .skin-view-scroll). */
-    .skin-track-menu {
-        @apply flex min-h-0 flex-auto flex-col;
-    }
-
-    .skin-track-menu-head {
-        @apply flex-none pb-1;
-    }
-
-    .skin-track-menu-body {
-        @apply min-h-0 flex-auto overflow-y-auto;
+    /* The search row sits in the shared menu head; the rows scroll in the shared scroll box. */
+    .skin-menu-head {
+        @apply pb-1;
     }
 
     .skin-track-menu-search {

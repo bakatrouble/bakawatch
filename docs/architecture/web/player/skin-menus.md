@@ -30,7 +30,7 @@ module-level hand-offs in `web/src/player/`.
 | `open` | Menu open |
 | `canControl` | `usePlaybackRights()` — the Speed row is hidden without it |
 | `submenu` | `'' \| 'quality' \| 'audio' \| 'speed' \| 'captions'` |
-| `menuRef`, `contentRef` | Popup and its content, sized by `usePopupSize` |
+| `menuRef` | Popup: animated by `v-auto-animate`, inset by `usePopupSize` |
 | `useSettingsState()` | Labels and option lists (`qualityValue`, `qualityHint`, `hasQuality`, `hasAudio`, `audioHint`, `hasCaptions`, `captionsHint`, `speedValue`, `speedHint`, `qualityItems`, `speedItems`, `refresh`) |
 
 ### Functions
@@ -186,12 +186,11 @@ Selection is applied by the parent: quality → `selectVideoRendition(id)`, spee
 
 ## Where the popup geometry comes from
 
-`usePopupSize(menuRef, contentRef)` (`skin/usePopupSize.ts`) keeps the popover sized to the
-active panel and centred on its anchor inside the player; `SkinTooltip` uses
+`usePopupSize(menuRef)` (`skin/usePopupSize.ts`) keeps the popover centred on its anchor inside
+the player and the menu heads inset by the list's scrollbar; `v-auto-animate` on the popover animates
+its size between panels; `SkinTooltip` uses
 `fitInsidePlayer` directly. Both are described in `skin-shared.md`.
 
-Submenu layout: the popover is a column (`max-h-56`). A submenu's head (the Back row and
-divider) is a `flex-none` block that stays put; the list below it is the only scrolling
-part (`.skin-view-scroll` for radio lists, `.skin-track-menu-body` for tracks). A track
-submenu's search row sits in the fixed head (`.skin-track-menu-head`) too, so it does not
-scroll away with the list.
+Layout: the popover is a column (`max-h-56`) whose children are the panels. Every panel uses
+the shared classes in `style.css`: `skin-menu-column`, `skin-menu-head` (fixed: the Back row,
+the track search) and `skin-menu-scroll` (the only scrolling part).
