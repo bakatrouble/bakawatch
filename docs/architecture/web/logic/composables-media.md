@@ -8,7 +8,11 @@ Source files in `web/src/composables/`:
 - `useLocalShare.ts` — single-file provider: holds the `File`, queues it over
   REST, answers `local-media:read`, reload restore.
 - `useLocalSourceRetry.ts` — 403 recovery for local range URLs.
-- `useViewerMediaPreferences.ts` — per-viewer stream/caption/audio choices.
+- `useViewerMediaPreferences.ts` — per-viewer stream/caption/audio choices. Each choice is also
+  saved in localStorage per room item (`player/media-choice-storage.ts`, key
+  `bakawatch.mediaChoice:<roomId>:<itemId>`). When the snapshot has no server record for the
+  item (after a server restart, or once the viewer's presence entry was dropped on leave), the
+  saved choice applies and is sent back to the server.
 - `usePlayerVolume.ts` — device volume/mute persistence.
 - `useCopiedFlag.ts` — self-resetting "copied" flag.
 

@@ -25,6 +25,7 @@ import {
     captionSelectionForDevice,
     DEFAULT_CAPTION_SELECTION,
 } from '../player/caption-selection';
+import { loadMediaChoice, saveMediaChoice } from '../player/media-choice-storage';
 import {
     type AudioChoice,
     type CaptionChoice,
@@ -121,6 +122,35 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         }
         streamId.value = id;
         send(itemId, { streamId: id });
+        persistChoice(itemId);
+    }
+
+    // The viewer's whole choice for one item, kept in localStorage so a server
+    // restart, a reload or a leave does not lose it (see media-choice-storage).
+    function persistChoice(itemId: string): void {
+        saveMediaChoice(options.getRoomId(), itemId, {
+            streamId: streamId.value,
+            textTrackId: captionSelection.value.kind === 'track' ? captionSelection.value.id : null,
+            audioTrackId: audioId.value,
+        });
+    }
+
+    // Send a locally saved choice to the server, which holds no record of it
+    // (the viewer rejoined after the server restarted or the entry was dropped).
+    function restoreToServer(itemId: string, choice: StoredMediaPreference): void {
+        const fields: Record<string, string> = {};
+        if (choice.streamId !== null) {
+            fields.streamId = choice.streamId;
+        }
+        if (choice.textTrackId !== null) {
+            fields.textTrackId = choice.textTrackId;
+        }
+        if (choice.audioTrackId !== null) {
+            fields.audioTrackId = choice.audioTrackId;
+        }
+        if (Object.keys(fields).length > 0) {
+            send(itemId, fields);
+        }
     }
 
     function chooseAudio(id: string): void {
@@ -134,6 +164,7 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         }
         audioId.value = id;
         send(itemId, { audioTrackId: id });
+        persistChoice(itemId);
         publishAudio();
     }
 
@@ -172,6 +203,7 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         if (pick.kind !== 'on') {
             send(itemId, { textTrackId: selection.kind === 'track' ? selection.id : null });
         }
+        persistChoice(itemId);
         applyCaptionToPlayer();
     }
 
@@ -216,7 +248,15 @@ export function useViewerMediaPreferences(options: ViewerMediaPreferencesOptions
         // The skin matches its audio tracks by label, so it only needs the
         // current item's auto-dubbed labels, not the full audio list.
         setAutoDubbedAudioLabels(autoDubbedLabelSet(choices?.audios ?? []));
-        const pref = itemId ? (stored.get(itemId) ?? null) : null;
+        const serverPref = itemId ? (stored.get(itemId) ?? null) : null;
+        // No server record (restart, or the entry was dropped on leave): the
+        // saved choice applies and goes back to the server.
+        const savedPref =
+            itemId && serverPref === null ? loadMediaChoice(options.getRoomId(), itemId) : null;
+        if (itemId && savedPref !== null) {
+            restoreToServer(itemId, savedPref);
+        }
+        const pref = serverPref ?? savedPref;
         streamId.value =
             pref?.streamId && streams.value.some((stream) => stream.id === pref.streamId)
                 ? pref.streamId

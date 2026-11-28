@@ -4,10 +4,11 @@
 // source as before.
 
 import { createPinia, setActivePinia } from 'pinia';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type EffectScope, effectScope } from 'vue';
 import { useSwitchableAudio } from '../player/audio-choices';
 import { CAPTIONS_OFF_SELECTION, DEFAULT_CAPTION_SELECTION } from '../player/caption-selection';
+import { loadMediaChoice, saveMediaChoice } from '../player/media-choice-storage';
 import type { RoomSocket, WireMessage } from '../realtime/ws';
 import { useDevicePrefsStore } from '../stores/device-prefs';
 import { useViewerMediaPreferences } from './useViewerMediaPreferences';
@@ -317,5 +318,55 @@ describe('useViewerMediaPreferences subtitle choice', () => {
         expect(sent).toEqual([]);
         expect(api.captionSelection.value).toEqual(DEFAULT_CAPTION_SELECTION);
         expect(useDevicePrefsStore().subtitlesEnabled).toBeNull();
+    });
+});
+
+describe('useViewerMediaPreferences saved choice', () => {
+    // A map-backed localStorage: the suite runs in node, so the global is stubbed.
+    function stubStorage(): void {
+        const map = new Map<string, string>();
+        vi.stubGlobal('localStorage', {
+            getItem: (key: string) => map.get(key) ?? null,
+            setItem: (key: string, value: string) => void map.set(key, value),
+            removeItem: (key: string) => void map.delete(key),
+        });
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('saves a chosen rendition per room item', () => {
+        stubStorage();
+        const { socket, fire } = fakeSocket();
+        const api = mount(socket);
+        fire(snapshot(JELLY));
+        api.chooseAudio('1');
+        expect(loadMediaChoice('room-1', ITEM)?.audioTrackId).toBe('1');
+    });
+
+    it('restores a saved choice the server has no record of, and sends it back', () => {
+        stubStorage();
+        saveMediaChoice('room-1', ITEM, { streamId: null, textTrackId: null, audioTrackId: '1' });
+        const { socket, sent, fire } = fakeSocket();
+        const api = mount(socket);
+        fire(snapshot(JELLY));
+        expect(api.audioId.value).toBe('1');
+        expect(api.preferredAudioSrc.value).toBe('/api/media/proxy/ja');
+        expect(sent).toContainEqual({
+            type: 'viewer:media:preferences',
+            roomId: 'room-1',
+            itemId: ITEM,
+            audioTrackId: '1',
+        });
+    });
+
+    it('prefers the server record over the saved one', () => {
+        stubStorage();
+        saveMediaChoice('room-1', ITEM, { streamId: null, textTrackId: null, audioTrackId: '1' });
+        const { socket, fire } = fakeSocket();
+        const api = mount(socket);
+        fire(snapshot(JELLY, { [ITEM]: { audioTrackId: '2' } }));
+        expect(api.audioId.value).toBe('2');
     });
 });
