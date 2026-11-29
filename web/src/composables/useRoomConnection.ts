@@ -3,7 +3,7 @@
 // features do not own (snapshot, rename, capabilities). The page binds the
 // feature handlers once during setup; connect and teardown follow its life.
 
-import { computed, onBeforeUnmount, onMounted, type Ref, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, type Ref, ref, watch } from 'vue';
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
 import type { RoomDetail } from '../api';
 import { toRoomRole } from '../player/sync';
@@ -77,6 +77,29 @@ export function useRoomConnection(options: RoomConnectionOptions) {
     let bindings: RoomConnectionBindings | null = null;
     // True from each socket open until the snapshot that answers its join.
     let awaitingJoinReply = true;
+    // The room id this socket is joined to; the URL may lag or lead it.
+    let joinedId: string | null = null;
+
+    // The route moved to another room while this page stays mounted (My rooms,
+    // a link). The page's own rename and slug upgrade already moved the socket
+    // and set joinedId, so only a different id gets here.
+    watch(roomId, (next) => {
+        if (bindings === null || joinedId === null || next === '' || next === joinedId) {
+            return;
+        }
+        switchRoom(next);
+    });
+
+    // Joins another room on this socket. The new room is another instance, so
+    // its snapshot must answer the join to be accepted (see the room store).
+    function switchRoom(next: string): void {
+        joinedId = next;
+        awaitingJoinReply = true;
+        snapshotSeen.value = false;
+        role.value = null;
+        room.value = { id: next, slug: next, isOwner: false, itemCount: 0, items: [] };
+        socket.rejoin(next);
+    }
 
     function handleSnapshot(message: WireMessage): void {
         if (bindings === null) {
@@ -97,6 +120,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
     // Sets the room's id and slug from the server and moves the URL with
     // them, so later sends and the delete dialog address the room.
     function adoptRoomId(id: string): void {
+        joinedId = id;
         if (room.value !== null) {
             room.value = { ...room.value, id, slug: id };
         }
@@ -178,6 +202,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
             return;
         }
         const id = roomId.value;
+        joinedId = id;
         room.value = { id, slug: id, isOwner: false, itemCount: 0, items: [] };
         if (me.userId === null) {
             const identity = ensureAnonymousIdentity();

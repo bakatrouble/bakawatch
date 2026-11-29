@@ -87,6 +87,36 @@ test('account deletion is refused while the account still owns rooms', async ({ 
     });
 });
 
+test('switching rooms from my rooms joins the new room', async ({ page, browser }) => {
+    const user = await registerViaApi(page.context());
+    const target = uniqueTag('switchtarget');
+    const start = uniqueTag('switchstart');
+    // The target is created first, so the page ends up on `start`; the switch
+    // then goes to `target`, a room this page never joined.
+    for (const slug of [target, start]) {
+        await page.goto('/');
+        await page.getByRole('textbox', { name: 'custom slug' }).fill(slug);
+        await page.getByRole('button', { name: 'Create', exact: true }).click();
+        await expect(page).toHaveURL(new RegExp(`/room/${slug}$`), { timeout: TIMEOUTS.ui });
+    }
+
+    await page.getByRole('button', { name: user.username, exact: true }).click();
+    await page.getByRole('menuitem', { name: 'My rooms' }).click();
+    await page
+        .getByRole('dialog', { name: 'My rooms' })
+        .getByRole('link', { name: new RegExp(target) })
+        .click();
+    await expect(page).toHaveURL(new RegExp(`/room/${target}$`), { timeout: TIMEOUTS.ui });
+
+    // A viewer joining the target room is counted on this page only if the
+    // page's socket moved to it.
+    const viewer = await browser.newContext();
+    const viewerPage = await viewer.newPage();
+    await joinRoom(viewerPage, target);
+    await expectViewerCount(page, 2);
+    await viewer.close();
+});
+
 test('the my-rooms dialog lists owned rooms with their viewer count', async ({ page, browser }) => {
     const user = await registerViaApi(page.context());
     const slug = uniqueTag('myroom');
