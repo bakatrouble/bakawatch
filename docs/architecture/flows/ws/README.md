@@ -18,8 +18,8 @@ Sources read for this folder (all lines):
   half), CAS, pub/sub publish, local-media meta, previews.
 - `crates/media/src/local/**` — provider relay (`local-media:read` emission).
 - `crates/ratelimit/src/room.rs` — the WS buckets.
-- `web/src/realtime/**`, `web/src/stores/**`, `web/src/composables/**`,
-  `web/src/pages/{Room,Player,Control,Embed}.vue` — the browser side.
+- `web/app/realtime/**`, `web/app/stores/**`, `web/app/composables/**`,
+  `web/app/pages/{Room,Player,Control,Embed}.vue` — the browser side.
 - `src/docs/asyncapi.yaml` — the generated document, used as the cross-check.
 
 ## Files

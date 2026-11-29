@@ -11,7 +11,7 @@ it. The pointer is open to guests; media preferences are owner/co-host only.
 
 ## 1. Presence heartbeat (automatic)
 
-**Where it starts.** Nothing is clicked. `web/src/pages/Room.vue` creates
+**Where it starts.** Nothing is clicked. `web/app/pages/Room.vue` creates
 `usePresenceReporter` and calls `reporter.reportNow()` on the player's
 `presence-change` events (play, pause, seek, buffering, error, ended,
 autoplay blocked, and the periodic sync tick). The reporter also polls every
@@ -25,7 +25,7 @@ gate `participant:update`. With no player (nothing queued) the reporter sends
 `IDLE_PRESENCE {paused:true, loading:false, error:null,
 currentTimeMs:0}`, so an idle viewer still appears.
 
-**Frontend chain.** `web/src/composables/usePresenceReporter.ts`:
+**Frontend chain.** `web/app/composables/usePresenceReporter.ts`:
 
 - reads `{paused, loading, error, currentTimeMs}` from
   `player.getPresenceState()` (`useRoomPlayerSync.presenceStateOf`);
@@ -66,7 +66,7 @@ them.
 
 **Resulting UI.**
 
-- Others: `web/src/stores/room.ts:onPresence` stores the entries; `useRoomFeed`
+- Others: `web/app/stores/room.ts:onPresence` stores the entries; `useRoomFeed`
   exposes `presenceUsers` (built by `stores/room-presence.ts:
   buildPresenceUsers`, merging the snapshot's participant names/roles).
   `RoomPresence.vue` shows the count and one row per viewer. A row whose last
@@ -107,12 +107,12 @@ sequenceDiagram
 ## 2. Point at the video (shared pointer)
 
 **Where it starts.** Holding the configured activation over the video picture
-inside the room player: `web/src/components/player/RoomPointerLayer.vue` →
-`web/src/composables/useCursorPointer.ts`.
+inside the room player: `web/app/components/player/RoomPointerLayer.vue` →
+`web/app/composables/useCursorPointer.ts`.
 
 **Preconditions.**
 
-- Device settings (`web/src/stores/device-prefs.ts`, localStorage only):
+- Device settings (`web/app/stores/device-prefs.ts`, localStorage only):
   `pointerSharing` (default on), `pointerActivation` (`right` default,
   `middle`, or `key`), `pointerKey` (default `KeyP`). The Settings dialog
   exposes them.
@@ -222,12 +222,12 @@ playlist sense (the server only checks the item, not the stream) →
 ## 4. Turn captions on/off or pick a track
 
 **Where it starts.** Three entry points, all funnelling into
-`requestCaptionPick` (`web/src/player/caption-choices.ts`):
+`requestCaptionPick` (`web/app/player/caption-choices.ts`):
 
 | Element | File | Pick |
 | --- | --- | --- |
 | Captions button (`aria-label` `Enable captions` / `Disable captions`) | `SkinCaptionsButton.vue` | `on` / `off` |
-| Keyboard `c` | `web/src/components/player/skin/useSkinShortcuts.ts` | `on` / `off` (based on current showing state) |
+| Keyboard `c` | `web/app/components/player/skin/useSkinShortcuts.ts` | `on` / `off` (based on current showing state) |
 | Captions submenu row (`Off` or a track) | `SkinTrackMenu.vue` | `off` or `{kind:'track', label}` |
 
 **Preconditions.** At least one same-origin caption track is in the item's
@@ -264,7 +264,7 @@ track wins if it still exists; otherwise the device state decides.
 **Where it starts.** Player Settings → Audio submenu
 (`SkinTrackMenu.vue`), which lists either the store's native audio tracks or
 the switchable renditions published by `useViewerMediaPreferences`
-(`web/src/player/audio-choices.ts`). A switchable pick calls
+(`web/app/player/audio-choices.ts`). A switchable pick calls
 `chooseSwitchableAudio` → `useViewerMediaPreferences.chooseAudio`.
 
 **Frontend chain.** `chooseAudio(id)` finds the choice; only choices with
@@ -324,7 +324,7 @@ sequenceDiagram
 ## 7. Viewers strip moderation entry points
 
 `RoomPresence.vue` builds the per-viewer menu from `presenceActions(user,
-viewerRole)` (`web/src/components/room/presence-view.ts`): the owner may
+viewerRole)` (`web/app/components/room/presence-view.ts`): the owner may
 set the role to `Owner`, `Co-host` or `Guest`, and `Kick`. Co-hosts and guests
 get no menu. Those items call `useParticipantModeration.setRole` / `kick` (HTTP,
 see `05-settings-and-moderation.md`).

@@ -1,6 +1,6 @@
 # Local media and viewer preference composables
 
-Source files in `web/src/composables/`:
+Source files in `web/app/composables/`:
 
 - `localMediaFiles.ts` — no-socket helpers: in-memory provider registry, MIME
   gate, metadata probe, FSA picker + `<input>` fallback, IndexedDB

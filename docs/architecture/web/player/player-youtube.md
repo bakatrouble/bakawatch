@@ -1,6 +1,6 @@
 # YouTube API modules
 
-Files: `web/src/player/youtube.ts` (88 lines), `web/src/player/youtube-api.ts` (317).
+Files: `web/app/player/youtube.ts` (88 lines), `web/app/player/youtube-api.ts` (317).
 
 Pure helpers and a thin typed wrapper over the official IFrame Player API. The components
 that use them are documented in `youtube-player.md`.

@@ -1,6 +1,6 @@
 # Browser telemetry
 
-Source files (`web/src/telemetry/`): `gate.ts`, `browser.ts`, `events.ts`,
+Source files (`web/app/telemetry/`): `gate.ts`, `browser.ts`, `events.ts`,
 `redact.ts`. Backend-side telemetry is documented in `docs/telemetry.md`; the
 backend proxy is what the browser exports to.
 
@@ -8,7 +8,7 @@ backend proxy is what the browser exports to.
 
 `gate.ts` is tiny and eager: every call site imports it (through `events.ts`),
 and it holds no OpenTelemetry code. The SDK, exporters and instrumentations live
-in `browser.ts`, which `web/src/main.ts` loads with a dynamic `import()` **only
+in `browser.ts`, which `web/app/main.ts` loads with a dynamic `import()` **only
 when telemetry is enabled**. That keeps the SDK out of the first-load bundle.
 
 ```mermaid

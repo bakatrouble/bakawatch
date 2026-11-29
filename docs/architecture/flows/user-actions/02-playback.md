@@ -23,25 +23,25 @@ and checked again inside the op.
 
 | Element | File | How |
 | --- | --- | --- |
-| Big centre play button | `web/src/components/player/skin/SkinCenterControls.vue` / `SkinPlayButton.vue` | click → `togglePausedAction` |
+| Big centre play button | `web/app/components/player/skin/SkinCenterControls.vue` / `SkinPlayButton.vue` | click → `togglePausedAction` |
 | Control-bar play/pause | `SkinPlayButton.vue` (`aria-label` `Play` / `Pause` / `Replay`) | same |
-| Click layer over the video | `web/src/components/player/skin/useSkinGestures.ts` | single left click after a 350 ms double-click window |
-| Keyboard `Space` / `k` | `web/src/components/player/skin/useSkinShortcuts.ts` | `doTogglePaused` |
-| Touch tap | `web/src/components/player/skin/useSkinGestures.ts` | a single tap toggles controls, not playback; double tap seeks/fullscreen |
+| Click layer over the video | `web/app/components/player/skin/useSkinGestures.ts` | single left click after a 350 ms double-click window |
+| Keyboard `Space` / `k` | `web/app/components/player/skin/useSkinShortcuts.ts` | `doTogglePaused` |
+| Touch tap | `web/app/components/player/skin/useSkinGestures.ts` | a single tap toggles controls, not playback; double tap seeks/fullscreen |
 
 **Preconditions.** The controls are hidden or disabled for guests:
 `SkinPlayButton` uses `v-show="canControl"` from
-`web/src/player/playback-rights.ts` (`providePlaybackRights(canMutate)` in
+`web/app/player/playback-rights.ts` (`providePlaybackRights(canMutate)` in
 `Room.vue`); keyboard shortcuts check `canControl`; the click-layer gesture
 also only exists while the skin renders. The server re-checks the role.
 
 **Frontend chain.**
 
-1. `togglePausedAction` (`web/src/components/player/skin/usePlayerSkin.ts`) calls `playback.play()` or
+1. `togglePausedAction` (`web/app/components/player/skin/usePlayerSkin.ts`) calls `playback.play()` or
    `playback.pause()` on the `@videojs/html` store → the `<video>` /
    `<hlsjs-video>` element changes state.
 2. The element fires `play` or `pause`; `VideoJsPlayer` re-emits it;
-   `web/src/components/player/room/useRoomPlayerMediaEvents.ts:onPlay` /
+   `web/app/components/player/room/useRoomPlayerMediaEvents.ts:onPlay` /
    `onPause`:
    - `sync.takeEcho('play'|'pause')` consumes the echo of a room-applied
      action; an echo is not sent back;
@@ -49,7 +49,7 @@ also only exists while the skin renders. The server re-checks the role.
      that already `ended`, is not sent (`onPause` guards);
    - otherwise `emit('local-play')` / `emit('local-pause')`.
 3. `RoomPlayerArea.vue` forwards `local-play` / `local-pause` to
-   `web/src/pages/Room.vue`, which calls
+   `web/app/pages/Room.vue`, which calls
    `useRoomPlayback.sendPlayback('playback:play' | 'playback:pause')`.
 4. `useRoomPlayback.sendPlayback` (owner/co-host only, `canSend =
    canMutate`) sends `{type, roomId, currentTimeMs?}`. `Room.vue` passes no
@@ -92,7 +92,7 @@ generation, revision).
 
 **Resulting UI.**
 
-- Actor: `web/src/stores/room.ts:onControl` drops stale frames (`isStaleControl`),
+- Actor: `web/app/stores/room.ts:onControl` drops stale frames (`isStaleControl`),
   stores the playback block, then `applyToPlayer` → `decideSyncAction` →
   `applyActions`. Because the local element already changed, the decision is
   usually empty; the echo guard prevents a second send.
@@ -138,7 +138,7 @@ sequenceDiagram
 
 ## 2. Play / pause from the control surface
 
-**Where it starts.** `web/src/pages/Control.vue` → `ControlPanel.vue`: the
+**Where it starts.** `web/app/pages/Control.vue` → `ControlPanel.vue`: the
 `Play`/`Pause` button and the `−10s` / `+10s` buttons
 (`aria-label="back 10 seconds"`, `"forward 10 seconds"`). Buttons are
 disabled when `canMutate` is false; the page also shows `View-only`.
@@ -160,7 +160,7 @@ advances on its own tick.
 
 ## 3. Seek with the time slider
 
-**Where it starts.** `web/src/components/player/skin/SkinTimeSlider.vue`
+**Where it starts.** `web/app/components/player/skin/SkinTimeSlider.vue`
 (`role="slider"`, `aria-label="Seek"`): pointer down, drag, release. Guests
 get no seek: the handlers return early when `usePlaybackRights` is false (the
 control still renders).
@@ -168,7 +168,7 @@ control still renders).
 **Frontend chain.**
 
 1. `onPointerDown` sets `dragging` and the module-level `scrubbing` ref
-   (`web/src/player/scrubbing.ts`) and calls `seekToAction` → the media
+   (`web/app/player/scrubbing.ts`) and calls `seekToAction` → the media
    element seeks.
 2. `onPointerMove` keeps seeking while dragging.
 3. The element's `seeking` events reach
@@ -215,7 +215,7 @@ action log once per completed scrub).
   in-progress seeks; the action log gets one entry when the scrub ends.
 - Others: `room:control` moves the anchor; each client's
   `decideSyncAction` seeks when the drift crosses the RTT-based threshold.
-  The preview text appears over the player: `web/src/stores/room.ts:onControl` →
+  The preview text appears over the player: `web/app/stores/room.ts:onControl` →
   `isRemoteSeekActive` → `showSeekPreview`; it clears on an explicit
   `active:false` or 5 s after the last update.
 - A remote seek applied by another client sets `remoteSeekPending`, so the
@@ -236,13 +236,13 @@ These produce the same `playback:seek` path through the element's
 
 | Input | File | Result |
 | --- | --- | --- |
-| `ArrowRight` / `l` / `PageUp` | `web/src/components/player/skin/useSkinShortcuts.ts`, `SkinTimeSlider.vue:onKeyDown` | +10 s (shortcut) or +1 s / +10 s (focused slider) |
+| `ArrowRight` / `l` / `PageUp` | `web/app/components/player/skin/useSkinShortcuts.ts`, `SkinTimeSlider.vue:onKeyDown` | +10 s (shortcut) or +1 s / +10 s (focused slider) |
 | `ArrowLeft` / `j` / `PageDown` | same | −10 s / −1 s / −10 s |
-| digits `0`–`9` | `web/src/components/player/skin/useSkinShortcuts.ts:doSeekPercent` | seek to N×10 % |
+| digits `0`–`9` | `web/app/components/player/skin/useSkinShortcuts.ts:doSeekPercent` | seek to N×10 % |
 | `Home` / `End` | shortcuts, slider | 0 / duration |
 | centre `−10` / `+10` buttons (coarse pointers) | `SkinCenterControls.vue` | ±10 s |
-| touch double tap left / right third | `web/src/components/player/skin/useSkinGestures.ts` | ∓10 s |
-| mouse double click | `web/src/components/player/skin/useSkinGestures.ts` | fullscreen (local only) |
+| touch double tap left / right third | `web/app/components/player/skin/useSkinGestures.ts` | ∓10 s |
+| mouse double click | `web/app/components/player/skin/useSkinGestures.ts` | fullscreen (local only) |
 | SponsorBlock "Skip segment" | `SkinSponsorSkip.vue` | seek to the segment end (local seek, then the normal seek path) |
 | click the chapter label in the time display | `SkinTimeDisplay.vue:seekChapter` | seek to the current chapter's start (normal seek path) |
 
@@ -336,10 +336,10 @@ for owner/co-host stalls: `crates/schema/src/room/rules/playback/wait.rs`.
    viewer's current stall and logs `released`; pause logs `cancelled`.
 
 **Frontend chain (display).**
-`web/src/composables/useBufferingWaitToast.ts` watches
+`web/app/composables/useBufferingWaitToast.ts` watches
 `playback.wait` and shows one in-progress toast `Playback is waiting` with
 the viewer names (`waitingText`, `stallNoticeText` from
-`web/src/player/buffering-wait.ts`). Owners see every viewer including
+`web/app/player/buffering-wait.ts`). Owners see every viewer including
 themselves and get the `Play anyway` action; everyone else drops their own
 id.
 
@@ -358,7 +358,7 @@ freezes and resumes with the room.
 ## 8. SponsorBlock: automatic skip, Cancel, Undo, manual skip
 
 **Data.** The room snapshot carries `sponsorBlock {enabled, categories}` and
-each item's `sponsorSegments`. `web/src/stores/room.ts` stores settings and computes
+each item's `sponsorSegments`. `web/app/stores/room.ts` stores settings and computes
 `sponsorMarks` through `visibleSponsorMarks`; the seekbar draws them
 (`SkinTimeSlider.vue`).
 
@@ -369,7 +369,7 @@ is recorded; after `SKIP_GRACE_MS` (2 s) the room seeks to the segment end,
 logs `playback.skip`, and the `room:control` broadcast carries the new position
 and `sponsor` state.
 
-**Toasts.** `web/src/composables/useSponsorBlockToasts.ts` watches `sponsor`:
+**Toasts.** `web/app/composables/useSponsorBlockToasts.ts` watches `sponsor`:
 `Skipping <category>…` (no auto-dismiss) with a `Cancel` action while pending;
 `Skipped <category>` for 8 s with `Undo` after a skip. Actions are only
 attached when `canMutate`. Both send through
@@ -406,7 +406,7 @@ shape, `room_not_found`.
 **Frontend chain.**
 
 - `advanceOnEnded` is the current item's id when the playlist has a next
-  item (`web/src/stores/room.ts:advanceOnEndedId` → `web/src/player/advance.ts`):
+  item (`web/app/stores/room.ts:advanceOnEndedId` → `web/app/player/advance.ts`):
   emit `local-ended(id)` → `Room.vue:sendAdvanceEnded` →
   `{type:'playlist:advance', roomId, itemId, reason:'ended'}`. This sender is
   **not** `canMutate`-gated: any joined viewer with a seen snapshot may report
@@ -463,20 +463,20 @@ These never reach the server:
 | --- | --- | --- |
 | Mute button | `SkinVolumeControl.vue` | `toggleMutedAction`; saved to `bakawatch.playerMuted` |
 | Hover volume popover / drag / arrow keys | `SkinVolumeControl.vue` | `setVolumeAction`; saved to `bakawatch.playerVolume` |
-| `m`, `ArrowUp/Down` | `web/src/components/player/skin/useSkinShortcuts.ts` | mute / ±5 % volume |
+| `m`, `ArrowUp/Down` | `web/app/components/player/skin/useSkinShortcuts.ts` | mute / ±5 % volume |
 | `f`, double click, touch double tap centre | shortcuts, gestures | fullscreen |
 | `i`, top-bar PiP button | shortcuts, `SkinTopControls.vue` | picture-in-picture |
 | Top-bar cast button | `SkinTopControls.vue` | `promptRemotePlayback()` (browser cast picker) |
 | `c`, captions button | shortcuts, `SkinCaptionsButton.vue` | toggles the local track **and** reports a caption pick (see `04-presence-and-cursor.md`) |
 | Time-display clock click | `SkinTimeDisplay.vue` | toggles elapsed / remaining time formatting only |
-| Caption/subtitle style dialog | `SkinSubtitleStyleDialog.vue` | local CSS variables (`web/src/player/subtitle-style.ts`): font, size, text/background colour, background opacity, alignment, reset |
+| Caption/subtitle style dialog | `SkinSubtitleStyleDialog.vue` | local CSS variables (`web/app/player/subtitle-style.ts`): font, size, text/background colour, background opacity, alignment, reset |
 | Player error overlay dismiss | `SkinOverlays.vue` | dismisses the engine's error dialog locally |
-| Ambience / panel layout | `SettingsDialog.vue` → `web/src/stores/device-prefs.ts` | localStorage only |
+| Ambience / panel layout | `SettingsDialog.vue` → `web/app/stores/device-prefs.ts` | localStorage only |
 
 `usePlayerVolume` applies the saved volume/mute on every `loadstart` and
 `ready`, and listens to the element's `volumechange` to save user changes;
 automatic mutes (the autoplay retry) are excluded through
-`web/src/player/automatic-mute.ts`.
+`web/app/player/automatic-mute.ts`.
 
 ---
 

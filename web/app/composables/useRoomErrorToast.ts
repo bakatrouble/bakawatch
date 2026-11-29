@@ -1,6 +1,6 @@
 // Room-error toast: a small bottom-centre toast for every
 // room:error on the room socket. Mounted by the room page; the toaster
-// position lives on <Toaster> in web/src/App.vue.
+// position lives on <Toaster> in web/app/App.vue.
 import { onUnmounted } from 'vue';
 import type { RoomSocket, WireMessage } from '../realtime/ws';
 import { unwrapPayload } from './playlistMessages';

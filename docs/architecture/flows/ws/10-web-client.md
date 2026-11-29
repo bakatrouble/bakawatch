@@ -1,11 +1,11 @@
 # The web client: transport, handlers, and UI effects
 
-Sources: `web/src/realtime/{ws,envelope,wire-types}.ts`,
-`web/src/realtime/generated/client.ts` (generated),
-`web/src/composables/{useRoomConnection,useRoomFeed,useRoomPlayback,usePlaylist,usePresenceReporter,useCursorPointer,useViewerMediaPreferences,useLocalShare,useRoomSecurity,useRoomErrorToast,useJoinPassword}.ts`,
-`web/src/stores/{room,room-presence,room-pointers,room-seek-preview,control-clock,room-local-source}.ts`,
-`web/src/pages/{Room,Player,Control,Embed}.vue`,
-`web/src/player/{server-clock,sync,sponsorblock,cursor-point}.ts`.
+Sources: `web/app/realtime/{ws,envelope,wire-types}.ts`,
+`web/app/realtime/generated/client.ts` (generated),
+`web/app/composables/{useRoomConnection,useRoomFeed,useRoomPlayback,usePlaylist,usePresenceReporter,useCursorPointer,useViewerMediaPreferences,useLocalShare,useRoomSecurity,useRoomErrorToast,useJoinPassword}.ts`,
+`web/app/stores/{room,room-presence,room-pointers,room-seek-preview,control-clock,room-local-source}.ts`,
+`web/app/pages/{Room,Player,Control,Embed}.vue`,
+`web/app/player/{server-clock,sync,sponsorblock,cursor-point}.ts`.
 
 The runtime transport and envelope details are also documented in
 `docs/architecture/web/logic/realtime.md`; this file focuses on which message
@@ -13,7 +13,7 @@ changes which view.
 
 ## Transport
 
-`RoomSocket` (`web/src/realtime/ws.ts`) wraps the generated
+`RoomSocket` (`web/app/realtime/ws.ts`) wraps the generated
 `BakawatchWebSocketAPIClient`. One instance per room surface.
 
 - `connect(join)` copies the join input and opens the socket; the join is sent

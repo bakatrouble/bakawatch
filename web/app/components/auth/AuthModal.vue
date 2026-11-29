@@ -11,6 +11,8 @@
     import { storeToRefs } from 'pinia';
     import { computed } from 'vue';
     import { useRouter } from 'vue-router';
+    import AuthSignIn from '@/components/blocks/AuthSignIn.vue';
+    import AuthSignUp from '@/components/blocks/AuthSignUp.vue';
     import {
         DialogContent,
         DialogDescription,
@@ -19,8 +21,6 @@
         Dialog as UiDialog,
     } from '@/components/ui/dialog';
     import { useAuthModalStore } from '../../stores/auth-modal';
-    import AuthSignIn from './AuthSignIn.vue';
-    import AuthSignUp from './AuthSignUp.vue';
 
     const store = useAuthModalStore();
     const router = useRouter();
@@ -51,12 +51,25 @@
 <template>
     <ui-dialog :open="open" @update:open="onOpenChange">
         <dialog-content>
-            <dialog-header>
-                <dialog-title>{{ title }}</dialog-title>
+            <!-- The dialog name for screen readers; the card below shows the same text. -->
+            <dialog-header class="sr-only">
+                <dialog-title as="div">{{ title }}</dialog-title>
                 <dialog-description>{{ description }}</dialog-description>
             </dialog-header>
-            <auth-sign-in v-if="mode === 'login'" id-prefix="modal-login" @success="onSuccess" />
-            <auth-sign-up v-else id-prefix="modal-register" @success="onSuccess" />
+            <auth-sign-in
+                v-if="mode === 'login'"
+                :title="title"
+                :description="description"
+                id-prefix="modal-login"
+                @success="onSuccess"
+            />
+            <auth-sign-up
+                v-else
+                :title="title"
+                :description="description"
+                id-prefix="modal-register"
+                @success="onSuccess"
+            />
             <p class="form-note">
                 <template v-if="mode === 'login'">
                     No account?

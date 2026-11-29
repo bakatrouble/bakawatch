@@ -1,9 +1,9 @@
 # Frontend components and pages
 
 This folder documents the Vue 3 single-file components of the web app in
-`web/src/components` (except `components/player/`, which has its own scope),
-the route pages in `web/src/pages`, and the application bootstrap
-(`web/src/main.ts`, `web/src/App.vue`). About 6.2k lines of `.vue` and TypeScript.
+`web/app/components` (except `components/player/`, which has its own scope),
+the route pages in `web/app/pages`, and the application bootstrap
+(`web/app/main.ts`, `web/app/App.vue`). About 6.2k lines of `.vue` and TypeScript.
 
 Each component entry records: purpose, props, emits, exposed API, child
 components, stores/composables it uses, the HTTP calls and WebSocket frames it
@@ -18,7 +18,7 @@ component's behaviour depends on them.
 
 | File | Contents | Source files |
 | --- | --- | --- |
-| [app-shell.md](app-shell.md) | Bootstrap order, the app shell, global dialogs, route table, navigation guard, component/page trees | `web/src/main.ts`, `web/src/App.vue`, `web/src/router/index.ts`, `web/src/stores/{account-dialog,auth-modal,my-rooms,settings-dialog}.ts` |
+| [app-shell.md](app-shell.md) | Bootstrap order, the app shell, global dialogs, route table, navigation guard, component/page trees | `web/app/main.ts`, `web/app/App.vue`, `web/app/router/index.ts`, `web/app/stores/{account-dialog,auth-modal,my-rooms,settings-dialog}.ts` |
 | [account-admin.md](account-admin.md) | Header account menu, site-admin users and rooms tables, the `/admin` page | `components/account/AccountControls.vue`, `components/admin/*.vue`, `pages/Admin.vue` |
 | [auth.md](auth.md) | Global auth modal, login/register/password forms, the guard's login entry | `components/auth/*.vue`, `stores/auth-modal.ts`, `router/auth-guard.ts` |
 | [dialogs.md](dialogs.md) | Account dialog, My rooms dialog, device Settings dialog | `components/dialogs/*.vue` |
@@ -81,12 +81,12 @@ flowchart TB
 
 ## Conventions used across the components
 
-- shadcn-vue primitives live vendored in `web/src/components/ui/<name>/` (Reka
+- shadcn-vue primitives live vendored in `web/app/components/ui/<name>/` (Reka
   UI based) and are imported per file, e.g. `import { Button } from
   '@/components/ui/button'`. Nothing is registered globally in `main.ts`.
   `App.vue` provides `TooltipProvider` and the `Toaster` (bottom centre).
-- Server state is read through Pinia Colada queries (`web/src/api/queries.ts`)
-  and written through `defineMutation` wrappers (`web/src/api/mutations.ts`);
+- Server state is read through Pinia Colada queries (`web/app/api/queries.ts`)
+  and written through `defineMutation` wrappers (`web/app/api/mutations.ts`);
   stores such as `stores/room.ts` and `stores/session.ts` are the other state
   holders. Device-only preferences live in `stores/device-prefs.ts`
   (`localStorage`, never sent to the server).

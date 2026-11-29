@@ -5,7 +5,7 @@ timer loops, channel consumers, pub/sub subscribers, and client-side timers.
 Each worker is described where it is started, what wakes it, what it does,
 what it writes, how it ends, and what happens when it fails.
 
-Scope: `src/`, `crates/*/src/`, `web/src/`. Tests are out of scope (a test
+Scope: `src/`, `crates/*/src/`, `web/app/`. Tests are out of scope (a test
 file is cited only when it pins behaviour).
 
 ## What counts as a worker here
@@ -40,18 +40,18 @@ one-shot `spawn_blocking` calls for hashing.
 | 15 | Socket forwarder | `crates/ws/src/transport/socket.rs` `handle_socket` | per socket | frames, tick, fan-out, drain | close decided | [05](05-socket-transport.md#socket-forwarder) |
 | 16 | Socket writer | `crates/ws/src/transport/socket.rs` `spawn_writer` | per socket | outbound `mpsc` | queue closed | [05](05-socket-transport.md#socket-writer) |
 | 17 | Socket heartbeat | ticker inside worker 15 (`transport/frame.rs`) | per socket | 20 s ping interval | socket closes | [05](05-socket-transport.md#heartbeat-and-clock) |
-| 18 | Client reconnect loop | `web/src/realtime/ws.ts` `RoomSocket` | per page | socket close | `close()` or rejected join | [06](06-web-client.md#reconnect-backoff) |
-| 19 | Client clock sync | `web/src/player/server-clock.ts`, fed by `session:clock` handlers | per page | `session:clock` frame | page unload | [06](06-web-client.md#clock-sync) |
-| 20 | Presence reporter | `web/src/composables/usePresenceReporter.ts` | per room page | 500 ms poll | unmount | [06](06-web-client.md#presence-reporter) |
-| 21 | Shared-pointer sender | `web/src/composables/useCursorPointer.ts` | per room page | pointer moves, 1 s heartbeat | release / unmount | [06](06-web-client.md#shared-pointer-sender) |
-| 22 | Remote-pointer fade ticker | `web/src/stores/room-pointers.ts` | while pointers alive | 250 ms interval | last pointer faded | [06](06-web-client.md#remote-pointer-ticker) |
-| 23 | Ambient-light sampler | `web/src/components/room/RoomStage.vue` | while enabled | 200 ms interval | setting off / unmount | [06](06-web-client.md#ambient-light-sampler) |
-| 24 | YouTube iframe poll | `web/src/components/player/YoutubeIframePlayer.vue` | per iframe player | 500 ms interval | unmount | [06](06-web-client.md#youtube-iframe-poll) |
-| 25 | Display ticks (control page, presence list) | `web/src/pages/Control.vue`, `web/src/components/room/RoomPresence.vue` | per page | 500 ms / 1 s | unmount | [06](06-web-client.md#display-ticks) |
-| 26 | Seek-preview timers | `web/src/composables/useSeekPreview.ts`, `web/src/stores/room-seek-preview.ts` | per scrub | 200 ms throttle, 250 ms debounce, 5 s display | release / timeout | [06](06-web-client.md#seek-preview-timers) |
-| 27 | Local-share responder | `web/src/composables/useLocalShare.ts` | per room page | `local-media:read` frame | unmount | [06](06-web-client.md#local-share-responder) |
-| 28 | Preference persistence | `web/src/stores/device-prefs.ts`, `web/src/player/subtitle-style.ts` | per page | value change | page unload | [06](06-web-client.md#preference-persistence) |
-| 29 | Local metadata probe | `web/src/composables/localMediaFiles.ts` `probeLocalMedia` | per file | file picked | metadata or 15 s | [06](06-web-client.md#local-metadata-probe) |
+| 18 | Client reconnect loop | `web/app/realtime/ws.ts` `RoomSocket` | per page | socket close | `close()` or rejected join | [06](06-web-client.md#reconnect-backoff) |
+| 19 | Client clock sync | `web/app/player/server-clock.ts`, fed by `session:clock` handlers | per page | `session:clock` frame | page unload | [06](06-web-client.md#clock-sync) |
+| 20 | Presence reporter | `web/app/composables/usePresenceReporter.ts` | per room page | 500 ms poll | unmount | [06](06-web-client.md#presence-reporter) |
+| 21 | Shared-pointer sender | `web/app/composables/useCursorPointer.ts` | per room page | pointer moves, 1 s heartbeat | release / unmount | [06](06-web-client.md#shared-pointer-sender) |
+| 22 | Remote-pointer fade ticker | `web/app/stores/room-pointers.ts` | while pointers alive | 250 ms interval | last pointer faded | [06](06-web-client.md#remote-pointer-ticker) |
+| 23 | Ambient-light sampler | `web/app/components/room/RoomStage.vue` | while enabled | 200 ms interval | setting off / unmount | [06](06-web-client.md#ambient-light-sampler) |
+| 24 | YouTube iframe poll | `web/app/components/player/YoutubeIframePlayer.vue` | per iframe player | 500 ms interval | unmount | [06](06-web-client.md#youtube-iframe-poll) |
+| 25 | Display ticks (control page, presence list) | `web/app/pages/Control.vue`, `web/app/components/room/RoomPresence.vue` | per page | 500 ms / 1 s | unmount | [06](06-web-client.md#display-ticks) |
+| 26 | Seek-preview timers | `web/app/composables/useSeekPreview.ts`, `web/app/stores/room-seek-preview.ts` | per scrub | 200 ms throttle, 250 ms debounce, 5 s display | release / timeout | [06](06-web-client.md#seek-preview-timers) |
+| 27 | Local-share responder | `web/app/composables/useLocalShare.ts` | per room page | `local-media:read` frame | unmount | [06](06-web-client.md#local-share-responder) |
+| 28 | Preference persistence | `web/app/stores/device-prefs.ts`, `web/app/player/subtitle-style.ts` | per page | value change | page unload | [06](06-web-client.md#preference-persistence) |
+| 29 | Local metadata probe | `web/app/composables/localMediaFiles.ts` `probeLocalMedia` | per file | file picked | metadata or 15 s | [06](06-web-client.md#local-metadata-probe) |
 | 30 | UI-only timers | skin feedback, volume popover, copied flag, connection toast | per component | user action | timeout / unmount | [06](06-web-client.md#ui-only-timers) |
 
 ## Who feeds whom
@@ -161,8 +161,8 @@ shutdown calls are in-tree.
 | Library | Where configured | Note |
 |---------|------------------|------|
 | `opentelemetry_sdk` batch span/log processors | `crates/telemetry/src/init.rs` `.with_batch_exporter(...)` | export cadence is the library default; `TelemetryGuard::drop` calls `shutdown()` |
-| Browser OTel `BatchSpanProcessor` / `BatchLogRecordProcessor` | `web/src/telemetry/browser.ts` | same; no flush on unload |
-| `@pinia/colada` | `web/src/main.ts` `app.use(PiniaColada)` with no options | comment states 5 s staleTime and refetch on mount/focus/reconnect |
+| Browser OTel `BatchSpanProcessor` / `BatchLogRecordProcessor` | `web/app/telemetry/browser.ts` | same; no flush on unload |
+| `@pinia/colada` | `web/app/main.ts` `app.use(PiniaColada)` with no options | comment states 5 s staleTime and refetch on mount/focus/reconnect |
 | SQL pool maintenance | `crates/store/src/sql/` | the pool type is created there; any idle-reaper behaviour is internal to the library |
 
 ## Related docs

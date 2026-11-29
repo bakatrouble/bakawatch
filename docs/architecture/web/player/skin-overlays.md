@@ -1,8 +1,8 @@
 # Skin overlays and subtitles
 
-Files: `web/src/components/player/skin/SkinOverlays.vue` (171 lines),
-`web/src/components/player/skin/SkinSubtitles.vue` (226),
-`web/src/components/player/skin/SkinSubtitleStyleDialog.vue` (243).
+Files: `web/app/components/player/skin/SkinOverlays.vue` (171 lines),
+`web/app/components/player/skin/SkinSubtitles.vue` (226),
+`web/app/components/player/skin/SkinSubtitleStyleDialog.vue` (243).
 
 ## `SkinOverlays.vue`
 
@@ -49,7 +49,7 @@ re-draws the active cues so karaoke timing tags can dim words that are not reach
 | Props | `visible` (`boolean`, default `true`) — false while the controls are auto-hidden |
 | Emits | none |
 | Children | none |
-| Inputs | `subtitleStyle` (shared ref from `web/src/player/subtitle-style.ts`), `timedPieces`/`karaokeLines` from `web/src/player/vtt-words.ts` |
+| Inputs | `subtitleStyle` (shared ref from `web/app/player/subtitle-style.ts`), `timedPieces`/`karaokeLines` from `web/app/player/vtt-words.ts` |
 
 ### State
 
@@ -109,7 +109,7 @@ Track selection does not happen here: it flows through the store
 ## `SkinSubtitleStyleDialog.vue`
 
 Dialog that edits the shared subtitle style live; the style is persisted to
-`localStorage` by `web/src/player/subtitle-style.ts`.
+`localStorage` by `web/app/player/subtitle-style.ts`.
 
 | Item | Detail |
 | --- | --- |

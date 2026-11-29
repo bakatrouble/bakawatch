@@ -1,6 +1,6 @@
 # Skin controls
 
-Files: `web/src/components/player/skin/SkinControlBar.vue` (164 lines),
+Files: `web/app/components/player/skin/SkinControlBar.vue` (164 lines),
 `SkinCenterControls.vue` (146), `SkinPlayButton.vue` (124), `SkinTimeSlider.vue` (317),
 `SkinTimeDisplay.vue` (130), `SkinVolumeControl.vue` (245),
 `SkinCaptionsButton.vue` (94), `SkinSponsorSkip.vue` (96),
@@ -137,7 +137,7 @@ the store lookup needs the button element to stay mounted for `findPlayerStore`.
 | Props | `chapters` (`[]`), `sponsorMarks` (`[]`) |
 | Emits | none |
 | Composables | `usePlaybackRights` (`canControl`) |
-| Shared state | `scrubbing` from `web/src/player/scrubbing.ts` — **written here** |
+| Shared state | `scrubbing` from `web/app/player/scrubbing.ts` — **written here** |
 | Store reads | `selectTime` (`currentTime`, `duration`), `selectBuffer` (`buffered` ranges) |
 | Store writes | `seekToAction` |
 | Children | none (pure markup) |
@@ -233,7 +233,7 @@ Both timers are cleared on unmount. The slider is `role="slider"` with
 | Emits | none |
 | Store reads | `selectTextTrack`: `textTrackList` filtered to `captions`/`subtitles`, `subtitlesShowing` |
 | Store writes | `toggleSubtitlesAction` |
-| Shared state | `requestCaptionPick` from `web/src/player/caption-choices.ts` |
+| Shared state | `requestCaptionPick` from `web/app/player/caption-choices.ts` |
 
 `available` hides the button when the store has no caption tracks (the component renders a
 hidden `<span>` so `rootRef` still exists). `onToggle` toggles through the store — this is

@@ -178,7 +178,7 @@ File: `crates/telemetry/src/init.rs` `init`.
   fmt-only logging and returns `None` (no guard), which is silent apart from
   the missing telemetry.
 
-The browser equivalent is in `web/src/telemetry/browser.ts`: the OTel SDK
+The browser equivalent is in `web/app/telemetry/browser.ts`: the OTel SDK
 chunk is imported only when the gate allows it, then `BatchSpanProcessor` and
 `BatchLogRecordProcessor` export to same-origin `/api/otlp/v1/*`. Wrapping
 exporters (`SilencingSpanExporter`, `SilencingLogExporter`) permanently disable

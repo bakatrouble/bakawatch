@@ -39,9 +39,9 @@ All three are inside the session layer and carry no rate-limit layer.
      `caller::login_methods` (`local` when `has_password`, `oidc` when the list contains
      `oidc`).
 - Store: SQL account rows and identity links (read only). No fan-out.
-- Web: `web/src/api/http/admin.ts:listUsers` (generated `listUsers`, defaults 50/0) →
-  `useAdminUsersQuery` (key `['admin','users']`) → `web/src/components/admin/AdminUsers.vue`
-  → `web/src/pages/Admin.vue`.
+- Web: `web/app/api/http/admin.ts:listUsers` (generated `listUsers`, defaults 50/0) →
+  `useAdminUsersQuery` (key `['admin','users']`) → `web/app/components/admin/AdminUsers.vue`
+  → `web/app/pages/Admin.vue`.
 
 ---
 
@@ -73,7 +73,7 @@ Set the site role and/or the disabled flag.
   `user:{uid}:sessions` on disable; SQL identities read. No WS fan-out: sockets of a
   disabled user are not closed by this route (they resolve to anonymous on their next
   `room:join`).
-- Web: `web/src/api/http/admin.ts:updateUser` → `useUpdateUserMutation` →
+- Web: `web/app/api/http/admin.ts:updateUser` → `useUpdateUserMutation` →
   `AdminUsers.vue` role select and disabled checkbox. The mutation invalidates
   `['admin','users']`. `400 self_action_forbidden` and `400 invalid_site_role` have
   dedicated messages.
@@ -126,7 +126,7 @@ sequenceDiagram
   (`load_states`, `crates/store/src/repos/room_record.rs`). A store error fails the page
   with `500`.
 - Store: SQL room rows + Valkey live halves (read only). No fan-out.
-- Web: `web/src/api/http/admin.ts:listAllRooms` pages with `limit = 200` until `total`,
+- Web: `web/app/api/http/admin.ts:listAllRooms` pages with `limit = 200` until `total`,
   `useAdminRoomsQuery` (key `['admin','rooms']`) → `AdminRooms.vue` → `Admin.vue`.
 
 ---
@@ -158,13 +158,13 @@ sequenceDiagram
      `thumbnail_url` field, `viewerCount` = `participants.len()`;
   5. sort by `created_at` descending, then room id, and truncate to `MY_ROOMS_MAX` (200).
 - Store: SQL room rows plus Valkey live halves (read only). No fan-out.
-- Web: `web/src/api/http/rooms.ts:listMyRooms` uses a plain `fetch('/api/me/rooms')`
+- Web: `web/app/api/http/rooms.ts:listMyRooms` uses a plain `fetch('/api/me/rooms')`
   (comment: "the generated client has no operation for this route yet"; the generated
-  `listMyRooms` does exist in `web/src/api/generated/sdk.gen.ts`). The rows are validated
+  `listMyRooms` does exist in `web/app/api/generated/sdk.gen.ts`). The rows are validated
   by `isMyRoomRow`/`isMyRoomCurrentItem` and capped at 200.
-  Consumer: `web/src/stores/my-rooms.ts` (Pinia Colada key `['me','rooms']`, lazy
-  `enabled: false`, loaded by `show()`) → `web/src/components/dialogs/MyRoomsDialog.vue`,
-  opened from the header / `web/src/App.vue`.
+  Consumer: `web/app/stores/my-rooms.ts` (Pinia Colada key `['me','rooms']`, lazy
+  `enabled: false`, loaded by `show()`) → `web/app/components/dialogs/MyRoomsDialog.vue`,
+  opened from the header / `web/app/App.vue`.
 
 ```mermaid
 sequenceDiagram

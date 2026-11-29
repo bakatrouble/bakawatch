@@ -51,8 +51,8 @@ Handler chain:
 Store: SQL account row (insert) + Valkey session record and session index. No room or WS
 state, no fan-out.
 
-Web: `web/src/api/http/auth.ts:register` (generated `register` SDK call) →
-`web/src/api/mutations.ts:useRegisterMutation` → `web/src/components/auth/RegisterForm.vue`
+Web: `web/app/api/http/auth.ts:register` (generated `register` SDK call) →
+`web/app/api/mutations.ts:useRegisterMutation` → `web/app/components/auth/RegisterForm.vue`
 (submit). The mutation invalidates the `['me']` query key.
 
 ```mermaid
@@ -108,8 +108,8 @@ Handler chain:
 Store: SQL account read (and a password-hash read), Valkey throttle counters, Valkey session
 record plus index.
 
-Web: `web/src/api/http/auth.ts:login` → `useLoginMutation` →
-`web/src/components/auth/LoginForm.vue`. `429` reads the `retry-after` header and appends
+Web: `web/app/api/http/auth.ts:login` → `useLoginMutation` →
+`web/app/components/auth/LoginForm.vue`. `429` reads the `retry-after` header and appends
 "try again in Ns" to the error message.
 
 ```mermaid
@@ -149,7 +149,7 @@ sequenceDiagram
 - Chain: `crates/api/src/routes/auth/mod.rs:logout` → `flow::logout` →
   `crates/auth/src/session/mod.rs:destroy_session` (`session.delete()`), which is the
   `SESSION_DELETE_SCRIPT` step (delete `session:{id}`, `SREM` from `user:{uid}:sessions`).
-- Web: `useLogoutMutation` → `web/src/components/dialogs/AccountDialog.vue` ("Log out").
+- Web: `useLogoutMutation` → `web/app/components/dialogs/AccountDialog.vue` ("Log out").
 
 ---
 
@@ -159,8 +159,8 @@ sequenceDiagram
 - **Response**: `200 AuthPolicy {passwordMinLength}`; `passwordMinLength` is
   `effective_password_min(AUTH__PASSWORD_MIN_LENGTH)`, i.e. never below 8. Always 200.
 - Chain: `crates/api/src/routes/auth/mod.rs:policy` (pure).
-- Web: `web/src/api/http/auth.ts:getPasswordPolicy` → `useAuthPolicyQuery` (key
-  `['auth','policy']`) → `web/src/composables/usePasswordMinLength.ts`, used by the register
+- Web: `web/app/api/http/auth.ts:getPasswordPolicy` → `useAuthPolicyQuery` (key
+  `['auth','policy']`) → `web/app/composables/usePasswordMinLength.ts`, used by the register
   and password forms for client-side validation.
 
 ---
@@ -181,8 +181,8 @@ sequenceDiagram
   (`crates/auth/src/account/mod.rs`), which reads the session account and, when present,
   `store.identities.load_identities(uid)` (SQL).
 - Store: SQL account row and identity links (read only).
-- Web: `web/src/api/http/account.ts:getMe` (adapts to the app's `MeResponse`) →
-  the session store `web/src/stores/session.ts:fetchMe`, which seeds `['me']`. Consumers: `App.vue`, the
+- Web: `web/app/api/http/account.ts:getMe` (adapts to the app's `MeResponse`) →
+  the session store `web/app/stores/session.ts:fetchMe`, which seeds `['me']`. Consumers: `App.vue`, the
   router guards, header, `AccountDialog`.
 
 ---
@@ -214,8 +214,8 @@ Handler chain:
 Store: SQL account row + hash write; Valkey session records and index (delete others, keep
 self). No WS events.
 
-Web: `web/src/api/http/account.ts:changePassword` → `useChangePasswordMutation` →
-`web/src/components/auth/PasswordForm.vue` (mounted in `AccountDialog.vue`). The mutation
+Web: `web/app/api/http/account.ts:changePassword` → `useChangePasswordMutation` →
+`web/app/components/auth/PasswordForm.vue` (mounted in `AccountDialog.vue`). The mutation
 invalidates `['me']` so `hasPassword`/`loginMethods` refresh.
 
 ```mermaid
@@ -255,7 +255,7 @@ sequenceDiagram
   `SessionAccounts::resolve` reports for `presence:batch`; a socket's presence name changes
   on its next `room:join`. No HTTP fan-out.
 - Web: `setDisplayName` → `useSetDisplayNameMutation` → "Display name" form in
-  `web/src/components/dialogs/AccountDialog.vue`; then `fetchMe()`.
+  `web/app/components/dialogs/AccountDialog.vue`; then `fetchMe()`.
 
 ---
 
@@ -283,7 +283,7 @@ Handler chain:
 Store: SQL rooms (read), SQL account delete, Valkey session records and index. No WS
 fan-out: sockets of the deleted user are not closed by this route.
 
-Web: `web/src/api/http/account.ts:deleteAccount` → `useDeleteAccountMutation` →
+Web: `web/app/api/http/account.ts:deleteAccount` → `useDeleteAccountMutation` →
 `AccountDialog.vue` delete dialog (typed username plus current password when the account has
 one). `owned_rooms` is surfaced with the room list from the problem body.
 

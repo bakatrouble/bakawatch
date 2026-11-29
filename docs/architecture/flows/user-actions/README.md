@@ -4,8 +4,8 @@ Every action a person can take in the web app, traced from the element they
 touch through the frontend, the wire, the backend handler chain, the store
 writes, the fan-out, and back into every client's UI.
 
-Scope: `web/src/pages/**`, `web/src/components/**`, `web/src/composables/**`,
-`web/src/stores/**`, `web/src/realtime/**`, `web/src/api/**`, and the backend
+Scope: `web/app/pages/**`, `web/app/components/**`, `web/app/composables/**`,
+`web/app/stores/**`, `web/app/realtime/**`, `web/app/api/**`, and the backend
 they reach (`crates/ws`, `crates/api`, `crates/realtime`, `crates/schema`,
 `crates/store`, `crates/auth`, `crates/media`). Tests are out of scope and
 were only consulted to confirm behaviour.

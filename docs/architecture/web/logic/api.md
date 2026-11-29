@@ -1,6 +1,6 @@
 # REST client layer
 
-Source tree `web/src/api/` (the generated folder `api/generated/` is used, not
+Source tree `web/app/api/` (the generated folder `api/generated/` is used, not
 documented line by line):
 
 | File | Role |

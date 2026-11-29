@@ -133,7 +133,7 @@ code C2S:  regex '#\[serde\(rename = "..."\)\]' in ws/client.rs
 code S2C:  same in ws/server.rs, plus "room:renamed"
 ```
 
-The generated web client (`web/src/realtime/generated/client.ts`, from the same
+The generated web client (`web/app/realtime/generated/client.ts`, from the same
 document) agrees with both: its `ClientMessage` union has 24 members and its
 `ServerMessage` union has 15 members (including `room:renamed`), so the web side
 knows `room:renamed` while the Rust `ServerMessage` union does not.

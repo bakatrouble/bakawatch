@@ -1,8 +1,8 @@
 # Utilities and constants
 
-Source files: `web/src/utils/roomTitle.ts`, `web/src/utils/mediaLink.ts`,
-`web/src/utils/stageWait.ts`, `web/src/utils/myRooms.ts`,
-`web/src/utils/instant.ts`, `web/src/constants.ts`. All helpers here are pure functions with no side
+Source files: `web/app/utils/roomTitle.ts`, `web/app/utils/mediaLink.ts`,
+`web/app/utils/stageWait.ts`, `web/app/utils/myRooms.ts`,
+`web/app/utils/instant.ts`, `web/app/constants.ts`. All helpers here are pure functions with no side
 effects.
 
 ## `utils/roomTitle.ts`
@@ -43,7 +43,7 @@ State for the room stage while the current item has no playable source.
 | `partitionRooms(rooms)` | Splits rows by `room.permanent`, preserving the server (newest-first) order in each section. No limit: every owned room shows. |
 | `currentlyPlaying(room)` | The "Currently playing" label: trimmed `room.currentItem?.name`, or `null` when absent/blank. The server already falls back to the item URL when the item has no name. |
 
-`MyRoomRow` comes from `web/src/api/http/rooms.ts` (see [api.md](api.md)).
+`MyRoomRow` comes from `web/app/api/http/rooms.ts` (see [api.md](api.md)).
 
 ## `utils/instant.ts`
 

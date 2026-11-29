@@ -1,10 +1,10 @@
 # Room action-log components
 
-Source: `web/src/components/logs/LogList.vue`,
-`web/src/components/logs/LogPanel.vue`,
-`web/src/components/logs/RoomActionLog.vue`.
+Source: `web/app/components/logs/LogList.vue`,
+`web/app/components/logs/LogPanel.vue`,
+`web/app/components/logs/RoomActionLog.vue`.
 
-Supporting logic: `web/src/composables/useActionLog.ts` (controller),
+Supporting logic: `web/app/composables/useActionLog.ts` (controller),
 `actionLogParse.ts` (entry shape + time label), `actionLogLabel.ts`
 (`describeAction`). The log is read-only; no component here sends a mutation.
 

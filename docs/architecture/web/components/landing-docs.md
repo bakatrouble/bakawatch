@@ -1,9 +1,9 @@
 # Landing page and API reference pages
 
-Source: `web/src/pages/Landing.vue`, `web/src/components/playlist/MediaTester.vue`,
-`web/src/components/docs/DocsBar.vue`, `web/src/pages/DocsScalarRest.vue`,
-`web/src/pages/DocsScalarWs.vue`, `web/src/pages/DocsRedocRest.vue`,
-`web/src/pages/DocsRedocWs.vue`.
+Source: `web/app/pages/Landing.vue`, `web/app/components/playlist/MediaTester.vue`,
+`web/app/components/docs/DocsBar.vue`, `web/app/pages/DocsScalarRest.vue`,
+`web/app/pages/DocsScalarWs.vue`, `web/app/pages/DocsRedocRest.vue`,
+`web/app/pages/DocsRedocWs.vue`.
 
 ## `pages/Landing.vue`
 

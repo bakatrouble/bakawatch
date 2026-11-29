@@ -1,8 +1,8 @@
 # App shell and bootstrap
 
-Source: `web/src/main.ts`, `web/src/App.vue`, `web/src/router/index.ts`,
-`web/src/stores/account-dialog.ts`, `web/src/stores/auth-modal.ts`,
-`web/src/stores/my-rooms.ts`, `web/src/stores/settings-dialog.ts`.
+Source: `web/app/main.ts`, `web/app/App.vue`, `web/app/router/index.ts`,
+`web/app/stores/account-dialog.ts`, `web/app/stores/auth-modal.ts`,
+`web/app/stores/my-rooms.ts`, `web/app/stores/settings-dialog.ts`.
 
 ## `main.ts` — bootstrap
 
@@ -109,7 +109,7 @@ store ref is passed with `v-model:open`, a close inside the dialog writes
 `update:open` directly. The dialogs are always mounted; `Dialog` renders
 nothing while closed.
 
-Toasts: `App.vue` mounts one `Toaster` (`web/src/components/ui/sonner`, a
+Toasts: `App.vue` mounts one `Toaster` (`web/app/components/ui/sonner`, a
 vue-sonner wrapper) at `bottom-center`, teleported to `body`, or to the
 fullscreen element while the player is fullscreen, since the body is not shown
 then. Any module calls vue-sonner's `toast(...)` directly; there is no store.

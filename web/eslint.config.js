@@ -11,10 +11,10 @@ export default [
         ignores: [
             'dist/**',
             'node_modules/**',
-            'src/api/generated/**',
-            'src/realtime/generated/**',
+            'app/api/generated/**',
+            'app/realtime/generated/**',
             // Vendored shadcn-vue primitives (uipkge registry); kept as installed.
-            'src/components/ui/**',
+            'app/components/ui/**',
             'auto-imports.d.ts',
             'components.d.ts',
         ],
@@ -36,7 +36,7 @@ export default [
         },
         settings: {
             tailwindcss: {
-                cssConfigPath: './src/style.css',
+                cssConfigPath: './app/style.css',
             },
         },
         // Warnings for now: the first run is a report, not a gate.
@@ -79,7 +79,7 @@ export default [
         },
     },
     {
-        files: ['src/pages/**/*.vue'],
+        files: ['app/pages/**/*.vue'],
         rules: {
             // Route components are single-word by design (Landing, Room, ...).
             'vue/multi-word-component-names': 'off',

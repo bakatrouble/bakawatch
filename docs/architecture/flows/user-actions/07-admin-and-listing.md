@@ -10,16 +10,16 @@ reach the server (copy links, open embeds, panel/tab/sheet controls).
 
 **Where it starts.** `AccountControls` account dropdown → `My rooms`
 (`useMyRoomsStore().show()`); the dialog is
-`web/src/components/dialogs/MyRoomsDialog.vue`.
+`web/app/components/dialogs/MyRoomsDialog.vue`.
 
 **Preconditions.** Logged-in account. Anonymous visitors never see the item.
 
 **Frontend chain.**
 
 1. `show()` sets `open = true` and calls `load()`.
-2. `web/src/stores/my-rooms.ts` uses a Pinia Colada query (`queryKeys.myRooms`,
+2. `web/app/stores/my-rooms.ts` uses a Pinia Colada query (`queryKeys.myRooms`,
    `enabled: false`) whose query is `listMyRooms()`
-   (`web/src/api/http/rooms.ts`).
+   (`web/app/api/http/rooms.ts`).
 3. `listMyRooms` is a plain `fetch('/api/me/rooms', {credentials:
    'same-origin'})` (no generated SDK operation for this route). It validates
    each row shape and caps the list at 200; `401` → `Log in to see your
@@ -46,8 +46,8 @@ inline message; no retry button (the dialog re-loads on each open).
 
 ## 2. Admin users: change a site role or disable an account
 
-**Where it starts.** `/admin` (`web/src/pages/Admin.vue`) → `AdminUsers`
-(`web/src/components/admin/AdminUsers.vue`). The route guard requires
+**Where it starts.** `/admin` (`web/app/pages/Admin.vue`) → `AdminUsers`
+(`web/app/components/admin/AdminUsers.vue`). The route guard requires
 `meta.requiresAdmin`; non-admins see `Not allowed: this page is for site
 admins only.`
 
@@ -60,7 +60,7 @@ admins only.`
 2. Role select (`aria-label="role for <username>"`) → `onUpdate(user,
    {siteRole})`; disabled checkbox (`aria-label="disabled for <username>"`) →
    `onUpdate(user, {disabled})` → `useUpdateUserMutation` →
-   `web/src/api/http/admin.ts:updateUser` →
+   `web/app/api/http/admin.ts:updateUser` →
    `PATCH /api/admin/users/{uid}`.
 3. Success invalidates the admin-users query (the table re-renders); failure
    sets the section's inline error and clears on the next attempt.
@@ -87,17 +87,17 @@ through this table.
 ## 3. Admin rooms: list and delete any room
 
 **Where it starts.** `/admin` → `AdminRooms`
-(`web/src/components/admin/AdminRooms.vue`).
+(`web/app/components/admin/AdminRooms.vue`).
 
 **Frontend chain.**
 
-1. `useAdminRoomsQuery` → `web/src/api/http/admin.ts:listAllRooms`, which
+1. `useAdminRoomsQuery` → `web/app/api/http/admin.ts:listAllRooms`, which
    pages `GET /api/admin/rooms?limit=200&offset=…` until `total` is reached.
 2. Each row shows `slug (n participants)` and a `Delete` button that sets
    `pending` and opens `DeleteRoomDialog` (the same component the room
    settings use).
 3. Confirm → `useDeleteRoomMutation` → `DELETE /api/rooms/{id}` with the typed
-   slug → `web/src/api/http/rooms.ts:deleteRoom`. Success closes the dialog
+   slug → `web/app/api/http/rooms.ts:deleteRoom`. Success closes the dialog
    and invalidates the My-rooms and admin-rooms queries (the table refetches);
    failures stay inline in the dialog.
 
@@ -119,13 +119,13 @@ delete rooms.`, `You are not allowed to delete rooms.`, `Room not found.`
 
 ## 4. Landing page: check a media URL before creating a room
 
-**Where it starts.** `web/src/pages/Landing.vue` → `MediaTester`
-(`web/src/components/playlist/MediaTester.vue`), under "Will it play?". The
+**Where it starts.** `web/app/pages/Landing.vue` → `MediaTester`
+(`web/app/components/playlist/MediaTester.vue`), under "Will it play?". The
 `URL` / `Local file` tabs switch the panel; `Local file` is text only
 ("shared from inside a room").
 
 **Frontend chain.** `onCheck` → `useCheckMediaMutation` →
-`web/src/api/http/media.ts:checkMedia` → `POST /api/media/check {url}`. A
+`web/app/api/http/media.ts:checkMedia` → `POST /api/media/check {url}`. A
 `400` is surfaced as `playable:false, reason:'invalid-url'` rather than an
 error; network/other failures show `Check failed.` or the problem detail.
 
@@ -173,7 +173,7 @@ served OpenAPI/AsyncAPI documents. The app header hides on `/docs*`
 
 None of these mutate room state. The device-level preferences behind the
 layout (mobile sheet vs side panel, ambient light, pointer activation) live in
-`web/src/stores/device-prefs.ts` (localStorage) and are covered in
+`web/app/stores/device-prefs.ts` (localStorage) and are covered in
 `04-presence-and-cursor.md` and `02-playback.md`.
 
 ---
@@ -194,9 +194,9 @@ layout (mobile sheet vs side panel, ambient light, pointer activation) live in
 
 **Where it starts.** `AccountControls`: `Preferences` (anonymous, gear icon,
 `aria-label="Preferences"`) or the account dropdown `Settings` — both open
-`web/src/components/dialogs/SettingsDialog.vue` (`web/src/stores/settings-dialog.ts` store).
+`web/app/components/dialogs/SettingsDialog.vue` (`web/app/stores/settings-dialog.ts` store).
 
-**Nature.** Everything here is device-local: `web/src/stores/device-prefs.ts`
+**Nature.** Everything here is device-local: `web/app/stores/device-prefs.ts`
 uses `useLocalStorage`, and nothing is sent to the server. The dialog's
 description says so ("Preferences kept on this device").
 
@@ -205,7 +205,7 @@ description says so ("Preferences kept on this device").
 | Control | Values | Stored key | Effect |
 | --- | --- | --- | --- |
 | Mobile room layout | `Bottom sheet` / `Side panel` | `bakawatch.mobileRoomLayout` | `useMobileRoomLayout`: below `lg` (and not a landscape phone) picks the sidebar container; landscape phones always use the side panel; desktop ignores it |
-| Ambient light | `On` / `Off` | `bakawatch.ambientLight` | `web/src/components/room/ambient-light.ts` samples the picture and glows the page and letterbox bars |
+| Ambient light | `On` / `Off` | `bakawatch.ambientLight` | `web/app/components/room/ambient-light.ts` samples the picture and glows the page and letterbox bars |
 | Shared pointer | `Share` / `Do not share` | `bakawatch.pointerSharing` | enables `cursor:point` (action 04 §2); turning it off releases an active hold |
 | Activation | `Right button` / `Middle button` / `Key` | `bakawatch.pointerActivation` | which hold places the pointer |
 | Key capture | `Press a key (Esc cancels)` | `bakawatch.pointerKey` | the next `KeyboardEvent.code`; Escape keeps the old one |

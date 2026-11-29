@@ -1,8 +1,8 @@
 # Room player components
 
-Files: `web/src/components/player/RoomPlayer.vue`,
-`web/src/components/player/RoomPointerLayer.vue`,
-`web/src/components/player/room/room-player-types.ts`.
+Files: `web/app/components/player/RoomPlayer.vue`,
+`web/app/components/player/RoomPointerLayer.vue`,
+`web/app/components/player/room/room-player-types.ts`.
 
 `RoomPlayer.vue` is the single entry point the pages mount. It picks a provider, applies
 the corrections the room page computed, and forwards every local media signal upward.

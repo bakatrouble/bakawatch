@@ -2,7 +2,7 @@
 
 The player is the Vue side of room playback: two provider wrappers (Video.js v10 for
 HLS/progressive sources, the YouTube IFrame API for YouTube items), one shared control
-skin, and a set of pure modules under `web/src/player/` that decide what to correct when
+skin, and a set of pure modules under `web/app/player/` that decide what to correct when
 the local playhead drifts from the room clock.
 
 Everything here is client-side. Room state arrives as WebSocket frames; the player only
@@ -44,7 +44,7 @@ flowchart LR
         VS["VideoSkin.vue"]
         CTL["skin controls"]
     end
-    subgraph PlayerMods["web/src/player pure modules"]
+    subgraph PlayerMods["web/app/player pure modules"]
         SYNC["sync.ts"]
         PS["playback-sync.ts"]
         CLK["server-clock.ts"]
@@ -89,21 +89,21 @@ The Video.js path also exposes `VideoJsPlayerApi` (play/pause/seek/rate primitiv
 
 | Constant | Value | Defined in |
 | --- | --- | --- |
-| `REMOTE_SEEK_LOCKOUT_MS` | 750 ms | `web/src/player/sync.ts` |
+| `REMOTE_SEEK_LOCKOUT_MS` | 750 ms | `web/app/player/sync.ts` |
 | `SEEK_PREVIEW_THROTTLE_MS` | 200 ms | `room/useRoomPlayerSync.ts`, `composables/useSeekPreview.ts` |
 | `SEEK_PROGRESS_THROTTLE_MS` | 250 ms | `room/useRoomPlayerSync.ts`, `YoutubeIframePlayer.vue` |
 | `SEEK_END_DEBOUNCE_MS` | 250 ms | `room/useRoomPlayerSync.ts`, `composables/useSeekPreview.ts` |
 | YouTube `POLL_MS` | 500 ms | `YoutubeIframePlayer.vue` |
-| `DRIFT_THRESHOLD_SEC` | 0.8 s | `web/src/player/playback-sync.ts` |
-| `CATCH_UP_MAX_SEC` | 3.0 s | `web/src/player/playback-sync.ts` |
-| `CATCH_UP_CLEAR_SEC` | 0.35 s | `web/src/player/playback-sync.ts` |
-| `CURSOR_POINT_SEND_INTERVAL_MS` | 50 ms | `web/src/player/cursor-point.ts` |
+| `DRIFT_THRESHOLD_SEC` | 0.8 s | `web/app/player/playback-sync.ts` |
+| `CATCH_UP_MAX_SEC` | 3.0 s | `web/app/player/playback-sync.ts` |
+| `CATCH_UP_CLEAR_SEC` | 0.35 s | `web/app/player/playback-sync.ts` |
+| `CURSOR_POINT_SEND_INTERVAL_MS` | 50 ms | `web/app/player/cursor-point.ts` |
 
 ## Conventions used in these docs
 
 - "Store" means the Video.js v10 player store (`VideoPlayerStore` from `@videojs/html`),
   obtained by `findPlayerStore()` from `skin/usePlayerSkin.ts`.
 - "Room clock" means the `RoomPlayback` parsed from a `room:control` frame by
-  `toRoomPlayback` in `web/src/player/sync.ts`.
+  `toRoomPlayback` in `web/app/player/sync.ts`.
 - "Echo" means the local `play`/`pause`/`seeked` event caused by applying a remote
   action; it must not be reported back to the room.

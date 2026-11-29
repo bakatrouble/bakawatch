@@ -50,9 +50,9 @@ Session state used by the flow (all in the `bakawatch_session` record):
   3. `save_pending(session, PendingLogin)` stores the three secrets;
   4. return `auth_url.to_string()`, which `redirect_response` puts in a `302 Location`.
 - Store: session record only (three keys). No SQL, no fan-out.
-- Web: `web/src/api/http/auth.ts:startOidcLogin` does a full-page
+- Web: `web/app/api/http/auth.ts:startOidcLogin` does a full-page
   `window.location.assign(API_BASE + '/api/auth/oidc/login')`; triggered from
-  `web/src/components/auth/LoginForm.vue` and `RegisterForm.vue` ("Continue with OIDC").
+  `web/app/components/auth/LoginForm.vue` and `RegisterForm.vue` ("Continue with OIDC").
   It is a navigation, not a fetch, because the answer is a redirect.
 
 ```mermaid
@@ -153,7 +153,7 @@ sequenceDiagram
   (`caller::session_account`; `save_link_for(session, uid)`) → the same `begin_authorize`
   as login, so the pending PKCE secrets are stored and the redirect is identical.
 - Store: session record (`oidc_link_for` + the three pending keys).
-- Web: `web/src/api/http/auth.ts:startOidcLink` →
+- Web: `web/app/api/http/auth.ts:startOidcLink` →
   `AccountDialog.vue` "Link OIDC" button (plain navigation).
 
 ---
@@ -175,7 +175,7 @@ sequenceDiagram
   4. if the account has no password and no other identity member → `LastLoginMethod`;
   5. `store.identities.unlink_identity(provider, uid)`; `NoLink` → `NotLinked`.
 - Store: SQL identity links (read, delete). Session unchanged (the account stays logged in).
-- Web: `unlinkOidc` in `web/src/api/http/auth.ts` (generated `oidcUnlink`, sends the provider
+- Web: `unlinkOidc` in `web/app/api/http/auth.ts` (generated `oidcUnlink`, sends the provider
   in both query and body) → `useUnlinkOidcMutation` → `AccountDialog.vue` "Unlink OIDC"
   button; then `fetchMe()` so `loginMethods` updates.
 

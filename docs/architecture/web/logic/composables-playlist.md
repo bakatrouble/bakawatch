@@ -1,6 +1,6 @@
 # Playlist and action-log composables
 
-Source files in `web/src/composables/`:
+Source files in `web/app/composables/`:
 
 - `usePlaylist.ts` — playlist controller (preview round-trip over the socket,
   mutations over REST, dialog state).

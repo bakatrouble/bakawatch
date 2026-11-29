@@ -1,7 +1,7 @@
 # Room page
 
-Source: `web/src/pages/Room.vue` (395 lines), route `/room/:id`, name `room`.
-Related: `web/src/composables/useRoomConnection.ts`, `useRoomFeed.ts`,
+Source: `web/app/pages/Room.vue` (395 lines), route `/room/:id`, name `room`.
+Related: `web/app/composables/useRoomConnection.ts`, `useRoomFeed.ts`,
 `useRoomShell.ts`, `useRoomPlayback.ts`, `useRoomJoin.ts`, `useRoomDelete.ts`,
 `useRoomSecurity.ts`, `usePlaylist.ts`, `useLocalShare.ts`,
 `usePresenceReporter.ts`, `useViewerMediaPreferences.ts`,

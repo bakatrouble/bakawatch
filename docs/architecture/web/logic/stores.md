@@ -1,6 +1,6 @@
 # Pinia stores
 
-Source files (`web/src/stores/`):
+Source files (`web/app/stores/`):
 
 | File | Store id | Role |
 | --- | --- | --- |
@@ -71,11 +71,11 @@ composable whose refs are created inside `useRoomStore`, so `resetRoom()` can
 drop the overlay. `room-pointers.ts` is a composable created by
 `useRoomFeed` (not by the store) and takes `selfUid`/`seekerNames` from the store.
 
-## `room` store (`web/src/stores/room.ts`)
+## `room` store (`web/app/stores/room.ts`)
 
 `useRoomStore = defineStore('room', () => …)` — a setup store. It is the page's
 `ClientRoomState`: the snapshot/control/presence handlers are actions here, and
-player-sync math is delegated to `web/src/player/*`.
+player-sync math is delegated to `web/app/player/*`.
 
 ### State (refs)
 
@@ -170,7 +170,7 @@ Two non-reactive locals live in the store closure:
 
 ### Interaction with the feed facade
 
-`web/src/composables/useRoomFeed.ts` wraps these actions for the page: it calls
+`web/app/composables/useRoomFeed.ts` wraps these actions for the page: it calls
 `setSelfUid`/`setFallbackItems` before `onSnapshot`, calls `onControl` and then
 feeds `message.pointers` to `useRemotePointers`, and re-applies sync on
 `session:clock` ticks. See [composables-room.md](composables-room.md).
@@ -265,7 +265,7 @@ increments `tick` and stops the interval once
 The timer is `window.setTimeout`; it is not cleared on scope dispose, only by
 `clearSeekPreview`/`showSeekPreview` and by the store's `resetRoom`.
 
-## `device-prefs` store (`web/src/stores/device-prefs.ts`)
+## `device-prefs` store (`web/app/stores/device-prefs.ts`)
 
 `useDevicePrefsStore = defineStore('devicePrefs', () => …)`. localStorage only,
 no server field. One instance is shared by the Settings
@@ -316,7 +316,7 @@ Exported types: `MobileRoomLayout = 'sheet' | 'panel'`,
 | `pointerKey` / `setPointerKey(code)` | getter / action | `KeyboardEvent.code`, parsed on write. |
 | `pointerSharing` / `setPointerSharing(enabled)` | getter / action | Whether this device shares a pointer. |
 
-## `session` store (`web/src/stores/session.ts`)
+## `session` store (`web/app/stores/session.ts`)
 
 | Symbol | Purpose |
 | --- | --- |
@@ -337,7 +337,7 @@ Internals: `toSession(me)` adds `status` from `me.userId === null`;
 placeholder says `canCreateRooms: true`, the landing page does not block on the
 session before offering room creation.
 
-## `my-rooms` store (`web/src/stores/my-rooms.ts`)
+## `my-rooms` store (`web/app/stores/my-rooms.ts`)
 
 `useMyRoomsStore = defineStore('myRooms', () => …)`.
 

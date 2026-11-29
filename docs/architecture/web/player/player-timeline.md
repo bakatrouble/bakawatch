@@ -1,7 +1,7 @@
 # Timeline features: chapters, SponsorBlock, shared pointer
 
-Files: `web/src/player/chapters.ts` (173 lines),
-`web/src/player/sponsorblock.ts` (242), `web/src/player/cursor-point.ts` (138).
+Files: `web/app/player/chapters.ts` (173 lines),
+`web/app/player/sponsorblock.ts` (242), `web/app/player/cursor-point.ts` (138).
 
 Three pure geometry/parse modules. They turn wire payloads into seekbar segments, Sponsor
 segment marks and normalised pointer coordinates; the skin components draw the results and

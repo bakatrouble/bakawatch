@@ -8,7 +8,7 @@ Sources: `crates/schema/src/shared/room/snapshot.rs`,
 `crates/realtime/src/playlist/rest/persist.rs`,
 `crates/realtime/src/resolve/{duration,thumbnail,stale_refresh}`,
 `crates/realtime/src/room/participant_kick.rs`,
-`web/src/stores/room.ts`, `web/src/realtime/envelope.ts`.
+`web/app/stores/room.ts`, `web/app/realtime/envelope.ts`.
 
 Three message types carry the room's live state. All three are built from typed
 structs in `crates/schema/src/shared/room/snapshot.rs` and wrapped by a
@@ -128,7 +128,7 @@ Every frame of a room carries the room instance and the ordering counters:
 - `generation` (playback shape) moves with every playback mutation.
 
 Nodes do not share an ordering, so a frame can arrive after a newer one from
-another node. The web client (`web/src/stores/control-clock.ts`) keeps the
+another node. The web client (`web/app/stores/control-clock.ts`) keeps the
 highest `revision` and `generation` it applied, per instance, and drops any
 older frame or snapshot. The instance changes only through a join reply: the
 first `room:snapshot` after the socket's own join. A broadcast frame of another

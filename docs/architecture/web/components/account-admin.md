@@ -1,8 +1,8 @@
 # Account controls and admin surfaces
 
-Source: `web/src/components/account/AccountControls.vue`,
-`web/src/components/admin/AdminRooms.vue`, `web/src/components/admin/AdminUsers.vue`,
-`web/src/pages/Admin.vue`.
+Source: `web/app/components/account/AccountControls.vue`,
+`web/app/components/admin/AdminRooms.vue`, `web/app/components/admin/AdminUsers.vue`,
+`web/app/pages/Admin.vue`.
 
 ## `AccountControls.vue`
 

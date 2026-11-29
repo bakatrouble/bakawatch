@@ -155,7 +155,7 @@ Codes emitted by handlers (the `error` member and the `type` suffix):
 
 The media-proxy codes are the `ProxyError.message` values and keep their original spelling
 (capitals and spaces). `problem_type` percent-encodes the spaces, so the wire `type` is for
-example `bakawatch:problem:Proxy%20token%20expired`; `web/src/api/http/problem.ts` compares
+example `bakawatch:problem:Proxy%20token%20expired`; `web/app/api/http/problem.ts` compares
 full `type` strings and decodes the code, so those values are not part of the snake_case set
 the web branches on.
 

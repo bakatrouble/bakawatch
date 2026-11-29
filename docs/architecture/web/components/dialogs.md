@@ -1,8 +1,8 @@
 # Global dialogs
 
-Source: `web/src/components/dialogs/AccountDialog.vue`,
-`web/src/components/dialogs/MyRoomsDialog.vue`,
-`web/src/components/dialogs/SettingsDialog.vue`.
+Source: `web/app/components/dialogs/AccountDialog.vue`,
+`web/app/components/dialogs/MyRoomsDialog.vue`,
+`web/app/components/dialogs/SettingsDialog.vue`.
 
 All three are mounted once in `App.vue` and are controlled by `v-model:open`
 bound to a Pinia store ref. They are not teleported anywhere special; `Dialog`

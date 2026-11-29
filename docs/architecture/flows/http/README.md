@@ -9,7 +9,7 @@ and which web code calls it.
 Scope: the routes built in `crates/api/src/app.rs` (`build_api_router`, `surface`), the
 routes the binary mounts in `src/main.rs` (the WebSocket upgrade, the OTLP proxy, the SPA),
 and the handlers they reach in `crates/api`, `crates/auth`, `crates/realtime`,
-`crates/media`, `crates/store`, `crates/ws`, and the web callers in `web/src`.
+`crates/media`, `crates/store`, `crates/ws`, and the web callers in `web/app`.
 
 Files:
 

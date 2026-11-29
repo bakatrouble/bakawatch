@@ -1,6 +1,6 @@
 # Shared components and conventions
 
-Source: `web/src/components/common/LoadingRows.vue`, plus the patterns repeated
+Source: `web/app/components/common/LoadingRows.vue`, plus the patterns repeated
 across the components in this folder.
 
 ## `LoadingRows.vue`
@@ -30,7 +30,7 @@ No functions beyond `defineProps`; no state, API or socket use.
 
 ## `BuildRevision.vue`
 
-Source: `web/src/components/common/BuildRevision.vue`, reading `web/src/build-info.ts`.
+Source: `web/app/components/common/BuildRevision.vue`, reading `web/app/build-info.ts`.
 
 Renders the seven-character git revision of the build in the app footer and the room
 footer. The full value is the `title`. The Vite and Vitest configs define
@@ -60,7 +60,7 @@ when the parent's `v-if` is the open condition). Two styles are in use:
 **Error text.** Forms print their own error strings (`text-red-400` /
 `text-destructive`, sometimes `role="alert"`); room-wide failures use toasts
 through `useRoomToast` (`error`, `warning`, `success`, `progress`,
-`clearProgress`, `dispose`). `ApiError` messages from `web/src/api/http/*` are
+`clearProgress`, `dispose`). `ApiError` messages from `web/app/api/http/*` are
 already user-facing English, so components usually show `err.message` with a
 generic fallback.
 

@@ -89,7 +89,7 @@ the first save and another after the resolve. Background: none for this item —
 is awaited. If the room has no hub (tests) the resolve still runs; only fan-out is skipped.
 
 Web: `addPlaylistUrl` → `usePlaylist.addUrl` → the "Add media" form in
-`web/src/components/playlist/PlaylistPanel.vue` and `PlaylistRowActions.vue`
+`web/app/components/playlist/PlaylistPanel.vue` and `PlaylistRowActions.vue`
 ("Re-add and advance"). A `playlist-preview-required` answer makes the UI call
 `requestPreview` (WS `playlist:preview`) instead.
 
@@ -146,7 +146,7 @@ Chain (`crates/api/src/routes/rooms/playlist/add.rs:add_local_handler`):
 
 Store: room state read/write. WS: `room:snapshot`. Background: none from this handler.
 Web: `addPlaylistLocal` from `useLocalShare.ts` (the provider announces the file
-first); `web/src/components/playlist/LocalFilePicker.vue` is the file picker UI.
+first); `web/app/components/playlist/LocalFilePicker.vue` is the file picker UI.
 
 ---
 
@@ -238,7 +238,7 @@ resolved snapshot and may spawn the duration probe and thumbnail jobs (see
 [background-jobs.md](background-jobs.md)).
 
 Web: `importPlaylist` → `usePlaylist.confirmImport` →
-`web/src/components/playlist/PlaylistImportDialog.vue` (one checkbox per entry). The preview
+`web/app/components/playlist/PlaylistImportDialog.vue` (one checkbox per entry). The preview
 itself came from the socket (`playlist:preview` → `playlist:preview:result`), not from HTTP.
 
 ```mermaid

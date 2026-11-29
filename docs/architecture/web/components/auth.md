@@ -1,8 +1,8 @@
 # Authentication forms and pages
 
-Source: `web/src/components/auth/AuthModal.vue`,
-`web/src/components/auth/AuthSignIn.vue`, `web/src/components/auth/PasswordForm.vue`,
-`web/src/components/auth/AuthSignUp.vue`.
+Source: `web/app/components/auth/AuthModal.vue`,
+`web/app/components/auth/AuthSignIn.vue`, `web/app/components/auth/PasswordForm.vue`,
+`web/app/components/auth/AuthSignUp.vue`.
 
 The login and register forms are used by the global modal only; the password
 form is used by the account dialog. Each form validates locally with valibot, calls the REST wrapper, then
@@ -172,7 +172,7 @@ disabled.
 There are no login or register pages. A header button opens the modal
 (`openLogin()` / `openRegister()`). A guarded route (`/account`, `/admin`)
 sends a logged-out visitor to `/` and calls `openLogin(to.fullPath)`
-(`web/src/router/auth-guard.ts`); after a successful login, `onSuccess()`
+(`web/app/router/auth-guard.ts`); after a successful login, `onSuccess()`
 pushes that page (`takeAfterLogin()`), and a plain login closes the modal.
 
 ## Flow

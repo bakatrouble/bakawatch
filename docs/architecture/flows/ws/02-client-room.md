@@ -165,8 +165,8 @@ per `(room, user)` before the password verify (`RoomLimits`,
 ### Web client reaction
 
 `RoomSocket.connect(...)` stores the join input and sends it on open
-(`web/src/realtime/ws.ts`, `sendJoin`). On the room page
-(`web/src/composables/useRoomConnection.ts`):
+(`web/app/realtime/ws.ts`, `sendJoin`). On the room page
+(`web/app/composables/useRoomConnection.ts`):
 
 - `room:snapshot` → `bindings.join.onSnapshotSeen()` (clears the password
   prompt), `snapshotSeen = true`, `feed.onSnapshot` → `room` store

@@ -74,9 +74,9 @@ Serve the committed documents.
   WebSocket channel `api_ws` (`/api/ws`).
 - Chain: `src/openapi.rs:openapi_yaml` / `asyncapi_yaml`, mounted in the `/api` nest by
   `build_api_router` (`docs` argument from `src/main.rs`).
-- Web: `web/src/pages/DocsScalarRest.vue` and `DocsRedocRest.vue` load `/api/openapi.yaml`;
+- Web: `web/app/pages/DocsScalarRest.vue` and `DocsRedocRest.vue` load `/api/openapi.yaml`;
   `DocsScalarWs.vue` and `DocsRedocWs.vue` load `/api/asyncapi.yaml`. Routes are registered in
-  `web/src/router/index.ts`.
+  `web/app/router/index.ts`.
 
 ---
 
@@ -124,8 +124,8 @@ with `1013`; drain closes with `1012`. On exit `close_socket`
 `registry.leave_all(sock.id)`, and empty rooms get `empty_since` stamped through
 `RoomHub::note_rooms_quiet`.
 
-Web: `web/src/realtime/ws.ts` (channel path `/api/ws`, generated client at
-`web/src/realtime/generated/client.ts`, `CHANNEL_PATH = "/api/ws"`), used by
+Web: `web/app/realtime/ws.ts` (channel path `/api/ws`, generated client at
+`web/app/realtime/generated/client.ts`, `CHANNEL_PATH = "/api/ws"`), used by
 `useRoomConnection`, `usePlaylist`, `useRoomSecurity`, `usePresenceReporter`, the player
 sync composables, and `useLocalShare`.
 
@@ -169,7 +169,7 @@ Same-origin browser proxy to the OTLP collector.
 - Chain: `crates/api/src/routes/transport/otlp.rs:build_router` builds one `axum_reverse_proxy::
   ReverseProxy` per signal, adds the header middleware, then the `cap_body` middleware and
   the IP governor.
-- Web: `web/src/telemetry/browser.ts` exports its spans and logs to
+- Web: `web/app/telemetry/browser.ts` exports its spans and logs to
   `/api/otlp/v1/traces` and `/api/otlp/v1/logs` (`TRACES_PATH`, `LOGS_PATH`); `gate.ts`
   decides whether telemetry is enabled.
 

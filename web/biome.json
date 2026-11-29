@@ -4,11 +4,11 @@
             "**",
             "!dist",
             "!node_modules",
-            "!src/api/ws-types",
-            "!src/api/generated",
-            "!src/realtime/generated",
-            "!src/components/ui",
-            "!src/style.css",
+            "!app/api/ws-types",
+            "!app/api/generated",
+            "!app/realtime/generated",
+            "!app/components/ui",
+            "!app/style.css",
             "!auto-imports.d.ts",
             "!components.d.ts",
             "!assets"
@@ -54,7 +54,7 @@
             }
         },
         {
-            "includes": ["src/pages/**/*.vue"],
+            "includes": ["app/pages/**/*.vue"],
             "linter": {
                 "rules": {
                     "style": {

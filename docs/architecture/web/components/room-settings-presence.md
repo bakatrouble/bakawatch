@@ -1,6 +1,6 @@
 # Room settings, SponsorBlock and viewer list
 
-Source: `web/src/components/room/RoomSettingsDialog.vue`,
+Source: `web/app/components/room/RoomSettingsDialog.vue`,
 `RoomSettings.vue`, `RoomSponsorBlockSettings.vue`, `RoomPresence.vue`,
 `RoomPresenceRow.vue`, `presence-view.ts`.
 

@@ -1,7 +1,7 @@
 # Player runtime helpers
 
-Files: `web/src/player/playerLog.ts` (103 lines), `web/src/player/autoplay-signal.ts` (54),
-`web/src/player/automatic-mute.ts` (15), `web/src/player/playback-rights.ts` (18).
+Files: `web/app/player/playerLog.ts` (103 lines), `web/app/player/autoplay-signal.ts` (54),
+`web/app/player/automatic-mute.ts` (15), `web/app/player/playback-rights.ts` (18).
 
 Small cross-cutting modules: the debug console log, the browser autoplay probe, the
 "this mute was not the viewer's" marker, and the playback-rights injection key.
@@ -100,7 +100,7 @@ keyboard seek), `SkinSettingsMenu` (no Speed row), `SkinSponsorSkip` (no manual 
 
 ## Telemetry emitted by the player code
 
-Not defined in this folder, but called from it (`web/src/telemetry/events.ts`). Listed so
+Not defined in this folder, but called from it (`web/app/telemetry/events.ts`). Listed so
 the side-effect tables elsewhere are complete:
 
 | Event | Emitter | Fields |

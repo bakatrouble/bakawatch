@@ -7,7 +7,7 @@ Sources: `crates/schema/src/ws/server.rs`,
 `crates/media/src/local/{relay,serve}.rs`,
 `crates/api/src/routes/local/range.rs`,
 `crates/ws/src/signal.rs`,
-`web/src/composables/{usePlaylist,useLocalShare}.ts`.
+`web/app/composables/{usePlaylist,useLocalShare}.ts`.
 
 Four frames. Three are fully flat (no nested `payload`); one carries the preview
 entry list.

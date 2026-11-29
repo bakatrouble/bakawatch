@@ -1,7 +1,7 @@
 <script setup lang="ts">
     import '@videojs/html/video/player';
     import '@videojs/html/video/skin';
-    import VideoJsPlayer from '../src/components/player/video/VideoJsPlayer.vue';
+    import VideoJsPlayer from '../app/components/player/video/VideoJsPlayer.vue';
 
     // Frame measured on the room page: a 1px #1a1a1a border around the player; the
     // 390 frame has a further 1px #262626 inner edge. Coordinates are page pixels.

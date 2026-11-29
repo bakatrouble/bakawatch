@@ -1,7 +1,7 @@
 # Standalone player, embed and control pages
 
-Source: `web/src/pages/Player.vue`, `web/src/pages/Embed.vue`,
-`web/src/pages/Control.vue`, `web/src/components/room/ControlPanel.vue`.
+Source: `web/app/pages/Player.vue`, `web/app/pages/Embed.vue`,
+`web/app/pages/Control.vue`, `web/app/components/room/ControlPanel.vue`.
 
 These routes exist so a room can be watched or controlled outside the full room
 page. Each opens its own `RoomSocket` with a `sessionKind` (`player`, `embed`,

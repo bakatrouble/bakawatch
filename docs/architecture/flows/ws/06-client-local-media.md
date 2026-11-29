@@ -6,7 +6,7 @@ Sources: `crates/schema/src/ws/client.rs`,
 `crates/realtime/src/playlist/local.rs`,
 `crates/media/src/local/{relay,viewer,serve}.rs`,
 `crates/store/src/repos/media.rs`,
-`web/src/composables/useLocalShare.ts`.
+`web/app/composables/useLocalShare.ts`.
 
 Three message types for provider-held local files. None of them has a
 buffering wait, ticker, or snapshot beyond the one the relay flip produces.
@@ -191,5 +191,5 @@ Store: one viewer-capability write. No fan-out.
 
 ### Web reaction
 
-No sender in `web/src`. The web client only consumes `session:capabilities`
+No sender in `web/app`. The web client only consumes `session:capabilities`
 (join mint) and refreshes its stored `viewerToken` when one arrives.

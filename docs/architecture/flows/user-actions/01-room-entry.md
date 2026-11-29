@@ -5,7 +5,7 @@ existing room (with and without a password), join rejections, reconnects,
 slug moves, leaving, being kicked, and the room being deleted.
 
 UI selectors: the web app sets no `data-testid` attributes (verified: zero
-occurrences under `web/src`). This document names elements by their visible
+occurrences under `web/app`). This document names elements by their visible
 text, `aria-label`, `title`, or component instead.
 
 Roles used below: `owner`, `cohost`, `guest`. The server derives the role
@@ -18,14 +18,14 @@ change the gate.
 
 ## 1. App load and session resolution
 
-**Where it starts.** Any route. `web/src/App.vue` mounts `AccountControls`
-(`web/src/components/account/AccountControls.vue`), which calls
+**Where it starts.** Any route. `web/app/App.vue` mounts `AccountControls`
+(`web/app/components/account/AccountControls.vue`), which calls
 `useSession().ensureKnown()` on mount.
 
 **Frontend chain.**
 
-1. `web/src/stores/session.ts:ensureKnown` → `fetchMe` (once per page load).
-2. `fetchMe` → `api.me.getMe()` (`web/src/api/http/account.ts:getMe`) →
+1. `web/app/stores/session.ts:ensureKnown` → `fetchMe` (once per page load).
+2. `fetchMe` → `api.me.getMe()` (`web/app/api/http/account.ts:getMe`) →
    `GET /api/me`.
 3. The answer becomes the Pinia session (`status` is `logged-in` when
    `userId !== null`, else `anonymous`) and is seeded into the Pinia Colada
@@ -39,7 +39,7 @@ account through `crates/auth/src/caller.rs:session_account`, then answers
 account dropdown or `Log in` / `Register` / `Preferences` buttons.
 `canCreateRooms` and `canChooseSlug` gate the landing-page actions.
 
-**Route guards.** `web/src/router/index.ts:router.beforeEach` loads the
+**Route guards.** `web/app/router/index.ts:router.beforeEach` loads the
 session for `meta.requiresAuth` routes (`/account`, `/admin`), sending an anonymous
 visitor to `/` with the login modal open (the requested page is remembered and
 the login returns there), and a logged-in non-admin to `/` for `/admin`. `/account` has a `beforeEnter` that opens the
@@ -58,7 +58,7 @@ account dialog and replaces the URL with the previous page.
 
 **Frontend chain.**
 
-1. `web/src/pages/Room.vue` setup creates `new RoomSocket()` and
+1. `web/app/pages/Room.vue` setup creates `new RoomSocket()` and
    `useRoomConnection({socket, route, router, session, fetchMe})`.
 2. Most feature composables (`usePlaylist`, `useLocalShare`,
    `useRoomSecurity`, `useViewerMediaPreferences`) register their own S2C
@@ -75,7 +75,7 @@ account dialog and replaces the URL with the previous page.
      userSecret, sessionKind:'room'})`;
    - logged-in session: `socket.connect({roomId, username:
      displayName || username || 'Member', sessionKind:'room'})`.
-4. `web/src/realtime/ws.ts:RoomSocket.connect` → `open` →
+4. `web/app/realtime/ws.ts:RoomSocket.connect` → `open` →
    `BakawatchWebSocketAPIClient.connect()` opens `GET /api/ws`; on open the
    socket sends `room:join` (`sendJoin`): `{type, requestId, sessionKind,
    roomId, userId?, userSecret?, username?, joinPassword?}`. `roomId` is always sent.
@@ -161,7 +161,7 @@ sequenceDiagram
 
 **Resulting UI, actor.** `useRoomConnection.handleSnapshot` sets
 `snapshotSeen`, calls `useJoinPassword.onSnapshotSeen` (clears the prompt),
-then `useRoomFeed.onSnapshot` → `web/src/stores/room.ts:onSnapshot`, which stores the
+then `useRoomFeed.onSnapshot` → `web/app/stores/room.ts:onSnapshot`, which stores the
 playlist (`state.playlist`), the action log (newest first), participants,
 `youtubeIframe`, `displayName`, SponsorBlock settings, and resets the control
 clock. `session:capabilities` sets `role`, `canMutate`, `canSettings`,
@@ -180,7 +180,7 @@ the 250 ms ticker adds the new viewer within a tick.
 Creation is REST (`POST /api/rooms`). The join is a separate socket step that
 happens on the room page after the room exists.
 
-**Where it starts.** `web/src/pages/Landing.vue`: the dice button
+**Where it starts.** `web/app/pages/Landing.vue`: the dice button
 (`aria-label="random room"`) → `onRandomRoom`.
 
 **Preconditions.** `session.canCreateRooms` (from `GET /api/me`, which
@@ -189,7 +189,7 @@ reflects `ALLOW_ANONYMOUS` for anonymous callers). When false the page shows
 nothing.
 
 **Frontend chain.** `createAndOpen(null)` → `api.rooms.createRoom(null,
-anonymousPair())` (`web/src/api/http/rooms.ts`, generated `createRoomHandler`).
+anonymousPair())` (`web/app/api/http/rooms.ts`, generated `createRoomHandler`).
 Anonymous callers send the browser-kept pair (`ensureAnonymousIdentity`);
 logged-in callers send none. On `201` the page navigates to
 `router.push({name:'room', params:{id: roomId}})`; the room page then joins
@@ -221,7 +221,7 @@ in those cases.
 
 ## 4. Create a room with a custom slug (signed-in)
 
-**Where it starts.** `web/src/pages/Landing.vue`, the `Custom slug (logged in)`
+**Where it starts.** `web/app/pages/Landing.vue`, the `Custom slug (logged in)`
 form (`aria-label="custom slug"`), shown only when
 `session.canChooseSlug` → `onCustomSlug`.
 
@@ -289,10 +289,10 @@ and presence reset.
 **Frontend chain.**
 
 1. Server answers `room:join:rejected {reason:"password_required"}`.
-2. `web/src/composables/useJoinPassword.ts:onJoinRejected` sets
+2. `web/app/composables/useJoinPassword.ts:onJoinRejected` sets
    `needsPassword = true`, `passwordInvalid = false` and clears the error
    toast. `RoomPlayerArea` renders `JoinPasswordPrompt`
-   (`web/src/components/room/JoinPasswordPrompt.vue`) instead of the player.
+   (`web/app/components/room/JoinPasswordPrompt.vue`) instead of the player.
 3. The user types the password and submits → `onPasswordSubmit` →
    `RoomSocket.retryJoin(password)`, which stores the password **in memory
    only** (`this.joinInput`) and re-sends `room:join` with `joinPassword`.
@@ -319,8 +319,8 @@ presence batch, and the join's `room:control` re-syncs their structure view.
 `accepted`.
 
 **Also on the surface pages.** `/room/:id/player` and `/room/:id/embed` run
-their own inline copies of this gate (`web/src/pages/Player.vue`,
-`web/src/pages/Embed.vue`): same `needsPassword` / `passwordInvalid` refs,
+their own inline copies of this gate (`web/app/pages/Player.vue`,
+`web/app/pages/Embed.vue`): same `needsPassword` / `passwordInvalid` refs,
 same `retryJoin`. The socket there uses `sessionKind: 'player'` or `'embed'`.
 `/room/:id/control` has no password gate: a rejection is toasted as a room
 error and the panel stays view-only.
@@ -392,7 +392,7 @@ gives the wire strings; `crates/realtime/src/dispatch/store_join.rs` builds
 (`crates/realtime/src/room/lifecycle/admission/mod.rs`) and map to problems in
 `crates/api/src/routes/rooms/create.rs`.
 
-**Embed-only reasons.** `web/src/pages/Embed.vue:onJoinRejected` also maps
+**Embed-only reasons.** `web/app/pages/Embed.vue:onJoinRejected` also maps
 `media_unsupported` / `media_url_unsupported` to
 `MediaUnsupportedView`. The current server join flow never emits these
 strings (`JoinReject` has no such variant), so this branch is unreachable
@@ -407,7 +407,7 @@ still current and not deliberately closed, `scheduleReconnect` waits
 `min(10 s, 500 ms · 2^attempt) · (0.8…1.2)` (jitter) and re-opens, re-sending
 the stored `room:join` input (including a retried join password) on open.
 `onStatusChange` drives `connected` and `useConnectionToast` (`Reconnecting…`,
-`Connected`). Status transitions are logged by `web/src/telemetry/events.ts`.
+`Connected`). Status transitions are logged by `web/app/telemetry/events.ts`.
 
 **Server side.** A reconnect is a new socket: new `SocketId`, new registry
 entry, `add_participant` replaces the participant row (presence resets),
@@ -508,14 +508,14 @@ row).
 ## 11. The room is deleted
 
 **Where it starts.** Owner: settings → Danger zone → `Delete room` → type the
-slug (`web/src/components/room/DeleteRoomDialog.vue`) → `useRoomDelete`
+slug (`web/app/components/room/DeleteRoomDialog.vue`) → `useRoomDelete`
 → `DELETE /api/rooms/{id}`. Admin: `AdminRooms` delete button, same endpoint.
 Deletion is REST only; there is no WS delete message.
 
 **Full path (owner UI).**
 
-1. `web/src/composables/useRoomDelete.ts:onConfirmDelete` → mutation →
-   `web/src/api/http/rooms.ts:deleteRoom` → `DELETE /api/rooms/{id}` with
+1. `web/app/composables/useRoomDelete.ts:onConfirmDelete` → mutation →
+   `web/app/api/http/rooms.ts:deleteRoom` → `DELETE /api/rooms/{id}` with
    `{confirm, identity?}` (the anonymous pair is attached when the browser has
    one; a session cookie wins server-side).
 2. `crates/api/src/routes/rooms/mod.rs:delete_room_handler` →
@@ -578,7 +578,7 @@ sequenceDiagram
 **Wire.** `room:error {code:"room_not_found"}` on the socket, or HTTP `404`
 with problem type `room_not_found` on REST calls.
 
-**Frontend chain.** `web/src/composables/useRoomErrorToast.ts` toasts
+**Frontend chain.** `web/app/composables/useRoomErrorToast.ts` toasts
 `Room error` + `Room not found.` and calls the page's `onRoomMissing`, which
 is `router.push('/')` (`Room.vue`). REST failures surface through their
 composable's own message (`Room not found.`) without navigation.
@@ -591,7 +591,7 @@ client missed the notice.
 
 ## 13. Surface pages: player, embed, control
 
-- `web/src/pages/Player.vue` (`/room/:id/player`): joins with
+- `web/app/pages/Player.vue` (`/room/:id/player`): joins with
   `sessionKind:'player'`; shows only `RoomPlayer` (or
   `JoinPasswordPrompt`) and a `Connecting to room…` / `Nothing queued yet.`
   line. It reads the anonymous identity from the URL hash
@@ -599,12 +599,12 @@ client missed the notice.
   localStorage or the session; the hash is stripped with
   `history.replaceState`. It sends playback/seek but no presence, playlist or
   settings messages.
-- `web/src/pages/Embed.vue` (`/room/:id/embed`): the same player and password
+- `web/app/pages/Embed.vue` (`/room/:id/embed`): the same player and password
   gate with `sessionKind:'embed'`, and shows `?media=<url>` only in the
   unsupported-media view; nothing is sent on `room:join`. It does not read the URL hash; the anonymous pair comes from
   localStorage, or the session cookie. The page also has a `MediaUnsupportedView` branch for `media_unsupported` reasons the
   server never sends (see action 7).
-- `web/src/pages/Control.vue` (`/room/:id/control`): `sessionKind:'control'`,
+- `web/app/pages/Control.vue` (`/room/:id/control`): `sessionKind:'control'`,
   renders `ControlPanel`; sends `playback:play`, `playback:pause`,
   `playback:seek` (±10 s from the projected clock) and `playback:rate`
   (0.5/1/1.25/1.5/2 clamped to 0.25–3). It reads the hash identity first too.

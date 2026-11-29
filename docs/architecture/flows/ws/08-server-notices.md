@@ -8,7 +8,7 @@ Sources: `crates/schema/src/shared/room/{join,lifecycle}.rs, crates/schema/src/s
 `crates/realtime/src/room/{lifecycle/delete,participant_kick,participant_role,settings}`,
 `crates/api/src/routes/rooms/*`,
 `crates/media/src/local/{relay,serve}.rs`,
-`web/src/composables/{useRoomConnection,useJoinPassword,useRoomErrorToast,useRoomSecurity}.ts`.
+`web/app/composables/{useRoomConnection,useJoinPassword,useRoomErrorToast,useRoomSecurity}.ts`.
 
 Eight message types that announce a lifecycle, capability, clock or refusal
 event rather than room state. Each is a `ServerMessage` variant; the fan-out
@@ -236,7 +236,7 @@ dropped after `PONG_TIMEOUT` (30 s) with close 1001.
 ### Client reaction
 
 `useRoomFeed.onClock` calls `observeServerNowMs(message.serverNowMs)` — the
-NTP-style offset blend in `web/src/player/server-clock.ts` (0.2 blend, 10 s
+NTP-style offset blend in `web/app/player/server-clock.ts` (0.2 blend, 10 s
 outlier rejection) — and then `store.applyToPlayer(...)`, so drift and a missed
 play/pause are corrected about once per clock tick. The web client ignores
 `rttMs` (it calls `observeServerNowMs` without it), so its offset uses half-RTT
@@ -287,7 +287,7 @@ only on resolver/preview failures (`ssrf_blocked`, `resolve_failed`,
 
 Two subscriptions run in parallel:
 
-- `useRoomErrorToast` (`web/src/composables/useRoomErrorToast.ts`) shows one
+- `useRoomErrorToast` (`web/app/composables/useRoomErrorToast.ts`) shows one
   bottom-centre toast per frame: `rate_limited` renders "Too many actions; slow
   down a moment." plus the retry wait in seconds; other codes render as a
   capitalised sentence with underscores turned into spaces. `room_not_found`

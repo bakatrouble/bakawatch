@@ -1,7 +1,7 @@
 # Room composables
 
 Page-level logic for the room screens. Each section covers one source file in
-`web/src/composables/`. Playlist files are in
+`web/app/composables/`. Playlist files are in
 [composables-playlist.md](composables-playlist.md), local media / preferences in
 [composables-media.md](composables-media.md), and room settings, moderation and
 account helpers in [composables-misc.md](composables-misc.md).
@@ -382,7 +382,7 @@ Internal members:
 | Watches | `box` (immediate, `flush: 'post'`) attaches/detaches box listeners; `enabled` releases when sharing turns off. `onScopeDispose` releases and removes window/document listeners. |
 
 The constant values `CURSOR_POINT_SEND_INTERVAL_MS`, `CURSOR_POINT_HEARTBEAT_MS`
-and the conversion helpers live in `web/src/player/cursor-point.ts` (out of
+and the conversion helpers live in `web/app/player/cursor-point.ts` (out of
 scope).
 
 ## Toast composables

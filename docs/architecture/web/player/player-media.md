@@ -1,10 +1,10 @@
 # Player media models
 
-Files: `web/src/player/media-choices.ts` (220 lines),
-`web/src/player/caption-selection.ts` (86), `web/src/player/caption-choices.ts` (35),
-`web/src/player/audio-choices.ts` (35), `web/src/player/auto-tracks.ts` (88),
-`web/src/player/track-filter.ts` (22), `web/src/player/subtitle-style.ts` (161),
-`web/src/player/vtt-words.ts` (89), `web/src/player/videojs-choices.ts` (19).
+Files: `web/app/player/media-choices.ts` (220 lines),
+`web/app/player/caption-selection.ts` (86), `web/app/player/caption-choices.ts` (35),
+`web/app/player/audio-choices.ts` (35), `web/app/player/auto-tracks.ts` (88),
+`web/app/player/track-filter.ts` (22), `web/app/player/subtitle-style.ts` (161),
+`web/app/player/vtt-words.ts` (89), `web/app/player/videojs-choices.ts` (19).
 
 This group describes *what* can be selected (streams, audio, captions), *what the viewer
 chose*, and how those choices reach the player and the room. The socket traffic for

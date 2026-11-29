@@ -7,11 +7,11 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
-        include: ['src/**/*.test.ts'],
+        include: ['app/**/*.test.ts'],
     },
     resolve: {
         alias: {
-            '@': new URL('./src', import.meta.url).pathname,
+            '@': new URL('./app', import.meta.url).pathname,
         },
     },
 });

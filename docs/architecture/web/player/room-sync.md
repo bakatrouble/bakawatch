@@ -1,7 +1,7 @@
 # Room player synchronisation
 
-Files: `web/src/components/player/room/useRoomPlayerSync.ts` (302 lines),
-`web/src/components/player/room/useRoomPlayerMediaEvents.ts` (231 lines).
+Files: `web/app/components/player/room/useRoomPlayerSync.ts` (302 lines),
+`web/app/components/player/room/useRoomPlayerMediaEvents.ts` (231 lines).
 
 These two composables split the room player's non-visual behaviour:
 
@@ -33,7 +33,7 @@ Timing constants local to the file:
 | `SEEK_PROGRESS_THROTTLE_MS` | 250 | One `local-seek-progress` per window (comment ties this to the server's `playback:seek` rate-limit budget) |
 | `SEEK_END_DEBOUNCE_MS` | 250 | Delay before `seek-preview(false, null)` |
 
-`REMOTE_SEEK_LOCKOUT_MS` (750 ms) is imported from `web/src/player/sync.ts` and used for
+`REMOTE_SEEK_LOCKOUT_MS` (750 ms) is imported from `web/app/player/sync.ts` and used for
 three different windows: echo validity, seek guard, and the YouTube `suppressUntil`.
 
 ### Internal state
@@ -255,7 +255,7 @@ of replaying the tail. See `player-sync.md` for the math.
 
 ## Scrub state and the slider
 
-`web/src/player/scrubbing.ts` exports a single module-level `ref(false)`.
+`web/app/player/scrubbing.ts` exports a single module-level `ref(false)`.
 `SkinTimeSlider.vue` sets it true on pointer down and false on pointer up. Both providers
 watch it:
 

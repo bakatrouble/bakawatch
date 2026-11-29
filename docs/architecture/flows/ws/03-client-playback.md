@@ -6,8 +6,8 @@ Sources: `crates/schema/src/shared/playback.rs`,
 `crates/schema/src/room/rules/playback/{mod,sponsor,wait}.rs`,
 `crates/schema/src/room/rules/gate.rs`,
 `crates/realtime/src/dispatch/router/mod.rs`,
-`web/src/composables/useRoomPlayback.ts`,
-`web/src/stores/room.ts`, `web/src/composables/useSponsorBlockToasts.ts`.
+`web/app/composables/useRoomPlayback.ts`,
+`web/app/stores/room.ts`, `web/app/composables/useSponsorBlockToasts.ts`.
 
 Seven message types share one path. All are `OpClass::Mutate`
 (owner or co-host; `crates/schema/src/room/rules/gate.rs`), the router maps them
@@ -155,7 +155,7 @@ Same bucket, gate, validation, outputs and errors. Web sender:
   `serverNowMs`, set `playbackRate`, bump generation/revision, log
   `playback:rate` with `{playbackRate}`.
 - Always publishes `room:control` + `room:snapshot`.
-- Web: `web/src/pages/Control.vue` sends it (`sendRate`, clamped client-side
+- Web: `web/app/pages/Control.vue` sends it (`sendRate`, clamped client-side
   to `0.25..=3` before sending, gated on `canMutate`). The room store exposes
   `roomRate` from the playback block; the player applies it through the sync
   decision.

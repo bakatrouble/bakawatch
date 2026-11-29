@@ -4,7 +4,7 @@ Scope: the room settings dialog (display name, slug rename, join password,
 default join role, YouTube player, SponsorBlock), participant role changes,
 kicks, and the delete-room entry point.
 
-Where the UI lives: `web/src/components/room/RoomSettingsDialog.vue` (modal)
+Where the UI lives: `web/app/components/room/RoomSettingsDialog.vue` (modal)
 → `RoomSettings.vue` (tabs General / Security / Playback) →
 `RoomSponsorBlockSettings.vue`; opened from
 `RoomSidebarActions.vue`'s gear (`aria-label="Room settings"`).
@@ -14,8 +14,8 @@ The Danger zone (Delete room) renders only when `canDelete`:
 `room !== null && (isOwner || session.role === 'admin')`.
 
 Every setting is one `PATCH /api/rooms/{id}/settings` call through
-`web/src/composables/useRoomSecurity.ts:sendPatch` →
-`web/src/api/http/rooms.ts:patchRoomSettings`; a request is in flight at most
+`web/app/composables/useRoomSecurity.ts:sendPatch` →
+`web/app/api/http/rooms.ts:patchRoomSettings`; a request is in flight at most
 once (`settingsPending`), and the anonymous identity pair is attached only
 when there is no session.
 
@@ -40,7 +40,7 @@ patch_settings`:
 **Common frontend result.** `useRoomSecurity.sendPatch` merges the PATCH
 answer locally (`mergePatchResponse`) and the socket's
 `room:admission:changed` clears `settingsPending` and any inline error. The
-snapshot also updates `web/src/stores/room.ts` (rooms/playlist/display name/etc.), so every
+snapshot also updates `web/app/stores/room.ts` (rooms/playlist/display name/etc.), so every
 member sees the change. `settingsError` renders under the form.
 
 **Permission matrix** (`crates/realtime/src/room/settings/validate.rs:
@@ -228,7 +228,7 @@ persist + snapshot + admission. The snapshot carries both the effective value
 (`youtubeIframe`, override over `YOUTUBE_IFRAME_DEFAULT`) and the raw
 override (`youtubeIframeOverride`).
 
-**Resulting UI.** `web/src/stores/room.ts` updates `youtubeIframe`; the player picks
+**Resulting UI.** `web/app/stores/room.ts` updates `youtubeIframe`; the player picks
 the IFrame path only when the effective value is true and the current source
 is a YouTube URL (`RoomPlayer.youtubeVideoId`), so the stage may remount.
 The settings select reflects `youtubeIframeOverride`.
@@ -267,7 +267,7 @@ per-viewer menu (`aria-label="Actions for <name>"`) → `Owner`, `Co-host` or
 owner on any viewer other than themselves.
 
 **Frontend chain.** `useParticipantModeration.setRole(userId, role)` →
-`web/src/api/http/rooms.ts:updateParticipantRole` →
+`web/app/api/http/rooms.ts:updateParticipantRole` →
 `PUT /api/rooms/{id}/participants/{userId}/role` body `{role, identity?}`.
 Failures toast `Role not changed` + message; success needs no local step.
 
@@ -307,7 +307,7 @@ set_role`: resolve actor (session or verified pair), owner-only
 co-host: guests only).
 
 **Frontend chain.** `useParticipantModeration.kick(userId)` →
-`web/src/api/http/rooms.ts:kickParticipant` →
+`web/app/api/http/rooms.ts:kickParticipant` →
 `POST /api/rooms/{id}/participants/{userId}/kick` body `{identity?}`
 (empty body is valid for a logged-in caller). Failure toasts
 `Viewer not removed`; `cannot_kick_self` has its own text.

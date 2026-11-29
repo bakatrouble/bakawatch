@@ -5,7 +5,7 @@ Sources: `crates/schema/src/shared/playlist/{command,import}.rs`,
 `crates/realtime/src/playlist/{cmd,advance,player_writeback,preview}.rs`,
 `crates/realtime/src/resolve/live.rs`, `crates/realtime/src/hub/{playlist,preview}.rs`,
 `crates/schema/src/room/rules/gate.rs`,
-`web/src/composables/{usePlaylist,playlistMessages}.ts`.
+`web/app/composables/{usePlaylist,playlistMessages}.ts`.
 
 Four queue/write-back commands plus one preview request. The four commands
 share `handle_playlist`; the preview has its own handler.
@@ -147,7 +147,7 @@ Store: one CAS update per command (plus the resolve job's own update). Bumps
 - Duration here feeds the seek clamp, the `ended` rule, and the progress bar.
 - Web: `useRoomPlayback.sendItemDuration`, from the element's `canplay` and the
   IFrame's ready. Owner or co-host, current item only, no live items, no
-  known duration, once per item (`web/src/player/item-reports.ts`).
+  known duration, once per item (`web/app/player/item-reports.ts`).
 
 ## `playlist:item:title`
 

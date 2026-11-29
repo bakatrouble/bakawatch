@@ -1,14 +1,14 @@
 # Skin menus
 
-Files: `web/src/components/player/skin/SkinSettingsMenu.vue` (400 lines),
-`web/src/components/player/skin/useSettingsState.ts` (133),
-`web/src/components/player/skin/SkinTrackMenu.vue` (354),
-`web/src/components/player/skin/SkinRadioList.vue` (36).
+Files: `web/app/components/player/skin/SkinSettingsMenu.vue` (400 lines),
+`web/app/components/player/skin/useSettingsState.ts` (133),
+`web/app/components/player/skin/SkinTrackMenu.vue` (354),
+`web/app/components/player/skin/SkinRadioList.vue` (36).
 
 The settings menu is the only place the skin writes quality, audio and caption choices.
 Each write goes through the store, so the YouTube adapter and the Video.js engine both see
 it, and items that the views must record (audio, captions) are also reported through the
-module-level hand-offs in `web/src/player/`.
+module-level hand-offs in `web/app/player/`.
 
 ## `SkinSettingsMenu.vue`
 

@@ -6,8 +6,8 @@ Sources: `crates/schema/src/shared/room/presence.rs`,
 `crates/realtime/src/dispatch/{mod,s2c}.rs`,
 `crates/realtime/src/hub/{ticker,departure}.rs`,
 `crates/schema/src/room/rules/gate.rs`, `crates/ratelimit/src/room.rs`,
-`web/src/composables/{usePresenceReporter,useRoomPlayback,useViewerMediaPreferences,useCursorPointer}.ts`,
-`web/src/stores/{room,room-presence,room-pointers,room-seek-preview}.ts`.
+`web/app/composables/{usePresenceReporter,useRoomPlayback,useViewerMediaPreferences,useCursorPointer}.ts`,
+`web/app/stores/{room,room-presence,room-pointers,room-seek-preview}.ts`.
 
 Four message types. Three of them change room state visibly; the fourth stores
 a private per-viewer choice.

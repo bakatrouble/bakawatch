@@ -1,8 +1,8 @@
 # Player sync modules
 
-Files: `web/src/player/sync.ts` (242 lines), `web/src/player/playback-sync.ts` (95),
-`web/src/player/server-clock.ts` (76), `web/src/player/scrubbing.ts` (6),
-`web/src/player/advance.ts` (24), `web/src/player/buffering-wait.ts` (40).
+Files: `web/app/player/sync.ts` (242 lines), `web/app/player/playback-sync.ts` (95),
+`web/app/player/server-clock.ts` (76), `web/app/player/scrubbing.ts` (6),
+`web/app/player/advance.ts` (24), `web/app/player/buffering-wait.ts` (40).
 
 These modules are pure or near-pure: they parse wire frames, do the sync arithmetic, hold
 the client/server clock estimate, and produce the user-facing wait text. The player

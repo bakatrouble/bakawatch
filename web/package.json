@@ -12,8 +12,8 @@
         "format:check": "biome format .",
         "lint": "biome lint . && eslint .",
         "check": "biome ci . && eslint .",
-        "gen:api": "openapi-ts -i ../src/docs/openapi.yaml -o src/api/generated -p @hey-api/client-fetch",
-        "gen:ws-client": "asyncapi generate fromTemplate ../src/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o src/realtime/generated --force-write",
+        "gen:api": "openapi-ts -i ../src/docs/openapi.yaml -o app/api/generated -p @hey-api/client-fetch",
+        "gen:ws-client": "asyncapi generate fromTemplate ../src/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o app/realtime/generated --force-write",
         "test": "vitest run",
         "test:e2e": "playwright test"
     },

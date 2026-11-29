@@ -1,10 +1,10 @@
 # YouTube provider (IFrame player)
 
-Files: `web/src/components/player/YoutubeIframePlayer.vue` (388 lines),
-`web/src/components/player/youtube/youtube-media.ts` (356),
-`web/src/components/player/youtube/youtube-media-bridge.ts` (137),
-`web/src/components/player/youtube/youtube-media-state.ts` (279),
-`web/src/components/player/youtube/youtube-media-lists.ts` (220).
+Files: `web/app/components/player/YoutubeIframePlayer.vue` (388 lines),
+`web/app/components/player/youtube/youtube-media.ts` (356),
+`web/app/components/player/youtube/youtube-media-bridge.ts` (137),
+`web/app/components/player/youtube/youtube-media-state.ts` (279),
+`web/app/components/player/youtube/youtube-media-lists.ts` (220).
 
 The YouTube path plays items through the official IFrame Player API instead of the
 proxy/HLS path. To keep one control skin for both providers, the component registers a

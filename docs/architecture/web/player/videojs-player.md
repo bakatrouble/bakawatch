@@ -1,9 +1,9 @@
 # Video.js provider (HLS and progressive)
 
-Files: `web/src/components/player/video/VideoJsPlayer.vue` (377 lines),
-`web/src/components/player/video/useVideoSource.ts` (114),
-`web/src/components/player/video/useVideoJsControls.ts` (174),
-`web/src/components/player/video/video-source.ts` (67).
+Files: `web/app/components/player/video/VideoJsPlayer.vue` (377 lines),
+`web/app/components/player/video/useVideoSource.ts` (114),
+`web/app/components/player/video/useVideoJsControls.ts` (174),
+`web/app/components/player/video/video-source.ts` (67).
 
 This is the non-YouTube provider. It mounts the Video.js v10 `video-player` custom element
 with the app's own Vue skin (`skin/VideoSkin.vue`) as its child, and a media element that

@@ -1,11 +1,11 @@
 # Playlist components
 
-Source: `web/src/components/playlist/PlaylistPanel.vue` (+ `PlaylistPanel.css`),
+Source: `web/app/components/playlist/PlaylistPanel.vue` (+ `PlaylistPanel.css`),
 `PlaylistRowActions.vue`, `PlaylistImportDialog.vue`, `LocalFilePicker.vue`,
 `MediaTester.vue` (documented with the landing page in
 [landing-docs.md](landing-docs.md)), `MediaUnsupportedView.vue`.
 
-Supporting logic lives in `web/src/composables/usePlaylist.ts` (controller),
+Supporting logic lives in `web/app/composables/usePlaylist.ts` (controller),
 `playlistMessages.ts` (parsing and row description), `playlistImport.ts`
 (selection helpers), `playlistDrag.ts` (thumbnail + pointer reorder) and
 `useLocalShare.ts` (local-file provider). These are documented in

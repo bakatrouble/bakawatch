@@ -2,11 +2,11 @@
 
 Source files:
 
-- `web/src/realtime/ws.ts` — `RoomSocket`: transport, reconnect loop, join
+- `web/app/realtime/ws.ts` — `RoomSocket`: transport, reconnect loop, join
   protocol, handler registry.
-- `web/src/realtime/envelope.ts` — frame flattening and narrowing.
-- `web/src/realtime/wire-types.ts` — wire types derived from the generated client.
-- `web/src/realtime/generated/client.ts` (generated, not documented line by
+- `web/app/realtime/envelope.ts` — frame flattening and narrowing.
+- `web/app/realtime/wire-types.ts` — wire types derived from the generated client.
+- `web/app/realtime/generated/client.ts` (generated, not documented line by
   line) — `BakawatchWebSocketAPIClient`, the `ClientMessage` / `ServerMessage`
   unions, `ServerMessageType`, `CHANNEL_PATH`, `defaultSocketUrl`.
 
@@ -63,7 +63,7 @@ that accept an `identity` object. It is never put in a query string. The
 `/control` link carries the pair in the URL fragment (stripped from the address
 bar on load), and the fragment is not sent to the server. The viewer capability
 for local media does put the user id (not the secret) in a query string as
-`uid`, next to `vt` (see `web/src/stores/room-local-source.ts` and
+`uid`, next to `vt` (see `web/app/stores/room-local-source.ts` and
 `controlUrl.ts` in [composables-misc.md](composables-misc.md)).
 
 ## Public method reference
@@ -293,7 +293,7 @@ flowchart LR
 ```
 
 The handlers that end in store actions are registered in
-`web/src/composables/useRoomConnection.ts` (`socket.on('room:control',
+`web/app/composables/useRoomConnection.ts` (`socket.on('room:control',
 bindings.feed.onControl)` etc.) and `useRoomFeed.ts` forwards them to the room
 store. Several composables subscribe independently to the same socket:
 `usePlaylist` (`playlist:preview:result`, `room:error`), `useRoomSecurity`
@@ -316,7 +316,7 @@ protocol has no inbound binary frames. Outbound binary is only used for
 
 ## Generated client surface used by the hand-written code
 
-From `web/src/realtime/generated/client.ts`:
+From `web/app/realtime/generated/client.ts`:
 
 - `BakawatchWebSocketAPIClient` — constructor `(url = defaultSocketUrl())`;
   `connect(): Promise<void>` (rejects on the first error event), `close(code?,

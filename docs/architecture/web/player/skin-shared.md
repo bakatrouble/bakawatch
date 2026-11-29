@@ -1,9 +1,9 @@
 # Skin shared pieces
 
-Files: `web/src/components/player/skin/SkinIcon.ts` (74 lines),
-`web/src/components/player/skin/SkinTooltip.vue` (46),
-`web/src/components/player/skin/fitInsidePlayer.ts` (30),
-`web/src/components/player/skin/usePopupSize.ts` (36).
+Files: `web/app/components/player/skin/SkinIcon.ts` (74 lines),
+`web/app/components/player/skin/SkinTooltip.vue` (46),
+`web/app/components/player/skin/fitInsidePlayer.ts` (30),
+`web/app/components/player/skin/usePopupSize.ts` (36).
 
 ## `SkinIcon.ts`
 

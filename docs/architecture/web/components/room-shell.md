@@ -1,6 +1,6 @@
 # Room shell components
 
-Source: `web/src/components/room/RoomHeader.vue`, `RoomFooter.vue`,
+Source: `web/app/components/room/RoomHeader.vue`, `RoomFooter.vue`,
 `RoomSkeleton.vue`, `RoomStage.vue`, `RoomPlayerArea.vue`, `RoomStageEmpty.vue`,
 `RoomSidebarHead.vue`, `RoomSidebarBody.vue`, `RoomSidebarTabs.vue`,
 `RoomSidebarActions.vue`, `RoomSheetHandle.vue`, `RoomSheetPill.vue`,

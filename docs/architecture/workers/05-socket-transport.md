@@ -103,7 +103,7 @@ Details worth knowing:
 | Close frame | exactly one, emitted by the writer |
 
 With `PING_INTERVAL = 20 s`, a healthy client receives one `session:clock`
-about every 20 s (one per pong). `web/src/composables/useRoomFeed.ts` describes
+about every 20 s (one per pong). `web/app/composables/useRoomFeed.ts` describes
 the cadence as "~1/s"; the server constant is 20 s. The client does not send
 pings of its own.
 

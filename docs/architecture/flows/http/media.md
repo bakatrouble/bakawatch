@@ -79,9 +79,9 @@ Store: token read and TTL refresh (Valkey), room-existence read. Background: on 
 stale-refresh task (re-resolve, mint, save, `room:snapshot`); see
 [background-jobs.md](background-jobs.md). No other fan-out.
 
-Web: nothing in `web/src/api` calls this; the URL arrives inside item `playableUrl` /
+Web: nothing in `web/app/api` calls this; the URL arrives inside item `playableUrl` /
 `mediaStreams` / caption `src` values and is consumed by the player
-(`web/src/components/player/video/video-source.ts:sourceForLoaded` probes the content type of
+(`web/app/components/player/video/video-source.ts:sourceForLoaded` probes the content type of
 a `/api/media/proxy/` source), `<track>` elements, and `<img>` thumbnails.
 
 ```mermaid
@@ -164,9 +164,9 @@ Store: media meta read, viewer capability read/refresh (Valkey), block cache rea
 WS: publishes `local-media:read` to the owner; the owner's `local-media:chunk` completes it
 (the chunk itself is not a state change and triggers no fan-out). No background work.
 
-Web: `web/src/stores/room-local-source.ts:buildLocalSource` appends
+Web: `web/app/stores/room-local-source.ts:buildLocalSource` appends
 `?vt=…&uid=…` from the `session:capabilities` frame to a stored `/api/media/local/…` path;
-`web/src/composables/useLocalSourceRetry.ts` retries on failure. Consumed by the player
+`web/app/composables/useLocalSourceRetry.ts` retries on failure. Consumed by the player
 (`useVideoSource.ts`, `RoomPlayer.vue`).
 
 ```mermaid
@@ -241,8 +241,8 @@ Probe a URL for playability without touching a room.
      count, and a user-facing message;
   4. on failure: the failure code and message.
 - Store: none (no persistence, no tokens minted). No WS fan-out.
-- Web: `web/src/api/http/media.ts:checkMedia` (generated `checkHandler`) →
-  `useCheckMediaMutation` → `web/src/components/playlist/MediaTester.vue` on the landing
+- Web: `web/app/api/http/media.ts:checkMedia` (generated `checkHandler`) →
+  `useCheckMediaMutation` → `web/app/components/playlist/MediaTester.vue` on the landing
   page. `400` is surfaced as `playable: false` with `reason: 'invalid-url'`.
 
 ```mermaid

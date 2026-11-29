@@ -4,9 +4,9 @@ Scope: register, log in (local and OIDC), log out, link/unlink an OIDC
 identity, add/change a password, set an account display name, and delete the
 account.
 
-UI entry points: `web/src/components/account/AccountControls.vue` (header and
-room header), `web/src/components/auth/AuthModal.vue` (`LoginForm.vue`,
-`RegisterForm.vue`), `web/src/components/dialogs/AccountDialog.vue`
+UI entry points: `web/app/components/account/AccountControls.vue` (header and
+room header), `web/app/components/auth/AuthModal.vue` (`LoginForm.vue`,
+`RegisterForm.vue`), `web/app/components/dialogs/AccountDialog.vue`
 (`PasswordForm.vue`), and the route `/account`. The login and register forms are
 only reachable through the modal (header buttons, or a guarded route).
 
@@ -33,8 +33,8 @@ least the server minimum (`usePasswordMinLength`, loaded from
 `GET /api/auth/policy`, floor 8).
 
 **Frontend chain.** submit → `RegisterForm.onSubmit` → valibot →
-`useRegisterMutation` (`web/src/api/mutations.ts`) →
-`web/src/api/http/auth.ts:register` → `POST /api/auth/register
+`useRegisterMutation` (`web/app/api/mutations.ts`) →
+`web/app/api/http/auth.ts:register` → `POST /api/auth/register
 {username, password}` → on success `fetchMe()` (refresh the session) and
 `emit('success')`; the modal closes, the page stays.
 
@@ -65,7 +65,7 @@ guarded route (`/account`, `/admin`) sent to `/` with the modal open, which
 remembers the page (`LoginForm.vue`).
 
 **Frontend chain.** submit → valibot (username ≥3, password non-empty) →
-`useLoginMutation` → `web/src/api/http/auth.ts:login` →
+`useLoginMutation` → `web/app/api/http/auth.ts:login` →
 `POST /api/auth/login {username, password}` → success → `fetchMe()` →
 `emit('success')` (modal closes; when a guarded route opened the
 modal, the modal pushes that route, see `auth-modal.ts:takeAfterLogin`).
@@ -90,7 +90,7 @@ presence name when the client sends none).
 ## 3. Log in with OIDC
 
 **Where it starts.** `Continue with OIDC` in `LoginForm` / `RegisterForm` →
-`api.auth.startOidcLogin` (`web/src/api/http/auth.ts`), which does a plain
+`api.auth.startOidcLogin` (`web/app/api/http/auth.ts`), which does a plain
 navigation (not fetch): `window.location.assign('/api/auth/oidc/login')`.
 
 **Backend chain.** `crates/api/src/routes/auth/oidc.rs:login` (404 when OIDC
@@ -122,7 +122,7 @@ problem JSON on the callback page.
 **Where it starts.** `AccountControls` account dropdown → `Log out`
 (`onLogout`), or `AccountDialog` → `Log out`.
 
-**Frontend chain.** `useLogoutMutation` → `web/src/api/http/auth.ts:logout` →
+**Frontend chain.** `useLogoutMutation` → `web/app/api/http/auth.ts:logout` →
 `POST /api/auth/logout` → `fetchMe()` (now anonymous) →
 `router.push('/')` (the dialog also closes).
 
@@ -153,7 +153,7 @@ on that target: it attaches the identity to the account
 (`CallbackSuccess::Linked`) instead of signing in, and answers `200 AuthUser`
 JSON (same manual-return shape as action 3).
 
-**Unlink.** `useUnlinkOidcMutation` → `web/src/api/http/auth.ts:unlinkOidc` →
+**Unlink.** `useUnlinkOidcMutation` → `web/app/api/http/auth.ts:unlinkOidc` →
 `DELETE /api/auth/oidc/link?provider=<p>` (a JSON body `{provider}` is also
 accepted; default `oidc`). Provider = the first `/api/me` login method that is
 not `local`, else `oidc`. Then `fetchMe()`.
@@ -182,7 +182,7 @@ allowed). Fields: current password (only when one exists), new password,
 confirm; all three validated client-side, confirm must match.
 
 **Frontend chain.** submit → `useChangePasswordMutation` →
-`web/src/api/http/account.ts:changePassword` →
+`web/app/api/http/account.ts:changePassword` →
 `POST /api/account/password {currentPassword?, newPassword}` → success clears
 the fields and shows `Password changed.` / `Password added.`, then `fetchMe`.
 
@@ -211,7 +211,7 @@ out. The dialog's labels switch from "Add password" to "Change password".
 (`aria-label`/label "Display name", max 64) → `Save`.
 
 **Frontend chain.** `useSetDisplayNameMutation` →
-`web/src/api/http/account.ts:setDisplayName(displayName | null)` →
+`web/app/api/http/account.ts:setDisplayName(displayName | null)` →
 `POST /api/account/display-name {displayName}` → the dialog stores the
 returned value, shows `Display name saved.` / `Display name cleared.`, then
 `fetchMe`.
@@ -239,7 +239,7 @@ case-insensitively before sending. The server refuses while the account still
 owns rooms.
 
 **Frontend chain.** `useDeleteAccountMutation` →
-`web/src/api/http/account.ts:deleteAccount({currentPassword?, typedUsername})`
+`web/app/api/http/account.ts:deleteAccount({currentPassword?, typedUsername})`
 → `DELETE /api/account`. On success: close the dialogs, `fetchMe()`,
 `router.push('/')`. On `owned-rooms`: the error carries the room ids, which
 the dialog lists (`Owned rooms: a, b. Delete or transfer them first.`) and
@@ -316,4 +316,4 @@ are never listed in `GET /api/me/rooms`.
 The `/player` and `/control` surfaces prefer an identity pair carried in the
 URL hash (`#uid=&secret=`) over the session, so an owner can open a control
 surface on a device without logging in; the hash is stripped immediately
-(`web/src/composables/useHashIdentity.ts`).
+(`web/app/composables/useHashIdentity.ts`).

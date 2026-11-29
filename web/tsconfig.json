@@ -10,12 +10,12 @@
         "noEmit": true,
         "allowImportingTsExtensions": true,
         "isolatedModules": true,
-        "paths": { "@/*": ["./src/*"] },
+        "paths": { "@/*": ["./app/*"] },
         "types": ["vite/client"]
     },
     "include": [
-        "src/**/*.ts",
-        "src/**/*.vue",
+        "app/**/*.ts",
+        "app/**/*.vue",
         "vite.config.ts",
         "playwright.config.ts",
         "e2e/**/*.ts"

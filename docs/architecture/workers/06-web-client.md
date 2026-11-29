@@ -2,7 +2,7 @@
 
 The SPA runs its own timers: a reconnect loop, a clock estimate, heartbeat
 senders, view-local polls, debouncers, and localStorage writers. Everything
-here lives in `web/src/`.
+here lives in `web/app/`.
 
 ```mermaid
 flowchart TD
@@ -20,7 +20,7 @@ flowchart TD
 
 ## Reconnect backoff
 
-File: `web/src/realtime/ws.ts` (`RoomSocket`).
+File: `web/app/realtime/ws.ts` (`RoomSocket`).
 
 - Constants: `RECONNECT_BASE_MS = 500`, `RECONNECT_MAX_MS = 10_000`.
 - `backoffDelayMs(attempt) = min(10_000, 500 * 2^attempt) * (0.8 + random*0.4)`.
@@ -56,9 +56,9 @@ flowchart TD
 
 ## Clock sync
 
-Files: `web/src/player/server-clock.ts`, handlers in
-`web/src/composables/useRoomFeed.ts` (`onClock`), `web/src/pages/Player.vue`,
-`web/src/pages/Control.vue`, `web/src/pages/Embed.vue`.
+Files: `web/app/player/server-clock.ts`, handlers in
+`web/app/composables/useRoomFeed.ts` (`onClock`), `web/app/pages/Player.vue`,
+`web/app/pages/Control.vue`, `web/app/pages/Embed.vue`.
 
 - Input: `session:clock` frames from the server (`serverNowMs`, `rttMs`),
   produced once per pong (about every 20 s at the default ping interval).
@@ -76,7 +76,7 @@ Files: `web/src/player/server-clock.ts`, handlers in
 
 ## Presence reporter
 
-File: `web/src/composables/usePresenceReporter.ts`.
+File: `web/app/composables/usePresenceReporter.ts`.
 
 - Poll: `useIntervalFn(tick, 500)`, started at setup and stopped on unmount.
 - Send conditions (`shouldSend`): no previous send, room changed, `paused` or
@@ -102,8 +102,8 @@ presence poll above and the pointer heartbeat below.
 
 ## Shared-pointer sender
 
-File: `web/src/composables/useCursorPointer.ts`. Constants in
-`web/src/player/cursor-point.ts`: `CURSOR_POINT_SEND_INTERVAL_MS = 50`,
+File: `web/app/composables/useCursorPointer.ts`. Constants in
+`web/app/player/cursor-point.ts`: `CURSOR_POINT_SEND_INTERVAL_MS = 50`,
 `CURSOR_POINT_HEARTBEAT_MS = 1000`, server TTL 3 s.
 
 - Active only while the configured activation is held (right/middle button or a
@@ -122,7 +122,7 @@ File: `web/src/composables/useCursorPointer.ts`. Constants in
 
 ## Remote pointer ticker
 
-File: `web/src/stores/room-pointers.ts`.
+File: `web/app/stores/room-pointers.ts`.
 
 - `set(frame)` is fed from every `room:control` frame
   (`useRoomFeed.onControl`). A non-empty list starts a 250 ms interval; an empty
@@ -136,8 +136,8 @@ File: `web/src/stores/room-pointers.ts`.
 
 ## Ambient-light sampler
 
-File: `web/src/components/room/RoomStage.vue` (helpers in
-`web/src/components/room/ambient-light.ts`).
+File: `web/app/components/room/RoomStage.vue` (helpers in
+`web/app/components/room/ambient-light.ts`).
 
 - `STATE_POLL_MS = 200`: the sampler looks at the media element, its source and
   playback state five times a second.
@@ -153,7 +153,7 @@ File: `web/src/components/room/RoomStage.vue` (helpers in
 
 ## YouTube iframe poll
 
-File: `web/src/components/player/YoutubeIframePlayer.vue`.
+File: `web/app/components/player/YoutubeIframePlayer.vue`.
 
 - `POLL_MS = 500`, `useIntervalFn(pollPlayer, 500, { immediate: false })`,
   resumed in `onMounted` and paused in `onUnmounted`.
@@ -168,8 +168,8 @@ File: `web/src/components/player/YoutubeIframePlayer.vue`.
 
 | Surface | File | Period | Purpose |
 |---------|------|--------|---------|
-| Control page clock | `web/src/pages/Control.vue` | 500 ms | refreshes `nowMs` so the projected position advances between `room:control` frames |
-| Presence list | `web/src/components/room/RoomPresence.vue` | 1 s | ages each viewer; dims with no heartbeat yet or past `STALE_MS` 5 s, never hides |
+| Control page clock | `web/app/pages/Control.vue` | 500 ms | refreshes `nowMs` so the projected position advances between `room:control` frames |
+| Presence list | `web/app/components/room/RoomPresence.vue` | 1 s | ages each viewer; dims with no heartbeat yet or past `STALE_MS` 5 s, never hides |
 
 The presence list's aging uses `serverNowEstimateMs(nowMs) - user.updatedAt`, so
 a viewer whose background tab stopped sending `participant:update` is hidden
@@ -177,14 +177,14 @@ locally even though the server still holds the row.
 
 ## Seek-preview timers
 
-- Sender player surfaces (`web/src/composables/useSeekPreview.ts`):
+- Sender player surfaces (`web/app/composables/useSeekPreview.ts`):
   throttle 200 ms while scrubbing, then a 250 ms debounce that emits the final
   `active: false`. `dispose` clears the pending timer.
-- Video.js surface (`web/src/components/player/room/useRoomPlayerSync.ts`):
+- Video.js surface (`web/app/components/player/room/useRoomPlayerSync.ts`):
   the same 250 ms preview throttle and 250 ms seek-end debounce, plus a 250 ms
   throttle on in-progress `playback:seek` reports (kept in step with the
   server's seek bucket).
-- Remote display (`web/src/stores/room-seek-preview.ts`): each preview
+- Remote display (`web/app/stores/room-seek-preview.ts`): each preview
   re-arms a 5 s `setTimeout`; the text clears when it fires or on
   `clearSeekPreview`.
 
@@ -192,7 +192,7 @@ All of these are per-interaction; nothing runs while no one scrubs.
 
 ## Local-share responder
 
-File: `web/src/composables/useLocalShare.ts`.
+File: `web/app/composables/useLocalShare.ts`.
 
 - Subscribes to `local-media:read` for the page's lifetime (`socket.on`,
   removed in `dispose`).
@@ -211,9 +211,9 @@ File: `web/src/composables/useLocalShare.ts`.
 
 | Store | File | Keys | Write timing |
 |-------|------|------|--------------|
-| Device prefs | `web/src/stores/device-prefs.ts` | `bakawatch.mobileRoomLayout`, `bakawatch.playerVolume`, `bakawatch.playerMuted`, `bakawatch.ambientLight`, `bakawatch.subtitlesEnabled`, `bakawatch.subtitleLanguage`, `bakawatch.pointerActivation`, `bakawatch.pointerKey`, `bakawatch.pointerSharing` | `useLocalStorage` with `flush: 'sync'`, `listenToStorageChanges: false`, `writeDefaults: false` |
-| Subtitle style | `web/src/player/subtitle-style.ts` | `SUBTITLE_STYLE_KEY` | deep `watch` on the shared `ref`, saves on every change |
-| Anonymous identity | `web/src/realtime/ws.ts` | `bakawatch.anon.uid`, `bakawatch.anon.secret` | created once on first anonymous join |
+| Device prefs | `web/app/stores/device-prefs.ts` | `bakawatch.mobileRoomLayout`, `bakawatch.playerVolume`, `bakawatch.playerMuted`, `bakawatch.ambientLight`, `bakawatch.subtitlesEnabled`, `bakawatch.subtitleLanguage`, `bakawatch.pointerActivation`, `bakawatch.pointerKey`, `bakawatch.pointerSharing` | `useLocalStorage` with `flush: 'sync'`, `listenToStorageChanges: false`, `writeDefaults: false` |
+| Subtitle style | `web/app/player/subtitle-style.ts` | `SUBTITLE_STYLE_KEY` | deep `watch` on the shared `ref`, saves on every change |
+| Anonymous identity | `web/app/realtime/ws.ts` | `bakawatch.anon.uid`, `bakawatch.anon.secret` | created once on first anonymous join |
 
 Facts:
 
@@ -227,7 +227,7 @@ Facts:
 
 ## Local metadata probe
 
-File: `web/src/composables/localMediaFiles.ts` `probeLocalMedia`.
+File: `web/app/composables/localMediaFiles.ts` `probeLocalMedia`.
 
 - Creates a hidden `<video preload="metadata">` over an object URL and resolves
   on `loadedmetadata`, on `error`, or after a 15 s timeout, whichever comes
@@ -241,19 +241,19 @@ Cosmetic, listed so they are not mistaken for state machines:
 
 | Timer | File | Delay | Effect |
 |-------|------|-------|--------|
-| copied flag | `web/src/composables/useCopiedFlag.ts` | 2000 ms default | clears a "Copied" label |
-| connection toast | `web/src/composables/useConnectionToast.ts` | 1000 ms first-connect grace | shows "Still connecting" only if the first connect is slow |
-| skin feedback | `web/src/components/player/skin/useSkinFeedback.ts` | 30 ms announce, 1000 ms indicator | re-announces text, clears a flashed indicator |
-| volume popover | `web/src/components/player/skin/SkinVolumeControl.vue` | 200 ms open, 100 ms close | hover intent |
-| double-click window | `web/src/components/player/skin/useSkinGestures.ts` | 350 ms | holds a single click until a possible double click is ruled out |
-| control hide on pause | `web/src/components/player/skin/VideoSkin.vue` | one `requestAnimationFrame` | hides controls in the same frame as the pause |
+| copied flag | `web/app/composables/useCopiedFlag.ts` | 2000 ms default | clears a "Copied" label |
+| connection toast | `web/app/composables/useConnectionToast.ts` | 1000 ms first-connect grace | shows "Still connecting" only if the first connect is slow |
+| skin feedback | `web/app/components/player/skin/useSkinFeedback.ts` | 30 ms announce, 1000 ms indicator | re-announces text, clears a flashed indicator |
+| volume popover | `web/app/components/player/skin/SkinVolumeControl.vue` | 200 ms open, 100 ms close | hover intent |
+| double-click window | `web/app/components/player/skin/useSkinGestures.ts` | 350 ms | holds a single click until a possible double click is ruled out |
+| control hide on pause | `web/app/components/player/skin/VideoSkin.vue` | one `requestAnimationFrame` | hides controls in the same frame as the pause |
 
 ## Library-owned client behaviour
 
-- `@pinia/colada` is installed with no options in `web/src/main.ts`; its comment
+- `@pinia/colada` is installed with no options in `web/app/main.ts`; its comment
   documents 5 s stale time and refetch on mount/focus/reconnect. Those refetches
   are library timers, not app code.
 - Toast auto-dismiss comes from vue-sonner; the `Toaster` wrapper sets a 4000 ms
-  default (`web/src/components/ui/sonner/Sonner.vue`). In-progress toasts pass
-  `duration: Infinity` (`web/src/composables/useRoomToast.ts`).
+  default (`web/app/components/ui/sonner/Sonner.vue`). In-progress toasts pass
+  `duration: Infinity` (`web/app/composables/useRoomToast.ts`).
 - Browser OTel batch processors are covered in [01](01-process-lifecycle-and-egress.md#telemetry-batch-exporters).

@@ -1,11 +1,11 @@
 # Skin root and input handling
 
-Files: `web/src/components/player/skin/VideoSkin.vue` (270 lines),
-`web/src/components/player/skin/SkinFeedback.vue` (58),
-`web/src/components/player/skin/SkinIndicator.vue` (75),
-`web/src/components/player/skin/useSkinFeedback.ts` (60),
-`web/src/components/player/skin/useSkinShortcuts.ts` (279),
-`web/src/components/player/skin/useSkinGestures.ts` (113).
+Files: `web/app/components/player/skin/VideoSkin.vue` (270 lines),
+`web/app/components/player/skin/SkinFeedback.vue` (58),
+`web/app/components/player/skin/SkinIndicator.vue` (75),
+`web/app/components/player/skin/useSkinFeedback.ts` (60),
+`web/app/components/player/skin/useSkinShortcuts.ts` (279),
+`web/app/components/player/skin/useSkinGestures.ts` (113).
 
 `VideoSkin.vue` is the app's replacement for the packaged Video.js video skin: a Vue and
 Tailwind tree that renders the same features the packaged skin does, inside the
@@ -299,5 +299,5 @@ ancestor with `opacity < 1` would cancel their backdrop blur. The layer is
 
 - Store action wrappers and `findPlayerStore` live in `skin/usePlayerSkin.ts`
   (see `skin-controls.md`).
-- Playback rights (`canControl`) come from `web/src/player/playback-rights.ts`
+- Playback rights (`canControl`) come from `web/app/player/playback-rights.ts`
   (see `player-runtime.md`).

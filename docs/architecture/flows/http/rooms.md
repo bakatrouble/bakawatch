@@ -107,10 +107,10 @@ SQL audit write. WS fan-out: `room:deleted` (room-scoped). The transport treats
 `room:deleted` as a close signal for member sockets; `registry.remove_room` drops the
 membership entry. No background work.
 
-Web: `web/src/api/http/rooms.ts:deleteRoom` (attaches the anonymous pair when present) →
+Web: `web/app/api/http/rooms.ts:deleteRoom` (attaches the anonymous pair when present) →
 `useDeleteRoomMutation` (invalidates `['me','rooms']` and `['admin','rooms']`).
-UI: `web/src/components/room/DeleteRoomDialog.vue` via `web/src/composables/useRoomDelete.ts`
-from `web/src/pages/Room.vue`, and the same dialog from `AdminRooms.vue` for site admins.
+UI: `web/app/components/room/DeleteRoomDialog.vue` via `web/app/composables/useRoomDelete.ts`
+from `web/app/pages/Room.vue`, and the same dialog from `AdminRooms.vue` for site admins.
 
 ```mermaid
 sequenceDiagram
@@ -205,10 +205,10 @@ Store: room state read/write; identity hash read; SQL rename (one transaction: n
 eviction. WS fan-out: `room:snapshot`, `room:admission:changed`, and `room:renamed` for a
 rename. No background work.
 
-Web: `web/src/api/http/rooms.ts:patchRoomSettings` →
-`web/src/composables/useRoomSecurity.ts:sendPatch` (one field per user action; merges the
+Web: `web/app/api/http/rooms.ts:patchRoomSettings` →
+`web/app/composables/useRoomSecurity.ts:sendPatch` (one field per user action; merges the
 answer and navigates to the new id on a rename) → UI:
-`web/src/components/room/RoomSettings.vue` (password, display name, slug, default role,
+`web/app/components/room/RoomSettings.vue` (password, display name, slug, default role,
 YouTube IFrame tri-state) and `RoomSponsorBlockSettings.vue` (SponsorBlock).
 
 ```mermaid
@@ -264,7 +264,7 @@ Handler chain: `crates/api/src/routes/rooms/role.rs:update_participant_role` →
 
 Store: room state read/write (role + action log). No background work.
 Web: `updateParticipantRole` → `useParticipantModeration.setRole` →
-`web/src/components/room/RoomPresence.vue` co-host toggle → `RoomSidebarBody.vue`.
+`web/app/components/room/RoomPresence.vue` co-host toggle → `RoomSidebarBody.vue`.
 
 ---
 

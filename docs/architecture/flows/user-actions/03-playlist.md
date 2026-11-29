@@ -4,7 +4,7 @@ Scope: adding a URL, previewing and importing a playlist link, sharing a local
 file, reordering by drag, removing, retrying, re-adding
 and advancing, skipping, and the resolver follow-ups that fill item metadata.
 
-Where the UI lives: `web/src/components/playlist/PlaylistPanel.vue` and
+Where the UI lives: `web/app/components/playlist/PlaylistPanel.vue` and
 `PlaylistRowActions.vue` inside the room sidebar's Playlist tab. The add form
 and the row actions render only when `canMutate` is true (owner/co-host).
 The playlist is a **queue**: the head is the playing item; clicking a row
@@ -13,7 +13,7 @@ never switches playback (the socket has no select message; only
 
 State source of truth: the server fans out `room:snapshot` after every
 mutation; the frontend ignores HTTP answer bodies and re-renders from the
-snapshot (`web/src/composables/usePlaylist.ts`, `web/src/stores/room.ts:onSnapshot`).
+snapshot (`web/app/composables/usePlaylist.ts`, `web/app/stores/room.ts:onSnapshot`).
 Because of that, the actor's own optimistic state is limited to the drag
 reorder preview.
 
@@ -31,11 +31,11 @@ verified against the room's stored identity hash.
 
 **Frontend chain.**
 
-1. `onAdd` → `isPlaylistLink(url)` (`web/src/composables/playlistImport.ts`
+1. `onAdd` → `isPlaylistLink(url)` (`web/app/composables/playlistImport.ts`
    checks for a `list=` query parameter on an http(s) URL). A playlist link
    goes to action 2; otherwise:
-2. `PlaylistController.addUrl` (`web/src/composables/usePlaylist.ts`) →
-   `web/src/api/http/playlist.ts:addPlaylistUrl` →
+2. `PlaylistController.addUrl` (`web/app/composables/usePlaylist.ts`) →
+   `web/app/api/http/playlist.ts:addPlaylistUrl` →
    `POST /api/rooms/{id}/playlist/items` body `{url, identity?}` (the
    anonymous pair is attached by `identityFields()` when localStorage holds
    one).
@@ -174,8 +174,8 @@ selected count, and `Import (n)` in the footer. A truncated list shows
 **Where it starts.** `PlaylistImportDialog.vue` footer → `Import (n)` →
 `onImport` → `controller.confirmImport(previewId, selected)`.
 
-**Frontend chain.** `confirmImport` (`web/src/composables/usePlaylist.ts`) →
-`web/src/api/http/playlist.ts:importPlaylist` →
+**Frontend chain.** `confirmImport` (`web/app/composables/usePlaylist.ts`) →
+`web/app/api/http/playlist.ts:importPlaylist` →
 `POST /api/rooms/{id}/playlist/import` body `{previewId, entryIds, identity?}`.
 The per-entry `outcome` is stored as `importResult` and rendered:
 `Added n, skipped n, failed n.` `importPending` disables the button. The
@@ -247,9 +247,9 @@ sequenceDiagram
 
 **Where it starts.** `PlaylistPanel.vue` → `Share Local File` button →
 `onShare` → `share.pickAndShare()`. The file picker is
-`web/src/composables/localMediaFiles.ts` (File System Access API when
+`web/app/composables/localMediaFiles.ts` (File System Access API when
 available, else the hidden `<input type=file>` in
-`web/src/components/playlist/LocalFilePicker.vue`).
+`web/app/components/playlist/LocalFilePicker.vue`).
 
 **Preconditions.** `canMutate`; `props.share` exists; the file is non-empty
 and its MIME is video/audio (`resolveShareableMimeType`).
@@ -365,7 +365,7 @@ sequenceDiagram
 **Where it starts.** A playlist row in `PlaylistPanel.vue`; drag only when
 `canMutate` and `index !== 0` (the head is pinned), on the primary button,
 and not starting on a button/link/input
-(`web/src/composables/playlistDrag.ts`).
+(`web/app/composables/playlistDrag.ts`).
 
 **Preconditions.** Owner/co-host. The row's current item cannot be dragged.
 
@@ -376,7 +376,7 @@ and not starting on a button/link/input
    with a FLIP animation; the displayed order is local (`dragOrder`).
 3. On release the final order is compared with the order at drag start; if it
    changed, `options.moveItem(id, to)` → `usePlaylist.moveItem` →
-   `web/src/api/http/playlist.ts:movePlaylistItem` →
+   `web/app/api/http/playlist.ts:movePlaylistItem` →
    `POST /api/rooms/{id}/playlist/items/{itemId}/move {toIndex, identity?}`.
 4. The optimistic order is dropped when the server snapshot changes the item
    list.
@@ -521,7 +521,7 @@ track menus read the merged item.
 
 ## 12. Server-supported playlist actions with no UI trigger
 
-These message types are implemented but nothing in `web/src` sends them
+These message types are implemented but nothing in `web/app` sends them
 (grep: only generated types and the action-log labels):
 
 The player write-backs `playlist:item:error`, `playlist:item:duration`, and
