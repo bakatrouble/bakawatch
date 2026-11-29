@@ -121,10 +121,10 @@ clicking it seeks to the chapter start.
     @reference "../../../style.css";
 
     .skin-chapter-title {
-        @apply max-w-[12rem] min-w-0 cursor-pointer truncate rounded text-left text-sm text-white/80 outline-2 -outline-offset-2 outline-transparent transition-[color,outline-color] duration-150 ease-out hover:text-white focus-visible:outline-2 focus-visible:outline-white;
+        @apply max-w-[12rem] min-w-0 truncate rounded text-left text-sm text-white/80 outline-2 -outline-offset-2 outline-transparent transition-[color,outline-color] duration-150 ease-out hover:text-white focus-visible:outline-2 focus-visible:outline-white;
     }
 
     .skin-time-display-toggle {
-        @apply cursor-pointer rounded outline-2 -outline-offset-2 outline-transparent transition-[outline-color,outline-offset] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+        @apply rounded outline-2 -outline-offset-2 outline-transparent transition-[outline-color,outline-offset] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
     }
 </style>

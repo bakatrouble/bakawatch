@@ -385,7 +385,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     @reference "../../../style.css";
 
     .skin-settings-menu-trigger {
-        @apply cursor-pointer text-inherit hover:bg-skin-surface-hover hover:text-current;
+        @apply text-inherit hover:bg-skin-surface-hover hover:text-current;
     }
 
     .skin-settings-menu-trigger-icon {
@@ -397,7 +397,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     }
 
     .skin-settings-menu-back {
-        @apply mb-0.5 flex w-full cursor-pointer items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-start leading-5 whitespace-nowrap outline-2 -outline-offset-2 outline-transparent transition-[background-color,color] duration-150 hover:bg-skin-surface-hover focus:bg-skin-surface-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+        @apply mb-0.5 flex w-full items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-start leading-5 whitespace-nowrap outline-2 -outline-offset-2 outline-transparent transition-[background-color,color] duration-150 hover:bg-skin-surface-hover focus:bg-skin-surface-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
     }
 
     .skin-settings-menu-divider {

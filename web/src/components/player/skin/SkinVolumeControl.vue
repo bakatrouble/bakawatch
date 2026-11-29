@@ -216,7 +216,7 @@ volume popover behaviour and styling.
     @reference "../../../style.css";
 
     .skin-volume-control-button {
-        @apply cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
+        @apply bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
     }
 
     .skin-volume-control-popover {

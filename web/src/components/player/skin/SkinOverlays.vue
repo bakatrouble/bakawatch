@@ -162,7 +162,7 @@ overlays; the spinner uses the shared spin animation.
     }
 
     .skin-overlays-error-button {
-        @apply cursor-pointer rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-black outline-2 -outline-offset-2 outline-transparent transition-[background-color] duration-150 hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+        @apply rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-black outline-2 -outline-offset-2 outline-transparent transition-[background-color] duration-150 hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
     }
 
     .skin-overlays-title {

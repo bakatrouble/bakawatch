@@ -266,7 +266,7 @@ hlsjs-video::cue {
 
 @utility skin-menu-item {
     /* w-full: a button does not stretch to its container, so rows need it to fill the menu. */
-    @apply flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-skin-surface-hover focus:bg-skin-surface-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+    @apply flex w-full items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-skin-surface-hover focus:bg-skin-surface-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
 }
 
 /* Settings menus, one layout for every view: a column whose fixed head (back row,

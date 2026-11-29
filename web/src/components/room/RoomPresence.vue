@@ -75,7 +75,7 @@ Data comes from the room feed's presenceUsers.
                     <dropdown-menu-trigger as-child>
                         <button
                             type="button"
-                            class="room-presence-user cursor-pointer hover:bg-muted"
+                            class="room-presence-user hover:bg-muted"
                             :aria-label="`Actions for ${user.name}`"
                         >
                             <room-presence-row :user="user" />

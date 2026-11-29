@@ -133,7 +133,7 @@ visibility rules.
     }
 
     .skin-center-controls-seek {
-        @apply pointer-events-auto grid size-9 cursor-pointer touch-manipulation place-items-center rounded-full border-0 bg-skin-scrim p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-skin-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
+        @apply pointer-events-auto grid size-9 touch-manipulation place-items-center rounded-full border-0 bg-skin-scrim p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-skin-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
     }
 
     .skin-center-controls-seek-label-back {

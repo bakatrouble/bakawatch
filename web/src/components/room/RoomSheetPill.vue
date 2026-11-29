@@ -38,7 +38,7 @@
     }
 
     .room-sheet-pill {
-        @apply flex h-9 touch-none cursor-pointer flex-col items-center gap-1 rounded-full border border-border bg-card px-4 pt-1.5 pb-1 text-xs font-medium text-foreground shadow-md;
+        @apply flex h-9 touch-none flex-col items-center gap-1 rounded-full border border-border bg-card px-4 pt-1.5 pb-1 text-xs font-medium text-foreground shadow-md;
         transition:
             opacity 200ms ease-out,
             transform 200ms ease-out;

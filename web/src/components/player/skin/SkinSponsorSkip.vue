@@ -91,6 +91,6 @@
     @reference "../../../style.css";
 
     .skin-sponsor-skip {
-        @apply shrink-0 cursor-pointer rounded-full bg-white/20 px-3 py-1 text-xs whitespace-nowrap text-white transition-colors hover:bg-white/30;
+        @apply shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs whitespace-nowrap text-white transition-colors hover:bg-white/30;
     }
 </style>

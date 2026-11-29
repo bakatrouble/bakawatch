@@ -89,6 +89,6 @@ captions button availability.
     @reference "../../../style.css";
 
     .skin-captions-button {
-        @apply cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
+        @apply bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
     }
 </style>

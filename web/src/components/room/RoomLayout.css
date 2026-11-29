@@ -101,7 +101,7 @@
 
 /* Narrow screens: the strip of video left of the panel closes it. */
 .room-strip-close {
-    @apply absolute inset-y-0 left-0 z-10 cursor-pointer bg-transparent;
+    @apply absolute inset-y-0 left-0 z-10 bg-transparent;
     width: calc(100% - var(--room-panel-width));
 }
 

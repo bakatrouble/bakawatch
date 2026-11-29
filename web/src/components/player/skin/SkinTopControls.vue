@@ -112,7 +112,7 @@ mirroring the packaged buttons.
                 class="skin-ctrl-btn bg-transparent text-inherit"
                 :class="
                     castSupported
-                        ? 'cursor-pointer hover:bg-skin-surface-hover hover:text-current'
+                        ? 'hover:bg-skin-surface-hover hover:text-current'
                         : 'cursor-not-allowed opacity-50'
                 "
                 @click="promptCast"
@@ -183,6 +183,6 @@ mirroring the packaged buttons.
     @reference "../../../style.css";
 
     .skin-top-controls-button {
-        @apply cursor-pointer bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
+        @apply bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
     }
 </style>

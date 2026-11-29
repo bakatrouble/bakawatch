@@ -28,7 +28,7 @@
         :disabled="disabled"
         :class="
             cn(
-                'inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 px-3 text-sm font-medium transition-colors select-none',
+                'inline-flex shrink-0 items-center justify-center gap-1.5 px-3 text-sm font-medium transition-colors select-none',
                 'first:rounded-l-[calc(var(--radius)-1px)] last:rounded-r-[calc(var(--radius)-1px)]',
                 'focus-visible:ring-ring focus-visible:ring-1 focus-visible:outline-none',
                 'disabled:pointer-events-none disabled:opacity-50',
