@@ -2,7 +2,7 @@ import { Server } from 'node:http';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type Plugin } from 'vite';
-import { gitRevision } from './git-revision';
+import { gitRevision } from './git-revision.ts';
 
 // Video.js v10 registers these custom elements; the Vue skin now only
 // needs the player provider plus the HLS and media elements (the store and
