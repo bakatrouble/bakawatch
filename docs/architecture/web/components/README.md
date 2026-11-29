@@ -39,7 +39,7 @@ component's behaviour depends on them.
 | --- | --- |
 | `components/account` | `AccountControls` |
 | `components/admin` | `AdminRooms`, `AdminUsers` |
-| `components/auth` | `AuthModal`, `LoginForm`, `PasswordForm`, `RegisterForm` |
+| `components/auth` | `AuthModal`, `AuthSignIn`, `PasswordForm`, `AuthSignUp` |
 | `components/common` | `LoadingRows` |
 | `components/dialogs` | `AccountDialog`, `MyRoomsDialog`, `SettingsDialog` |
 | `components/docs` | `DocsBar` |

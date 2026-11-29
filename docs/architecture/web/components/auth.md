@@ -1,8 +1,8 @@
 # Authentication forms and pages
 
 Source: `web/src/components/auth/AuthModal.vue`,
-`web/src/components/auth/LoginForm.vue`, `web/src/components/auth/PasswordForm.vue`,
-`web/src/components/auth/RegisterForm.vue`.
+`web/src/components/auth/AuthSignIn.vue`, `web/src/components/auth/PasswordForm.vue`,
+`web/src/components/auth/AuthSignUp.vue`.
 
 The login and register forms are used by the global modal only; the password
 form is used by the account dialog. Each form validates locally with valibot, calls the REST wrapper, then
@@ -16,7 +16,7 @@ switch modes.
 
 Props: none. Emits: none. Exposes: nothing.
 
-Children: `Dialog`, `LoginForm`, `RegisterForm`.
+Children: `Dialog`, `AuthSignIn`, `AuthSignUp`.
 
 Store: `useAuthModalStore()` with `storeToRefs` → `open`, `mode`.
 
@@ -35,21 +35,26 @@ Functions:
   route asked for a page, the modal then pushes it with `router.push`.
 
 Template: `Dialog` with `:open`, `:title`, `:description`, `@update:open`. Body:
-`LoginForm` (with `id-prefix="modal-login"`) when `mode === 'login'`, else
-`RegisterForm` (`id-prefix="modal-register"`); both listen to `@success`.
+`AuthSignIn` (with `id-prefix="modal-login"`) when `mode === 'login'`, else
+`AuthSignUp` (`id-prefix="modal-register"`); both listen to `@success`.
 Below: a note with a `<button class="link-inline">` that calls
 `store.setMode('register')` or `store.setMode('login')`.
 
 Because the two forms have different `v-if`/`v-else` branches, switching mode
 unmounts the current form and its local field state.
 
-## `LoginForm.vue`
+## `AuthSignIn.vue`
 
 Purpose: username/password login plus the OIDC button.
 
+Built from the uipkge Vue `auth-sign-in` block (`https://uipkge.dev/vue/blocks/auth-sign-in/`),
+with what the app does not use removed: the card chrome (the modal is the card),
+email, remember-me, forgot-password, GitHub/Google and the sign-up footer. The
+OIDC row is the block's separator and button layout with one provider.
+
 Props: `idPrefix?: string`. Emits: `success` (no payload). Exposes: nothing.
 
-Children: `Input`, `Button`, `Alert`.
+Children: `Label`, `Input`, `Button`, `Separator`, `Alert`.
 
 Store/composable and API: `useSession().fetchMe`; `useLoginMutation()` →
 `POST /api/auth/login` with `{username, password}` (invalidates `['me']` on
@@ -86,15 +91,19 @@ Server error mapping (`api/http/auth.ts`): 401 "Wrong username or password.",
 403 `account_disabled` "This account is disabled.", 403 "Local accounts are
 disabled.", 429 "Too many login attempts, try again in Ns." (from
 `Retry-After`), otherwise the problem text. Errors render in an `Alert`
-(`color="error"`, `role="alert"`).
+(`variant="destructive"`, `role="alert"`).
 
-## `RegisterForm.vue`
+## `AuthSignUp.vue`
 
 Purpose: local registration plus the same OIDC button.
 
+Built from the uipkge Vue `auth-sign-up` block (`https://uipkge.dev/vue/blocks/auth-sign-up/`),
+with what the app does not use removed: the card chrome, full name, email, the
+confirm-password field, the terms gate, GitHub/Google and the sign-in footer.
+
 Props: `idPrefix?: string`. Emits: `success`. Exposes: nothing.
 
-Children: `Input`, `Button`.
+Children: `Label`, `Input`, `Button`, `Separator`, `Alert`.
 
 Composable/API: `useSession().fetchMe`; `useRegisterMutation()` →
 `POST /api/auth/register`; `usePasswordMinLength()` (server minimum from
@@ -171,7 +180,7 @@ pushes that page (`takeAfterLogin()`), and a plain login closes the modal.
 ```mermaid
 sequenceDiagram
     actor U as "User"
-    participant F as "LoginForm"
+    participant F as "AuthSignIn"
     participant M as "useLoginMutation"
     participant S as "session store"
     participant P as "parent (modal or page)"

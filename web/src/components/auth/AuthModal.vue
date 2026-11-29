@@ -19,8 +19,8 @@
         Dialog as UiDialog,
     } from '@/components/ui/dialog';
     import { useAuthModalStore } from '../../stores/auth-modal';
-    import LoginForm from './LoginForm.vue';
-    import RegisterForm from './RegisterForm.vue';
+    import AuthSignIn from './AuthSignIn.vue';
+    import AuthSignUp from './AuthSignUp.vue';
 
     const store = useAuthModalStore();
     const router = useRouter();
@@ -55,8 +55,8 @@
                 <dialog-title>{{ title }}</dialog-title>
                 <dialog-description>{{ description }}</dialog-description>
             </dialog-header>
-            <login-form v-if="mode === 'login'" id-prefix="modal-login" @success="onSuccess" />
-            <register-form v-else id-prefix="modal-register" @success="onSuccess" />
+            <auth-sign-in v-if="mode === 'login'" id-prefix="modal-login" @success="onSuccess" />
+            <auth-sign-up v-else id-prefix="modal-register" @success="onSuccess" />
             <p class="form-note">
                 <template v-if="mode === 'login'">
                     No account?

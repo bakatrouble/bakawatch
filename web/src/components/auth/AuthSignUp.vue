@@ -1,13 +1,20 @@
 <!--
-  Shared registration form: local registration + OIDC button. Used inside
-  AuthModal. On success the parent decides what happens next (modal closes);
-  the session refresh lives here.
+  Registration form inside AuthModal: username and password, then the OIDC row.
+  Adapted from the uipkge Vue auth-sign-up block. Dropped from the block: the
+  card chrome (the modal is the card), full name, email, the confirm-password
+  field, the terms gate, GitHub/Google and the sign-in footer. The app's
+  registration takes a username and a password checked against the server's
+  minimum length; AuthModal owns the switch back to log in.
+  Success goes to the parent; the session refresh lives here.
 -->
 <script setup lang="ts">
     import * as v from 'valibot';
     import { computed, ref } from 'vue';
+    import { Alert } from '@/components/ui/alert';
     import { Button as UiButton } from '@/components/ui/button';
     import { Input as UiInput } from '@/components/ui/input';
+    import { Label as UiLabel } from '@/components/ui/label';
+    import { Separator } from '@/components/ui/separator';
     import { api } from '../../api';
     import { useRegisterMutation } from '../../api/mutations';
     import { usePasswordMinLength } from '../../composables/usePasswordMinLength';
@@ -73,54 +80,42 @@
 </script>
 
 <template>
-    <div>
-        <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
-            <label class="field-label" :for="usernameId">
-                Username (3–32 chars, letters/digits/_ . -)
+    <div class="flex flex-col gap-4">
+        <form class="flex flex-col gap-4" @submit.prevent="onSubmit">
+            <div class="grid gap-2">
+                <ui-label :for="usernameId">Username (3–32 chars, letters/digits/_ . -)</ui-label>
                 <ui-input
+                    :id="usernameId"
                     v-model="username"
                     class="input-tint"
-                    :id="usernameId"
+                    name="username"
                     type="text"
                     autocomplete="username"
                 />
-            </label>
-            <label class="field-label" :for="passwordId">
-                Password (min {{ minPassword }} chars)
+            </div>
+            <div class="grid gap-2">
+                <ui-label :for="passwordId">Password (min {{ minPassword }} chars)</ui-label>
                 <ui-input
+                    :id="passwordId"
                     v-model="password"
                     class="input-tint"
-                    :id="passwordId"
+                    name="password"
                     type="password"
                     autocomplete="new-password"
                 />
-            </label>
-            <ui-button class="mt-1 w-full" type="submit" :disabled="busy">
+            </div>
+            <ui-button type="submit" class="w-full" :disabled="busy">
                 {{ busy ? 'Registering…' : 'Register' }}
             </ui-button>
         </form>
-        <p v-if="error !== ''" class="mt-3 text-center text-sm text-red-400">{{ error }}</p>
-        <div class="register-form-divider">
-            <span class="h-px flex-1 bg-border" />
-            or
-            <span class="h-px flex-1 bg-border" />
+        <alert v-if="error !== ''" variant="destructive" :title="error" />
+        <div class="flex items-center gap-3">
+            <separator class="flex-1" />
+            <span class="text-muted-foreground text-xs uppercase">or continue with</span>
+            <separator class="flex-1" />
         </div>
-        <ui-button
-            class="w-full"
-            variant="secondary"
-            type="button"
-            :disabled="busy"
-            @click="onOidc"
-        >
+        <ui-button variant="outline" type="button" class="w-full" :disabled="busy" @click="onOidc">
             Continue with OIDC
         </ui-button>
     </div>
 </template>
-
-<style scoped>
-    @reference "../../style.css";
-
-    .register-form-divider {
-        @apply my-4 flex items-center gap-2 text-xs text-muted-foreground;
-    }
-</style>

@@ -129,8 +129,8 @@ flowchart TB
     shell --> accountDlg["AccountDialog"]
     shell --> roomsDlg["MyRoomsDialog"]
     shell --> settingsDlg["SettingsDialog"]
-    auth --> loginForm["LoginForm"]
-    auth --> registerForm["RegisterForm"]
+    auth --> authSignIn["AuthSignIn"]
+    auth --> authSignUp["AuthSignUp"]
     accountDlg --> passwordForm["PasswordForm"]
     roomsDlg --> loadingRows["LoadingRows"]
 ```
