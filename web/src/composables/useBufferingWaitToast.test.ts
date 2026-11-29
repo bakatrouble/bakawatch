@@ -5,43 +5,47 @@ import { useBufferingWaitToast } from './useBufferingWaitToast';
 
 interface ToastRecord {
     id?: string | number;
+    type?: string;
     title?: string;
     description?: string;
-    color?: string;
-    actions?: { label: string }[];
+    action?: { label: string; onClick: () => void };
 }
 
+// The toast list the app's toaster would render. Like sonner, a call with the
+// id of a toast already shown updates that toast instead of adding one.
 const fake = vi.hoisted(() => {
     const toasts: ToastRecord[] = [];
     let counter = 0;
     const clock = { nowMs: 5_000 };
-    return { toasts, nextId: () => `toast-${++counter}`, clock };
+    const show = (type: string, title: string, data: ToastRecord = {}) => {
+        const id = data.id ?? `toast-${++counter}`;
+        const record = { ...data, id, type, title };
+        const index = toasts.findIndex((item) => item.id === id);
+        if (index === -1) {
+            toasts.push(record);
+        } else {
+            toasts[index] = { ...toasts[index], ...record };
+        }
+        return id;
+    };
+    return { toasts, show, clock };
 });
 
 vi.mock('../player/server-clock', () => ({
     serverNowEstimateMs: () => fake.clock.nowMs,
 }));
 
-vi.mock('@nuxt/ui/composables', () => ({
-    useToast: () => ({
-        toasts: { value: fake.toasts },
-        add: (body: ToastRecord) => {
-            fake.toasts.push({ id: body.id ?? fake.nextId(), ...body });
-        },
-        update: (id: string | number, patch: Partial<ToastRecord>) => {
-            const index = fake.toasts.findIndex((item) => item.id === id);
-            if (index !== -1) {
-                fake.toasts[index] = { ...fake.toasts[index], ...patch };
-            }
-        },
-        remove: (id: string | number) => {
+vi.mock('vue-sonner', () => ({
+    toast: Object.assign((title: string, data?: ToastRecord) => fake.show('default', title, data), {
+        error: (title: string, data?: ToastRecord) => fake.show('error', title, data),
+        success: (title: string, data?: ToastRecord) => fake.show('success', title, data),
+        warning: (title: string, data?: ToastRecord) => fake.show('warning', title, data),
+        loading: (title: string, data?: ToastRecord) => fake.show('loading', title, data),
+        dismiss: (id: string | number) => {
             const index = fake.toasts.findIndex((item) => item.id === id);
             if (index !== -1) {
                 fake.toasts.splice(index, 1);
             }
-        },
-        clear: () => {
-            fake.toasts.length = 0;
         },
     }),
 }));
@@ -88,10 +92,11 @@ describe('useBufferingWaitToast', () => {
         expect(fake.toasts).toHaveLength(1);
         expect(fake.toasts[0]).toMatchObject({
             id: 'room-wait',
+            type: 'loading',
             title: 'Playback is waiting',
             description: 'Waiting for Ada…',
         });
-        expect(fake.toasts[0]?.actions).toBeUndefined();
+        expect(fake.toasts[0]?.action).toBeUndefined();
     });
 
     it('offers the owner Play anyway as the toast action', async () => {
@@ -100,7 +105,7 @@ describe('useBufferingWaitToast', () => {
         const { playback } = setup({ canRelease: true, onRelease });
         await show(playback, playbackWith({ wait: { viewers: ['u1', 'u2'], capped: [] } }));
         expect(fake.toasts[0]?.description).toBe('Waiting for Ada, Lin…');
-        expect(fake.toasts[0]?.actions).toEqual([{ label: 'Play anyway', onClick: onRelease }]);
+        expect(fake.toasts[0]?.action).toEqual({ label: 'Play anyway', onClick: onRelease });
     });
 
     it('shows no toast when the wait is only this viewer own buffering', async () => {
@@ -125,7 +130,7 @@ describe('useBufferingWaitToast', () => {
         await show(playback, playbackWith({ wait: { viewers: ['u1'], capped: [] } }));
         expect(fake.toasts).toHaveLength(1);
         expect(fake.toasts[0]?.description).toBe('Waiting for Ada…');
-        expect(fake.toasts[0]?.actions).toEqual([{ label: 'Play anyway', onClick: onRelease }]);
+        expect(fake.toasts[0]?.action).toEqual({ label: 'Play anyway', onClick: onRelease });
     });
 
     it('updates the same toast when the waiting viewers change', async () => {
@@ -153,7 +158,7 @@ describe('useBufferingWaitToast', () => {
         expect(fake.toasts[0]).toMatchObject({
             title: 'Playback resumed',
             description: 'Stopped waiting for Ada after 30 s',
-            color: 'warning',
+            type: 'warning',
         });
         // The same notice on a later control frame does not toast again.
         await show(playback, playbackWith({ stallNotice: { userIds: ['u1'], atMs: 5_000 } }));

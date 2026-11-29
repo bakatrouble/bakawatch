@@ -4,13 +4,24 @@ import { useRoomActionToast, useRoomErrorToast } from './useRoomErrorToast';
 
 const added: unknown[] = [];
 
-vi.mock('@nuxt/ui/composables', () => ({
-    useToast: () => ({
-        add: (toast: unknown) => {
-            added.push(toast);
-        },
-    }),
-}));
+// Records each sonner call as one flat object: the title, its options, and the toast type.
+vi.mock('vue-sonner', () => {
+    const record =
+        (type: string) =>
+        (title: string, data: Record<string, unknown> = {}) => {
+            added.push({ title, type, ...data });
+            return data.id ?? 'toast';
+        };
+    return {
+        toast: Object.assign(record('default'), {
+            error: record('error'),
+            success: record('success'),
+            warning: record('warning'),
+            loading: record('loading'),
+            dismiss: vi.fn(),
+        }),
+    };
+});
 
 type Handler = (message: never) => void;
 
@@ -45,7 +56,7 @@ describe('useRoomActionToast', () => {
         added.length = 0;
         useRoomActionToast()('The playlist is full.');
         expect(added).toEqual([
-            { title: 'Room error', description: 'The playlist is full.', color: 'error' },
+            { title: 'Room error', description: 'The playlist is full.', type: 'error' },
         ]);
     });
 });
@@ -60,7 +71,7 @@ describe('useRoomErrorToast', () => {
         expect(added[0]).toMatchObject({
             title: 'Room error',
             description: 'Unauthorized.',
-            color: 'error',
+            type: 'error',
         });
         controller.dispose();
     });

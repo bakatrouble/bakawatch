@@ -11,9 +11,11 @@ async function recordToasts(page: Page): Promise<void> {
         const seen: string[] = [];
         (window as unknown as { __roomToastLog: string[] }).__roomToastLog = seen;
         new MutationObserver(() => {
-            // Toast text lives in the list item (the aria-hidden live region is
-            // only filled after two frames, too late for a short reconnect).
-            for (const element of document.querySelectorAll('li[data-slot], [role="alert"]')) {
+            // Toast text lives in the sonner list item (the aria-hidden live region
+            // is only filled after two frames, too late for a short reconnect).
+            for (const element of document.querySelectorAll(
+                '[data-sonner-toast], [role="alert"]',
+            )) {
                 const text = (element.textContent ?? '').trim();
                 if (text !== '' && !seen.includes(text)) {
                     seen.push(text);

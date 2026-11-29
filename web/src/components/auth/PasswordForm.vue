@@ -1,10 +1,10 @@
 // Password add/change form: current password shown only when a // password is already set; minimum
 length from a shared constant.
 <script setup lang="ts">
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UInput from '@nuxt/ui/components/Input.vue';
     import * as v from 'valibot';
     import { computed, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Input as UiInput } from '@/components/ui/input';
     import { useChangePasswordMutation } from '../../api/mutations';
     import { usePasswordMinLength } from '../../composables/usePasswordMinLength';
 
@@ -79,7 +79,7 @@ length from a shared constant.
         <form class="password-form" @submit.prevent="onSubmit">
             <label v-if="props.hasPassword" class="field-stack text-sm" for="account-current">
                 Current password
-                <u-input
+                <ui-input
                     v-model="currentPassword"
                     class="input-tint"
                     id="account-current"
@@ -89,7 +89,7 @@ length from a shared constant.
             </label>
             <label class="field-stack text-sm" for="account-new">
                 New password (min {{ minPassword }} chars)
-                <u-input
+                <ui-input
                     v-model="newPassword"
                     class="input-tint"
                     id="account-new"
@@ -99,7 +99,7 @@ length from a shared constant.
             </label>
             <label class="field-stack text-sm" for="account-confirm">
                 Confirm new password
-                <u-input
+                <ui-input
                     v-model="confirmPassword"
                     class="input-tint"
                     id="account-confirm"
@@ -107,9 +107,9 @@ length from a shared constant.
                     autocomplete="new-password"
                 />
             </label>
-            <u-button class="mt-1 self-start" type="submit" :disabled="busy">
+            <ui-button class="mt-1 self-start" type="submit" :disabled="busy">
                 {{ busy ? 'Saving…' : props.hasPassword ? 'Change password' : 'Add password' }}
-            </u-button>
+            </ui-button>
         </form>
         <p v-if="error !== ''" class="mt-3 text-sm text-red-400">{{ error }}</p>
         <p v-if="done !== ''" class="mt-3 text-sm text-green-400">{{ done }}</p>

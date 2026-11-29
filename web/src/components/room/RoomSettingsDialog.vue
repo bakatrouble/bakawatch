@@ -3,8 +3,15 @@ holds the Danger zone's Delete room (shown only when canDelete). The page gates 
 v-if on canSettings.
 <script setup lang="ts">
     import { Trash2Icon } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UModal from '@nuxt/ui/components/Modal.vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import {
+        DialogContent,
+        DialogDescription,
+        DialogFooter,
+        DialogHeader,
+        DialogTitle,
+        Dialog as UiDialog,
+    } from '@/components/ui/dialog';
     import type { RoomSecurityController } from '../../composables/useRoomSecurity';
     import RoomSettings from './RoomSettings.vue';
 
@@ -33,14 +40,15 @@ v-if on canSettings.
 </script>
 
 <template>
-    <u-modal
-        :open="props.open"
-        title="Room settings"
-        description="Name, slug, join password, default join role, YouTube player and SponsorBlock for this room."
-        :ui="{ content: 'max-h-[80vh] overflow-y-auto sm:max-w-lg' }"
-        @update:open="onOpenChange"
-    >
-        <template #body>
+    <ui-dialog :open="props.open" @update:open="onOpenChange">
+        <dialog-content class="max-h-[80vh] overflow-y-auto sm:max-w-lg">
+            <dialog-header>
+                <dialog-title>Room settings</dialog-title>
+                <dialog-description>
+                    Name, slug, join password, default join role, YouTube player and SponsorBlock
+                    for this room.
+                </dialog-description>
+            </dialog-header>
             <room-settings
                 :controller="props.controller"
                 :is-owner="props.isOwner ?? true"
@@ -57,16 +65,21 @@ v-if on canSettings.
                     Deleting the room ends it for everyone in it. You confirm with the room slug on
                     the next step.
                 </p>
-                <u-button type="button" color="error" variant="outline" @click="onDelete">
+                <ui-button
+                    type="button"
+                    variant="outline"
+                    class="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    @click="onDelete"
+                >
                     <trash2-icon class="size-3.5" aria-hidden="true" />
                     Delete room
-                </u-button>
+                </ui-button>
             </section>
-        </template>
-        <template #footer>
-            <u-button type="button" color="neutral" variant="subtle" @click="emit('close')">
-                Done
-            </u-button>
-        </template>
-    </u-modal>
+            <dialog-footer>
+                <ui-button type="button" variant="secondary" @click="emit('close')">
+                    Done
+                </ui-button>
+            </dialog-footer>
+        </dialog-content>
+    </ui-dialog>
 </template>

@@ -1,8 +1,9 @@
 <script setup lang="ts">
-    import UApp from '@nuxt/ui/components/App.vue';
     import { useEventListener } from '@vueuse/core';
     import { computed, onMounted, ref } from 'vue';
     import { useRoute } from 'vue-router';
+    import { Toaster } from '@/components/ui/sonner';
+    import { TooltipProvider } from '@/components/ui/tooltip';
     import logoSvg from '../assets/favicon.svg';
     import AccountControls from './components/account/AccountControls.vue';
     import AuthModal from './components/auth/AuthModal.vue';
@@ -32,14 +33,16 @@
     }
     onMounted(syncFullscreen);
     useEventListener(document, 'fullscreenchange', syncFullscreen);
-    const toaster = computed(() => ({
-        position: 'bottom-center' as const,
-        portal: inFullscreen.value ? ':fullscreen' : true,
-    }));
+    // The toaster portals to the body, or into the fullscreen element while one is open
+    // (the same target the subtitle style dialog uses), since the body is not shown then.
+    const toasterTarget = computed<string | HTMLElement>(() => {
+        const fullscreen = document.fullscreenElement;
+        return inFullscreen.value && fullscreen instanceof HTMLElement ? fullscreen : 'body';
+    });
 </script>
 
 <template>
-    <u-app :toaster="toaster">
+    <tooltip-provider>
         <div class="app-root app-shell">
             <header v-if="!isBare" class="border-b border-border">
                 <div class="app-header-inner">
@@ -70,8 +73,11 @@
             <account-dialog v-model:open="accountDialog.open" />
             <my-rooms-dialog v-model:open="myRooms.open" />
             <settings-dialog v-model:open="settingsDialog.open" />
+            <teleport :to="toasterTarget">
+                <toaster position="bottom-center" />
+            </teleport>
         </div>
-    </u-app>
+    </tooltip-provider>
 </template>
 
 <style scoped>

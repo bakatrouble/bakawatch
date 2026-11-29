@@ -13,6 +13,8 @@ export default [
             'node_modules/**',
             'src/api/generated/**',
             'src/realtime/generated/**',
+            // Vendored shadcn-vue primitives (uipkge registry); kept as installed.
+            'src/components/ui/**',
             'auto-imports.d.ts',
             'components.d.ts',
         ],

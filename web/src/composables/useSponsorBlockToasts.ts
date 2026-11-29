@@ -2,9 +2,10 @@
 // Cancel while the room waits out the grace before a skip, and a "Skipped
 // sponsor" toast with Undo after it. Everyone sees both; only owners and
 // co-hosts get the actions. All toast code for SponsorBlock lives here, on
-// Nuxt UI's useToast, so the shared in-progress toast helper can replace it.
-import { useToast } from '@nuxt/ui/composables';
+// vue-sonner's toast, so the shared in-progress toast helper stays separate.
+
 import { type Ref, watch } from 'vue';
+import { type Action, toast } from 'vue-sonner';
 import { type SponsorPlaybackView, sponsorCategoryLabel } from '../player/sponsorblock';
 import type { SponsorCommandType } from './useRoomPlayback';
 
@@ -22,42 +23,33 @@ interface SponsorToastOptions {
 }
 
 export function useSponsorBlockToasts(options: SponsorToastOptions): void {
-    const toast = useToast();
     // Start (seconds) of the segment the in-progress toast is showing.
     let skippingStart: number | null = null;
     // Server time of the last skip already announced; the first view only
     // primes it, so joining a room does not replay an old skip.
     let announcedSkipAt: number | null | undefined;
 
-    function actionsFor(type: SponsorCommandType, label: string) {
+    // sonner shows one action per toast; guests get none.
+    function actionFor(type: SponsorCommandType, label: string): Action | undefined {
         if (!options.canControl()) {
-            return [];
+            return undefined;
         }
-        return [
-            {
-                label,
-                color: 'neutral' as const,
-                variant: 'outline' as const,
-                size: 'xs' as const,
-                onClick: () => options.send(type),
-            },
-        ];
+        return { label, onClick: () => options.send(type) };
     }
 
     function showSkipping(category: string, startSec: number): void {
-        toast.add({
+        toast(`Skipping ${sponsorCategoryLabel(category).toLowerCase()}…`, {
             id: SPONSOR_SKIPPING_TOAST_ID,
-            title: `Skipping ${sponsorCategoryLabel(category).toLowerCase()}…`,
-            duration: 0,
-            close: false,
-            actions: actionsFor('sponsorblock:cancel', 'Cancel'),
+            duration: Infinity,
+            closeButton: false,
+            action: actionFor('sponsorblock:cancel', 'Cancel'),
         });
         skippingStart = startSec;
     }
 
     function hideSkipping(): void {
         if (skippingStart !== null) {
-            toast.remove(SPONSOR_SKIPPING_TOAST_ID);
+            toast.dismiss(SPONSOR_SKIPPING_TOAST_ID);
             skippingStart = null;
         }
     }
@@ -79,11 +71,10 @@ export function useSponsorBlockToasts(options: SponsorToastOptions): void {
         if (last && lastAt !== null && lastAt !== announcedSkipAt) {
             announcedSkipAt = lastAt;
             hideSkipping();
-            toast.add({
+            toast(`Skipped ${sponsorCategoryLabel(last.category).toLowerCase()}`, {
                 id: SPONSOR_SKIPPED_TOAST_ID,
-                title: `Skipped ${sponsorCategoryLabel(last.category).toLowerCase()}`,
                 duration: SPONSOR_SKIPPED_TOAST_MS,
-                actions: actionsFor('sponsorblock:undo', 'Undo'),
+                action: actionFor('sponsorblock:undo', 'Undo'),
             });
         }
     }

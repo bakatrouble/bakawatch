@@ -3,10 +3,15 @@ the clicker may moderate opens a menu (owner only: role and kick); everyone else
 Data comes from the room feed's presenceUsers.
 <script setup lang="ts">
     import { UsersIcon } from '@lucide/vue';
-    import type { DropdownMenuItem } from '@nuxt/ui';
-    import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue';
     import { useIntervalFn } from '@vueuse/core';
     import { computed, ref } from 'vue';
+    import {
+        DropdownMenu,
+        DropdownMenuCheckboxItem,
+        DropdownMenuContent,
+        DropdownMenuItem,
+        DropdownMenuTrigger,
+    } from '@/components/ui/dropdown-menu';
     import type { ParticipantRole } from '../../api/http/rooms';
     import type { PresenceUser } from '../../composables/useRoomFeed';
     import { serverNowEstimateMs } from '../../player/server-clock';
@@ -44,35 +49,17 @@ Data comes from the room feed's presenceUsers.
         return age === null || age > STALE_MS;
     }
 
-    // The menu for one entry; empty when the clicker may take no action on it.
-    function menuItems(user: PresenceUser): DropdownMenuItem[][] {
+    // Whether the clicker may take any action on this entry: the menu is shown only then.
+    function hasMenu(user: PresenceUser): boolean {
         const actions = presenceActions(user, props.viewerRole);
-        const items: DropdownMenuItem[] = [];
-        if (actions.changeRole) {
-            // One role at a time: picking an option sets it; the current one is ignored.
-            for (const role of ROLE_OPTIONS) {
-                items.push({
-                    label: roleLabel(role),
-                    type: 'checkbox',
-                    checked: user.role === role,
-                    onUpdateChecked: (checked: boolean) => {
-                        if (checked && user.role !== role) {
-                            emit('setRole', user.userId, role);
-                        }
-                    },
-                });
-            }
+        return actions.changeRole || actions.kick;
+    }
+
+    // One role at a time: picking an option sets it; the current one is ignored.
+    function onRoleChecked(user: PresenceUser, role: ParticipantRole, checked: boolean): void {
+        if (checked && user.role !== role) {
+            emit('setRole', user.userId, role);
         }
-        if (actions.kick) {
-            items.push({
-                label: 'Kick',
-                color: 'error',
-                onSelect: () => {
-                    emit('kick', user.userId);
-                },
-            });
-        }
-        return items.length > 0 ? [items] : [];
     }
 </script>
 
@@ -84,19 +71,38 @@ Data comes from the room feed's presenceUsers.
         </p>
         <ul v-if="users.length > 0" class="room-presence-list">
             <li v-for="user in users" :key="user.userId" :class="isStale(user) ? 'opacity-50' : ''">
-                <u-dropdown-menu
-                    v-if="menuItems(user).length > 0"
-                    :items="menuItems(user)"
-                    :content="{ align: 'start', side: 'top' }"
-                >
-                    <button
-                        type="button"
-                        class="room-presence-user cursor-pointer hover:bg-muted"
-                        :aria-label="`Actions for ${user.name}`"
-                    >
-                        <room-presence-row :user="user" />
-                    </button>
-                </u-dropdown-menu>
+                <dropdown-menu v-if="hasMenu(user)">
+                    <dropdown-menu-trigger as-child>
+                        <button
+                            type="button"
+                            class="room-presence-user cursor-pointer hover:bg-muted"
+                            :aria-label="`Actions for ${user.name}`"
+                        >
+                            <room-presence-row :user="user" />
+                        </button>
+                    </dropdown-menu-trigger>
+                    <dropdown-menu-content align="start" side="top">
+                        <template v-if="presenceActions(user, viewerRole).changeRole">
+                            <dropdown-menu-checkbox-item
+                                v-for="role in ROLE_OPTIONS"
+                                :key="role"
+                                :model-value="user.role === role"
+                                @update:model-value="
+                                    (checked: boolean) => onRoleChecked(user, role, checked)
+                                "
+                            >
+                                {{ roleLabel(role) }}
+                            </dropdown-menu-checkbox-item>
+                        </template>
+                        <dropdown-menu-item
+                            v-if="presenceActions(user, viewerRole).kick"
+                            variant="destructive"
+                            @select="emit('kick', user.userId)"
+                        >
+                            Kick
+                        </dropdown-menu-item>
+                    </dropdown-menu-content>
+                </dropdown-menu>
                 <div v-else class="room-presence-user">
                     <room-presence-row :user="user" />
                 </div>

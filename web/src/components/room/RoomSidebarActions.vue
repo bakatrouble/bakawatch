@@ -2,7 +2,7 @@
     // Room actions in the sidebar's tab row, as icon buttons: the Embeds popover and
     // Room settings. The page owns the settings dialog; this emits only.
     import { SettingsIcon } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
+    import { Button as UiButton } from '@/components/ui/button';
     import EmbedsPopover from './EmbedsPopover.vue';
 
     const props = defineProps<{
@@ -17,18 +17,16 @@
 <template>
     <div class="flex items-center gap-1">
         <embeds-popover :room-id="props.roomId" :can-mutate="props.canMutate" />
-        <u-button
+        <ui-button
             v-if="props.canSettings"
             type="button"
-            color="neutral"
             variant="ghost"
-            square
-            size="sm"
+            size="icon-sm"
             aria-label="Room settings"
             title="Room settings"
             @click="emit('settings-click')"
         >
             <settings-icon class="size-4" aria-hidden="true" />
-        </u-button>
+        </ui-button>
     </div>
 </template>

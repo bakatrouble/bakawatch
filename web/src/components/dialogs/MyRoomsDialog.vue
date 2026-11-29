@@ -2,6 +2,13 @@
     import { EyeIcon, PlayIcon } from '@lucide/vue';
     import { storeToRefs } from 'pinia';
     import { computed } from 'vue';
+    import {
+        DialogContent,
+        DialogDescription,
+        DialogHeader,
+        DialogTitle,
+        Dialog as UiDialog,
+    } from '@/components/ui/dialog';
     import type { MyRoomRow } from '../../api/http/rooms';
     import { useMyRoomsStore } from '../../stores/my-rooms';
     import { currentlyPlaying, partitionRooms } from '../../utils/myRooms';
@@ -60,13 +67,12 @@
 </script>
 
 <template>
-    <u-modal
-        :open="isOpen"
-        title="My rooms"
-        description="Every room your account owns, newest first."
-        @update:open="onOpenChange"
-    >
-        <template #body>
+    <ui-dialog :open="isOpen" @update:open="onOpenChange">
+        <dialog-content>
+            <dialog-header>
+                <dialog-title>My rooms</dialog-title>
+                <dialog-description>Every room your account owns, newest first.</dialog-description>
+            </dialog-header>
             <loading-rows v-if="loading" label="Loading rooms" :rows="3" row-class="h-14" />
             <p v-else-if="error !== null" class="py-4 text-center text-sm text-destructive">
                 {{ error }}
@@ -137,8 +143,8 @@
                     </ul>
                 </section>
             </div>
-        </template>
-    </u-modal>
+        </dialog-content>
+    </ui-dialog>
 </template>
 
 <style scoped>

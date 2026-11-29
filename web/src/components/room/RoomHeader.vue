@@ -3,8 +3,8 @@ the sidebar toggle and the account controls on the right. Room actions (Embeds, 
 room) live in the sidebar. Emits only; the page owns every dialog and the socket.
 <script setup lang="ts">
     import { CheckIcon, CopyIcon, PanelRightCloseIcon, PanelRightOpenIcon } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
     import { type ComponentPublicInstance, computed, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
     import { useCopiedFlag } from '../../composables/useCopiedFlag';
     import { useRoomStore } from '../../stores/room';
     import { originalMediaLink } from '../../utils/mediaLink';
@@ -67,12 +67,10 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
         <span class="room-header-divider" aria-hidden="true" />
         <div class="room-header-heading">
             <h1 class="room-header-title">Room {{ title }}</h1>
-            <u-button
+            <ui-button
                 type="button"
-                color="neutral"
                 variant="outline"
-                square
-                size="sm"
+                size="icon-sm"
                 class="room-header-hit shrink-0"
                 aria-label="Copy room link"
                 :title="copied ? 'Copied' : 'Copy room link'"
@@ -80,7 +78,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
             >
                 <copy-icon v-if="!copied" class="size-3.5" aria-hidden="true" />
                 <check-icon v-else class="size-3.5" aria-hidden="true" />
-            </u-button>
+            </ui-button>
         </div>
         <div class="room-header-status">
             <span class="room-header-playback-badge">
@@ -107,13 +105,11 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
             <span v-else class="min-w-0 truncate text-muted-foreground">{{ props.mediaName }}</span>
         </div>
         <div class="room-header-controls">
-            <u-button
+            <ui-button
                 ref="panelToggle"
                 type="button"
-                color="neutral"
                 variant="outline"
-                square
-                size="sm"
+                size="icon-sm"
                 class="room-header-hit"
                 :aria-label="props.panelOpen ? 'Hide panel' : 'Show panel'"
                 :title="props.panelOpen ? 'Hide panel' : 'Show panel'"
@@ -122,7 +118,7 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
             >
                 <panel-right-close-icon v-if="props.panelOpen" class="size-4" aria-hidden="true" />
                 <panel-right-open-icon v-else class="size-4" aria-hidden="true" />
-            </u-button>
+            </ui-button>
             <account-controls />
         </div>
     </div>

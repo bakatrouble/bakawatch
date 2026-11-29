@@ -3,15 +3,14 @@
   success the parent decides what happens next (page navigates, modal closes);
   the session refresh lives here.
 
-  Nuxt UI: this form uses Nuxt UI components (UInput, UButton, UAlert)
-  imported explicitly from @nuxt/ui.
+  Uses shadcn-vue components (Input, Button, Alert) from src/components/ui.
 -->
 <script setup lang="ts">
-    import UAlert from '@nuxt/ui/components/Alert.vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UInput from '@nuxt/ui/components/Input.vue';
     import * as v from 'valibot';
     import { computed, ref } from 'vue';
+    import { Alert } from '@/components/ui/alert';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Input as UiInput } from '@/components/ui/input';
     import { api } from '../../api';
     import { useLoginMutation } from '../../api/mutations';
     import { useSession } from '../../composables/useSession';
@@ -65,44 +64,36 @@
         <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
             <label class="field-label" :for="usernameId">
                 Username
-                <u-input v-model="username" :id="usernameId" type="text" autocomplete="username" />
+                <ui-input v-model="username" :id="usernameId" type="text" autocomplete="username" />
             </label>
             <label class="field-label" :for="passwordId">
                 Password
-                <u-input
+                <ui-input
                     v-model="password"
                     :id="passwordId"
                     type="password"
                     autocomplete="current-password"
                 />
             </label>
-            <u-button class="mt-1 w-full" type="submit" :disabled="busy">
+            <ui-button class="mt-1 w-full" type="submit" :disabled="busy">
                 {{ busy ? 'Logging in…' : 'Log in' }}
-            </u-button>
+            </ui-button>
         </form>
-        <u-alert
-            v-if="error !== ''"
-            class="mt-3"
-            color="error"
-            variant="subtle"
-            role="alert"
-            :title="error"
-        />
+        <alert v-if="error !== ''" class="mt-3" variant="destructive" :title="error" />
         <div class="login-form-divider">
             <span class="h-px flex-1 bg-border" />
             or
             <span class="h-px flex-1 bg-border" />
         </div>
-        <u-button
+        <ui-button
             class="w-full"
-            color="neutral"
-            variant="subtle"
+            variant="secondary"
             type="button"
             :disabled="busy"
             @click="onOidc"
         >
             Continue with OIDC
-        </u-button>
+        </ui-button>
     </div>
 </template>
 

@@ -1,5 +1,4 @@
 import { Server } from 'node:http';
-import ui from '@nuxt/ui/vite';
 import tailwindcss from '@tailwindcss/vite';
 import vue from '@vitejs/plugin-vue';
 import { defineConfig, type Plugin } from 'vite';
@@ -44,7 +43,6 @@ export default defineConfig({
             },
         }),
         tailwindcss(),
-        ui({ ui: { colors: { primary: 'orange' } } }),
     ],
     resolve: {
         alias: {

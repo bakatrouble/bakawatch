@@ -3,8 +3,13 @@ URL line beside the media link. The current row (index 0) gets skip plus the
 advance dropdown; other rows get remove. An errored row gets retry and remove. -->
 <script setup lang="ts">
     import { EllipsisIcon, RotateCcwIcon, SkipForwardIcon, Trash2Icon } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import {
+        DropdownMenu,
+        DropdownMenuContent,
+        DropdownMenuItem,
+        DropdownMenuTrigger,
+    } from '@/components/ui/dropdown-menu';
     import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist';
 
     const props = defineProps<{
@@ -41,71 +46,78 @@ advance dropdown; other rows get remove. An errored row gets retry and remove. -
 <template>
     <div class="ml-auto flex shrink-0 items-center gap-0.5">
         <template v-if="props.item.ingestStatus === 'error'">
-            <u-button
+            <ui-button
                 class="size-6 text-muted-foreground hover:text-foreground"
                 type="button"
-                color="neutral"
                 variant="ghost"
-                square
+                size="icon-xs"
                 aria-label="retry"
                 title="Retry"
                 @click="void props.controller.retryItem(props.item.id)"
             >
                 <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
-            </u-button>
-            <u-button
+            </ui-button>
+            <ui-button
                 class="size-6 text-muted-foreground hover:text-destructive"
                 type="button"
-                color="error"
                 variant="ghost"
-                square
+                size="icon-xs"
                 aria-label="remove"
                 title="Remove"
                 @click="void props.controller.removeItem(props.item.id)"
             >
                 <trash2-icon class="size-3.5" aria-hidden="true" />
-            </u-button>
+            </ui-button>
         </template>
         <div v-if="props.index === 0" class="flex items-center">
-            <u-button
+            <ui-button
                 class="size-6 rounded-r-none"
                 type="button"
-                color="neutral"
-                variant="subtle"
-                square
+                variant="secondary"
+                size="icon-xs"
                 aria-label="skip"
                 title="Skip to next"
                 :disabled="props.index >= props.count - 1"
                 @click="props.controller.advanceItem(props.item.id, 'skip')"
             >
                 <skip-forward-icon class="size-3.5" aria-hidden="true" />
-            </u-button>
-            <u-dropdown-menu :items="reAddMenuItems()" :content="{ align: 'end' }">
-                <u-button
-                    class="-ml-px size-6 rounded-l-none"
-                    type="button"
-                    color="neutral"
-                    variant="subtle"
-                    square
-                    aria-label="More advance options"
-                    title="More advance options"
-                >
-                    <ellipsis-icon class="size-3.5" aria-hidden="true" />
-                </u-button>
-            </u-dropdown-menu>
+            </ui-button>
+            <dropdown-menu>
+                <dropdown-menu-trigger as-child>
+                    <ui-button
+                        class="-ml-px size-6 rounded-l-none"
+                        type="button"
+                        variant="secondary"
+                        size="icon-xs"
+                        aria-label="More advance options"
+                        title="More advance options"
+                    >
+                        <ellipsis-icon class="size-3.5" aria-hidden="true" />
+                    </ui-button>
+                </dropdown-menu-trigger>
+                <dropdown-menu-content align="end">
+                    <dropdown-menu-item
+                        v-for="menuItem in reAddMenuItems()"
+                        :key="menuItem.label"
+                        :disabled="menuItem.disabled"
+                        @select="menuItem.onSelect()"
+                    >
+                        {{ menuItem.label }}
+                    </dropdown-menu-item>
+                </dropdown-menu-content>
+            </dropdown-menu>
         </div>
-        <u-button
+        <ui-button
             v-else-if="props.item.ingestStatus !== 'error'"
             class="size-6 text-muted-foreground hover:text-destructive"
             type="button"
-            color="error"
             variant="ghost"
-            square
+            size="icon-xs"
             aria-label="remove"
             title="Remove"
             @click="void props.controller.removeItem(props.item.id)"
         >
             <trash2-icon class="size-3.5" aria-hidden="true" />
-        </u-button>
+        </ui-button>
     </div>
 </template>

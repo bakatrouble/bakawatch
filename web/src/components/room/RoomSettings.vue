@@ -3,12 +3,18 @@ default join role, admission info) and Playback (YouTube player, SponsorBlock). 
 every panel mounted, so drafts survive a tab switch and switching needs no request. All // sends go
 through the useRoomSecurity controller prop, like PlaylistPanel does.
 <script setup lang="ts">
-    import UBadge from '@nuxt/ui/components/Badge.vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UInput from '@nuxt/ui/components/Input.vue';
-    import USelect from '@nuxt/ui/components/Select.vue';
-    import UTabs from '@nuxt/ui/components/Tabs.vue';
     import { computed, ref, watch } from 'vue';
+    import { Badge } from '@/components/ui/badge';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Input as UiInput } from '@/components/ui/input';
+    import {
+        SelectContent,
+        SelectItem,
+        SelectTrigger,
+        SelectValue,
+        Select as UiSelect,
+    } from '@/components/ui/select';
+    import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
     import type {
         DefaultJoinRole,
         RoomSecurityController,
@@ -85,18 +91,6 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
         { label: 'Server default', value: 'default' },
     ];
 
-    // Only the owner has a General and a Security tab; everyone who opens the
-    // panel has Playback (the owner or a site admin changes the YouTube mode).
-    const tabItems = computed(() => [
-        ...(props.isOwner
-            ? [
-                  { label: 'General', value: 'general', slot: 'general' },
-                  { label: 'Security', value: 'security', slot: 'security' },
-              ]
-            : []),
-        { label: 'Playback', value: 'playback', slot: 'playback' },
-    ]);
-
     async function onSetPassword(): Promise<void> {
         if (await props.controller.setPassword(password.value)) {
             password.value = '';
@@ -138,17 +132,20 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
 
 <template>
     <section class="flex flex-col gap-2" aria-label="room settings">
-        <u-tabs
-            :default-value="props.isOwner ? 'general' : 'playback'"
-            :unmount-on-hide="false"
-            :items="tabItems"
-            class="w-full"
-        >
-            <template #general>
+        <!-- Only the owner has a General and a Security tab; everyone who opens the
+             panel has Playback (the owner or a site admin changes the YouTube mode).
+             Panels stay mounted (force-mount), so drafts survive a tab switch. -->
+        <tabs :default-value="props.isOwner ? 'general' : 'playback'" class="w-full gap-0">
+            <tabs-list>
+                <tabs-trigger v-if="isOwner" value="general">General</tabs-trigger>
+                <tabs-trigger v-if="isOwner" value="security">Security</tabs-trigger>
+                <tabs-trigger value="playback">Playback</tabs-trigger>
+            </tabs-list>
+            <tabs-content v-if="isOwner" value="general" force-mount>
                 <div class="flex flex-col gap-2 pt-2">
                     <template v-if="isOwner">
                         <div class="flex gap-2">
-                            <u-input
+                            <ui-input
                                 v-model="nameDraft"
                                 type="text"
                                 placeholder="Room display name"
@@ -156,9 +153,13 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
                                 maxlength="64"
                                 :disabled="settingsPending"
                             />
-                            <u-button type="button" :disabled="settingsPending" @click="onSaveName">
+                            <ui-button
+                                type="button"
+                                :disabled="settingsPending"
+                                @click="onSaveName"
+                            >
                                 Save name
-                            </u-button>
+                            </ui-button>
                         </div>
                         <p class="text-xs text-muted-foreground">
                             Shown in the header and My rooms instead of the room id. Blank clears
@@ -167,7 +168,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
                     </template>
                     <template v-if="isOwner && signedIn">
                         <div class="flex gap-2">
-                            <u-input
+                            <ui-input
                                 v-model="slugDraft"
                                 type="text"
                                 placeholder="Room slug"
@@ -175,9 +176,13 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
                                 maxlength="128"
                                 :disabled="settingsPending"
                             />
-                            <u-button type="button" :disabled="settingsPending" @click="onSaveSlug">
+                            <ui-button
+                                type="button"
+                                :disabled="settingsPending"
+                                @click="onSaveSlug"
+                            >
                                 Save slug
-                            </u-button>
+                            </ui-button>
                         </div>
                         <p class="text-xs text-muted-foreground">
                             Moves the room to this address and makes it permanent. Letters, numbers,
@@ -185,83 +190,97 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
                         </p>
                     </template>
                 </div>
-            </template>
-            <template #security>
+            </tabs-content>
+            <tabs-content v-if="isOwner" value="security" force-mount>
                 <div class="flex flex-col gap-2 pt-2">
                     <div class="room-settings-head">
                         <h2 class="text-sm font-semibold">Room security</h2>
-                        <u-badge
-                            :color="security.joinPasswordEnabled ? undefined : 'neutral'"
-                            :variant="security.joinPasswordEnabled ? undefined : 'subtle'"
-                        >
+                        <badge :variant="security.joinPasswordEnabled ? 'default' : 'secondary'">
                             {{ security.joinPasswordEnabled ? 'Password on' : 'No password' }}
-                        </u-badge>
+                        </badge>
                     </div>
                     <p v-if="isOwner" class="text-xs text-muted-foreground">
                         Only the owner can change the password and default role. Guests join with
                         the password when one is set.
                     </p>
                     <div v-if="isOwner" class="flex gap-2">
-                        <u-input
+                        <ui-input
                             v-model="password"
                             type="password"
                             placeholder="New join password"
                             aria-label="new join password"
                             :disabled="settingsPending"
                         />
-                        <u-button type="button" :disabled="password === ''" @click="onSetPassword">
+                        <ui-button type="button" :disabled="password === ''" @click="onSetPassword">
                             Set password
-                        </u-button>
-                        <u-button
+                        </ui-button>
+                        <ui-button
                             type="button"
-                            color="neutral"
                             variant="outline"
                             :disabled="!security.joinPasswordEnabled"
                             @click="onClearPassword"
                         >
                             Clear
-                        </u-button>
+                        </ui-button>
                     </div>
                     <div v-if="isOwner" class="row-2">
                         <span class="text-xs text-muted-foreground" id="default-join-role-label"
                             >Default join role</span
                         >
-                        <u-select
+                        <ui-select
                             :model-value="roleDraft"
-                            :items="roleItems"
-                            class="w-36"
-                            placeholder="Default join role"
-                            aria-labelledby="default-join-role-label"
                             :disabled="settingsPending"
                             @update:model-value="onRoleSelect"
-                        />
+                        >
+                            <select-trigger class="w-36" aria-labelledby="default-join-role-label">
+                                <select-value placeholder="Default join role" />
+                            </select-trigger>
+                            <select-content>
+                                <select-item
+                                    v-for="item in roleItems"
+                                    :key="item.value"
+                                    :value="item.value"
+                                >
+                                    {{ item.label }}
+                                </select-item>
+                            </select-content>
+                        </ui-select>
                     </div>
                     <p class="text-xs text-muted-foreground">
                         Admission version {{ security.admissionVersion }} • password updated
                         {{ formatUpdatedAt(security.joinPasswordUpdatedAt) }}
                     </p>
                 </div>
-            </template>
-            <template #playback>
+            </tabs-content>
+            <tabs-content value="playback" force-mount>
                 <div class="flex flex-col gap-2 pt-2">
                     <div v-if="isOwner || isSiteAdmin" class="row-2">
                         <span class="text-xs text-muted-foreground" id="youtube-iframe-label"
                             >YouTube player</span
                         >
-                        <u-select
+                        <ui-select
                             :model-value="youtubeDraft"
-                            :items="youtubeItems"
-                            class="w-36"
-                            placeholder="YouTube player"
-                            aria-labelledby="youtube-iframe-label"
                             :disabled="settingsPending"
                             @update:model-value="onYoutubeSelect"
-                        />
+                        >
+                            <select-trigger class="w-36" aria-labelledby="youtube-iframe-label">
+                                <select-value placeholder="YouTube player" />
+                            </select-trigger>
+                            <select-content>
+                                <select-item
+                                    v-for="item in youtubeItems"
+                                    :key="item.value"
+                                    :value="item.value"
+                                >
+                                    {{ item.label }}
+                                </select-item>
+                            </select-content>
+                        </ui-select>
                     </div>
                     <room-sponsor-block-settings v-if="isOwner" :controller="controller" />
                 </div>
-            </template>
-        </u-tabs>
+            </tabs-content>
+        </tabs>
         <p v-if="settingsError !== ''" class="text-sm text-destructive">{{ settingsError }}</p>
     </section>
 </template>

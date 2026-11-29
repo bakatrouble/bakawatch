@@ -4,10 +4,10 @@
   the session refresh lives here.
 -->
 <script setup lang="ts">
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UInput from '@nuxt/ui/components/Input.vue';
     import * as v from 'valibot';
     import { computed, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Input as UiInput } from '@/components/ui/input';
     import { api } from '../../api';
     import { useRegisterMutation } from '../../api/mutations';
     import { usePasswordMinLength } from '../../composables/usePasswordMinLength';
@@ -77,7 +77,7 @@
         <form class="flex flex-col gap-3" @submit.prevent="onSubmit">
             <label class="field-label" :for="usernameId">
                 Username (3–32 chars, letters/digits/_ . -)
-                <u-input
+                <ui-input
                     v-model="username"
                     class="input-tint"
                     :id="usernameId"
@@ -87,7 +87,7 @@
             </label>
             <label class="field-label" :for="passwordId">
                 Password (min {{ minPassword }} chars)
-                <u-input
+                <ui-input
                     v-model="password"
                     class="input-tint"
                     :id="passwordId"
@@ -95,9 +95,9 @@
                     autocomplete="new-password"
                 />
             </label>
-            <u-button class="mt-1 w-full" type="submit" :disabled="busy">
+            <ui-button class="mt-1 w-full" type="submit" :disabled="busy">
                 {{ busy ? 'Registering…' : 'Register' }}
-            </u-button>
+            </ui-button>
         </form>
         <p v-if="error !== ''" class="mt-3 text-center text-sm text-red-400">{{ error }}</p>
         <div class="register-form-divider">
@@ -105,16 +105,15 @@
             or
             <span class="h-px flex-1 bg-border" />
         </div>
-        <u-button
+        <ui-button
             class="w-full"
-            color="neutral"
-            variant="subtle"
+            variant="secondary"
             type="button"
             :disabled="busy"
             @click="onOidc"
         >
             Continue with OIDC
-        </u-button>
+        </ui-button>
     </div>
 </template>
 

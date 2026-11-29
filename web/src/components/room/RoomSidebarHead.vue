@@ -3,7 +3,7 @@
     // Room settings icons on the right, and the close X in the bottom sheet.
     // The sheet's drag listeners fall through to the row from the page.
     import { XIcon } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
+    import { Button as UiButton } from '@/components/ui/button';
     import RoomSidebarActions from './RoomSidebarActions.vue';
     import RoomSidebarTabs from './RoomSidebarTabs.vue';
     import type { SidebarTab } from './sidebar-tab';
@@ -37,19 +37,17 @@
                 :can-settings="canSettings"
                 @settings-click="emit('settings-click')"
             />
-            <u-button
+            <ui-button
                 type="button"
                 class="room-sheet-close"
-                color="neutral"
                 variant="ghost"
-                square
-                size="sm"
+                size="icon-sm"
                 aria-label="Close panel"
                 title="Close panel"
                 @click="emit('close')"
             >
                 <x-icon class="size-4" aria-hidden="true" />
-            </u-button>
+            </ui-button>
         </div>
     </div>
 </template>

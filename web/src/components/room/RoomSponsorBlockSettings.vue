@@ -1,11 +1,17 @@
 <script setup lang="ts">
+    import { computed } from 'vue';
     // Room settings: the SponsorBlock section. The owner switches
     // SponsorBlock on or off for the room and picks Skip, Show only, or Off per
     // category. Every change is a PATCH; the snapshot that answers it updates the
     // list, so the section never guesses the stored state.
-    import USelect from '@nuxt/ui/components/Select.vue';
-    import USwitch from '@nuxt/ui/components/Switch.vue';
-    import { computed } from 'vue';
+    import {
+        SelectContent,
+        SelectItem,
+        SelectTrigger,
+        SelectValue,
+        Select as UiSelect,
+    } from '@/components/ui/select';
+    import { Switch as UiSwitch } from '@/components/ui/switch';
     import type { RoomSecurityController } from '../../composables/useRoomSecurity';
     import {
         SPONSOR_CATEGORIES,
@@ -53,7 +59,7 @@
             <span class="text-xs text-muted-foreground" id="sponsorblock-enabled-label"
                 >SponsorBlock in this room</span
             >
-            <u-switch
+            <ui-switch
                 :model-value="settings.enabled"
                 aria-labelledby="sponsorblock-enabled-label"
                 :disabled="pending"
@@ -69,15 +75,20 @@
             <span :id="`sponsorblock-${category}-label`" class="text-xs text-muted-foreground">{{
                 categoryLabel(category)
             }}</span>
-            <u-select
+            <ui-select
                 :model-value="sponsorModeOf(settings, category)"
-                :items="modeItems"
-                class="w-36"
-                :placeholder="`${categoryLabel(category)} mode`"
-                :aria-labelledby="`sponsorblock-${category}-label`"
                 :disabled="pending"
                 @update:model-value="(value: unknown) => onMode(category, value)"
-            />
+            >
+                <select-trigger class="w-36" :aria-labelledby="`sponsorblock-${category}-label`">
+                    <select-value :placeholder="`${categoryLabel(category)} mode`" />
+                </select-trigger>
+                <select-content>
+                    <select-item v-for="item in modeItems" :key="item.value" :value="item.value">
+                        {{ item.label }}
+                    </select-item>
+                </select-content>
+            </ui-select>
         </div>
     </section>
 </template>

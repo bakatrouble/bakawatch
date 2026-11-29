@@ -7,32 +7,41 @@ const TOAST_ID = 'room-connection';
 
 interface ToastRecord {
     id?: string | number;
+    type?: string;
     title?: string;
     description?: string;
-    color?: string;
 }
 
+// The toast list the app's toaster would render. Like sonner, a call with the
+// id of a toast already shown updates that toast instead of adding one.
 const fake = vi.hoisted(() => {
     const toasts: ToastRecord[] = [];
     let counter = 0;
-    return { toasts, nextId: () => `toast-${++counter}` };
+    const show = (type: string, title: string, data: ToastRecord = {}) => {
+        const id = data.id ?? `toast-${++counter}`;
+        const record = { ...data, id, type, title };
+        const index = toasts.findIndex((item) => item.id === id);
+        if (index === -1) {
+            toasts.push(record);
+        } else {
+            toasts[index] = { ...toasts[index], ...record };
+        }
+        return id;
+    };
+    return { toasts, show };
 });
 
-vi.mock('@nuxt/ui/composables', () => ({
-    useToast: () => ({
-        toasts: { value: fake.toasts },
-        add: (body: ToastRecord) => {
-            fake.toasts.push({ id: body.id ?? fake.nextId(), ...body });
-        },
-        update: () => undefined,
-        remove: (id: string | number) => {
+vi.mock('vue-sonner', () => ({
+    toast: Object.assign((title: string, data?: ToastRecord) => fake.show('default', title, data), {
+        error: (title: string, data?: ToastRecord) => fake.show('error', title, data),
+        success: (title: string, data?: ToastRecord) => fake.show('success', title, data),
+        warning: (title: string, data?: ToastRecord) => fake.show('warning', title, data),
+        loading: (title: string, data?: ToastRecord) => fake.show('loading', title, data),
+        dismiss: (id: string | number) => {
             const index = fake.toasts.findIndex((item) => item.id === id);
             if (index !== -1) {
                 fake.toasts.splice(index, 1);
             }
-        },
-        clear: () => {
-            fake.toasts.length = 0;
         },
     }),
 }));
@@ -93,7 +102,7 @@ describe('useConnectionToast', () => {
         expect(fake.toasts[0]).toMatchObject({
             title: 'Reconnected',
             description: 'You are back in the room.',
-            color: 'success',
+            type: 'success',
         });
     });
 

@@ -4,14 +4,20 @@
   by the auth guard. A successful login goes to the page the guard remembered,
   if any; otherwise the dialog closes and the visitor stays where they are.
 
-  Nuxt UI: the dialog shell is UModal; both forms use Nuxt UI components
-  (isolated to this file, LoginForm.vue, RegisterForm.vue, and UApp in App.vue).
+  The dialog shell and both forms use shadcn-vue components from
+  src/components/ui.
 -->
 <script setup lang="ts">
-    import UModal from '@nuxt/ui/components/Modal.vue';
     import { storeToRefs } from 'pinia';
     import { computed } from 'vue';
     import { useRouter } from 'vue-router';
+    import {
+        DialogContent,
+        DialogDescription,
+        DialogHeader,
+        DialogTitle,
+        Dialog as UiDialog,
+    } from '@/components/ui/dialog';
     import { useAuthModalStore } from '../../stores/auth-modal';
     import LoginForm from './LoginForm.vue';
     import RegisterForm from './RegisterForm.vue';
@@ -43,8 +49,12 @@
 </script>
 
 <template>
-    <u-modal :open="open" :title="title" :description="description" @update:open="onOpenChange">
-        <template #body>
+    <ui-dialog :open="open" @update:open="onOpenChange">
+        <dialog-content>
+            <dialog-header>
+                <dialog-title>{{ title }}</dialog-title>
+                <dialog-description>{{ description }}</dialog-description>
+            </dialog-header>
             <login-form v-if="mode === 'login'" id-prefix="modal-login" @success="onSuccess" />
             <register-form v-else id-prefix="modal-register" @success="onSuccess" />
             <p class="form-note">
@@ -61,6 +71,6 @@
                     </button>
                 </template>
             </p>
-        </template>
-    </u-modal>
+        </dialog-content>
+    </ui-dialog>
 </template>

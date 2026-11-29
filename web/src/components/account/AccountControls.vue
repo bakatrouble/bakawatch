@@ -3,11 +3,17 @@
     // one account dropdown (Profile, My rooms, Settings, Log out). Anonymous:
     // Log in, Register and the device Preferences gear.
     import { SettingsIcon, UserIcon } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UDropdownMenu from '@nuxt/ui/components/DropdownMenu.vue';
-    import USkeleton from '@nuxt/ui/components/Skeleton.vue';
     import { computed, onMounted } from 'vue';
     import { useRouter } from 'vue-router';
+    import { Button as UiButton } from '@/components/ui/button';
+    import {
+        DropdownMenu,
+        DropdownMenuContent,
+        DropdownMenuItem,
+        DropdownMenuSeparator,
+        DropdownMenuTrigger,
+    } from '@/components/ui/dropdown-menu';
+    import { Skeleton } from '@/components/ui/skeleton';
     import { useLogoutMutation } from '../../api/mutations';
     import { useSession } from '../../composables/useSession';
     import { useAccountDialogStore } from '../../stores/account-dialog';
@@ -29,30 +35,6 @@
             ? (session.value.displayName as string)
             : (session.value.username ?? ''),
     );
-    const accountItems = computed(() => [
-        [
-            {
-                label: 'Profile',
-                onSelect: () => accountDialog.show(),
-            },
-        ],
-        [
-            {
-                label: 'My rooms',
-                onSelect: () => myRooms.show(),
-            },
-            {
-                label: 'Settings',
-                onSelect: () => settingsDialog.show(),
-            },
-        ],
-        [
-            {
-                label: 'Log out',
-                onSelect: () => void onLogout(),
-            },
-        ],
-    ]);
 
     async function onLogout(): Promise<void> {
         await logoutMutation.mutateAsync();
@@ -68,52 +50,41 @@
 
 <template>
     <div class="flex items-center gap-1.5">
-        <u-skeleton v-if="!known" class="h-7 w-24 motion-reduce:animate-none" aria-hidden="true" />
+        <skeleton v-if="!known" class="h-7 w-24 motion-reduce:animate-none" aria-hidden="true" />
         <template v-else-if="isLoggedIn">
-            <u-dropdown-menu :items="accountItems" :content="{ align: 'end' }">
-                <u-button
-                    type="button"
-                    color="neutral"
-                    variant="outline"
-                    size="sm"
-                    class="max-w-36 min-w-0"
-                >
-                    <user-icon class="size-3.5 shrink-0" aria-hidden="true" />
-                    <span class="min-w-0 truncate">{{ accountLabel }}</span>
-                </u-button>
-            </u-dropdown-menu>
+            <dropdown-menu>
+                <dropdown-menu-trigger as-child>
+                    <ui-button variant="outline" size="xs" class="max-w-36 min-w-0">
+                        <user-icon class="size-3.5 shrink-0" aria-hidden="true" />
+                        <span class="min-w-0 truncate">{{ accountLabel }}</span>
+                    </ui-button>
+                </dropdown-menu-trigger>
+                <dropdown-menu-content align="end">
+                    <dropdown-menu-item @select="accountDialog.show()">Profile</dropdown-menu-item>
+                    <dropdown-menu-separator />
+                    <dropdown-menu-item @select="myRooms.show()">My rooms</dropdown-menu-item>
+                    <dropdown-menu-item @select="settingsDialog.show()"
+                        >Settings</dropdown-menu-item
+                    >
+                    <dropdown-menu-separator />
+                    <dropdown-menu-item @select="() => void onLogout()">Log out</dropdown-menu-item>
+                </dropdown-menu-content>
+            </dropdown-menu>
         </template>
         <template v-else>
-            <u-button
-                type="button"
-                color="neutral"
-                variant="ghost"
-                size="sm"
-                @click="authModal.openLogin()"
+            <ui-button variant="ghost" size="xs" @click="authModal.openLogin()">Log in</ui-button>
+            <ui-button variant="outline" size="xs" @click="authModal.openRegister()"
+                >Register</ui-button
             >
-                Log in
-            </u-button>
-            <u-button
-                type="button"
-                color="neutral"
-                variant="outline"
-                size="sm"
-                @click="authModal.openRegister()"
-            >
-                Register
-            </u-button>
-            <u-button
-                type="button"
-                color="neutral"
+            <ui-button
                 variant="ghost"
-                square
-                size="sm"
+                size="icon-sm"
                 aria-label="Preferences"
                 title="Preferences"
                 @click="settingsDialog.show()"
             >
                 <settings-icon class="size-4" aria-hidden="true" />
-            </u-button>
+            </ui-button>
         </template>
     </div>
 </template>

@@ -25,7 +25,9 @@ test('the header shows a skeleton, not the logged-out controls, until the sessio
     });
 
     await page.goto('/');
-    await expect(page.locator('.animate-pulse').first()).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(page.locator('[data-slot="skeleton"]').first()).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
     await expect(page.getByRole('button', { name: 'Log in', exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Register', exact: true })).toHaveCount(0);
 
@@ -34,7 +36,7 @@ test('the header shows a skeleton, not the logged-out controls, until the sessio
         timeout: TIMEOUTS.ui,
     });
     await expect(page.getByRole('button', { name: 'Log in', exact: true })).toHaveCount(0);
-    await expect(page.locator('.animate-pulse')).toHaveCount(0);
+    await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
 });
 
 test('the room page holds its layout with skeletons until the first snapshot', async ({ page }) => {

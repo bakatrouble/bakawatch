@@ -65,6 +65,9 @@ test('account deletion is refused while the account still owns rooms', async ({ 
 
     // Delete the room, then the account: the deletion goes through.
     await confirm.getByRole('button', { name: 'Cancel' }).click();
+    // The confirm dialog's name also matches /account/, so wait for its close
+    // animation to finish before the Account dialog's Close is unambiguous.
+    await expect(confirm).toBeHidden({ timeout: TIMEOUTS.ui });
     await dialog.getByRole('button', { name: 'Close' }).click();
     // /account is an entry point only: return to the room to delete it.
     await page.goto(`/room/${slug}`);

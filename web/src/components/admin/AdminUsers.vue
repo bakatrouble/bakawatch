@@ -1,8 +1,14 @@
 // Admin users table: role and disabled toggles.
 <script setup lang="ts">
-    import UCheckbox from '@nuxt/ui/components/Checkbox.vue';
-    import USelect from '@nuxt/ui/components/Select.vue';
     import { computed, ref } from 'vue';
+    import { Checkbox } from '@/components/ui/checkbox';
+    import {
+        SelectContent,
+        SelectItem,
+        SelectTrigger,
+        SelectValue,
+        Select as UiSelect,
+    } from '@/components/ui/select';
     import type { AdminUser } from '../../api';
     import { useUpdateUserMutation } from '../../api/mutations';
     import { useAdminUsersQuery } from '../../api/queries';
@@ -42,11 +48,6 @@
         }
     }
 
-    const roleItems = [
-        { label: 'user', value: 'user' },
-        { label: 'admin', value: 'admin' },
-    ];
-
     // `linkedAt` is an RFC 3339 instant; show its local date.
     function linkedAtLabel(linkedAt: string): string {
         return formatInstantDate(linkedAt);
@@ -83,21 +84,31 @@
                         </template>
                     </td>
                     <td class="py-1">
-                        <u-select
+                        <ui-select
                             :model-value="user.role"
-                            :items="roleItems"
-                            class="input-tint"
-                            :disabled="busyUid === user.uid"
-                            :aria-label="`role for ${user.username}`"
-                            placeholder="role"
                             @update:model-value="onRoleSelect(user, $event)"
-                        />
+                        >
+                            <select-trigger
+                                class="input-tint"
+                                :disabled="busyUid === user.uid"
+                                :aria-label="`role for ${user.username}`"
+                            >
+                                <select-value placeholder="role" />
+                            </select-trigger>
+                            <select-content>
+                                <select-item value="user">user</select-item>
+                                <select-item value="admin">admin</select-item>
+                            </select-content>
+                        </ui-select>
                     </td>
                     <td class="py-1">
-                        <u-checkbox
+                        <label :for="`admin-disabled-${user.uid}`" class="sr-only">
+                            disabled for {{ user.username }}
+                        </label>
+                        <checkbox
+                            :id="`admin-disabled-${user.uid}`"
                             :model-value="user.disabled"
                             :disabled="busyUid === user.uid"
-                            :aria-label="`disabled for ${user.username}`"
                             @update:model-value="onUpdate(user, { disabled: $event === true })"
                         />
                     </td>

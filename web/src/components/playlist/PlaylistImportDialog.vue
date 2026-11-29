@@ -6,9 +6,16 @@ REST // import endpoint (POST /api/rooms/:id/playlist/import) with the preview i
 selected entry ids. Cancel, the close control, or Escape/overlay dismiss // clears the preview via
 controller.clearPreview. Results arrive on the // controller via the client subscription.
 <script setup lang="ts">
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UModal from '@nuxt/ui/components/Modal.vue';
     import { computed, ref, watch } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import {
+        DialogContent,
+        DialogDescription,
+        DialogFooter,
+        DialogHeader,
+        DialogTitle,
+        Dialog as UiDialog,
+    } from '@/components/ui/dialog';
     import { selectableEntryIds, toggleSelected } from '../../composables/playlistImport';
     import type { PlaylistController } from '../../composables/usePlaylist';
     import LoadingRows from '../common/LoadingRows.vue';
@@ -67,17 +74,28 @@ controller.clearPreview. Results arrive on the // controller via the client subs
             dismiss();
         }
     }
+
+    // The preview loads undismissible: Escape and outside clicks do nothing while it is pending.
+    function guardDismiss(event: Event): void {
+        if (previewPending.value) {
+            event.preventDefault();
+        }
+    }
 </script>
 
 <template>
-    <u-modal
-        :open="open"
-        :dismissible="!previewPending"
-        title="Import playlist"
-        description="Choose the entries to add to the room playlist."
-        @update:open="onOpenChange"
-    >
-        <template #body>
+    <ui-dialog :open="open" @update:open="onOpenChange">
+        <dialog-content
+            :show-close-button="!previewPending"
+            @escape-key-down="guardDismiss"
+            @pointer-down-outside="guardDismiss"
+        >
+            <dialog-header>
+                <dialog-title>Import playlist</dialog-title>
+                <dialog-description
+                    >Choose the entries to add to the room playlist.</dialog-description
+                >
+            </dialog-header>
             <section class="flex flex-col gap-2" aria-label="playlist import">
                 <loading-rows
                     v-if="previewPending"
@@ -96,15 +114,14 @@ controller.clearPreview. Results arrive on the // controller via the client subs
                         >.
                     </p>
                     <div class="row-2">
-                        <u-button
+                        <ui-button
                             type="button"
-                            color="neutral"
-                            variant="subtle"
-                            size="sm"
+                            variant="secondary"
+                            size="xs"
                             @click="selectAllEntries"
                         >
                             Select all
-                        </u-button>
+                        </ui-button>
                         <span class="text-xs text-muted-foreground"
                             >{{ selected.length }} selected</span
                         >
@@ -152,19 +169,19 @@ controller.clearPreview. Results arrive on the // controller via the client subs
                     </p>
                 </template>
             </section>
-        </template>
-        <template v-if="preview" #footer>
-            <u-button type="button" color="neutral" variant="subtle" size="sm" @click="dismiss">
-                Cancel
-            </u-button>
-            <u-button
-                type="button"
-                size="sm"
-                :disabled="selected.length === 0 || importPending"
-                @click="onImport"
-            >
-                {{ importPending ? 'Importing…' : `Import (${selected.length})` }}
-            </u-button>
-        </template>
-    </u-modal>
+            <dialog-footer v-if="preview">
+                <ui-button type="button" variant="secondary" size="xs" @click="dismiss"
+                    >Cancel</ui-button
+                >
+                <ui-button
+                    type="button"
+                    size="xs"
+                    :disabled="selected.length === 0 || importPending"
+                    @click="onImport"
+                >
+                    {{ importPending ? 'Importing…' : `Import (${selected.length})` }}
+                </ui-button>
+            </dialog-footer>
+        </dialog-content>
+    </ui-dialog>
 </template>

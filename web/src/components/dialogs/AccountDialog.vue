@@ -2,11 +2,17 @@
 OIDC link/unlink, add or // change password, delete account (DELETE /api/account), logout. Mounted
 // once in App.vue; opened from the header Profile item or /account route.
 <script setup lang="ts">
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UInput from '@nuxt/ui/components/Input.vue';
-    import UModal from '@nuxt/ui/components/Modal.vue';
     import { computed, ref, watch } from 'vue';
     import { useRouter } from 'vue-router';
+    import { Button as UiButton } from '@/components/ui/button';
+    import {
+        DialogContent,
+        DialogDescription,
+        DialogHeader,
+        DialogTitle,
+        Dialog as UiDialog,
+    } from '@/components/ui/dialog';
+    import { Input as UiInput } from '@/components/ui/input';
     import { ApiError, api } from '../../api';
     import {
         useDeleteAccountMutation,
@@ -181,13 +187,14 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
 </script>
 
 <template>
-    <u-modal
-        :open="isOpen"
-        title="Account"
-        description="Manage your profile, login methods, and password."
-        @update:open="onOpenChange"
-    >
-        <template #body>
+    <ui-dialog :open="isOpen" @update:open="onOpenChange">
+        <dialog-content>
+            <dialog-header>
+                <dialog-title>Account</dialog-title>
+                <dialog-description
+                    >Manage your profile, login methods, and password.</dialog-description
+                >
+            </dialog-header>
             <div class="flex flex-col gap-4 text-sm">
                 <p v-if="error !== ''" class="text-sm text-red-400">{{ error }}</p>
                 <section aria-label="profile">
@@ -199,7 +206,7 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                     <form class="account-display-form" @submit.prevent="onSaveDisplayName">
                         <label class="field-stack" for="account-display-name">
                             Display name
-                            <u-input
+                            <ui-input
                                 id="account-display-name"
                                 v-model="displayDraft"
                                 class="input-tint"
@@ -209,14 +216,9 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                             />
                         </label>
                         <div class="row-2">
-                            <u-button
-                                type="submit"
-                                color="neutral"
-                                variant="subtle"
-                                :disabled="displayBusy"
-                            >
+                            <ui-button type="submit" variant="secondary" :disabled="displayBusy">
                                 {{ displayBusy ? 'Saving…' : 'Save' }}
-                            </u-button>
+                            </ui-button>
                             <span v-if="displayDone !== ''" class="text-xs text-green-400">{{
                                 displayDone
                             }}</span>
@@ -226,36 +228,33 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                         {{ displayError }}
                     </p>
                     <div class="mt-4 flex flex-wrap gap-2">
-                        <u-button
-                            color="neutral"
-                            variant="subtle"
+                        <ui-button
+                            variant="secondary"
                             type="button"
                             :disabled="busy"
                             @click="onLink"
                         >
                             Link OIDC
-                        </u-button>
-                        <u-button
-                            color="neutral"
-                            variant="subtle"
+                        </ui-button>
+                        <ui-button
+                            variant="secondary"
                             type="button"
                             :disabled="busy"
                             @click="onUnlink"
                         >
                             Unlink OIDC
-                        </u-button>
-                        <u-button color="neutral" variant="subtle" type="button" @click="onLogout">
-                            Log out
-                        </u-button>
-                        <u-button
-                            color="neutral"
-                            variant="subtle"
+                        </ui-button>
+                        <ui-button variant="secondary" type="button" @click="onLogout"
+                            >Log out</ui-button
+                        >
+                        <ui-button
+                            variant="secondary"
                             type="button"
                             :disabled="busy"
                             @click="openConfirm"
                         >
                             Delete account
-                        </u-button>
+                        </ui-button>
                     </div>
                 </section>
                 <password-form
@@ -264,15 +263,16 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                     @saved="fetchMe"
                 />
             </div>
-        </template>
-    </u-modal>
-    <u-modal
-        :open="confirmOpen"
-        title="Delete account"
-        :description="`Delete ${session.username ?? 'this account'}? This cannot be undone.`"
-        @update:open="(next: boolean) => (confirmOpen = next)"
-    >
-        <template #body>
+        </dialog-content>
+    </ui-dialog>
+    <ui-dialog :open="confirmOpen" @update:open="(next: boolean) => (confirmOpen = next)">
+        <dialog-content>
+            <dialog-header>
+                <dialog-title>Delete account</dialog-title>
+                <dialog-description>
+                    Delete {{ session.username ?? 'this account' }}? This cannot be undone.
+                </dialog-description>
+            </dialog-header>
             <div class="flex flex-col gap-3 text-sm">
                 <p>
                     Type <strong>{{ session.username }}</strong> to confirm deletion of this
@@ -284,7 +284,7 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                 <p v-if="deleteError !== ''" class="text-sm text-red-400">{{ deleteError }}</p>
                 <label class="field-stack" for="account-delete-name">
                     Username
-                    <u-input
+                    <ui-input
                         id="account-delete-name"
                         v-model="typedName"
                         class="input-tint"
@@ -293,7 +293,7 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                 </label>
                 <label v-if="session.hasPassword" class="field-stack" for="account-delete-password">
                     Current password
-                    <u-input
+                    <ui-input
                         id="account-delete-password"
                         v-model="deletePassword"
                         class="input-tint"
@@ -302,28 +302,26 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                     />
                 </label>
                 <div class="flex gap-2">
-                    <u-button
-                        color="neutral"
+                    <ui-button
                         variant="outline"
                         type="button"
                         :disabled="deleteBusy"
                         @click="confirmOpen = false"
                     >
                         Cancel
-                    </u-button>
-                    <u-button
-                        color="neutral"
-                        variant="subtle"
+                    </ui-button>
+                    <ui-button
+                        variant="secondary"
                         type="button"
                         :disabled="deleteBusy"
                         @click="onDelete"
                     >
                         {{ deleteBusy ? 'Deleting…' : 'Delete account' }}
-                    </u-button>
+                    </ui-button>
                 </div>
             </div>
-        </template>
-    </u-modal>
+        </dialog-content>
+    </ui-dialog>
 </template>
 
 <style scoped>

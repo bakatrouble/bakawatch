@@ -1,8 +1,8 @@
 // Admin all-rooms list with slug-confirmed delete. Both the // table (GET /api/admin/rooms, paged
 until total) and the delete action // (DELETE /api/rooms/ { id}) hit the real backend.
 <script setup lang="ts">
-    import UButton from '@nuxt/ui/components/Button.vue';
     import { computed, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
     import { ApiError } from '../../api';
     import type { AdminRoomRow } from '../../api/generated/types.gen';
     import { useDeleteRoomMutation } from '../../api/mutations';
@@ -72,9 +72,9 @@ until total) and the delete action // (DELETE /api/rooms/ { id}) hit the real ba
                     ({{ room.participantCount }}
                     participants)</span
                 >
-                <u-button color="error" size="sm" type="button" @click="pending = room">
+                <ui-button variant="destructive" size="xs" type="button" @click="pending = room">
                     Delete
-                </u-button>
+                </ui-button>
             </li>
         </ul>
         <p v-if="rooms.length === 0" class="mt-3 text-sm text-muted-foreground">No rooms.</p>

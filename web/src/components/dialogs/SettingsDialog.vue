@@ -1,10 +1,17 @@
 <script setup lang="ts">
     // Device-local settings (localStorage, never sent to the server). Mounted
     // once in App.vue and opened from the account menu or the anonymous gear.
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UModal from '@nuxt/ui/components/Modal.vue';
     import { storeToRefs } from 'pinia';
     import { computed, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import {
+        DialogContent,
+        DialogDescription,
+        DialogFooter,
+        DialogHeader,
+        DialogTitle,
+        Dialog as UiDialog,
+    } from '@/components/ui/dialog';
     import {
         type MobileRoomLayout,
         type PointerActivation,
@@ -63,26 +70,29 @@
 </script>
 
 <template>
-    <u-modal v-model:open="open" title="Settings" description="Preferences kept on this device.">
-        <template #body>
+    <ui-dialog v-model:open="open">
+        <dialog-content>
+            <dialog-header>
+                <dialog-title>Settings</dialog-title>
+                <dialog-description>Preferences kept on this device.</dialog-description>
+            </dialog-header>
             <div class="flex flex-col gap-2">
                 <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
                     <legend class="mb-1 text-sm font-medium text-foreground">
                         Mobile room layout
                     </legend>
                     <div class="flex flex-wrap gap-1.5">
-                        <u-button
+                        <ui-button
                             v-for="option in layoutOptions"
                             :key="option.value"
                             type="button"
-                            color="neutral"
-                            :variant="mobileRoomLayout === option.value ? 'subtle' : 'outline'"
-                            size="sm"
+                            :variant="mobileRoomLayout === option.value ? 'secondary' : 'outline'"
+                            size="xs"
                             :aria-pressed="mobileRoomLayout === option.value"
                             @click="prefs.setMobileRoomLayout(option.value)"
                         >
                             {{ option.label }}
-                        </u-button>
+                        </ui-button>
                     </div>
                 </fieldset>
                 <p class="text-xs text-muted-foreground">
@@ -93,18 +103,17 @@
                 <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
                     <legend class="mb-1 text-sm font-medium text-foreground">Ambient light</legend>
                     <div class="flex flex-wrap gap-1.5">
-                        <u-button
+                        <ui-button
                             v-for="option in ambientOptions"
                             :key="option.label"
                             type="button"
-                            color="neutral"
-                            :variant="ambientLight === option.value ? 'subtle' : 'outline'"
-                            size="sm"
+                            :variant="ambientLight === option.value ? 'secondary' : 'outline'"
+                            size="xs"
                             :aria-pressed="ambientLight === option.value"
                             @click="prefs.setAmbientLight(option.value)"
                         >
                             {{ option.label }}
-                        </u-button>
+                        </ui-button>
                     </div>
                 </fieldset>
                 <p class="text-xs text-muted-foreground">
@@ -114,45 +123,42 @@
                 <fieldset class="m-0 flex flex-col gap-2 border-0 p-0">
                     <legend class="mb-1 text-sm font-medium text-foreground">Shared pointer</legend>
                     <div class="flex flex-wrap gap-1.5">
-                        <u-button
+                        <ui-button
                             v-for="option in [
                                 { value: true, label: 'Share' },
                                 { value: false, label: 'Do not share' },
                             ]"
                             :key="option.label"
                             type="button"
-                            color="neutral"
-                            :variant="pointerSharing === option.value ? 'subtle' : 'outline'"
-                            size="sm"
+                            :variant="pointerSharing === option.value ? 'secondary' : 'outline'"
+                            size="xs"
                             :aria-pressed="pointerSharing === option.value"
                             @click="prefs.setPointerSharing(option.value)"
                         >
                             {{ option.label }}
-                        </u-button>
+                        </ui-button>
                     </div>
                     <div class="flex flex-wrap gap-1.5">
-                        <u-button
+                        <ui-button
                             v-for="option in activationOptions"
                             :key="option.value"
                             type="button"
-                            color="neutral"
-                            :variant="pointerActivation === option.value ? 'subtle' : 'outline'"
-                            size="sm"
+                            :variant="pointerActivation === option.value ? 'secondary' : 'outline'"
+                            size="xs"
                             :aria-pressed="pointerActivation === option.value"
                             @click="prefs.setPointerActivation(option.value)"
                         >
                             {{ option.label }}
-                        </u-button>
-                        <u-button
+                        </ui-button>
+                        <ui-button
                             v-if="pointerActivation === 'key'"
                             type="button"
-                            color="neutral"
                             variant="outline"
-                            size="sm"
+                            size="xs"
                             @click="startKeyCapture"
                         >
                             {{ capturingKey ? 'Press a key (Esc cancels)' : `Key: ${pointerKey}` }}
-                        </u-button>
+                        </ui-button>
                     </div>
                 </fieldset>
                 <p class="text-xs text-muted-foreground">
@@ -160,16 +166,11 @@
                     the room. It never seeks. Touch devices and the YouTube player do not share.
                 </p>
             </div>
-        </template>
-        <template #footer>
-            <u-button
-                type="button"
-                color="neutral"
-                variant="subtle"
-                @click="settingsDialog.close()"
-            >
-                Done
-            </u-button>
-        </template>
-    </u-modal>
+            <dialog-footer>
+                <ui-button type="button" variant="secondary" @click="settingsDialog.close()"
+                    >Done</ui-button
+                >
+            </dialog-footer>
+        </dialog-content>
+    </ui-dialog>
 </template>

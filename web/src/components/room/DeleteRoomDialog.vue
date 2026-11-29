@@ -2,10 +2,17 @@
 confirming. The typed value is emitted so the // caller sends exactly what the user typed; a server
 400 confirm_mismatch // comes back as `serverError` and keeps the dialog open.
 <script setup lang="ts">
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UInput from '@nuxt/ui/components/Input.vue';
-    import UModal from '@nuxt/ui/components/Modal.vue';
     import { computed, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import {
+        DialogContent,
+        DialogDescription,
+        DialogFooter,
+        DialogHeader,
+        DialogTitle,
+        Dialog as UiDialog,
+    } from '@/components/ui/dialog';
+    import { Input as UiInput } from '@/components/ui/input';
 
     const props = defineProps<{ slug: string; busy: boolean; serverError?: string }>();
 
@@ -32,14 +39,16 @@ confirming. The typed value is emitted so the // caller sends exactly what the u
 </script>
 
 <template>
-    <u-modal
-        :open="true"
-        :title="`Delete room “${props.slug}”?`"
-        description="Type the room slug to confirm. This removes the room, its playlist, and its local media. This cannot be undone."
-        @update:open="onOpenChange"
-    >
-        <template #body>
-            <u-input
+    <ui-dialog :open="true" @update:open="onOpenChange">
+        <dialog-content>
+            <dialog-header>
+                <dialog-title>{{ `Delete room “${props.slug}”?` }}</dialog-title>
+                <dialog-description>
+                    Type the room slug to confirm. This removes the room, its playlist, and its
+                    local media. This cannot be undone.
+                </dialog-description>
+            </dialog-header>
+            <ui-input
                 v-model="typed"
                 class="w-full"
                 type="text"
@@ -49,19 +58,19 @@ confirming. The typed value is emitted so the // caller sends exactly what the u
             <p v-if="props.serverError" class="form-error">
                 {{ props.serverError }}
             </p>
-        </template>
-        <template #footer>
-            <u-button type="button" color="neutral" variant="subtle" @click="emit('close')">
-                Cancel
-            </u-button>
-            <u-button
-                type="button"
-                color="error"
-                :disabled="!matches || props.busy"
-                @click="onConfirm"
-            >
-                {{ props.busy ? 'Deleting…' : 'Delete room' }}
-            </u-button>
-        </template>
-    </u-modal>
+            <dialog-footer>
+                <ui-button type="button" variant="secondary" @click="emit('close')">
+                    Cancel
+                </ui-button>
+                <ui-button
+                    type="button"
+                    variant="destructive"
+                    :disabled="!matches || props.busy"
+                    @click="onConfirm"
+                >
+                    {{ props.busy ? 'Deleting…' : 'Delete room' }}
+                </ui-button>
+            </dialog-footer>
+        </dialog-content>
+    </ui-dialog>
 </template>

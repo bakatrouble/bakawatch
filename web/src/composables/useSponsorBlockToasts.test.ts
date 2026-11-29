@@ -10,15 +10,19 @@ const SKIPPED_MS = 8000;
 const added: Array<Record<string, unknown>> = [];
 const removed: unknown[] = [];
 
-vi.mock('@nuxt/ui/composables', () => ({
-    useToast: () => ({
-        add: (toast: Record<string, unknown>) => {
-            added.push(toast);
+// Records each toast call as a flat object (title plus options) and each dismiss by id.
+vi.mock('vue-sonner', () => ({
+    toast: Object.assign(
+        (title: string, data: Record<string, unknown> = {}) => {
+            added.push({ title, ...data });
+            return data.id as string;
         },
-        remove: (id: unknown) => {
-            removed.push(id);
+        {
+            dismiss: (id: unknown) => {
+                removed.push(id);
+            },
         },
-    }),
+    ),
 }));
 
 function pending(startSec: number, category = 'sponsor'): SponsorPlaybackView {
@@ -60,13 +64,15 @@ describe('useSponsorBlockToasts', () => {
             id: string;
             title: string;
             duration: number;
-            actions: Array<{ label: string; onClick: () => void }>;
+            closeButton: boolean;
+            action?: { label: string; onClick: () => void };
         };
         expect(toast.id).toBe(SKIPPING_ID);
         expect(toast.title).toBe('Skipping sponsor…');
-        expect(toast.duration).toBe(0);
-        expect(toast.actions.map((action) => action.label)).toEqual(['Cancel']);
-        toast.actions[0]?.onClick();
+        expect(toast.duration).toBe(Infinity);
+        expect(toast.closeButton).toBe(false);
+        expect(toast.action?.label).toBe('Cancel');
+        toast.action?.onClick();
         expect(sent).toEqual(['sponsorblock:cancel']);
     });
 
@@ -74,9 +80,9 @@ describe('useSponsorBlockToasts', () => {
         const { sponsor } = setup(false);
         sponsor.value = pending(10, 'selfpromo');
         await nextTick();
-        const toast = added.at(-1) as { title: string; actions: unknown[] };
+        const toast = added.at(-1) as { title: string; action?: unknown };
         expect(toast.title).toBe('Skipping self-promo…');
-        expect(toast.actions).toEqual([]);
+        expect(toast.action).toBeUndefined();
     });
 
     it('removes the in-progress toast when the pending skip clears', async () => {
@@ -106,12 +112,13 @@ describe('useSponsorBlockToasts', () => {
             id: string;
             title: string;
             duration: number;
-            actions: Array<{ label: string; onClick: () => void }>;
+            action?: { label: string; onClick: () => void };
         };
         expect(toast.id).toBe(SKIPPED_ID);
         expect(toast.title).toBe('Skipped sponsor');
         expect(toast.duration).toBe(SKIPPED_MS);
-        toast.actions[0]?.onClick();
+        expect(toast.action?.label).toBe('Undo');
+        toast.action?.onClick();
         expect(sent).toEqual(['sponsorblock:undo']);
     });
 
@@ -136,8 +143,8 @@ describe('useSponsorBlockToasts', () => {
         const { sponsor } = setup(false, null);
         sponsor.value = skipped(1000, 'intro');
         await nextTick();
-        const toast = added.at(-1) as { title: string; actions: unknown[] };
+        const toast = added.at(-1) as { title: string; action?: unknown };
         expect(toast.title).toBe('Skipped intro');
-        expect(toast.actions).toEqual([]);
+        expect(toast.action).toBeUndefined();
     });
 });

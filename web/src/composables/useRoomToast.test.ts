@@ -4,57 +4,57 @@ import { useRoomToast } from './useRoomToast';
 
 interface ToastRecord {
     id: string | number;
+    type?: string;
     title?: string;
     description?: string;
-    color?: string;
-    icon?: string;
     duration?: number;
-    close?: boolean;
-    actions?: { label: string }[];
-    ui?: { icon?: string };
+    closeButton?: boolean;
+    action?: { label: string; onClick: () => void };
 }
 
-// The toast list the app's toaster would render; the composable reads it to
-// decide between adding and updating.
+// The toast list the app's toaster would render. Like sonner, a call with the
+// id of a toast already shown updates that toast; a call without one adds a new one.
 const fake = vi.hoisted(() => {
     const toasts: ToastRecord[] = [];
     let counter = 0;
-    return { toasts, nextId: () => `toast-${++counter}` };
+    const nextId = () => `toast-${++counter}`;
+    const show = (type: string, title: string, data: Partial<ToastRecord> = {}) => {
+        const id = data.id ?? nextId();
+        const record = { ...data, id, type, title };
+        const index = toasts.findIndex((item) => item.id === id);
+        if (index === -1) {
+            toasts.push(record);
+        } else {
+            toasts[index] = { ...toasts[index], ...record };
+        }
+        return id;
+    };
+    return { toasts, show };
 });
 
-vi.mock('@nuxt/ui/composables', () => ({
-    useToast: () => ({
-        toasts: { value: fake.toasts },
-        add: (body: ToastRecord) => {
-            const record = { ...body, id: body.id ?? fake.nextId() };
-            const index = fake.toasts.findIndex((item) => item.id === record.id);
-            if (index === -1) {
-                fake.toasts.push(record);
-            } else {
-                fake.toasts[index] = { ...fake.toasts[index], ...record };
-            }
-            return record;
+vi.mock('vue-sonner', () => ({
+    toast: Object.assign(
+        (title: string, data?: Partial<ToastRecord>) => fake.show('default', title, data),
+        {
+            error: (title: string, data?: Partial<ToastRecord>) => fake.show('error', title, data),
+            success: (title: string, data?: Partial<ToastRecord>) =>
+                fake.show('success', title, data),
+            warning: (title: string, data?: Partial<ToastRecord>) =>
+                fake.show('warning', title, data),
+            loading: (title: string, data?: Partial<ToastRecord>) =>
+                fake.show('loading', title, data),
+            dismiss: (id: string | number) => {
+                const index = fake.toasts.findIndex((item) => item.id === id);
+                if (index !== -1) {
+                    fake.toasts.splice(index, 1);
+                }
+            },
         },
-        update: (id: string | number, patch: Partial<ToastRecord>) => {
-            const index = fake.toasts.findIndex((item) => item.id === id);
-            if (index !== -1) {
-                fake.toasts[index] = { ...fake.toasts[index], ...patch };
-            }
-        },
-        remove: (id: string | number) => {
-            const index = fake.toasts.findIndex((item) => item.id === id);
-            if (index !== -1) {
-                fake.toasts.splice(index, 1);
-            }
-        },
-        clear: () => {
-            fake.toasts.length = 0;
-        },
-    }),
+    ),
 }));
 
 describe('useRoomToast', () => {
-    it('adds an event toast in the requested colour', () => {
+    it('adds an event toast in the requested type', () => {
         fake.toasts.length = 0;
         const toasts = useRoomToast();
         toasts.error('Room error', 'The playlist is full.');
@@ -62,11 +62,11 @@ describe('useRoomToast', () => {
         expect(fake.toasts[0]).toMatchObject({
             title: 'Room error',
             description: 'The playlist is full.',
-            color: 'error',
+            type: 'error',
         });
         // An event auto-dismisses: no explicit duration or close override.
         expect(fake.toasts[0]?.duration).toBeUndefined();
-        expect(fake.toasts[0]?.close).toBeUndefined();
+        expect(fake.toasts[0]?.closeButton).toBeUndefined();
     });
 
     it('raises one in-progress toast: spinner, no auto-dismiss, no close button', () => {
@@ -79,12 +79,11 @@ describe('useRoomToast', () => {
         expect(fake.toasts).toHaveLength(1);
         expect(fake.toasts[0]).toMatchObject({
             id: 'room-wait',
+            type: 'loading',
             title: 'Playback is waiting',
             description: 'Waiting for Ada…',
-            icon: 'i-lucide-loader-circle',
-            duration: 0,
-            close: false,
-            ui: { icon: 'animate-spin' },
+            duration: Infinity,
+            closeButton: false,
         });
     });
 
@@ -103,7 +102,7 @@ describe('useRoomToast', () => {
         });
         expect(fake.toasts).toHaveLength(1);
         expect(fake.toasts[0]?.description).toBe('Waiting for Ada, Lin…');
-        expect(fake.toasts[0]?.actions).toEqual([{ label: 'Play anyway', onClick: onRelease }]);
+        expect(fake.toasts[0]?.action).toEqual({ label: 'Play anyway', onClick: onRelease });
     });
 
     it('clears an in-progress toast when its state ends', async () => {

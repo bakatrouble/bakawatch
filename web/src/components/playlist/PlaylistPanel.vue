@@ -13,9 +13,9 @@ controller prop.
         PlayIcon,
         PlusIcon,
     } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UInput from '@nuxt/ui/components/Input.vue';
     import { computed, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Input as UiInput } from '@/components/ui/input';
     import { thumbnailForItem, usePlaylistDrag } from '../../composables/playlistDrag';
     import { isPlaylistLink } from '../../composables/playlistImport';
     import { describePlaylistRow } from '../../composables/playlistMessages';
@@ -109,23 +109,22 @@ controller prop.
     <section class="flex min-h-0 flex-col gap-2" aria-label="playlist">
         <form v-if="props.canMutate" class="flex flex-col gap-2" @submit.prevent="onAdd">
             <div class="flex items-center">
-                <u-input
+                <ui-input
                     v-model="addUrl"
-                    class="min-w-0 flex-1"
-                    :ui="{ base: 'rounded-r-none' }"
+                    class="min-w-0 flex-1 rounded-r-none"
                     type="url"
                     placeholder="Media URL"
                     aria-label="media url"
                 />
-                <u-button
+                <ui-button
                     class="-ml-px rounded-l-none"
                     type="submit"
-                    size="sm"
+                    size="xs"
                     :disabled="addUrl.trim() === ''"
                 >
                     <plus-icon class="size-4" aria-hidden="true" />
                     Add Media
-                </u-button>
+                </ui-button>
             </div>
             <p v-if="addError !== ''" class="text-xs text-destructive" role="alert">
                 {{ addError }}
@@ -133,18 +132,17 @@ controller prop.
             <div class="row-2">
                 <fieldset class="playlist-share-field">
                     <legend class="sr-only">Share local media</legend>
-                    <u-button
+                    <ui-button
                         class="min-w-0 flex-1"
                         type="button"
-                        color="neutral"
-                        variant="subtle"
-                        size="sm"
+                        variant="secondary"
+                        size="xs"
                         :disabled="shareBusy || !props.share"
                         @click="onShare"
                     >
                         <file-up-icon class="size-4" aria-hidden="true" />
                         {{ shareBusy ? 'Sharing…' : 'Share Local File' }}
-                    </u-button>
+                    </ui-button>
                 </fieldset>
             </div>
         </form>
@@ -160,16 +158,15 @@ controller prop.
                         {{ candidate.filename }}
                     </li>
                 </ul>
-                <u-button
+                <ui-button
                     type="button"
-                    color="neutral"
                     variant="outline"
-                    size="sm"
+                    size="xs"
                     :disabled="regrantBusy"
                     @click="onRegrant"
                 >
                     {{ regrantBusy ? 'Re-granting…' : 'Re-grant file access' }}
-                </u-button>
+                </ui-button>
             </div>
             <p v-else-if="restoreMessage !== ''" class="text-xs text-amber-300" role="status">
                 {{ restoreMessage }}

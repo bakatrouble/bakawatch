@@ -2,11 +2,11 @@
      works, what it does, and the media compatibility check. -->
 <script setup lang="ts">
     import { Dices, Play } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UInput from '@nuxt/ui/components/Input.vue';
     import * as v from 'valibot';
     import { onMounted, ref } from 'vue';
     import { useRouter } from 'vue-router';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Input as UiInput } from '@/components/ui/input';
     import { ApiError, api } from '../api';
     import type { AnonymousRoomPair } from '../api/http/rooms';
     import MediaTester from '../components/playlist/MediaTester.vue';
@@ -148,28 +148,27 @@
                 aria-label="join or create a room"
                 @submit.prevent="onPasteLink"
             >
-                <u-input
+                <ui-input
                     v-model="pasteLink"
                     class="landing-start-input"
                     type="text"
                     placeholder="room-name-here or a room link"
                     aria-label="room link"
                 />
-                <u-button
-                    color="neutral"
+                <ui-button
                     variant="ghost"
-                    square
+                    size="icon"
                     type="button"
                     aria-label="random room"
                     title="Random room"
                     @click="onRandomRoom"
                 >
                     <dices class="size-4" />
-                </u-button>
-                <u-button type="submit">
+                </ui-button>
+                <ui-button type="submit">
                     <play class="size-4" />
                     Go
-                </u-button>
+                </ui-button>
             </form>
             <p class="landing-hint">Type a room name to create or join — or paste a room link.</p>
             <p v-if="error !== ''" class="landing-error" role="alert">{{ error }}</p>
@@ -178,14 +177,14 @@
                 class="landing-slug"
                 @submit.prevent="onCustomSlug"
             >
-                <u-input
+                <ui-input
                     v-model="customSlug"
                     class="min-w-0 flex-1 input-tint px-3"
                     type="text"
                     placeholder="Custom slug (logged in)"
                     aria-label="custom slug"
                 />
-                <u-button color="neutral" variant="subtle" type="submit">Create</u-button>
+                <ui-button variant="secondary" type="submit">Create</ui-button>
             </form>
 
             <ul class="landing-points">

@@ -4,7 +4,6 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { router } from './router';
 import './style.css';
-import ui from '@nuxt/ui/vue-plugin';
 import { isTelemetryEnabled } from './telemetry/gate';
 
 // The OpenTelemetry SDK is a separate chunk, fetched only when telemetry is
@@ -23,6 +22,5 @@ app.use(pinia);
 // plugins needed; the app has no SSR and wants fresh session data.
 app.use(PiniaColada);
 app.use(router);
-app.use(ui);
 
 app.mount('#app');

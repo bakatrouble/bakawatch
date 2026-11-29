@@ -2,10 +2,10 @@
     // Embeds popover on the sidebar tab row (icon trigger): open links for the room, and for
     // owners and co-hosts the control page as a QR code to scan on a phone.
     import { CheckIcon, CodeXmlIcon, CopyIcon, ExternalLinkIcon } from '@lucide/vue';
-    import UButton from '@nuxt/ui/components/Button.vue';
-    import UPopover from '@nuxt/ui/components/Popover.vue';
     import QrCode from 'qrcode.vue';
     import { computed, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
     import { controlUrlFor } from '../../composables/controlUrl';
     import { useCopiedFlag } from '../../composables/useCopiedFlag';
     import { useSession } from '../../composables/useSession';
@@ -34,19 +34,19 @@
 </script>
 
 <template>
-    <u-popover :content="{ align: 'end', sideOffset: 8 }">
-        <u-button
-            type="button"
-            color="neutral"
-            variant="ghost"
-            square
-            size="sm"
-            aria-label="Embeds"
-            title="Embeds"
-        >
-            <code-xml-icon class="size-4" aria-hidden="true" />
-        </u-button>
-        <template #content>
+    <popover>
+        <popover-trigger as-child>
+            <ui-button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Embeds"
+                title="Embeds"
+            >
+                <code-xml-icon class="size-4" aria-hidden="true" />
+            </ui-button>
+        </popover-trigger>
+        <popover-content align="end" :side-offset="8" class="w-auto p-0">
             <div class="w-80 space-y-3 p-3 text-sm">
                 <div>
                     <p class="px-2 pb-1 text-xs text-muted-foreground">Open in new window</p>
@@ -98,22 +98,21 @@
                             class="h-auto w-full"
                         />
                     </div>
-                    <u-button
+                    <ui-button
                         type="button"
-                        color="neutral"
                         variant="outline"
-                        block
+                        class="w-full"
                         @click="copyControlUrl"
                     >
                         <check-icon v-if="copied" class="size-3.5" aria-hidden="true" />
                         <copy-icon v-else class="size-3.5" aria-hidden="true" />
                         {{ copied ? 'Copied' : 'Copy control URL' }}
-                    </u-button>
+                    </ui-button>
                     <p v-if="copyFailed" class="text-xs text-red-400">Copy failed.</p>
                 </div>
             </div>
-        </template>
-    </u-popover>
+        </popover-content>
+    </popover>
 </template>
 
 <style scoped>
