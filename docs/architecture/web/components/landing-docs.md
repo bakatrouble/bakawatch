@@ -12,7 +12,7 @@ Purpose: the `/` page — description, one start form (join or create), the
 
 Props/emits/exposes: none (route page).
 
-Children: `MediaTester`, `Dices` / `Play` icons, `UInput`, `UButton`,
+Children: `MediaTester`, `Dices` / `Play` icons, `Input`, `Button`,
 `router-link` is not used here.
 
 Stores/composables: `useRouter`, `useSession()` → `session`, `fetchMe`.
@@ -86,7 +86,7 @@ Purpose: pre-flight check whether a URL can be played and synced.
 
 Props: none. Emits: none. Exposes: nothing.
 
-Children: `UInput`, `UButton`.
+Children: `Input`, `Button`.
 
 API: `useCheckMediaMutation()` → `POST /api/media/check` with `{url}`; the
 mutation has no cache to invalidate.

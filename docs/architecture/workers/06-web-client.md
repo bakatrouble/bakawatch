@@ -253,6 +253,7 @@ Cosmetic, listed so they are not mistaken for state machines:
 - `@pinia/colada` is installed with no options in `web/src/main.ts`; its comment
   documents 5 s stale time and refetch on mount/focus/reconnect. Those refetches
   are library timers, not app code.
-- Toast auto-dismiss comes from Nuxt UI's default duration; the app only sets
-  `duration: 0` on in-progress toasts (`web/src/composables/useRoomToast.ts`).
+- Toast auto-dismiss comes from vue-sonner; the `Toaster` wrapper sets a 4000 ms
+  default (`web/src/components/ui/sonner/Sonner.vue`). In-progress toasts pass
+  `duration: Infinity` (`web/src/composables/useRoomToast.ts`).
 - Browser OTel batch processors are covered in [01](01-process-lifecycle-and-egress.md#telemetry-batch-exporters).

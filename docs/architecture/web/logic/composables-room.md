@@ -389,17 +389,16 @@ scope).
 
 ### `useRoomToast.ts`
 
-The one place the room pages shape transient messages. Exports
-`PROGRESS_TOAST_ICON = 'i-lucide-loader-circle'`, `RoomToastAction`
-(`{label, onClick?}`), `RoomProgressToast` (`{title, description?, action?}`),
-`RoomToastColor`.
+The one place the room pages shape transient messages. Exports `useRoomToast()`;
+the option types (`RoomToastAction`, `RoomProgressToast`, `RoomToastKind`) are
+internal. Calls vue-sonner's `toast` directly; the `Toaster` is mounted in `App.vue`.
 
 | Member | Behaviour |
 | --- | --- |
-| `event(color, title, description?)` (internal) | `toast.add({title, description, color})`. |
+| `event(kind, title, description?)` (internal) | `kind` is `error`, `warning` or `success`. An `error` first goes to `reportUiError('room-toast', ...)`. Then `toast[kind](title, {description})`: an ordinary auto-dismissing toast (sonner's default duration). |
 | `error` / `warning` / `success` | Shortcuts for `event`. |
-| `progress(key, options)` | One in-progress toast per key: neutral colour, spinner icon, `duration: 0` (no auto-dismiss), `close: false`, optional action, `ui.icon: 'animate-spin'`. Updates in place when a toast with that id exists; otherwise adds with `id: key`. Registers the key in `owned`. |
-| `clearProgress(key)` | Removes the toast now and again after `nextTick()` (a queued add/update is removable only once the list settles). Drops the key from `owned`. |
+| `progress(key, options)` | One in-progress toast per key: `toast.loading(title, {id: key, description, duration: Infinity, closeButton: false, action})`. The loading type shows a spinning icon and never auto-dismisses. A call with an existing id updates that toast in place (sonner). Registers the key in `owned`. |
+| `clearProgress(key)` | Removes the toast with `toast.dismiss(key)` right away. Drops the key from `owned`. |
 | `dispose()` | `clearProgress` for every owned key (used on unmount). |
 
 ### `useConnectionToast.ts`
@@ -455,10 +454,10 @@ Exports `SPONSOR_SKIPPING_TOAST_ID = 'sponsorblock-skipping'`,
 
 | Member | Behaviour |
 | --- | --- |
-| `actionsFor(type, label)` (internal) | Empty for non-controllers; else one neutral outline `xs` action calling `options.send(type)`. |
+| `actionFor(type, label)` (internal) | `undefined` for non-controllers; else one sonner action `{label, onClick}` calling `options.send(type)`. |
 | `showSkipping(category, startSec)` / `hideSkipping()` | In-progress "Skipping <category>…" toast with a Cancel action; remembers the segment start so the same pending skip does not re-add. |
 | `onSponsor(view)` (internal) | New `pending.startSec` → show skipping; no pending → hide. The first view only primes `announcedSkipAt`; a later different `lastSkip.atMs` hides the skipping toast and shows "Skipped <category>" for 8000 ms with an Undo action. |
 | `watch(options.sponsor, onSponsor, {immediate: true})` | Runs the above on every sponsor state change. |
 
-These toasts use `useToast` from `@nuxt/ui` directly (not `useRoomToast`), with
+These toasts call vue-sonner's `toast` directly (not `useRoomToast`), with
 explicit `id`s so they update in place. Returns `void`.

@@ -16,7 +16,7 @@ Props (`withDefaults`):
 | `rows` | `number` | `3` | number of skeleton bars |
 | `rowClass` | `string` | `'h-12'` | height/spacing class per bar |
 
-Emits/exposes: none. Children: `USkeleton`.
+Emits/exposes: none. Children: `Skeleton`.
 
 Template: `div.space-y-2[role=status][aria-label=label]` containing `rows`
 skeletons, each `w-full motion-reduce:animate-none` plus `rowClass`,
@@ -40,12 +40,12 @@ API or socket use.
 
 ## Patterns worth knowing when reading the components
 
-**Nuxt UI imports.** Components that use Nuxt UI import each component file
-directly (`import UButton from '@nuxt/ui/components/Button.vue'`) instead of
-relying on global registration. `app.use(ui)` in `main.ts` and `UApp` in
-`App.vue` are still required (for the toaster and plugin context).
+**shadcn-vue imports.** Components import the vendored primitives per file from
+`@/components/ui/<name>` (where a name clashes with a native element the import
+is aliased, e.g. `Button as UiButton`). Nothing is registered globally.
+`TooltipProvider` and the `Toaster` in `App.vue` are the only shared context.
 
-**Modal pattern.** `UModal` always stays mounted by `App.vue` (or by the parent
+**Modal pattern.** `Dialog` always stays mounted by `App.vue` (or by the parent
 when the parent's `v-if` is the open condition). Two styles are in use:
 
 1. Store-owned (`AccountDialog`, `MyRoomsDialog`, `SettingsDialog`,

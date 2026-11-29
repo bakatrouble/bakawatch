@@ -47,8 +47,8 @@ Props:
 Emits: none ("snapshot fan-out refreshes the list, so the panel emits no change
 events", per the comment). Exposes: nothing.
 
-Children: `PlaylistImportDialog`, `PlaylistRowActions`, `UDropdownMenu`,
-`UInput`, `UButton`, icons from `@lucide/vue`.
+Children: `PlaylistImportDialog`, `PlaylistRowActions`, `DropdownMenu`,
+`Input`, `Button`, icons from `@lucide/vue`.
 
 Composables/helpers: `usePlaylistDrag` (rows, drag state, pointer handlers),
 `thumbnailForItem`, `isPlaylistLink`, `describePlaylistRow`, `originalMediaLink`.
@@ -144,7 +144,7 @@ Purpose: the owner/co-host action group inside one row's URL line.
 Props: `item: PlaylistSnapshotItem`, `index: number`, `count: number`,
 `controller: PlaylistController`. Emits/exposes: none.
 
-Children: `UButton`, `UDropdownMenu`, icons.
+Children: `Button`, `DropdownMenu`, icons.
 
 Functions:
 
@@ -176,7 +176,7 @@ Purpose: choose entries from a playlist preview and import them.
 
 Props: `controller: PlaylistController`. Emits/exposes: none.
 
-Children: `UModal`, `UButton`, `LoadingRows`, `<input type="checkbox">`, `<img>`.
+Children: `Dialog`, `Button`, `LoadingRows`, `<input type="checkbox">`, `<img>`.
 
 Controller state aliased into local consts (the controller object is not
 reactive; its refs are): `preview`, `previewPending`, `previewError`,

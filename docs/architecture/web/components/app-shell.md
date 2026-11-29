@@ -13,7 +13,6 @@ import { createApp } from 'vue';
 import App from './App.vue';
 import { router } from './router';
 import './style.css';
-import ui from '@nuxt/ui/vue-plugin';
 import { isTelemetryEnabled } from './telemetry/gate';
 ```
 
@@ -34,9 +33,7 @@ Steps, in order:
 5. `app.use(router)` registers the vue-router instance exported by
    `router/index.ts`. Route components are lazy `import()` functions, so each
    page is its own chunk.
-6. `app.use(ui)` registers the Nuxt UI Vue plugin (components used by pages are
-   additionally imported explicitly in each SFC).
-7. `app.mount('#app')` mounts into the `#app` element of `web/index.html`.
+6. `app.mount('#app')` mounts into the `#app` element of `web/index.html`.
 
 Bootstrap sequence:
 
@@ -57,7 +54,6 @@ sequenceDiagram
     Main->>Vue: use(pinia)
     Main->>Vue: use(PiniaColada)
     Main->>Vue: use(router)
-    Main->>Vue: use(ui)
     Main->>Vue: mount('#app')
     Vue->>Vue: App.vue setup + router-view
 ```
@@ -68,7 +64,7 @@ caught (the `.then` has no rejection handler); a failure in any `app.use` or in
 
 ## `App.vue` — application shell
 
-Imports `UApp`, `computed`, `useRoute`, the favicon SVG, `AccountControls`,
+Imports `TooltipProvider`, `Toaster`, `computed`, `useRoute`, the favicon SVG, `AccountControls`,
 `AuthModal`, `AccountDialog`, `MyRoomsDialog`, `SettingsDialog`, and the three
 dialog stores plus the my-rooms store.
 
@@ -84,7 +80,7 @@ Script (one computed):
 Template structure:
 
 ```
-u-app (toaster bottom-center)
+tooltip-provider
 └─ div.app-root.app-shell
    ├─ header            v-if !isBare
    │  └─ div.app-header-inner
@@ -97,7 +93,8 @@ u-app (toaster bottom-center)
    ├─ AuthModal
    ├─ AccountDialog     v-model:open = accountDialog.open
    ├─ MyRoomsDialog     v-model:open = myRooms.open
-   └─ SettingsDialog    v-model:open = settingsDialog.open
+   ├─ SettingsDialog    v-model:open = settingsDialog.open
+   └─ teleport > Toaster  bottom-center; body, or the fullscreen element while one is open
 ```
 
 Scoped styles: `.app-root` is a full-height flex column with
@@ -109,15 +106,21 @@ characters, full value in the `title`), the same as the room footer.
 Dialog pattern: each dialog receives `open` and emits `update:open`; because the
 store ref is passed with `v-model:open`, a close inside the dialog writes
 `store.open = false`. `AccountDialog` and `MyRoomsDialog` also emit
-`update:open` directly. The dialogs are always mounted; `UModal` renders
+`update:open` directly. The dialogs are always mounted; `Dialog` renders
 nothing while closed.
+
+Toasts: `App.vue` mounts one `Toaster` (`web/src/components/ui/sonner`, a
+vue-sonner wrapper) at `bottom-center`, teleported to `body`, or to the
+fullscreen element while the player is fullscreen, since the body is not shown
+then. Any module calls vue-sonner's `toast(...)` directly; there is no store.
 
 Component tree of the shell:
 
 ```mermaid
 flowchart TB
-    app["App.vue"] --> uapp["UApp (toaster)"]
+    app["App.vue"] --> tip["TooltipProvider"]
     app --> shell["div.app-root"]
+    app --> toaster["Toaster (teleported)"]
     shell --> header["header (when !isBare)"]
     header --> acct["AccountControls"]
     shell --> rv["router-view"]

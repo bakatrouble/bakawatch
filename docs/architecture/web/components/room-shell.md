@@ -61,7 +61,7 @@ Props: `slug: string`, `panelOpen: boolean`, `paused: boolean | null`,
 `mediaName: string`, `mediaAuthor: string | null`, `mediaSourceUrl: string`.
 Emits: `toggle-panel`. Exposes: `focusToggle()`.
 
-Children: `AccountControls`, `UButton`, icons `Check`, `Copy`,
+Children: `AccountControls`, `Button`, icons `Check`, `Copy`,
 `PanelRightClose`, `PanelRightOpen`.
 
 Stores/helpers: `useRoomStore()` (for `displayName`), `useCopiedFlag()`,
@@ -119,7 +119,7 @@ Purpose: placeholder until the room exists (the page renders it when
 `room === null`): a header row of skeleton bars, the stage block and a sidebar
 block.
 
-Props/emits/exposes: none; no functions. Uses `USkeleton` only.
+Props/emits/exposes: none; no functions. Uses `Skeleton` only.
 
 Accessibility: wrapper `role="status" aria-label="Loading room" aria-busy="true"`;
 the inner layout is `aria-hidden`. The sidebar placeholder is `hidden lg:flex`
@@ -286,7 +286,7 @@ Purpose: the Playlist / Logs / Watchers switch.
 
 Props: `panelTab: SidebarTab`, `showWatchers: boolean`. Emits:
 `update:tab(value)`. No functions; each button emits its fixed value on click.
-`aria-pressed` and the `subtle` variant mark the active tab. Watchers button
+`aria-pressed` and the `secondary` variant (the others `ghost`) mark the active tab. Watchers button
 renders only when `showWatchers` (sheet mode). Fieldset legend is `sr-only`.
 
 ## `RoomSidebarActions.vue`
@@ -294,7 +294,7 @@ renders only when `showWatchers` (sheet mode). Fieldset legend is `sr-only`.
 Purpose: the Embeds popover plus the settings gear.
 
 Props: `roomId: string`, `canMutate: boolean`, `canSettings: boolean`. Emits:
-`settings-click`. Children: `EmbedsPopover`, `UButton`, `SettingsIcon`.
+`settings-click`. Children: `EmbedsPopover`, `Button`, `SettingsIcon`.
 
 Clicking the gear emits `settings-click` (only rendered when `canSettings`).
 `EmbedsPopover` receives `room-id` and `can-mutate`.
@@ -306,7 +306,7 @@ Purpose: the sidebar title row.
 Props: `panelTab`, `showWatchers`, `roomId`, `canMutate`, `canSettings`.
 Emits: `update:tab(value)`, `settings-click`, `close`.
 
-Children: `RoomSidebarTabs`, `RoomSidebarActions`, `UButton` with `XIcon`.
+Children: `RoomSidebarTabs`, `RoomSidebarActions`, `Button` with `XIcon`.
 
 Pass-through only: tab changes forward to `update:tab`, actions' settings event
 forwards, the X emits `close` (the page calls `sheet.close()`). In sheet mode
@@ -368,7 +368,7 @@ it.
 
 Props: `roomId: string`, `canMutate: boolean`. Emits/exposes: none.
 
-Children: `UPopover`, `UButton`, `qr-code` (`qrcode.vue`), icons.
+Children: `Popover`, `Button`, `qr-code` (`qrcode.vue`), icons.
 
 Composables: `useSession()` (login state), `useCopiedFlag()`,
 `controlUrlFor(roomId, loggedIn)`.
@@ -406,7 +406,7 @@ admin) and the admin rooms table.
 Props: `slug: string`, `busy: boolean`, `serverError?: string`. Emits:
 `close`, `confirm(value: string)`. Exposes: none.
 
-Children: `UModal`, `UInput`, `UButton`.
+Children: `Dialog`, `Input`, `Button`.
 
 State: `typed = ref('')`. Computed `matches = typed.trim() === slug`.
 

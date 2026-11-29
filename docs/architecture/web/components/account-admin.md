@@ -12,7 +12,7 @@ username); anonymous it is "Log in", "Register" and a Preferences gear.
 
 Props: none. Emits: none. Exposes: nothing.
 
-Children: `UButton`, `UDropdownMenu`, `USkeleton` (Nuxt UI), `UserIcon`,
+Children: `Button`, `DropdownMenu`, `Skeleton`, `UserIcon`,
 `SettingsIcon` (`@lucide/vue`).
 
 Stores/composables:
@@ -49,7 +49,7 @@ Template and user actions:
 
 | Element | Condition | Action |
 | --- | --- | --- |
-| `USkeleton` (h-7, w-24) | `!known` | none; `aria-hidden` |
+| `Skeleton` (h-7, w-24) | `!known` | none; `aria-hidden` |
 | Account dropdown button (user icon + truncated label) | `known && isLoggedIn` | opens the menu; menu items act as above |
 | "Log in" ghost button | `known && !isLoggedIn` | `authModal.openLogin()` (opens `AuthModal` in login mode) |
 | "Register" outline button | same | `authModal.openRegister()` |
@@ -65,7 +65,7 @@ per row.
 
 Props: none. Emits: none. Exposes: nothing.
 
-Children: `USelect`, `UCheckbox` (Nuxt UI). No child components of this app.
+Children: `Select`, `Checkbox`. No child components of this app.
 
 Data:
 
@@ -96,8 +96,8 @@ User actions:
 
 | Element | Action |
 | --- | --- |
-| Role `USelect` per row | `onRoleSelect` → PATCH siteRole |
-| Disabled `UCheckbox` per row | `onUpdate(user, { disabled: $event === true })` → PATCH disabled |
+| Role `Select` per row | `onRoleSelect` → PATCH siteRole |
+| Disabled `Checkbox` per row | `onUpdate(user, { disabled: $event === true })` → PATCH disabled |
 | — | Both controls are disabled while `busyUid === user.uid` |
 
 Error text comes from `api/http/admin.ts`: 401 "Log in as a site admin first.",
@@ -110,7 +110,7 @@ Purpose: the site-admin list of every room with a slug-confirmed delete.
 
 Props: none. Emits: none. Exposes: nothing.
 
-Children: `UButton`, `DeleteRoomDialog`.
+Children: `Button`, `DeleteRoomDialog`.
 
 Data:
 

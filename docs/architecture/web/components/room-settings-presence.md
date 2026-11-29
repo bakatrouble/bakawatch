@@ -35,7 +35,7 @@ Props: `controller: RoomSecurityController`, `open: boolean`,
 `isOwner?: boolean`, `signedIn?: boolean`, `canDelete?: boolean`.
 Emits: `close`, `delete-click`. Exposes: nothing.
 
-Children: `UModal`, `UButton` (`Trash2Icon`), `RoomSettings`.
+Children: `Dialog`, `Button` (`Trash2Icon`), `RoomSettings`.
 
 Functions:
 
@@ -43,7 +43,7 @@ Functions:
 - `onDelete()` — emits `close` then `delete-click` (the delete confirmation is a
   separate dialog; closing settings first avoids stacked modals).
 
-Template: `UModal` (`title="Room settings"`, description lists name, slug, join
+Template: `Dialog` (`title="Room settings"`, description lists name, slug, join
 password, default join role, YouTube player and SponsorBlock; content
 `max-h-[80vh] overflow-y-auto sm:max-w-lg`) → `RoomSettings` with
 `isOwner ?? true` and `signedIn ?? false`. When `canDelete`, a "Danger zone"
@@ -64,8 +64,8 @@ SponsorBlock).
 Props: `controller: RoomSecurityController`, `isOwner?: boolean` (default true),
 `signedIn?: boolean` (default false). Emits/exposes: none.
 
-Children: `UTabs` (`:unmount-on-hide="false"`, so panels stay mounted and drafts
-survive tab switches), `UInput`, `UButton`, `USelect`, `UBadge`,
+Children: `Tabs` (each `TabsContent` has `force-mount`, so panels stay mounted and drafts
+survive tab switches), `Input`, `Button`, `Select`, `Badge`,
 `RoomSponsorBlockSettings`.
 
 State (all drafts):
@@ -133,7 +133,7 @@ Purpose: the SponsorBlock section of the Playback tab.
 
 Props: `controller: RoomSecurityController`. Emits/exposes: none.
 
-Children: `USwitch`, `USelect`.
+Children: `Switch`, `Select`.
 
 Computed: `settings = controller.sponsorBlock` (from the latest snapshot,
 `DEFAULT_SPONSOR_SETTINGS` until one arrives), `pending =
@@ -172,7 +172,7 @@ in the sheet): total count, one row per viewer, moderation menu where allowed.
 Props: `users: PresenceUser[]`, `viewerRole: RoomRole | null`. Emits:
 `setRole(userId, role: ParticipantRole)`, `kick(userId)`. Exposes: nothing.
 
-Children: `UDropdownMenu`, `RoomPresenceRow`, `UsersIcon`.
+Children: `DropdownMenu`, `RoomPresenceRow`, `UsersIcon`.
 
 Composable/helpers: `useIntervalFn` (1 s tick), `serverNowEstimateMs`,
 `presenceActions` from `presence-view.ts`.
@@ -211,7 +211,7 @@ Purpose: one viewer row's content.
 
 Props: `user: PresenceUser`. Emits/exposes: none.
 
-Children: `UTooltip`, dynamic icon component (`CircleAlert`, `LoaderCircle`,
+Children: `Tooltip`, dynamic icon component (`CircleAlert`, `LoaderCircle`,
 `Pause`, `Play`).
 
 Helpers: `formatMs` (`stores/room-presence`), `roleClass`, `roleLabel`,

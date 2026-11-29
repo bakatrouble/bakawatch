@@ -5,7 +5,7 @@ Source: `web/src/components/dialogs/AccountDialog.vue`,
 `web/src/components/dialogs/SettingsDialog.vue`.
 
 All three are mounted once in `App.vue` and are controlled by `v-model:open`
-bound to a Pinia store ref. They are not teleported anywhere special; `UModal`
+bound to a Pinia store ref. They are not teleported anywhere special; `Dialog`
 handles the overlay.
 
 ## `AccountDialog.vue`
@@ -16,8 +16,8 @@ account (with a second confirmation modal).
 
 Props: `open: boolean`. Emits: `update:open` with a boolean. Exposes: nothing.
 
-Children: `UModal` (twice: account and delete confirmation), `UButton`,
-`UInput`, `PasswordForm`.
+Children: `Dialog` (twice: account and delete confirmation), `Button`,
+`Input`, `PasswordForm`.
 
 Stores/composables: `useRouter`, `useSession()` → `session`, `fetchMe`;
 mutations `useLogoutMutation`, `useUnlinkOidcMutation`,
@@ -124,7 +124,7 @@ temporary sections, with a link into each room.
 
 Props: `open: boolean`. Emits: `update:open`. Exposes: nothing.
 
-Children: `UModal`, `LoadingRows`, `router-link`, `EyeIcon`, `PlayIcon`.
+Children: `Dialog`, `LoadingRows`, `router-link`, `EyeIcon`, `PlayIcon`.
 
 Store: `useMyRoomsStore()` with `storeToRefs` → `rooms`, `loading`, `error`.
 The store field `open` is not read here; `App.vue` binds it.
@@ -172,7 +172,7 @@ Purpose: device-local preferences (no server field, `localStorage` only).
 
 Props: none. Emits: none. Exposes: nothing.
 
-Children: `UModal`, `UButton`.
+Children: `Dialog`, `Button`.
 
 Stores: `useSettingsDialogStore()` (`open`, `show`, `close`);
 `useDevicePrefsStore()` with `storeToRefs` →

@@ -108,7 +108,7 @@ Track selection does not happen here: it flows through the store
 
 ## `SkinSubtitleStyleDialog.vue`
 
-Nuxt UI modal that edits the shared subtitle style live; the style is persisted to
+Dialog that edits the shared subtitle style live; the style is persisted to
 `localStorage` by `web/src/player/subtitle-style.ts`.
 
 | Item | Detail |
@@ -116,20 +116,23 @@ Nuxt UI modal that edits the shared subtitle style live; the style is persisted 
 | Model | `defineModel<boolean>('open', { required: true })` |
 | Props | none beyond the model |
 | Emits | none |
-| Children | `UModal`, `UButton`, `USlider`, `UPopover`, `UColorPicker` (imported directly from `@nuxt/ui/components/…`) |
+| Children | `Dialog` with `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`, `DialogOverlay` (shadcn-vue); reka-ui `DialogPortal` and `DialogContent` used directly; `Button`, `Slider`, `Popover`, `ColorPicker` (shadcn-vue, from `@/components/ui/…`); reka-ui `PopoverContent`, `PopoverPortal` |
 | Shared state | `subtitleStyle`, `subtitleOverlayStyle`, `resetSubtitleStyle` |
 
 ### Fullscreen portal
 
 ```ts
 const inFullscreen = ref(false);
-const portal = computed(() => (inFullscreen.value ? ':fullscreen' : true));
+const portalTo = computed<string | undefined>(() =>
+    inFullscreen.value ? ':fullscreen' : undefined,
+);
 ```
 
 `syncFullscreen()` runs on mount and on every `fullscreenchange` (via `useEventListener`).
-By default the modal portals to `body`; while the player is fullscreen it portals into the
-fullscreen element, the only subtree that is displayed. The color-picker popovers use the
-same `:portal` value.
+The dialog renders reka-ui's `DialogPortal` with `:to="portalTo"`: by default (`undefined`)
+it portals to `body`; while the player is fullscreen it portals into the fullscreen element,
+the only subtree that is displayed. The color-picker popovers use `popover-portal` with the
+same `:to` value.
 
 ### Bindings
 
@@ -148,14 +151,14 @@ apply at once and are saved on the device.
 ### Template
 
 - Preview box with two sample lines using `previewStyle`.
-- Font: `fieldset` of three `UButton`s with `aria-pressed`, active state styled with
+- Font: `fieldset` of three `Button`s with `aria-pressed`, active state styled with
   `bg-primary/30`.
-- Size: `USlider` 50–200 step 10, label `"Size · N%"`.
-- Text colour and Background: `UPopover` (content side `top`) each holding a `UColorPicker`
-  bound with `format="hex"` directly to `subtitleStyle.color` / `subtitleStyle.background`;
-  the trigger shows a colour swatch and the hex value.
-- Opacity: `USlider` 0–100 step 1.
-- Alignment: three `UButton`s with `aria-pressed`.
+- Size: `Slider` 50–200 step 10, label `"Size · N%"`.
+- Text colour and Background: reka-ui `PopoverContent` in a `Popover` (content side `top`)
+  each holding a `ColorPicker` bound with `v-model` directly to `subtitleStyle.color` /
+  `subtitleStyle.background`; the trigger shows a colour swatch and the hex value.
+- Opacity: `Slider` 0–100 step 1.
+- Alignment: three `Button`s with `aria-pressed`.
 - Footer: `Reset` → `resetSubtitleStyle()` (restores defaults, which the watch then saves),
   `Done` → `open = false`.
 

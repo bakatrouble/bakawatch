@@ -16,7 +16,7 @@ switch modes.
 
 Props: none. Emits: none. Exposes: nothing.
 
-Children: `UModal`, `LoginForm`, `RegisterForm`.
+Children: `Dialog`, `LoginForm`, `RegisterForm`.
 
 Store: `useAuthModalStore()` with `storeToRefs` → `open`, `mode`.
 
@@ -29,12 +29,12 @@ Computed:
 Functions:
 
 - `onOpenChange(next: boolean)` — on `false` calls `store.close()`. It is bound
-  to `UModal`'s `update:open`, so overlay click, Escape and the close control
+  to `Dialog`'s `update:open`, so overlay click, Escape and the close control
   all close the modal without changing the route.
 - `onSuccess()` — `store.takeAfterLogin()`, then `store.close()`; when a guarded
   route asked for a page, the modal then pushes it with `router.push`.
 
-Template: `UModal` with `:open`, `:title`, `:description`, `@update:open`. Body:
+Template: `Dialog` with `:open`, `:title`, `:description`, `@update:open`. Body:
 `LoginForm` (with `id-prefix="modal-login"`) when `mode === 'login'`, else
 `RegisterForm` (`id-prefix="modal-register"`); both listen to `@success`.
 Below: a note with a `<button class="link-inline">` that calls
@@ -49,7 +49,7 @@ Purpose: username/password login plus the OIDC button.
 
 Props: `idPrefix?: string`. Emits: `success` (no payload). Exposes: nothing.
 
-Children: `UInput`, `UButton`, `UAlert`.
+Children: `Input`, `Button`, `Alert`.
 
 Store/composable and API: `useSession().fetchMe`; `useLoginMutation()` →
 `POST /api/auth/login` with `{username, password}` (invalidates `['me']` on
@@ -85,7 +85,7 @@ User actions:
 Server error mapping (`api/http/auth.ts`): 401 "Wrong username or password.",
 403 `account_disabled` "This account is disabled.", 403 "Local accounts are
 disabled.", 429 "Too many login attempts, try again in Ns." (from
-`Retry-After`), otherwise the problem text. Errors render in a `UAlert`
+`Retry-After`), otherwise the problem text. Errors render in an `Alert`
 (`color="error"`, `role="alert"`).
 
 ## `RegisterForm.vue`
@@ -94,7 +94,7 @@ Purpose: local registration plus the same OIDC button.
 
 Props: `idPrefix?: string`. Emits: `success`. Exposes: nothing.
 
-Children: `UInput`, `UButton`.
+Children: `Input`, `Button`.
 
 Composable/API: `useSession().fetchMe`; `useRegisterMutation()` →
 `POST /api/auth/register`; `usePasswordMinLength()` (server minimum from
@@ -124,7 +124,7 @@ Purpose: add or change the local password from the account dialog.
 
 Props: `hasPassword: boolean`. Emits: `saved` (no payload). Exposes: nothing.
 
-Children: `UButton`, `UInput`.
+Children: `Button`, `Input`.
 
 Composable/API: `useChangePasswordMutation()` → `POST /api/account/password`
 (invalidates `['me']`; other sessions are revoked, this one survives);

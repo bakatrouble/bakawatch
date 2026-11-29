@@ -81,9 +81,10 @@ flowchart TB
 
 ## Conventions used across the components
 
-- Nuxt UI components (`@nuxt/ui/components/*.vue`) are imported explicitly per
-  file; the plugin is registered once in `main.ts` via `app.use(ui)`. `UApp` in
-  `App.vue` provides the toaster (bottom centre).
+- shadcn-vue primitives live vendored in `web/src/components/ui/<name>/` (Reka
+  UI based) and are imported per file, e.g. `import { Button } from
+  '@/components/ui/button'`. Nothing is registered globally in `main.ts`.
+  `App.vue` provides `TooltipProvider` and the `Toaster` (bottom centre).
 - Server state is read through Pinia Colada queries (`web/src/api/queries.ts`)
   and written through `defineMutation` wrappers (`web/src/api/mutations.ts`);
   stores such as `stores/room.ts` and `stores/session.ts` are the other state
