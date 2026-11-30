@@ -18,7 +18,7 @@ import {
 import {
     centre,
     dragDown,
-    emptyTitleSpot,
+    settledTitleSpot,
     expectSheetClosed,
     expectSheetOpen,
     touchSwipeDown,
@@ -126,7 +126,7 @@ test.describe('bottom sheet', () => {
         await page.getByTestId('room-panel-toggle').click();
         await expectSheetOpen(page);
 
-        await dragDown(page, await emptyTitleSpot(page), 360);
+        await dragDown(page, await settledTitleSpot(page), 360);
         await expectSheetClosed(page);
     });
 
@@ -141,7 +141,7 @@ test.describe('bottom sheet', () => {
         await expectSettingsDialog(page);
         await expectSheetOpen(page);
 
-        await dragDown(page, await emptyTitleSpot(page), 360);
+        await dragDown(page, await settledTitleSpot(page), 360);
         await expectSheetClosed(page);
     });
 

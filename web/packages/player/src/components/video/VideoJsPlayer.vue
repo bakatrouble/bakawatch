@@ -17,11 +17,11 @@ import {
 } from '../../caption-selection';
 import type { ChapterMark } from '../../chapters';
 import type { CaptionChoice, StreamChoice } from '../../media-choices';
+import type { SponsorMark } from '../../sponsorblock';
 import { heightForStreamId } from '../../videojs-choices';
 import CustomVideoSkin from '../skin/VideoSkin.vue';
 import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls';
 import { useVideoSource } from './useVideoSource';
-import type { SponsorMark } from '../../sponsorblock';
 
 export interface VideoJsPlayerApi {
     play: () => void;

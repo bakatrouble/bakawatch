@@ -4,6 +4,7 @@ import type { AdminUser } from '@bakawatch/api/index.ts';
 import { useUpdateUserMutation } from '@bakawatch/api/mutations.ts';
 import { useAdminUsersQuery } from '@bakawatch/api/queries.ts';
 import InstantText from '@bakawatch/shared/components/InstantText.vue';
+import { UiCheckbox } from '@bakawatch/ui/components/checkbox/index.ts';
 import {
     SelectContent,
     SelectItem,
@@ -112,7 +113,7 @@ function onRoleSelect(user: AdminUser, value: unknown): void {
                         <label :for="`admin-disabled-${user.uid}`" class="sr-only">
                             disabled for{{ user.username }}
                         </label>
-                        <checkbox
+                        <ui-checkbox
                             :id="`admin-disabled-${user.uid}`"
                             :model-value="user.disabled"
                             :data-testid="`admin-disabled-${user.username}`"

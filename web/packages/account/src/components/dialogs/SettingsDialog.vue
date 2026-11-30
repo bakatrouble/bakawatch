@@ -2,6 +2,7 @@
 import { useSettingsDialogStore } from '@bakawatch/core/stores/settings-dialog.ts';
 import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiCheckbox } from '@bakawatch/ui/components/checkbox/index.ts';
 import {
     DialogContent,
     DialogDescription,
@@ -90,7 +91,7 @@ function startKeyCapture(): void {
                 >
                     <legend class="mb-1 text-sm font-medium text-foreground">Ambient light</legend>
                     <div class="flex items-center gap-2">
-                        <checkbox
+                        <ui-checkbox
                             id="ambient-light-enabled"
                             v-model="ambientLight"
                             data-testid="settings-ambient-light-enabled"
@@ -106,7 +107,7 @@ function startKeyCapture(): void {
                 >
                     <legend class="mb-1 text-sm font-medium text-foreground">Shared pointer</legend>
                     <div class="flex items-center gap-2">
-                        <checkbox
+                        <ui-checkbox
                             id="shared-pointer-enabled"
                             v-model="pointerSharing"
                             data-testid="settings-shared-pointer-enabled"

@@ -74,6 +74,15 @@ export default defineConfig({
             'error',
             { casing: 'kebab-case', registeredComponentsOnly: false },
         ],
+        // A template tag must name an imported component. A kebab-case tag that matches
+        // no import (e.g. <checkbox> after the ui-* rename) renders as an unknown element.
+        // The Video.js tags are custom elements defined by @videojs/html side-effect imports.
+        'vize/vue/require-component-registration': [
+            'error',
+            {
+                globals: ['hlsjs-video', 'video-player', 'youtube-media', 'media-container'],
+            },
+        ],
         // Script first, then template, then style.
         'vize/vue/sfc-element-order': [
             'error',

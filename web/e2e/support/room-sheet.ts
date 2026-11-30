@@ -50,6 +50,28 @@ export async function emptyTitleSpot(page: Page): Promise<{ x: number; y: number
     };
 }
 
+/**
+ * The title-row spot once the sheet has stopped moving. The layout transitions
+ * for 200ms after the sheet opens, so a spot read during that move can be stale
+ * by the time the drag starts. Polls until two reads agree.
+ */
+export async function settledTitleSpot(page: Page): Promise<{ x: number; y: number }> {
+    let last = '';
+    await expect
+        .poll(
+            async () => {
+                const spot = await emptyTitleSpot(page);
+                const key = `${spot.x},${spot.y}`;
+                const stable = key === last;
+                last = key;
+                return stable;
+            },
+            { timeout: TIMEOUTS.ui },
+        )
+        .toBe(true);
+    return emptyTitleSpot(page);
+}
+
 /** Dispatch a vertical touch swipe on an element (synthetic touch events). */
 export function touchSwipeDown(locator: Locator, distance: number): Promise<void> {
     return locator.evaluate((el, dy) => {

@@ -101,14 +101,14 @@ async function expectKickedThenRejoin(owner: Page, guest: Page, roomId: string):
     await expectTotalLabel(owner, '3 viewers');
 }
 
-async function expectOnlyOwnerRow(guestPage: Page, ownerPage: Page): Promise<void> {
+async function expectOnlyOwnerRow(guestPage: Page): Promise<void> {
     const guestViewers = viewers(guestPage);
     await expectTotalLabel(guestPage, '2 viewers');
     await expect(guestViewers.getByRole('button')).toHaveCount(0);
     // The other row is the owner's: it is listed, and it is not this guest's own.
     const ownerRow = guestViewers
         .getByTestId('room-presence-row')
-        .filter({ hasNot: ownerPage.getByTestId('room-presence-self') });
+        .filter({ hasNot: guestPage.getByTestId('room-presence-self') });
     await expect(ownerRow).toHaveCount(1);
     await expect(ownerRow.getByTestId('room-presence-name')).toBeVisible();
 }
@@ -160,7 +160,7 @@ test('a guest sees the viewer list without any menu', async ({ page, browser }) 
     await ownName(page);
     await ownName(guest.page);
 
-    await expectOnlyOwnerRow(guest.page, page);
+    await expectOnlyOwnerRow(guest.page);
 
     await guest.context.close();
 });
