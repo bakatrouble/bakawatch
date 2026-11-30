@@ -79,7 +79,7 @@ async function copyRoomLink(): Promise<void> {
         <template #left>
             <span class="room-header-divider" aria-hidden="true" />
             <div class="room-header-heading">
-                <h1 class="room-header-title" data-testid="room-header-title">Room{{ title }}</h1>
+                <h1 class="room-header-title" data-testid="room-header-title">{{ title }}</h1>
                 <ui-button
                     type="button"
                     variant="outline"
