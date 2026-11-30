@@ -2,7 +2,7 @@
 //!
 //! Pure serde value types with no I/O. The pipeline builders
 //! (`build_text_tracks`, `build_audio_tracks`, `pick_paired_hls`,
-//! `resolve_media_source`, …) live beside them in this crate — they need
+//! `resolve_media_source`, ...) live beside them in this crate — they need
 //! the extractor, the CORS prober, and the yt-dlp model types. Wire names
 //! and serialization are unchanged.
 

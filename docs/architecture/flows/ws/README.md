@@ -40,7 +40,7 @@ Sources read for this folder (all lines):
 
 ## Wire envelope
 
-C2S frames are flat: `{type, requestId?, roomId?, sourceUserId?, …fields}`.
+C2S frames are flat: `{type, requestId?, roomId?, sourceUserId?, ...fields}`.
 `Envelope` (`crates/schema/src/ws/envelope.rs`) is flattened into each message
 struct, so the meta fields sit beside the message fields.
 `requestId` is optional everywhere except `local-media:chunk`, where it is

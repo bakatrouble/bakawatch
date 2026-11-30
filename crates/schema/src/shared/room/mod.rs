@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct RoomErrorPayload {
-    /// Error code (`invalid_payload`, `rate_limited`, …).
+    /// Error code (`invalid_payload`, `rate_limited`, ...).
     pub code: String,
     /// Failure reason for resolver/preview failures.
     #[serde(default, skip_serializing_if = "Option::is_none")]

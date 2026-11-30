@@ -150,8 +150,8 @@ Key facts:
 
 | Event | Route |
 |-------|-------|
-| `room:error` | `FanoutEvent::room_target(room, actor, …)` — the acting user's sockets only |
-| `room:snapshot` | `FanoutEvent::room(room, …)` — every member |
+| `room:error` | `FanoutEvent::room_target(room, actor, ...)` — the acting user's sockets only |
+| `room:snapshot` | `FanoutEvent::room(room, ...)` — every member |
 | anything else | room-wide |
 
 ## Duration and thumbnail background jobs

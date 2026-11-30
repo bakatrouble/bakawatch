@@ -751,7 +751,7 @@ components:
       description: |-
         Shared inbound envelope for every client message.
 
-        The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields inline}`. Each C2S struct flattens this so the three meta fields are declared once; [`ClientMessage`](c2s::ClientMessage) exposes them per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id` stays lenient: a wrongly typed value reads as absent and the socket's joined room applies.
+        The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, ...fields inline}`. Each C2S struct flattens this so the three meta fields are declared once; [`ClientMessage`](c2s::ClientMessage) exposes them per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id` stays lenient: a wrongly typed value reads as absent and the socket's joined room applies.
     ItemSourceKind:
       type: string
       enum:
@@ -895,7 +895,7 @@ components:
           description: Frame height in px; `None` for adaptive manifests.
         label:
           type: string
-          description: Display label (`Auto`, `720p`, …).
+          description: Display label (`Auto`, `720p`, ...).
         codecs:
           type:
           - string
@@ -1912,7 +1912,7 @@ components:
       properties:
         code:
           type: string
-          description: Error code (`invalid_payload`, `rate_limited`, …).
+          description: Error code (`invalid_payload`, `rate_limited`, ...).
         reason:
           type:
           - string
@@ -1987,7 +1987,7 @@ components:
       properties:
         reason:
           type: string
-          description: Reject reason (`password_required`, `room_not_found`, …).
+          description: Reject reason (`password_required`, `room_not_found`, ...).
         roomId:
           type:
           - string
@@ -2566,7 +2566,7 @@ components:
           description: Manual subtitle vs automatic caption.
         type:
           type: string
-          description: Container format (`vtt`, `srt`, …). Wire name `type`.
+          description: Container format (`vtt`, `srt`, ...). Wire name `type`.
         isDefault:
           type: boolean
           description: True for the original-language track (else the first track).

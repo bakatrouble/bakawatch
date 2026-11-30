@@ -10,7 +10,7 @@ Re-exports: `MessageKind`, `PlaylistPreviewMessage`,
 ViewerRemintMessage}`, `ClientMessage`, `Envelope`,
 `server::LocalMediaReadMessage`, `ServerMessage`.
 
-The wire envelope is flat: `{type, requestId?, sourceUserId?, …fields inline}`.
+The wire envelope is flat: `{type, requestId?, sourceUserId?, ...fields inline}`.
 Every struct in this module models one message exactly that way. S2C events
 that carry a nested `payload` model it as an ordinary typed field.
 

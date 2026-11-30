@@ -25,7 +25,7 @@ graph TD
   cls -->|"match"| link["JellyfinLink"]
   link --> single["client::resolve_link"]
   link --> coll["collection::collection_entries"]
-  single --> item["GET /Items?ids=…"]
+  single --> item["GET /Items?ids=..."]
   single --> master["Videos|Audio id master.m3u8"]
   single --> tracks["tracks::source_tracks"]
 ```
@@ -69,7 +69,7 @@ key always comes from configuration.
 | `TICKS_PER_SECOND` (private) | `i64 = 10_000_000` | Jellyfin `RunTimeTicks` are 100 ns units |
 | `ITEM_NOT_FOUND` (private) | `"Jellyfin item not found (it may have been removed)"` | Fixed failure text |
 | `ITEM_FIELDS` (private) | `"MediaSources,MediaStreams"` | Fields requested so tracks are present |
-| `ItemsPage` (private) | `{ items: Vec<ItemDto> }`, `PascalCase` | `GET /Items?ids=…` answer |
+| `ItemsPage` (private) | `{ items: Vec<ItemDto> }`, `PascalCase` | `GET /Items?ids=...` answer |
 | `ItemDto` | `Type`→`kind`, `name`, `series_id`, `series_name`, `parent_index_number`, `index_number`, `run_time_ticks`, `media_sources`, `image_tags: HashMap<String,String>` | Subset the resolver reads |
 | `MediaSourceDto` (private) | `{ id, media_streams: Vec<MediaStreamDto> }` | One `MediaSources` entry |
 
@@ -110,7 +110,7 @@ non-success status). No message carries the key.
 | `playable_master_url` (private) | `(server, item_id, media_source_id, audio) -> Result<Url, ResolveFailure>` | Audio items: `Audio/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `AudioCodec=aac`, `SegmentContainer=ts`, `MaxStreamingBitrate`. Video: delegates to `video_master_url` with no audio index | none | URL build failure (`MetadataFailed`) |
 | `video_master_url` | `pub(super) (server, item_id, media_source_id, audio_index: Option<i64>) -> Result<Url, ResolveFailure>` | `Videos/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `VideoCodec=h264`, `AudioCodec=aac`, `SegmentContainer=ts`, `MaxStreamingBitrate`, and `AudioStreamIndex` when an index is given | none | as above |
 | `play_session_id` (private) | `(parts: &[&str]) -> String` | SHA-256 over each part plus a NUL separator, first 16 bytes as 32 lowercase hex chars. Deterministic: a manifest re-fetch reuses the transcode job; a different choice gets a new job (Jellyfin keys the job on the session) | none | none |
-| `keyed_url` | `pub(super) (server, path, pairs) -> Result<Url, ResolveFailure>` | `{base}/{path}?{pairs…}&ApiKey={key}`; the key is always the last pair | none | `MetadataFailed("invalid Jellyfin base URL")` |
+| `keyed_url` | `pub(super) (server, path, pairs) -> Result<Url, ResolveFailure>` | `{base}/{path}?{pairs...}&ApiKey={key}`; the key is always the last pair | none | `MetadataFailed("invalid Jellyfin base URL")` |
 | `display_title` (private) | `(&ItemDto) -> String` | `Series SxxEyy – Name` for an episode with a non-blank series name and both numbers; else the item name | none | none |
 | `unreachable_text` (private) | `(&reqwest::Error) -> String` | Fixed wording: timeout → "the Jellyfin server did not answer in time", else "the Jellyfin server could not be reached". The reqwest text is never used because it can carry the request URL (and thus the key) | none | none |
 

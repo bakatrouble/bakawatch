@@ -185,7 +185,7 @@ Pure WebVTT payload parsing for karaoke rendering.
 | `TAG` (internal) | Matches a timing tag `<hh:mm:ss.mmm>`/`<mm:ss.mmm>` (group 1) or any other tag to drop |
 | `NAMED_ENTITIES` (internal) | `amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`, `lrm`, `rlm` |
 | `parseTime(stamp)` | `h*3600 + m*60 + s` from a colon-separated stamp |
-| `decodeEntities(text)` | Numeric (`#x…`, `#…`) and named references; unknown names stay as written |
+| `decodeEntities(text)` | Numeric (`#x...`, `#...`) and named references; unknown names stay as written |
 | `timedPieces(payload, cueStart)` | Splits at timing tags; text before the first tag starts at `cueStart`; other tags are removed; spaces are preserved because they separate words |
 | `karaokeLines(pieces, now)` | Splits each piece on `\n` into lines; each word is `future` when its piece starts after `now`; drops lines with no visible text |
 

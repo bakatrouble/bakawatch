@@ -68,7 +68,7 @@ account dialog and replaces the URL with the previous page.
    `presence:batch`, `session:capabilities`, `session:clock`, `room:deleted`,
    `room:renamed`, `room:kicked`, `room:join:rejected`, then `onMounted`:
    - `fetchMe()`;
-   - `room.value = {id, slug: id, …}` (`id` is the route's room id; the room
+   - `room.value = {id, slug: id, ...}` (`id` is the route's room id; the room
      already exists, created over REST before this page opened);
    - anonymous session: `ensureAnonymousIdentity()` (localStorage
      `bakawatch.anon.uid` / `.secret`) → `socket.connect({roomId, userId,
@@ -404,9 +404,9 @@ with this backend — recorded here as unclear/legacy.
 
 **Reconnect.** `RoomSocket.open` installs `client.onClose`; when the socket is
 still current and not deliberately closed, `scheduleReconnect` waits
-`min(10 s, 500 ms · 2^attempt) · (0.8…1.2)` (jitter) and re-opens, re-sending
+`min(10 s, 500 ms · 2^attempt) · (0.8...1.2)` (jitter) and re-opens, re-sending
 the stored `room:join` input (including a retried join password) on open.
-`onStatusChange` drives `connected` and `useConnectionToast` (`Reconnecting…`,
+`onStatusChange` drives `connected` and `useConnectionToast` (`Reconnecting...`,
 `Connected`). Status transitions are logged by `web/app/telemetry/events.ts`.
 
 **Server side.** A reconnect is a new socket: new `SocketId`, new registry
@@ -593,7 +593,7 @@ client missed the notice.
 
 - `web/app/pages/Player.vue` (`/room/:id/player`): joins with
   `sessionKind:'player'`; shows only `RoomPlayer` (or
-  `JoinPasswordPrompt`) and a `Connecting to room…` / `Nothing queued yet.`
+  `JoinPasswordPrompt`) and a `Connecting to room...` / `Nothing queued yet.`
   line. It reads the anonymous identity from the URL hash
   (`useHashIdentity.readHashIdentity`, `#uid=&secret=`) before falling back to
   localStorage or the session; the hash is stripped with

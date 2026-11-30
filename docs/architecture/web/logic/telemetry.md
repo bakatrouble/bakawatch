@@ -1,6 +1,6 @@
 # Browser telemetry
 
-Source files (`web/app/telemetry/`): `gate.ts`, `browser.ts`, `events.ts`,
+Source files (`web/packages/app/src/telemetry/`): `gate.ts`, `browser.ts`, `events.ts`,
 `redact.ts`. Backend-side telemetry is documented in `docs/telemetry.md`; the
 backend proxy is what the browser exports to.
 
@@ -8,7 +8,7 @@ backend proxy is what the browser exports to.
 
 `gate.ts` is tiny and eager: every call site imports it (through `events.ts`),
 and it holds no OpenTelemetry code. The SDK, exporters and instrumentations live
-in `browser.ts`, which `web/app/main.ts` loads with a dynamic `import()` **only
+in `browser.ts`, which `web/packages/app/src/main.ts` loads with a dynamic `import()` **only
 when telemetry is enabled**. That keeps the SDK out of the first-load bundle.
 
 ```mermaid
@@ -96,7 +96,7 @@ Module state: `let emitter: TelemetryEmitter | null = null`, where
 | `SilencingLogExporter` | Same for `LogRecordExporter`, plus `forceFlush()`. |
 | `errorParts(error)` | `{name, message, stack?}` for an `Error`, else `{name: 'UnknownError', message: String(error)}`. |
 | `reportError(kind, error)` | Starts a `browser.error` span with `error.kind`/`error.type`, `recordException` (name/message/stack redacted), sets `ERROR` status, ends it; then emits an `ERROR` log with `error.kind`/`error.type` (sanitized). Each block has its own `try/catch`. |
-| `listenForErrors()` | `useEventListener(window, 'error', …)` → `reportError('uncaught-error', event.error ?? event.message)`; `'unhandledrejection'` → `reportError('unhandled-rejection', event.reason)`. |
+| `listenForErrors()` | `useEventListener(window, 'error', ...)` → `reportError('uncaught-error', event.error ?? event.message)`; `'unhandledrejection'` → `reportError('unhandled-rejection', event.reason)`. |
 | `severityForLevel(level)` | Maps `debug/info/warn/error` to `SeverityNumber` and text. |
 | `emitLog(event, attributes, level)` | No-op without `appLogger`. Emits one log record: `severity*`, `body: redactText(event)`, attributes `{'event.name': event, ...sanitizeAttributes(attributes)}`. This is the function registered as the gate emitter. |
 

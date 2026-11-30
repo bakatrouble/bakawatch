@@ -171,10 +171,10 @@ throw).
 | `startOidcLogin()` | Logs `logAuthOutcome('oidc-login','started')` and navigates with `window.location.assign` to `<API_BASE>/api/auth/oidc/login`. A navigation, not a fetch: the endpoint answers 302 to the IdP. |
 | `startOidcLink()` | Same for `/api/auth/oidc/link` (`'oidc-link'`). Requires a session. |
 | `unlinkOidc(provider = 'oidc')` | `DELETE /api/auth/oidc/link` with `{provider}` in body **and** query. Errors: 401 `not-authenticated`; 400 `last_login_method` → `last-login-method`; other 400 `unlink-failed`; 404 `unknown_provider` → `unknown-provider`; other 404 `not-linked`; else `unlink-failed`. |
-| `register(input)` | `POST /api/auth/register` → `AuthApiUser` (validated by `isAuthUser`, else `register-failed`). Errors: 409 `username_taken` → `username-taken`; 400 `password_too_short` → `password-too-short`; 400 `invalid_username` → `invalid-username`; other 400 `register-failed`; 403 `local-auth-disabled`; else `register-failed`. Telemetry: `logAuthOutcome('register', …)`. |
-| `login(input)` | `POST /api/auth/login` → `AuthApiUser`. Errors: 401 `invalid-credentials` (unknown user and wrong password share one body); 403 `account_disabled` → `account-disabled`; other 403 `local-auth-disabled`; 429 → `too-many-attempts`, appending `, try again in <Retry-After>s` from the header; else `login-failed`. Telemetry: `logAuthOutcome('login', …)`. |
+| `register(input)` | `POST /api/auth/register` → `AuthApiUser` (validated by `isAuthUser`, else `register-failed`). Errors: 409 `username_taken` → `username-taken`; 400 `password_too_short` → `password-too-short`; 400 `invalid_username` → `invalid-username`; other 400 `register-failed`; 403 `local-auth-disabled`; else `register-failed`. Telemetry: `logAuthOutcome('register', ...)`. |
+| `login(input)` | `POST /api/auth/login` → `AuthApiUser`. Errors: 401 `invalid-credentials` (unknown user and wrong password share one body); 403 `account_disabled` → `account-disabled`; other 403 `local-auth-disabled`; 429 → `too-many-attempts`, appending `, try again in <Retry-After>s` from the header; else `login-failed`. Telemetry: `logAuthOutcome('login', ...)`. |
 | `getPasswordPolicy()` | `GET /api/auth/policy` → `passwordMinLength: number`; any failure → `ApiError('policy-failed', 'Could not load the password rules.')`. No telemetry. |
-| `logout()` | `POST /api/auth/logout` → `void`. 403 `local-auth-disabled`; else `logout-failed`. Telemetry: `logAuthOutcome('logout', …)`. |
+| `logout()` | `POST /api/auth/logout` → `void`. 403 `local-auth-disabled`; else `logout-failed`. Telemetry: `logAuthOutcome('logout', ...)`. |
 | `isAuthUser(body)` | Type guard: object with `uid`, `username`, `siteRole` keys. |
 
 ## `http/media.ts`
@@ -182,7 +182,7 @@ throw).
 | Symbol | Behaviour |
 | --- | --- |
 | `MediaCheckRequest` | `{url}`. |
-| `checkMedia(input)` | `POST /api/media/check` → `MediaCheckResult`. 400 (not a URL at all) maps to `{playable: false, reason: 'invalid-url', title: url, playbackMode: 'direct', message: problem text or 'Paste a valid http(s) URL.'}` **without** throwing and without a failure log. Network → `network-error`; other failures → `ApiError('check-failed', …)`; both of those log `logApiFailure`. |
+| `checkMedia(input)` | `POST /api/media/check` → `MediaCheckResult`. 400 (not a URL at all) maps to `{playable: false, reason: 'invalid-url', title: url, playbackMode: 'direct', message: problem text or 'Paste a valid http(s) URL.'}` **without** throwing and without a failure log. Network → `network-error`; other failures → `ApiError('check-failed', ...)`; both of those log `logApiFailure`. |
 
 Internal `toResult(data)` takes the generated `CheckSuccess | CheckFailure`
 (the server answers resolver failures with 200, so the verdict is narrowed at
@@ -200,9 +200,9 @@ not apply the answers locally.
 | --- | --- | --- |
 | `addPlaylistUrl(roomId, url)` | `POST /api/rooms/{id}/playlist/items {url, identity?}` | `PlaylistItemDto` |
 | `addPlaylistLocal(roomId, local)` | `POST /api/rooms/{id}/playlist/items/local {localMediaId, name, mimeType, sizeBytes, durationSeconds?, identity?}` | `PlaylistItemDto` |
-| `removePlaylistItem(roomId, itemId)` | `DELETE …/items/{itemId}` with `{identity?}` body | `PlaylistStateResponse` |
-| `retryPlaylistItem(roomId, itemId)` | `POST …/items/{itemId}/retry {identity?}` | `PlaylistStateResponse` |
-| `movePlaylistItem(roomId, itemId, toIndex)` | `POST …/items/{itemId}/move {toIndex, identity?}` | `PlaylistStateResponse` |
+| `removePlaylistItem(roomId, itemId)` | `DELETE .../items/{itemId}` with `{identity?}` body | `PlaylistStateResponse` |
+| `retryPlaylistItem(roomId, itemId)` | `POST .../items/{itemId}/retry {identity?}` | `PlaylistStateResponse` |
+| `movePlaylistItem(roomId, itemId, toIndex)` | `POST .../items/{itemId}/move {toIndex, identity?}` | `PlaylistStateResponse` |
 | `importPlaylist(roomId, previewId, entryIds)` | `POST /api/rooms/{id}/playlist/import {previewId, entryIds, identity?}` | `ImportResponse` (`outcome.added/skipped/failed`) |
 
 Error mapping in `throwPlaylistError(method, path, startedAt, result, action,
@@ -215,8 +215,8 @@ else `'Room not found.'`); 409 `playlist_limit` → `playlist-full`; 400
 `"<action> (HTTP n)."`.
 
 Internals: `identityFields()`; `hostOf(url)` (hostname or the raw text);
-`ssrfText(detail, url)` (`blocked IP address…` → "This address (host) is on a
-private network…"; `blocked hostname…` → "This host (host) is not allowed…"; else
+`ssrfText(detail, url)` (`blocked IP address...` → "This address (host) is on a
+private network..."; `blocked hostname...` → "This host (host) is not allowed..."; else
 the detail); `unwrap(method, path, startedAt, result, action, url = '')` returns
 `data` or throws.
 
@@ -234,7 +234,7 @@ Re-exports `ParticipantKickRequest`, `ParticipantRoleRequest`,
 | `ParticipantRole` | `'cohost' \| 'guest'`. |
 | `updateParticipantRole(id, targetUserId, role, anonymous?)` | `PUT /api/rooms/{id}/participants/{userId}/role {role, identity?}` → `RoomSnapshotPayload`. `last_owner` → `last-owner`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `role-failed`. |
 | `AnonymousRoomPair` | `{userId, userSecret}`. |
-| `patchRoomSettings(id, patch, anonymous?)` | `PATCH /api/rooms/{id}/settings {…patch, identity?}` → `RoomSnapshotPayload` (the new `roomId` after a rename). `slug_taken` → `slug-taken`; `slug_invalid` → `slug-invalid`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `settings-failed`. Tri-state fields clear on explicit `null` (`joinPassword`, `youtubeIframe`, `displayName`). |
+| `patchRoomSettings(id, patch, anonymous?)` | `PATCH /api/rooms/{id}/settings {...patch, identity?}` → `RoomSnapshotPayload` (the new `roomId` after a rename). `slug_taken` → `slug-taken`; `slug_invalid` → `slug-invalid`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `settings-failed`. Tri-state fields clear on explicit `null` (`joinPassword`, `youtubeIframe`, `displayName`). |
 | `kickParticipant(id, targetUserId, anonymous?)` | `POST /api/rooms/{id}/participants/{userId}/kick {identity?}` → `RoomSnapshotPayload`. `cannot_kick_self` (problem code) → `cannot-kick-self`; 404 `not-found`; 403 `not-allowed`; 400 `invalid-payload`; else `kick-failed`. |
 
 Internals: `isMyRoomRow(row)` (type guard checking every required field and the

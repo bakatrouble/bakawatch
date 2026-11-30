@@ -143,7 +143,7 @@ Module-level state (one estimate per page): `offsetMs`, `hasSample`, `lastRttMs`
 | `getLastRttMs()` | Last blended RTT | none |
 | `observeRttMs(rttMs)` | Exponential blend (`RTT_BLEND = 0.3`) over the previous value; invalid input returns the old value | updates `lastRttMs` |
 | `estimateOffsetMs(serverNowMs, clientNowMs?, rttMs?)` | `serverNowMs + rttMs/2 - clientNowMs` | none |
-| `observeServerNowMs(serverNowMs, clientNowMs?, rttMs?)` | First sample initialises; a sample within `OUTLIER_MS = 10 000` blends (`OFFSET_BLEND = 0.2`); a wilder sample is rejected | updates the offset, calls `playerLog('clock', verdict, …)` |
+| `observeServerNowMs(serverNowMs, clientNowMs?, rttMs?)` | First sample initialises; a sample within `OUTLIER_MS = 10 000` blends (`OFFSET_BLEND = 0.2`); a wilder sample is rejected | updates the offset, calls `playerLog('clock', verdict, ...)` |
 | `serverNowEstimateMs(clientNowMs?)` | `clientNowMs + offsetMs` | none |
 
 Constants are module-private: `OUTLIER_MS = 10_000`, `OFFSET_BLEND = 0.2`, `RTT_BLEND = 0.3`.
@@ -181,7 +181,7 @@ and equals `items[0].id` (the head of the queue, which is the current item). Oth
 | `WAIT_CAP_SEC` | `30` — matches `WAIT_CAP_MS` in `crates/schema/src/room/rules/playback/wait.rs` |
 | `STALL_NOTICE_MS` | `8000` — how long the "stopped waiting" note stays |
 | `joinNames(userIds, nameOf)` | Comma-joined names in order; an unknown id renders as the id |
-| `waitingText(wait, nameOf)` | `"Waiting for <names>…"`, or `null` when there is no wait |
+| `waitingText(wait, nameOf)` | `"Waiting for <names>..."`, or `null` when there is no wait |
 | `stallNoticeText(notice, nowMs, nameOf)` | `"Stopped waiting for <names> after 30 s"` while within `STALL_NOTICE_MS`, else `null` |
 
 Pure functions; used by `composables/useBufferingWaitToast.ts`, which renders the wait as a

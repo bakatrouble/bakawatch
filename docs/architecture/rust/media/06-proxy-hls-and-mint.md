@@ -24,7 +24,7 @@ The mint functions store `bakawatch_store::repos::tokens::ProxyPayload` records 
 | --- | --- | --- | --- | --- |
 | `mint_or_reuse` | `async <D: DnsLookup>(store, dns, allow, url, meta: MintMeta, now_ms: u64) -> Result<String, MintError>` | SSRF-checks the URL, computes `url_sha256_hex(url)`, and looks up the by-url index then the token. A live token is reused: differing referer/UA/room/media are written back (`token_put`), unchanged meta gets `token_refresh`, the by-url index is refreshed, and the existing token is returned. A dangling index (token key gone) falls through to a fresh mint: `generate_token()`, payload from `meta` (with `created_at_ms = now_ms`), `token_put` + `by_url_put` | DNS lookup; Valkey reads and writes (2–4 commands) | `SsrfBlocked`, `Store` |
 | `mint_synthetic_playlist` | `async <D: DnsLookup>(store, dns, allow, playlist_body: String, anchor_url: &str, meta, now_ms) -> Result<String, MintError>` | Mints a token whose body is served directly (paired-HLS master). The anchor is SSRF-gated and stored as `url` for the handler's check; the body is never fetched. Always a fresh token, no by-url index | DNS; one `token_put` | as above |
-| `rewrite_paired_master_body` | `async <D: DnsLookup>(store, dns, allow, body: &str, meta, now_ms) -> Result<String, MintError>` | Collects absolute `http(s)` child URIs (tag `URI="…"`/`URI='…'` attributes and bare lines), deduped in encounter order. Empty list returns the body unchanged. Each child is minted through `mint_or_reuse` → `/api/media/proxy/{token}`; a blocked child becomes `PAIRED_BLOCKED_COMMENT`; a store error is returned so the caller fails closed. Rewrites every line; a trailing newline of the input is preserved explicitly | DNS per child; Valkey writes | `SsrfBlocked` is absorbed per child (line dropped); `Store` returned |
+| `rewrite_paired_master_body` | `async <D: DnsLookup>(store, dns, allow, body: &str, meta, now_ms) -> Result<String, MintError>` | Collects absolute `http(s)` child URIs (tag `URI="..."`/`URI='...'` attributes and bare lines), deduped in encounter order. Empty list returns the body unchanged. Each child is minted through `mint_or_reuse` → `/api/media/proxy/{token}`; a blocked child becomes `PAIRED_BLOCKED_COMMENT`; a store error is returned so the caller fails closed. Rewrites every line; a trailing newline of the input is preserved explicitly | DNS per child; Valkey writes | `SsrfBlocked` is absorbed per child (line dropped); `Store` returned |
 | `is_absolute_http` (private) | `(value) -> bool` | Lowercased prefix `http://` or `https://` | none | none |
 | `next_uri_attr` (private) | `(rest) -> Option<(usize, char)>` | Earliest `URI="` or `URI='` and its quote | none | none |
 | `rewrite_paired_line` (private) | `(line, map, blocked) -> String` | Tag line: each URI attribute replaced, and the whole line becomes `PAIRED_BLOCKED_COMMENT` when any child is blocked. Bare line: mapped path with the original indentation, blocked comment, or unchanged | none | none |
@@ -61,7 +61,7 @@ and room context.
    `Rewritten` without work.
 4. `Url::parse(target_url)` failure → `Passthrough`.
 5. `m3u8_rs::parse_playlist_res(&body)` failure → `Passthrough`.
-6. `collect_child_urls` = typed extraction plus a textual `URI="…"` harvest,
+6. `collect_child_urls` = typed extraction plus a textual `URI="..."` harvest,
    each resolved against the playlist URL, absolute `http(s)` only, deduped in
    first-seen order.
 7. `MintMeta` from the payload (`playlist_body: None`, same referer/UA/room/
@@ -102,7 +102,7 @@ Covered URI kinds (master and media playlists): variant playlists including
 `#EXT-X-I-FRAME-STREAM-INF`, segments, `#EXT-X-KEY` URI, `#EXT-X-MAP` URI,
 `#EXT-X-MEDIA` URI, `#EXT-X-SESSION-DATA` URI and session keys, plus the tags
 the parser keeps opaque (`#EXT-X-PART`, `#EXT-X-PRELOAD-HINT`,
-`#EXT-X-RENDITION-REPORT`) through their `URI="…"` attributes.
+`#EXT-X-RENDITION-REPORT`) through their `URI="..."` attributes.
 
 | Function | Signature | Purpose |
 | --- | --- | --- |

@@ -73,7 +73,7 @@ drop the overlay. `room-pointers.ts` is a composable created by
 
 ## `room` store (`web/app/stores/room.ts`)
 
-`useRoomStore = defineStore('room', () => …)` — a setup store. It is the page's
+`useRoomStore = defineStore('room', () => ...)` — a setup store. It is the page's
 `ClientRoomState`: the snapshot/control/presence handlers are actions here, and
 player-sync math is delegated to `web/app/player/*`.
 
@@ -121,7 +121,7 @@ Two non-reactive locals live in the store closure:
 
 | Action | Inputs | Output | Purpose and side effects |
 | --- | --- | --- | --- |
-| `applyToPlayer(player)` | `RoomPlayerApi \| null` | `void` | Pushes the room state onto the player. Returns when player or `playback` is null. Reads `player.getLocalState()`; when null logs `logSyncSkipped('no-local-state', roomId)`. Otherwise `decideSyncAction(local, playback, serverNowEstimateMs(), getLastRttMs())`, logs `logSyncDecision`, logs `playerLog('sync','decide', …)`, and calls `player.applyActions(decision.actions)` only when non-empty. |
+| `applyToPlayer(player)` | `RoomPlayerApi \| null` | `void` | Pushes the room state onto the player. Returns when player or `playback` is null. Reads `player.getLocalState()`; when null logs `logSyncSkipped('no-local-state', roomId)`. Otherwise `decideSyncAction(local, playback, serverNowEstimateMs(), getLastRttMs())`, logs `logSyncDecision`, logs `playerLog('sync','decide', ...)`, and calls `player.applyActions(decision.actions)` only when non-empty. |
 | `resetRoom()` | — | `void` | Clears every ref above (`snapshotItems`, `actionLogEntries`, `playback`, IFrame flags, `displayName`, sponsor settings/state, presence, `participantInfo`, seek preview, `seekerNames`, `selfUid`, `fallbackItems`, `viewerCapability`), resets `activeRoomId`, `joinLoggedFor`, `controlClock`. |
 | `ensureRoom(roomId)` | `string` | `void` | `resetRoom()` then `activeRoomId = roomId` when the id differs; otherwise no-op. Caller: `useRoomFeed`'s watcher on the route id. |
 | `setSelfUid(uid)` | `string \| null` | `void` | Sets `selfUid`. |
@@ -219,7 +219,7 @@ is not reactive: it is a plain object inside the store closure.
 | --- | --- | --- | --- |
 | `ViewerCapability` (interface) | `{ token: string; uid: string }`, stored raw, never guessed. | — | — |
 | `parseViewerCapability(frame)` | Requires non-empty string `viewerToken` **and** `userId`; else `null`. | `WireMessage` | `ViewerCapability \| null` |
-| `buildLocalSource(path, capability)` | Non-local paths (`/api/media/local/…` prefix absent) pass through unchanged. A local path without a capability returns `''` (never a guess). Otherwise appends `vt=<token>&uid=<uid>` with `encodeURIComponent`, using `&` when the path already has `?`. | `string`, `ViewerCapability \| null` | `string \| null` |
+| `buildLocalSource(path, capability)` | Non-local paths (`/api/media/local/...` prefix absent) pass through unchanged. A local path without a capability returns `''` (never a guess). Otherwise appends `vt=<token>&uid=<uid>` with `encodeURIComponent`, using `&` when the path already has `?`. | `string`, `ViewerCapability \| null` | `string \| null` |
 
 The store's `currentSrc` maps a `null` result to `''`, so a local item without a
 minted capability plays nothing until `session:capabilities` arrives.
@@ -267,7 +267,7 @@ The timer is `window.setTimeout`; it is not cleared on scope dispose, only by
 
 ## `device-prefs` store (`web/app/stores/device-prefs.ts`)
 
-`useDevicePrefsStore = defineStore('devicePrefs', () => …)`. localStorage only,
+`useDevicePrefsStore = defineStore('devicePrefs', () => ...)`. localStorage only,
 no server field. One instance is shared by the Settings
 dialog and the room page, so a change applies without a reload. Every entry uses
 `useLocalStorage` with: custom `serializer`, `writeDefaults: false`,
@@ -339,7 +339,7 @@ session before offering room creation.
 
 ## `my-rooms` store (`web/app/stores/my-rooms.ts`)
 
-`useMyRoomsStore = defineStore('myRooms', () => …)`.
+`useMyRoomsStore = defineStore('myRooms', () => ...)`.
 
 | Member | Kind | Purpose / side effect |
 | --- | --- | --- |

@@ -108,7 +108,7 @@ Handler chain: `crates/api/src/routes/auth/oidc.rs:callback` builds `CallbackInp
    `identity_already_linked`, `Linked`/`AlreadyLinked` succeed.
 6. Otherwise `store.identities.find_or_create_account(preferred_username, sub)`: an existing
    link is `Found`; otherwise the username is derived from `preferred_username`/`sub` and
-   claimed atomically in SQL, with `-2`, `-3`, … suffixes on collisions, creating an
+   claimed atomically in SQL, with `-2`, `-3`, ... suffixes on collisions, creating an
    OIDC-only account (empty password hash). Email is never read.
 7. A disabled account → `AccountDisabled`; else `login_session(session, uid)`.
 

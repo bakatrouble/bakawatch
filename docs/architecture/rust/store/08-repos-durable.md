@@ -124,7 +124,7 @@ Return type: `Result<FindOrCreateOutcome, FindOrCreateError<SqlStoreError>>`.
 1. `lookup_identity("oidc", sub)`; if a uid comes back, `load_account`; a live
    row → `Found`.
 2. Derive the base username, then `for attempt in 0..64`: `attempt == 0` uses
-   the base, later attempts use `suffixed(&base, attempt + 1)` (`-2` … `-65`).
+   the base, later attempts use `suffixed(&base, attempt + 1)` (`-2` ... `-65`).
 3. Each attempt generates a uid and calls `claim_oidc_account`:
    * `Created` → load the row (a missing row is `RowMissing`) → `Created`;
    * `NameTaken` / `UidCollision` → next attempt;

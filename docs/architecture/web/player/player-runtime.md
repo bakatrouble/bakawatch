@@ -22,8 +22,8 @@ Debug logging to the browser console only — nothing here reaches the telemetry
 
 Call sites use `source` = `'local'`, `'remote'`, `'sync'`, `'clock'`, `'control'`,
 `'media'`. Examples: `playerLog('remote', action.kind, { action, lockoutMs,
-mediaSnapshot })` in `useRoomPlayerSync`; `playerLog('local', 'ended', …)` in
-`useRoomPlayerMediaEvents`; `playerLog('clock', verdict, …)` in `server-clock.ts`.
+mediaSnapshot })` in `useRoomPlayerSync`; `playerLog('local', 'ended', ...)` in
+`useRoomPlayerMediaEvents`; `playerLog('clock', verdict, ...)` in `server-clock.ts`.
 
 The comment on `installMediaDebugLog` states the capture-phase document listener receives
 the non-bubbling media events from any element, including the one inside `<hlsjs-video>`.

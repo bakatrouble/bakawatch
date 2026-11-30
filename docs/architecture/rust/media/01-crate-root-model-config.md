@@ -77,7 +77,7 @@ track types.
 | Function | Signature | Purpose | Side effects | Errors |
 | --- | --- | --- | --- | --- |
 | `carries_api_key` | `(src: &str) -> bool` | True when the URL query has `ApiKey`/`api_key` in any case. Such URLs are minted before reaching a browser | none | none (unparseable URL → `false`) |
-| `is_youtube_timedtext_url` | `(src: &str) -> bool` | True for `http(s)://*.youtube.com/api/timedtext…`. Timedtext sends no ACAO header, so these are proxied same-origin by the mint layer | none | none (parse failure → `false`) |
+| `is_youtube_timedtext_url` | `(src: &str) -> bool` | True for `http(s)://*.youtube.com/api/timedtext...`. Timedtext sends no ACAO header, so these are proxied same-origin by the mint layer | none | none (parse failure → `false`) |
 | `build_paired_master` | `(videos: &[PairedVideo], audios: &[PairedAudio]) -> String` | Generate the paired master: header `#EXTM3U`/`#EXT-X-VERSION:3`/`#EXT-X-INDEPENDENT-SEGMENTS`, one `#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="audio"` per audio (default first, `"` in labels replaced by `'`, empty label → `Audio`), then one `#EXT-X-STREAM-INF` per video sorted tallest first, with `RESOLUTION` only when width > 0 and `AUDIO="audio"` | none | none; `write!` results are discarded (writing to `String` cannot fail) |
 
 `build_paired_master` uses `audios.first()` for the default `default_codec`,

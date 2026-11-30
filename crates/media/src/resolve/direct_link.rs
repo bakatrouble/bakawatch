@@ -38,7 +38,7 @@ const MANIFEST_TYPES: &[&str] = &[
 const GENERIC_BINARY_TYPES: &[&str] = &["application/octet-stream", "binary/octet-stream"];
 
 /// Whether a served `Content-Type` is media the room can play. Parameters
-/// (`; charset=…`) and case are ignored.
+/// (`; charset=...`) and case are ignored.
 #[must_use]
 pub fn content_type_is_media(content_type: &str) -> bool {
     let essence = content_type

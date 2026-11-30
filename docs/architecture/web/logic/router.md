@@ -1,10 +1,10 @@
 # Router
 
-Source: `web/app/router/index.ts`.
+Source: `web/packages/app/src/router/index.ts`.
 
 `routes` is exported (the full table, usable by tests/tools); `router` is created
 with `createWebHistory()` (HTML5 history, no hash routing) and used by
-`web/app/main.ts` (`app.use(router)`).
+`web/packages/app/src/main.ts` (`app.use(router)`).
 
 Every page component is loaded lazily with a dynamic `import()`, so each route
 is its own chunk except `/account`, whose component is an inline
@@ -91,7 +91,7 @@ flowchart TD
   routes, because `afterEach` measures against it.
 - Public routes return `true` immediately; no session fetch.
 - Protected routes: `authorizeRoute(to, useSession(), openLogin)`
-  (`web/app/router/auth-guard.ts`). If the current status is not `'logged-in'`,
+  (`web/packages/app/src/router/auth-guard.ts`). If the current status is not `'logged-in'`,
   it awaits `fetchMe()` (**`GET /api/me`**); it does not use `ensureKnown`, so
   every anonymous attempt at a protected route makes one request.
 - A failed `fetchMe()` is caught and counts as logged out, so navigation never

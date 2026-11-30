@@ -92,7 +92,7 @@ item arrays.
 | --- | --- | --- |
 | `qualityValue` | `selectQuality` | selected rendition id, else `'auto'` |
 | `qualityHint` | `selectQuality` | `"<height>p"` of the selected or active rendition, else `'Auto'` |
-| `qualityOptions` | `selectQuality` | `[{id:'auto', label:'Auto'}, …renditions]` |
+| `qualityOptions` | `selectQuality` | `[{id:'auto', label:'Auto'}, ...renditions]` |
 | `hasQuality` | `selectQuality` | rendition list non-empty |
 | `hasAudio` | switchable audio list, else store `audioTrackList` | more than one entry |
 | `audioHint` | same | selected/enabled label, else the first label |

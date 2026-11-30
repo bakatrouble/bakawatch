@@ -120,7 +120,7 @@ pub struct VideoInfo {
     pub subtitles: Vec<Subtitle>,
     /// Original video language (`Video::language`), drives `isDefault`.
     pub language: Option<String>,
-    /// yt-dlp extractor id (`generic`, `youtube`, …). The resolve pipeline
+    /// yt-dlp extractor id (`generic`, `youtube`, ...). The resolve pipeline
     /// uses it to recognize the generic extractor's direct-link fallback.
     pub extractor: String,
     /// Chapters the extractor reported (`Video::chapters`), unfiltered.

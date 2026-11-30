@@ -67,8 +67,8 @@ call sites import from one module.
 | `addUrl(url)` | `string` | `Promise<boolean>` | Rejects blank input. `POST /api/rooms/{id}/playlist/items {url}`. `playlist-preview-required` → calls `requestPreview(url)` and returns `false` (a series/season link opens the import dialog); any other `ApiError` → `addError = message`; non-`ApiError` → `'Something went wrong.'`. |
 | `advanceItem(itemId, reason)` | `string`, `'skip' \| 'ended'` | `boolean` | Rejects an empty id or an unknown reason. WS `playlist:advance {itemId, reason}`. This is the only way the playing item switches (there is no select message; row clicks never switch it). |
 | `moveItem(itemId, to)` | `string`, `number` | `Promise<boolean>` | Rejects empty id / non-integer / negative index. `POST /api/rooms/{id}/playlist/items/{itemId}/move {toIndex}`; failure → `notifyFailure`. |
-| `removeItem(itemId)` | `string` | `Promise<boolean>` | `DELETE …/playlist/items/{itemId}`; failure → `notifyFailure`. |
-| `retryItem(itemId)` | `string` | `Promise<boolean>` | `POST …/playlist/items/{itemId}/retry`; failure → `notifyFailure`. |
+| `removeItem(itemId)` | `string` | `Promise<boolean>` | `DELETE .../playlist/items/{itemId}`; failure → `notifyFailure`. |
+| `retryItem(itemId)` | `string` | `Promise<boolean>` | `POST .../playlist/items/{itemId}/retry`; failure → `notifyFailure`. |
 
 ### Internal functions and state
 
@@ -111,7 +111,7 @@ Pure readers; no Vue, no socket.
 | `parseSnapshotItems(frame)` | `WireMessage` (unwrapped) | `PlaylistSnapshotItem[]` | Reads `frame.playlist` when it is an array, else `frame.state.playlist`; drops malformed rows. |
 | `parseRoomErrorText(message)` | `WireMessage` | `string \| null` | `null` unless `room:error`. Text is `"<code>: <reason>"` when a `reason`/`message` exists, else the code (default `'room-error'`). |
 | `snapshotDisplayNames(frame)` | `WireMessage` | `Map<string, string>` | Display names keyed by user id from `frame.participants`, accepting an array (needs `userId` and `username`) or an id-keyed map. |
-| `describePlaylistRow(item)` | `PlaylistRowInput \| null \| undefined` | `PlaylistRowView` | Label falls back name → source URL → playable URL → `''`. `ready`: text `'ready'`, thumbnail and duration shown. `resolving`: `'Resolving…'`, both hidden. `error`: ingest error text or `'error'`, both hidden. Anything else: the status string or `'unknown'`, both hidden. |
+| `describePlaylistRow(item)` | `PlaylistRowInput \| null \| undefined` | `PlaylistRowView` | Label falls back name → source URL → playable URL → `''`. `ready`: text `'ready'`, thumbnail and duration shown. `resolving`: `'Resolving...'`, both hidden. `error`: ingest error text or `'error'`, both hidden. Anything else: the status string or `'unknown'`, both hidden. |
 
 Internals: `asRecord`, `asString`, `asFiniteNumber` (defensive coercions);
 `parsePreviewEntry(raw, fallbackIndex)`; `nonBlank(value)` (trimmed string or

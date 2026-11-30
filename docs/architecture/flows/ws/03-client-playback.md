@@ -46,7 +46,7 @@ Step by step (`handle_playback`, `crates/ws/src/inbound/playback.rs`):
    room; `None` → `room:error` / `invalid_payload`.
 2. `actor = sock.user_id` (empty string when unset; post-gate sockets always
    have one).
-3. `apply_update` → `backend.update_room(room, |state| …)`:
+3. `apply_update` → `backend.update_room(room, |state| ...)`:
    - `PlaybackCommand::try_from(msg)` (`crates/schema/src/ws/client.rs`)
      maps the typed variant to a `PlaybackCommand` and runs `PlaybackCommand::validate`
      range checks. A range failure is `Err("invalid_payload")`, which the CAS
@@ -89,10 +89,10 @@ structure clock; the accompanying snapshot does.
 - Gate: mutate.
 - Validation: `check_current_time_ms` — finite, `>= 0`, `<= MAX_POSITION_MS`
   (86 400 000).
-- Mutation: `apply_play` → `set_paused(state, false, …)`:
+- Mutation: `apply_play` → `set_paused(state, false, ...)`:
   - already playing → returns `false` (no reanchor, no bump, no log, no wait
     change);
-  - else `wait::end_for_user(state, playing = true, …)` (releases a buffering
+  - else `wait::end_for_user(state, playing = true, ...)` (releases a buffering
     wait and waives the current stalls), `reanchor` (freeze the projected
     playhead into `timelineAnchorMs`, advance `serverNowMs` monotonically),
     `paused = false`, bump, log action `playback:unpause` with
@@ -108,7 +108,7 @@ structure clock; the accompanying snapshot does.
 
 ## `playback:pause`
 
-Same as `playback:play` with `apply_pause` → `set_paused(state, true, …)`:
+Same as `playback:play` with `apply_pause` → `set_paused(state, true, ...)`:
 
 - already paused → `false` (no-op);
 - else ends the wait with `playing = false` (reason `cancelled`), reanchors,
@@ -180,7 +180,7 @@ Same bucket, gate, validation, outputs and errors. Web sender:
   `PendingSkip` when the projected playhead enters a segment the room's
   settings skip, then seeks to the segment end after `SKIP_GRACE_MS`. The
   pending/skip state rides `room:control` as `playback.sponsor`.
-- Web: `useSponsorBlockToasts` shows the "Skipping …" toast with a Cancel
+- Web: `useSponsorBlockToasts` shows the "Skipping ..." toast with a Cancel
   action for owner/co-host; `sendSponsorCommand('sponsorblock:cancel')`.
 
 ## `sponsorblock:undo`
@@ -192,5 +192,5 @@ Same bucket, gate, validation, outputs and errors. Web sender:
   (`apply_seek_logged` without a log entry), and `playback.skip.undone` is
   logged with `{category, fromMs, toMs}`.
 - Same unconditional publish as cancel.
-- Web: the "Skipped …" toast (8 s) with an Undo action →
+- Web: the "Skipped ..." toast (8 s) with an Undo action →
   `sendSponsorCommand('sponsorblock:undo')`.

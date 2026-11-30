@@ -370,7 +370,7 @@ logs `playback.skip`, and the `room:control` broadcast carries the new position
 and `sponsor` state.
 
 **Toasts.** `web/app/composables/useSponsorBlockToasts.ts` watches `sponsor`:
-`Skipping <category>…` (no auto-dismiss) with a `Cancel` action while pending;
+`Skipping <category>...` (no auto-dismiss) with a `Cancel` action while pending;
 `Skipped <category>` for 8 s with `Undo` after a skip. Actions are only
 attached when `canMutate`. Both send through
 `useRoomPlayback.sendSponsorCommand`:

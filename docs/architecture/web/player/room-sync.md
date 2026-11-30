@@ -71,7 +71,7 @@ three different windows: echo validity, seek guard, and the YouTube `suppressUnt
 | `getMediaError()` / `setMediaError(v)` | Presence error text | – | none |
 | `noteStall()` | One buffer event per stall | – | On the first call of a stall: `logTransition('loading-start')` + `logBufferEvent(itemId, roomId)`; always sets `buffering = true` and emits `presence-change` |
 | `describeError()` | Human error string from `media.error` | → `string` | none |
-| `applyToHandle(handle, actions)` | Apply the correction list to the Video.js handle | `actions` | Player commands, `playerLog('remote', …)`, echo/seek flags |
+| `applyToHandle(handle, actions)` | Apply the correction list to the Video.js handle | `actions` | Player commands, `playerLog('remote', ...)`, echo/seek flags |
 | `localStateOf(handle)` | `LocalPlayback` snapshot | → snapshot or null when time is not finite | none |
 | `presenceStateOf(handle)` | `PresenceSnapshot` | → snapshot or null | none |
 | `mediaElementOf(handle)` | Element with an `instanceof HTMLVideoElement` check | → element or null | none |

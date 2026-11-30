@@ -33,7 +33,7 @@ State for the room stage while the current item has no playable source.
 | --- | --- |
 | `StageItemState` | `{ingestStatus: string; sourceUrl: string; playableUrl: string}`. |
 | `StageWait` | `{spinner: boolean; text: string \| null}`. |
-| `stageWait(item)` | `item === null` or `ingestStatus === 'error'` → `{spinner: false, text: null}`. `'resolving'` → `{true, 'Resolving…'}`. No source and no playable URL (a local file waiting for the owner's copy) → `{true, "Waiting for the owner's file…"}`. Anything else → `{true, 'Preparing…'}`. |
+| `stageWait(item)` | `item === null` or `ingestStatus === 'error'` → `{spinner: false, text: null}`. `'resolving'` → `{true, 'Resolving...'}`. No source and no playable URL (a local file waiting for the owner's copy) → `{true, "Waiting for the owner's file..."}`. Anything else → `{true, 'Preparing...'}`. |
 
 ## `utils/myRooms.ts`
 

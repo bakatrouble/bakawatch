@@ -2505,7 +2505,7 @@ components:
           description: Frame height in px; `None` for adaptive manifests.
         label:
           type: string
-          description: Display label (`Auto`, `720p`, …).
+          description: Display label (`Auto`, `720p`, ...).
         codecs:
           type:
           - string
@@ -3693,7 +3693,7 @@ components:
           description: Manual subtitle vs automatic caption.
         type:
           type: string
-          description: Container format (`vtt`, `srt`, …). Wire name `type`.
+          description: Container format (`vtt`, `srt`, ...). Wire name `type`.
         isDefault:
           type: boolean
           description: True for the original-language track (else the first track).

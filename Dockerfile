@@ -10,25 +10,35 @@
 # No UDP ports anywhere; only TCP 3000 is exposed.
 
 # ---- web build ----
-# pnpm, pinned by web/package.json `packageManager` (pnpm 12.21.0) and
-# web/pnpm-lock.yaml. NOTE: glibc-based node here, NOT alpine. The `typescript`
+# bun, pinned by web/package.json `packageManager` (bun 1.4.5) and web/bun.lock.
+# NOTE: glibc-based node here, NOT alpine. The `typescript`
 # package is the typescript-native-bridge fork whose platform addon
 # (@typescript-native-bridge/linux-x64/native/bridge.node) is linked against
 # glibc (DT_NEEDED libc.so.6); it cannot be dlopen'ed on musl, so `vue-tsc`
 # cannot run on alpine. The final runtime stage below is still Alpine.
 # node:24-bookworm-slim (node v24.22.3).
 FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web-build
-RUN corepack enable && corepack prepare pnpm@12.21.0 --activate
+RUN npm install -g bun@1.4.5
 WORKDIR /build/web
-COPY web/package.json web/pnpm-lock.yaml web/pnpm-workspace.yaml ./
-RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile
+COPY web/package.json web/bun.lock ./
+COPY web/packages/api/package.json ./packages/api/
+COPY web/packages/app/package.json ./packages/app/
+COPY web/packages/player/package.json ./packages/player/
+COPY web/packages/shared/package.json ./packages/shared/
+COPY web/packages/ui/package.json ./packages/ui/
+COPY web/packages/core/package.json ./packages/core/
+COPY web/packages/common/package.json ./packages/common/
+COPY web/packages/account/package.json ./packages/account/
+COPY web/packages/room/package.json ./packages/room/
+COPY web/packages/playlist/package.json ./packages/playlist/
+RUN --mount=type=cache,target=/root/.bun/install/cache \
+    bun install --frozen-lockfile
 COPY web/ ./
 # Git revision for the footer (web/git-revision.ts); .git is not in the build
 # context, so the caller passes `--build-arg GIT_SHA=$(git rev-parse HEAD)`.
 ARG GIT_SHA=""
 ENV GIT_SHA=${GIT_SHA}
-RUN pnpm run build
+RUN bun run build
 
 # ---- rust build ----
 # The workspace has member crates under crates/, a root build.rs that reads

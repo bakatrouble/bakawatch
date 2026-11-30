@@ -65,9 +65,9 @@ already user-facing English, so components usually show `err.message` with a
 generic fallback.
 
 **Busy flags.** Each async action owns a boolean (`busy`, `displayBusy`,
-`deleteBusy`, `settingsPending`, `sharing`, `importPending`, …) that
+`deleteBusy`, `settingsPending`, `sharing`, `importPending`, ...) that
 disables the triggering controls and changes the button label
-("Saving…", "Deleting…", "Importing…"). None of the components guards against
+("Saving...", "Deleting...", "Importing..."). None of the components guards against
 double submits beyond these flags (except `myRooms.load()` and the controller
 `sendPatch`/`share` functions, which check their own in-flight state).
 
@@ -80,7 +80,7 @@ double submits beyond these flags (except `myRooms.load()` and the controller
 Larger rule sets were extracted into plain CSS files imported by the component
 or page (`PlaylistPanel.css`, `RoomLayout.css`). Design tokens are the theme
 classes (`bg-card`, `border-border`, `text-muted-foreground`, `text-destructive`,
-`bg-primary`, …). A few surfaces bypass the theme deliberately: the
+`bg-primary`, ...). A few surfaces bypass the theme deliberately: the
 `ControlPanel`/`Control` page uses grey/blue Tailwind colours on black.
 
 **Accessibility conventions.** Icon-only buttons always carry `aria-label` and

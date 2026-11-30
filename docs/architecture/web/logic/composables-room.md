@@ -1,7 +1,7 @@
 # Room composables
 
 Page-level logic for the room screens. Each section covers one source file in
-`web/app/composables/`. Playlist files are in
+`web/packages/app/src/composables/`. Playlist files are in
 [composables-playlist.md](composables-playlist.md), local media / preferences in
 [composables-media.md](composables-media.md), and room settings, moderation and
 account helpers in [composables-misc.md](composables-misc.md).
@@ -189,7 +189,7 @@ layout composable), `SWIPE_THRESHOLD_PX = 60`, `RoomSidePanelOptions`
 | `mobilePanelOpen` | `!isWide && !sheetMode && !collapsed` — the panel covers the stage. |
 | `watch(collapsed)` | On narrow screens only: collapsed → `focusToggle()` (returns focus to the header toggle); opened → `focusPanelOnOpen()`. |
 | `focusPanelOnOpen()` (internal) | `await nextTick()` then `panelEl?.focus({preventScroll: true})` (the panel loses `inert` in the same flush; `preventScroll` avoids shifting the clipped track). |
-| `useSwipe(layoutEl, …)` | Threshold 60 px, passive. Ignored on wide screens and in sheet mode. Swipe left opens a collapsed panel, swipe right collapses an open one. |
+| `useSwipe(layoutEl, ...)` | Threshold 60 px, passive. Ignored on wide screens and in sheet mode. Swipe left opens a collapsed panel, swipe right collapses an open one. |
 
 ## `useBottomSheet.ts`
 
@@ -382,7 +382,7 @@ Internal members:
 | Watches | `box` (immediate, `flush: 'post'`) attaches/detaches box listeners; `enabled` releases when sharing turns off. `onScopeDispose` releases and removes window/document listeners. |
 
 The constant values `CURSOR_POINT_SEND_INTERVAL_MS`, `CURSOR_POINT_HEARTBEAT_MS`
-and the conversion helpers live in `web/app/player/cursor-point.ts` (out of
+and the conversion helpers live in `web/packages/player/src/cursor-point.ts` (out of
 scope).
 
 ## Toast composables
@@ -409,7 +409,7 @@ Socket status as a toast. Exports `CONNECTION_TOAST_ID = 'room-connection'`,
 
 | Member | Behaviour |
 | --- | --- |
-| `onStatus(status)` | `open`: clears, then `success('Reconnected', 'You are back in <label>.')` only when a connection had already succeeded (`connectedOnce`). `closed`: clears. `reconnecting` **or** any status after a first success: progress toast "Reconnecting…" with "The connection to <label> dropped. Retrying.". First connect: a 1000 ms timer shows "Still connecting to <label>." only if it takes that long. |
+| `onStatus(status)` | `open`: clears, then `success('Reconnected', 'You are back in <label>.')` only when a connection had already succeeded (`connectedOnce`). `closed`: clears. `reconnecting` **or** any status after a first success: progress toast "Reconnecting..." with "The connection to <label> dropped. Retrying.". First connect: a 1000 ms timer shows "Still connecting to <label>." only if it takes that long. |
 | `dispose()` | Clears the progress toast and the timer. |
 
 State: `connectedOnce`, `shown`, `timer` (a single `setTimeout`).
@@ -455,7 +455,7 @@ Exports `SPONSOR_SKIPPING_TOAST_ID = 'sponsorblock-skipping'`,
 | Member | Behaviour |
 | --- | --- |
 | `actionFor(type, label)` (internal) | `undefined` for non-controllers; else one sonner action `{label, onClick}` calling `options.send(type)`. |
-| `showSkipping(category, startSec)` / `hideSkipping()` | In-progress "Skipping <category>…" toast with a Cancel action; remembers the segment start so the same pending skip does not re-add. |
+| `showSkipping(category, startSec)` / `hideSkipping()` | In-progress "Skipping <category>..." toast with a Cancel action; remembers the segment start so the same pending skip does not re-add. |
 | `onSponsor(view)` (internal) | New `pending.startSec` → show skipping; no pending → hide. The first view only primes `announcedSkipAt`; a later different `lastSkip.atMs` hides the skipping toast and shows "Skipped <category>" for 8000 ms with an Undo action. |
 | `watch(options.sponsor, onSponsor, {immediate: true})` | Runs the above on every sponsor state change. |
 

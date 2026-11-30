@@ -116,7 +116,7 @@ Dialog that edits the shared subtitle style live; the style is persisted to
 | Model | `defineModel<boolean>('open', { required: true })` |
 | Props | none beyond the model |
 | Emits | none |
-| Children | `Dialog` with `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`, `DialogOverlay` (shadcn-vue); reka-ui `DialogPortal` and `DialogContent` used directly; `Button`, `Slider`, `Popover`, `ColorPicker` (shadcn-vue, from `@/components/ui/…`); reka-ui `PopoverContent`, `PopoverPortal` |
+| Children | `Dialog` with `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter`, `DialogClose`, `DialogOverlay` (shadcn-vue); reka-ui `DialogPortal` and `DialogContent` used directly; `Button`, `Slider`, `Popover`, `ColorPicker` (shadcn-vue, from `@/components/ui/...`); reka-ui `PopoverContent`, `PopoverPortal` |
 | Shared state | `subtitleStyle`, `subtitleOverlayStyle`, `resetSubtitleStyle` |
 
 ### Fullscreen portal

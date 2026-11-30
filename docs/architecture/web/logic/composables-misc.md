@@ -1,6 +1,6 @@
 # Room settings, moderation and account composables
 
-Source files in `web/app/composables/`:
+Source files in `web/packages/app/src/composables/`:
 
 - `useRoomSecurity.ts` — owner room settings: join password, default join role,
   YouTube-IFrame override, display name, slug, SponsorBlock settings.
@@ -122,7 +122,7 @@ first load). Re-exports the `Session` type. No other side effects.
 ## `usePasswordMinLength.ts`
 
 Returns `ComputedRef<number>`: `GET /api/auth/policy` data when loaded, else
-`PASSWORD_MIN_LENGTH_FLOOR` (8, from `web/app/constants.ts`). The query is
+`PASSWORD_MIN_LENGTH_FLOOR` (8, from `web/packages/shared/src/constants.ts`). The query is
 `useAuthPolicyQuery` (key `['auth','policy']`). The floor never rejects a
 password the server accepts; the server stays authoritative on submit. No
 writes.

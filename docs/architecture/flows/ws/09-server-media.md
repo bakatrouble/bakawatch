@@ -78,7 +78,7 @@ the owner the request is addressed to; `start`/`end` are inclusive byte offsets.
    capability) parks a oneshot in `hub.pending_chunks()`; `begin()` returns a
    32-hex-char `requestId`.
 2. It sends `FanoutEvent::room_target(room, owner, ServerMessage::local_media_read(...))`
-   through the hub's fan-out sender (`RangeService { events: hub.fanout().sender(), … }`,
+   through the hub's fan-out sender (`RangeService { events: hub.fanout().sender(), ... }`,
    wired in `crates/api/src/routes/local/range.rs`). `FanoutEvent::delivers_to`
    passes it only to sockets of the owner; other members never receive it.
 3. It waits `provider_timeout` for the chunk; on timeout it cancels the parked

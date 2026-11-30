@@ -55,7 +55,7 @@ pub struct RawEntry {
     /// Duration in seconds, when the extractor reported one.
     pub duration_secs: Option<f64>,
     /// Reason the entry cannot be imported, when yt-dlp flagged it
-    /// (private, deleted, age-gated, …). `None` means available.
+    /// (private, deleted, age-gated, ...). `None` means available.
     pub unavailable: Option<String>,
     /// Keyed thumbnail URL of a Jellyfin entry. Minted into a proxy URL
     /// before the preview is stored; never kept on [`PreviewEntry`].
@@ -98,9 +98,9 @@ pub enum PreviewError {
     Ssrf(String),
     /// Flat enumeration exceeded `YTDLP_TIMEOUT_MS`.
     Timeout,
-    /// Enumeration failed for another reason (private playlist, …).
+    /// Enumeration failed for another reason (private playlist, ...).
     FetchFailed(String),
-    /// A configured Jellyfin link to one item (movie, episode, …): it
+    /// A configured Jellyfin link to one item (movie, episode, ...): it
     /// imports as a single item, not as a preview.
     NotAPlaylist,
 }

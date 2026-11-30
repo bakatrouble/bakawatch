@@ -79,7 +79,7 @@ re-join.
 `room::settings::patch_settings` → `rename` (`crates/realtime/src/room/settings/mod.rs`),
 after `store.rooms.rename_room` returned `RenameOutcome::Renamed`:
 
-1. `room:renamed` published on the **old** slug (`FanoutEvent::room(old, …)`),
+1. `room:renamed` published on the **old** slug (`FanoutEvent::room(old, ...)`),
    so sockets still joined to the old slug hear it.
 2. `publish_room_changed` on the **new** slug (snapshot + admission change).
 3. `room_cache.evict(old)`.
@@ -216,7 +216,7 @@ server-side gate for later commands uses the new role immediately.
 `canMutate`), updates `room.isOwner`, and forwards the frame to
 `room.onCapabilities`, which stores `viewerToken` + `userId` as the viewer
 capability. `currentSrc` rebuilds `/api/media/local/...` sources with
-`?vt=…&uid=…`; without a token a local source becomes `""` rather than a guess.
+`?vt=...&uid=...`; without a token a local source becomes `""` rather than a guess.
 
 ## `session:clock`
 
@@ -259,7 +259,7 @@ resolver/preview detail.
    validation/failure path. Recipients: the sender only.
 2. Targeted fan-out: `hub::playlist::run_resolve_job` routes a failed resolve
    result (`room:error internal`) through `FanoutEvent::room_target(room,
-   actor, …)`; when no actor is known the event goes to the room. Recipients:
+   actor, ...)`; when no actor is known the event goes to the room. Recipients:
    the actor's sockets, else the room.
 
 ```mermaid

@@ -61,7 +61,7 @@ the room's default join role, unlike the playlist REST gate).
 **Status mapping** (`SettingsRefusal`): `invalid_payload` → 400,
 `unauthorized` / `forbidden` → 403, `room_not_found` → 404, `slug_taken` →
 409, `slug_invalid` → 400, `internal` → 500. The client maps these to
-sentences (`That slug is already taken.`, `That slug is not valid…`,
+sentences (`That slug is already taken.`, `That slug is not valid...`,
 `You are not allowed to change these settings.`, `Room not found.`, problem
 detail).
 
@@ -271,7 +271,7 @@ owner on any viewer other than themselves.
 `PUT /api/rooms/{id}/participants/{userId}/role` body `{role, identity?}`.
 Failures toast `Role not changed` + message; success needs no local step.
 
-**Wire.** `PUT …/role` body `ParticipantRoleRequest {role: "cohost" |
+**Wire.** `PUT .../role` body `ParticipantRoleRequest {role: "cohost" |
 "guest", identity?}` → `200` snapshot payload.
 
 **Backend chain.** `crates/api/src/routes/rooms/role.rs:

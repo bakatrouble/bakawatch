@@ -36,7 +36,7 @@ const ITEM_NOT_FOUND: &str = "Jellyfin item not found (it may have been removed)
 /// `Fields` for the item query: sources and their streams for tracks.
 const ITEM_FIELDS: &str = "MediaSources,MediaStreams";
 
-/// `GET /Items?ids=…` answer: the matching items.
+/// `GET /Items?ids=...` answer: the matching items.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct ItemsPage {
@@ -44,7 +44,7 @@ struct ItemsPage {
     items: Vec<ItemDto>,
 }
 
-/// The subset of one item from `GET /Items?ids=…` the resolver reads.
+/// The subset of one item from `GET /Items?ids=...` the resolver reads.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub(super) struct ItemDto {
@@ -77,7 +77,7 @@ struct MediaSourceDto {
     media_streams: Vec<MediaStreamDto>,
 }
 
-/// `GET <base>/<path>?<pairs…>&ApiKey=<key>`, decoded as JSON. Status and
+/// `GET <base>/<path>?<pairs...>&ApiKey=<key>`, decoded as JSON. Status and
 /// transport failures map to fixed wording (see [`unreachable_text`]).
 pub(super) async fn get_json<T: DeserializeOwned>(
     server: &JellyfinServer,
@@ -144,7 +144,7 @@ fn unreachable_text(error: &reqwest::Error) -> String {
 }
 
 impl JellyfinServer {
-    /// `<base>/<path>?<pairs…>&ApiKey=<key>`. The key is always last.
+    /// `<base>/<path>?<pairs...>&ApiKey=<key>`. The key is always last.
     pub(super) fn keyed_url(
         &self,
         path: &str,

@@ -35,7 +35,7 @@ impl FormatInfo {
     /// True when the note marks an original-language rendition: it contains
     /// `original` (e.g. `"American English - original (original)"` or
     /// `"English (US) original (default), medium"`). Dubbed tracks use the
-    /// `"… - dubbed-auto"` shape, which never contains that word.
+    /// `"... - dubbed-auto"` shape, which never contains that word.
     fn note_marks_original(&self) -> bool {
         self.format_note
             .as_deref()

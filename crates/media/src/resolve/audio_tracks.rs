@@ -85,7 +85,7 @@ pub fn build_audio_tracks(formats: &[FormatInfo], video_language: Option<&str>) 
 }
 
 impl FormatInfo {
-    /// True when the note marks an auto-dubbed rendition (`"… - dubbed-auto"`).
+    /// True when the note marks an auto-dubbed rendition (`"... - dubbed-auto"`).
     #[must_use]
     pub fn is_dubbed_auto(&self) -> bool {
         self.format_note

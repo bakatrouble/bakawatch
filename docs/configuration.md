@@ -246,7 +246,7 @@ Accepted links, per configured host:
 
 - item page: `<base>/web/#/details?id=<itemId>`;
 - Download: `<base>/Items/<itemId>/Download`;
-- stream: `<base>/Videos/<itemId>/…`.
+- stream: `<base>/Videos/<itemId>/...`.
 
 Any `ApiKey` in a pasted URL is dropped. The item stores the key-free item
 page link as its `sourceUrl`. A key-carrying link on a configured server in
@@ -288,7 +288,7 @@ Tracks, read from the chosen media source's streams:
 ## SponsorBlock segments
 
 YouTube items can carry SponsorBlock segments (sponsor, self-promo, intro,
-outro, …): they are drawn on the room seekbar and the room skips the
+outro, ...): they are drawn on the room seekbar and the room skips the
 categories it is set to skip, server-side, so every viewer skips together.
 The room's SponsorBlock switch and per-category modes (Skip / Show only / Off)
 live in Room settings, owner-only.
@@ -304,7 +304,7 @@ timeout. The base URL is configuration and defaults to the public API
 There is no flag form: the base URL is a deployment setting. An empty value
 turns the fetch off.
 
-The request is `<base>/api/skipSegments?videoID=…&categories=…&actionType=skip`,
+The request is `<base>/api/skipSegments?videoID=...&categories=...&actionType=skip`,
 so a base with a path prefix keeps it. An empty or invalid base means no
 fetch at all and every item plays as before; a failed fetch, a non-YouTube
 source, or an unknown body shape also just leaves the item without segments.

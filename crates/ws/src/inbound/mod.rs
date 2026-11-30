@@ -1,7 +1,7 @@
 //! Inbound dispatch: typed message → handler → room backend.
 //!
 //! The wire envelope is flat:
-//! `{type, requestId?, sourceUserId?, …fields inline}`. Inbound text frames
+//! `{type, requestId?, sourceUserId?, ...fields inline}`. Inbound text frames
 //! parse once into the typed [`ClientMessage`] union; a failed
 //! parse answers `invalid_payload` when a `type` is present (unknown or
 //! removed types land here too) and is ignored otherwise. Dispatch matches

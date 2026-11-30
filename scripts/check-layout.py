@@ -5,6 +5,9 @@
    Tests live under each crate's tests/unit/.
 2. No folder whose only entry is a mod.rs. Fold it into a `name.rs` file or
    give the folder real submodules.
+3. No ellipsis character (U+2026) in any tracked file. Write "..." instead.
+   Generated files are skipped: their text comes from the sources that
+   generate them.
 
 Known violations of rule 2 are listed in scripts/layout-baseline.txt. The
 check fails on any violation not in the baseline, and on any baseline entry
@@ -14,6 +17,7 @@ Exit 0 when clean, 1 otherwise. Run from anywhere: paths are repo-relative.
 """
 
 import pathlib
+import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -53,6 +57,40 @@ def mod_only_folders() -> list[str]:
     return sorted(found)
 
 
+ELLIPSIS = "\u2026"
+
+
+def is_generated(path: str) -> bool:
+    return "/generated/" in f"/{path}" or path in {
+        "src/docs/openapi.yaml",
+        "src/docs/asyncapi.yaml",
+    }
+
+
+def ellipsis_hits() -> list[str]:
+    listed = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    ).stdout.decode()
+    hits = []
+    for name in listed.split("\0"):
+        if not name or is_generated(name):
+            continue
+        path = ROOT / name
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
+            if ELLIPSIS in line:
+                hits.append(f"{name}:{number}")
+    return hits
+
+
 def read_baseline() -> set[str]:
     if not BASELINE.exists():
         return set()
@@ -69,6 +107,9 @@ def main() -> int:
     cfg = cfg_test_in_src()
     for hit in cfg:
         failures.append(f"cfg(test) under src/: {hit}")
+
+    for hit in ellipsis_hits():
+        failures.append(f"ellipsis character (use ...): {hit}")
 
     current = set(mod_only_folders())
     baseline = read_baseline()

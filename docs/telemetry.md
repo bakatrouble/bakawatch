@@ -70,7 +70,7 @@ attribute sent to the collector:
 
 - `userSecret`, `joinPassword`, `password`, tokens, proxy tokens, session
   and cookie values, viewer capabilities → `[REDACTED]`.
-- Media proxy path segments (`/api/media/proxy/<token>/…`) → token
+- Media proxy path segments (`/api/media/proxy/<token>/...`) → token
   replaced with `[REDACTED]`.
 - Full media URLs → `scheme://host[:port]` only.
 - Email addresses (any field) → `[REDACTED_EMAIL]`.

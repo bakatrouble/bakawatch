@@ -122,9 +122,9 @@ idempotent.
 
 ```html
 <div class="room-player-box">
-  <youtube-iframe-player v-if="youtubeVideoId !== null" … />
-  <video-js-player v-else … />
-  <room-pointer-layer :native="youtubeVideoId === null" … />
+  <youtube-iframe-player v-if="youtubeVideoId !== null" ... />
+  <video-js-player v-else ... />
+  <room-pointer-layer :native="youtubeVideoId === null" ... />
   <p v-if="props.remoteSeeker" class="room-player-remote">{{ props.remoteSeeker }}</p>
   <button v-if="autoplayBlocked && youtubeVideoId === null" @click="resumeFromPrompt">Click to play</button>
 </div>
@@ -210,7 +210,7 @@ export interface RoomPlayerApi {
     getMediaElement: () => HTMLVideoElement | null;
 }
 export type RoomPlayerEcho = 'play' | 'pause';
-export interface RoomPlayerEmits { … }
+export interface RoomPlayerEmits { ... }
 ```
 
 Notes:

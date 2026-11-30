@@ -59,7 +59,7 @@ Rules, in order:
 * Only one adaptive entry. A manifest equal to `fallback_playable_url`
   replaces a non-matching current pick (yt-dlp's own top-level choice wins).
 * Progressive formats need a height; heights above `cap_height` are dropped;
-  the nearest rung labels the entry (`360p`…). One entry per rung, keeping the
+  the nearest rung labels the entry (`360p`...). One entry per rung, keeping the
   taller source.
 * Order: `Auto` first, then rungs ascending (`BTreeMap` by rung).
 * If nothing was found and the fallback URL is non-empty, one `default` stream
@@ -93,7 +93,7 @@ Side effects: none.
 
 | Function | Signature | Purpose |
 | --- | --- | --- |
-| `note_marks_original` (private) | `(&FormatInfo) -> bool` | Format note contains `original` (case-insensitive); dubs use `"… - dubbed-auto"` |
+| `note_marks_original` (private) | `(&FormatInfo) -> bool` | Format note contains `original` (case-insensitive); dubs use `"... - dubbed-auto"` |
 | `languages_match` (private) | `(left, right) -> bool` | Trimmed, case-insensitive equality |
 | `is_original_audio` | `(&FormatInfo, video_language: Option<&str>) -> bool` | True when the track is flagged default, the note says `original`, or the track language equals the video language |
 
@@ -141,7 +141,7 @@ Owns the `textTracks[]` wire shape. `src` stays the raw upstream URL with
 * Output: `id = "{language}-{index+1}"` (`track` when no language), `src` raw,
   label from `language_name` else the language else `track`, `kind =
   Captions|Subtitles` by `is_automatic`, `track_type = extension.as_str()`
-  (`vtt`, `srt`, …), `is_default = index == 0`, `needs_mint = true`.
+  (`vtt`, `srt`, ...), `is_default = index == 0`, `needs_mint = true`.
 * No count cap.
 
 ## `track_order.rs`

@@ -53,7 +53,7 @@ and YouTube/Vimeo brands are never given to ffmpeg/ffprobe.
 | `GenerationGuard::drop` | `drop(&mut self)` | Releases the slot | lock | none |
 | `generate_thumbnail` | `async (fetch_url, duration_secs: Option<f64>, out: &Path, allow, dns) -> Result<ThumbnailSource, GenerateError>` | See below | **SSRF DNS**, fs writes, **ffprobe and ffmpeg subprocesses** | `Blocked`, `Ffmpeg` |
 | `ffmpeg::run_to_jpeg` | `async (args: &[String], tmp: &Path) -> Result<(), String>` (argument builders: `ffmpeg::cover_art_args`, `ffmpeg::frame_args`) | Runs ffmpeg (with `-http_proxy <egress>` first when the endpoint is installed, so HTTP input reads use the guard), waits under `GENERATION_TIMEOUT`, kills on timeout (`start_kill`), requires a JPEG SOI (`0xFF 0xD8`), removes `tmp` on failure | **subprocess**, timer, fs | `Ffmpeg` |
-| `publish` (private) | `async (tmp, out) -> Result<(), GenerateError>` | Renames the staged file into the cache | fs rename | `Ffmpeg("cache publish failed: …")` |
+| `publish` (private) | `async (tmp, out) -> Result<(), GenerateError>` | Renames the staged file into the cache | fs rename | `Ffmpeg("cache publish failed: ...")` |
 
 `generate_thumbnail` order:
 
@@ -146,7 +146,7 @@ empty value turns the fetch off. Any failure leaves the item without segments.
 | `parse_segments` | `(body: &str, duration_ms: Option<u64>) -> Vec<SponsorSegment>` | Non-array JSON → empty. Entries failing to deserialize, not `skip`, or in an unknown category are dropped one by one. Spans truncated to whole ms, clamped to the duration, sorted by start, truncated to 100 | none | none |
 | `secs_to_ms` (private) | `(f64) -> Option<u64>` | Whole ms; `None` for negative/non-finite/out-of-range |
 | `span` (private) | `(&RawSegment, Option<u64>) -> Option<SponsorSegment>` | `start >= limit` → `None`; `end <= start` → `None` |
-| `request_url` | `(base, video_id) -> Option<String>` | `{base}/api/skipSegments?videoID=…&categories=<JSON array of SPONSOR_CATEGORIES>&actionType=skip`; base with a path prefix keeps it; invalid base → `None` |
+| `request_url` | `(base, video_id) -> Option<String>` | `{base}/api/skipSegments?videoID=...&categories=<JSON array of SPONSOR_CATEGORIES>&actionType=skip`; base with a path prefix keeps it; invalid base → `None` |
 | `fetch_segments` | `async <T: SegmentTransport>(transport, base, video_id, duration_ms) -> Vec<SponsorSegment>` | Builds the URL, fetches, parses; logs debug on invalid base or fetch failure and returns empty | network | none |
 | `enrich_resolved` | `async (&mut ResolvedMedia, source_url, base: Option<&str>)` | No-op unless both a base and a YouTube id exist and the client builds; sets `resolved.sponsor_segments` | network | none surfaced |
 

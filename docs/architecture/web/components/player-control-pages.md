@@ -88,7 +88,7 @@ Lifecycle: `onMounted` sets `socket.onStatusChange` (`connected = status ===
 `onBeforeUnmount` closes the socket.
 
 Template: `JoinPasswordPrompt` when locked; else the error line; a "Connecting
-to room…" line while not connected; `RoomPlayer` when `currentSrc !== ''` (events
+to room..." line while not connected; `RoomPlayer` when `currentSrc !== ''` (events
 `ready` → sync, `local-play`/`local-pause`/`local-seek`/`local-seek-progress` →
 `sendPlayback`); "Nothing queued yet." once connected with nothing playable.
 

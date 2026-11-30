@@ -43,7 +43,7 @@ pub struct ThumbnailJob {
 }
 
 /// True for direct upstream URLs ffmpeg may read. Same-origin proxy paths
-/// (`/api/media/proxy/…`) and non-http schemes never qualify. Shared with
+/// (`/api/media/proxy/...`) and non-http schemes never qualify. Shared with
 /// the duration probe, which reads the same URLs with ffprobe.
 pub(crate) fn is_fetchable_playable(url: &str) -> bool {
     match url::Url::parse(url) {

@@ -100,7 +100,7 @@ Functions:
   "Check failed."; `busy` cleared in `finally`.
 
 Template: a form (submit → `onCheck`) with the URL input and a Check button
-("Checking…" while busy). Result rendering:
+("Checking..." while busy). Result rendering:
 
 - `result.playable` → "Playable: {title} ({playbackMode})".
 - otherwise → "Not playable ({reason})" in yellow.

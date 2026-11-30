@@ -151,7 +151,7 @@ Codes emitted by handlers (the `error` member and the `type` suffix):
 | media proxy | `Proxy token expired`, `store_unavailable`, `Forbidden upstream`, `Forbidden redirect`, `Failed to fetch upstream media`, `upstream_expired`, `proxy_body_invalid` |
 | local range | `invalid_capability`, `connect_info_missing`, `not_found`, `not_ready`, `owner_offline`, `range_not_satisfiable`, `provider_timeout`, `provider_error`, `store_unavailable` |
 | governor | `too_many_requests`, `rate_limit_key_unavailable`, status-derived codes for key errors (`bad_request`) |
-| fallback / normalization | status-derived codes (`not_found`, `method_not_allowed`, `bad_request`, `unprocessable_entity`, …) |
+| fallback / normalization | status-derived codes (`not_found`, `method_not_allowed`, `bad_request`, `unprocessable_entity`, ...) |
 
 The media-proxy codes are the `ProxyError.message` values and keep their original spelling
 (capitals and spaces). `problem_type` percent-encodes the spaces, so the wire `type` is for

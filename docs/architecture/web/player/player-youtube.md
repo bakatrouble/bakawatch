@@ -91,7 +91,7 @@ provider is not ready, or the call throws.
 | `readClock(player)` | `{ timeSec: max(0, getCurrentTime()), rate: getPlaybackRate() or 1 }`, `null` when the time is non-finite |
 | `readAvailableRates(player)` | Sorted copy of `getAvailablePlaybackRates()`, `null` when empty or unavailable |
 | `readVolume(player)` | `{ volume: round to 0..100, muted }`, `null` on failure |
-| `readCaptions(player)` | `{ tracks, selected }` from `getOptions()`/`getOption('captions', …)`; empty when the `captions` module is absent |
+| `readCaptions(player)` | `{ tracks, selected }` from `getOptions()`/`getOption('captions', ...)`; empty when the `captions` module is absent |
 | `readQualityLevels(player)` | `{ levels, selected }` from `getAvailableQualityLevels()` (drops non-strings, empty strings and `auto`), sorted best-first with labels; `selected` is `getPlaybackQuality()` or `null` |
 
 `readCaptions` requires the captions module to be listed by `getOptions()`, keeps entries
@@ -109,7 +109,7 @@ current track comes from `getOption('captions', 'track').languageCode`.
 
 | Export | Behaviour |
 | --- | --- |
-| `QUALITY_RANK` (internal) | `hd2160` 0 … `tiny` 7 |
+| `QUALITY_RANK` (internal) | `hd2160` 0 ... `tiny` 7 |
 | `qualityLabelFor(id)` | `hd1080` → `1080p`; `large`/`medium`/`small`/`tiny` → 480/360/240/144p; `highres` → `High`; unknown ids unchanged |
 | `sortQualityIds(ids)` | Best-first by rank; unknown ids keep input order at the end |
 

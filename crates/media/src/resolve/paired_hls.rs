@@ -95,7 +95,7 @@ impl FormatInfo {
             // YouTube itag 233/234 report no audio codec: AAC renditions.
             None => DEFAULT_AUDIO_CODEC.to_owned(),
             Some(acodec) if acodec.to_ascii_lowercase().starts_with("mp4a") => acodec.to_owned(),
-            // Explicit `none`, opus, …: not a pairable AAC track.
+            // Explicit `none`, opus, ...: not a pairable AAC track.
             Some(_) => return None,
         };
         let label = self

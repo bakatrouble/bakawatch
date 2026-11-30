@@ -11,7 +11,7 @@
 //! * text subtitles (srt, subrip, ass, ssa, vtt, webvtt) become `textTracks`
 //!   as Jellyfin's WebVTT conversion. ASS styling is lost in that conversion.
 //!   External subtitle files are streams too and take the same path.
-//! * image subtitles (PGS, VobSub, DVB, …) are not burned in. Their labels
+//! * image subtitles (PGS, VobSub, DVB, ...) are not burned in. Their labels
 //!   are returned as unavailable.
 //!
 //! Every track URL carries the server key, so the mint step replaces each

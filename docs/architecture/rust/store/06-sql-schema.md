@@ -337,7 +337,7 @@ digits; the fraction is written only when it is non-zero, so the text does not
 have a fixed width.
 
 **SQLite ordering caveat.** Because of the variable width, text order is exact
-only between different seconds. `…:10Z` sorts after `…:10.2Z`. Two places depend
+only between different seconds. `...:10Z` sorts after `...:10.2Z`. Two places depend
 on this:
 
 * The sweep filter `empty_since <= cutoff` runs as a prefilter on the

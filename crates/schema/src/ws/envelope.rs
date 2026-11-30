@@ -6,7 +6,7 @@
 
 /// Shared inbound envelope for every client message.
 ///
-/// The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, …fields
+/// The wire stays flat: `{type, requestId?, roomId?, sourceUserId?, ...fields
 /// inline}`. Each C2S struct flattens this so the three meta fields are
 /// declared once; [`ClientMessage`](c2s::ClientMessage) exposes them
 /// per variant for dispatch (room lookup, rate-limit key, dedupe). `room_id`

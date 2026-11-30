@@ -245,7 +245,7 @@ every backend failure to `Unavailable(err.to_string())`.
 | `proxy_url(token)` | `PROXY_PATH_PREFIX + token` |
 | `generate_token()` | 32 random bytes, base64url without padding (43 chars) |
 | `url_sha256_hex(url)` | Lowercase hex SHA-256 for the by-url key |
-| `synthetic_body_has_raw_uri(body)` | `true` when the body contains `uri="http://…"`, `uri="https://…"`, the single-quoted forms, or a line starting with `http://`/`https://` (case-insensitive, after leading whitespace) |
+| `synthetic_body_has_raw_uri(body)` | `true` when the body contains `uri="http://..."`, `uri="https://..."`, the single-quoted forms, or a line starting with `http://`/`https://` (case-insensitive, after leading whitespace) |
 
 `ProxyPayload` (stored JSON, no `rename_all`, so snake_case):
 `url`, `playlist_body` (optional, skipped), `referer` (optional),

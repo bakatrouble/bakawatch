@@ -30,7 +30,7 @@ on the way out.
 | `state.playlist` | `PlaylistItem[]` | full queue; each item is the durable fields merged with its resolver output |
 | `state.position.playback` | `Playback` | anchor block (see below) |
 | `state.revision` | u64 | mutation counter |
-| `participants` | map userId → `Participant` | `{role, username?, connectedAt, …PresenceFields}` |
+| `participants` | map userId → `Participant` | `{role, username?, connectedAt, ...PresenceFields}` |
 | `actionLog` | `ActionLogSnapshotEntry[]` | newest first (`Vec<ActionLogSnapshotEntry>::from(&RoomState)`); `payload?` is the typed action detail, omitted when the entry has none |
 | `roomSecurity` | public view | `joinPasswordEnabled`, `joinPasswordUpdatedAt?`, `admissionVersion`, `defaultJoinRole` (never hash/salt) |
 | `youtubeIframe` | bool | room override over the server default |

@@ -15,7 +15,7 @@ pub struct MediaStream {
     pub src: String,
     /// Frame height in px; `None` for adaptive manifests.
     pub height: Option<u32>,
-    /// Display label (`Auto`, `720p`, …).
+    /// Display label (`Auto`, `720p`, ...).
     pub label: String,
     /// Combined `vcodec,acodec` string, when known.
     pub codecs: Option<String>,
@@ -49,7 +49,7 @@ pub struct TextTrack {
     pub language: Option<String>,
     /// Manual subtitle vs automatic caption.
     pub kind: TrackKind,
-    /// Container format (`vtt`, `srt`, …). Wire name `type`.
+    /// Container format (`vtt`, `srt`, ...). Wire name `type`.
     #[serde(rename = "type")]
     pub track_type: String,
     /// True for the original-language track (else the first track).

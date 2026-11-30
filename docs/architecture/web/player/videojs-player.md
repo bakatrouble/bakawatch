@@ -142,8 +142,8 @@ tracks the server did not list are left alone. A wanted track with no engine ent
     <custom-video-skin class="block size-full" :chapters :sponsor-marks>
       <component :is="isHlsMedia ? 'hlsjs-video' : 'video'"
                  ref="mediaRef" playsinline preload="auto"
-                 :crossorigin="crossOrigin ? 'anonymous' : undefined" …>
-        <track v-for="track in playableCaptions" … />
+                 :crossorigin="crossOrigin ? 'anonymous' : undefined" ...>
+        <track v-for="track in playableCaptions" ... />
       </component>
     </custom-video-skin>
   </video-player>
@@ -191,7 +191,7 @@ the server is re-resolving the item) calls `options.onResolving()` and starts a
 source arrives first; `applySource()` on a different source clears the wait. Any other probe
 answer, or a network failure, calls `options.onError()` straight away.
 
-The room player maps `onResolving` to a "Resolving…" progress toast (`room-resolving`), dismisses
+The room player maps `onResolving` to a "Resolving..." progress toast (`room-resolving`), dismisses
 the engine's error dialog, and reports nothing to the room. The toast clears on `loadstart`,
 on recovered playback, or on error.
 

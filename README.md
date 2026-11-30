@@ -30,14 +30,14 @@ docker compose exec web bakawatch admin create <username>
 ## Running from source
 
 Requirements: Rust (stable, edition 2024), a Valkey server, `yt-dlp`, `ffmpeg`
-and `ffprobe`, and pnpm 12.21.0 for the web app.
+and `ffprobe`, and bun 1.4.5 for the web app.
 
 ```sh
 # Valkey on localhost:6379, then:
 cargo run -- serve --valkey-url redis://127.0.0.1:6379
 
 # Web app (dev server; debug builds of the binary reverse-proxy it):
-cd web && pnpm install && pnpm run dev
+cd web && bun install && bun run dev
 ```
 
 `./config.toml` in the working directory is read when it exists (copy
@@ -232,13 +232,13 @@ mise run gate                    # check, tests, fmt, clippy (default and
                                  # no-default-features), generated-docs check
 mise run test -- -p bakawatch-ratelimit   # extra args go to cargo nextest
 mise run layout                  # layout rules (scripts/check-layout.py)
-cd web && pnpm run check         # biome + eslint
-cd web && pnpm test              # vitest
+cd web && bun run check         # biome + oxlint
+cd web && bun run test              # vitest
 ```
 
 Integration tests need a live Valkey; `mise run test` starts a kevy of its own
 (`scripts/test-suite.py`). The generated API and WebSocket client types come
-from `src/docs/*.yaml`: `cd web && pnpm run gen:api && pnpm run gen:ws-client`.
+from `src/docs/*.yaml`: `cd web && bun run gen:api && bun run gen:ws-client`.
 
 ### Web end-to-end tests
 
@@ -268,7 +268,7 @@ when `unshare` cannot create a user namespace. Ports are overridable when the de
 
 The suite needs `@playwright/test` (a dev dependency, pinned to the version
 whose Chromium build is installed) and its browsers:
-`cd web && pnpm exec playwright install chromium`.
+`cd web && bun x playwright install chromium`.
 
 ## Documentation
 

@@ -1,6 +1,6 @@
 # Local media and viewer preference composables
 
-Source files in `web/app/composables/`:
+Source files in `web/packages/app/src/composables/`:
 
 - `localMediaFiles.ts` — no-socket helpers: in-memory provider registry, MIME
   gate, metadata probe, FSA picker + `<input>` fallback, IndexedDB
@@ -128,7 +128,7 @@ Types: `LocalShareResult = {ok, localMediaId, error}`;
 | --- | --- |
 | `shareFile(picked)` | Validate (empty file → `'File is empty.'`; MIME gate → `'Only video or audio files can be shared.'`), mint `crypto.randomUUID()`, `registerSharedFile`, persist the handle when there is one, probe the duration, `POST /api/rooms/{id}/playlist/items/local`, then WS `local-media:ready {localMediaId, ready: true, name, sizeBytes, contentType}` (its boolean result is ignored). A failed queue call forgets the file and returns the `ApiError` message or `'Could not queue the file.'`. |
 | `refreshRestore()` | Reads persisted records (silently returns when the read throws). Candidates = records with a handle and no in-memory file. Notice: `N local file(s) need access re-granted after reload before this browser can serve them again.`; else `N saved file handle(s) are missing; those files must be shared again.`; else empty. |
-| `socket.on('local-media:read', …)` | Fire-and-forget `answerRead(message)`. |
+| `socket.on('local-media:read', ...)` | Fire-and-forget `answerRead(message)`. |
 | `onMounted` | `void refreshRestore()` — a reload shows the banner without a gesture. |
 | `onUnmounted` | `dispose()`. |
 | `send(type, fields)` (internal) | `socket.send({type, roomId, ...fields})`. |

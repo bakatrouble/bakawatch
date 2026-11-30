@@ -8,7 +8,7 @@ for stalled co-hosts and owners. Guests never hold the room.
 - A viewer with role **owner** or **co-host** that reports `loading` for
   longer than **0.5 s** pauses the room for everyone: `playback.paused` is true
   while the wait runs.
-- Every viewer sees a notice on the player: `Waiting for <a>, <b>…`. Names come
+- Every viewer sees a notice on the player: `Waiting for <a>, <b>...`. Names come
   from the viewers strip (display name, then the snapshot name, then the user id).
 - The room resumes automatically when no waited-on viewer is loading any more.
   Playback continues from the frozen position.

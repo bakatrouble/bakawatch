@@ -80,7 +80,7 @@ malformed.
    `text_frame` and is dropped with no reply.
 2. `serde_json::from_value::<ClientMessage>` — the tagged union in
    `crates/schema/src/ws/client.rs` (`#[serde(tag = "type")]`,
-   `rename_all = "camelCase"` on the enum, explicit `#[serde(rename = …)]` per
+   `rename_all = "camelCase"` on the enum, explicit `#[serde(rename = ...)]` per
    variant). A frame whose `type` is a string but whose body does not fit
    answers `room:error` / `invalid_payload` through `nack_unparsable`, which
    also runs the `requestId` dedupe first (a duplicate id is dropped without a
@@ -93,7 +93,7 @@ malformed.
 
 `ClientMessage` accessors used by dispatch:
 
-- `message_type()` — the wire string (`"room:join"`, `"playback:seek"`, …),
+- `message_type()` — the wire string (`"room:join"`, `"playback:seek"`, ...),
   one arm per variant.
 - `room_slug()` — `Envelope::room_slug()` (trimmed, non-empty) for every
   variant except `local-media:chunk`, which returns `None`.

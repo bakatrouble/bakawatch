@@ -112,7 +112,7 @@ Template:
 
 - General: name input (maxlength 64) + "Save name"; explanatory text; when
   `isOwner && signedIn` the slug input (maxlength 128) + "Save slug" and its
-  note ("moves the room … makes it permanent").
+  note ("moves the room ... makes it permanent").
 - Security: heading with a badge "Password on" / "No password"; owner-only
   explanatory text, password input + "Set password" (disabled while empty) and
   "Clear" (disabled when no password is set); owner-only default-join-role

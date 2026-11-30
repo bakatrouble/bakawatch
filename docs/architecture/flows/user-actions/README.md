@@ -152,7 +152,7 @@ These are facts from the code, not opinions:
 6. **Two room:control shapes.** The join/ticker shape carries `roomId, state`;
    the playback-mutation shape carries `generation, position, updatedAt,
    serverWallNowMs`. The browser's envelope flattener hoists both into the
-   same flat fields (`paused`, `positionMs`, `playbackRate`, …).
+   same flat fields (`paused`, `positionMs`, `playbackRate`, ...).
 7. **Creation is REST; a join never creates.** `POST /api/rooms` claims a
     slug (a custom slug is logged-in only, so an anonymous caller gets
     `403 custom_slug_requires_login`). A `room:join` naming a slug that is not

@@ -82,18 +82,18 @@ revision) twice for a successful add (before and after the resolve).
 
 **Resulting UI.**
 
-- Actor: the snapshot adds the row (`Resolving…` with a spinner) and then
+- Actor: the snapshot adds the row (`Resolving...` with a spinner) and then
   replaces it with the resolved title, duration/thumbnail visibility and
   `ready`; for a failure the row shows the ingest error in red and gains
   `Retry` / `Remove`.
 - Other members: the same two snapshots; no toast. The Logs tab shows
-  `Media added` then `Media loaded` or `Media could not be loaded: …`.
+  `Media added` then `Media loaded` or `Media could not be loaded: ...`.
 
 **Errors.** `403` → `You are not allowed to change the playlist.`;
 `404` → `Room not found.` / `The playlist item was not found.`;
 `409 playlist_limit` → `The playlist is full.`;
 `400 ssrf_blocked` → a host-specific sentence (`This address (host) is on a
-private network…`, `This host (host) is not allowed…`);
+private network...`, `This host (host) is not allowed...`);
 `409 playlist_preview_required` → preview; other statuses → the problem
 detail or `Queue failed (HTTP n).`
 
@@ -162,7 +162,7 @@ non-duplicate entries are checked by default (`selectableEntryIds`); duplicate
 and unavailable rows are disabled with a reason (`already in playlist`, or
 the server's unavailability text). `Select all`, per-entry checkboxes, a
 selected count, and `Import (n)` in the footer. A truncated list shows
-`Showing the first N entries…`.
+`Showing the first N entries...`.
 
 **Errors.** `ssrf_blocked`, `rate_limited`, `invalid_payload`,
 `room_not_found` show in the dialog (while pending) via `previewError`.
@@ -205,7 +205,7 @@ dialog stays open until dismissed, so the result stays visible.
 **Store writes.** `room:{id}:state` plus one entry per imported item's
 resolve; preview record stays until TTL/delete.
 
-**Resulting UI.** Rows appear immediately as `Resolving…`, then fill in as
+**Resulting UI.** Rows appear immediately as `Resolving...`, then fill in as
 resolves finish (head first). The Logs tab shows one `Media added` per entry
 and later `Media loaded` entries.
 
@@ -271,7 +271,7 @@ and its MIME is video/audio (`resolveShareableMimeType`).
    - sends `local-media:ready {localMediaId, ready:true, name, sizeBytes,
      contentType}` on the room socket;
    - failure before ready → `forgetSharedFile` and inline error.
-3. The button label becomes `Sharing…` while busy.
+3. The button label becomes `Sharing...` while busy.
 
 **Wire.** `POST /api/rooms/{id}/playlist/items/local` (REST) then
 `local-media:ready` (WS).
@@ -301,7 +301,7 @@ media index sets (owner/ids) used for deletion sweeps.
 1. The snapshot's `playableUrl` plus the viewer's `viewerToken` from
    `session:capabilities` become `src` through
    `stores/room-local-source.ts:buildLocalSource` →
-   `/api/media/local/{id}?vt=…&uid=…`.
+   `/api/media/local/{id}?vt=...&uid=...`.
 2. `GET`/`HEAD` range request → `crates/api/src/routes/local/range.rs` →
    `bakawatch_media::local::serve::serve`: capability check, meta lookup,
    provider presence, block fetch.
@@ -328,7 +328,7 @@ the tab, viewers get `owner_offline` and the player's error state.
 
 **Reload restore.** On mount `useLocalShare.refreshRestore` lists persisted
 handles for the room. Candidates that are not in memory show
-`N local file(s) need access re-granted…` and the `Re-grant file access`
+`N local file(s) need access re-granted...` and the `Re-grant file access`
 button → `regrantAccess` (permission query/request, then `registerSharedFile`
 with a fresh `handle.getFile()`). Missing handles are reported and must be
 shared again.
@@ -398,7 +398,7 @@ announced in the same snapshot; clients sync through `onSnapshot` /
 `applyToPlayer`). The Logs tab shows `Playlist reordered`.
 
 **Errors.** `403`, `404`, `400`, `500` → `reportFailure` toast
-(`You are not allowed…`, `The playlist item was not found.`, etc.).
+(`You are not allowed...`, `The playlist item was not found.`, etc.).
 
 ---
 
@@ -444,7 +444,7 @@ provider's `local-media:ready` again (which will not come unless the provider
 re-shares or re-grants; the item stays `resolving`). Saves and fans out after
 the reset and again after the resolve.
 
-**Resulting UI.** The row switches to `Resolving…` then `ready` or the new
+**Resulting UI.** The row switches to `Resolving...` then `ready` or the new
 error, for everyone.
 
 ---

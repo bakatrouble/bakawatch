@@ -63,7 +63,7 @@ pub struct RoomJoinMessage {
 #[serde(rename_all = "camelCase")]
 /// @openapi
 pub struct RoomJoinRejectedPayload {
-    /// Reject reason (`password_required`, `room_not_found`, …).
+    /// Reject reason (`password_required`, `room_not_found`, ...).
     pub reason: String,
     /// Room id, null when no room was resolved.
     pub room_id: Option<String>,

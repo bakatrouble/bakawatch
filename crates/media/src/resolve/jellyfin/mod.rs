@@ -28,7 +28,7 @@ pub enum LinkKind {
     ItemPage,
     /// `<base>/Items/<itemId>/Download`.
     Download,
-    /// `<base>/Videos/<itemId>/…` (stream, main.m3u8, master.m3u8).
+    /// `<base>/Videos/<itemId>/...` (stream, main.m3u8, master.m3u8).
     Stream,
 }
 
@@ -136,7 +136,7 @@ fn kind_and_id(url: &Url, rest: &str) -> Option<(LinkKind, String)> {
     Some((kind, id))
 }
 
-/// The `id` of the `#/details?id=…` fragment route.
+/// The `id` of the `#/details?id=...` fragment route.
 fn fragment_item_id(url: &Url) -> Option<String> {
     let fragment = url.fragment()?.trim_start_matches('/');
     let (route, query) = fragment.split_once('?')?;

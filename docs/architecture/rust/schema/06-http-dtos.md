@@ -140,5 +140,5 @@ wires it yet, per the doc comment).
 | `ReadyResponse` | `GET /api/ready` | `{ok, ready, draining, valkey}` | `ready` equals `ok` |
 
 Because `RateLimitLimits` has no camelCase rename, the full health JSON reads
-`{"ok":…,"valkey":…,"draining":…,"ytDlp":{"metrics":{…},"statistics":…},
-"rateLimit":{"limits":{"proxy_ip":{"rejected":n},…}}}`.
+`{"ok":...,"valkey":...,"draining":...,"ytDlp":{"metrics":{...},"statistics":...},
+"rateLimit":{"limits":{"proxy_ip":{"rejected":n},...}}}`.

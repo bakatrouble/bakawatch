@@ -25,7 +25,7 @@ pub struct FormatInfo {
     /// Exact byte size, else the approximate size, else `None`.
     pub filesize: Option<i64>,
     /// Audio language tag reported by yt-dlp (e.g. `"en-US"`), when present.
-    /// Dubbed YouTube tracks carry their own tag (`"ar"`, `"bn"`, …).
+    /// Dubbed YouTube tracks carry their own tag (`"ar"`, `"bn"`, ...).
     pub language: Option<String>,
     /// yt-dlp `format_note` (e.g. `"American English - original (original)"`
     /// or `"العربية - dubbed-auto"`), when present.

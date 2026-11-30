@@ -6,7 +6,7 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum YtDlpError {
     /// The crate `Downloader` could not be built (bad paths, cache backend
-    /// unreachable, …). The message is the crate error's display string.
+    /// unreachable, ...). The message is the crate error's display string.
     #[error("failed to build yt-dlp downloader: {0}")]
     Build(String),
 

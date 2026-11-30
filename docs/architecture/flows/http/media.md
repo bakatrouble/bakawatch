@@ -165,7 +165,7 @@ WS: publishes `local-media:read` to the owner; the owner's `local-media:chunk` c
 (the chunk itself is not a state change and triggers no fan-out). No background work.
 
 Web: `web/app/stores/room-local-source.ts:buildLocalSource` appends
-`?vt=…&uid=…` from the `session:capabilities` frame to a stored `/api/media/local/…` path;
+`?vt=...&uid=...` from the `session:capabilities` frame to a stored `/api/media/local/...` path;
 `web/app/composables/useLocalSourceRetry.ts` retries on failure. Consumed by the player
 (`useVideoSource.ts`, `RoomPlayer.vue`).
 

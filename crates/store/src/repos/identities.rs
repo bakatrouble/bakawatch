@@ -78,7 +78,7 @@ fn sanitize_candidate(raw: &str) -> String {
 
 /// Derive the first-choice username for a new OIDC account: the sanitized
 /// `preferred_username` when it fits the username charset, else `oidc-{sub}` (sanitized and
-/// capped), else the constant `oidc-user`. The caller appends `-2`, `-3`, …
+/// capped), else the constant `oidc-user`. The caller appends `-2`, `-3`, ...
 /// on collision.
 #[must_use]
 pub fn derive_username(preferred_username: Option<&str>, sub: &str) -> String {
@@ -239,7 +239,7 @@ impl IdentitiesRepo {
 impl SqlStore {
     /// Find the account linked to `(provider, sub)` or create it: derive the
     /// username from `preferred_username`/`sub`, claim it atomically, and append
-    /// `-2`, `-3`, … on collisions. A raced identity link re-reads the winner.
+    /// `-2`, `-3`, ... on collisions. A raced identity link re-reads the winner.
     /// Never merges by email: the email claim is not even an input.
     pub async fn find_or_create_account(
         &self,

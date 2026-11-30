@@ -273,9 +273,9 @@ Computed `wait = stageWait(item)` (`utils/stageWait.ts`):
 | Item state | spinner | text |
 | --- | --- | --- |
 | null or `ingestStatus === 'error'` | false | null |
-| `resolving` | true | "Resolving…" |
-| no source and no playable URL | true | "Waiting for the owner's file…" |
-| otherwise | true | "Preparing…" |
+| `resolving` | true | "Resolving..." |
+| no source and no playable URL | true | "Waiting for the owner's file..." |
+| otherwise | true | "Preparing..." |
 
 Renders a centred loading icon (when `wait.spinner`, motion-reduce safe), the
 name and the text. No interactions.
@@ -418,7 +418,7 @@ Functions:
 Template: always `:open="true"` (the parent mounts it conditionally), title
 ``Delete room “slug”?``, description warns the playlist and local media go too.
 Body: the input (`aria-label="confirm slug"`) and `serverError` in
-`.form-error`. Footer: Cancel and "Delete room" ("Deleting…" while busy,
+`.form-error`. Footer: Cancel and "Delete room" ("Deleting..." while busy,
 disabled unless the slug matches and not busy).
 
 Network: none itself; the caller sends `DELETE /api/rooms/{id}` with the typed

@@ -35,7 +35,7 @@ carries `roomId`, `displayName`, `createdAt`, `hasPassword`,
 `viewerCount`.
 
 **Resulting UI.** Sections with count headers, a thumbnail (or a play icon),
-the display name (or slug), `Currently playing: …` / `Nothing queued yet.`,
+the display name (or slug), `Currently playing: ...` / `Nothing queued yet.`,
 and the viewer count. Clicking a row navigates to `/room/:id` and closes the
 dialog (`@click="close"`). Empty and error states are inline.
 
@@ -92,7 +92,7 @@ through this table.
 **Frontend chain.**
 
 1. `useAdminRoomsQuery` → `web/app/api/http/admin.ts:listAllRooms`, which
-   pages `GET /api/admin/rooms?limit=200&offset=…` until `total` is reached.
+   pages `GET /api/admin/rooms?limit=200&offset=...` until `total` is reached.
 2. Each row shows `slug (n participants)` and a `Delete` button that sets
    `pending` and opens `DeleteRoomDialog` (the same component the room
    settings use).

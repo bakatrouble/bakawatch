@@ -22,7 +22,7 @@ Props: `name` (required `string`). No emits, no slots.
 
 Render: `<span class="skin-icon block max-w-full" aria-hidden="true">` containing the
 resolved icon with `class="block h-full w-full"`, or no child at all for an unknown name.
-Size therefore comes from the caller's classes (`size-4.5`, `size-6.75`, …).
+Size therefore comes from the caller's classes (`size-4.5`, `size-6.75`, ...).
 
 The 23 names:
 

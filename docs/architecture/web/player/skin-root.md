@@ -99,7 +99,7 @@ a visible effect while playing.
   <section class="video-controls" aria-label="Media player"
            :class="snapHidden ? '[&_*]:transition-none!' : ''">
     <skin-center-controls :visible :menu-open :coarse :compact="lt360" />
-    <skin-control-bar … @toggle-fullscreen @menu-open @poke="show" />
+    <skin-control-bar ... @toggle-fullscreen @menu-open @poke="show" />
   </section>
   <skin-subtitles :visible />
   <skin-subtitle-style-dialog v-model:open="subtitleDialogOpen" />

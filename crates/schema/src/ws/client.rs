@@ -2,7 +2,7 @@
 //! buckets, the playback and playlist command conversions, the playlist preview
 //! message, and the local-media provider and viewer messages.
 //!
-//! The wire stays flat (`{type, requestId?, roomId?, sourceUserId?, …}`); each
+//! The wire stays flat (`{type, requestId?, roomId?, sourceUserId?, ...}`); each
 //! variant wraps its `ws::schema` struct. Presence message types live in
 //! [`crate::shared::room::presence`]. `local-media:chunk` keeps its own fields:
 //! its `requestId` doubles as the parked-read id and it carries no room.

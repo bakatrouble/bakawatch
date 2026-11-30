@@ -43,9 +43,9 @@ record's `expiry_date`, giving a sliding ~30-day expiry.
 | `ValkeySessionStore::new` | `pub fn new(store: Store) -> Self` | Constructor. | None. |
 | `ValkeySessionStore::store` | `pub fn store(&self) -> &Store` | Underlying store (tests, live-Valkey probe). | None. |
 | `impl SessionStore for ValkeySessionStore::create` | `async fn create(&self, record: &mut Record) -> session_store::Result<()>` | Serializes the record and claims the id with `SETEX`-only-when-absent in one Lua step, also `SADD`ing the id into `user:{uid}:sessions` and refreshing that index TTL. On a collision assigns a fresh `Id` and retries, up to 8 times, then errors. | Valkey script; debug log. |
-| `…::save` | `async fn save(&self, record: &Record) -> session_store::Result<()>` | Serializes and overwrites the record, with the same conditional index `SADD` + `EXPIRE` in one step. | Valkey script. |
-| `…::load` | `async fn load(&self, session_id: &Id) -> session_store::Result<Option<Record>>` | Reads the JSON; missing → `None`; expired (`expiry_date <= now`) → deletes the key, debug log, `None`. | Valkey read (and delete on expiry). |
-| `…::delete` | `async fn delete(&self, session_id: &Id) -> session_store::Result<()>` | One step: `GET`, `DEL`, parse the uid out of the JSON, `SREM` the id from the user index. A missing record resolves fine. | Valkey script; debug log. |
+| `...::save` | `async fn save(&self, record: &Record) -> session_store::Result<()>` | Serializes and overwrites the record, with the same conditional index `SADD` + `EXPIRE` in one step. | Valkey script. |
+| `...::load` | `async fn load(&self, session_id: &Id) -> session_store::Result<Option<Record>>` | Reads the JSON; missing → `None`; expired (`expiry_date <= now`) → deletes the key, debug log, `None`. | Valkey read (and delete on expiry). |
+| `...::delete` | `async fn delete(&self, session_id: &Id) -> session_store::Result<()>` | One step: `GET`, `DEL`, parse the uid out of the JSON, `SREM` the id from the user index. A missing record resolves fine. | Valkey script; debug log. |
 
 ## `session/accounts.rs` — resolver used by the WS join path
 

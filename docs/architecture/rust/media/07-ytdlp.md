@@ -12,9 +12,9 @@ Files: `crates/media/src/ytdlp/mod.rs`, `runner.rs`, `format_info.rs`,
 | `error.rs` | `YtDlpError` | `thiserror` |
 | `gate.rs` | `with_slot` | `tokio::sync::Semaphore`, `tokio::time` |
 | `heartbeat.rs` | `HeartbeatGuard` | `bakawatch_store::Store`, `tokio` |
-| `lock.rs` | extract-level single flight | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `heartbeat` |
+| `lock.rs` | extract-level single flight | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{...}`), `heartbeat` |
 | `locked.rs` | live `Extractor` wrapper | `lock`, `runner::VideoInfo`, `bakawatch_store` (`Store`, `tokens::url_sha256_hex`, `valkey::StoreError`), `resolve::{Extractor, ExtractFailure}` |
-| `reclaim.rs` | abandoned-lease reclaim pass and spawners | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{…}`), `tokio` |
+| `reclaim.rs` | abandoned-lease reclaim pass and spawners | `bakawatch_store` (`Store`, `valkey::{StoreError, keys}`, `leases::{...}`), `tokio` |
 | `metrics.rs` | hook counters and snapshot | `yt_dlp::events` (`DownloadEvent`, `EventFilter`, `EventHook`, `HookResult`), `serde`, atomics |
 
 Thin layer over the `yt-dlp` crate: build one `Downloader`, bound concurrency

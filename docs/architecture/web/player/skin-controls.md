@@ -174,7 +174,7 @@ ARIA: `role="slider"`, `aria-label="Seek"`, `aria-valuemin=0`, `aria-valuemax=du
 `aria-valuenow=currentTime`, `aria-valuetext="m:ss of m:ss"`, `tabindex=0`.
 
 Visual layers: one segment element per chapter with rail, buffered and fill widths from
-`coveredWithin(segment, …)`; sponsor bars absolutely positioned; thumb and pointer dots;
+`coveredWithin(segment, ...)`; sponsor bars absolutely positioned; thumb and pointer dots;
 hover preview bubble above the track.
 
 ## `SkinTimeDisplay.vue`

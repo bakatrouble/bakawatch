@@ -18,7 +18,7 @@ flowchart LR
     YT["YT.Player (iframe)"] -->|"poll every 500 ms + events"| COMP["YoutubeIframePlayer.vue"]
     COMP -->|"syncMedia() → pushSnapshot"| MED["youtube-media element"]
     MED -->|"MediaAttachMixin registers with store"| STORE["video-player store"]
-    STORE -->|"controller.play / seek / setVolume / …"| BR["youtube-media-bridge"]
+    STORE -->|"controller.play / seek / setVolume / ..."| BR["youtube-media-bridge"]
     BR --> YT
     STORE --> SKIN["VideoSkin control bar"]
     SKIN --> STORE
@@ -296,7 +296,7 @@ Exports:
 | `YoutubeMediaError` | `{ code, message }` |
 | `YoutubeMediaSnapshot` | All store-facing fields; `duration` may be `NaN` while unknown |
 | `defaultYoutubeMediaSnapshot(videoId)` | Paused, not ended, `currentTime 0`, `duration NaN`, tone 1, `readyState 0`, empty lists |
-| `qualityHeightFor(id)` | Pixel height for `hd2160`…`tiny`; `null` for `highres` and unknown ids |
+| `qualityHeightFor(id)` | Pixel height for `hd2160`...`tiny`; `null` for `highres` and unknown ids |
 | `snapshotFromPlayer(player, videoId, error?)` | The snapshot (below) |
 | `clampPlaybackRate(rate)` | `1` for invalid input, else clamped to the range and rounded to 5 decimals |
 | `YoutubeMediaEvent` | Event-name union |

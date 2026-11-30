@@ -45,7 +45,7 @@ pub const SEEK_PREVIEW_PERIOD: Duration = Duration::from_millis(50);
 /// final seek on release, so a continuous 10 s scrub is ~41 messages: inside
 /// the 60-cell burst, and the 10/s refill outruns the client's ~4/s drain.
 /// Keep in step with the client's SEEK_PROGRESS_THROTTLE_MS in
-/// web/app/components/player/RoomPlayer.vue.
+/// web/packages/player/src/components/RoomPlayer.vue.
 pub const PLAYBACK_SEEK_CELLS: u32 = 600;
 /// `playback:seek` replenishment period: 1 cell per 10 ms (sustained 100/s).
 pub const PLAYBACK_SEEK_PERIOD: Duration = Duration::from_millis(10);
