@@ -18,7 +18,7 @@ export function readHashIdentity(): HashIdentity {
         ? window.location.hash.slice(1)
         : window.location.hash;
     const params = new URLSearchParams(raw);
-    const identity = { uid: nonEmpty(params.get('uid')), secret: nonEmpty(params.get('secret')) };
+    const identity = { secret: nonEmpty(params.get('secret')), uid: nonEmpty(params.get('uid')) };
     window.history.replaceState(null, '', window.location.pathname + window.location.search);
     return identity;
 }

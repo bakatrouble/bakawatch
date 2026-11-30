@@ -2,14 +2,15 @@
 // the action wrappers the Vue controls call. Each control subscribes to the
 // video-player store itself.
 import {
+    type VideoPlayerStore,
     selectError,
     selectPlayback,
     selectPlaybackRate,
     selectTextTrack,
     selectTime,
     selectVolume,
-    type VideoPlayerStore,
 } from '@videojs/html';
+
 import type { RateSender } from '../../playback-rights';
 
 export type PlayerHost = HTMLElement & { readonly store: VideoPlayerStore };
@@ -42,6 +43,26 @@ export function dismissPlayerError(root: ParentNode | null): void {
     }
 }
 
+function pad2(value: number): string {
+    return String(value).padStart(2, '0');
+}
+
+interface BodyParts {
+    guide: number;
+    hours: number;
+    minutes: number;
+    secs: number;
+}
+
+function formatBody({ guide, hours, minutes, secs }: BodyParts): string {
+    const showHours = hours > 0 || Math.floor(guide / 3600) > 0;
+    const padMinutes = showHours || Math.floor(guide / 60) % 60 >= 10;
+    if (showHours) {
+        return `${hours}:${pad2(minutes)}:${pad2(secs)}`;
+    }
+    return `${padMinutes ? pad2(minutes) : minutes}:${pad2(secs)}`;
+}
+
 export function formatTime(seconds: number, guide: number): string {
     if (!Number.isFinite(seconds)) {
         return '0:00';
@@ -50,13 +71,8 @@ export function formatTime(seconds: number, guide: number): string {
     const hours = Math.floor(total / 3600);
     const minutes = Math.floor((total % 3600) / 60);
     const secs = total % 60;
-    const g = Number.isFinite(guide) && guide > 0 ? guide : 0;
-    const showHours = hours > 0 || Math.floor(g / 3600) > 0;
-    const padMinutes = showHours || Math.floor(g / 60) % 60 >= 10;
-    const two = (n: number): string => String(n).padStart(2, '0');
-    const body = showHours
-        ? `${hours}:${two(minutes)}:${two(secs)}`
-        : `${padMinutes ? two(minutes) : minutes}:${two(secs)}`;
+    const guideValue = Number.isFinite(guide) && guide > 0 ? guide : 0;
+    const body = formatBody({ guide: guideValue, hours, minutes, secs });
     return `${seconds < 0 ? '-' : ''}${body}`;
 }
 

@@ -1,9 +1,10 @@
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { describe, expect, it } from 'vitest';
+
 import {
+    type ControlClock,
     acceptJoinReply,
     advanceControlClock,
-    type ControlClock,
     emptyControlClock,
     isStaleControl,
 } from '../../src/stores/control-clock';
@@ -13,17 +14,17 @@ const INSTANCE_B = '6f1c2d3e-0000-4000-8000-00000000000b';
 
 // A join or ticker structure frame of one room instance at a revision.
 function structure(instanceId: string, revision: number): WireMessage {
-    return { type: 'room:control', instanceId, revision, playlist: [] } as WireMessage;
+    return { instanceId, playlist: [], revision, type: 'room:control' } as WireMessage;
 }
 
 // A playback-mutation frame of one room instance at a generation.
 function playback(instanceId: string, generation: number): WireMessage {
-    return { type: 'room:control', instanceId, generation, paused: false } as WireMessage;
+    return { generation, instanceId, paused: false, type: 'room:control' } as WireMessage;
 }
 
 // The room:snapshot that answers a join (or a broadcast snapshot).
 function snapshot(instanceId: string, revision: number, generation: number): WireMessage {
-    return { type: 'room:snapshot', instanceId, revision, generation } as WireMessage;
+    return { generation, instanceId, revision, type: 'room:snapshot' } as WireMessage;
 }
 
 // Applies a frame that the guard accepts, the way the store does.
@@ -52,7 +53,7 @@ describe('control clock before the join reply', () => {
 
     it('adopts the instance of the join reply and its counters', () => {
         const clock = joined(emptyControlClock(), snapshot(INSTANCE_A, 5, 2));
-        expect(clock).toEqual({ instanceId: INSTANCE_A, generation: 2, revision: 5 });
+        expect(clock).toEqual({ generation: 2, instanceId: INSTANCE_A, revision: 5 });
     });
 });
 
@@ -104,7 +105,7 @@ describe('room instance changes', () => {
         clock = joined(clock, snapshot(INSTANCE_B, 0, 1));
         expect(isStaleControl(clock, structure(INSTANCE_B, 1))).toBe(false);
         clock = apply(clock, structure(INSTANCE_B, 1));
-        expect(clock).toEqual({ instanceId: INSTANCE_B, generation: 1, revision: 1 });
+        expect(clock).toEqual({ generation: 1, instanceId: INSTANCE_B, revision: 1 });
     });
 
     it('resets the counters on a new instance, so its low revision is not stale', () => {

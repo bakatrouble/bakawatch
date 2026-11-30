@@ -1,11 +1,23 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiCheckbox' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { Check, LoaderCircle, Minus } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
-import type { CheckboxRootProps } from 'reka-ui';
-import { CheckboxIndicator, CheckboxRoot, useForwardPropsEmits } from 'reka-ui';
-import type { ComputedRef, HTMLAttributes } from 'vue';
-import { computed, getCurrentInstance, inject, useId } from 'vue';
+import {
+    type CheckboxRootProps,
+    CheckboxIndicator,
+    CheckboxRoot,
+    useForwardPropsEmits,
+} from 'reka-ui';
+import {
+    type Component,
+    type ComputedRef,
+    type HTMLAttributes,
+    computed,
+    getCurrentInstance,
+    inject,
+    useId,
+} from 'vue';
 
 // CLAUDE.md mandate: `interface Props extends ReakUiX` bails in Vue 3.5+
 // because reka-ui's package.json lacks an `exports.types` condition. The
@@ -53,9 +65,9 @@ export type CheckboxProps = Omit<
     /** Ripple effect on click */
     ripple?: boolean;
     /** Custom icon to show when checked */
-    checkedIcon?: any;
+    checkedIcon?: Component;
     /** Custom icon to show when indeterminate */
-    indeterminateIcon?: any;
+    indeterminateIcon?: Component;
     /** Label position - before or after the checkbox */
     labelPosition?: 'before' | 'after';
     /** Whether the checkbox appears flat (no elevation) */
@@ -69,17 +81,17 @@ export type CheckboxProps = Omit<
 };
 
 const props = withDefaults(defineProps<CheckboxProps>(), {
-    size: 'md',
-    density: 'default',
-    color: 'primary',
-    trueValue: true,
-    falseValue: false,
-    hideIcon: false,
-    ripple: true,
-    labelPosition: 'after',
-    flat: false,
     bgColor: false,
+    color: 'primary',
+    density: 'default',
+    falseValue: false,
+    flat: false,
+    hideIcon: false,
     inline: false,
+    labelPosition: 'after',
+    ripple: true,
+    size: 'md',
+    trueValue: true,
 });
 
 const emits = defineEmits<{
@@ -133,19 +145,21 @@ const resolvedId = computed(() => props.id ?? (props.label ? autoId : undefined)
 
 // Size classes
 const sizeClasses = {
-    sm: 'size-3.5',
-    md: 'size-4',
     lg: 'size-5',
+    md: 'size-4',
+    sm: 'size-3.5',
 };
 
 const iconSizes = {
-    sm: 'size-2.5',
-    md: 'size-3.5',
     lg: 'size-4',
+    md: 'size-3.5',
+    sm: 'size-2.5',
 };
 
 // Color classes for checked state
 const colorClasses: Record<string, string> = {
+    error: 'data-[state=checked]:bg-destructive data-[state=checked]:border-destructive data-[state=indeterminate]:bg-destructive data-[state=indeterminate]:border-destructive',
+    info: 'data-[state=checked]:bg-info data-[state=checked]:border-info data-[state=indeterminate]:bg-info data-[state=indeterminate]:border-info',
     primary:
         'data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=indeterminate]:bg-primary data-[state=indeterminate]:border-primary',
     secondary:
@@ -154,34 +168,33 @@ const colorClasses: Record<string, string> = {
         'data-[state=checked]:bg-success data-[state=checked]:border-success data-[state=indeterminate]:bg-success data-[state=indeterminate]:border-success',
     warning:
         'data-[state=checked]:bg-warning data-[state=checked]:border-warning data-[state=indeterminate]:bg-warning data-[state=indeterminate]:border-warning',
-    error: 'data-[state=checked]:bg-destructive data-[state=checked]:border-destructive data-[state=indeterminate]:bg-destructive data-[state=indeterminate]:border-destructive',
-    info: 'data-[state=checked]:bg-info data-[state=checked]:border-info data-[state=indeterminate]:bg-info data-[state=indeterminate]:border-info',
 };
 
 // Density classes
 const densityClasses = {
+    comfortable: 'gap-3',
     compact: 'gap-1',
     default: 'gap-2',
-    comfortable: 'gap-3',
 };
 
 // Build error state
 const hasError = computed(() => {
-    if (props.error) return true;
+    if (props.error) {
+        return true;
+    }
     if (
         props.errorMessages &&
         (typeof props.errorMessages === 'string'
             ? props.errorMessages
             : props.errorMessages.length > 0)
-    )
+    ) {
         return true;
+    }
     return false;
 });
 
 // Determine if the checkbox is in an indeterminate state
-const isIndeterminate = computed(() => {
-    return props.indeterminate || props.modelValue === 'indeterminate';
-});
+const isIndeterminate = computed(() => props.indeterminate || props.modelValue === 'indeterminate');
 
 // Detect whether the parent bound v-model (looks for an onUpdate:modelValue
 // listener) and whether they passed an initial modelValue prop at all (Vue
@@ -197,15 +210,21 @@ const userPassedModelValue = computed(() => {
 // Bind model-value only when actually controlled. Otherwise seed Reka's
 // internal state via default-value so click toggles work.
 const checkboxStateBindings = computed(() => {
-    if (isIndeterminate.value) return { 'model-value': 'indeterminate' as const };
-    if (isControlled.value) return { 'model-value': props.modelValue };
-    if (userPassedModelValue.value) return { 'default-value': Boolean(props.modelValue) };
+    if (isIndeterminate.value) {
+        return { 'model-value': 'indeterminate' as const };
+    }
+    if (isControlled.value) {
+        return { 'model-value': props.modelValue };
+    }
+    if (userPassedModelValue.value) {
+        return { 'default-value': Boolean(props.modelValue) };
+    }
     return { 'default-value': false };
 });
 
 // Build checkbox classes
-const checkboxClasses = computed(() => {
-    return cn(
+const checkboxClasses = computed(() =>
+    cn(
         'peer shrink-0 rounded-[4px] border border-input shadow-xs transition-colors duration-200 outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-destructive/20 data-[state=checked]:text-primary-foreground data-[state=indeterminate]:text-primary-foreground dark:aria-invalid:ring-destructive/40',
         sizeClasses[props.size],
         colorClasses[props.color] || colorClasses.primary,
@@ -213,8 +232,8 @@ const checkboxClasses = computed(() => {
             'border-destructive data-[state=checked]:border-destructive! data-[state=checked]:bg-destructive! data-[state=indeterminate]:border-destructive! data-[state=indeterminate]:bg-destructive!',
         props.flat && 'shadow-none',
         props.class,
-    );
-});
+    ),
+);
 </script>
 
 <template>
@@ -297,31 +316,3 @@ const checkboxClasses = computed(() => {
         </div>
     </div>
 </template>
-
-<style>
-/* Subtle scale-in when the check / indeterminate mark mounts. */
-@keyframes checkbox-check-in {
-    0% {
-        opacity: 0;
-        transform: scale(0.55);
-    }
-    70% {
-        opacity: 1;
-        transform: scale(1.08);
-    }
-    100% {
-        opacity: 1;
-        transform: scale(1);
-    }
-}
-
-[data-slot='checkbox-indicator'] .checkbox-indicator-icon {
-    animation: checkbox-check-in 200ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    [data-slot='checkbox-indicator'] .checkbox-indicator-icon {
-        animation: none !important;
-    }
-}
-</style>

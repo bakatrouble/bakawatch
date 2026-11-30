@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { roomRateFrame } from '../src/room-speed';
 
 describe('roomRateFrame rate bounds', () => {
@@ -20,9 +21,9 @@ describe('roomRateFrame rate bounds', () => {
 describe('roomRateFrame', () => {
     it('builds a playback:rate frame for the room', () => {
         expect(roomRateFrame('room-a', 1.5)).toEqual({
-            type: 'playback:rate',
-            roomId: 'room-a',
             playbackRate: 1.5,
+            roomId: 'room-a',
+            type: 'playback:rate',
         });
     });
 

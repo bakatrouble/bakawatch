@@ -1,7 +1,8 @@
 // Room sidebar: on desktop it can be hidden and shown again. On a narrow screen
 // the side panel opens over the stage, closes from the visible strip or a
 // swipe, and the video keeps playing.
-import { expect, type Page, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -20,29 +21,29 @@ function swipe(page: Page, fromX: number, toX: number): Promise<void> {
         (el, [x0, x1]) => {
             const y = 400;
             const touch = (x: number) =>
-                new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+                new Touch({ clientX: x, clientY: y, identifier: 1, target: el });
             el.dispatchEvent(
                 new TouchEvent('touchstart', {
-                    touches: [touch(x0)],
-                    targetTouches: [touch(x0)],
-                    changedTouches: [touch(x0)],
                     bubbles: true,
+                    changedTouches: [touch(x0)],
+                    targetTouches: [touch(x0)],
+                    touches: [touch(x0)],
                 }),
             );
             el.dispatchEvent(
                 new TouchEvent('touchmove', {
-                    touches: [touch(x1)],
-                    targetTouches: [touch(x1)],
-                    changedTouches: [touch(x1)],
                     bubbles: true,
+                    changedTouches: [touch(x1)],
+                    targetTouches: [touch(x1)],
+                    touches: [touch(x1)],
                 }),
             );
             el.dispatchEvent(
                 new TouchEvent('touchend', {
-                    touches: [],
-                    targetTouches: [],
-                    changedTouches: [touch(x1)],
                     bubbles: true,
+                    changedTouches: [touch(x1)],
+                    targetTouches: [],
+                    touches: [],
                 }),
             );
         },
@@ -65,8 +66,52 @@ test.describe('desktop', () => {
     });
 });
 
+// The add form lives in the panel: open it to add media, then hide it again.
+async function openPanelAddLongMedia(page: Page): Promise<void> {
+    await page.getByTestId('room-panel-toggle').click();
+    await addMedia(page, MEDIA.long);
+    await expectReady(page, 0);
+    await expectMedia(page);
+    await page.getByTestId('room-panel-toggle').click();
+}
+
+async function expectPlayingThoughPanel(page: Page): Promise<void> {
+    await togglePlayback(page);
+    await expect
+        .poll(async () => (await mediaState(page))?.paused ?? true, {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBe(false);
+}
+
+async function expectPanelFocused(page: Page, panel: Locator): Promise<void> {
+    await page.getByTestId('room-panel-toggle').click();
+    await expect(panel).not.toHaveAttribute('inert', '', { timeout: TIMEOUTS.ui });
+    await expect(panel).toBeFocused();
+    await expect(page.locator('.room-main')).toHaveAttribute('inert', '');
+}
+
+async function expectVideoAdvances(page: Page): Promise<void> {
+    const beforeShift = (await mediaState(page))?.currentTime ?? 0;
+    await expect
+        .poll(async () => (await mediaState(page))?.currentTime ?? 0, {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBeGreaterThan(beforeShift + 0.3);
+}
+
+async function expectStripCloseKeepsPlayback(page: Page, panel: Locator): Promise<void> {
+    const pausedBeforeTap = (await mediaState(page))?.paused ?? true;
+    await page.getByTestId('room-strip-close').click();
+    await expect(panel).toHaveAttribute('inert', '', { timeout: TIMEOUTS.ui });
+    await expect(page.locator('.room-main')).not.toHaveAttribute('inert', '');
+    await expect(page.getByTestId('room-panel-toggle')).toBeFocused();
+    expect((await mediaState(page))?.paused ?? true).toBe(pausedBeforeTap);
+    expect(pausedBeforeTap).toBe(false);
+}
+
 test.describe('narrow screen, side panel layout', () => {
-    test.use({ viewport: { width: 390, height: 844 } });
+    test.use({ viewport: { height: 844, width: 390 } });
 
     test.beforeEach(async ({ page }) => {
         await preferMobileLayout(page.context(), 'panel');
@@ -75,45 +120,18 @@ test.describe('narrow screen, side panel layout', () => {
     test('the panel opens and closes, and playback continues', async ({ page }) => {
         await enterRandomRoom(page);
         const panel = page.locator('.room-sidebar');
-        // The add form lives in the panel: open it to add media, then hide it again.
-        await page.getByTestId('room-panel-toggle').click();
-        await addMedia(page, MEDIA.long);
-        await expectReady(page, 0);
-        await expectMedia(page);
-        await page.getByTestId('room-panel-toggle').click();
 
+        await openPanelAddLongMedia(page);
         // Closed: the panel is inert.
         await expect(panel).toHaveAttribute('inert', '', { timeout: TIMEOUTS.ui });
 
-        await togglePlayback(page);
-        await expect
-            .poll(async () => (await mediaState(page))?.paused ?? true, {
-                timeout: TIMEOUTS.playback,
-            })
-            .toBe(false);
-
+        await expectPlayingThoughPanel(page);
         // Open: the panel takes focus and the stage is inert behind it.
-        await page.getByTestId('room-panel-toggle').click();
-        await expect(panel).not.toHaveAttribute('inert', '', { timeout: TIMEOUTS.ui });
-        await expect(panel).toBeFocused();
-        await expect(page.locator('.room-main')).toHaveAttribute('inert', '');
-
+        await expectPanelFocused(page, panel);
         // The video keeps playing while the stage is shifted.
-        const beforeShift = (await mediaState(page))?.currentTime ?? 0;
-        await expect
-            .poll(async () => (await mediaState(page))?.currentTime ?? 0, {
-                timeout: TIMEOUTS.playback,
-            })
-            .toBeGreaterThan(beforeShift + 0.3);
-
+        await expectVideoAdvances(page);
         // Tapping the visible strip closes the panel and does not toggle playback.
-        const pausedBeforeTap = (await mediaState(page))?.paused ?? true;
-        await page.getByTestId('room-strip-close').click();
-        await expect(panel).toHaveAttribute('inert', '', { timeout: TIMEOUTS.ui });
-        await expect(page.locator('.room-main')).not.toHaveAttribute('inert', '');
-        await expect(page.getByTestId('room-panel-toggle')).toBeFocused();
-        expect((await mediaState(page))?.paused ?? true).toBe(pausedBeforeTap);
-        expect(pausedBeforeTap).toBe(false);
+        await expectStripCloseKeepsPlayback(page, panel);
     });
 
     test('swipe left opens the panel and swipe right closes it', async ({ page }) => {

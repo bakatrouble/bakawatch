@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { useConnectionToast } from '../../src/composables/useConnectionToast';
 
 // The first-connect notice waits one second before it speaks.
@@ -19,7 +20,7 @@ const fake = vi.hoisted(() => {
     let counter = 0;
     const show = (type: string, title: string, data: ToastRecord = {}) => {
         const id = data.id ?? `toast-${++counter}`;
-        const record = { ...data, id, type, title };
+        const record = { ...data, id, title, type };
         const index = toasts.findIndex((item) => item.id === id);
         if (index === -1) {
             toasts.push(record);
@@ -28,26 +29,44 @@ const fake = vi.hoisted(() => {
         }
         return id;
     };
-    return { toasts, show };
+    return { show, toasts };
 });
 
 vi.mock('vue-sonner', () => ({
     toast: Object.assign((title: string, data?: ToastRecord) => fake.show('default', title, data), {
-        error: (title: string, data?: ToastRecord) => fake.show('error', title, data),
-        success: (title: string, data?: ToastRecord) => fake.show('success', title, data),
-        warning: (title: string, data?: ToastRecord) => fake.show('warning', title, data),
-        loading: (title: string, data?: ToastRecord) => fake.show('loading', title, data),
         dismiss: (id: string | number) => {
             const index = fake.toasts.findIndex((item) => item.id === id);
             if (index !== -1) {
                 fake.toasts.splice(index, 1);
             }
         },
+        error: (title: string, data?: ToastRecord) => fake.show('error', title, data),
+        loading: (title: string, data?: ToastRecord) => fake.show('loading', title, data),
+        success: (title: string, data?: ToastRecord) => fake.show('success', title, data),
+        warning: (title: string, data?: ToastRecord) => fake.show('warning', title, data),
     }),
 }));
 
 function connectionTitle(): string | undefined {
     return fake.toasts.find((toast) => toast.id === TOAST_ID)?.title;
+}
+
+function expectDroppedToastShown(connection: ReturnType<typeof useConnectionToast>): void {
+    expect(connectionTitle()).toBe('Reconnecting...');
+    expect(fake.toasts[0]?.description).toBe('The connection to the room dropped. Retrying.');
+    // A second status flip updates the same toast, it does not stack.
+    connection.onStatus('reconnecting');
+    expect(fake.toasts.filter((toast) => toast.id === TOAST_ID)).toHaveLength(1);
+}
+
+function expectReconnectedToast(): void {
+    expect(connectionTitle()).toBeUndefined();
+    expect(fake.toasts).toHaveLength(1);
+    expect(fake.toasts[0]).toMatchObject({
+        description: 'You are back in the room.',
+        title: 'Reconnected',
+        type: 'success',
+    });
 }
 
 describe('useConnectionToast', () => {
@@ -78,9 +97,9 @@ describe('useConnectionToast', () => {
         vi.advanceTimersByTime(1);
         expect(fake.toasts).toHaveLength(1);
         expect(fake.toasts[0]).toMatchObject({
+            description: 'Still connecting to the room.',
             id: TOAST_ID,
             title: 'Reconnecting...',
-            description: 'Still connecting to the room.',
         });
         connection.onStatus('open');
         expect(fake.toasts).toHaveLength(0);
@@ -91,19 +110,9 @@ describe('useConnectionToast', () => {
         connection.onStatus('connecting');
         connection.onStatus('open');
         connection.onStatus('reconnecting');
-        expect(connectionTitle()).toBe('Reconnecting...');
-        expect(fake.toasts[0]?.description).toBe('The connection to the room dropped. Retrying.');
-        // A second status flip updates the same toast, it does not stack.
-        connection.onStatus('reconnecting');
-        expect(fake.toasts.filter((toast) => toast.id === TOAST_ID)).toHaveLength(1);
+        expectDroppedToastShown(connection);
         connection.onStatus('open');
-        expect(connectionTitle()).toBeUndefined();
-        expect(fake.toasts).toHaveLength(1);
-        expect(fake.toasts[0]).toMatchObject({
-            title: 'Reconnected',
-            description: 'You are back in the room.',
-            type: 'success',
-        });
+        expectReconnectedToast();
     });
 
     it('clears the toast without a success when the page closes the socket', () => {

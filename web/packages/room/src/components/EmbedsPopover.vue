@@ -1,25 +1,29 @@
 <script setup lang="ts">
 import { useCopiedFlag } from '@bakawatch/core/composables/useCopiedFlag.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { Popover, PopoverContent, PopoverTrigger } from '@bakawatch/ui/components/popover/index.ts';
+import { safeUrl } from '@bakawatch/shared/utils/safeUrl.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import {
+    UiPopover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@bakawatch/ui/components/popover/index.ts';
 // Embeds popover on the sidebar tab row (icon trigger): open links for the room, and for
 // owners and co-hosts the control page as a QR code to scan on a phone.
 import { Check, Code as CodeIcon, Copy, ExternalLink } from '@lucide/vue';
 import QrCode from 'qrcode.vue';
 import { computed, ref } from 'vue';
+
 import { controlUrlFor } from '../composables/controlUrl';
 
-const props = defineProps<{ roomId: string; canMutate: boolean }>();
+const { canMutate, roomId } = defineProps<{ roomId: string; canMutate: boolean }>();
 
 const { session } = useSession();
 const { copied, set: setCopied } = useCopiedFlag();
 const copyFailed = ref(false);
 
-const playerUrl = computed(() => `${window.location.origin}/room/${props.roomId}/player`);
-const controlUrl = computed(() =>
-    controlUrlFor(props.roomId, session.value.status === 'logged-in'),
-);
+const playerUrl = computed(() => `${window.location.origin}/room/${roomId}/player`);
+const controlUrl = computed(() => controlUrlFor(roomId, session.value.status === 'logged-in'));
 
 async function copyControlUrl(): Promise<void> {
     copyFailed.value = false;
@@ -34,7 +38,7 @@ async function copyControlUrl(): Promise<void> {
 </script>
 
 <template>
-    <popover>
+    <ui-popover>
         <popover-trigger as-child>
             <ui-button
                 type="button"
@@ -65,7 +69,7 @@ async function copyControlUrl(): Promise<void> {
                         </li>
                         <li>
                             <a
-                                :href="playerUrl"
+                                :href="safeUrl(playerUrl)"
                                 target="_blank"
                                 rel="noopener"
                                 class="embeds-popover-link"
@@ -74,9 +78,9 @@ async function copyControlUrl(): Promise<void> {
                                 Player embed
                             </a>
                         </li>
-                        <li v-if="props.canMutate">
+                        <li v-if="canMutate">
                             <a
-                                :href="controlUrl"
+                                :href="safeUrl(controlUrl)"
                                 target="_blank"
                                 rel="noopener"
                                 class="embeds-popover-link"
@@ -87,7 +91,7 @@ async function copyControlUrl(): Promise<void> {
                         </li>
                     </ul>
                 </div>
-                <div v-if="props.canMutate" class="space-y-2 border-t border-border pt-3">
+                <div v-if="canMutate" class="space-y-2 border-t border-border pt-3">
                     <div class="space-y-1 px-1">
                         <p class="font-medium text-foreground">Control remotely</p>
                         <p class="text-xs text-muted-foreground">
@@ -118,7 +122,7 @@ async function copyControlUrl(): Promise<void> {
                 </div>
             </div>
         </popover-content>
-    </popover>
+    </ui-popover>
 </template>
 
 <style scoped>

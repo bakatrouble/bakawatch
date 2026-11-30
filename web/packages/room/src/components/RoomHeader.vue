@@ -8,12 +8,21 @@ import AppHeader from '@bakawatch/common/components/AppHeader.vue';
 import { useCopiedFlag } from '@bakawatch/core/composables/useCopiedFlag.ts';
 import { originalMediaLink } from '@bakawatch/shared/utils/mediaLink.ts';
 import { headerAuthor, roomTitle } from '@bakawatch/shared/utils/roomTitle.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { safeUrl } from '@bakawatch/shared/utils/safeUrl.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { Check, Copy, PanelRightClose, PanelRightOpen, Pause, Play } from '@lucide/vue';
 import { type ComponentPublicInstance, computed, ref } from 'vue';
+
 import { useRoomStore } from '../stores/room';
 
-const props = defineProps<{
+const {
+    mediaAuthor,
+    mediaName,
+    mediaSourceUrl,
+    panelOpen,
+    paused,
+    slug: slugProp,
+} = defineProps<{
     slug: string;
     panelOpen: boolean;
     paused: boolean | null;
@@ -26,11 +35,11 @@ const emit = defineEmits<(e: 'toggle-panel') => void>();
 
 const roomStore = useRoomStore();
 // The display name when set, otherwise the slug.
-const title = computed(() => roomTitle(props.slug, roomStore.displayName));
+const title = computed(() => roomTitle(slugProp, roomStore.displayName));
 // Current media author for the header suffix; null hides the suffix.
-const authorName = computed(() => headerAuthor(props.mediaAuthor));
+const authorName = computed(() => headerAuthor(mediaAuthor));
 // The media name links to the original page; null keeps it plain text.
-const mediaLink = computed(() => originalMediaLink(props.mediaSourceUrl));
+const mediaLink = computed(() => originalMediaLink(mediaSourceUrl));
 
 const { copied, set: setCopied } = useCopiedFlag();
 const panelToggle = ref<ComponentPublicInstance | null>(null);
@@ -42,22 +51,22 @@ function focusToggle(): void {
 
 defineExpose({ focusToggle });
 const playbackLabel = computed(() => {
-    if (props.paused === null) {
+    if (paused === null) {
         return 'Idle';
     }
-    return props.paused ? 'Paused' : 'Playing';
+    return paused ? 'Paused' : 'Playing';
 });
 // Same filled play and pause icons as the viewers list; idle has no icon.
 const playbackIcon = computed(() => {
-    if (props.paused === null) {
+    if (paused === null) {
         return null;
     }
-    return props.paused ? Pause : Play;
+    return paused ? Pause : Play;
 });
 
 async function copyRoomLink(): Promise<void> {
     try {
-        await navigator.clipboard.writeText(`${window.location.origin}/room/${props.slug}`);
+        await navigator.clipboard.writeText(`${window.location.origin}/room/${slugProp}`);
         setCopied(true);
     } catch {
         setCopied(false);
@@ -108,7 +117,7 @@ async function copyRoomLink(): Promise<void> {
                     {{ authorName }}
                 </span>
                 <span
-                    v-if="authorName !== null && props.mediaName !== ''"
+                    v-if="authorName !== null && mediaName !== ''"
                     class="shrink-0 text-muted-foreground"
                     aria-hidden="true"
                 >
@@ -117,15 +126,15 @@ async function copyRoomLink(): Promise<void> {
                 <a
                     v-if="mediaLink !== null"
                     class="room-header-media-link"
-                    :href="mediaLink"
+                    :href="safeUrl(mediaLink)"
                     target="_blank"
                     rel="noopener noreferrer"
-                    :title="props.mediaSourceUrl"
+                    :title="mediaSourceUrl"
                 >
-                    {{ props.mediaName }}
+                    {{ mediaName }}
                 </a>
                 <span v-else class="min-w-0 truncate text-muted-foreground">
-                    {{ props.mediaName }}
+                    {{ mediaName }}
                 </span>
             </div>
         </template>
@@ -137,12 +146,12 @@ async function copyRoomLink(): Promise<void> {
                 size="icon-sm"
                 class="room-header-hit"
                 data-testid="room-panel-toggle"
-                :aria-label="props.panelOpen ? 'Hide panel' : 'Show panel'"
-                :title="props.panelOpen ? 'Hide panel' : 'Show panel'"
-                :aria-pressed="props.panelOpen"
+                :aria-label="panelOpen ? 'Hide panel' : 'Show panel'"
+                :title="panelOpen ? 'Hide panel' : 'Show panel'"
+                :aria-pressed="panelOpen"
                 @click="emit('toggle-panel')"
             >
-                <panel-right-close v-if="props.panelOpen" class="size-4" aria-hidden="true" />
+                <panel-right-close v-if="panelOpen" class="size-4" aria-hidden="true" />
                 <panel-right-open v-else class="size-4" aria-hidden="true" />
             </ui-button>
         </template>

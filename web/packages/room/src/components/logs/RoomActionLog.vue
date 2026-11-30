@@ -3,17 +3,21 @@ read-only LogPanel inside a collapsible section. Embedded (the sidebar's Logs ta
 the LogPanel alone: no section header, no toggle, no count line.
 <script setup lang="ts">
 import { ref } from 'vue';
+
 import { useActionLog } from '../../composables/useActionLog';
 import LogPanel from './LogPanel.vue';
 
-const props = defineProps<{ defaultOpen?: boolean; embedded?: boolean }>();
+const { defaultOpen: defaultOpenProp, embedded: embeddedProp } = defineProps<{
+    defaultOpen?: boolean;
+    embedded?: boolean;
+}>();
 
 const log = useActionLog();
-const open = ref(props.defaultOpen ?? false);
+const open = ref(defaultOpenProp ?? false);
 </script>
 
 <template>
-    <log-panel v-if="props.embedded" class="min-h-0 flex-1" :controller="log" embedded />
+    <log-panel v-if="embeddedProp" class="min-h-0 flex-1" :controller="log" embedded />
     <section v-else class="flex min-h-0 flex-col" aria-label="action log section">
         <button
             class="room-action-log-toggle"

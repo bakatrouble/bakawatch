@@ -1,12 +1,25 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { DropdownMenuSubContentEmits, DropdownMenuSubContentProps } from 'reka-ui';
-import { DropdownMenuSubContent, useForwardPropsEmits } from 'reka-ui';
+import {
+    type DropdownMenuSubContentProps,
+    type FocusOutsideEvent,
+    type PointerDownOutsideEvent,
+    DropdownMenuSubContent,
+    useForwardPropsEmits,
+} from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<DropdownMenuSubContentProps & { class?: HTMLAttributes['class'] }>();
-const emits = defineEmits<DropdownMenuSubContentEmits>();
+const emits = defineEmits<{
+    escapeKeyDown: [event: KeyboardEvent];
+    pointerDownOutside: [event: PointerDownOutsideEvent];
+    focusOutside: [event: FocusOutsideEvent];
+    interactOutside: [event: PointerDownOutsideEvent | FocusOutsideEvent];
+    entryFocus: [event: Event];
+    openAutoFocus: [event: Event];
+    closeAutoFocus: [event: Event];
+}>();
 
 const delegatedProps = reactiveOmit(props, 'class');
 

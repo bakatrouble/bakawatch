@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -16,16 +17,16 @@ import {
 // on its own (it rejects the name).
 async function refusePlay(page: Page, grantAutoplay: boolean): Promise<void> {
     await page.addInitScript((grant: boolean) => {
-        const counter = window as unknown as { __autoplayAttempts?: number };
-        counter.__autoplayAttempts = 0;
+        const counter = window as unknown as { autoplayAttempts?: number };
+        counter.autoplayAttempts = 0;
         HTMLMediaElement.prototype.play = function play(): Promise<void> {
-            counter.__autoplayAttempts = (counter.__autoplayAttempts ?? 0) + 1;
+            counter.autoplayAttempts = (counter.autoplayAttempts ?? 0) + 1;
             const error = new Error('play refused by the test');
             error.name = 'NotAllowedError';
             return Promise.reject(error);
         };
         if (grant) {
-            const permissions = navigator.permissions;
+            const { permissions } = navigator;
             const original = permissions.query.bind(permissions);
             // `autoplay` is not in the PermissionName typings, so widen the descriptor.
             permissions.query = (descriptor: { name: string }) =>
@@ -36,9 +37,17 @@ async function refusePlay(page: Page, grantAutoplay: boolean): Promise<void> {
     }, grantAutoplay);
 }
 
+// Start the short clip on the owner's page: adds it, waits for playback
+// readiness and presses play.
+async function ownerStartsPlayback(page: Page): Promise<void> {
+    await addMedia(page, MEDIA.short);
+    await expectReady(page, 0);
+    await togglePlayback(page);
+}
+
 function attempts(page: Page): Promise<number> {
     return page.evaluate(
-        () => (window as unknown as { __autoplayAttempts?: number }).__autoplayAttempts ?? 0,
+        () => (window as unknown as { autoplayAttempts?: number }).autoplayAttempts ?? 0,
     );
 }
 
@@ -52,9 +61,7 @@ test('shows the click-to-play prompt when no autoplay signal exists and play is 
     await refusePlay(viewerPage, false);
     await joinRoom(viewerPage, roomId);
 
-    await addMedia(page, MEDIA.short);
-    await expectReady(page, 0);
-    await togglePlayback(page);
+    await ownerStartsPlayback(page);
 
     await expect(viewerPage.getByTestId('click-to-play-prompt')).toBeVisible({
         timeout: TIMEOUTS.playback,
@@ -72,9 +79,7 @@ test('skips the click-to-play prompt when the permission reports autoplay grante
     await refusePlay(viewerPage, true);
     await joinRoom(viewerPage, roomId);
 
-    await addMedia(page, MEDIA.short);
-    await expectReady(page, 0);
-    await togglePlayback(page);
+    await ownerStartsPlayback(page);
 
     // The first attempt, the muted retry and the allowed retry: three refusals.
     await expect

@@ -9,6 +9,25 @@
 // the edge shift is written from here, and `transform` stays free for other animations.
 const BOUNDARY_PAD = 12;
 
+function layoutLeft(el: HTMLElement, anchorRect: DOMRect, base: number): number {
+    return anchorRect.left + el.offsetLeft + base;
+}
+
+function overflowShift(left: number, width: number, boundsRect: DOMRect): number {
+    if (left < boundsRect.left + BOUNDARY_PAD) {
+        return boundsRect.left + BOUNDARY_PAD - left;
+    }
+    if (left + width > boundsRect.right - BOUNDARY_PAD) {
+        return boundsRect.right - BOUNDARY_PAD - (left + width);
+    }
+    return 0;
+}
+
+function applyTranslate(el: HTMLElement, shift: number, centred: boolean): void {
+    const origin = centred ? '-50%' : '0px';
+    el.style.translate = shift === 0 && !centred ? '' : `calc(${origin} + ${shift}px) 0`;
+}
+
 export function fitInsidePlayer(el: HTMLElement, centred: boolean): void {
     const bounds = el.closest<HTMLElement>('.video-skin');
     const anchor = el.offsetParent as HTMLElement | null;
@@ -16,18 +35,10 @@ export function fitInsidePlayer(el: HTMLElement, centred: boolean): void {
         return;
     }
     const width = el.offsetWidth;
-    const c = bounds.getBoundingClientRect();
-    const a = anchor.getBoundingClientRect();
+    const boundsRect = bounds.getBoundingClientRect();
     // Untransformed left edge of the element: anchor position plus the layout offset.
-    const layoutLeft = a.left + el.offsetLeft;
     const base = centred ? -width / 2 : 0;
-    const left = layoutLeft + base;
-    let shift = 0;
-    if (left < c.left + BOUNDARY_PAD) {
-        shift = c.left + BOUNDARY_PAD - left;
-    } else if (left + width > c.right - BOUNDARY_PAD) {
-        shift = c.right - BOUNDARY_PAD - (left + width);
-    }
-    const origin = centred ? '-50%' : '0px';
-    el.style.translate = shift === 0 && !centred ? '' : `calc(${origin} + ${shift}px) 0`;
+    const left = layoutLeft(el, anchor.getBoundingClientRect(), base);
+    const shift = overflowShift(left, width, boundsRect);
+    applyTranslate(el, shift, centred);
 }

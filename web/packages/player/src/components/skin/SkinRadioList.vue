@@ -1,7 +1,7 @@
 <!-- Radio list for the settings submenus (quality, speed). Arrow-key focus
 movement is handled by the parent menu's keydown handler (data-menu-item). -->
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { Check } from '@lucide/vue';
 
 interface RadioItem {

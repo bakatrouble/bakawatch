@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { TabsTrigger } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { computed, inject } from 'vue';
+import { type HTMLAttributes, computed, inject } from 'vue';
+
 import { tabsTriggerVariants } from './tabs.variants.ts';
 
 // Inlined unions: SFC compiler can't extract runtime props from
@@ -26,7 +26,9 @@ const tabsOrientation = inject<{ value: 'horizontal' | 'vertical' } | 'horizonta
     'horizontal',
 );
 const effectiveOrientation = computed(() => {
-    if (props.orientation) return props.orientation;
+    if (props.orientation) {
+        return props.orientation;
+    }
     return typeof tabsOrientation === 'string' ? tabsOrientation : tabsOrientation.value;
 });
 </script>

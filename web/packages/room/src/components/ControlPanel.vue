@@ -6,7 +6,7 @@ import { computed } from 'vue';
 const RATES = [0.5, 1, 1.25, 1.5, 2];
 const SEEK_STEP_SEC = 10;
 
-const props = defineProps<{
+const { canMutate, paused, playbackRate, positionSec } = defineProps<{
     paused: boolean;
     positionSec: number;
     playbackRate: number;
@@ -14,13 +14,11 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    (e: 'play'): void;
-    (e: 'pause'): void;
-    (e: 'seek-by', deltaSec: number): void;
-    (e: 'rate', value: number): void;
+    (e: 'play' | 'pause'): void;
+    (e: 'seek-by' | 'rate', value: number): void;
 }>();
 
-const toggleLabel = computed(() => (props.paused ? 'Play' : 'Pause'));
+const toggleLabel = computed(() => (paused ? 'Play' : 'Pause'));
 
 function formatSec(total: number): string {
     const clamped = Math.max(0, Math.floor(total));
@@ -30,10 +28,10 @@ function formatSec(total: number): string {
 }
 
 function onToggle(): void {
-    if (!props.canMutate) {
+    if (!canMutate) {
         return;
     }
-    if (props.paused) {
+    if (paused) {
         emit('play');
     } else {
         emit('pause');
@@ -41,14 +39,14 @@ function onToggle(): void {
 }
 
 function onSeek(deltaSec: number): void {
-    if (!props.canMutate) {
+    if (!canMutate) {
         return;
     }
     emit('seek-by', deltaSec);
 }
 
 function onRate(value: number): void {
-    if (!props.canMutate || value === props.playbackRate) {
+    if (!canMutate || value === playbackRate) {
         return;
     }
     emit('rate', value);
@@ -62,8 +60,8 @@ function onRate(value: number): void {
         data-testid="control-playback-panel"
     >
         <p class="text-sm text-gray-300" aria-live="polite">
-            {{ formatSec(props.positionSec) }} ·{{ props.playbackRate }}× ·
-            {{ props.paused ? 'paused' : 'playing' }}
+            {{ formatSec(positionSec) }} ·{{ playbackRate }}× ·
+            {{ paused ? 'paused' : 'playing' }}
         </p>
         <div class="row-3">
             <button
@@ -71,7 +69,7 @@ function onRate(value: number): void {
                 type="button"
                 aria-label="back 10 seconds"
                 data-testid="control-seek-back"
-                :disabled="!props.canMutate"
+                :disabled="!canMutate"
                 @click="onSeek(-SEEK_STEP_SEC)"
             >
                 −10s
@@ -81,7 +79,7 @@ function onRate(value: number): void {
                 type="button"
                 :aria-label="toggleLabel"
                 data-testid="control-play-toggle"
-                :disabled="!props.canMutate"
+                :disabled="!canMutate"
                 @click="onToggle"
             >
                 {{ toggleLabel }}
@@ -91,7 +89,7 @@ function onRate(value: number): void {
                 type="button"
                 aria-label="forward 10 seconds"
                 data-testid="control-seek-forward"
-                :disabled="!props.canMutate"
+                :disabled="!canMutate"
                 @click="onSeek(SEEK_STEP_SEC)"
             >
                 +10s
@@ -103,18 +101,18 @@ function onRate(value: number): void {
                 v-for="value in RATES"
                 :key="value"
                 class="control-panel-rate"
-                :class="value === props.playbackRate ? 'bg-blue-700 font-semibold' : 'bg-gray-700'"
+                :class="value === playbackRate ? 'bg-blue-700 font-semibold' : 'bg-gray-700'"
                 type="button"
                 :aria-label="`rate ${value}`"
                 :data-testid="`control-rate-${value}`"
-                :aria-pressed="value === props.playbackRate"
-                :disabled="!props.canMutate"
+                :aria-pressed="value === playbackRate"
+                :disabled="!canMutate"
                 @click="onRate(value)"
             >
                 {{ value }}×
             </button>
         </fieldset>
-        <p v-if="!props.canMutate" class="text-xs text-gray-500">
+        <p v-if="!canMutate" class="text-xs text-gray-500">
             View-only: owner or co-host role required to control playback.
         </p>
     </section>

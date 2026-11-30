@@ -10,6 +10,6 @@ export function controlUrlFor(roomId: string, loggedIn: boolean): string {
         return base;
     }
     const identity = ensureAnonymousIdentity();
-    const params = new URLSearchParams({ uid: identity.uid, secret: identity.secret });
+    const params = new URLSearchParams({ secret: identity.secret, uid: identity.uid });
     return `${base}#${params.toString()}`;
 }

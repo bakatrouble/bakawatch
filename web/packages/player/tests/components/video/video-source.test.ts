@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { isCrossOriginSource } from '../../../src/components/video/video-source';
 
 const PAGE = 'http://127.0.0.1:4321';

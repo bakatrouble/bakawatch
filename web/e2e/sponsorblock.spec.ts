@@ -4,14 +4,15 @@
 // resolver would have stamped. The room settings, the snapshot, and the skin
 // are the real ones. Server-side skips, cancel, and undo are covered by the Rust
 // tests (the room clock needs a YouTube item and a SponsorBlock source here).
-import { expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import { addMedia, createRandomRoom, expectReady, togglePlayback } from './support/helpers';
 
 // A sponsor (skipped by default) at 2-4 s and an intro (only shown) at 6-8 s on the ~15 s clip.
 const SEGMENTS = [
-    { startMs: 2000, endMs: 4000, category: 'sponsor', actionType: 'skip' },
-    { startMs: 6000, endMs: 8000, category: 'intro', actionType: 'skip' },
+    { actionType: 'skip', category: 'sponsor', endMs: 4000, startMs: 2000 },
+    { actionType: 'skip', category: 'intro', endMs: 8000, startMs: 6000 },
 ];
 
 // Adds the segments to each ready item of a server frame, at any depth.
@@ -23,12 +24,17 @@ function stampSegments(value: unknown): unknown {
         return value;
     }
     const record = value as Record<string, unknown>;
+    const copy = stampRecord(record);
+    if (typeof record.id === 'string' && record.ingestStatus === 'ready') {
+        copy.sponsorSegments = SEGMENTS;
+    }
+    return copy;
+}
+
+function stampRecord(record: Record<string, unknown>): Record<string, unknown> {
     const copy: Record<string, unknown> = {};
     for (const [key, entry] of Object.entries(record)) {
         copy[key] = stampSegments(entry);
-    }
-    if (typeof record.id === 'string' && record.ingestStatus === 'ready') {
-        copy.sponsorSegments = SEGMENTS;
     }
     return copy;
 }
@@ -44,7 +50,7 @@ function relayWithSegments(message: string | Buffer): string | Buffer {
     }
 }
 
-async function relaySegments(page: import('@playwright/test').Page): Promise<void> {
+async function relaySegments(page: Page): Promise<void> {
     await page.routeWebSocket(/\/api\/ws/, (ws) => {
         const server = ws.connectToServer();
         server.onMessage((message) => ws.send(relayWithSegments(message)));
@@ -52,7 +58,7 @@ async function relaySegments(page: import('@playwright/test').Page): Promise<voi
     });
 }
 
-async function readyRoomWithSegments(page: import('@playwright/test').Page): Promise<void> {
+async function readyRoomWithSegments(page: Page): Promise<void> {
     await relaySegments(page);
     await createRandomRoom(page);
     await addMedia(page, MEDIA.long);
@@ -63,12 +69,18 @@ async function readyRoomWithSegments(page: import('@playwright/test').Page): Pro
     await togglePlayback(page);
 }
 
-test('turning a category to Show only or Off in Room settings changes the rail at once', async ({
-    page,
-}) => {
-    await readyRoomWithSegments(page);
-    // The settings dialog marks the page aria-hidden while it is open, so the
-    // rail is out of the accessibility tree: includeHidden keeps the role locator.
+async function chooseCategoryMode(
+    settings: Locator,
+    category: string,
+    mode: 'show' | 'off',
+): Promise<void> {
+    await settings
+        .getByTestId(`sponsorblock-${category}-mode`)
+        .getByTestId(`sponsorblock-mode-option-${mode}`)
+        .click();
+}
+
+async function openSeekbarSettings(page: Page): Promise<{ bars: Locator; settings: Locator }> {
     const seekbar = page.locator('.skin-time-slider-root');
     const bars = seekbar.locator('.skin-time-slider-sponsor');
     await expect(bars).toHaveCount(2);
@@ -78,21 +90,40 @@ test('turning a category to Show only or Off in Room settings changes the rail a
     const settings = page.getByTestId('room-settings-dialog');
     await expect(settings).toBeVisible({ timeout: TIMEOUTS.ui });
     await settings.getByTestId('room-settings-tab-playback').click();
-    const toggle = settings.getByTestId('room-settings-sponsorblock');
-    await expect(toggle).toBeChecked();
+    return { bars, settings };
+}
+
+async function expectCategoryModes(settings: Locator, bars: Locator): Promise<void> {
     // Each category is a toggle group now; the option ids repeat per group, so scope them.
-    await settings
-        .getByTestId('sponsorblock-sponsor-mode')
-        .getByTestId('sponsorblock-mode-option-show')
-        .click();
+    await chooseCategoryMode(settings, 'sponsor', 'show');
     // The sponsor stays drawn as a shown segment; the snapshot answers the PATCH.
     await expect(bars).toHaveCount(2);
 
-    await settings
-        .getByTestId('sponsorblock-intro-mode')
-        .getByTestId('sponsorblock-mode-option-off')
-        .click();
+    await chooseCategoryMode(settings, 'intro', 'off');
     await expect(bars).toHaveCount(1);
+}
+
+async function clickSeekbarAt(page: Page, fraction: number): Promise<void> {
+    const seekbar = page.locator('.skin-time-slider-root');
+    const box = await seekbar.boundingBox();
+    expect(box).not.toBeNull();
+    if (box === null) {
+        return;
+    }
+    await page.mouse.click(box.x + box.width * fraction, box.y + box.height / 2);
+}
+
+test('turning a category to Show only or Off in Room settings changes the rail at once', async ({
+    page,
+}) => {
+    await readyRoomWithSegments(page);
+    // The settings dialog marks the page aria-hidden while it is open, so the
+    // rail is out of the accessibility tree: includeHidden keeps the role locator.
+    const { bars, settings } = await openSeekbarSettings(page);
+
+    const toggle = settings.getByTestId('room-settings-sponsorblock');
+    await expect(toggle).toBeChecked();
+    await expectCategoryModes(settings, bars);
 
     await toggle.click();
     await expect(toggle).not.toBeChecked();
@@ -102,14 +133,9 @@ test('turning a category to Show only or Off in Room settings changes the rail a
 test('inside a show-only segment a viewer can skip it by hand', async ({ page }) => {
     await readyRoomWithSegments(page);
     const slider = page.getByTestId('skin-seek-slider').getByRole('slider');
-    const seekbar = page.locator('.skin-time-slider-root');
-    const box = await seekbar.boundingBox();
-    expect(box).not.toBeNull();
-    if (box === null) {
-        return;
-    }
     // Click about 6.75 s: inside the intro (6-8 s, shown only).
-    await page.mouse.click(box.x + box.width * 0.45, box.y + box.height / 2);
+    await clickSeekbarAt(page, 0.45);
+
     const skip = page.getByTestId('skin-skip-segment');
     await expect(skip).toBeVisible({ timeout: TIMEOUTS.ui });
     await skip.click();

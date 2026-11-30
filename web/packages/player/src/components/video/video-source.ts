@@ -21,7 +21,7 @@ function sourceFor(src: string, hls: boolean, mimeType: string | null): LoadedSo
 // request first.
 async function proxyContentType(src: string): Promise<string | null> {
     try {
-        const res = await fetch(src, { method: 'HEAD', credentials: 'same-origin' });
+        const res = await fetch(src, { credentials: 'same-origin', method: 'HEAD' });
         const type = res.headers.get('content-type')?.split(';')[0].trim() ?? '';
         const playable =
             type.startsWith('video/') ||

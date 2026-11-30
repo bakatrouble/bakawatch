@@ -8,6 +8,7 @@ import {
 } from '@bakawatch/shared/stores/device-prefs.ts';
 import { useMediaQuery } from '@vueuse/core';
 import { computed } from 'vue';
+
 import { WIDE_LAYOUT_QUERY } from './useRoomSidePanel';
 
 // Phones turned sideways: their short side is under 500px.
@@ -23,7 +24,7 @@ export function useMobileRoomLayout() {
     );
 
     return {
-        sheetMode,
         mobileRoomLayout: computed<MobileRoomLayout>(() => prefs.mobileRoomLayout),
+        sheetMode,
     };
 }

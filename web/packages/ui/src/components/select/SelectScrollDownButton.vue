@@ -2,8 +2,7 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { ChevronDown } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
-import type { SelectScrollDownButtonProps } from 'reka-ui';
-import { SelectScrollDownButton, useForwardProps } from 'reka-ui';
+import { type SelectScrollDownButtonProps, SelectScrollDownButton, useForwardProps } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<SelectScrollDownButtonProps & { class?: HTMLAttributes['class'] }>();

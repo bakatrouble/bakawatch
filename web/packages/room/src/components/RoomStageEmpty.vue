@@ -5,7 +5,7 @@ import { stageWait } from '@bakawatch/shared/utils/stageWait.ts';
 import { LoaderCircle } from '@lucide/vue';
 import { computed } from 'vue';
 
-const props = defineProps<{
+const { item: itemProp, name: nameProp } = defineProps<{
     name: string;
     item: {
         ingestStatus: string;
@@ -14,7 +14,7 @@ const props = defineProps<{
     } | null;
 }>();
 
-const wait = computed(() => stageWait(props.item));
+const wait = computed(() => stageWait(itemProp));
 </script>
 
 <template>
@@ -25,7 +25,7 @@ const wait = computed(() => stageWait(props.item));
                 class="size-6 animate-spin motion-reduce:animate-none"
                 aria-hidden="true"
             />
-            <p class="break-all">{{ props.name }}</p>
+            <p class="break-all">{{ nameProp }}</p>
             <p v-if="wait.text !== null" class="text-xs">{{ wait.text }}</p>
         </div>
     </div>

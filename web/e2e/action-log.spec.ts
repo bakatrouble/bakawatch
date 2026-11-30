@@ -1,6 +1,7 @@
 // The sidebar's Logs tab lists the room's actions: an action taken in the room
 // appears in the log.
 import { expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import { addMedia, createRandomRoom, expectReady } from './support/helpers';
 

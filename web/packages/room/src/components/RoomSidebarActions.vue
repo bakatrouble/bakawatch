@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 // Room actions in the sidebar's tab row, as icon buttons: the Embeds popover and
 // Room settings. The page owns the settings dialog; this emits only.
 import { Settings } from '@lucide/vue';
+
 import EmbedsPopover from './EmbedsPopover.vue';
 
-const props = defineProps<{
+const { canMutate, canSettings, roomId } = defineProps<{
     roomId: string;
     canMutate: boolean;
     canSettings: boolean;
@@ -16,9 +17,9 @@ const emit = defineEmits<(e: 'settings-click') => void>();
 
 <template>
     <div class="flex items-center gap-1">
-        <embeds-popover :room-id="props.roomId" :can-mutate="props.canMutate" />
+        <embeds-popover :room-id="roomId" :can-mutate="canMutate" />
         <ui-button
-            v-if="props.canSettings"
+            v-if="canSettings"
             type="button"
             variant="ghost"
             size="icon-sm"

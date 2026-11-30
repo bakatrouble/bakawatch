@@ -1,11 +1,10 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiTextarea' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { Check, CircleAlert, LoaderCircle, X } from '@lucide/vue';
 import { useVModel } from '@vueuse/core';
 import { useId } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { computed, nextTick, onMounted, provide, ref, watch } from 'vue';
-import { Label } from '../label';
+import { type HTMLAttributes, computed, nextTick, onMounted, provide, ref, watch } from 'vue';
 
 export interface TextareaProps {
     // Core
@@ -62,7 +61,7 @@ export interface TextareaProps {
     allowClear?: boolean;
 
     // Validation
-    rules?: Array<(value: any) => true | string>;
+    rules?: ((value: string | number | undefined) => true | string)[];
     errorMessages?: string | string[];
     successMessages?: string | string[];
     validateOn?: 'blur' | 'input' | 'submit' | 'lazy' | 'blurlazy' | 'inputlazy';
@@ -93,29 +92,26 @@ export interface TextareaProps {
 }
 
 const props = withDefaults(defineProps<TextareaProps>(), {
-    variant: 'outlined',
-    density: 'default',
-    rounded: 'none',
-    rows: 3,
-    rowHeight: 24,
     autoGrow: false,
-    noResize: false,
     autoResize: false,
-    flat: false,
     bordered: true,
-    persistentHint: false,
-    persistentError: false,
-    persistentPlaceholder: false,
+    density: 'default',
     direction: 'ltr',
+    flat: false,
+    noResize: false,
+    persistentError: false,
+    persistentHint: false,
+    persistentPlaceholder: false,
+    rounded: 'none',
+    rowHeight: 24,
+    rows: 3,
+    variant: 'outlined',
 });
 
 const emits = defineEmits<{
     (e: 'update:modelValue', payload: string | number): void;
-    (e: 'click:clear'): void;
-    (e: 'focus'): void;
-    (e: 'blur'): void;
+    (e: 'click:clear' | 'focus' | 'blur' | 'keyup'): void;
     (e: 'keydown', event: KeyboardEvent): void;
-    (e: 'keyup'): void;
 }>();
 
 const textareaId = props.id ?? `textarea-${useId()}`;
@@ -123,15 +119,15 @@ const descriptionId = `${textareaId}-description`;
 const messageId = `${textareaId}-message`;
 
 provide('form-item', {
-    id: textareaId,
     descriptionId,
+    id: textareaId,
     messageId,
 });
 
 // Internal state
 const internalValue = useVModel(props, 'modelValue', emits, {
-    passive: true,
     defaultValue: props.defaultValue,
+    passive: true,
 });
 const focused = ref(false);
 const internalErrorMessages = ref<string[]>([]);
@@ -152,37 +148,53 @@ const autoSizeConfig = computed<{ minRows?: number; maxRows?: number }>(() => {
 const minHeightPx = ref(0);
 const maxHeightPx = ref(Infinity);
 
+interface TextareaOriginalState {
+    overflowY: string;
+    rows: number;
+    value: string;
+}
+
+const measureMinHeight = (el: HTMLTextAreaElement): number => {
+    const { minRows } = autoSizeConfig.value;
+    if (!minRows) {
+        return 0;
+    }
+    el.rows = minRows;
+    return el.scrollHeight;
+};
+
+const measureMaxHeight = (el: HTMLTextAreaElement): number => {
+    const { maxRows } = autoSizeConfig.value;
+    if (!maxRows) {
+        return Infinity;
+    }
+    el.rows = maxRows;
+    return el.scrollHeight;
+};
+
+const restoreTextarea = (el: HTMLTextAreaElement, original: TextareaOriginalState): void => {
+    el.value = original.value;
+    el.rows = original.rows;
+    el.style.overflowY = original.overflowY;
+};
+
 const measureHeights = () => {
-    if (!textareaRef.value) return;
-    if (!autoSizeEnabled.value) return;
+    if (!textareaRef.value || !autoSizeEnabled.value) {
+        return;
+    }
 
     const el = textareaRef.value;
-    const originalValue = el.value;
-    const originalRows = el.rows;
-    const originalOverflow = el.style.overflowY;
+    const original: TextareaOriginalState = {
+        overflowY: el.style.overflowY,
+        rows: el.rows,
+        value: el.value,
+    };
 
     el.value = '';
     el.style.overflowY = 'hidden';
-
-    const { minRows, maxRows } = autoSizeConfig.value;
-
-    if (minRows) {
-        el.rows = minRows;
-        minHeightPx.value = el.scrollHeight;
-    } else {
-        minHeightPx.value = 0;
-    }
-
-    if (maxRows) {
-        el.rows = maxRows;
-        maxHeightPx.value = el.scrollHeight;
-    } else {
-        maxHeightPx.value = Infinity;
-    }
-
-    el.value = originalValue;
-    el.rows = originalRows;
-    el.style.overflowY = originalOverflow;
+    minHeightPx.value = measureMinHeight(el);
+    maxHeightPx.value = measureMaxHeight(el);
+    restoreTextarea(el, original);
 
     resizeToContent();
 };
@@ -193,9 +205,15 @@ watch(() => autoSizeConfig.value, measureHeights, { deep: true });
 const rowsNum = computed(() => Number(props.rows) || 3);
 
 const computedRows = computed(() => {
-    if (autoSizeEnabled.value || props.autoResize) return rowsNum.value;
-    if (!props.autoGrow) return rowsNum.value;
-    if (!textareaRef.value) return rowsNum.value;
+    if (autoSizeEnabled.value || props.autoResize) {
+        return rowsNum.value;
+    }
+    if (!props.autoGrow) {
+        return rowsNum.value;
+    }
+    if (!textareaRef.value) {
+        return rowsNum.value;
+    }
 
     const lineHeight = props.rowHeight;
     const computedHeight = textareaRef.value.scrollHeight;
@@ -204,18 +222,23 @@ const computedRows = computed(() => {
 });
 
 // Validation
+const runRules = (): string[] => {
+    const messages: string[] = [];
+    for (const rule of props.rules ?? []) {
+        const result = rule(internalValue.value);
+        if (result !== true) {
+            messages.push(result as string);
+        }
+    }
+    return messages;
+};
+
 const validate = () => {
     if (!props.rules || props.rules.length === 0) {
         validated.value = true;
         return true;
     }
-    internalErrorMessages.value = [];
-    for (const rule of props.rules) {
-        const result = rule(internalValue.value);
-        if (result !== true) {
-            internalErrorMessages.value.push(result as string);
-        }
-    }
+    internalErrorMessages.value = runRules();
     const ok = internalErrorMessages.value.length === 0;
     validated.value = ok;
     return ok;
@@ -232,38 +255,39 @@ const handleInput = (e: Event) => {
 
     if (props.validateOn === 'input' || props.validateOn === 'inputlazy') {
         // nextTick so internalValue is settled before rules run
-        nextTick(() => validate());
+        void nextTick().then(validate);
     }
 };
 
+const clampHeight = (el: HTMLTextAreaElement): { height: number; overflow: 'auto' | 'hidden' } => {
+    let height = el.scrollHeight;
+    if (minHeightPx.value && height < minHeightPx.value) {
+        height = minHeightPx.value;
+    }
+    if (height > maxHeightPx.value) {
+        return { height: maxHeightPx.value, overflow: 'auto' };
+    }
+    return { height, overflow: 'hidden' };
+};
+
 const resizeToContent = () => {
-    if (!textareaRef.value) return;
-    if (!anyAutoResize.value) return;
+    if (!textareaRef.value || !anyAutoResize.value) {
+        return;
+    }
 
     const el = textareaRef.value;
 
     el.style.height = 'auto';
-    let newHeight = el.scrollHeight;
-
-    if (minHeightPx.value && newHeight < minHeightPx.value) {
-        newHeight = minHeightPx.value;
-    }
-
-    if (newHeight > maxHeightPx.value) {
-        newHeight = maxHeightPx.value;
-        el.style.overflowY = 'auto';
-    } else {
-        el.style.overflowY = 'hidden';
-    }
-
-    el.style.height = `${newHeight}px`;
+    const { height, overflow } = clampHeight(el);
+    el.style.overflowY = overflow;
+    el.style.height = `${height}px`;
 };
 
 // Handle clear
 const handleClear = () => {
     internalValue.value = '';
     emits('click:clear');
-    nextTick(() => {
+    void nextTick().then(() => {
         resizeToContent();
         textareaRef.value?.focus();
     });
@@ -313,17 +337,19 @@ const hasSuccess = computed(() => computedSuccessMessages.value.length > 0);
 
 // Counter (legacy)
 const computedCounter = computed(() => {
-    if (typeof props.counter === 'number') return props.counter;
-    if (props.counter) return props.maxLength ?? 100;
+    if (typeof props.counter === 'number') {
+        return props.counter;
+    }
+    if (props.counter) {
+        return props.maxLength ?? 100;
+    }
     return null;
 });
 
 const currentLength = computed(() => String(internalValue.value ?? '').length);
 
 // Show count (Ant Design API)
-const showCountEnabled = computed(() => {
-    return props.showCount !== undefined && props.showCount !== false;
-});
+const showCountEnabled = computed(() => props.showCount !== undefined && props.showCount !== false);
 
 const showCountConfig = computed<{ formatter?: (count: number, maxLength?: number) => string }>(
     () => {
@@ -335,7 +361,7 @@ const showCountConfig = computed<{ formatter?: (count: number, maxLength?: numbe
 );
 
 const countText = computed(() => {
-    const formatter = showCountConfig.value.formatter;
+    const { formatter } = showCountConfig.value;
     if (formatter) {
         return formatter(currentLength.value, props.maxLength);
     }
@@ -346,21 +372,20 @@ const countText = computed(() => {
 });
 
 // Allow clear
-const showClear = computed(() => {
-    return (
+const showClear = computed(
+    () =>
         props.allowClear &&
         !props.disabled &&
         !props.readonly &&
-        String(internalValue.value ?? '').length > 0
-    );
-});
+        String(internalValue.value ?? '').length > 0,
+);
 
 // Variant classes
 const variantClasses = computed(() => {
     const base = 'w-full transition-colors duration-200';
 
     switch (props.variant) {
-        case 'outlined':
+        case 'outlined': {
             return cn(
                 base,
                 'rounded-lg border-2',
@@ -368,58 +393,70 @@ const variantClasses = computed(() => {
                 hasError.value &&
                     'border-destructive focus:border-destructive focus:ring-destructive/20',
             );
-        case 'filled':
+        }
+        case 'filled': {
             return cn(
                 base,
                 'rounded-t-lg border-b-2 bg-muted/50',
                 focused.value ? 'border-primary bg-muted' : 'border-transparent',
                 hasError.value && 'border-destructive',
             );
-        case 'solo':
+        }
+        case 'solo': {
             return cn(
                 base,
                 'rounded-lg shadow-sm',
                 focused.value ? 'shadow-md' : 'shadow-sm',
                 'border border-transparent bg-card',
             );
-        case 'underlined':
+        }
+        case 'underlined': {
             return cn(
                 base,
                 'rounded-none border-x-0 border-t-0 border-b-2 px-0',
                 focused.value ? 'border-primary' : 'border-muted-foreground/30',
                 hasError.value && 'border-destructive',
             );
-        case 'plain':
+        }
+        case 'plain': {
             return cn(base, 'border-0 bg-transparent');
-        default:
+        }
+        default: {
             return base;
+        }
     }
 });
 
 // Density classes
 const densityClasses = computed(() => {
     switch (props.density) {
-        case 'compact':
+        case 'compact': {
             return 'text-sm min-h-8';
-        case 'comfortable':
+        }
+        case 'comfortable': {
             return 'text-base min-h-10';
-        case 'default':
-        default:
+        }
+        default: {
             return 'text-base min-h-12';
+        }
     }
 });
 
 // Resize classes
 const resizeClasses = computed(() => {
-    if (props.noResize) return 'resize-none';
-    if (anyAutoResize.value) return 'resize-none';
+    if (props.noResize) {
+        return 'resize-none';
+    }
+    if (anyAutoResize.value) {
+        return 'resize-none';
+    }
     return 'resize-y';
 });
 
 // Watch for programmatic value changes to trigger auto-resize
 watch(internalValue, () => {
     if (anyAutoResize.value) {
-        nextTick(() => resizeToContent());
+        void nextTick().then(resizeToContent);
     }
 });
 
@@ -428,7 +465,7 @@ onMounted(() => {
     if (props.autofocus) {
         textareaRef.value?.focus();
     }
-    nextTick(() => {
+    void nextTick().then(() => {
         measureHeights();
         if (anyAutoResize.value) {
             resizeToContent();
@@ -439,7 +476,7 @@ onMounted(() => {
 
 <template>
     <div :class="cn('relative space-y-2', props.class)">
-        <!-- Label -->
+        <!-- UiLabel -->
         <label
             v-if="label"
             :for="textareaId"

@@ -5,8 +5,8 @@
 // the mapping stays unit-testable in the node test env.
 
 import { YOUTUBE_PLAYER_STATE } from '../../youtube';
-import type { YTPlayer } from '../../youtube-api';
 import {
+    type YTPlayer,
     readCaptions,
     readClock,
     readDuration,
@@ -21,7 +21,7 @@ type YoutubePlayer = YTPlayer | null;
 // out: YouTube plays 0.25 through 2). The store intersects its default
 // rates with media.playbackRateRange, so reporting this range keeps the
 // speed menu to rates the provider honours.
-export const YOUTUBE_RATE_RANGE = { min: 0.25, max: 2 } as const;
+export const YOUTUBE_RATE_RANGE = { max: 2, min: 0.25 } as const;
 
 export interface YoutubeQualitySnapshot {
     id: string;
@@ -63,30 +63,30 @@ export interface YoutubeMediaSnapshot {
 
 export function defaultYoutubeMediaSnapshot(videoId: string): YoutubeMediaSnapshot {
     return {
-        videoId,
-        paused: true,
-        ended: false,
         buffering: false,
+        captionSelected: null,
+        captionTracks: [],
         currentTime: 0,
         duration: NaN,
-        volume: 1,
-        muted: false,
-        playbackRate: 1,
-        readyState: 0,
+        ended: false,
         error: null,
+        muted: false,
+        paused: true,
+        playbackRate: 1,
         qualityLevels: [],
         qualitySelected: null,
-        captionTracks: [],
-        captionSelected: null,
+        readyState: 0,
+        videoId,
+        volume: 1,
     };
 }
 
 // Height for a YouTube quality id, for rendition dimensions and the skin's
 // `{height}p` labels. Null for ids with no pixel meaning (`highres`).
 const QUALITY_HEIGHTS: Record<string, number> = {
-    hd2160: 2160,
-    hd1440: 1440,
     hd1080: 1080,
+    hd1440: 1440,
+    hd2160: 2160,
     hd720: 720,
     large: 480,
     medium: 360,
@@ -136,25 +136,25 @@ export function snapshotFromPlayer(
         state === YOUTUBE_PLAYER_STATE.playing || state === YOUTUBE_PLAYER_STATE.buffering;
     const timeSec = clock?.timeSec ?? 0;
     return {
-        videoId,
-        paused: !playing,
-        ended: state === YOUTUBE_PLAYER_STATE.ended,
         buffering: state === YOUTUBE_PLAYER_STATE.buffering,
+        captionSelected: captions.selected,
+        captionTracks: captions.tracks.map((track) => ({ code: track.code, name: track.name })),
         currentTime: timeSec,
         duration: duration ?? NaN,
-        volume: volume ? volume.volume / 100 : 1,
-        muted: volume?.muted ?? false,
-        playbackRate: clock?.rate ?? 1,
-        readyState: mapReadyState(state, duration ?? NaN),
+        ended: state === YOUTUBE_PLAYER_STATE.ended,
         error,
+        muted: volume?.muted ?? false,
+        paused: !playing,
+        playbackRate: clock?.rate ?? 1,
         qualityLevels: quality.levels.map((level) => ({
+            height: qualityHeightFor(level.id),
             id: level.id,
             label: level.label,
-            height: qualityHeightFor(level.id),
         })),
         qualitySelected: quality.selected,
-        captionTracks: captions.tracks.map((track) => ({ code: track.code, name: track.name })),
-        captionSelected: captions.selected,
+        readyState: mapReadyState(state, duration ?? NaN),
+        videoId,
+        volume: volume ? volume.volume / 100 : 1,
     };
 }
 
@@ -198,21 +198,21 @@ function sameDuration(a: number, b: number): boolean {
     return a === b;
 }
 
-// DOM events for a snapshot transition, in dispatch order. A video change
-// resets the pipeline (loadstart/emptied only); the fresh metadata arrives
-// with the next snapshot. Quality and caption list changes are delivered
-// through their own list events, not here.
-export function diffMediaEvents(
+function pushErrorEvent(
     prev: YoutubeMediaSnapshot,
     next: YoutubeMediaSnapshot,
-): YoutubeMediaEvent[] {
-    if (prev.videoId !== next.videoId) {
-        return ['loadstart', 'emptied'];
-    }
-    const events: YoutubeMediaEvent[] = [];
+    events: YoutubeMediaEvent[],
+): void {
     if (prev.error === null && next.error !== null) {
         events.push('error');
     }
+}
+
+function pushMetadataEvents(
+    prev: YoutubeMediaSnapshot,
+    next: YoutubeMediaSnapshot,
+    events: YoutubeMediaEvent[],
+): void {
     const hadMetadata = isFiniteDuration(prev.duration);
     const hasMetadata = isFiniteDuration(next.duration);
     if (!hadMetadata && hasMetadata) {
@@ -220,8 +220,13 @@ export function diffMediaEvents(
     } else if (!sameDuration(prev.duration, next.duration)) {
         events.push('durationchange');
     }
-    const wasPlaying = !prev.paused && !prev.buffering && !prev.ended;
-    const isPlaying = !next.paused && !next.buffering && !next.ended;
+}
+
+function pushTransportEvents(
+    prev: YoutubeMediaSnapshot,
+    next: YoutubeMediaSnapshot,
+    events: YoutubeMediaEvent[],
+): void {
     if (prev.paused && !next.paused) {
         events.push('play');
     } else if (!prev.paused && next.paused) {
@@ -233,9 +238,25 @@ export function diffMediaEvents(
     if (!prev.buffering && next.buffering) {
         events.push('waiting');
     }
+}
+
+function pushPlayingEvent(
+    prev: YoutubeMediaSnapshot,
+    next: YoutubeMediaSnapshot,
+    events: YoutubeMediaEvent[],
+): void {
+    const wasPlaying = !prev.paused && !prev.buffering && !prev.ended;
+    const isPlaying = !next.paused && !next.buffering && !next.ended;
     if (!wasPlaying && isPlaying) {
         events.push('playing');
     }
+}
+
+function pushStateEvents(
+    prev: YoutubeMediaSnapshot,
+    next: YoutubeMediaSnapshot,
+    events: YoutubeMediaEvent[],
+): void {
     if (prev.readyState < 3 && next.readyState >= 3) {
         events.push('canplay');
     }
@@ -248,6 +269,25 @@ export function diffMediaEvents(
     if (prev.currentTime !== next.currentTime) {
         events.push('timeupdate');
     }
+}
+
+// DOM events for a snapshot transition, in dispatch order. A video change
+// resets the pipeline (loadstart/emptied only); the fresh metadata arrives
+// with the next snapshot. Quality and caption list changes are delivered
+// through their own list events, not here.
+export function diffMediaEvents(
+    prev: YoutubeMediaSnapshot,
+    next: YoutubeMediaSnapshot,
+): YoutubeMediaEvent[] {
+    if (prev.videoId !== next.videoId) {
+        return ['loadstart', 'emptied'];
+    }
+    const events: YoutubeMediaEvent[] = [];
+    pushErrorEvent(prev, next, events);
+    pushMetadataEvents(prev, next, events);
+    pushTransportEvents(prev, next, events);
+    pushPlayingEvent(prev, next, events);
+    pushStateEvents(prev, next, events);
     return events;
 }
 

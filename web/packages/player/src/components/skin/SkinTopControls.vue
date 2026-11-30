@@ -1,9 +1,10 @@
 // Top controls: cast, PiP and fullscreen buttons. Availability // hides or disables each button,
 mirroring the packaged buttons.
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { selectPiP, selectRemotePlayback, type VideoPlayerStore } from '@videojs/html';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { type VideoPlayerStore, selectPiP, selectRemotePlayback } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
 import {
     documentPipActive,
     documentPipApi,
@@ -15,13 +16,10 @@ import SkinIcon from './SkinIcon';
 import SkinTooltip from './SkinTooltip.vue';
 import { findPlayerStore } from './usePlayerSkin';
 
-withDefaults(
-    defineProps<{
-        isFullscreen?: boolean;
-        fullscreenSupported?: boolean;
-    }>(),
-    { isFullscreen: false, fullscreenSupported: false },
-);
+const { isFullscreen = false, fullscreenSupported = false } = defineProps<{
+    isFullscreen?: boolean;
+    fullscreenSupported?: boolean;
+}>();
 const emit = defineEmits<(e: 'toggle-fullscreen') => void>();
 
 const rootRef = ref<HTMLDivElement | null>(null);
@@ -42,20 +40,31 @@ function refresh(): void {
         return;
     }
     try {
-        const pip = selectPiP(store.state);
-        isPip.value = pip?.isPictureInPicture ?? false;
-        pipSupported.value = pip?.pictureInPictureAvailability === 'available';
-        const host = rootRef.value?.closest('video-player') ?? null;
-        documentPipReady.value =
-            documentPipApi() !== null && host !== null && findVideoElement(host) !== null;
-        const remote = selectRemotePlayback(store.state);
-        castSupported.value = remote?.remotePlaybackAvailability === 'available';
-        castActive.value =
-            remote?.remotePlaybackState === 'connected' ||
-            remote?.remotePlaybackState === 'connecting';
+        refreshPip(store);
+        refreshDocumentPip();
+        refreshCast(store);
     } catch {
         // Engine mid-rebuild.
     }
+}
+
+function refreshPip(engine: VideoPlayerStore): void {
+    const pip = selectPiP(engine.state);
+    isPip.value = pip?.isPictureInPicture ?? false;
+    pipSupported.value = pip?.pictureInPictureAvailability === 'available';
+}
+
+function refreshDocumentPip(): void {
+    const host = rootRef.value?.closest('video-player') ?? null;
+    documentPipReady.value =
+        documentPipApi() !== null && host !== null && findVideoElement(host) !== null;
+}
+
+function refreshCast(engine: VideoPlayerStore): void {
+    const remote = selectRemotePlayback(engine.state);
+    castSupported.value = remote?.remotePlaybackAvailability === 'available';
+    castActive.value =
+        remote?.remotePlaybackState === 'connected' || remote?.remotePlaybackState === 'connecting';
 }
 
 function togglePip(): void {
@@ -66,17 +75,21 @@ function togglePip(): void {
         return;
     }
     try {
-        const pip = selectPiP(store.state);
-        if (!pip) {
-            return;
-        }
-        if (pip.isPictureInPicture) {
-            void pip.exitPictureInPicture()?.catch?.(() => {});
-        } else {
-            void pip.requestPictureInPicture()?.catch?.(() => {});
-        }
+        togglePictureInPicture(store);
     } catch {
         // Engine mid-rebuild.
+    }
+}
+
+function togglePictureInPicture(engine: VideoPlayerStore): void {
+    const pip = selectPiP(engine.state);
+    if (!pip) {
+        return;
+    }
+    if (pip.isPictureInPicture) {
+        void pip.exitPictureInPicture()?.catch?.(() => {});
+    } else {
+        void pip.requestPictureInPicture()?.catch?.(() => {});
     }
 }
 

@@ -8,14 +8,12 @@ interface Props {
     disabled?: boolean;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-    size: 'middle',
-});
+const { class: className, size = 'middle' } = defineProps<Props>();
 
 const sizeClasses: Record<string, string> = {
-    small: 'h-8 text-xs',
-    middle: 'h-9 text-sm',
     large: 'h-11 text-base',
+    middle: 'h-9 text-sm',
+    small: 'h-8 text-xs',
 };
 </script>
 
@@ -33,7 +31,7 @@ const sizeClasses: Record<string, string> = {
                 '[&_input]:h-full [&_input]:flex-1 [&_input]:border-0 [&_input]:bg-transparent [&_input]:px-3 [&_input]:text-sm [&_input]:outline-none [&_input]:focus-visible:ring-0',
                 disabled && 'pointer-events-none cursor-not-allowed bg-muted/30 opacity-50',
                 sizeClasses[size],
-                props.class,
+                className,
             )
         "
     >

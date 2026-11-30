@@ -5,11 +5,11 @@
 
 // Server TTL for a pointer that is not refreshed (crates/realtime
 // CURSOR_POINT_TTL_MS). The marker fades over the last FADE_MS of it.
-const CURSOR_POINT_TTL_MS = 3_000;
+const CURSOR_POINT_TTL_MS = 3000;
 const CURSOR_POINT_FADE_MS = 500;
 // Outgoing throttle while the pointer moves, and the refresh while it rests.
 export const CURSOR_POINT_SEND_INTERVAL_MS = 50;
-export const CURSOR_POINT_HEARTBEAT_MS = 1_000;
+export const CURSOR_POINT_HEARTBEAT_MS = 1000;
 
 export interface PictureRect {
     left: number;
@@ -39,7 +39,7 @@ export function pictureRect(
     videoWidth: number,
     videoHeight: number,
 ): PictureRect {
-    const full = { left: 0, top: 0, width: stageWidth, height: stageHeight };
+    const full = { height: stageHeight, left: 0, top: 0, width: stageWidth };
     if (
         !(stageWidth > 0 && stageHeight > 0) ||
         !(videoWidth > 0 && videoHeight > 0) ||
@@ -51,10 +51,10 @@ export function pictureRect(
     const width = videoWidth * scale;
     const height = videoHeight * scale;
     return {
+        height,
         left: (stageWidth - width) / 2,
         top: (stageHeight - height) / 2,
         width,
-        height,
     };
 }
 
@@ -119,20 +119,28 @@ export function toRemotePointers(raw: unknown): RemotePointer[] {
     }
     const out: RemotePointer[] = [];
     for (const [userId, value] of Object.entries(raw as Record<string, unknown>)) {
-        if (typeof value !== 'object' || value === null) {
-            continue;
-        }
-        const entry = value as Record<string, unknown>;
-        const updatedAt = entry.updatedAt;
-        if (
-            userId !== '' &&
-            finiteInUnitRange(entry.x) &&
-            finiteInUnitRange(entry.y) &&
-            typeof updatedAt === 'number' &&
-            Number.isFinite(updatedAt)
-        ) {
-            out.push({ userId, x: entry.x, y: entry.y, updatedAt });
+        const pointer = toRemotePointer(userId, value);
+        if (pointer !== null) {
+            out.push(pointer);
         }
     }
     return out;
+}
+
+function toRemotePointer(userId: string, value: unknown): RemotePointer | null {
+    if (typeof value !== 'object' || value === null) {
+        return null;
+    }
+    const entry = value as Record<string, unknown>;
+    const { updatedAt } = entry;
+    if (
+        userId === '' ||
+        !finiteInUnitRange(entry.x) ||
+        !finiteInUnitRange(entry.y) ||
+        typeof updatedAt !== 'number' ||
+        !Number.isFinite(updatedAt)
+    ) {
+        return null;
+    }
+    return { updatedAt, userId, x: entry.x, y: entry.y };
 }

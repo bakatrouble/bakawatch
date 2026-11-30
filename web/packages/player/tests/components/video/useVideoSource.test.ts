@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
+
 import type { PlayableMedia } from '../../../src/components/video/useVideoJsControls';
 import { RESOLVING_TIMEOUT_MS, useVideoSource } from '../../../src/components/video/useVideoSource';
 
@@ -12,20 +13,20 @@ interface FakeMedia extends PlayableMedia {
 
 function fakeMedia(): FakeMedia {
     const element = {
-        src: '',
         attributeMap: new Map<string, string>(),
-        play: () => Promise.resolve(),
-        pause: () => undefined,
-        muted: false,
-        paused: true,
         currentTime: 0,
+        muted: false,
+        pause: () => undefined,
+        paused: true,
+        play: () => Promise.resolve(),
         playbackRate: 1,
-        setAttribute(name: string, value: string) {
-            element.attributeMap.set(name, value);
-        },
         removeAttribute(name: string) {
             element.attributeMap.delete(name);
         },
+        setAttribute(name: string, value: string) {
+            element.attributeMap.set(name, value);
+        },
+        src: '',
     };
     return element as unknown as FakeMedia;
 }
@@ -38,16 +39,57 @@ async function settle(): Promise<void> {
     }
 }
 
+function createSource(media: FakeMedia, src: string, useHls: boolean) {
+    return useVideoSource({
+        media: () => media,
+        mimeType: () => null,
+        onError: () => undefined,
+        pageOrigin: PAGE,
+        src: () => src,
+        useHls: () => useHls,
+    });
+}
+
+function retrySource(media: FakeMedia, onError: () => void) {
+    return useVideoSource({
+        media: () => media,
+        mimeType: () => null,
+        onError,
+        pageOrigin: PAGE,
+        src: () => 'http://127.0.0.1:4421/no-cors/short.webm',
+        useHls: () => false,
+    });
+}
+
+function statusFetch(status: number): typeof fetch {
+    return vi.fn(async () => ({ body: null, status }) as unknown as Response) as typeof fetch;
+}
+
+async function expectRetriedPlainly(
+    media: FakeMedia,
+    source: ReturnType<typeof useVideoSource>,
+    onError: () => void,
+): Promise<void> {
+    media.setAttribute('crossorigin', 'anonymous');
+
+    source.onMediaError();
+    await settle();
+    expect(source.crossOrigin.value).toBe(false);
+    expect(media.attributeMap.has('crossorigin')).toBe(false);
+    expect(media.src).toBe('http://127.0.0.1:4421/no-cors/short.webm');
+    expect(onError).not.toHaveBeenCalled();
+}
+
 describe('useVideoSource', () => {
     it('loads a cross-origin source in CORS mode', async () => {
         const media = fakeMedia();
         const source = useVideoSource({
-            src: () => 'http://127.0.0.1:4421/cors/long.webm',
-            useHls: () => false,
-            mimeType: () => null,
             media: () => media,
+            mimeType: () => null,
             onError: () => undefined,
             pageOrigin: PAGE,
+            src: () => 'http://127.0.0.1:4421/cors/long.webm',
+            useHls: () => false,
         });
         source.applySource();
         await settle();
@@ -57,27 +99,12 @@ describe('useVideoSource', () => {
 
     it('leaves same-origin and MSE sources alone', async () => {
         const media = fakeMedia();
-        const sameOrigin = useVideoSource({
-            src: () => '/api/media/proxy/token',
-            useHls: () => false,
-            mimeType: () => null,
-            media: () => media,
-            onError: () => undefined,
-            pageOrigin: PAGE,
-        });
+        const sameOrigin = createSource(media, '/api/media/proxy/token', false);
         sameOrigin.applySource();
         await settle();
         expect(sameOrigin.crossOrigin.value).toBe(false);
 
-        const media2 = fakeMedia();
-        const hls = useVideoSource({
-            src: () => 'https://cdn.example/master.m3u8',
-            useHls: () => true,
-            mimeType: () => null,
-            media: () => media2,
-            onError: () => undefined,
-            pageOrigin: PAGE,
-        });
+        const hls = createSource(fakeMedia(), 'https://cdn.example/master.m3u8', true);
         hls.applySource();
         await settle();
         expect(hls.isHlsMedia.value).toBe(true);
@@ -87,25 +114,12 @@ describe('useVideoSource', () => {
     it('retries a refused CORS load plainly, once, then reports the error', async () => {
         const media = fakeMedia();
         const onError = vi.fn();
-        const source = useVideoSource({
-            src: () => 'http://127.0.0.1:4421/no-cors/short.webm',
-            useHls: () => false,
-            mimeType: () => null,
-            media: () => media,
-            onError,
-            pageOrigin: PAGE,
-        });
+        const source = retrySource(media, onError);
         source.applySource();
         await settle();
         expect(source.crossOrigin.value).toBe(true);
-        media.setAttribute('crossorigin', 'anonymous');
 
-        source.onMediaError();
-        await settle();
-        expect(source.crossOrigin.value).toBe(false);
-        expect(media.attributeMap.has('crossorigin')).toBe(false);
-        expect(media.src).toBe('http://127.0.0.1:4421/no-cors/short.webm');
-        expect(onError).not.toHaveBeenCalled();
+        await expectRetriedPlainly(media, source, onError);
 
         source.onMediaError();
         expect(onError).toHaveBeenCalledTimes(1);
@@ -114,12 +128,12 @@ describe('useVideoSource', () => {
     it('does not retry a source twice', async () => {
         const media = fakeMedia();
         const source = useVideoSource({
-            src: () => 'http://127.0.0.1:4421/no-cors/short.webm',
-            useHls: () => false,
-            mimeType: () => null,
             media: () => media,
+            mimeType: () => null,
             onError: () => undefined,
             pageOrigin: PAGE,
+            src: () => 'http://127.0.0.1:4421/no-cors/short.webm',
+            useHls: () => false,
         });
         source.applySource();
         await settle();
@@ -131,22 +145,18 @@ describe('useVideoSource', () => {
         expect(source.crossOrigin.value).toBe(false);
     });
 
-    function statusFetch(status: number): typeof fetch {
-        return vi.fn(async () => ({ status, body: null }) as unknown as Response) as typeof fetch;
-    }
-
     it('reports a proxy 409 as resolving, not as an error', async () => {
         const onError = vi.fn();
         const onResolving = vi.fn();
         const source = useVideoSource({
-            src: () => '/api/media/proxy/tok',
-            useHls: () => false,
-            mimeType: () => null,
+            fetchImpl: statusFetch(409),
             media: () => fakeMedia(),
+            mimeType: () => null,
             onError,
             onResolving,
-            fetchImpl: statusFetch(409),
             pageOrigin: PAGE,
+            src: () => '/api/media/proxy/tok',
+            useHls: () => false,
         });
         source.onMediaError();
         await settle();
@@ -158,14 +168,14 @@ describe('useVideoSource', () => {
         const onError = vi.fn();
         const onResolving = vi.fn();
         const source = useVideoSource({
-            src: () => '/api/media/proxy/tok',
-            useHls: () => false,
-            mimeType: () => null,
+            fetchImpl: statusFetch(502),
             media: () => fakeMedia(),
+            mimeType: () => null,
             onError,
             onResolving,
-            fetchImpl: statusFetch(502),
             pageOrigin: PAGE,
+            src: () => '/api/media/proxy/tok',
+            useHls: () => false,
         });
         source.onMediaError();
         await settle();
@@ -178,14 +188,14 @@ describe('useVideoSource', () => {
         try {
             const onError = vi.fn();
             const source = useVideoSource({
-                src: () => '/api/media/proxy/tok',
-                useHls: () => false,
-                mimeType: () => null,
+                fetchImpl: statusFetch(409),
                 media: () => fakeMedia(),
+                mimeType: () => null,
                 onError,
                 onResolving: () => undefined,
-                fetchImpl: statusFetch(409),
                 pageOrigin: PAGE,
+                src: () => '/api/media/proxy/tok',
+                useHls: () => false,
             });
             source.onMediaError();
             await settle();

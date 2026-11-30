@@ -1,35 +1,36 @@
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { describe, expect, it } from 'vitest';
+
 import { parseItemMediaChoices, parseOwnPreferences } from '../src/media-choices';
 
 function extras(audioTracks: unknown): Record<string, unknown> {
-    return { mediaStreams: [], textTracks: [], audioTracks };
+    return { audioTracks, mediaStreams: [], textTracks: [] };
 }
 
 describe('parseItemMediaChoices audio autoDubbed', () => {
     it('marks auto-dubbed renditions', () => {
         const parsed = parseItemMediaChoices(
             extras([
-                { id: 'orig', label: 'English', isDefault: true },
-                { id: 'dub', label: 'English (auto)', autoDubbed: true },
+                { id: 'orig', isDefault: true, label: 'English' },
+                { autoDubbed: true, id: 'dub', label: 'English (auto)' },
             ]),
         );
         expect(parsed.audios).toHaveLength(2);
-        expect(parsed.audios[0]).toMatchObject({ id: 'orig', autoDubbed: false });
-        expect(parsed.audios[1]).toMatchObject({ id: 'dub', autoDubbed: true });
+        expect(parsed.audios[0]).toMatchObject({ autoDubbed: false, id: 'orig' });
+        expect(parsed.audios[1]).toMatchObject({ autoDubbed: true, id: 'dub' });
     });
 
     it('defaults a missing flag to manual', () => {
         const parsed = parseItemMediaChoices(
-            extras([{ id: 'a', label: 'English', language: 'en', isDefault: false }]),
+            extras([{ id: 'a', isDefault: false, label: 'English', language: 'en' }]),
         );
         expect(parsed.audios).toEqual([
             {
+                autoDubbed: false,
                 id: 'a',
+                isDefault: false,
                 label: 'English',
                 language: 'en',
-                isDefault: false,
-                autoDubbed: false,
                 src: null,
             },
         ]);
@@ -38,9 +39,9 @@ describe('parseItemMediaChoices audio autoDubbed', () => {
     it('only boolean true counts as auto-dubbed', () => {
         const parsed = parseItemMediaChoices(
             extras([
-                { id: 'a', label: 'A', autoDubbed: 1 },
-                { id: 'b', label: 'B', autoDubbed: 'yes' },
-                { id: 'c', label: 'C', autoDubbed: false },
+                { autoDubbed: 1, id: 'a', label: 'A' },
+                { autoDubbed: 'yes', id: 'b', label: 'B' },
+                { autoDubbed: false, id: 'c', label: 'C' },
             ]),
         );
         expect(parsed.audios.map((track) => track.autoDubbed)).toEqual([false, false, false]);
@@ -54,7 +55,7 @@ describe('parseItemMediaChoices audio autoDubbed', () => {
     it('keeps a switchable rendition source and drops blank ones', () => {
         const parsed = parseItemMediaChoices(
             extras([
-                { id: '2', label: 'English', src: '/api/media/proxy/t1', isDefault: true },
+                { id: '2', isDefault: true, label: 'English', src: '/api/media/proxy/t1' },
                 { id: '1', label: 'Japanese', src: '   ' },
             ]),
         );
@@ -62,21 +63,21 @@ describe('parseItemMediaChoices audio autoDubbed', () => {
     });
 });
 
-describe('parseOwnPreferences audio choice', () => {
-    const frame = (preferences: Record<string, unknown>): WireMessage => ({
-        type: 'room:snapshot',
-        participants: [{ userId: 'me', preferences }],
-    });
+const frame = (preferences: Record<string, unknown>): WireMessage => ({
+    participants: [{ preferences, userId: 'me' }],
+    type: 'room:snapshot',
+});
 
+describe('parseOwnPreferences audio choice', () => {
     it('reads the stored audio track next to the other keys', () => {
         const stored = parseOwnPreferences(
             frame({ 'item-1': { audioTrackId: '2', textTrackId: null } }),
             'me',
         );
         expect(stored.get('item-1')).toEqual({
+            audioTrackId: '2',
             streamId: null,
             textTrackId: null,
-            audioTrackId: '2',
         });
     });
 

@@ -27,7 +27,7 @@ export interface ControlClock {
 }
 
 export function emptyControlClock(): ControlClock {
-    return { instanceId: null, generation: null, revision: null };
+    return { generation: null, instanceId: null, revision: null };
 }
 
 type Counter = 'generation' | 'revision';
@@ -65,8 +65,8 @@ export function isStaleControl(clock: ControlClock, frame: WireMessage): boolean
 // only move forward within the instance.
 export function advanceControlClock(clock: ControlClock, frame: WireMessage): ControlClock {
     return {
-        instanceId: clock.instanceId,
         generation: pick(clock.generation, counter(frame, 'generation')),
+        instanceId: clock.instanceId,
         revision: pick(clock.revision, counter(frame, 'revision')),
     };
 }
@@ -77,8 +77,8 @@ export function acceptJoinReply(clock: ControlClock, frame: WireMessage): Contro
     const instance = instanceOf(frame);
     if (instance !== null && instance !== clock.instanceId) {
         return {
-            instanceId: instance,
             generation: counter(frame, 'generation'),
+            instanceId: instance,
             revision: counter(frame, 'revision'),
         };
     }

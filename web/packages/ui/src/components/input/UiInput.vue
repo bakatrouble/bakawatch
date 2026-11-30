@@ -2,12 +2,9 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { Eye, EyeOff, X } from '@lucide/vue';
 import { useVModel } from '@vueuse/core';
-import type { Component, HTMLAttributes } from 'vue';
-import { computed, ref, useAttrs, useSlots } from 'vue';
+import { type Component, type HTMLAttributes, computed, ref, useAttrs, useSlots } from 'vue';
 
-defineOptions({
-    inheritAttrs: false,
-});
+defineOptions({ inheritAttrs: false, name: 'UiInput' });
 
 interface Props {
     defaultValue?: string | number;
@@ -39,8 +36,8 @@ interface Props {
 
 const props = withDefaults(defineProps<Props>(), {
     size: 'middle',
-    variant: 'outlined',
     type: 'text',
+    variant: 'outlined',
 });
 
 const emits = defineEmits<(e: 'update:modelValue', payload: string | number) => void>();
@@ -49,8 +46,8 @@ const slots = useSlots();
 const attrs = useAttrs();
 
 const modelValue = useVModel(props, 'modelValue', emits, {
-    passive: true,
     defaultValue: props.defaultValue,
+    passive: true,
 });
 
 const inputRef = ref<HTMLInputElement | null>(null);
@@ -59,10 +56,14 @@ const hovered = ref(false);
 const passwordVisible = ref(false);
 
 const isPassword = computed(() => props.type === 'password');
-const hasPrefix = computed(() => !!props.prefix || !!props.prefixIcon || !!slots.prefix);
-const hasSuffix = computed(() => !!props.suffix || !!props.suffixIcon || !!slots.suffix);
-const hasAddonBefore = computed(() => !!props.addonBefore || !!slots.addonBefore);
-const hasAddonAfter = computed(() => !!props.addonAfter || !!slots.addonAfter);
+const hasPrefix = computed(
+    () => Boolean(props.prefix) || Boolean(props.prefixIcon) || Boolean(slots.prefix),
+);
+const hasSuffix = computed(
+    () => Boolean(props.suffix) || Boolean(props.suffixIcon) || Boolean(slots.suffix),
+);
+const hasAddonBefore = computed(() => Boolean(props.addonBefore) || Boolean(slots.addonBefore));
+const hasAddonAfter = computed(() => Boolean(props.addonAfter) || Boolean(slots.addonAfter));
 
 const hasRightConfig = computed(() => {
     const hasCount = props.showCount && props.maxlength != null;
@@ -74,49 +75,58 @@ const hasRight = computed(() => hasSuffix.value || hasRightConfig.value);
 
 const currentLength = computed(() => String(modelValue.value ?? '').length);
 
-const showClear = computed(() => {
-    return (
+const showClear = computed(
+    () =>
         props.allowClear &&
-        !!modelValue.value &&
+        Boolean(modelValue.value) &&
         (focused.value || hovered.value) &&
         !props.disabled &&
-        !props.readonly
-    );
-});
+        !props.readonly,
+);
 
-const showPasswordToggleBtn = computed(() => {
-    return isPassword.value && props.showPasswordToggle && !props.disabled && !props.readonly;
-});
+const showPasswordToggleBtn = computed(
+    () => isPassword.value && props.showPasswordToggle && !props.disabled && !props.readonly,
+);
 
-const showCountDisplay = computed(() => {
-    return props.showCount && props.maxlength != null;
-});
+const showCountDisplay = computed(() => props.showCount && props.maxlength != null);
 
 const computedType = computed(() => {
-    if (!isPassword.value) return props.type;
+    if (!isPassword.value) {
+        return props.type;
+    }
     return passwordVisible.value ? 'text' : 'password';
 });
 
 const sizeClasses = {
-    small: 'h-8 text-xs',
-    middle: 'h-9 text-base md:text-sm',
     large: 'h-11 text-base',
+    middle: 'h-9 text-base md:text-sm',
+    small: 'h-8 text-xs',
 };
 
 const wrapperRounded = computed(() => {
-    if (hasAddonBefore.value && hasAddonAfter.value) return 'rounded-none';
-    if (hasAddonBefore.value) return 'rounded-l-none rounded-r-md';
-    if (hasAddonAfter.value) return 'rounded-r-none rounded-l-md';
+    if (hasAddonBefore.value && hasAddonAfter.value) {
+        return 'rounded-none';
+    }
+    if (hasAddonBefore.value) {
+        return 'rounded-l-none rounded-r-md';
+    }
+    if (hasAddonAfter.value) {
+        return 'rounded-r-none rounded-l-md';
+    }
     return 'rounded-md';
 });
 
 const resolvedAriaInvalid = computed(() => {
-    if (props.status === 'error') return true as const;
+    if (props.status === 'error') {
+        return true as const;
+    }
     const raw = attrs['aria-invalid'];
     if (raw === true || raw === 'true' || raw === '' || raw === 'grammar' || raw === 'spelling') {
         return raw === '' ? true : (raw as boolean | 'true' | 'false' | 'grammar' | 'spelling');
     }
-    if (raw === false || raw === 'false') return false as const;
+    if (raw === false || raw === 'false') {
+        return false as const;
+    }
     return undefined;
 });
 
@@ -126,9 +136,9 @@ const wrapperClasses = computed(() => {
     const sizeClass = sizeClasses[props.size];
 
     const variantMap = {
-        outlined: 'border-input bg-transparent shadow-xs',
-        filled: 'border-transparent bg-muted/50 shadow-none',
         borderless: 'border-transparent bg-transparent shadow-none',
+        filled: 'border-transparent bg-muted/50 shadow-none',
+        outlined: 'border-input bg-transparent shadow-xs',
     };
     const variantClass = variantMap[props.variant];
 
@@ -174,15 +184,30 @@ function addonClasses(position: 'before' | 'after') {
     );
 }
 
+function paddingForSize(size: Props['size']): { left: string; right: string } {
+    if (size === 'small') {
+        return { left: 'pl-2', right: 'pr-2' };
+    }
+    if (size === 'large') {
+        return { left: 'pl-3', right: 'pr-3' };
+    }
+    return { left: 'pl-2.5', right: 'pr-2.5' };
+}
+
 const inputPadding = computed(() => {
     const hasLeft = hasPrefix.value;
     const right = hasRight.value;
-    const leftPad = props.size === 'small' ? 'pl-2' : props.size === 'large' ? 'pl-3' : 'pl-2.5';
-    const rightPad = props.size === 'small' ? 'pr-2' : props.size === 'large' ? 'pr-3' : 'pr-2.5';
+    const { left: leftPad, right: rightPad } = paddingForSize(props.size);
 
-    if (!hasLeft && !right) return cn(leftPad, rightPad);
-    if (hasLeft && !right) return cn('pl-0', rightPad);
-    if (!hasLeft && right) return cn(leftPad, 'pr-0');
+    if (!hasLeft && !right) {
+        return cn(leftPad, rightPad);
+    }
+    if (hasLeft && !right) {
+        return cn('pl-0', rightPad);
+    }
+    if (!hasLeft && right) {
+        return cn(leftPad, 'pr-0');
+    }
     return 'px-0';
 });
 
@@ -205,7 +230,6 @@ function togglePassword() {
         </div>
 
         <!-- Input wrapper -->
-        <!-- oxlint-disable-next-line vize/a11y/no-static-element-interactions -- The wrapper focuses the input when clicked outside it; the input is the interactive element. -->
         <div
             :class="wrapperClasses"
             data-uipkge

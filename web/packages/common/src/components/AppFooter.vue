@@ -17,7 +17,6 @@ function openTerms(): void {
         <slot />
         <nav class="app-footer-links" aria-label="footer">
             <router-link to="/docs/scalar/rest" class="hover:text-foreground">API docs</router-link>
-            <!-- oxlint-disable-next-line vize/a11y/no-static-element-interactions -- Terms link opens a dialog; styled like the other footer links -->
             <span class="cursor-pointer hover:text-foreground" @click.prevent="openTerms">
                 Terms and conditions
             </span>

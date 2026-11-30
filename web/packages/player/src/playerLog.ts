@@ -50,17 +50,17 @@ export function mediaSnapshot(media: HTMLMediaElement | null): Record<string, un
     const ranges = media.buffered;
     const bufferedEnd = ranges.length > 0 ? ranges.end(ranges.length - 1) : 0;
     return {
-        t: Number(media.currentTime.toFixed(3)),
-        paused: media.paused,
-        ended: media.ended,
-        seeking: media.seeking,
-        readyState: media.readyState,
-        networkState: media.networkState,
-        rate: media.playbackRate,
-        error: media.error?.code ?? null,
         bufferedEnd: Number(bufferedEnd.toFixed(3)),
         duration: Number.isFinite(media.duration) ? Number(media.duration.toFixed(3)) : null,
+        ended: media.ended,
+        error: media.error?.code ?? null,
+        networkState: media.networkState,
+        paused: media.paused,
+        rate: media.playbackRate,
+        readyState: media.readyState,
+        seeking: media.seeking,
         src: media.currentSrc.slice(0, 120),
+        time: Number(media.currentTime.toFixed(3)),
     };
 }
 

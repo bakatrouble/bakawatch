@@ -12,6 +12,7 @@ import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 import { useMediaQuery } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
 import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+
 import {
     AMBIENT_SAMPLE_HEIGHT,
     AMBIENT_SAMPLE_WIDTH,
@@ -30,7 +31,7 @@ const STATE_POLL_MS = 200;
 /** Cross-fade between two samples, so the glow never flickers. */
 const FADE_MS = 600;
 
-const props = defineProps<{
+const { getMediaElement, itemId: itemIdProp } = defineProps<{
     /** The active media element, or null (YouTube iframes have none). */
     getMediaElement: () => HTMLVideoElement | null;
     /** The current item: a change resets the glow and samples a new frame. */
@@ -72,7 +73,7 @@ function pairs(): [HTMLCanvasElement | null, HTMLCanvasElement | null][] {
 }
 
 function keyOf(element: HTMLVideoElement): string {
-    return `${props.itemId ?? ''}|${element.currentSrc}`;
+    return `${itemIdProp ?? ''}|${element.currentSrc}`;
 }
 
 function clearLayer(canvas: HTMLCanvasElement | null): void {
@@ -107,33 +108,51 @@ function readable(element: HTMLVideoElement): boolean {
     );
 }
 
-/** Draw the current frame: downscale it, read it back (the taint check), and
- *  put the pixels into the hidden layer of both glows, then bring it to front. */
-function drawFrame(element: HTMLVideoElement, key: string): void {
+interface Sample {
+    context: CanvasRenderingContext2D;
+    pixels: Uint8ClampedArray;
+}
+
+/** Downscale the frame into the scratch canvas and read it back (the taint
+ *  check). Null when the frame cannot be drawn or read. */
+function drawToScratch(element: HTMLVideoElement): CanvasRenderingContext2D | null {
     const canvas = scratchCanvas();
     const context = canvas.getContext('2d', { willReadFrequently: true });
     if (context === null) {
-        return;
+        return null;
     }
     try {
         context.drawImage(element, 0, 0, AMBIENT_SAMPLE_WIDTH, AMBIENT_SAMPLE_HEIGHT);
     } catch {
         // Media mid-rebuild; the next poll retries.
-        return;
+        return null;
+    }
+    return context;
+}
+
+function captureSample(element: HTMLVideoElement, key: string): Sample | null {
+    const context = drawToScratch(element);
+    if (context === null) {
+        return null;
     }
     const pixels = readFramePixels(context, AMBIENT_SAMPLE_WIDTH, AMBIENT_SAMPLE_HEIGHT);
     if (pixels === null) {
         // Tainted canvas: the browser refused the read for this source.
         blockedKey = key;
         active.value = false;
-        return;
+        return null;
     }
+    return { context, pixels };
+}
+
+function markSample(key: string): void {
     sampledKey = key;
     lastSampleAt = Date.now();
-    if (!frameHasLight(pixels)) {
-        active.value = false;
-        return;
-    }
+}
+
+/** Push the scratch canvas into the hidden layer of both glows, then bring it
+ *  to front. */
+function commitFrame(canvas: HTMLCanvasElement): void {
     const next = front.value === 0 ? 1 : 0;
     for (const pair of pairs()) {
         const layer = pair[next];
@@ -145,61 +164,100 @@ function drawFrame(element: HTMLVideoElement, key: string): void {
     active.value = true;
 }
 
+/** Draw the current frame: downscale it, read it back (the taint check), and
+ *  put the pixels into the hidden layer of both glows, then bring it to front. */
+function drawFrame(element: HTMLVideoElement, key: string): void {
+    const sample = captureSample(element, key);
+    if (sample === null) {
+        return;
+    }
+    markSample(key);
+    if (!frameHasLight(sample.pixels)) {
+        active.value = false;
+        return;
+    }
+    commitFrame(sample.context.canvas);
+}
+
 function onMediaEvent(): void {
     sampleSoon = true;
 }
 
-function bind(element: HTMLVideoElement | null): void {
-    if (video !== null && video !== element) {
-        video.removeEventListener('seeked', onMediaEvent);
-        video.removeEventListener('loadedmetadata', onMediaEvent);
-        video.removeEventListener('emptied', onMediaEvent);
-        video.removeEventListener('play', onMediaEvent);
-    }
-    video = element;
-    if (element !== null) {
-        element.addEventListener('seeked', onMediaEvent);
-        element.addEventListener('loadedmetadata', onMediaEvent);
-        element.addEventListener('emptied', onMediaEvent);
-        element.addEventListener('play', onMediaEvent);
+const MEDIA_EVENTS = ['seeked', 'loadedmetadata', 'emptied', 'play'] as const;
+
+function unbindVideo(element: HTMLVideoElement): void {
+    for (const name of MEDIA_EVENTS) {
+        element.removeEventListener(name, onMediaEvent);
     }
 }
 
-function tick(): void {
-    const element = props.getMediaElement();
+function bind(element: HTMLVideoElement | null): void {
+    if (video !== null && video !== element) {
+        unbindVideo(video);
+    }
+    video = element;
+    if (element !== null) {
+        for (const name of MEDIA_EVENTS) {
+            element.addEventListener(name, onMediaEvent);
+        }
+    }
+}
+
+function clearIfActive(): void {
+    if (active.value) {
+        resetGlow();
+    }
+}
+
+function syncElement(): HTMLVideoElement | null {
+    const element = getMediaElement();
     if (element !== video) {
         bind(element);
         sampleSoon = true;
     }
-    if (!ambientLight.value || element === null) {
-        if (active.value) {
-            resetGlow();
-        }
-        return;
-    }
+    return element;
+}
+
+function syncSource(element: HTMLVideoElement): string {
     const key = keyOf(element);
     if (key !== sourceKey) {
         sourceKey = key;
         resetGlow();
         sampleSoon = true;
     }
-    if (blockedKey === key) {
-        return;
-    }
-    if (!readable(element)) {
-        if (active.value) {
-            resetGlow();
-        }
-        return;
-    }
+    return key;
+}
+
+function shouldDraw(element: HTMLVideoElement, key: string): boolean {
     const playing = shouldSampleFrame({
         enabled: ambientLight.value,
-        visible: document.visibilityState === 'visible',
         paused: element.paused,
         readable: true,
+        visible: document.visibilityState === 'visible',
     });
     const due = sampleDue(Date.now() - lastSampleAt, reducedMotion.value, sampledKey === key);
-    if (sampleSoon || (playing && due)) {
+    return sampleSoon || (playing && due);
+}
+
+function canSample(element: HTMLVideoElement, key: string): boolean {
+    if (blockedKey === key) {
+        return false;
+    }
+    if (!readable(element)) {
+        clearIfActive();
+        return false;
+    }
+    return shouldDraw(element, key);
+}
+
+function tick(): void {
+    const element = syncElement();
+    if (!ambientLight.value || element === null) {
+        clearIfActive();
+        return;
+    }
+    const key = syncSource(element);
+    if (canSample(element, key)) {
         sampleSoon = false;
         drawFrame(element, key);
     }
@@ -237,7 +295,7 @@ watch(ambientLight, (enabled) => {
 });
 
 watch(
-    () => props.itemId,
+    () => itemIdProp,
     () => {
         resetGlow();
         sampleSoon = true;

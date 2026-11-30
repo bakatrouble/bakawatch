@@ -4,8 +4,11 @@
 // Mode/index writes forward to the provider through the onSelect callbacks;
 // list refreshes apply silently. No DOM here (EventTarget only), so the
 // mapping stays unit-testable in the node test env.
-import type { YoutubeCaptionSnapshot, YoutubeQualitySnapshot } from './youtube-media-state';
-import { qualityHeightFor } from './youtube-media-state';
+import {
+    type YoutubeCaptionSnapshot,
+    type YoutubeQualitySnapshot,
+    qualityHeightFor,
+} from './youtube-media-state';
 
 interface YoutubeRendition {
     id: string;
@@ -13,6 +16,10 @@ interface YoutubeRendition {
     height?: number;
     selected: boolean;
     active: boolean;
+}
+
+function sameMembership(prevIds: string[], nextIds: string[]): boolean {
+    return prevIds.length !== nextIds.length || prevIds.some((id, at) => id !== nextIds[at]);
 }
 
 // Rendition list behind media.videoRenditions: iterable, indexable, with a
@@ -75,21 +82,34 @@ export class YoutubeVideoRenditionList extends EventTarget {
         const active = selected;
         const prevIds = this.items.map((item) => item.id);
         const nextIds = levels.map((level) => level.id);
-        const membershipChanged =
-            prevIds.length !== nextIds.length || prevIds.some((id, at) => id !== nextIds[at]);
+        const membershipChanged = sameMembership(prevIds, nextIds);
         const prevActive = this.items.find((item) => item.active)?.id ?? null;
-        this.items = levels.map((level) => {
-            const height = level.height ?? qualityHeightFor(level.id);
-            return {
-                id: level.id,
-                ...(height !== null && height > 0
-                    ? { width: Math.round((height * 16) / 9), height }
-                    : {}),
-                selected: level.id === selected,
-                active: level.id === active,
-            };
-        });
+        this.items = levels.map((level) => this.toRendition(level, selected, active));
         this.syncIndices();
+        this.dispatchReplaceEvents(membershipChanged, prevActive, active);
+    }
+
+    private toRendition(
+        level: YoutubeQualitySnapshot,
+        selected: string | null,
+        active: string | null,
+    ): YoutubeRendition {
+        const height = level.height ?? qualityHeightFor(level.id);
+        return {
+            active: level.id === active,
+            id: level.id,
+            selected: level.id === selected,
+            ...(height !== null && height > 0
+                ? { height, width: Math.round((height * 16) / 9) }
+                : {}),
+        };
+    }
+
+    private dispatchReplaceEvents(
+        membershipChanged: boolean,
+        prevActive: string | null,
+        active: string | null,
+    ): void {
         if (membershipChanged) {
             this.dispatchEvent(new Event('addtrack'));
             this.dispatchEvent(new Event('removetrack'));
@@ -121,7 +141,7 @@ class YoutubeCaptionTrack {
     readonly language: string;
     readonly id: string;
     readonly cues = null;
-    private _mode: 'disabled' | 'showing' = 'disabled';
+    private modeState: 'disabled' | 'showing' = 'disabled';
     private onMode: (track: YoutubeCaptionTrack) => void;
 
     constructor(code: string, name: string, onMode: (track: YoutubeCaptionTrack) => void) {
@@ -132,19 +152,19 @@ class YoutubeCaptionTrack {
     }
 
     get mode(): 'disabled' | 'showing' {
-        return this._mode;
+        return this.modeState;
     }
 
     set mode(next: 'disabled' | 'showing') {
-        if (this._mode === next) {
+        if (this.modeState === next) {
             return;
         }
-        this._mode = next;
+        this.modeState = next;
         this.onMode(this);
     }
 
     setModeSilent(next: 'disabled' | 'showing'): void {
-        this._mode = next;
+        this.modeState = next;
     }
 }
 
@@ -187,16 +207,24 @@ export class YoutubeCaptionTrackList extends EventTarget {
     replace(tracks: YoutubeCaptionSnapshot[], selected: string | null): void {
         const prevIds = this.items.map((item) => item.id);
         const nextIds = tracks.map((track) => `yt-caption:${track.code}`);
-        const membershipChanged =
-            prevIds.length !== nextIds.length || prevIds.some((id, at) => id !== nextIds[at]);
+        const membershipChanged = sameMembership(prevIds, nextIds);
         const selectionChanged = this.selected !== selected;
-        this.items = tracks.map((track) => {
-            const entry = new YoutubeCaptionTrack(track.code, track.name, this.onTrackMode);
-            entry.setModeSilent(track.code === selected ? 'showing' : 'disabled');
-            return entry;
-        });
+        this.items = tracks.map((track) => this.createTrack(track, selected));
         this.selected = selected;
         this.syncIndices();
+        this.dispatchReplaceEvents(membershipChanged, selectionChanged);
+    }
+
+    private createTrack(
+        track: YoutubeCaptionSnapshot,
+        selected: string | null,
+    ): YoutubeCaptionTrack {
+        const entry = new YoutubeCaptionTrack(track.code, track.name, this.onTrackMode);
+        entry.setModeSilent(track.code === selected ? 'showing' : 'disabled');
+        return entry;
+    }
+
+    private dispatchReplaceEvents(membershipChanged: boolean, selectionChanged: boolean): void {
         if (membershipChanged) {
             this.dispatchEvent(new Event('addtrack'));
             this.dispatchEvent(new Event('removetrack'));

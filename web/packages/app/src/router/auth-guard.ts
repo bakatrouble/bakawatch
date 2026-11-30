@@ -12,6 +12,17 @@ interface SessionSource {
     fetchMe: () => Promise<Session>;
 }
 
+async function ensureSession(source: SessionSource): Promise<void> {
+    if (source.session.value.status === 'logged-in') {
+        return;
+    }
+    try {
+        await source.fetchMe();
+    } catch {
+        // Treated as logged out below.
+    }
+}
+
 export async function authorizeRoute(
     to: RouteLocationNormalizedLoaded,
     source: SessionSource,
@@ -20,13 +31,7 @@ export async function authorizeRoute(
     if (!to.meta.requiresAuth) {
         return true;
     }
-    if (source.session.value.status !== 'logged-in') {
-        try {
-            await source.fetchMe();
-        } catch {
-            // Treated as logged out below.
-        }
-    }
+    await ensureSession(source);
     if (source.session.value.status !== 'logged-in') {
         openLogin(to.fullPath);
         return { path: '/' };

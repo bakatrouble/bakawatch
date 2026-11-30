@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import type { PopoverRootEmits, PopoverRootProps } from 'reka-ui';
-import { PopoverRoot, useForwardPropsEmits } from 'reka-ui';
+defineOptions({ name: 'UiPopover' });
+import {
+    type PopoverRootEmits,
+    type PopoverRootProps,
+    PopoverRoot,
+    useForwardPropsEmits,
+} from 'reka-ui';
 import { computed, onMounted, provide, ref, toRef, useId, watch } from 'vue';
+
 import { POPOVER_INJECTION_KEY, type PopoverCloseBehavior } from './context';
 
 const props = withDefaults(
@@ -12,8 +18,8 @@ const props = withDefaults(
         }
     >(),
     {
-        persist: false,
         closeBehavior: 'auto',
+        persist: false,
     },
 );
 
@@ -25,15 +31,21 @@ provide(POPOVER_INJECTION_KEY, {
 
 const autoId = useId();
 const storageKey = computed(() => {
-    if (props.persist === false) return null;
-    if (props.persist === true) return `uipkge-popover-${autoId}`;
+    if (props.persist === false) {
+        return null;
+    }
+    if (props.persist === true) {
+        return `uipkge-popover-${autoId}`;
+    }
     return props.persist;
 });
 
 const localOpen = ref<boolean>(props.defaultOpen ?? false);
 
 onMounted(() => {
-    if (!storageKey.value || typeof localStorage === 'undefined') return;
+    if (!storageKey.value || typeof localStorage === 'undefined') {
+        return;
+    }
     if (localStorage.getItem(storageKey.value) === '1') {
         localOpen.value = true;
         if (props.open === undefined) {
@@ -44,18 +56,23 @@ onMounted(() => {
 
 watch(
     () => (props.open === undefined ? localOpen.value : props.open),
-    (v) => {
-        if (!storageKey.value || typeof localStorage === 'undefined') return;
-        if (v) localStorage.setItem(storageKey.value, '1');
-        else localStorage.removeItem(storageKey.value);
+    (isOpen) => {
+        if (!storageKey.value || typeof localStorage === 'undefined') {
+            return;
+        }
+        if (isOpen) {
+            localStorage.setItem(storageKey.value, '1');
+        } else {
+            localStorage.removeItem(storageKey.value);
+        }
     },
 );
 
 const forwarded = useForwardPropsEmits(
     computed(() => ({
-        open: props.open,
         defaultOpen: props.defaultOpen,
         modal: props.modal,
+        open: props.open,
     })),
     emits,
 );

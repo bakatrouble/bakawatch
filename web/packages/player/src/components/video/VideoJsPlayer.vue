@@ -7,20 +7,21 @@ player store. */
 <script setup lang="ts">
 import '@videojs/html/media/hlsjs-video';
 import '@videojs/html/video/player';
-import { selectQuality, selectTextTrack, type VideoPlayerStore } from '@videojs/html';
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { type VideoPlayerStore, selectQuality, selectTextTrack } from '@videojs/html';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
 import {
     type CaptionSelection,
-    captionLabelForSelection,
     DEFAULT_CAPTION_SELECTION,
+    captionLabelForSelection,
 } from '../../caption-selection';
 import type { ChapterMark } from '../../chapters';
 import type { CaptionChoice, StreamChoice } from '../../media-choices';
-import type { SponsorMark } from '../../sponsorblock';
 import { heightForStreamId } from '../../videojs-choices';
 import CustomVideoSkin from '../skin/VideoSkin.vue';
 import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls';
-import { type HlsJsMedia, useVideoSource } from './useVideoSource';
+import { useVideoSource } from './useVideoSource';
+import type { SponsorMark } from '../../sponsorblock';
 
 export interface VideoJsPlayerApi {
     play: () => void;
@@ -61,38 +62,47 @@ const props = withDefaults(
         sponsorMarks?: SponsorMark[];
     }>(),
     {
-        chapters: () => [],
-        sponsorMarks: () => [],
-        streams: () => [],
-        captions: () => [],
-        streamId: null,
         caption: () => DEFAULT_CAPTION_SELECTION,
+        captions: () => [],
+        chapters: () => [],
         mimeType: null,
+        sponsorMarks: () => [],
+        streamId: null,
+        streams: () => [],
     },
 );
 
+// Every payload-free playback signal RoomPlayer maps upward.
+type PlayerEvent =
+    | 'ready'
+    | 'play'
+    | 'pause'
+    | 'seeking'
+    | 'seeked'
+    | 'waiting'
+    | 'stalled'
+    | 'playing'
+    | 'canplay'
+    | 'loadstart'
+    | 'timeupdate'
+    | 'ended'
+    | 'error'
+    | 'resolving'
+    | 'autoplay-blocked';
+
 const emit = defineEmits<{
-    (e: 'ready'): void;
-    (e: 'play'): void;
-    (e: 'pause'): void;
-    (e: 'seeking'): void;
-    (e: 'seeked'): void;
-    (e: 'waiting'): void;
-    (e: 'stalled'): void;
-    (e: 'playing'): void;
-    (e: 'canplay'): void;
-    (e: 'loadstart'): void;
-    (e: 'timeupdate'): void;
-    (e: 'ended'): void;
-    (e: 'error'): void;
-    (e: 'resolving'): void;
+    (e: PlayerEvent): void;
     (e: 'stream-change', id: string | null): void;
-    (e: 'autoplay-blocked'): void;
 }>();
 
 // The v10 player element owns the store; the media element (a native
 // video element or hlsjs-video, which forwards the same media API) plays.
 type PlayerElement = HTMLElement & { readonly store: VideoPlayerStore };
+type QualityState = NonNullable<ReturnType<typeof selectQuality>>;
+type VideoRendition = QualityState['videoRenditionList'][number];
+type CaptionState = NonNullable<ReturnType<typeof selectTextTrack>>;
+type CaptionTrackList = CaptionState['textTrackList'];
+type CaptionTrack = CaptionTrackList[number];
 
 const playerRef = ref<PlayerElement | null>(null);
 const mediaRef = ref<PlayableMedia | null>(null);
@@ -129,41 +139,100 @@ function streamIdForHeight(height: number | null | undefined): string | null {
     return props.streams.find((stream) => stream.height === height)?.id ?? null;
 }
 
+function isCaptionTrack(track: { kind: string }): boolean {
+    return track.kind === 'captions' || track.kind === 'subtitles';
+}
+
+function readQualityState(player: PlayerElement): QualityState | undefined {
+    try {
+        return selectQuality(player.store.state);
+    } catch {
+        // Engine mid-rebuild; the next store update retries.
+        return undefined;
+    }
+}
+
+function readCaptionState(player: PlayerElement): CaptionState | undefined {
+    try {
+        return selectTextTrack(player.store.state);
+    } catch {
+        // Engine mid-rebuild; the next store update retries.
+        return undefined;
+    }
+}
+
+// A skin-menu pick made while our props say otherwise is adopted and
+// emitted so the room persists the preference.
+function adoptSelectedRendition(selected: VideoRendition | null): boolean {
+    if (!selected || selected.height === appliedHeight) {
+        return false;
+    }
+    appliedHeight = selected.height ?? null;
+    emit('stream-change', streamIdForHeight(selected.height));
+    return true;
+}
+
 // Pin the engine rendition matching the chosen stream (auto releases the
-// pin so ABR decides again). A skin-menu pick made while our props say
-// otherwise is adopted and emitted so the room persists the preference.
+// pin so ABR decides again).
+function pinWantedRendition(quality: QualityState): void {
+    const wanted = heightForStreamId(props.streams, props.streamId);
+    if (wanted === appliedHeight) {
+        return;
+    }
+    const match =
+        wanted !== null
+            ? (quality.videoRenditionList.find((rendition) => rendition.height === wanted) ?? null)
+            : null;
+    quality.selectVideoRendition(match ? match.id : 'auto');
+    appliedHeight = wanted;
+}
+
 function syncQuality(): void {
     const player = playerRef.value;
     if (!player || !isHlsMedia.value) {
         return;
     }
-    let quality: ReturnType<typeof selectQuality>;
-    try {
-        quality = selectQuality(player.store.state);
-    } catch {
-        return;
-    }
+    const quality = readQualityState(player);
     if (!quality || quality.videoRenditionList.length === 0) {
         return;
     }
-    const wanted = heightForStreamId(props.streams, props.streamId);
     const selected = quality.videoRenditionList.find((rendition) => rendition.selected) ?? null;
     try {
-        if (selected && selected.height !== appliedHeight) {
-            appliedHeight = selected.height ?? null;
-            emit('stream-change', streamIdForHeight(selected.height));
-            return;
+        if (!adoptSelectedRendition(selected)) {
+            pinWantedRendition(quality);
         }
-        if (wanted === appliedHeight) {
-            return;
+    } catch {
+        // Engine mid-rebuild; the next store update retries.
+    }
+}
+
+function findShowingCaption(tracks: CaptionTrackList, managed: Set<string>): CaptionTrack | null {
+    return (
+        tracks.find(
+            (track) =>
+                isCaptionTrack(track) && track.mode === 'showing' && managed.has(track.label),
+        ) ?? null
+    );
+}
+
+function findCaptionByLabel(tracks: CaptionTrackList, label: string): CaptionTrack | null {
+    return tracks.find((track) => isCaptionTrack(track) && track.label === label) ?? null;
+}
+
+function applyCaptionSelection(
+    state: CaptionState,
+    showing: CaptionTrack | null,
+    entry: CaptionTrack | null,
+): void {
+    try {
+        if (showing !== null) {
+            // Replace the wrong managed track, or clear it when off.
+            state.selectSubtitlesTrack(entry ? entry.id : null);
+        } else if (entry) {
+            state.selectSubtitlesTrack(entry.id);
         }
-        const match =
-            wanted !== null
-                ? (quality.videoRenditionList.find((rendition) => rendition.height === wanted) ??
-                  null)
-                : null;
-        quality.selectVideoRendition(match ? match.id : 'auto');
-        appliedHeight = wanted;
+        // Otherwise the wanted track has no entry yet; the next store
+        // update retries.
     } catch {
         // Engine mid-rebuild; the next store update retries.
     }
@@ -177,50 +246,27 @@ function syncQuality(): void {
 // skipped, or cues still loading) waits for the next store update. Picks
 // from the skin are reported to the views separately (caption picks), so
 // nothing here needs to guess user intent.
+function convergeCaptions(player: PlayerElement): void {
+    const state = readCaptionState(player);
+    if (!state) {
+        return;
+    }
+    const managed = new Set(props.captions.map((track) => track.label));
+    const showing = findShowingCaption(state.textTrackList, managed);
+    const wanted = wantedCaptionLabel();
+    if (wanted === (showing?.label ?? null)) {
+        return;
+    }
+    const entry = wanted === null ? null : findCaptionByLabel(state.textTrackList, wanted);
+    applyCaptionSelection(state, showing, entry);
+}
+
 function syncCaptions(): void {
     const player = playerRef.value;
     if (!player || props.captions.length === 0) {
         return;
     }
-    let text: ReturnType<typeof selectTextTrack>;
-    try {
-        text = selectTextTrack(player.store.state);
-    } catch {
-        return;
-    }
-    if (!text) {
-        return;
-    }
-    const managed = new Set(props.captions.map((track) => track.label));
-    const isCaptionTrack = (track: { kind: string }) =>
-        track.kind === 'captions' || track.kind === 'subtitles';
-    const showing =
-        text.textTrackList.find(
-            (track) =>
-                isCaptionTrack(track) && track.mode === 'showing' && managed.has(track.label),
-        ) ?? null;
-    const wanted = wantedCaptionLabel();
-    if (wanted === (showing?.label ?? null)) {
-        return;
-    }
-    const entry =
-        wanted !== null
-            ? (text.textTrackList.find(
-                  (track) => isCaptionTrack(track) && track.label === wanted,
-              ) ?? null)
-            : null;
-    try {
-        if (showing !== null) {
-            // Replace the wrong managed track, or clear it when off.
-            text.selectSubtitlesTrack(entry ? entry.id : null);
-        } else if (entry) {
-            text.selectSubtitlesTrack(entry.id);
-        }
-        // Otherwise the wanted track has no entry yet; the next store
-        // update retries.
-    } catch {
-        // Engine mid-rebuild; the next store update retries.
-    }
+    convergeCaptions(player);
 }
 
 function onStoreChange(): void {
@@ -231,12 +277,12 @@ function onStoreChange(): void {
 // Source loading (engine flip, CORS mode and its fallback) lives in
 // useVideoSource; the skin's store updates stay here.
 const { isHlsMedia, crossOrigin, applySource, onMediaError, cancel } = useVideoSource({
-    src: () => props.src,
-    useHls: () => props.useHls,
-    mimeType: () => props.mimeType,
     media: () => mediaRef.value,
+    mimeType: () => props.mimeType,
     onError: () => emit('error'),
     onResolving: () => emit('resolving'),
+    src: () => props.src,
+    useHls: () => props.useHls,
 });
 
 function onLoadedMetadata(): void {
@@ -322,15 +368,15 @@ onBeforeUnmount(() => {
 });
 
 defineExpose({
-    play,
-    pause,
-    seek,
-    setPlaybackRate,
-    paused,
     currentTimeSec,
-    playbackRateValue,
     getMediaElement,
     getVolumeTarget,
+    pause,
+    paused,
+    play,
+    playbackRateValue,
+    seek,
+    setPlaybackRate,
 });
 </script>
 

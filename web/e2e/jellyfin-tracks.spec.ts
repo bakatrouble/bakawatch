@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { type Browser, type Locator, type Page, expect, test } from '@playwright/test';
+
 import { JELLYFIN, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -19,12 +20,12 @@ function itemPage(id: string): string {
     return `${JELLYFIN.base}/web/#/details?id=${id}`;
 }
 
-test('switching audio keeps the room playing; image subtitles are refused', async ({
-    page,
-    browser,
-}) => {
-    // Text frames the owner sends over its room socket. Listen before the
-    // room opens the socket.
+// Text frames the owner sends over its room socket. Listen before the room opens
+// the socket.
+async function startOwnedRoom(
+    page: Page,
+    browser: Browser,
+): Promise<{ sent: string[]; viewerPage: Page }> {
     const sent: string[] = [];
     page.on('websocket', (socket) => {
         socket.on('framesent', (frame) => {
@@ -42,18 +43,23 @@ test('switching audio keeps the room playing; image subtitles are refused', asyn
     await addMedia(page, itemPage(MOVIE));
     await expectReady(page, 0);
     await expectMedia(viewerPage);
+    return { sent, viewerPage };
+}
+
+async function playEverywhere(page: Page, viewerPage: Page): Promise<void> {
     await togglePlayback(page);
     await expectPlaying(page);
     await expectPlaying(viewerPage);
+}
 
-    // Audio menu: pick the second rendition.
+async function openAudioMenu(page: Page) {
     const settings = page.locator('.skin-settings-menu-trigger');
     await settings.click();
     await page.getByTestId('settings-row-audio').click();
-    const tracks = page.getByTestId('skin-track-menu');
+    return page.getByTestId('skin-track-menu');
+}
 
-    // Switch to German while playing. The owner's source changes, the room
-    // gets no play or pause, and the owner resumes at the room position.
+async function captureBeforeSwitch(page: Page, viewerPage: Page, sent: string[]) {
     await expect
         .poll(async () => (await mediaState(page))?.currentTime ?? 0, {
             timeout: TIMEOUTS.playback,
@@ -61,8 +67,10 @@ test('switching audio keeps the room playing; image subtitles are refused', asyn
         .toBeGreaterThan(2);
     const sourceBefore = (await mediaState(page))?.src ?? '';
     const viewerSourceBefore = (await mediaState(viewerPage))?.src ?? '';
-    const sentBefore = sent.length;
+    return { sentBefore: sent.length, sourceBefore, viewerSourceBefore };
+}
 
+async function pickGerman(tracks: Locator, page: Page, sourceBefore: string) {
     await tracks.getByTestId('skin-track-option-German').click();
     await expect(tracks.getByTestId('skin-track-option-German')).toHaveAttribute(
         'aria-checked',
@@ -72,6 +80,9 @@ test('switching audio keeps the room playing; image subtitles are refused', asyn
     await expect
         .poll(async () => (await mediaState(page))?.src ?? '', { timeout: TIMEOUTS.playback })
         .not.toBe(sourceBefore);
+}
+
+async function expectPlaybackSynced(page: Page, viewerPage: Page): Promise<void> {
     await expect
         .poll(
             async () => {
@@ -88,22 +99,60 @@ test('switching audio keeps the room playing; image subtitles are refused', asyn
             { timeout: TIMEOUTS.playback },
         )
         .toBe(true);
+}
 
+interface SwitchSyncContext {
+    sent: string[];
+    sentBefore: number;
+    viewerPage: Page;
+    viewerSourceBefore: string;
+}
+
+async function expectSwitchSynced({
+    sent,
+    sentBefore,
+    viewerPage,
+    viewerSourceBefore,
+}: SwitchSyncContext): Promise<void> {
     const afterSwitch = sent.slice(sentBefore);
     expect(afterSwitch.some((frame) => frame.includes('"type":"playback:pause"'))).toBe(false);
     expect(afterSwitch.some((frame) => frame.includes('"type":"playback:play"'))).toBe(false);
     expect(afterSwitch.some((frame) => frame.includes('"type":"viewer:media:preferences"'))).toBe(
         true,
     );
-
-    // The choice is per viewer: the other page keeps its own source.
     expect((await mediaState(viewerPage))?.src ?? '').toBe(viewerSourceBefore);
     await expectPlaying(viewerPage);
+}
 
-    // Subtitles: the text track is selectable, the image track cannot be chosen.
+async function openCaptionsMenu(page: Page) {
     await page.locator('[data-menu-back]').click();
     await page.getByTestId('settings-row-captions').click();
-    const captions = page.getByTestId('skin-track-menu');
+    return page.getByTestId('skin-track-menu');
+}
+
+test('switching audio keeps the room playing; image subtitles are refused', async ({
+    page,
+    browser,
+}) => {
+    const { sent, viewerPage } = await startOwnedRoom(page, browser);
+    await playEverywhere(page, viewerPage);
+
+    // Audio menu: pick the second rendition.
+    const tracks = await openAudioMenu(page);
+
+    // Switch to German while playing. The owner's source changes, the room
+    // gets no play or pause, and the owner resumes at the room position.
+    const { sentBefore, sourceBefore, viewerSourceBefore } = await captureBeforeSwitch(
+        page,
+        viewerPage,
+        sent,
+    );
+    await pickGerman(tracks, page, sourceBefore);
+    await expectPlaybackSynced(page, viewerPage);
+    await expectSwitchSynced({ sent, sentBefore, viewerPage, viewerSourceBefore });
+
+    // Subtitles: the text track is selectable, the image track cannot be chosen.
+    const captions = await openCaptionsMenu(page);
     await expect(captions.getByTestId('skin-track-option-English')).toBeEnabled({
         timeout: TIMEOUTS.ui,
     });

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {
-    Tooltip,
+    UiTooltip,
     TooltipContent,
     TooltipProvider,
     TooltipTrigger,
@@ -10,8 +10,8 @@ import {
 // name in a tooltip above the role pill. Rendered inside the list entry, which
 // is a button when the viewer has actions and a plain box otherwise.
 import { CircleAlert, LoaderCircle, Pause, Play } from '@lucide/vue';
-import type { Component } from 'vue';
-import { ref } from 'vue';
+import { type Component, ref } from 'vue';
+
 import type { PresenceUser } from '../composables/useRoomFeed';
 import { formatMs } from '../stores/room-presence';
 import { roleClass, roleLabel, stateLabel } from './presence-view';
@@ -44,7 +44,7 @@ function statusFill(user: PresenceUser): string {
         @pointerleave="rowHovered = false"
     >
         <tooltip-provider>
-            <tooltip :open="rowHovered" :delay-duration="0">
+            <ui-tooltip :open="rowHovered" :delay-duration="0">
                 <tooltip-trigger as-child>
                     <span
                         class="room-presence-role"
@@ -56,7 +56,7 @@ function statusFill(user: PresenceUser): string {
                 <tooltip-content side="top" class="tooltip-passthrough">
                     {{ roleLabel(user.role) }}
                 </tooltip-content>
-            </tooltip>
+            </ui-tooltip>
         </tooltip-provider>
         <span class="room-presence-name" data-testid="room-presence-name">
             {{ user.name }}

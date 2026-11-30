@@ -1,34 +1,33 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
-import type { HTMLAttributes } from 'vue';
-import { computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { type HTMLAttributes, computed, inject, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
 import { AVATAR_INJECTION_KEY } from './context';
 
-const props = withDefaults(
-    defineProps<{
-        class?: HTMLAttributes['class'];
-        src?: string;
-        alt?: string;
-        loading?: 'eager' | 'lazy';
-        referrerpolicy?:
-            | 'no-referrer'
-            | 'no-referrer-when-downgrade'
-            | 'origin'
-            | 'origin-when-cross-origin'
-            | 'same-origin'
-            | 'strict-origin'
-            | 'strict-origin-when-cross-origin'
-            | 'unsafe-url'
-            | '';
-        crossorigin?: 'anonymous' | 'use-credentials';
-    }>(),
-    {
-        // Radix's React AvatarImage has no lazy default; lazily-loaded avatars below
-        // the fold would sit on their fallback initials and diverge from the React
-        // mirror, so eager is the parity-correct default.
-        loading: 'eager',
-    },
-);
+// Radix's React AvatarImage has no lazy default; lazily-loaded avatars below
+// the fold would sit on their fallback initials and diverge from the React
+// mirror, so eager is the parity-correct default.
+const {
+    class: className,
+    loading = 'eager',
+    src: srcProp,
+} = defineProps<{
+    class?: HTMLAttributes['class'];
+    src?: string;
+    alt?: string;
+    loading?: 'eager' | 'lazy';
+    referrerpolicy?:
+        | 'no-referrer'
+        | 'no-referrer-when-downgrade'
+        | 'origin'
+        | 'origin-when-cross-origin'
+        | 'same-origin'
+        | 'strict-origin'
+        | 'strict-origin-when-cross-origin'
+        | 'unsafe-url'
+        | '';
+    crossorigin?: 'anonymous' | 'use-credentials';
+}>();
 
 const emit = defineEmits<{
     error: [event: Event];
@@ -40,7 +39,7 @@ const ctx = inject(AVATAR_INJECTION_KEY, null);
 const status = computed(() => ctx?.imageStatus.value ?? 'idle');
 
 watch(
-    () => props.src,
+    () => srcProp,
     (src) => {
         ctx?.setImageStatus(src ? 'loading' : 'idle');
     },
@@ -54,7 +53,9 @@ const imageRef = ref<HTMLImageElement | null>(null);
 // complete image with pixels is loaded; a complete image without them failed.
 onMounted(() => {
     const el = imageRef.value;
-    if (!el?.complete) return;
+    if (!el?.complete) {
+        return;
+    }
     ctx?.setImageStatus(el.naturalWidth > 0 ? 'loaded' : 'error');
 });
 
@@ -82,7 +83,7 @@ function handleLoad(event: Event) {
         :loading="loading"
         :referrerpolicy="referrerpolicy"
         :crossorigin="crossorigin"
-        :class="cn('aspect-square size-full object-cover', props.class)"
+        :class="cn('aspect-square size-full object-cover', className)"
         data-uipkge
         data-slot="avatar-image"
         @error="handleError"

@@ -1,8 +1,9 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiSlider' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { SliderRootProps } from 'reka-ui';
 import {
+    type SliderRootProps,
     SliderRange,
     SliderRoot,
     SliderThumb,
@@ -14,8 +15,7 @@ import {
     TooltipRoot,
     TooltipTrigger,
 } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { computed, ref, useAttrs, watch } from 'vue';
+import { type HTMLAttributes, computed, ref, useAttrs, watch } from 'vue';
 
 export interface SliderMark {
     label: string;
@@ -51,11 +51,11 @@ const props = withDefaults(
         }
     >(),
     {
-        min: 0,
-        max: 100,
-        step: 1,
         included: true,
+        max: 100,
+        min: 0,
         size: 'default',
+        step: 1,
         tooltip: true,
     },
 );
@@ -74,24 +74,26 @@ const innerValue = ref<number[]>([]);
 
 watch(
     () => props.modelValue,
-    (v) => {
+    (nextValue) => {
         const dflt = props.range ? [props.min, props.max] : [props.min];
-        if (v == null) {
+        if (nextValue == null) {
             innerValue.value = dflt;
             return;
         }
         if (props.range) {
-            const arr = Array.isArray(v) ? v : [v, props.max];
+            const arr = Array.isArray(nextValue) ? nextValue : [nextValue, props.max];
             innerValue.value = [arr[0] ?? props.min, arr[1] ?? props.max];
         } else {
-            innerValue.value = Array.isArray(v) ? v : [v];
+            innerValue.value = Array.isArray(nextValue) ? nextValue : [nextValue];
         }
     },
     { immediate: true },
 );
 
 function handleUpdate(val: number[] | undefined) {
-    if (!val) return;
+    if (!val) {
+        return;
+    }
     innerValue.value = val;
     if (props.range) {
         emits('update:modelValue', [val[0], val[1]] as [number, number]);
@@ -104,7 +106,9 @@ function handleUpdate(val: number[] | undefined) {
 }
 
 function handleCommit(val: number[] | undefined) {
-    if (!val) return;
+    if (!val) {
+        return;
+    }
     if (props.range) {
         emits('valueCommit', [val[0], val[1]] as [number, number]);
     } else if (Array.isArray(props.modelValue)) {
@@ -116,34 +120,35 @@ function handleCommit(val: number[] | undefined) {
 
 /* ── layout helpers ── */
 const orientation = computed(() => {
-    if (props.vertical) return 'vertical';
+    if (props.vertical) {
+        return 'vertical';
+    }
     return props.orientation ?? 'horizontal';
 });
 
 const isHorizontal = computed(() => orientation.value === 'horizontal');
 
 // Default track matches shadcn-ish h-1.5 (aligned with React).
-const trackSize = computed(() =>
-    props.size === 'small'
-        ? isHorizontal.value
-            ? 'h-1'
-            : 'w-1'
-        : isHorizontal.value
-          ? 'h-1.5'
-          : 'w-1.5',
-);
+const trackSize = computed(() => {
+    if (props.size === 'small') {
+        return isHorizontal.value ? 'h-1' : 'w-1';
+    }
+    return isHorizontal.value ? 'h-1.5' : 'w-1.5';
+});
 
 const thumbSize = computed(() => (props.size === 'small' ? 'size-3' : 'size-4'));
 
 /* ── marks ── */
 const markList = computed(() => {
-    if (!props.marks) return [];
+    if (!props.marks) {
+        return [];
+    }
     const entries = Object.entries(props.marks).map(([key, val]) => {
         const num = Number(key);
         const label = typeof val === 'string' ? val : val.label;
         const style = typeof val === 'string' ? undefined : val.style;
         const pct = ((num - props.min) / (props.max - props.min)) * 100;
-        return { value: num, label, style, pct };
+        return { label, pct, style, value: num };
     });
     entries.sort((a, b) => a.value - b.value);
     return entries;
@@ -151,7 +156,9 @@ const markList = computed(() => {
 
 /* ── step dots ── */
 const dotList = computed(() => {
-    if (!props.dots) return [];
+    if (!props.dots) {
+        return [];
+    }
     const list: number[] = [];
     const count = Math.floor((props.max - props.min) / props.step);
     for (let i = 0; i <= count; i++) {
@@ -163,9 +170,11 @@ const dotList = computed(() => {
 /* ── tooltip ── */
 const showTooltip = computed(() => props.tooltip !== false);
 
-function formatTooltip(v: number) {
-    if (typeof props.tooltip === 'function') return props.tooltip(v);
-    return String(v);
+function formatTooltip(value: number) {
+    if (typeof props.tooltip === 'function') {
+        return props.tooltip(value);
+    }
+    return String(value);
 }
 
 /* ── delegated reka props ── */
@@ -187,9 +196,9 @@ const delegated = reactiveOmit(
 
 const rootProps = computed(() => ({
     ...delegated,
+    inverted: props.reverse,
     modelValue: innerValue.value,
     orientation: orientation.value,
-    inverted: props.reverse,
 }));
 </script>
 
@@ -338,48 +347,3 @@ const rootProps = computed(() => ({
         </div>
     </tooltip-provider>
 </template>
-
-<style>
-/*
-  Subtle motion suite for slider:
-  - Range fill + thumb position ease on keyboard / programmatic steps
-  - Press scale on thumb (CSS `scale`, not `transform` — primitives set transform inline)
-  - While the root is :active (pointer drag / track scrub), drop positional transitions so the
-    thumb and fill track the pointer 1:1 with no lag
-  - prefers-reduced-motion kills all of it
-*/
-@media (prefers-reduced-motion: no-preference) {
-    [data-slot='slider-range'] {
-        transition-property: left, right, top, bottom;
-        transition-duration: 150ms;
-        transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    [data-slot='slider-thumb'] {
-        scale: 1;
-        transition-property: color, box-shadow, border-color, scale, left, right, top, bottom;
-        transition-duration: 150ms;
-        transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-    }
-
-    [data-slot='slider-thumb']:active:not([data-disabled]) {
-        scale: 0.94;
-        transition-duration: 100ms;
-    }
-
-    /* Instant follow while pointer is down — keyboard still gets the ease above */
-    [data-slot='slider']:active [data-slot='slider-range'],
-    [data-slot='slider']:active [data-slot='slider-thumb'] {
-        transition-property: color, box-shadow, border-color, scale;
-        transition-duration: 100ms;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    [data-slot='slider-range'],
-    [data-slot='slider-thumb'] {
-        transition: none !important;
-        scale: 1 !important;
-    }
-}
-</style>

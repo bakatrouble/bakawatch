@@ -1,12 +1,39 @@
 // The Settings dialog: reachable for anonymous visitors (gear) and logged-in
 // users (account menu); the mobile room layout choice is stored and kept
 // across reloads. Phone viewport 390x844 for the layout choice.
-import { expect, type Page, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+
 import { TIMEOUTS } from './support/config';
-import { enterRandomRoom, MOBILE_LAYOUT_KEY, registerViaApi } from './support/helpers';
+import { MOBILE_LAYOUT_KEY, enterRandomRoom, registerViaApi } from './support/helpers';
 
 function settingsDialog(page: Page) {
     return page.getByTestId('settings-dialog');
+}
+
+async function chooseLayout(page: Page, layout: 'sheet' | 'panel'): Promise<void> {
+    await page.getByTestId('account-preferences').click();
+    const dialog = settingsDialog(page);
+    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
+    await dialog.getByTestId(`settings-layout-${layout}-option`).click();
+    await expect(dialog.getByTestId(`settings-layout-${layout}-option`)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await dialog.getByTestId('settings-done').click();
+    await expect(dialog).toBeHidden();
+}
+
+/** Opens Settings and checks which layout is the chosen one. */
+async function expectLayoutChosen(page: Page, layout: 'sheet' | 'panel'): Promise<void> {
+    await page.getByTestId('account-preferences').click();
+    const dialog = settingsDialog(page);
+    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(dialog.getByTestId(`settings-layout-${layout}-option`)).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await dialog.getByTestId('settings-done').click();
+    await expect(dialog).toBeHidden();
 }
 
 test('the anonymous gear opens Settings on the landing page and in a room', async ({ page }) => {
@@ -32,33 +59,7 @@ test('a logged-in user reaches Settings from the account menu', async ({ page })
 });
 
 test.describe('mobile room layout', () => {
-    test.use({ viewport: { width: 390, height: 844 } });
-
-    async function chooseLayout(page: Page, layout: 'sheet' | 'panel'): Promise<void> {
-        await page.getByTestId('account-preferences').click();
-        const dialog = settingsDialog(page);
-        await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
-        await dialog.getByTestId(`settings-layout-${layout}-option`).click();
-        await expect(dialog.getByTestId(`settings-layout-${layout}-option`)).toHaveAttribute(
-            'aria-pressed',
-            'true',
-        );
-        await dialog.getByTestId('settings-done').click();
-        await expect(dialog).toBeHidden();
-    }
-
-    /** Opens Settings and checks which layout is the chosen one. */
-    async function expectLayoutChosen(page: Page, layout: 'sheet' | 'panel'): Promise<void> {
-        await page.getByTestId('account-preferences').click();
-        const dialog = settingsDialog(page);
-        await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
-        await expect(dialog.getByTestId(`settings-layout-${layout}-option`)).toHaveAttribute(
-            'aria-pressed',
-            'true',
-        );
-        await dialog.getByTestId('settings-done').click();
-        await expect(dialog).toBeHidden();
-    }
+    test.use({ viewport: { height: 844, width: 390 } });
 
     test('the layout choice is stored and kept across reloads', async ({ page }) => {
         await enterRandomRoom(page);

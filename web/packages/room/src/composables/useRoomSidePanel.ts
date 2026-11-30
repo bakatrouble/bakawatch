@@ -4,7 +4,7 @@
 // slides in from the right and pushes the video left; the CSS owns the motion.
 
 import { useMediaQuery, useSwipe } from '@vueuse/core';
-import { computed, nextTick, type Ref, watch } from 'vue';
+import { type Ref, computed, nextTick, watch } from 'vue';
 
 // Same breakpoint as the desktop column (Tailwind lg) and the sidebar default.
 export const WIDE_LAYOUT_QUERY = '(min-width: 1024px)';
@@ -54,8 +54,6 @@ export function useRoomSidePanel(options: RoomSidePanelOptions) {
     }
 
     useSwipe(options.layoutEl, {
-        threshold: SWIPE_THRESHOLD_PX,
-        passive: true,
         onSwipeEnd: (_event, direction) => {
             if (isWide.value || options.sheetMode.value) {
                 return;
@@ -66,6 +64,8 @@ export function useRoomSidePanel(options: RoomSidePanelOptions) {
                 options.collapsed.value = true;
             }
         },
+        passive: true,
+        threshold: SWIPE_THRESHOLD_PX,
     });
 
     return { isWide, mobilePanelOpen };

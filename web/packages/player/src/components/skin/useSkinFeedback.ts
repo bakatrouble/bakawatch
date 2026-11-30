@@ -1,13 +1,18 @@
 // Transient player-skin feedback: the status announcer's message and the
 // flashing indicator object (playback, seek, volume, status).
 import { onBeforeUnmount, ref } from 'vue';
+
 import type { SkinIndicatorState } from './SkinIndicator.vue';
 
-export interface SkinFeedbackEmits {
-    (e: 'poke'): void;
-    (e: 'toggle-controls'): void;
-    (e: 'hide-controls'): void;
-    (e: 'toggle-fullscreen'): void;
+export type SkinFeedbackEmits = (
+    e: 'poke' | 'toggle-controls' | 'hide-controls' | 'toggle-fullscreen',
+) => void;
+
+function volumeLevel(volume: number, muted: boolean): 'off' | 'low' | 'high' {
+    if (muted || volume === 0) {
+        return 'off';
+    }
+    return volume < 0.5 ? 'low' : 'high';
 }
 
 export function useSkinFeedback() {
@@ -38,13 +43,6 @@ export function useSkinFeedback() {
         }, 1000);
     }
 
-    function volumeLevel(volume: number, muted: boolean): 'off' | 'low' | 'high' {
-        if (muted || volume === 0) {
-            return 'off';
-        }
-        return volume < 0.5 ? 'low' : 'high';
-    }
-
     onBeforeUnmount(() => {
         if (indicatorTimer !== null) {
             window.clearTimeout(indicatorTimer);
@@ -54,7 +52,7 @@ export function useSkinFeedback() {
         }
     });
 
-    return { announceMessage, indicator, announce, flash, volumeLevel };
+    return { announce, announceMessage, flash, indicator, volumeLevel };
 }
 
 export type SkinFeedback = ReturnType<typeof useSkinFeedback>;

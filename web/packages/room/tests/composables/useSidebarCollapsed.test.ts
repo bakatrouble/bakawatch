@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { useSidebarCollapsed } from '../../src/composables/useSidebarCollapsed';
 
 // vueuse reads the window when it is imported, so the stub is installed first.
@@ -7,31 +8,31 @@ import { useSidebarCollapsed } from '../../src/composables/useSidebarCollapsed';
 const env = vi.hoisted(() => {
     const map = new Map<string, string>();
     const local = {
-        getItem: (key: string) => map.get(key) ?? null,
-        setItem: (key: string, value: string) => {
-            map.set(key, value);
-        },
-        removeItem: (key: string) => {
-            map.delete(key);
-        },
         clear: () => map.clear(),
+        getItem: (key: string) => map.get(key) ?? null,
         key: () => null,
         get length() {
             return map.size;
         },
+        removeItem: (key: string) => {
+            map.delete(key);
+        },
+        setItem: (key: string, value: string) => {
+            map.set(key, value);
+        },
     };
     const viewport = { wide: false };
     Object.assign(globalThis, {
+        document: { createElement: () => ({ style: {} }) },
         window: {
             localStorage: local,
             matchMedia: (query: string) => ({
+                addEventListener: () => undefined,
                 matches: viewport.wide,
                 media: query,
-                addEventListener: () => undefined,
                 removeEventListener: () => undefined,
             }),
         },
-        document: { createElement: () => ({ style: {} }) },
     });
     return { map, viewport };
 });

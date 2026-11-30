@@ -13,44 +13,38 @@ import SkinTimeSlider from './SkinTimeSlider.vue';
 import SkinTopControls from './SkinTopControls.vue';
 import SkinVolumeControl from './SkinVolumeControl.vue';
 
-withDefaults(
-    defineProps<{
-        visible?: boolean;
-        started?: boolean;
-        narrow?: boolean;
-        lt200?: boolean;
-        lt240?: boolean;
-        lt280?: boolean;
-        lt360?: boolean;
-        lt384?: boolean;
-        lt480?: boolean;
-        fullscreenSupported?: boolean;
-        isFullscreen?: boolean;
-        // Chapters of the current item; fewer than two draws no chapter UI.
-        chapters?: ChapterMark[];
-        // SponsorBlock segments of the item the room shows.
-        sponsorMarks?: SponsorMark[];
-    }>(),
-    {
-        chapters: () => [],
-        sponsorMarks: () => [],
-        visible: true,
-        started: false,
-        narrow: false,
-        lt200: false,
-        lt240: false,
-        lt280: false,
-        lt360: false,
-        lt384: false,
-        lt480: false,
-        fullscreenSupported: false,
-        isFullscreen: false,
-    },
-);
+const {
+    visible = true,
+    started = false,
+    narrow = false,
+    lt200 = false,
+    lt240 = false,
+    lt360 = false,
+    lt384 = false,
+    fullscreenSupported = false,
+    isFullscreen = false,
+    chapters = [],
+    sponsorMarks = [],
+} = defineProps<{
+    visible?: boolean;
+    started?: boolean;
+    narrow?: boolean;
+    lt200?: boolean;
+    lt240?: boolean;
+    lt280?: boolean;
+    lt360?: boolean;
+    lt384?: boolean;
+    lt480?: boolean;
+    fullscreenSupported?: boolean;
+    isFullscreen?: boolean;
+    // Chapters of the current item; fewer than two draws no chapter UI.
+    chapters?: ChapterMark[];
+    // SponsorBlock segments of the item the room shows.
+    sponsorMarks?: SponsorMark[];
+}>();
 const emit = defineEmits<{
-    (e: 'toggle-fullscreen'): void;
+    (e: 'toggle-fullscreen' | 'poke'): void;
     (e: 'menu-open', open: boolean): void;
-    (e: 'poke'): void;
 }>();
 
 // Frosted pill background. Rendered as a sibling layer *behind* the controls rather

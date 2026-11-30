@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     describePlaylistRow,
     parsePlaylistPreview,
@@ -8,27 +9,27 @@ import {
 describe('parsePlaylistPreview', () => {
     it('reads the thumbnail, the total count and the truncation of a Jellyfin preview', () => {
         const parsed = parsePlaylistPreview({
-            type: 'playlist:preview:result',
-            previewId: 'p1',
-            truncated: true,
-            totalCount: 40,
             entries: [
                 {
+                    duplicate: false,
                     entryId: 'entry-0',
                     index: 0,
-                    title: 'S01E01 – Pilot',
                     isLive: false,
-                    duplicate: false,
                     thumbnailUrl: '/api/media/proxy/tok1',
+                    title: 'S01E01 – Pilot',
                 },
                 {
+                    duplicate: false,
                     entryId: 'entry-1',
                     index: 1,
-                    title: 'S01E02 – Second',
                     isLive: false,
-                    duplicate: false,
+                    title: 'S01E02 – Second',
                 },
             ],
+            previewId: 'p1',
+            totalCount: 40,
+            truncated: true,
+            type: 'playlist:preview:result',
         });
         expect(parsed?.totalCount).toBe(40);
         expect(parsed?.truncated).toBe(true);
@@ -40,11 +41,11 @@ describe('parsePlaylistPreview', () => {
 describe('describePlaylistRow', () => {
     it('uses the URL as the label when there is no title', () => {
         const view = describePlaylistRow({
-            name: '',
-            ingestStatus: 'resolving',
             ingestError: null,
-            sourceUrl: 'https://example.com/v.mp4',
+            ingestStatus: 'resolving',
+            name: '',
             playableUrl: '',
+            sourceUrl: 'https://example.com/v.mp4',
         });
         expect(view.label).toBe('https://example.com/v.mp4');
         expect(view.statusKind).toBe('resolving');
@@ -52,11 +53,11 @@ describe('describePlaylistRow', () => {
 
     it('prefers the title once metadata arrives', () => {
         const view = describePlaylistRow({
-            name: 'Real Title',
-            ingestStatus: 'ready',
             ingestError: null,
-            sourceUrl: 'https://example.com/v.mp4',
+            ingestStatus: 'ready',
+            name: 'Real Title',
             playableUrl: 'https://example.com/v.mp4',
+            sourceUrl: 'https://example.com/v.mp4',
         });
         expect(view.label).toBe('Real Title');
         expect(view.statusKind).toBe('ready');
@@ -67,11 +68,11 @@ describe('describePlaylistRow', () => {
 
     it('shows loading without thumbnail or duration while resolving', () => {
         const view = describePlaylistRow({
-            name: 'https://example.com/v.mp4',
-            ingestStatus: 'resolving',
             ingestError: null,
-            sourceUrl: 'https://example.com/v.mp4',
+            ingestStatus: 'resolving',
+            name: 'https://example.com/v.mp4',
             playableUrl: '',
+            sourceUrl: 'https://example.com/v.mp4',
         });
         expect(view.statusKind).toBe('resolving');
         expect(view.statusText).toBe('Resolving...');
@@ -81,11 +82,11 @@ describe('describePlaylistRow', () => {
 
     it('shows the ingest error text when failed', () => {
         const view = describePlaylistRow({
-            name: 'https://example.com/v.mp4',
-            ingestStatus: 'error',
             ingestError: 'metadata failed',
-            sourceUrl: 'https://example.com/v.mp4',
+            ingestStatus: 'error',
+            name: 'https://example.com/v.mp4',
             playableUrl: '',
+            sourceUrl: 'https://example.com/v.mp4',
         });
         expect(view.statusKind).toBe('error');
         expect(view.statusText).toBe('metadata failed');
@@ -95,11 +96,11 @@ describe('describePlaylistRow', () => {
 
     it('falls back to a generic error when the message is missing', () => {
         const view = describePlaylistRow({
-            name: 'https://example.com/v.mp4',
-            ingestStatus: 'error',
             ingestError: null,
-            sourceUrl: 'https://example.com/v.mp4',
+            ingestStatus: 'error',
+            name: 'https://example.com/v.mp4',
             playableUrl: '',
+            sourceUrl: 'https://example.com/v.mp4',
         });
         expect(view.statusText).toBe('error');
     });
@@ -107,10 +108,10 @@ describe('describePlaylistRow', () => {
     it('keeps an empty title row parseable so the URL still shows', () => {
         const parsed = parseSnapshotItem({
             id: 'item-1',
-            name: '',
             ingestStatus: 'resolving',
-            sourceUrl: 'https://example.com/v.mp4',
+            name: '',
             playableUrl: '',
+            sourceUrl: 'https://example.com/v.mp4',
         });
         expect(parsed).not.toBeNull();
         expect(describePlaylistRow(parsed).label).toBe('https://example.com/v.mp4');
@@ -118,12 +119,12 @@ describe('describePlaylistRow', () => {
 
     it('carries the author when the snapshot stamps one', () => {
         const parsed = parseSnapshotItem({
-            id: 'item-1',
-            name: 'Some Video',
-            ingestStatus: 'ready',
-            sourceUrl: 'https://example.com/v.mp4',
-            playableUrl: 'https://example.com/v.mp4',
             author: 'Some Channel',
+            id: 'item-1',
+            ingestStatus: 'ready',
+            name: 'Some Video',
+            playableUrl: 'https://example.com/v.mp4',
+            sourceUrl: 'https://example.com/v.mp4',
         });
         expect(parsed?.author).toBe('Some Channel');
     });
@@ -131,10 +132,10 @@ describe('describePlaylistRow', () => {
     it('reads a missing author as null so author-less items stay readable', () => {
         const parsed = parseSnapshotItem({
             id: 'item-1',
-            name: 'Some Video',
             ingestStatus: 'ready',
-            sourceUrl: 'https://example.com/v.mp4',
+            name: 'Some Video',
             playableUrl: 'https://example.com/v.mp4',
+            sourceUrl: 'https://example.com/v.mp4',
         });
         expect(parsed?.author).toBeNull();
     });

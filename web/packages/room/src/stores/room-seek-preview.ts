@@ -2,6 +2,7 @@
 // cleared or 5 s after the last update. One timer per store instance; the
 // room store owns the ref so resetRoom() can drop it.
 import { computed, ref } from 'vue';
+
 import { formatMs } from './room-presence';
 
 interface ActiveSeekPreview {
@@ -46,5 +47,5 @@ export function useSeekPreview() {
         return `${preview.name} is seeking to ${formatMs(preview.targetMs)}`;
     });
 
-    return { seekPreview, seekPreviewText, clearSeekPreview, showSeekPreview };
+    return { clearSeekPreview, seekPreview, seekPreviewText, showSeekPreview };
 }

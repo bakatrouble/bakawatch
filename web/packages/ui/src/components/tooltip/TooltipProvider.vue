@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { TooltipProviderProps } from 'reka-ui';
-import { TooltipProvider } from 'reka-ui';
+import { type TooltipProviderProps, TooltipProvider } from 'reka-ui';
 
 // Defaults follow Radix conventions: 700ms open delay for ambient tooltips,
 // 300ms skip-delay so once one tooltip opens, neighbors skip the wait.
@@ -11,7 +10,7 @@ const props = withDefaults(defineProps<TooltipProviderProps>(), {
 </script>
 
 <template>
-    <tooltip-provider v-bind="props">
+    <tooltip-provider v-bind="$props">
         <slot />
     </tooltip-provider>
 </template>

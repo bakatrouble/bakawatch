@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { addPlaylistUrl } from '../../src/http/playlist';
 import { ApiError } from '../../src/types';
 
@@ -24,8 +25,8 @@ vi.mock('@bakawatch/shared/telemetry/events.ts', () => ({
 function refusal(status: number, type: string, detail: string): void {
     addUrlMock.mockResolvedValueOnce({
         data: undefined,
-        error: { type, title: 'Bad Request', status, detail },
-        response: new Response(JSON.stringify({ type, detail }), { status }),
+        error: { detail, status, title: 'Bad Request', type },
+        response: Response.json({ detail, type }, { status }),
     });
 }
 
@@ -65,18 +66,33 @@ describe('addPlaylistUrl failures', () => {
     });
 
     it.each([
-        ['422 unprocessable_entity', 422, 'unprocessable_entity', 'Unprocessable Entity'],
-        ['415 unsupported_media_type', 415, 'unsupported_media_type', 'Unsupported Media Type'],
-        ['400 bad_request', 400, 'bad_request', 'Bad Request'],
-        ['400 invalid_payload', 400, 'invalid_payload', 'Bad Request'],
+        {
+            code: 'unprocessable_entity',
+            label: '422 unprocessable_entity',
+            status: 422,
+            title: 'Unprocessable Entity',
+        },
+        {
+            code: 'unsupported_media_type',
+            label: '415 unsupported_media_type',
+            status: 415,
+            title: 'Unsupported Media Type',
+        },
+        { code: 'bad_request', label: '400 bad_request', status: 400, title: 'Bad Request' },
+        {
+            code: 'invalid_payload',
+            label: '400 invalid_payload',
+            status: 400,
+            title: 'Bad Request',
+        },
     ])(
-        'answers a malformed body (%s) with the refused-request sentence',
-        async (_, status, code, title) => {
+        'answers a malformed body ($label) with the refused-request sentence',
+        async ({ code, status, title }) => {
             const type = `bakawatch:problem:${code}`;
             addUrlMock.mockResolvedValueOnce({
                 data: undefined,
-                error: { type, title, status },
-                response: new Response(JSON.stringify({ type, title, status }), { status }),
+                error: { status, title, type },
+                response: Response.json({ status, title, type }, { status }),
             });
             const error = await rejectionOf(addPlaylistUrl('room-1', 'https://example.com/a.mp4'));
             expect(error.code).toBe('playlist-malformed');
@@ -88,7 +104,7 @@ describe('addPlaylistUrl failures', () => {
         const type = 'bakawatch:problem:room_not_found';
         addUrlMock.mockResolvedValueOnce({
             data: undefined,
-            error: { type, title: 'Not Found', status: 404 },
+            error: { status: 404, title: 'Not Found', type },
             response: new Response('{}', { status: 404 }),
         });
         const error = await rejectionOf(addPlaylistUrl('room-1', 'https://example.com/a.mp4'));

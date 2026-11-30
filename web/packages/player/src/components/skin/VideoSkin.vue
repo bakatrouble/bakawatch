@@ -5,27 +5,28 @@ queries are driven by a // ResizeObserver into breakpoint flags). The default sl
 <script setup lang="ts">
 import {
     ContainerElement,
+    type VideoPlayerStore,
     selectControls,
     selectPlayback,
-    type VideoPlayerStore,
 } from '@videojs/html';
 import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
 import type { ChapterMark } from '../../chapters';
 import type { SponsorMark } from '../../sponsorblock';
 import SkinCenterControls from './SkinCenterControls.vue';
 import SkinControlBar from './SkinControlBar.vue';
 import SkinFeedback from './SkinFeedback.vue';
 import SkinOverlays from './SkinOverlays.vue';
-import SkinSubtitleStyleDialog from './SkinSubtitleStyleDialog.vue';
 import SkinSubtitles from './SkinSubtitles.vue';
+import SkinSubtitleStyleDialog from './SkinSubtitleStyleDialog.vue';
 import type { PlayerHost } from './usePlayerSkin';
 
 // Chapters of the current item, drawn on the seekbar; empty for none.
-withDefaults(defineProps<{ chapters?: ChapterMark[]; sponsorMarks?: SponsorMark[] }>(), {
-    chapters: () => [],
-    sponsorMarks: () => [],
-});
+const { chapters = [], sponsorMarks = [] } = defineProps<{
+    chapters?: ChapterMark[];
+    sponsorMarks?: SponsorMark[];
+}>();
 
 // The library's container: it registers with the player, and its controls feature tracks
 // pointer activity and the idle timer, publishing controlsVisible in the store.
@@ -50,7 +51,7 @@ const coarsePointer = useMediaQuery('(pointer: coarse)');
 // Same breakpoint source as the previous ResizeObserver: the root's
 // content width.
 useResizeObserver(rootRef, (entries) => {
-    const entry = entries[0];
+    const [entry] = entries;
     if (entry) {
         width.value = entry.contentRect.width;
     }
@@ -162,21 +163,18 @@ async function toggleFullscreen(): Promise<void> {
     }
 }
 
-onMounted(() => {
-    playerEl.value = (rootRef.value?.closest('video-player') as PlayerHost | null) ?? null;
-    const store: VideoPlayerStore | null = playerEl.value?.store ?? null;
-    if (store) {
-        try {
-            storeUnsubscribe = store.subscribe(() => {
-                refreshStarted();
-                refreshControls();
-            });
-        } catch {
-            storeUnsubscribe = null;
-        }
+function subscribeStore(store: VideoPlayerStore): void {
+    try {
+        storeUnsubscribe = store.subscribe(() => {
+            refreshStarted();
+            refreshControls();
+        });
+    } catch {
+        storeUnsubscribe = null;
     }
-    refreshStarted();
-    refreshControls();
+}
+
+function detectFullscreenSupport(): void {
     try {
         fullscreenSupported.value =
             document.fullscreenEnabled ||
@@ -185,6 +183,21 @@ onMounted(() => {
     } catch {
         fullscreenSupported.value = false;
     }
+}
+
+function syncInitialState(): void {
+    refreshStarted();
+    refreshControls();
+    detectFullscreenSupport();
+}
+
+onMounted(() => {
+    playerEl.value = (rootRef.value?.closest('video-player') as PlayerHost | null) ?? null;
+    const store: VideoPlayerStore | null = playerEl.value?.store ?? null;
+    if (store) {
+        subscribeStore(store);
+    }
+    syncInitialState();
     const root = rootRef.value;
     if (root) {
         width.value = root.clientWidth;
@@ -203,7 +216,7 @@ onBeforeUnmount(() => {
     storeUnsubscribe = null;
 });
 
-defineExpose({ toggleFullscreen, menuOpen, visible });
+defineExpose({ menuOpen, toggleFullscreen, visible });
 </script>
 
 <template>

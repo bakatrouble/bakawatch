@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { SelectSeparatorProps } from 'reka-ui';
-import { SelectSeparator } from 'reka-ui';
+import { type SelectSeparatorProps, SelectSeparator } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<SelectSeparatorProps & { class?: HTMLAttributes['class'] }>();

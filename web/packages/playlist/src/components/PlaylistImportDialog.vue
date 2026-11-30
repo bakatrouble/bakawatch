@@ -8,31 +8,32 @@ controller.clearPreview. Results arrive on the // controller via the client subs
 <script setup lang="ts">
 import LoadingRows from '@bakawatch/common/components/LoadingRows.vue';
 import { useErrorToast } from '@bakawatch/core/composables/useErrorToast.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
     DialogContent,
     DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    Dialog as UiDialog,
+    UiDialog,
 } from '@bakawatch/ui/components/dialog/index.ts';
 import { computed, ref, watch } from 'vue';
+
 import { selectableEntryIds, toggleSelected } from '../composables/playlistImport';
 import type { PlaylistController } from '../composables/usePlaylist';
 
-const props = defineProps<{ controller: PlaylistController }>();
+const { controller: controllerProp } = defineProps<{ controller: PlaylistController }>();
 
 const selected = ref<string[]>([]);
 
 // Top-level refs unwrap in the template; the controller object itself is
 // not reactive, so alias them here instead of reaching through it there.
-const preview = props.controller.preview;
-const previewPending = props.controller.previewPending;
-const previewError = props.controller.previewError;
-const importResult = props.controller.importResult;
-const importPending = props.controller.importPending;
-const importError = props.controller.importError;
+const { preview } = controllerProp;
+const { previewPending } = controllerProp;
+const { previewError } = controllerProp;
+const { importResult } = controllerProp;
+const { importPending } = controllerProp;
+const { importError } = controllerProp;
 // Failures are toasts now; a failed preview no longer keeps the dialog open.
 useErrorToast(() => previewError.value, 'Playlist preview');
 useErrorToast(() => importError.value, 'Playlist import');
@@ -63,12 +64,12 @@ async function onImport(): Promise<void> {
     if (!preview.value) {
         return;
     }
-    await props.controller.confirmImport(preview.value.previewId, [...selected.value]);
+    await controllerProp.confirmImport(preview.value.previewId, [...selected.value]);
 }
 
 function dismiss(): void {
     selected.value = [];
-    props.controller.clearPreview();
+    controllerProp.clearPreview();
 }
 
 function onOpenChange(next: boolean): void {

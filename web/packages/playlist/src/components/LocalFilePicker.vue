@@ -3,6 +3,7 @@
 // Mounted once on the room page; registers its open function with the
 // localMediaFiles module so the composables can open it.
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+
 import { registerFileInput } from '../composables/localMediaFiles';
 
 const input = ref<HTMLInputElement | null>(null);
@@ -32,7 +33,7 @@ function open(accept: string, multiple: boolean): Promise<File[]> {
 }
 
 function onChange(): void {
-    finish(Array.from(input.value?.files ?? []));
+    finish([...(input.value?.files ?? [])]);
 }
 
 onMounted(() => {

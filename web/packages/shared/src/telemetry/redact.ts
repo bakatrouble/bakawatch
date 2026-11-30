@@ -15,13 +15,13 @@
 const REDACTED = '[REDACTED]';
 
 /** Attribute keys whose value must never leave the browser. */
-const SENSITIVE_KEY_PATTERN = /(password|secret|token|cookie|auth|session)/i;
+const SENSITIVE_KEY_PATTERN = /(?<keyword>password|secret|token|cookie|auth|session)/i;
 
 /** Matches the query (and fragment) of an absolute http(s) URL in free text. */
-const URL_QUERY_PATTERN = /(https?:\/\/[^\s?"'#]+)\?[^#'"\s]*/g;
+const URL_QUERY_PATTERN = /(?<url>https?:\/\/[^\s?"'#]+)\?[^#'"\s]*/g;
 
 /** Matches a fragment left over after query stripping. */
-const URL_FRAGMENT_PATTERN = /(https?:\/\/[^\s?"'#]+)#[^\s"'\\]*/g;
+const URL_FRAGMENT_PATTERN = /(?<url>https?:\/\/[^\s?"'#]+)#[^\s"'\\]*/g;
 
 function isSensitiveKey(key: string): boolean {
     return SENSITIVE_KEY_PATTERN.test(key);
@@ -31,15 +31,18 @@ function isSensitiveKey(key: string): boolean {
  * Strip the query string and fragment from a URL. Returns the input unchanged
  * when it cannot be parsed as a URL with a query/fragment.
  */
+function firstCutIndex(queryIndex: number, hashIndex: number): number {
+    if (queryIndex === -1) {
+        return hashIndex;
+    }
+    if (hashIndex === -1) {
+        return queryIndex;
+    }
+    return Math.min(queryIndex, hashIndex);
+}
+
 export function stripQuery(rawUrl: string): string {
-    const queryIndex = rawUrl.indexOf('?');
-    const hashIndex = rawUrl.indexOf('#');
-    const cut =
-        queryIndex === -1
-            ? hashIndex
-            : hashIndex === -1
-              ? queryIndex
-              : Math.min(queryIndex, hashIndex);
+    const cut = firstCutIndex(rawUrl.indexOf('?'), rawUrl.indexOf('#'));
     if (cut === -1) {
         return rawUrl;
     }
@@ -48,7 +51,7 @@ export function stripQuery(rawUrl: string): string {
 
 /** Strip query strings (and fragments) from URLs embedded in free text. */
 export function redactText(text: string): string {
-    return text.replace(URL_QUERY_PATTERN, '$1').replace(URL_FRAGMENT_PATTERN, '$1');
+    return text.replace(URL_QUERY_PATTERN, '$<url>').replace(URL_FRAGMENT_PATTERN, '$<url>');
 }
 
 function redactAttributeValue(key: string, value: unknown): unknown {

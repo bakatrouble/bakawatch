@@ -1,6 +1,7 @@
 import type { RoomSocket } from '@bakawatch/api/realtime/ws.ts';
 import type { PresenceSnapshot } from '@bakawatch/player/sync.ts';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
 import { usePresenceReporter } from '../../src/composables/usePresenceReporter';
 
 // vueuse starts its interval only when a window exists, and it decides that
@@ -8,14 +9,14 @@ import { usePresenceReporter } from '../../src/composables/usePresenceReporter';
 // first; the poll then runs on the fake timers.
 vi.hoisted(() => {
     Object.assign(globalThis, {
-        window: {},
         document: { createElement: () => ({ style: {} }) },
+        window: {},
     });
 });
 
 function makeSocket() {
     const send = vi.fn((_message: unknown) => true);
-    return { socket: { send } as unknown as RoomSocket, send };
+    return { send, socket: { send } as unknown as RoomSocket };
 }
 
 function reporterFor(
@@ -23,12 +24,49 @@ function reporterFor(
     player: { getPresenceState: () => PresenceSnapshot | null } | null,
 ) {
     return usePresenceReporter({
-        socket,
-        getRoomId: () => 'room-1',
-        getPlayer: () => player,
-        isJoined: () => true,
         canSend: () => true,
+        getPlayer: () => player,
+        getRoomId: () => 'room-1',
+        isJoined: () => true,
+        socket,
     });
+}
+
+function driftReporter() {
+    const { socket, send } = makeSocket();
+    const state: PresenceSnapshot = {
+        currentTimeMs: 1000,
+        error: null,
+        loading: false,
+        paused: false,
+    };
+    const reporter = reporterFor(socket, { getPresenceState: () => state });
+    return { reporter, send, state };
+}
+
+function flipReporter() {
+    const { socket, send } = makeSocket();
+    const state: PresenceSnapshot = {
+        currentTimeMs: 0,
+        error: null,
+        loading: false,
+        paused: false,
+    };
+    const reporter = reporterFor(socket, { getPresenceState: () => state });
+    return { reporter, send, state };
+}
+
+interface FlipOptions {
+    apply: () => void;
+    reporter: ReturnType<typeof reporterFor>;
+    send: ReturnType<typeof makeSocket>['send'];
+    times: number;
+}
+
+function flipAndExpect({ apply, reporter, send, times }: FlipOptions): void {
+    apply();
+    reporter.reportNow();
+    expect(send).toHaveBeenCalledTimes(times);
 }
 
 describe('usePresenceReporter', () => {
@@ -49,12 +87,12 @@ describe('usePresenceReporter', () => {
 
         expect(send).toHaveBeenCalledTimes(1);
         expect(send).toHaveBeenCalledWith({
-            type: 'participant:update',
-            roomId: 'room-1',
-            paused: true,
-            loading: false,
-            error: null,
             currentTimeMs: 0,
+            error: null,
+            loading: false,
+            paused: true,
+            roomId: 'room-1',
+            type: 'participant:update',
         });
     });
 
@@ -72,7 +110,7 @@ describe('usePresenceReporter', () => {
         reporter.reportNow();
         expect(send).toHaveBeenCalledTimes(2);
         expect(send).toHaveBeenLastCalledWith(
-            expect.objectContaining({ type: 'participant:update', paused: true }),
+            expect.objectContaining({ paused: true, type: 'participant:update' }),
         );
     });
 
@@ -94,29 +132,22 @@ describe('usePresenceReporter', () => {
     it('reports the player state when a player exists', () => {
         const { socket, send } = makeSocket();
         const state: PresenceSnapshot = {
-            paused: false,
-            loading: false,
-            error: null,
             currentTimeMs: 4321,
+            error: null,
+            loading: false,
+            paused: false,
         };
         const reporter = reporterFor(socket, { getPresenceState: () => state });
 
         reporter.reportNow();
 
         expect(send).toHaveBeenCalledWith(
-            expect.objectContaining({ paused: false, currentTimeMs: 4321 }),
+            expect.objectContaining({ currentTimeMs: 4321, paused: false }),
         );
     });
 
     it('sends at once when the playhead drifts 750 ms, and not before', () => {
-        const { socket, send } = makeSocket();
-        const state: PresenceSnapshot = {
-            paused: false,
-            loading: false,
-            error: null,
-            currentTimeMs: 1000,
-        };
-        const reporter = reporterFor(socket, { getPresenceState: () => state });
+        const { reporter, send, state } = driftReporter();
 
         reporter.reportNow();
         state.currentTimeMs = 1749;
@@ -129,27 +160,35 @@ describe('usePresenceReporter', () => {
     });
 
     it('sends at once when paused, loading or the error flips', () => {
-        const { socket, send } = makeSocket();
-        const state: PresenceSnapshot = {
-            paused: false,
-            loading: false,
-            error: null,
-            currentTimeMs: 0,
-        };
-        const reporter = reporterFor(socket, { getPresenceState: () => state });
+        const { reporter, send, state } = flipReporter();
 
         reporter.reportNow();
-        state.paused = true;
-        reporter.reportNow();
-        expect(send).toHaveBeenCalledTimes(2);
-        state.loading = true;
-        reporter.reportNow();
-        expect(send).toHaveBeenCalledTimes(3);
-        state.error = 'decode failed';
-        reporter.reportNow();
-        expect(send).toHaveBeenCalledTimes(4);
+        flipAndExpect({
+            apply: () => {
+                state.paused = true;
+            },
+            reporter,
+            send,
+            times: 2,
+        });
+        flipAndExpect({
+            apply: () => {
+                state.loading = true;
+            },
+            reporter,
+            send,
+            times: 3,
+        });
+        flipAndExpect({
+            apply: () => {
+                state.error = 'decode failed';
+            },
+            reporter,
+            send,
+            times: 4,
+        });
         expect(send).toHaveBeenLastCalledWith(
-            expect.objectContaining({ paused: true, loading: true, error: 'decode failed' }),
+            expect.objectContaining({ error: 'decode failed', loading: true, paused: true }),
         );
     });
 
@@ -160,7 +199,7 @@ describe('usePresenceReporter', () => {
         reporter.reportNow();
 
         expect(send).toHaveBeenCalledWith(
-            expect.objectContaining({ paused: true, currentTimeMs: 0 }),
+            expect.objectContaining({ currentTimeMs: 0, paused: true }),
         );
     });
 });

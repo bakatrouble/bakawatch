@@ -5,11 +5,12 @@ import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 // so the box is the parent element and receives the pointer events.
 import { useElementSize } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
+
 import { useCursorPointer } from '../composables/useCursorPointer';
 import { fromNormalized, pictureRect } from '../cursor-point';
 import type { RemotePointerView } from '../stores/room-pointers';
 
-const props = defineProps<{
+const { native: nativeProp, remotePointers } = defineProps<{
     // False over the YouTube iframe: no pointer is sent or drawn there.
     native: boolean;
     remotePointers: RemotePointerView[];
@@ -21,7 +22,7 @@ const devicePrefs = useDevicePrefsStore();
 const rootRef = ref<HTMLElement | null>(null);
 const box = ref<HTMLElement | null>(null);
 const { width, height } = useElementSize(box);
-const video = ref({ width: 0, height: 0 });
+const video = ref({ height: 0, width: 0 });
 
 // The picture's own size: the box is letterboxed around it, and every
 // position maps onto this rect rather than the box.
@@ -29,10 +30,14 @@ const picture = computed(() =>
     pictureRect(width.value, height.value, video.value.width, video.value.height),
 );
 
+function positionedMarker(pointer: RemotePointerView, rect: ReturnType<typeof pictureRect>) {
+    return { ...pointer, ...fromNormalized(pointer, rect) };
+}
+
 function refreshVideoSize(): void {
     const media = box.value?.querySelector('video');
     if (media) {
-        video.value = { width: media.videoWidth, height: media.videoHeight };
+        video.value = { height: media.videoHeight, width: media.videoWidth };
     }
 }
 
@@ -50,9 +55,9 @@ watch(
 );
 
 const { local } = useCursorPointer({
-    box,
-    enabled: computed(() => props.native && devicePrefs.pointerSharing),
     activation: computed(() => devicePrefs.pointerActivation),
+    box,
+    enabled: computed(() => nativeProp && devicePrefs.pointerSharing),
     keyCode: computed(() => devicePrefs.pointerKey),
     rect: () => picture.value,
     send: (active, x, y) => emit('cursor-point', active, x, y),
@@ -64,10 +69,7 @@ watch(local, (point) => {
 });
 
 const markers = computed(() =>
-    props.remotePointers.map((pointer) => ({
-        ...pointer,
-        ...fromNormalized(pointer, picture.value),
-    })),
+    remotePointers.map((pointer) => positionedMarker(pointer, picture.value)),
 );
 const localMarker = computed(() =>
     local.value === null ? null : fromNormalized(local.value, picture.value),
@@ -85,7 +87,7 @@ watch(
 
 <template>
     <div ref="rootRef" class="pointer-layer" aria-hidden="true">
-        <template v-if="props.native">
+        <template v-if="nativeProp">
             <div
                 v-for="marker in markers"
                 :key="marker.userId"

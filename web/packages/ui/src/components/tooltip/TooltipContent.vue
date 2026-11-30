@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { TooltipContentEmits, TooltipContentProps } from 'reka-ui';
-import { TooltipArrow, TooltipContent, TooltipPortal, useForwardPropsEmits } from 'reka-ui';
+import {
+    type TooltipContentEmits,
+    type TooltipContentProps,
+    TooltipArrow,
+    TooltipContent,
+    TooltipPortal,
+    useForwardPropsEmits,
+} from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 defineOptions({

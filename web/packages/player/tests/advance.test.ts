@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { advanceTargetForEnded } from '../src/advance';
 
 const items = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];

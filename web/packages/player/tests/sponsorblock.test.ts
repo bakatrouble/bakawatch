@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     DEFAULT_SPONSOR_SETTINGS,
     parseSponsorPlayback,
@@ -14,16 +15,16 @@ import {
 describe('parseSponsorSegments', () => {
     it('keeps known categories, sorts by start, drops malformed entries', () => {
         const parsed = parseSponsorSegments([
-            { startMs: 60000, endMs: 70500, category: 'selfpromo', actionType: 'skip' },
-            { startMs: 10200, endMs: 20000, category: 'sponsor', actionType: 'skip' },
-            { startMs: 5000, endMs: 4000, category: 'intro', actionType: 'skip' },
-            { startMs: 1000, endMs: 2000, category: 'poi_highlight', actionType: 'skip' },
-            { startMs: 'x', endMs: 2000, category: 'intro', actionType: 'skip' },
+            { actionType: 'skip', category: 'selfpromo', endMs: 70_500, startMs: 60_000 },
+            { actionType: 'skip', category: 'sponsor', endMs: 20_000, startMs: 10_200 },
+            { actionType: 'skip', category: 'intro', endMs: 4000, startMs: 5000 },
+            { actionType: 'skip', category: 'poi_highlight', endMs: 2000, startMs: 1000 },
+            { actionType: 'skip', category: 'intro', endMs: 2000, startMs: 'x' },
             'nope',
         ]);
         expect(parsed).toEqual([
-            { startSec: 10.2, endSec: 20, category: 'sponsor' },
-            { startSec: 60, endSec: 70.5, category: 'selfpromo' },
+            { category: 'sponsor', endSec: 20, startSec: 10.2 },
+            { category: 'selfpromo', endSec: 70.5, startSec: 60 },
         ]);
     });
 
@@ -37,10 +38,10 @@ describe('parseSponsorSettings', () => {
     it('reads the switch and the explicit modes, ignoring unknown values', () => {
         expect(
             parseSponsorSettings({
+                categories: { bogus: 'skip', intro: 'loud', sponsor: 'show' },
                 enabled: false,
-                categories: { sponsor: 'show', intro: 'loud', bogus: 'skip' },
             }),
-        ).toEqual({ enabled: false, categories: { sponsor: 'show' } });
+        ).toEqual({ categories: { sponsor: 'show' }, enabled: false });
     });
 
     it('is null without an enabled flag', () => {
@@ -49,7 +50,7 @@ describe('parseSponsorSettings', () => {
     });
 
     it('falls back to the server defaults per category', () => {
-        const settings = { enabled: true, categories: {} };
+        const settings = { categories: {}, enabled: true };
         expect(sponsorModeOf(settings, 'sponsor')).toBe('skip');
         expect(sponsorModeOf(settings, 'selfpromo')).toBe('skip');
         expect(sponsorModeOf(settings, 'interaction')).toBe('skip');
@@ -60,15 +61,15 @@ describe('parseSponsorSettings', () => {
 
 describe('visibleSponsorMarks', () => {
     const segments = [
-        { startSec: 10, endSec: 20, category: 'sponsor' },
-        { startSec: 30, endSec: 40, category: 'intro' },
-        { startSec: 50, endSec: 60, category: 'outro' },
+        { category: 'sponsor', endSec: 20, startSec: 10 },
+        { category: 'intro', endSec: 40, startSec: 30 },
+        { category: 'outro', endSec: 60, startSec: 50 },
     ];
 
     it('draws skip and show segments, not off ones', () => {
         const marks = visibleSponsorMarks(segments, {
-            enabled: true,
             categories: { outro: 'off' },
+            enabled: true,
         });
         expect(marks.map((mark) => [mark.category, mark.mode])).toEqual([
             ['sponsor', 'skip'],
@@ -77,44 +78,44 @@ describe('visibleSponsorMarks', () => {
     });
 
     it('draws nothing when SponsorBlock is off for the room', () => {
-        expect(visibleSponsorMarks(segments, { enabled: false, categories: {} })).toEqual([]);
+        expect(visibleSponsorMarks(segments, { categories: {}, enabled: false })).toEqual([]);
     });
 });
 
 describe('labels and lookup', () => {
     it('formats label clocks as m:ss and h:mm:ss', () => {
-        expect(sponsorMarkLabel({ category: 'sponsor', startSec: 62, endSec: 105 })).toBe(
+        expect(sponsorMarkLabel({ category: 'sponsor', endSec: 105, startSec: 62 })).toBe(
             'Sponsor · 1:02–1:45',
         );
-        expect(sponsorMarkLabel({ category: 'sponsor', startSec: 62, endSec: 3725 })).toBe(
+        expect(sponsorMarkLabel({ category: 'sponsor', endSec: 3725, startSec: 62 })).toBe(
             'Sponsor · 1:02–1:02:05',
         );
     });
 
     it('floors fractional and clamps unknown or negative clock values to zero', () => {
-        expect(sponsorMarkLabel({ category: 'sponsor', startSec: 62.9, endSec: 105.2 })).toBe(
+        expect(sponsorMarkLabel({ category: 'sponsor', endSec: 105.2, startSec: 62.9 })).toBe(
             'Sponsor · 1:02–1:45',
         );
-        expect(sponsorMarkLabel({ category: 'sponsor', startSec: Number.NaN, endSec: 5 })).toBe(
+        expect(sponsorMarkLabel({ category: 'sponsor', endSec: 5, startSec: Number.NaN })).toBe(
             'Sponsor · 0:00–0:05',
         );
-        expect(sponsorMarkLabel({ category: 'sponsor', startSec: -5, endSec: 0 })).toBe(
+        expect(sponsorMarkLabel({ category: 'sponsor', endSec: 0, startSec: -5 })).toBe(
             'Sponsor · 0:00–0:00',
         );
     });
 
     it('names the segment as "Category · start–end"', () => {
-        expect(sponsorMarkLabel({ category: 'sponsor', startSec: 62, endSec: 105 })).toBe(
+        expect(sponsorMarkLabel({ category: 'sponsor', endSec: 105, startSec: 62 })).toBe(
             'Sponsor · 1:02–1:45',
         );
-        expect(sponsorMarkLabel({ category: 'selfpromo', startSec: 0, endSec: 5 })).toBe(
+        expect(sponsorMarkLabel({ category: 'selfpromo', endSec: 5, startSec: 0 })).toBe(
             'Self-promo · 0:00–0:05',
         );
     });
 
     it('finds the segment under a time, start inclusive and end exclusive', () => {
         const marks = visibleSponsorMarks(
-            [{ startSec: 10, endSec: 20, category: 'sponsor' }],
+            [{ category: 'sponsor', endSec: 20, startSec: 10 }],
             DEFAULT_SPONSOR_SETTINGS,
         );
         expect(sponsorMarkAt(marks, 10)?.category).toBe('sponsor');
@@ -124,17 +125,17 @@ describe('labels and lookup', () => {
     });
 
     it('places the overlay in percent of the duration, clamped to it', () => {
-        expect(sponsorMarkStyle({ startSec: 10, endSec: 20, category: 'sponsor' }, 100)).toEqual({
+        expect(sponsorMarkStyle({ category: 'sponsor', endSec: 20, startSec: 10 }, 100)).toEqual({
+            background: '#00d400',
             left: '10%',
             width: '10%',
-            background: '#00d400',
         });
-        expect(sponsorMarkStyle({ startSec: 90, endSec: 130, category: 'intro' }, 100)).toEqual({
+        expect(sponsorMarkStyle({ category: 'intro', endSec: 130, startSec: 90 }, 100)).toEqual({
+            background: '#00ffff',
             left: '90%',
             width: '10%',
-            background: '#00ffff',
         });
-        expect(sponsorMarkStyle({ startSec: 1, endSec: 2, category: 'intro' }, 0)).toBeNull();
+        expect(sponsorMarkStyle({ category: 'intro', endSec: 2, startSec: 1 }, 0)).toBeNull();
     });
 });
 
@@ -143,13 +144,13 @@ describe('parseSponsorPlayback', () => {
         expect(
             parseSponsorPlayback({
                 itemId: 'item-1',
-                pending: { startMs: 10000, endMs: 20000, category: 'sponsor', sinceMs: 5 },
-                lastSkip: { startMs: 60000, endMs: 70000, category: 'selfpromo', atMs: 99 },
+                lastSkip: { atMs: 99, category: 'selfpromo', endMs: 70_000, startMs: 60_000 },
+                pending: { category: 'sponsor', endMs: 20_000, sinceMs: 5, startMs: 10_000 },
             }),
         ).toEqual({
             itemId: 'item-1',
-            pending: { startSec: 10, endSec: 20, category: 'sponsor', atMs: null },
-            lastSkip: { startSec: 60, endSec: 70, category: 'selfpromo', atMs: 99 },
+            lastSkip: { atMs: 99, category: 'selfpromo', endSec: 70, startSec: 60 },
+            pending: { atMs: null, category: 'sponsor', endSec: 20, startSec: 10 },
         });
     });
 

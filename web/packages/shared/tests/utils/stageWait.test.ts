@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+
 import { stageWait } from '../../src/utils/stageWait';
 
-const base = { ingestStatus: 'ready', sourceUrl: 'https://example.com/a.mp4', playableUrl: 'x' };
+const base = { ingestStatus: 'ready', playableUrl: 'x', sourceUrl: 'https://example.com/a.mp4' };
 
 describe('stageWait', () => {
     it('waits for nothing without a current item', () => {
@@ -23,7 +24,7 @@ describe('stageWait', () => {
     });
 
     it("waits for the owner's file when a local item has no source yet", () => {
-        expect(stageWait({ ingestStatus: 'ready', sourceUrl: '', playableUrl: '' })).toEqual({
+        expect(stageWait({ ingestStatus: 'ready', playableUrl: '', sourceUrl: '' })).toEqual({
             spinner: true,
             text: "Waiting for the owner's file...",
         });

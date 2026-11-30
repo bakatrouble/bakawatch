@@ -7,17 +7,15 @@ interface Props {
     tag?: string;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-    tag: 'div',
-});
+const { class: className, tag: tagProp = 'div' } = defineProps<Props>();
 </script>
 
 <template>
     <component
-        :is="props.tag"
+        :is="tagProp"
         data-uipkge
         data-slot="skeleton-group"
-        :class="cn('space-y-2', props.class)"
+        :class="cn('space-y-2', className)"
     >
         <slot />
     </component>

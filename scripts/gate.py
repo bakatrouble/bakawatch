@@ -10,7 +10,7 @@
 Steps: cargo check, the test suite (scripts/test-suite.py), fmt, clippy with
 default and no-default features, cargo deny (advisories, licenses, sources,
 bans), cargo machete, the layout check, the task-id check (no SYNC-nnn), the generated-docs comparison against
-HEAD, then the web checks (biome + oxlint, vue-tsc, vitest) and the Playwright
+HEAD, then the web checks (vp fmt, vp lint, tsrs typecheck, vitest) and the Playwright
 suite (scripts/web-e2e.py).
 
 Step logs go to GATE_LOG_DIR (default /tmp/opencode/gate). A failing `check`
@@ -239,10 +239,10 @@ def main() -> int:
         failed.append("docs")
     excerpt("clippy", r"^(error|warning)", 6, 30)
 
-    # Web: biome + oxlint, type check, unit tests, then the Playwright suite.
+    # Web: lint and format checks, tsrs type check, unit tests, then the Playwright suite.
     if step("web_check", "bun", ["run", "check"], cwd=WEB):
         failed.append("web_check")
-    if step("web_types", "bun", ["x", "vue-tsc", "--noEmit"], cwd=WEB):
+    if step("web_types", "bun", ["run", "typecheck"], cwd=WEB):
         failed.append("web_types")
     if step("web_test", "bun", ["run", "test"], cwd=WEB):
         failed.append("web_test")

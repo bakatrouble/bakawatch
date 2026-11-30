@@ -25,16 +25,83 @@ const TEXT_LOCATORS = new Set([
 const TEXT_SELECTOR = /text=|has-text|:text/;
 
 function calleeName(node) {
-    const callee = node.callee;
+    const { callee } = node;
     if (callee.type === 'MemberExpression' && callee.property.type === 'Identifier') {
         return callee.property.name;
     }
     return null;
 }
 
+function reportContent(context, node, message) {
+    context.report({
+        data: { message },
+        messageId: 'content',
+        node,
+    });
+}
+
+function textAssertionMessage(first) {
+    if (first.type === 'Literal' && first.regex) {
+        return TEXT_MATCH_MESSAGE;
+    }
+    if (first.type === 'Literal' && first.value !== '') {
+        return CONTENT_MESSAGE;
+    }
+    return null;
+}
+
+function isTextSelector(name, first) {
+    return (
+        name === 'locator' &&
+        first?.type === 'Literal' &&
+        typeof first.value === 'string' &&
+        TEXT_SELECTOR.test(first.value)
+    );
+}
+
+function contentMessage(name, first) {
+    if (TEXT_ASSERTIONS.has(name) && first) {
+        return textAssertionMessage(first);
+    }
+    if (TEXT_LOCATORS.has(name)) {
+        return LOCATOR_MESSAGE;
+    }
+    if (isTextSelector(name, first)) {
+        return TEXT_SELECTOR_MESSAGE;
+    }
+    return null;
+}
+
 const noContentAssertions = {
+    create(context) {
+        return {
+            CallExpression(node) {
+                const name = calleeName(node);
+                if (!name) {
+                    return;
+                }
+                const [first] = node.arguments;
+                const message = contentMessage(name, first);
+                if (message) {
+                    reportContent(context, node, message);
+                }
+            },
+            Property(node) {
+                if (node.key.type !== 'Identifier' || node.key.name !== 'name') {
+                    return;
+                }
+                const object = node.parent;
+                if (object?.type !== 'ObjectExpression') {
+                    return;
+                }
+                const call = object.parent;
+                if (call?.type === 'CallExpression' && calleeName(call) === 'getByRole') {
+                    reportContent(context, node, ROLE_NAME_MESSAGE);
+                }
+            },
+        };
+    },
     meta: {
-        type: 'problem',
         docs: {
             description:
                 'Disallow e2e content assertions: exact copy, text matching, content locators',
@@ -42,67 +109,7 @@ const noContentAssertions = {
         messages: {
             content: '{{message}}',
         },
-    },
-    create(context) {
-        return {
-            CallExpression(node) {
-                const name = calleeName(node);
-                if (!name) return;
-                const first = node.arguments[0];
-
-                if (TEXT_ASSERTIONS.has(name) && first) {
-                    if (first.type === 'Literal' && first.regex) {
-                        context.report({
-                            node,
-                            messageId: 'content',
-                            data: { message: TEXT_MATCH_MESSAGE },
-                        });
-                    } else if (first.type === 'Literal' && first.value !== '') {
-                        context.report({
-                            node,
-                            messageId: 'content',
-                            data: { message: CONTENT_MESSAGE },
-                        });
-                    }
-                    return;
-                }
-                if (TEXT_LOCATORS.has(name)) {
-                    context.report({
-                        node,
-                        messageId: 'content',
-                        data: { message: LOCATOR_MESSAGE },
-                    });
-                    return;
-                }
-                if (
-                    name === 'locator' &&
-                    first &&
-                    first.type === 'Literal' &&
-                    typeof first.value === 'string'
-                ) {
-                    if (TEXT_SELECTOR.test(first.value)) {
-                        context.report({
-                            node,
-                            messageId: 'content',
-                            data: { message: TEXT_SELECTOR_MESSAGE },
-                        });
-                    }
-                }
-            },
-            Property(node) {
-                if (node.key.type !== 'Identifier' || node.key.name !== 'name') return;
-                const object = node.parent;
-                if (object?.type !== 'ObjectExpression') return;
-                const call = object.parent;
-                if (call?.type === 'CallExpression' && calleeName(call) === 'getByRole') {
-                    context.report({
-                        node,
-                        messageId: 'content',
-                        data: { message: ROLE_NAME_MESSAGE },
-                    });
-                }
-            },
-        };
+        type: 'problem',
     },
 };
 

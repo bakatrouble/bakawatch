@@ -35,9 +35,9 @@ function onPointerUp(event: PointerEvent): void {
 
 function onKeydown(event: KeyboardEvent): void {
     if (event.key === 'ArrowLeft') {
-        prefs.sidebarWidth = prefs.sidebarWidth + KEY_STEP_PX;
+        prefs.sidebarWidth += KEY_STEP_PX;
     } else if (event.key === 'ArrowRight') {
-        prefs.sidebarWidth = prefs.sidebarWidth - KEY_STEP_PX;
+        prefs.sidebarWidth -= KEY_STEP_PX;
     } else {
         return;
     }
@@ -46,7 +46,6 @@ function onKeydown(event: KeyboardEvent): void {
 </script>
 
 <template>
-    <!-- biome-ignore lint/a11y/useSemanticElements: a focusable, draggable resize handle; an hr cannot take focus or pointer drags -->
     <div
         class="room-sidebar-resizer"
         :class="dragging ? 'room-sidebar-resizer-active' : ''"

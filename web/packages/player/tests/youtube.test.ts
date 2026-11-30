@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+
 import {
-    extractYouTubeVideoId,
     YOUTUBE_PLAYER_STATE,
+    extractYouTubeVideoId,
     youtubeStateToSyncEvent,
 } from '../src/youtube';
 

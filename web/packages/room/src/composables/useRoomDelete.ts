@@ -7,6 +7,19 @@ import { useDeleteRoomMutation } from '@bakawatch/api/mutations.ts';
 import { ref } from 'vue';
 import type { Router } from 'vue-router';
 
+function describeDeleteError(error: unknown): string {
+    if (error instanceof ApiError && error.code === 'confirm-mismatch') {
+        return 'Confirmation does not match the room slug.';
+    }
+    if (error instanceof ApiError && error.code === 'not-allowed') {
+        return 'You are not allowed to delete this room.';
+    }
+    if (error instanceof ApiError && error.code === 'not-found') {
+        return 'Room not found. It may already have been deleted.';
+    }
+    return error instanceof Error ? error.message : 'Delete failed.';
+}
+
 export function useRoomDelete(getRoom: () => RoomDetail | null, router: Router) {
     const deleteRoomMutation = useDeleteRoomMutation();
     const confirmDelete = ref(false);
@@ -18,6 +31,16 @@ export function useRoomDelete(getRoom: () => RoomDetail | null, router: Router) 
         confirmDelete.value = true;
     }
 
+    async function performDelete(roomId: string, typed: string): Promise<void> {
+        try {
+            await deleteRoomMutation.mutateAsync({ confirm: typed, id: roomId });
+            confirmDelete.value = false;
+            await router.push('/');
+        } catch (error) {
+            deleteError.value = describeDeleteError(error);
+        }
+    }
+
     async function onConfirmDelete(typed: string): Promise<void> {
         const room = getRoom();
         if (!room) {
@@ -26,23 +49,11 @@ export function useRoomDelete(getRoom: () => RoomDetail | null, router: Router) 
         deleteBusy.value = true;
         deleteError.value = '';
         try {
-            await deleteRoomMutation.mutateAsync({ id: room.id, confirm: typed });
-            confirmDelete.value = false;
-            await router.push('/');
-        } catch (err) {
-            if (err instanceof ApiError && err.code === 'confirm-mismatch') {
-                deleteError.value = 'Confirmation does not match the room slug.';
-            } else if (err instanceof ApiError && err.code === 'not-allowed') {
-                deleteError.value = 'You are not allowed to delete this room.';
-            } else if (err instanceof ApiError && err.code === 'not-found') {
-                deleteError.value = 'Room not found. It may already have been deleted.';
-            } else {
-                deleteError.value = err instanceof Error ? err.message : 'Delete failed.';
-            }
+            await performDelete(room.id, typed);
         } finally {
             deleteBusy.value = false;
         }
     }
 
-    return { confirmDelete, deleteBusy, deleteError, openDeleteDialog, onConfirmDelete };
+    return { confirmDelete, deleteBusy, deleteError, onConfirmDelete, openDeleteDialog };
 }

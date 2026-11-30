@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     CATCH_UP_CLEAR_SEC,
     catchUpRate,
@@ -10,12 +11,12 @@ import {
 
 describe('expectedTimeSec', () => {
     it('holds the anchor while paused regardless of wall time', () => {
-        const state = { paused: true, playbackRate: 1, timelineAnchorMs: 5000, serverNowMs: 1000 };
+        const state = { paused: true, playbackRate: 1, serverNowMs: 1000, timelineAnchorMs: 5000 };
         expect(expectedTimeSec(state, 99_999)).toBe(5);
     });
 
     it('clamps a negative anchor to zero', () => {
-        const state = { paused: true, playbackRate: 1, timelineAnchorMs: -500, serverNowMs: 1000 };
+        const state = { paused: true, playbackRate: 1, serverNowMs: 1000, timelineAnchorMs: -500 };
         expect(expectedTimeSec(state, 1000)).toBe(0);
     });
 
@@ -23,8 +24,8 @@ describe('expectedTimeSec', () => {
         const state = {
             paused: false,
             playbackRate: 1,
-            timelineAnchorMs: 10_000,
             serverNowMs: 20_000,
+            timelineAnchorMs: 10_000,
         };
         expect(expectedTimeSec(state, 25_000)).toBe(15);
     });
@@ -33,8 +34,8 @@ describe('expectedTimeSec', () => {
         const state = {
             paused: false,
             playbackRate: 2,
-            timelineAnchorMs: 10_000,
             serverNowMs: 20_000,
+            timelineAnchorMs: 10_000,
         };
         expect(expectedTimeSec(state, 25_000)).toBe(20);
     });
@@ -43,8 +44,8 @@ describe('expectedTimeSec', () => {
         const state = {
             paused: false,
             playbackRate: 1,
-            timelineAnchorMs: 10_000,
             serverNowMs: 20_000,
+            timelineAnchorMs: 10_000,
         };
         expect(expectedTimeSec(state, 19_000)).toBe(10);
     });
@@ -130,7 +131,7 @@ describe('catchUpRate', () => {
 });
 
 describe('isRemoteSeekActive', () => {
-    const preview = { active: true, userId: 'other', targetMs: 9000, updatedAt: 1000 };
+    const preview = { active: true, targetMs: 9000, updatedAt: 1000, userId: 'other' };
 
     it('is false without a preview or an inactive one', () => {
         expect(isRemoteSeekActive(null, 'self', 2000)).toBe(false);

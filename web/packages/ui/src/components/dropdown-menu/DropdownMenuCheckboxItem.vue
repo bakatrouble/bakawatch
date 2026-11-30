@@ -2,12 +2,19 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { Check } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
-import type { DropdownMenuCheckboxItemEmits, DropdownMenuCheckboxItemProps } from 'reka-ui';
-import { DropdownMenuCheckboxItem, DropdownMenuItemIndicator, useForwardPropsEmits } from 'reka-ui';
+import {
+    type DropdownMenuCheckboxItemProps,
+    DropdownMenuCheckboxItem,
+    DropdownMenuItemIndicator,
+    useForwardPropsEmits,
+} from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<DropdownMenuCheckboxItemProps & { class?: HTMLAttributes['class'] }>();
-const emits = defineEmits<DropdownMenuCheckboxItemEmits>();
+const emits = defineEmits<{
+    select: [event: Event];
+    'update:modelValue': [payload: boolean];
+}>();
 
 const delegatedProps = reactiveOmit(props, 'class');
 

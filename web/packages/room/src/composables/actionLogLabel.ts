@@ -31,36 +31,84 @@ export function describeAction(entry: ActionLogEntry): string {
     if (!entry.known) {
         return humanizeCode(entry.action);
     }
+    return describeKnownAction(entry);
+}
+
+type KnownEntry = Extract<ActionLogEntry, { known: true }>;
+
+function describeKnownAction(entry: KnownEntry): string {
+    const playback = describePlaybackAction(entry);
+    if (playback !== null) {
+        return playback;
+    }
+    const playlist = describePlaylistAction(entry);
+    if (playlist !== null) {
+        return playlist;
+    }
+    return humanizeCode(entry.action);
+}
+
+function describePlaybackAction(entry: KnownEntry): string | null {
     switch (entry.action) {
-        case 'playback:pause':
+        case 'playback:pause': {
             return `Paused at ${formatPosition(entry.payload.atMs)}`;
-        case 'playback:unpause':
+        }
+        case 'playback:unpause': {
             return `Playing from ${formatPosition(entry.payload.atMs)}`;
-        case 'playback:seek':
+        }
+        case 'playback:seek': {
             return `Seeked to ${formatPosition(entry.payload.toMs)}`;
+        }
         case 'playback:rate': {
             const rate = entry.payload.playbackRate;
             return Number.isFinite(rate) ? `Speed set to ${rate}×` : 'Speed changed';
         }
-        case 'playlist.add':
+        case 'playback.skip':
+        case 'playback.skip.cancelled':
+        case 'playback.skip.undone':
+        case 'playback:wait:start':
+        case 'playback:wait:end': {
+            return humanizeCode(entry.action);
+        }
+        default: {
+            return null;
+        }
+    }
+}
+
+function describePlaylistAction(entry: KnownEntry): string | null {
+    switch (entry.action) {
+        case 'playlist.add': {
             return 'Media added';
-        case 'playlist.remove':
+        }
+        case 'playlist.remove': {
             return 'Item removed';
-        case 'playlist.reorder':
+        }
+        case 'playlist.reorder': {
             return 'Playlist reordered';
-        case 'playlist.retry':
+        }
+        case 'playlist.retry': {
             return 'Item retried';
-        case 'playlist.resolve':
+        }
+        case 'playlist.resolve': {
             return entry.payload.status === 'error'
                 ? `Media could not be loaded${entry.payload.error ? `: ${entry.payload.error}` : ''}`
                 : 'Media loaded';
-        case 'playlist.item_duration':
+        }
+        case 'playlist.item_duration': {
             return 'Duration recorded';
-        case 'playlist.advance':
+        }
+        case 'playlist.advance': {
             return entry.payload.reason === 'ended'
                 ? 'Finished; next item started'
                 : 'Skipped; next item started';
-        default:
+        }
+        case 'playlist.item_error':
+        case 'playlist.item_title': {
             return humanizeCode(entry.action);
+        }
+        default: {
+            return null;
+        }
     }
 }

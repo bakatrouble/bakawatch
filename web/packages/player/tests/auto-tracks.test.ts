@@ -1,26 +1,27 @@
 import { describe, expect, it } from 'vitest';
+
 import { autoDubbedLabelSet, splitMenuEntries } from '../src/auto-tracks';
 
 describe('autoDubbedLabelSet', () => {
     it('includes labels whose every entry is auto-dubbed', () => {
         const labels = autoDubbedLabelSet([
-            { label: 'English', autoDubbed: false },
-            { label: 'Deutsch (auto)', autoDubbed: true },
-            { label: 'Deutsch (auto)', autoDubbed: true },
+            { autoDubbed: false, label: 'English' },
+            { autoDubbed: true, label: 'Deutsch (auto)' },
+            { autoDubbed: true, label: 'Deutsch (auto)' },
         ]);
         expect([...labels]).toEqual(['Deutsch (auto)']);
     });
 
     it('excludes a label with mixed auto and manual entries', () => {
         const labels = autoDubbedLabelSet([
-            { label: 'English', autoDubbed: true },
-            { label: 'English', autoDubbed: false },
+            { autoDubbed: true, label: 'English' },
+            { autoDubbed: false, label: 'English' },
         ]);
         expect(labels.has('English')).toBe(false);
     });
 
     it('is empty for manual-only or empty input', () => {
-        expect(autoDubbedLabelSet([{ label: 'English', autoDubbed: false }]).size).toBe(0);
+        expect(autoDubbedLabelSet([{ autoDubbed: false, label: 'English' }]).size).toBe(0);
         expect(autoDubbedLabelSet([]).size).toBe(0);
     });
 });
@@ -29,8 +30,8 @@ describe('splitMenuEntries', () => {
     it('splits captions on the track kind and keeps Off manual', () => {
         const entries = [
             { id: 'off', label: 'Off' },
-            { id: 'm', label: 'English', kind: 'subtitles' },
-            { id: 'a', label: 'English (auto)', kind: 'captions' },
+            { id: 'm', kind: 'subtitles', label: 'English' },
+            { id: 'a', kind: 'captions', label: 'English (auto)' },
         ];
         const { manual, auto } = splitMenuEntries(entries, 'captions', new Set());
         expect(manual.map((entry) => entry.id)).toEqual(['off', 'm']);
@@ -56,8 +57,8 @@ describe('splitMenuEntries', () => {
 
     it('splits captions by track kind, ignoring the audio label set', () => {
         const entries = [
-            { id: 'manual', label: 'English', kind: 'subtitles' },
-            { id: 'auto', label: 'Deutsch (auto)', kind: 'captions' },
+            { id: 'manual', kind: 'subtitles', label: 'English' },
+            { id: 'auto', kind: 'captions', label: 'Deutsch (auto)' },
         ];
         const { manual, auto } = splitMenuEntries(
             entries,
@@ -70,9 +71,9 @@ describe('splitMenuEntries', () => {
 
     it('splits audio by label, ignoring the track kind', () => {
         const entries = [
-            { id: 'orig', label: 'English', kind: 'captions' },
-            { id: 'dub', label: 'Deutsch (auto)', kind: 'subtitles' },
-            { id: 'near', label: 'Deutsch', kind: 'captions' },
+            { id: 'orig', kind: 'captions', label: 'English' },
+            { id: 'dub', kind: 'subtitles', label: 'Deutsch (auto)' },
+            { id: 'near', kind: 'captions', label: 'Deutsch' },
         ];
         const { manual, auto } = splitMenuEntries(entries, 'audio', new Set(['Deutsch (auto)']));
         expect(manual.map((entry) => entry.id)).toEqual(['orig', 'near']);

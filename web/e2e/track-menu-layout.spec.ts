@@ -1,9 +1,21 @@
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+
 import { JELLYFIN, TIMEOUTS } from './support/config';
 import { addMedia, createRandomRoom, expectReady, togglePlayback } from './support/helpers';
 
 // The fake Jellyfin movie with two audio languages and text + image subtitles.
 const MOVIE = '00000000000000000000000000005000';
+
+async function openTrackListView(page: Page, view: 'audio' | 'captions'): Promise<void> {
+    const entry = page.getByTestId(`settings-row-${view}`);
+    await entry.click();
+    await expect(
+        page.getByTestId('skin-track-menu').getByRole('menuitemradio').first(),
+    ).toBeVisible({ timeout: TIMEOUTS.ui });
+
+    await page.locator('[data-menu-back]').click();
+    await expect(entry).toBeVisible({ timeout: TIMEOUTS.ui });
+}
 
 test('the settings menu opens the Audio and Captions track lists and goes back', async ({
     page,
@@ -15,13 +27,6 @@ test('the settings menu opens the Audio and Captions track lists and goes back',
 
     await page.getByTestId('skin-settings-trigger').click();
     for (const view of ['audio', 'captions'] as const) {
-        const entry = page.getByTestId(`settings-row-${view}`);
-        await entry.click();
-        await expect(
-            page.getByTestId('skin-track-menu').getByRole('menuitemradio').first(),
-        ).toBeVisible({ timeout: TIMEOUTS.ui });
-
-        await page.locator('[data-menu-back]').click();
-        await expect(entry).toBeVisible({ timeout: TIMEOUTS.ui });
+        await openTrackListView(page, view);
     }
 });

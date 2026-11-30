@@ -20,10 +20,10 @@ const PRESENCE_DRIFT_MS = 750;
 const PRESENCE_POLL_MS = 500;
 // Reported while no player state is available.
 const IDLE_PRESENCE: PresenceSnapshot = {
-    paused: true,
-    loading: false,
-    error: null,
     currentTimeMs: 0,
+    error: null,
+    loading: false,
+    paused: true,
 };
 
 interface PresenceReporterOptions {
@@ -73,12 +73,12 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
 
     function send(roomId: string, state: PresenceSnapshot): boolean {
         const ok = options.socket.send({
-            type: 'participant:update',
-            roomId,
-            paused: state.paused,
-            loading: state.loading,
-            error: state.error,
             currentTimeMs: Math.round(state.currentTimeMs),
+            error: state.error,
+            loading: state.loading,
+            paused: state.paused,
+            roomId,
+            type: 'participant:update',
         });
         if (ok) {
             lastSent = { ...state };

@@ -3,15 +3,20 @@
 // the seek lockout and preview timers, and the snapshots the room polls.
 
 import {
+    type PlayerTransition,
     logBufferEvent,
     logPlayerTransition,
-    type PlayerTransition,
 } from '@bakawatch/shared/telemetry/events.ts';
 import { recordMediaSpan } from '@bakawatch/shared/telemetry/media-span.ts';
 import { onUnmounted } from 'vue';
+
 import { mediaSnapshot, playerLog } from '../../playerLog';
-import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../../sync';
-import { REMOTE_SEEK_LOCKOUT_MS } from '../../sync';
+import {
+    type LocalPlayback,
+    type PresenceSnapshot,
+    type SyncAction,
+    REMOTE_SEEK_LOCKOUT_MS,
+} from '../../sync';
 import type { VideoJsPlayerApi } from '../video/VideoJsPlayer.vue';
 import type { RoomPlayerApi, RoomPlayerEcho, RoomPlayerEmits } from './room-player-types';
 
@@ -31,36 +36,48 @@ interface RoomPlayerSyncOptions {
     emit: RoomPlayerEmits;
 }
 
-export function useRoomPlayerSync(options: RoomPlayerSyncOptions) {
+function mediaElementOf(handle: VideoJsPlayerApi): HTMLVideoElement | null {
+    const media = handle.getMediaElement();
+    return media instanceof HTMLVideoElement ? media : null;
+}
+
+class RoomSync {
+    private readonly options: RoomPlayerSyncOptions;
     // The play or pause this viewer just applied from the room. Its echo event (the
     // media element reporting the change) is not sent back; any other local play or
     // pause is sent, even right after a remote one.
     // One entry per remote play/pause applied and not yet seen as a media event: the
     // time it expires. A later remote action must not overwrite an earlier pending echo
     // (a play then a pause applied together would otherwise send the play back).
-    const pendingEchoes: Record<RoomPlayerEcho, number[]> = { play: [], pause: [] };
+    private pendingEchoes: Record<RoomPlayerEcho, number[]> = { pause: [], play: [] };
     // Buffering/error state for the presence heartbeat (polled, not rendered).
-    let buffering = false;
-    let mediaError: string | null = null;
+    private buffering = false;
+    private mediaError: string | null = null;
     // Live seek-preview: throttled while scrubbing, debounced on release.
-    let lastPreviewSentAt = 0;
-    let lastLocalSeekAt = 0;
+    private lastPreviewSentAt = 0;
+    private lastLocalSeekAt = 0;
     // Until this time, remote seek actions are held back: the room has not yet
     // seen the user's final seek position, so an older room position must not win.
-    let seekGuardUntil = 0;
+    private seekGuardUntil = 0;
     // Set when a remote seek is applied, cleared by the `seeked` it causes.
-    let remoteSeekPending = false;
+    private remoteSeekPending = false;
     // Seeks made while the viewer holds the time slider; reported once, at release.
-    let scrubSeekPending = false;
-    let seekEndTimer: number | null = null;
+    private scrubSeekPending = false;
+    private seekEndTimer: number | null = null;
+
+    constructor(options: RoomPlayerSyncOptions) {
+        this.options = options;
+        onUnmounted(() => {
+            if (this.seekEndTimer !== null) {
+                window.clearTimeout(this.seekEndTimer);
+                this.seekEndTimer = null;
+            }
+        });
+    }
 
     // Every player transition carries the page's room slug.
-    function logTransition(
-        transition: PlayerTransition,
-        timeSec: number,
-        mediaErrorCode?: number,
-    ): void {
-        const roomId = options.roomId() ?? undefined;
+    logTransition(transition: PlayerTransition, timeSec: number, mediaErrorCode?: number): void {
+        const roomId = this.options.roomId() ?? undefined;
         logPlayerTransition(transition, timeSec, mediaErrorCode, roomId);
         if (transition === 'error') {
             recordMediaSpan(
@@ -76,116 +93,116 @@ export function useRoomPlayerSync(options: RoomPlayerSyncOptions) {
     }
 
     // True (and consumed) when a local play/pause event is the echo of a remote one.
-    function takeEcho(kind: RoomPlayerEcho): boolean {
+    takeEcho(kind: RoomPlayerEcho): boolean {
         const now = Date.now();
-        const live = pendingEchoes[kind].filter((until) => until > now);
+        const live = this.pendingEchoes[kind].filter((until) => until > now);
         const echo = live.length > 0;
         live.shift();
-        pendingEchoes[kind] = live;
+        this.pendingEchoes[kind] = live;
         return echo;
     }
 
     // Marks the next play/pause of this kind as the echo of a local action.
-    function markEcho(kind: RoomPlayerEcho): void {
-        pendingEchoes[kind].push(Date.now() + REMOTE_SEEK_LOCKOUT_MS);
+    markEcho(kind: RoomPlayerEcho): void {
+        this.pendingEchoes[kind].push(Date.now() + REMOTE_SEEK_LOCKOUT_MS);
     }
 
-    function mediaElement(): HTMLVideoElement | null {
-        return options.player()?.getMediaElement() ?? null;
+    mediaElement(): HTMLVideoElement | null {
+        return this.options.player()?.getMediaElement() ?? null;
     }
 
-    function readTimeSec(): number {
-        return options.player()?.currentTimeSec() ?? 0;
+    readTimeSec(): number {
+        return this.options.player()?.currentTimeSec() ?? 0;
     }
 
     // The `seeked` of a remote seek was expected: consume it so it is not
     // reported back as the viewer's own seek.
-    function consumeRemoteSeek(): boolean {
-        if (!remoteSeekPending) {
+    consumeRemoteSeek(): boolean {
+        if (!this.remoteSeekPending) {
             return false;
         }
-        remoteSeekPending = false;
+        this.remoteSeekPending = false;
         return true;
     }
 
-    function isRemoteSeekPending(): boolean {
-        return remoteSeekPending;
+    isRemoteSeekPending(): boolean {
+        return this.remoteSeekPending;
     }
 
     // Holds remote seeks back until the room has the viewer's final position.
-    function guardSeeks(): void {
-        seekGuardUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+    guardSeeks(): void {
+        this.seekGuardUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
     }
 
-    function isScrubSeekPending(): boolean {
-        return scrubSeekPending;
+    isScrubSeekPending(): boolean {
+        return this.scrubSeekPending;
     }
 
-    function markScrubSeek(): void {
-        scrubSeekPending = true;
+    markScrubSeek(): void {
+        this.scrubSeekPending = true;
     }
 
-    function clearScrubSeek(): void {
-        scrubSeekPending = false;
+    clearScrubSeek(): void {
+        this.scrubSeekPending = false;
     }
 
     // Reports an in-progress seek at most once per throttle window.
-    function takeSeekProgressSlot(now: number): boolean {
-        if (now - lastLocalSeekAt < SEEK_PROGRESS_THROTTLE_MS) {
+    takeSeekProgressSlot(now: number): boolean {
+        if (now - this.lastLocalSeekAt < SEEK_PROGRESS_THROTTLE_MS) {
             return false;
         }
-        lastLocalSeekAt = now;
+        this.lastLocalSeekAt = now;
         return true;
     }
 
     // Sends a seek preview at most once per throttle window.
-    function takeSeekPreviewSlot(now: number): boolean {
-        if (now - lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
+    takeSeekPreviewSlot(now: number): boolean {
+        if (now - this.lastPreviewSentAt < SEEK_PREVIEW_THROTTLE_MS) {
             return false;
         }
-        lastPreviewSentAt = now;
+        this.lastPreviewSentAt = now;
         return true;
     }
 
-    function scheduleSeekEnd(): void {
-        if (seekEndTimer !== null) {
-            window.clearTimeout(seekEndTimer);
+    scheduleSeekEnd(): void {
+        if (this.seekEndTimer !== null) {
+            window.clearTimeout(this.seekEndTimer);
         }
-        seekEndTimer = window.setTimeout(() => {
-            seekEndTimer = null;
-            lastPreviewSentAt = 0;
-            options.emit('seek-preview', false, null);
+        this.seekEndTimer = window.setTimeout(() => {
+            this.seekEndTimer = null;
+            this.lastPreviewSentAt = 0;
+            this.options.emit('seek-preview', false, null);
         }, SEEK_END_DEBOUNCE_MS);
     }
 
-    function isBuffering(): boolean {
-        return buffering;
+    isBuffering(): boolean {
+        return this.buffering;
     }
 
-    function setBuffering(value: boolean): void {
-        buffering = value;
+    setBuffering(value: boolean): void {
+        this.buffering = value;
     }
 
-    function getMediaError(): string | null {
-        return mediaError;
+    getMediaError(): string | null {
+        return this.mediaError;
     }
 
-    function setMediaError(value: string | null): void {
-        mediaError = value;
+    setMediaError(value: string | null): void {
+        this.mediaError = value;
     }
 
     // A stall in playback (waiting or stalled): one buffer event per stall.
-    function noteStall(): void {
-        if (!buffering) {
-            logTransition('loading-start', readTimeSec());
-            logBufferEvent(options.itemId(), options.roomId() ?? undefined);
+    noteStall(): void {
+        if (!this.buffering) {
+            this.logTransition('loading-start', this.readTimeSec());
+            logBufferEvent(this.options.itemId(), this.options.roomId() ?? undefined);
         }
-        buffering = true;
-        options.emit('presence-change');
+        this.buffering = true;
+        this.options.emit('presence-change');
     }
 
-    function describeError(): string {
-        const error = mediaElement()?.error ?? null;
+    describeError(): string {
+        const error = this.mediaElement()?.error ?? null;
         if (!error) {
             return 'playback error';
         }
@@ -194,54 +211,13 @@ export function useRoomPlayerSync(options: RoomPlayerSyncOptions) {
             : `code ${error.code}`;
     }
 
-    function applyToHandle(handle: VideoJsPlayerApi, actions: SyncAction[]): void {
+    applyToHandle(handle: VideoJsPlayerApi, actions: SyncAction[]): void {
         for (const action of actions) {
-            // A seek already in progress (the user's, or a previous remote one)
-            // wins: a stale room position must not restart it.
-            if (action.kind === 'seek' && mediaElementOf(handle)?.seeking === true) {
-                continue;
-            }
-            // Just after the user's final seek, the room may still hold the old
-            // position; hold the remote seek back until the room has the new one.
-            if (action.kind === 'seek' && Date.now() < seekGuardUntil) {
-                continue;
-            }
-            playerLog('remote', action.kind, {
-                action: { ...action },
-                lockoutMs: REMOTE_SEEK_LOCKOUT_MS,
-                ...mediaSnapshot(mediaElementOf(handle)),
-            });
-            try {
-                if (action.kind === 'play' || action.kind === 'pause') {
-                    // Only a real change of state raises a media event to suppress; a
-                    // play on a playing element (or a pause on a paused one) raises none.
-                    const media = mediaElementOf(handle);
-                    if (media === null || media.paused !== (action.kind === 'pause')) {
-                        markEcho(action.kind);
-                    }
-                }
-                if (action.kind === 'play') {
-                    handle.play();
-                } else if (action.kind === 'pause') {
-                    handle.pause();
-                } else if (action.kind === 'seek') {
-                    // A remote seek that will really move the playhead: its `seeked`
-                    // must not be reported back as the viewer's own seek.
-                    const media = mediaElementOf(handle);
-                    if (media && Math.abs(media.currentTime - action.targetSec) > 0.05) {
-                        remoteSeekPending = true;
-                    }
-                    handle.seek(action.targetSec);
-                } else {
-                    handle.setPlaybackRate(action.rate);
-                }
-            } catch {
-                // Provider mid-rebuild; the next room:control tick retries.
-            }
+            this.applyAction(handle, action);
         }
     }
 
-    function localStateOf(handle: VideoJsPlayerApi): LocalPlayback | null {
+    localStateOf(handle: VideoJsPlayerApi): LocalPlayback | null {
         const time = handle.currentTimeSec();
         if (!Number.isFinite(time)) {
             return null;
@@ -249,76 +225,101 @@ export function useRoomPlayerSync(options: RoomPlayerSyncOptions) {
         const media = mediaElementOf(handle);
         const duration = media?.duration;
         return {
-            paused: handle.paused(),
+            buffering: this.buffering,
             currentTimeSec: time,
-            playbackRate: handle.playbackRateValue(),
-            ended: media?.ended ?? false,
             durationSec:
                 typeof duration === 'number' && Number.isFinite(duration) && duration > 0
                     ? duration
                     : null,
-            buffering,
+            ended: media?.ended ?? false,
+            paused: handle.paused(),
+            playbackRate: handle.playbackRateValue(),
         };
     }
 
-    function presenceStateOf(handle: VideoJsPlayerApi): PresenceSnapshot | null {
+    presenceStateOf(handle: VideoJsPlayerApi): PresenceSnapshot | null {
         const time = handle.currentTimeSec();
         if (!Number.isFinite(time)) {
             return null;
         }
         return {
-            paused: handle.paused(),
-            loading: buffering,
-            error: mediaError,
             currentTimeMs: Math.max(0, Math.round(time * 1000)),
+            error: this.mediaError,
+            loading: this.buffering,
+            paused: handle.paused(),
         };
-    }
-
-    function mediaElementOf(handle: VideoJsPlayerApi): HTMLVideoElement | null {
-        const media = handle.getMediaElement();
-        return media instanceof HTMLVideoElement ? media : null;
     }
 
     // The Video.js child exposed as the room player API.
-    function videoJsApi(handle: VideoJsPlayerApi): RoomPlayerApi {
+    videoJsApi(handle: VideoJsPlayerApi): RoomPlayerApi {
         return {
-            applyActions: (actions: SyncAction[]) => applyToHandle(handle, actions),
-            getLocalState: () => localStateOf(handle),
-            getPresenceState: () => presenceStateOf(handle),
+            applyActions: (actions: SyncAction[]) => this.applyToHandle(handle, actions),
+            getLocalState: () => this.localStateOf(handle),
             getMediaElement: () => mediaElementOf(handle),
+            getPresenceState: () => this.presenceStateOf(handle),
         };
     }
 
-    onUnmounted(() => {
-        if (seekEndTimer !== null) {
-            window.clearTimeout(seekEndTimer);
-            seekEndTimer = null;
+    private applyAction(handle: VideoJsPlayerApi, action: SyncAction): void {
+        // A seek already in progress (the user's, or a previous remote one)
+        // wins: a stale room position must not restart it.
+        if (action.kind === 'seek' && mediaElementOf(handle)?.seeking === true) {
+            return;
         }
-    });
+        // Just after the user's final seek, the room may still hold the old
+        // position; hold the remote seek back until the room has the new one.
+        if (action.kind === 'seek' && Date.now() < this.seekGuardUntil) {
+            return;
+        }
+        playerLog('remote', action.kind, {
+            action: { ...action },
+            lockoutMs: REMOTE_SEEK_LOCKOUT_MS,
+            ...mediaSnapshot(mediaElementOf(handle)),
+        });
+        try {
+            this.applyActionToHandle(handle, action);
+        } catch {
+            // Provider mid-rebuild; the next room:control tick retries.
+        }
+    }
 
-    return {
-        logTransition,
-        takeEcho,
-        markEcho,
-        mediaElement,
-        readTimeSec,
-        consumeRemoteSeek,
-        isRemoteSeekPending,
-        guardSeeks,
-        isScrubSeekPending,
-        markScrubSeek,
-        clearScrubSeek,
-        takeSeekProgressSlot,
-        takeSeekPreviewSlot,
-        scheduleSeekEnd,
-        isBuffering,
-        setBuffering,
-        getMediaError,
-        setMediaError,
-        noteStall,
-        describeError,
-        videoJsApi,
-    };
+    private applyActionToHandle(handle: VideoJsPlayerApi, action: SyncAction): void {
+        this.markEchoIfRealChange(handle, action.kind);
+        if (action.kind === 'play') {
+            handle.play();
+        } else if (action.kind === 'pause') {
+            handle.pause();
+        } else if (action.kind === 'seek') {
+            this.applySeek(handle, action.targetSec);
+        } else {
+            handle.setPlaybackRate(action.rate);
+        }
+    }
+
+    // Only a real change of state raises a media event to suppress; a
+    // play on a playing element (or a pause on a paused one) raises none.
+    private markEchoIfRealChange(handle: VideoJsPlayerApi, kind: SyncAction['kind']): void {
+        if (kind === 'play' || kind === 'pause') {
+            const media = mediaElementOf(handle);
+            if (media === null || media.paused !== (kind === 'pause')) {
+                this.markEcho(kind);
+            }
+        }
+    }
+
+    private applySeek(handle: VideoJsPlayerApi, targetSec: number): void {
+        // A remote seek that will really move the playhead: its `seeked`
+        // must not be reported back as the viewer's own seek.
+        const media = mediaElementOf(handle);
+        if (media && Math.abs(media.currentTime - targetSec) > 0.05) {
+            this.remoteSeekPending = true;
+        }
+        handle.seek(targetSec);
+    }
+}
+
+export function useRoomPlayerSync(options: RoomPlayerSyncOptions) {
+    return new RoomSync(options);
 }
 
 export type RoomPlayerSync = ReturnType<typeof useRoomPlayerSync>;

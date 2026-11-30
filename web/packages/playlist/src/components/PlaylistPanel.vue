@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { useErrorToast } from '@bakawatch/core/composables/useErrorToast.ts';
-import { Badge } from '@bakawatch/ui/components/badge/index.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { Card, CardContent, CardHeader, CardTitle } from '@bakawatch/ui/components/card/index.ts';
+import { UiBadge } from '@bakawatch/ui/components/badge/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiCard, CardContent, CardHeader, CardTitle } from '@bakawatch/ui/components/card/index.ts';
 import { InputGroup, InputGroupButton } from '@bakawatch/ui/components/input/index.ts';
 // Playlist panel: the room queue from room:snapshot. The head (index 0) is the
 // current item and sits in its own card; the rest form the queue. Owners and
@@ -12,15 +12,22 @@ import { InputGroup, InputGroupButton } from '@bakawatch/ui/components/input/ind
 // through the useLocalShare controller prop.
 import { ListVideo, Plus, Upload } from '@lucide/vue';
 import { type ComponentPublicInstance, computed, ref } from 'vue';
+
 import { usePlaylistDrag } from '../composables/playlistDrag';
 import { isPlaylistLink } from '../composables/playlistImport';
 import type { LocalShareController } from '../composables/useLocalShare';
 import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist';
+
 import './PlaylistPanel.css';
 import PlaylistImportDialog from './PlaylistImportDialog.vue';
 import PlaylistRow from './PlaylistRow.vue';
 
-const props = defineProps<{
+const {
+    canMutate,
+    controller: controllerProp,
+    items,
+    share: shareProp,
+} = defineProps<{
     items: PlaylistSnapshotItem[];
     canMutate: boolean;
     controller: PlaylistController;
@@ -28,50 +35,50 @@ const props = defineProps<{
 }>();
 
 const { rows, dragId, canDrag, bindRow, onPointerDown } = usePlaylistDrag<PlaylistSnapshotItem>({
-    canMutate: () => props.canMutate,
-    items: () => props.items,
-    moveItem: (itemId, to) => props.controller.moveItem(itemId, to),
+    canMutate: () => canMutate,
+    items: () => items,
+    moveItem: (itemId, to) => controllerProp.moveItem(itemId, to),
 });
 
 const addUrl = ref('');
 
-const head = computed<PlaylistSnapshotItem | null>(() => props.items[0] ?? null);
+const head = computed<PlaylistSnapshotItem | null>(() => items[0] ?? null);
 // The head is the current item, shown in its own card; the list holds the rest.
 const queuedRows = computed(() => rows.value.filter((row) => row.index > 0));
-const queuedCount = computed(() => Math.max(props.items.length - 1, 0));
-const addError = computed(() => props.controller.addError.value);
-const shareBusy = computed(() => props.share?.sharing.value ?? false);
-const shareError = computed(() => props.share?.shareError.value ?? '');
+const queuedCount = computed(() => Math.max(items.length - 1, 0));
+const addError = computed(() => controllerProp.addError.value);
+const shareBusy = computed(() => shareProp?.sharing.value ?? false);
+const shareError = computed(() => shareProp?.shareError.value ?? '');
 useErrorToast(() => shareError.value, 'Share');
 useErrorToast(() => addError.value, 'Add to playlist');
-const restoreList = computed(() => props.share?.restoreCandidates.value ?? []);
-const restoreMessage = computed(() => props.share?.restoreNotice.value ?? '');
-const regrantBusy = computed(() => props.share?.regranting.value ?? false);
+const restoreList = computed(() => shareProp?.restoreCandidates.value ?? []);
+const restoreMessage = computed(() => shareProp?.restoreNotice.value ?? '');
+const regrantBusy = computed(() => shareProp?.regranting.value ?? false);
 
 async function onAdd(): Promise<void> {
     // Playlist links open the import dialog; single links keep the direct add path.
     if (isPlaylistLink(addUrl.value)) {
-        props.controller.requestPreview(addUrl.value);
+        controllerProp.requestPreview(addUrl.value);
         return;
     }
-    if (await props.controller.addUrl(addUrl.value)) {
+    if (await controllerProp.addUrl(addUrl.value)) {
         addUrl.value = '';
     }
 }
 
 function onShare(): void {
-    void props.share?.pickAndShare();
+    void shareProp?.pickAndShare();
 }
 
 function onRegrant(): void {
-    void props.share?.regrantAccess();
+    void shareProp?.regrantAccess();
 }
 </script>
 
 <template>
     <section class="flex min-h-0 flex-col gap-3" aria-label="playlist" data-testid="playlist-panel">
-        <playlist-import-dialog :controller="props.controller" />
-        <div v-if="props.canMutate && props.share" class="flex flex-col gap-1">
+        <playlist-import-dialog :controller="controllerProp" />
+        <div v-if="canMutate && shareProp" class="flex flex-col gap-1">
             <div v-if="restoreList.length > 0" class="flex flex-col gap-1">
                 <p class="text-xs text-amber-300" role="status">{{ restoreMessage }}</p>
                 <ul class="text-xs text-muted-foreground">
@@ -94,7 +101,7 @@ function onRegrant(): void {
             </p>
         </div>
 
-        <card v-if="props.canMutate" class="gap-0 py-3">
+        <ui-card v-if="canMutate" class="gap-0 py-3">
             <card-content class="px-3 pb-0">
                 <form class="flex flex-col gap-2" @submit.prevent="onAdd">
                     <input-group class="bg-transparent">
@@ -117,7 +124,7 @@ function onRegrant(): void {
                             <plus class="size-4" aria-hidden="true" />
                         </input-group-button>
                         <input-group-button
-                            v-if="props.share"
+                            v-if="shareProp"
                             type="button"
                             variant="outline"
                             aria-label="Share Local File"
@@ -131,24 +138,24 @@ function onRegrant(): void {
                     </input-group>
                 </form>
             </card-content>
-        </card>
+        </ui-card>
 
-        <card v-if="head !== null" class="gap-0 py-0">
+        <ui-card v-if="head !== null" class="gap-0 py-0">
             <card-content class="p-0">
                 <ul class="divide-y divide-border/60">
                     <playlist-row
                         :item="head"
                         :position="0"
                         :playing="true"
-                        :can-mutate="props.canMutate"
-                        :count="props.items.length"
-                        :controller="props.controller"
+                        :can-mutate="canMutate"
+                        :count="items.length"
+                        :controller="controllerProp"
                     />
                 </ul>
             </card-content>
-        </card>
+        </ui-card>
 
-        <card class="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden py-0">
+        <ui-card class="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden py-0">
             <card-header class="gap-1 px-4 py-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <div class="flex items-center gap-2">
@@ -156,9 +163,9 @@ function onRegrant(): void {
                             <list-video class="size-4 text-primary" aria-hidden="true" />
                             Playlist
                         </card-title>
-                        <badge variant="default" class="font-mono text-xs">
+                        <ui-badge variant="default" class="font-mono text-xs">
                             {{ queuedCount }}
-                        </badge>
+                        </ui-badge>
                     </div>
                 </div>
             </card-header>
@@ -171,9 +178,9 @@ function onRegrant(): void {
                         :item="item"
                         :position="index"
                         :playing="false"
-                        :can-mutate="props.canMutate"
-                        :count="props.items.length"
-                        :controller="props.controller"
+                        :can-mutate="canMutate"
+                        :count="items.length"
+                        :controller="controllerProp"
                         :ref="
                             (el) =>
                                 bindRow(
@@ -191,12 +198,12 @@ function onRegrant(): void {
                 </ul>
                 <p v-else class="p-4 text-sm text-muted-foreground">
                     {{
-                        props.items.length === 0
+                        items.length === 0
                             ? 'No items yet.'
                             : 'Nothing queued after the current item.'
                     }}
                 </p>
             </card-content>
-        </card>
+        </ui-card>
     </section>
 </template>

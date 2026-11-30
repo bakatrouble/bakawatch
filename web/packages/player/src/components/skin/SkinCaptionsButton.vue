@@ -1,9 +1,10 @@
 // Captions toggle button. Hidden when the store has no caption tracks, // mirroring the packaged
 captions button availability.
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { selectTextTrack, type VideoPlayerStore } from '@videojs/html';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { type VideoPlayerStore, selectTextTrack } from '@videojs/html';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+
 import { requestCaptionPick } from '../../caption-choices';
 import SkinIcon from './SkinIcon';
 import SkinTooltip from './SkinTooltip.vue';

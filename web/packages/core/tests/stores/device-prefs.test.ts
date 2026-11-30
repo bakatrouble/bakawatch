@@ -8,37 +8,37 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const storage = vi.hoisted(() => {
     const map = new Map<string, string>();
     const local = {
-        getItem: (key: string) => map.get(key) ?? null,
-        setItem: (key: string, value: string) => {
-            map.set(key, value);
-        },
-        removeItem: (key: string) => {
-            map.delete(key);
-        },
         clear: () => map.clear(),
+        getItem: (key: string) => map.get(key) ?? null,
         key: () => null,
         get length() {
             return map.size;
         },
+        removeItem: (key: string) => {
+            map.delete(key);
+        },
+        setItem: (key: string, value: string) => {
+            map.set(key, value);
+        },
     };
     Object.assign(globalThis, {
-        window: { localStorage: local },
         document: { createElement: () => ({ style: {} }) },
+        window: { localStorage: local },
     });
     return map;
 });
 
 // The persisted keys, as the store writes them.
 const KEYS = {
-    layout: 'bakawatch.mobileRoomLayout',
-    volume: 'bakawatch.playerVolume',
-    muted: 'bakawatch.playerMuted',
-    ambient: 'bakawatch.ambientLight',
-    subtitles: 'bakawatch.subtitlesEnabled',
-    language: 'bakawatch.subtitleLanguage',
     activation: 'bakawatch.pointerActivation',
+    ambient: 'bakawatch.ambientLight',
+    language: 'bakawatch.subtitleLanguage',
+    layout: 'bakawatch.mobileRoomLayout',
+    muted: 'bakawatch.playerMuted',
     pointerKey: 'bakawatch.pointerKey',
     sharing: 'bakawatch.pointerSharing',
+    subtitles: 'bakawatch.subtitlesEnabled',
+    volume: 'bakawatch.playerVolume',
 };
 
 /** A fresh store instance that reads the given raw values at creation. */
@@ -49,6 +49,14 @@ function storeWith(stored: Record<string, string> = {}) {
     }
     setActivePinia(createPinia());
     return useDevicePrefsStore();
+}
+
+function expectOutOfRangeVolumeReadsAsFull(prefs: ReturnType<typeof useDevicePrefsStore>): void {
+    prefs.playerVolume = 1.7;
+    expect(prefs.playerVolume).toBe(1);
+    prefs.playerVolume = -2;
+    expect(prefs.playerVolume).toBe(1);
+    expect(storage.get(KEYS.volume)).toBe('1');
 }
 
 describe('device prefs store, mobile room layout', () => {
@@ -122,11 +130,7 @@ describe('device prefs store, player volume', () => {
         expect(prefs.playerVolume).toBe(0.4);
         expect(prefs.playerMuted).toBe(true);
 
-        prefs.playerVolume = 1.7;
-        expect(prefs.playerVolume).toBe(1);
-        prefs.playerVolume = -2;
-        expect(prefs.playerVolume).toBe(1);
-        expect(storage.get(KEYS.volume)).toBe('1');
+        expectOutOfRangeVolumeReadsAsFull(prefs);
         prefs.playerMuted = false;
         expect(storage.get(KEYS.muted)).toBe('false');
     });

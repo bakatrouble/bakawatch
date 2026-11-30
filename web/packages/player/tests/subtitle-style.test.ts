@@ -6,37 +6,37 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 const KEY = 'bakawatch.subtitleStyle';
 
 const DEFAULTS = {
+    align: 'center',
+    background: '#000000bf',
+    color: '#ffffff',
     font: 'sans',
     sizePercent: 100,
-    color: '#ffffff',
-    background: '#000000bf',
-    align: 'center',
 } as const;
 
 function memoryStorage(initial: Record<string, string> = {}): Storage {
     const store = new Map(Object.entries(initial));
     return {
+        clear: () => {
+            store.clear();
+        },
+        getItem: (key: string) => store.get(key) ?? null,
+        key: (index: number) => [...store.keys()][index] ?? null,
         get length() {
             return store.size;
-        },
-        key: (index: number) => [...store.keys()][index] ?? null,
-        getItem: (key: string) => store.get(key) ?? null,
-        setItem: (key: string, value: string) => {
-            store.set(key, value);
         },
         removeItem: (key: string) => {
             store.delete(key);
         },
-        clear: () => {
-            store.clear();
+        setItem: (key: string, value: string) => {
+            store.set(key, value);
         },
     };
 }
 
-// Loads the module as if the page had just started with `stored` in localStorage.
-async function loadModule(stored: string | null = null) {
+// Loads the module as if the page had just started with `storedJson` in localStorage.
+async function loadModule(storedJson: string | null = null) {
     vi.resetModules();
-    const storage = memoryStorage(stored === null ? {} : { [KEY]: stored });
+    const storage = memoryStorage(storedJson === null ? {} : { [KEY]: storedJson });
     vi.stubGlobal('localStorage', storage);
     const mod = await import('../src/subtitle-style');
     return { mod, storage };
@@ -72,10 +72,10 @@ describe('loading the stored style', () => {
     it('returns defaults for malformed fields', async () => {
         const { mod } = await loadModule(
             JSON.stringify({
+                align: 'justify',
+                background: 'red',
                 font: 'comic-sans',
                 sizePercent: 'big',
-                background: 'red',
-                align: 'justify',
             }),
         );
         expect(mod.subtitleStyle.value).toEqual(DEFAULTS);
@@ -104,11 +104,11 @@ describe('loading the stored style', () => {
 
     it('rejects unknown fonts and alignments but keeps valid fields', async () => {
         const { mod } = await loadModule(
-            JSON.stringify({ font: 'papyrus', align: 'justify', sizePercent: 120 }),
+            JSON.stringify({ align: 'justify', font: 'papyrus', sizePercent: 120 }),
         );
         expect(mod.subtitleStyle.value).toMatchObject({
-            font: 'sans',
             align: 'center',
+            font: 'sans',
             sizePercent: 120,
         });
     });
@@ -129,11 +129,11 @@ describe('loading the stored style', () => {
 
     it('keeps a fully valid stored style unchanged', async () => {
         const valid = {
+            align: 'left',
+            background: '#112233',
+            color: '#fedcba',
             font: 'mono',
             sizePercent: 150,
-            color: '#fedcba',
-            background: '#112233',
-            align: 'left',
         };
         const { mod } = await loadModule(JSON.stringify(valid));
         expect(mod.subtitleStyle.value).toEqual(valid);
@@ -151,11 +151,11 @@ describe('saving the style', () => {
     it('loads back exactly what was saved', async () => {
         const first = await loadModule();
         first.mod.subtitleStyle.value = {
+            align: 'right',
+            background: '#a1b2c380',
+            color: '#101010',
             font: 'serif',
             sizePercent: 80,
-            color: '#101010',
-            background: '#a1b2c380',
-            align: 'right',
         };
         await flush();
         const second = await loadModule(first.storage.getItem(KEY));
@@ -164,7 +164,7 @@ describe('saving the style', () => {
 
     it('resetSubtitleStyle restores and persists the defaults', async () => {
         const { mod, storage } = await loadModule();
-        mod.subtitleStyle.value = { ...DEFAULTS, font: 'mono', align: 'right' };
+        mod.subtitleStyle.value = { ...DEFAULTS, align: 'right', font: 'mono' };
         await flush();
         mod.resetSubtitleStyle();
         await flush();

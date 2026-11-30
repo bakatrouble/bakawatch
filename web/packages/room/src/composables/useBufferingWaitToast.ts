@@ -60,9 +60,9 @@ export function useBufferingWaitToast(options: BufferingWaitToastOptions): void 
             return;
         }
         toasts.progress(WAIT_TOAST_ID, {
-            title: 'Playback is waiting',
             description,
             testId: 'buffering-wait-toast',
+            title: 'Playback is waiting',
             ...(options.canRelease()
                 ? { action: { label: 'Play anyway', onClick: options.onRelease } }
                 : {}),

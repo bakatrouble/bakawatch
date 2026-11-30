@@ -3,11 +3,11 @@ invalid_password. Emits the typed password so // the page can resend room:join w
 set. The password lives // in a local ref only and is cleared on submit: never stored, never in //
 localStorage, never in the URL.
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { Input as UiInput } from '@bakawatch/ui/components/input/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiInput } from '@bakawatch/ui/components/input/index.ts';
 import { ref } from 'vue';
 
-const props = defineProps<{ invalid: boolean }>();
+const { invalid } = defineProps<{ invalid: boolean }>();
 
 const emit = defineEmits<(e: 'submit', password: string) => void>();
 
@@ -17,7 +17,7 @@ function onSubmit(): void {
     if (password.value === '') {
         return;
     }
-    const value = password.value;
+    const { value } = password;
     password.value = '';
     emit('submit', value);
 }
@@ -32,9 +32,9 @@ function onSubmit(): void {
     >
         <p
             class="text-center text-sm text-gray-300"
-            :data-testid="props.invalid ? 'room-password-invalid' : 'room-password-hint'"
+            :data-testid="invalid ? 'room-password-invalid' : 'room-password-hint'"
         >
-            {{ props.invalid ? 'Wrong password, try again.' : 'This room needs a password.' }}
+            {{ invalid ? 'Wrong password, try again.' : 'This room needs a password.' }}
         </p>
         <ui-input
             v-model="password"

@@ -9,18 +9,20 @@
 type AutoplaySignal = 'allowed' | 'blocked' | 'unknown';
 
 interface AutoplayEnv {
+    // Method form: the property form is not assignable to the DOM Permissions type.
+    // oxlint-disable-next-line typescript/method-signature-style
     permissions?: { query(descriptor: { name: string }): Promise<{ state: string }> };
-    featurePolicy?: { allowsFeature(feature: string): boolean };
+    featurePolicy?: { allowsFeature: (feature: string) => boolean };
 }
 
 // `featurePolicy` is missing from the DOM typings in some TypeScript lib sets.
 function browserEnv(): AutoplayEnv {
     return {
-        permissions: typeof navigator === 'undefined' ? undefined : navigator.permissions,
         featurePolicy:
             typeof document === 'undefined'
                 ? undefined
                 : (document as { featurePolicy?: AutoplayEnv['featurePolicy'] }).featurePolicy,
+        permissions: typeof navigator === 'undefined' ? undefined : navigator.permissions,
     };
 }
 
@@ -39,12 +41,16 @@ export async function readAutoplaySignal(env: AutoplayEnv = browserEnv()): Promi
     if (typeof env.permissions?.query !== 'function') {
         return 'unknown';
     }
+    return permissionSignal(env);
+}
+
+async function permissionSignal(env: AutoplayEnv): Promise<AutoplaySignal> {
     try {
-        const status = await env.permissions.query({ name: 'autoplay' });
-        if (status.state === 'granted') {
+        const status = await env.permissions?.query({ name: 'autoplay' });
+        if (status?.state === 'granted') {
             return 'allowed';
         }
-        if (status.state === 'denied') {
+        if (status?.state === 'denied') {
             return 'blocked';
         }
     } catch {

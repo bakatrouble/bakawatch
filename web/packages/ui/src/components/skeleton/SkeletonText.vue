@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
-import type { HTMLAttributes } from 'vue';
-import { computed } from 'vue';
+import { type HTMLAttributes, computed } from 'vue';
 
 interface Props {
     class?: HTMLAttributes['class'];
@@ -10,19 +9,24 @@ interface Props {
     firstLineWidth?: string;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-    lines: 3,
-    lastLineWidth: '80%',
-    firstLineWidth: '100%',
-});
+const {
+    class: className,
+    firstLineWidth: firstLineWidthProp = '100%',
+    lastLineWidth: lastLineWidthProp = '80%',
+    lines: linesProp = 3,
+} = defineProps<Props>();
 
-const lineWidths = computed(() => {
-    return Array.from({ length: props.lines }, (_, i) => {
-        if (i === 0) return props.firstLineWidth;
-        if (i === props.lines - 1) return props.lastLineWidth;
+const lineWidths = computed(() =>
+    Array.from({ length: linesProp }, (unused, i) => {
+        if (i === 0) {
+            return firstLineWidthProp;
+        }
+        if (i === linesProp - 1) {
+            return lastLineWidthProp;
+        }
         return '100%';
-    });
-});
+    }),
+);
 </script>
 
 <template>
@@ -30,7 +34,7 @@ const lineWidths = computed(() => {
         data-uipkge
         data-slot="skeleton-text"
         aria-hidden="true"
-        :class="cn('space-y-2', props.class)"
+        :class="cn('space-y-2', className)"
     >
         <div
             v-for="(width, i) in lineWidths"

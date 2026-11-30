@@ -3,6 +3,7 @@
 // store track kind (`captions` = automatic, `subtitles` = manual); audio
 // splits on the snapshot `autoDubbed` flag, matched by label below.
 import { ref } from 'vue';
+
 import type { AudioChoice } from './media-choices';
 
 type AutoMenuKind = 'audio' | 'captions';
@@ -33,9 +34,10 @@ export function useAutoDubbedAudioLabels(): typeof currentAutoDubbedAudioLabels 
 
 // Labels whose every snapshot entry is auto-dubbed; mixed or manual-only
 // labels stay out so they keep their manual row.
-export function autoDubbedLabelSet(
-    audios: ReadonlyArray<Pick<AudioChoice, 'label' | 'autoDubbed'>>,
-): Set<string> {
+function countLabelsByKind(audios: readonly Pick<AudioChoice, 'label' | 'autoDubbed'>[]): {
+    auto: Map<string, number>;
+    total: Map<string, number>;
+} {
     const total = new Map<string, number>();
     const auto = new Map<string, number>();
     for (const track of audios) {
@@ -44,6 +46,15 @@ export function autoDubbedLabelSet(
             auto.set(track.label, (auto.get(track.label) ?? 0) + 1);
         }
     }
+    return { auto, total };
+}
+
+// Labels whose every snapshot entry is auto-dubbed; mixed or manual-only
+// labels stay out so they keep their manual row.
+export function autoDubbedLabelSet(
+    audios: readonly Pick<AudioChoice, 'label' | 'autoDubbed'>[],
+): Set<string> {
+    const { auto, total } = countLabelsByKind(audios);
     const labels = new Set<string>();
     for (const [label, count] of total) {
         if ((auto.get(label) ?? 0) === count) {
@@ -80,5 +91,5 @@ export function splitMenuEntries<T extends SplittableMenuEntry>(
             manual.push(entry);
         }
     }
-    return { manual, auto };
+    return { auto, manual };
 }

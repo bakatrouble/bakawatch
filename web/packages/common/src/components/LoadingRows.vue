@@ -1,25 +1,25 @@
 <script setup lang="ts">
-// Skeleton rows for a list that is still loading. The label names the list for
+// UiSkeleton rows for a list that is still loading. The label names the list for
 // assistive tech; no text is drawn. The pulse stops under reduced motion.
-import { Skeleton } from '@bakawatch/ui/components/skeleton/index.ts';
 
-const props = withDefaults(
-    defineProps<{
-        label: string;
-        rows?: number;
-        rowClass?: string;
-    }>(),
-    { rows: 3, rowClass: 'h-12' },
-);
+const {
+    label: labelProp,
+    rowClass: rowClassProp = 'h-12',
+    rows: rowsProp = 3,
+} = defineProps<{
+    label: string;
+    rows?: number;
+    rowClass?: string;
+}>();
 </script>
 
 <template>
-    <div class="space-y-2" role="status" :aria-label="props.label">
+    <div class="space-y-2" role="status" :aria-label="labelProp">
         <skeleton
-            v-for="index in props.rows"
+            v-for="index in rowsProp"
             :key="index"
             class="w-full motion-reduce:animate-none"
-            :class="props.rowClass"
+            :class="rowClassProp"
             aria-hidden="true"
         />
     </div>

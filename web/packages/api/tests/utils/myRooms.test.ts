@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
+
 import type { MyRoomRow } from '../../src/http/rooms';
 import { currentlyPlaying, partitionRooms } from '../../src/utils/myRooms';
 
 function row(roomId: string, permanent: boolean, name: string | null): MyRoomRow {
     return {
-        roomId,
         createdAt: '1970-01-01T00:00:00Z',
-        hasPassword: false,
-        defaultJoinRole: 'guest',
-        permanent,
         currentItem: name === null ? null : { name, thumbnailUrl: null },
+        defaultJoinRole: 'guest',
+        hasPassword: false,
+        permanent,
+        roomId,
         viewerCount: 0,
     };
 }

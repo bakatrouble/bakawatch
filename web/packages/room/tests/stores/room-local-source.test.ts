@@ -1,5 +1,6 @@
 import { parseSnapshotItem } from '@bakawatch/playlist/composables/usePlaylist.ts';
 import { describe, expect, it } from 'vitest';
+
 import {
     buildLocalSource,
     isHlsSource,
@@ -62,8 +63,8 @@ describe('viewer capability parsing', () => {
         expect(
             parseViewerCapability({
                 type: 'session:capabilities',
-                viewerToken: 'vt-1',
                 userId: 'u-1',
+                viewerToken: 'vt-1',
             }),
         ).toEqual({ token: 'vt-1', uid: 'u-1' });
     });
@@ -81,10 +82,10 @@ describe('snapshot item mime type', () => {
     it('reads the flattened localMimeType extra for local files', () => {
         const item = parseSnapshotItem({
             id: 'item-1',
-            name: 'clip.mp4',
-            sourceUrl: '',
-            playableUrl: '/api/media/local/abc',
             localMimeType: 'video/mp4',
+            name: 'clip.mp4',
+            playableUrl: '/api/media/local/abc',
+            sourceUrl: '',
         });
         expect(item?.mimeType).toBe('video/mp4');
     });
@@ -93,8 +94,8 @@ describe('snapshot item mime type', () => {
         const item = parseSnapshotItem({
             id: 'item-2',
             name: 'remote',
-            sourceUrl: 'https://cdn.example/v.mp4',
             playableUrl: 'https://cdn.example/v.mp4',
+            sourceUrl: 'https://cdn.example/v.mp4',
         });
         expect(item?.mimeType).toBeNull();
     });

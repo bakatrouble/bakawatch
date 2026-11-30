@@ -1,6 +1,6 @@
 export { default as NativeSelect, type NativeSelectOption } from './NativeSelect.vue';
 export { readKey, type SelectOption } from './option-types';
-export { default as Select } from './Select.vue';
+export { default as UiSelect } from './UiSelect.vue';
 export { default as SelectContent } from './SelectContent.vue';
 export { default as SelectGroup } from './SelectGroup.vue';
 export { default as SelectItem } from './SelectItem.vue';

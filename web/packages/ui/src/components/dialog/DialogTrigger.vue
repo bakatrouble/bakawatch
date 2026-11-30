@@ -2,10 +2,10 @@
 import { DialogTrigger } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
-const props = defineProps<{
+const { asChild: asChildProp, class: className } = defineProps<{
     class?: HTMLAttributes['class'];
     asChild?: boolean;
-    dialog?: any;
+    dialog?: unknown;
 }>();
 </script>
 
@@ -13,8 +13,8 @@ const props = defineProps<{
     <dialog-trigger
         data-uipkge
         data-slot="dialog-trigger"
-        :class="props.class"
-        :as-child="props.asChild"
+        :class="className"
+        :as-child="asChildProp"
     >
         <slot />
     </dialog-trigger>

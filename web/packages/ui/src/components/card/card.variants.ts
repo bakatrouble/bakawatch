@@ -1,5 +1,4 @@
-import type { VariantProps } from 'class-variance-authority';
-import { cva } from 'class-variance-authority';
+import { type VariantProps, cva } from 'class-variance-authority';
 
 /**
  * Variant definitions live in their own file (rather than the package
@@ -12,16 +11,16 @@ import { cva } from 'class-variance-authority';
 export const cardVariants = cva(
     'rounded-xl border frosted text-card-foreground shadow-sm transition-colors duration-150',
     {
+        defaultVariants: {
+            variant: 'default',
+        },
         variants: {
             variant: {
                 default: 'border-border',
                 elevated: 'border-transparent shadow-md hover:shadow-md',
-                outline: 'border-2',
                 ghost: 'border-transparent shadow-none hover:bg-muted/50',
+                outline: 'border-2',
             },
-        },
-        defaultVariants: {
-            variant: 'default',
         },
     },
 );

@@ -5,16 +5,14 @@ tag has not been reached yet are greyed out (karaoke reveal). The native drawing
 player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
 import { subtitleOverlayStyle, subtitleStyle } from '../../subtitle-style';
 import { type KaraokeWord, karaokeLines, timedPieces } from '../../vtt-words';
 
-const props = withDefaults(
-    defineProps<{
-        /** False while the controls are auto-hidden. */
-        visible?: boolean;
-    }>(),
-    { visible: true },
-);
+const { visible: visibleProp = true } = defineProps<{
+    /** False while the controls are auto-hidden. */
+    visible?: boolean;
+}>();
 
 const rootRef = ref<HTMLDivElement | null>(null);
 const lines = ref<KaraokeWord[][]>([]);
@@ -46,29 +44,33 @@ function cueLines(cue: TextTrackCue, now: number): KaraokeWord[][] {
     const source =
         typeof payload === 'string'
             ? timedPieces(payload, cue.startTime)
-            : [{ text: cueFallback(cue), start: cue.startTime }];
+            : [{ start: cue.startTime, text: cueFallback(cue) }];
     return karaokeLines(source, now);
 }
+function isSubtitleTrack(track: TextTrack): boolean {
+    return track.kind === 'captions' || track.kind === 'subtitles';
+}
+
+// Lines of the cues the tracks are showing right now.
+function visibleCueLines(mediaEl: HTMLMediaElement, now: number): KaraokeWord[][] {
+    const next: KaraokeWord[][] = [];
+    for (const track of mediaEl.textTracks) {
+        if (isSubtitleTrack(track) && track.mode === 'showing' && track.activeCues) {
+            for (const cue of track.activeCues) {
+                next.push(...cueLines(cue, now));
+            }
+        }
+    }
+    return next;
+}
+
 function refresh(): void {
     if (!media || typeof media.textTracks === 'undefined') {
         lines.value = [];
         lastKey = '';
         return;
     }
-    const now = media.currentTime;
-    const next: KaraokeWord[][] = [];
-    for (const track of Array.from(media.textTracks)) {
-        if (track.kind !== 'captions' && track.kind !== 'subtitles') {
-            continue;
-        }
-        if (track.mode !== 'showing') {
-            continue;
-        }
-        const active = track.activeCues ? Array.from(track.activeCues) : [];
-        for (const cue of active) {
-            next.push(...cueLines(cue, now));
-        }
-    }
+    const next = visibleCueLines(media, media.currentTime);
     const key = JSON.stringify(next);
     if (key !== lastKey) {
         lastKey = key;
@@ -97,6 +99,28 @@ function unbind(): void {
     }
 }
 
+function bindTrack(track: TextTrack): void {
+    try {
+        track.addEventListener('cuechange', refresh);
+        boundTracks.push(track);
+    } catch {
+        // Track does not support events.
+    }
+}
+
+function attachMediaListeners(mediaEl: HTMLMediaElement): void {
+    try {
+        mediaEl.addEventListener('timeupdate', refresh);
+    } catch {
+        // Element does not support events.
+    }
+    try {
+        mediaEl.textTracks.addEventListener('change', rebind);
+    } catch {
+        // List does not support events.
+    }
+}
+
 function rebind(): void {
     unbind();
     if (!media || typeof media.textTracks === 'undefined') {
@@ -104,27 +128,12 @@ function rebind(): void {
         lastKey = '';
         return;
     }
-    for (const track of Array.from(media.textTracks)) {
-        if (track.kind !== 'captions' && track.kind !== 'subtitles') {
-            continue;
-        }
-        try {
-            track.addEventListener('cuechange', refresh);
-            boundTracks.push(track);
-        } catch {
-            // Track does not support events.
+    for (const track of media.textTracks) {
+        if (isSubtitleTrack(track)) {
+            bindTrack(track);
         }
     }
-    try {
-        media.addEventListener('timeupdate', refresh);
-    } catch {
-        // Element does not support events.
-    }
-    try {
-        media.textTracks.addEventListener('change', rebind);
-    } catch {
-        // List does not support events.
-    }
+    attachMediaListeners(media);
     refresh();
 }
 
@@ -210,7 +219,7 @@ onBeforeUnmount(() => {
     <div
         ref="rootRef"
         class="skin-subtitles-layer"
-        :class="props.visible ? 'bottom-[4.75rem]' : 'bottom-4'"
+        :class="visibleProp ? 'bottom-[4.75rem]' : 'bottom-4'"
         aria-hidden="true"
     >
         <div v-if="lines.length > 0" class="skin-subtitles-box" :style="overlayStyle">

@@ -55,24 +55,24 @@ export type KnownAction = keyof ActionPayloadMap;
 const KNOWN_ACTIONS: Record<KnownAction, true> = {
     'participant.kick': true,
     'participant.role': true,
-    'playback:pause': true,
-    'playback:unpause': true,
-    'playback:seek': true,
-    'playback:rate': true,
     'playback.skip': true,
     'playback.skip.cancelled': true,
     'playback.skip.undone': true,
-    'playback:wait:start': true,
+    'playback:pause': true,
+    'playback:rate': true,
+    'playback:seek': true,
+    'playback:unpause': true,
     'playback:wait:end': true,
+    'playback:wait:start': true,
     'playlist.add': true,
-    'playlist.resolve': true,
-    'playlist.reorder': true,
-    'playlist.remove': true,
-    'playlist.retry': true,
     'playlist.advance': true,
-    'playlist.item_error': true,
     'playlist.item_duration': true,
+    'playlist.item_error': true,
     'playlist.item_title': true,
+    'playlist.remove': true,
+    'playlist.reorder': true,
+    'playlist.resolve': true,
+    'playlist.retry': true,
 };
 
 interface ActionLogEntryBase {
@@ -130,12 +130,15 @@ function payloadOf<K extends KnownAction>(
 // carries one (the snapshot no longer lifts it into a separate field).
 function errorOf(entry: KnownActionLogEntry): string | null {
     switch (entry.action) {
-        case 'playlist.resolve':
+        case 'playlist.resolve': {
             return entry.payload.status === 'error' ? (entry.payload.error ?? null) : null;
-        case 'playlist.item_error':
+        }
+        case 'playlist.item_error': {
             return entry.payload.error;
-        default:
+        }
+        default: {
             return null;
+        }
     }
 }
 
@@ -153,6 +156,42 @@ function knownEntry<K extends KnownAction>(
     return { ...entry, error: errorOf(entry) };
 }
 
+interface EntryBaseInput {
+    at: string;
+    index: number;
+    record: Record<string, unknown>;
+    roomIdFallback: string;
+}
+
+function entryBase({ at, index, record, roomIdFallback }: EntryBaseInput): ActionLogEntryBase {
+    const roomId = asString(record.roomId) ?? roomIdFallback;
+    return {
+        actorUserId: asString(record.actorUserId),
+        actorUsername: asString(record.actorUsername),
+        at,
+        error: null,
+        id: `${roomId}:${at}:${index}`,
+        roomId,
+    };
+}
+
+function entryFields(record: Record<string, unknown>): { action: string; at: string } | null {
+    const action = asString(record.action);
+    const at = asString(record.at);
+    if (!action || at === null || parseInstant(at) === null) {
+        return null;
+    }
+    return { action, at };
+}
+
+function toEntry(base: ActionLogEntryBase, action: string, rawPayload: unknown): ActionLogEntry {
+    const payload = asRecord(rawPayload);
+    if (isKnownAction(action) && payload !== null) {
+        return knownEntry(base, action, payload);
+    }
+    return { ...base, action, known: false, payload: rawPayload ?? {} };
+}
+
 // One snapshot actionLog row, tolerant of missing optionals. The server
 // (actionlog.rs) sends no id, so the client synthesizes one from the
 // room, timestamp, and position in the received (newest-first) order.
@@ -167,25 +206,12 @@ export function parseActionLogEntry(
     if (!record) {
         return null;
     }
-    const action = asString(record.action);
-    const at = asString(record.at);
-    if (!action || at === null || parseInstant(at) === null) {
+    const fields = entryFields(record);
+    if (fields === null) {
         return null;
     }
-    const roomId = asString(record.roomId) ?? roomIdFallback;
-    const base: ActionLogEntryBase = {
-        id: `${roomId}:${at}:${index}`,
-        at,
-        roomId,
-        actorUserId: asString(record.actorUserId),
-        actorUsername: asString(record.actorUsername),
-        error: null,
-    };
-    const payload = asRecord(record.payload);
-    if (isKnownAction(action) && payload !== null) {
-        return knownEntry(base, action, payload);
-    }
-    return { ...base, action, known: false, payload: record.payload ?? {} };
+    const base = entryBase({ at: fields.at, index, record, roomIdFallback });
+    return toEntry(base, fields.action, record.payload);
 }
 
 // Snapshot actionLog rows in received order (the server sends newest

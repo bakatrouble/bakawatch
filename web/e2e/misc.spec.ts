@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { type Browser, type BrowserContext, type Page, expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -8,10 +9,7 @@ import {
     togglePlayback,
 } from './support/helpers';
 
-test('the room header auth modal switches modes and returns to the room', async ({ page }) => {
-    const roomId = await createRandomRoom(page);
-
-    await page.getByTestId('header-login-button').click();
+async function signUpThroughAuthDialog(page: Page): Promise<void> {
     const dialog = authDialog(page);
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
 
@@ -24,6 +22,48 @@ test('the room header auth modal switches modes and returns to the room', async 
     await dialog.getByTestId('auth-submit').click();
 
     await expect(dialog).toBeHidden({ timeout: TIMEOUTS.ui });
+}
+
+async function expectFollowsRoomSource(page: Page): Promise<void> {
+    await expect
+        .poll(
+            async () =>
+                await page.evaluate(() => document.querySelector('video')?.currentSrc ?? ''),
+            { timeout: TIMEOUTS.resolve },
+        )
+        .toContain('/cors/long.webm');
+}
+
+async function expectPlaysAlong(page: Page): Promise<void> {
+    await expect
+        .poll(
+            async () =>
+                await page.evaluate(() => {
+                    const video = document.querySelector('video');
+                    return video === null ? null : video.paused;
+                }),
+            { timeout: TIMEOUTS.playback },
+        )
+        .toBe(false);
+}
+
+async function openRoomPage(
+    browser: Browser,
+    roomId: string,
+    kind: 'player' | 'embed',
+): Promise<{ context: BrowserContext; page: Page }> {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    await page.goto(`/room/${roomId}/${kind}`);
+    await expectFollowsRoomSource(page);
+    return { context, page };
+}
+
+test('the room header auth modal switches modes and returns to the room', async ({ page }) => {
+    const roomId = await createRandomRoom(page);
+
+    await page.getByTestId('header-login-button').click();
+    await signUpThroughAuthDialog(page);
     await expect(page).toHaveURL(new RegExp(`/room/${roomId}$`));
 });
 
@@ -37,43 +77,15 @@ test('the player and embed pages follow the room playback state', async ({ page,
     await addMedia(page, MEDIA.long);
     await expectReady(page, 0);
 
-    const playerPage = await browser.newContext();
-    const player = await playerPage.newPage();
-    await player.goto(`/room/${roomId}/player`);
-    await expect
-        .poll(
-            async () =>
-                await player.evaluate(() => document.querySelector('video')?.currentSrc ?? ''),
-            { timeout: TIMEOUTS.resolve },
-        )
-        .toContain('/cors/long.webm');
-
-    const embedContext = await browser.newContext();
-    const embed = await embedContext.newPage();
-    await embed.goto(`/room/${roomId}/embed`);
-    await expect
-        .poll(
-            async () =>
-                await embed.evaluate(() => document.querySelector('video')?.currentSrc ?? ''),
-            { timeout: TIMEOUTS.resolve },
-        )
-        .toContain('/cors/long.webm');
+    const player = await openRoomPage(browser, roomId, 'player');
+    const embed = await openRoomPage(browser, roomId, 'embed');
 
     // The owner starts playback; both reference pages play along.
     await togglePlayback(page);
-    for (const target of [player, embed]) {
-        await expect
-            .poll(
-                async () =>
-                    await target.evaluate(() => {
-                        const video = document.querySelector('video');
-                        return video === null ? null : video.paused;
-                    }),
-                { timeout: TIMEOUTS.playback },
-            )
-            .toBe(false);
+    for (const target of [player.page, embed.page]) {
+        await expectPlaysAlong(target);
     }
 
-    await playerPage.close();
-    await embedContext.close();
+    await player.context.close();
+    await embed.context.close();
 });

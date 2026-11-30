@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+
 import { PASSWORD, TIMEOUTS } from './support/config';
 import {
     authDialog,
@@ -9,6 +10,43 @@ import {
     registerViaUi,
     uniqueTag,
 } from './support/helpers';
+
+async function expectLoggedIn(page: Page): Promise<void> {
+    await expect(page.getByTestId('landing-room-input')).toBeVisible({ timeout: TIMEOUTS.ui });
+}
+
+async function expectLoggedOut(page: Page): Promise<void> {
+    await expect(page.getByTestId('header-login-button')).toBeVisible({ timeout: TIMEOUTS.ui });
+}
+
+async function logOutViaAccountDialog(page: Page): Promise<void> {
+    const account = await openAccountDialog(page);
+    await account.getByTestId('account-logout').click();
+    await expect(page.getByTestId('account-dialog')).toBeHidden();
+}
+
+async function submitRegistration(page: Page, username: string, password: string): Promise<void> {
+    await openRegisterModal(page);
+    const dialog = authDialog(page);
+    await dialog.getByTestId('auth-username-input').fill(username);
+    await dialog.getByTestId('auth-password-input').fill(password);
+    await dialog.getByTestId('auth-submit').click();
+}
+
+async function submitLogin(page: Page, username: string, password: string): Promise<void> {
+    await page.getByTestId('header-login-button').click();
+    const dialog = authDialog(page);
+    await dialog.getByTestId('auth-username-input').fill(username);
+    await dialog.getByTestId('auth-password-input').fill(password);
+    await dialog.getByTestId('auth-submit').click();
+}
+
+async function expectSessionRestored(page: Page): Promise<void> {
+    await page.goto('/');
+    await expectLoggedIn(page);
+    await page.reload();
+    await expectLoggedIn(page);
+}
 
 test('registering leaves the new account logged in', async ({ page }) => {
     const username = uniqueTag('newbie');
@@ -39,18 +77,12 @@ test('a duplicate username shows an error', async ({ page }) => {
 
     // The first registration leaves its account logged in; log out to register again.
     await page.goto('/');
-    const account = await openAccountDialog(page);
-    await account.getByTestId('account-logout').click();
-    await expect(page.getByTestId('account-dialog')).toBeHidden();
+    await logOutViaAccountDialog(page);
 
-    await openRegisterModal(page);
-    const second = authDialog(page);
-    await second.getByTestId('auth-username-input').fill(username);
-    await second.getByTestId('auth-password-input').fill(PASSWORD);
-    await second.getByTestId('auth-submit').click();
+    await submitRegistration(page, username, PASSWORD);
 
     // The second registration is refused: the dialog stays open with its error.
-    await expect(second.getByRole('alert')).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(authDialog(page).getByRole('alert')).toBeVisible({ timeout: TIMEOUTS.ui });
 });
 
 test('a wrong password is refused and a correct one returns to the guarded page', async ({
@@ -59,17 +91,11 @@ test('a wrong password is refused and a correct one returns to the guarded page'
     const user = await registerViaApi(page.context());
     // registerViaApi leaves this context logged in, so log out first.
     await page.goto('/');
-    const account = await openAccountDialog(page);
-    await account.getByTestId('account-logout').click();
-    await expect(page.getByTestId('account-dialog')).toBeHidden();
+    await logOutViaAccountDialog(page);
 
-    await page.getByTestId('header-login-button').click();
-    const dialog = authDialog(page);
-    await dialog.getByTestId('auth-username-input').fill(user.username);
-    await dialog.getByTestId('auth-password-input').fill('definitely-wrong');
-    await dialog.getByTestId('auth-submit').click();
+    await submitLogin(page, user.username, 'definitely-wrong');
     // The login is refused: the dialog stays open with its error.
-    await expect(dialog.getByRole('alert')).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(authDialog(page).getByRole('alert')).toBeVisible({ timeout: TIMEOUTS.ui });
 
     // A guarded visit remembers /account; the login then opens the account dialog.
     await loginViaUi(page, user.username, user.password, { guardedPath: '/account' });
@@ -82,29 +108,16 @@ test('the session survives a reload and logout returns to the logged-out state',
     page,
 }) => {
     await registerViaApi(page.context());
-    await page.goto('/');
-    await expect(page.getByTestId('landing-room-input')).toBeVisible({
-        timeout: TIMEOUTS.ui,
-    });
+    await expectSessionRestored(page);
 
-    await page.reload();
-    await expect(page.getByTestId('landing-room-input')).toBeVisible({
-        timeout: TIMEOUTS.ui,
-    });
-
-    const account = await openAccountDialog(page);
-    await account.getByTestId('account-logout').click();
+    await logOutViaAccountDialog(page);
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByTestId('header-login-button')).toBeVisible({
-        timeout: TIMEOUTS.ui,
-    });
+    await expectLoggedOut(page);
     await expect(page.getByTestId('landing-go-button')).toBeVisible();
 
     // The identity is gone from the server too, not just from this page.
     await page.goto('/');
-    await expect(page.getByTestId('header-login-button')).toBeVisible({
-        timeout: TIMEOUTS.ui,
-    });
+    await expectLoggedOut(page);
 });
 
 test('guarded routes send logged-out visitors home with the login modal open', async ({ page }) => {

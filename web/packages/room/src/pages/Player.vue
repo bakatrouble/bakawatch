@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import type { RoomRole } from '@bakawatch/api/realtime/wire-types.ts';
 import {
-    ensureAnonymousIdentity,
     RoomSocket,
     type WireMessage,
+    ensureAnonymousIdentity,
 } from '@bakawatch/api/realtime/ws.ts';
 import SessionLoadError from '@bakawatch/common/components/SessionLoadError.vue';
 import { readHashIdentity } from '@bakawatch/core/composables/useHashIdentity.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
 import { useSessionLoad } from '@bakawatch/core/composables/useSessionLoad.ts';
-import type { RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
-import RoomPlayer from '@bakawatch/player/components/RoomPlayer.vue';
+import RoomPlayer, { type RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
 import {
     providePlaybackRateSender,
     providePlaybackRights,
@@ -22,8 +21,8 @@ import {
     serverNowEstimateMs,
 } from '@bakawatch/player/server-clock.ts';
 import {
-    decideSyncAction,
     type RoomPlayback,
+    decideSyncAction,
     toRoomPlayback,
     toRoomRole,
 } from '@bakawatch/player/sync.ts';
@@ -35,6 +34,7 @@ import {
 } from '@bakawatch/shared/telemetry/events.ts';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+
 import JoinPasswordPrompt from '../components/JoinPasswordPrompt.vue';
 import { isHlsSource } from '../stores/room-local-source';
 
@@ -86,6 +86,20 @@ const currentSrc = computed(() => {
 const isHls = computed(() => isHlsSource(currentSrc.value));
 const roomRate = computed(() => playback.value?.playbackRate ?? 1);
 
+function resolveSyncDecision(
+    target: RoomPlayerApi,
+    roomState: RoomPlayback,
+): ReturnType<typeof decideSyncAction> | null {
+    const local = target.getLocalState();
+    if (!local) {
+        logSyncSkipped('no-local-state', roomId.value);
+        return null;
+    }
+    const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs());
+    logSyncDecision(decision, roomId.value);
+    return decision;
+}
+
 function applyControlToPlayer(): void {
     const target = playerRef.value;
     const roomState = playback.value;
@@ -93,14 +107,8 @@ function applyControlToPlayer(): void {
         logSyncSkipped(!target ? 'no-player' : 'no-room-state', roomId.value);
         return;
     }
-    const local = target.getLocalState();
-    if (!local) {
-        logSyncSkipped('no-local-state', roomId.value);
-        return;
-    }
-    const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs());
-    logSyncDecision(decision, roomId.value);
-    if (decision.actions.length > 0) {
+    const decision = resolveSyncDecision(target, roomState);
+    if (decision && decision.actions.length > 0) {
         target.applyActions(decision.actions);
     }
 }
@@ -154,20 +162,31 @@ function onRoomKicked(): void {
     error.value = 'You were removed from this room.';
 }
 
-function onJoinRejected(message: WireMessage): void {
-    const marker = message.reason ?? message.code;
-    const reason = typeof marker === 'string' ? marker : '';
+function acceptPasswordJoin(reason: 'password_required' | 'invalid_password'): void {
+    needsPassword.value = true;
+    passwordInvalid.value = reason === 'invalid_password';
+    error.value = '';
+    logRoomJoin(reason, undefined, roomId.value);
+}
+
+function applyJoinRejection(reason: string): boolean {
     if (reason === 'password_required' || reason === 'invalid_password') {
-        needsPassword.value = true;
-        passwordInvalid.value = reason === 'invalid_password';
-        error.value = '';
-        logRoomJoin(reason, undefined, roomId.value);
-        return;
+        acceptPasswordJoin(reason);
+        return true;
     }
     // Not live: the same deleted state as room:deleted. No retry.
     if (reason === 'room_not_found') {
         error.value = 'This room does not exist.';
         logRoomJoin('rejected', reason, roomId.value);
+        return true;
+    }
+    return false;
+}
+
+function onJoinRejected(message: WireMessage): void {
+    const marker = message.reason ?? message.code;
+    const reason = typeof marker === 'string' ? marker : '';
+    if (applyJoinRejection(reason)) {
         return;
     }
     logRoomJoin('rejected', reason === '' ? 'room-error' : reason, roomId.value);
@@ -188,8 +207,8 @@ function sendPlayback(
         return;
     }
     socket.send({
-        type,
         roomId: roomId.value,
+        type,
         ...(positionMs !== undefined
             ? { [type === 'playback:seek' ? 'targetMs' : 'currentTimeMs']: positionMs }
             : {}),
@@ -223,9 +242,9 @@ async function connectSession(): Promise<void> {
         const identity = ensureAnonymousIdentity();
         socket.connect({
             roomId: roomId.value,
+            sessionKind: 'player',
             userId: identity.uid,
             userSecret: identity.secret,
-            sessionKind: 'player',
         });
     } else {
         socket.connect({ roomId: roomId.value, sessionKind: 'player' });
@@ -237,7 +256,7 @@ watch(currentSrc, async () => {
     applyControlToPlayer();
 });
 
-onMounted(() => {
+function registerSocketHandlers(): void {
     socket.onStatusChange = (status) => {
         connected.value = status === 'open';
     };
@@ -249,16 +268,27 @@ onMounted(() => {
     socket.on('room:join:rejected', onJoinRejected);
     socket.on('room:deleted', onRoomDeleted);
     socket.on('room:kicked', onRoomKicked);
-    // Hash identity first (stripped from the address bar on read); without a
-    // hash fall back to the room page's session/anonymous identity.
+}
+
+// Hash identity first (stripped from the address bar on read).
+function connectWithHashIdentity(): boolean {
     const hash = readHashIdentity();
     if (hash.uid !== null && hash.secret !== null) {
         socket.connect({
             roomId: roomId.value,
+            sessionKind: 'player',
             userId: hash.uid,
             userSecret: hash.secret,
-            sessionKind: 'player',
         });
+        return true;
+    }
+    return false;
+}
+
+onMounted(() => {
+    registerSocketHandlers();
+    // Without a hash, fall back to the room page's session/anonymous identity.
+    if (connectWithHashIdentity()) {
         return;
     }
     void connectSession();

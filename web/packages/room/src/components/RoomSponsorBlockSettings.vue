@@ -5,21 +5,22 @@ import {
     type SponsorMode,
     sponsorModeOf,
 } from '@bakawatch/player/sponsorblock.ts';
-import { Switch as UiSwitch } from '@bakawatch/ui/components/switch/index.ts';
+import { UiSwitch } from '@bakawatch/ui/components/switch/index.ts';
 // Room settings: the SponsorBlock section. The owner switches
 // SponsorBlock on or off for the room and picks Skip, Show only, or Off per
 // category. Every change is a PATCH; the snapshot that answers it updates the
 // list, so the section never guesses the stored state.
 import { ToggleGroup, ToggleGroupItem } from '@bakawatch/ui/components/toggle-group/index.ts';
 import { computed } from 'vue';
+
 import type { RoomSecurityController } from '../composables/useRoomSecurity';
 
-const props = defineProps<{ controller: RoomSecurityController }>();
+const { controller } = defineProps<{ controller: RoomSecurityController }>();
 
-const settings = computed(() => props.controller.sponsorBlock.value);
-const pending = computed(() => props.controller.settingsPending.value);
+const settings = computed(() => controller.sponsorBlock.value);
+const pending = computed(() => controller.settingsPending.value);
 
-const modeItems: Array<{ label: string; value: SponsorMode }> = [
+const modeItems: { label: string; value: SponsorMode }[] = [
     { label: 'Skip', value: 'skip' },
     { label: 'Show only', value: 'show' },
     { label: 'Off', value: 'off' },
@@ -30,12 +31,12 @@ function categoryLabel(category: string): string {
 }
 
 async function onToggle(enabled: boolean): Promise<void> {
-    await props.controller.setSponsorBlock({ enabled });
+    await controller.setSponsorBlock({ enabled });
 }
 
 async function onMode(category: string, value: unknown): Promise<void> {
     if (value === 'skip' || value === 'show' || value === 'off') {
-        await props.controller.setSponsorBlock({ categories: { [category]: value } });
+        await controller.setSponsorBlock({ categories: { [category]: value } });
     }
 }
 </script>

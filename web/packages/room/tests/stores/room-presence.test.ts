@@ -1,23 +1,24 @@
 import type { PresenceEntry } from '@bakawatch/api/realtime/wire-types.ts';
 import { describe, expect, it } from 'vitest';
-import { buildPresenceUsers, type ParticipantInfo } from '../../src/stores/room-presence';
+
+import { type ParticipantInfo, buildPresenceUsers } from '../../src/stores/room-presence';
 
 // A presence:batch entry as the server sends it: identity, name and role at the
 // top level, the heartbeat nested under `presence`.
 function entry(overrides: Partial<Record<string, unknown>> = {}): PresenceEntry {
     const base = {
-        userId: 'user-late',
-        role: 'guest',
-        username: 'quiet-otter',
         connectedAt: 2000,
         presence: {
-            paused: true,
-            loading: false,
-            error: null,
             currentTimeMs: 0,
-            updatedAt: 5000,
+            error: null,
+            loading: false,
+            paused: true,
             preferences: {},
+            updatedAt: 5000,
         },
+        role: 'guest',
+        userId: 'user-late',
+        username: 'quiet-otter',
     };
     return { ...base, ...overrides } as unknown as PresenceEntry;
 }
@@ -57,7 +58,7 @@ describe('buildPresenceUsers', () => {
 
     it('treats a zero updatedAt as unknown rather than ancient', () => {
         const zero = entry({
-            presence: { paused: true, loading: false, error: null, currentTimeMs: 0, updatedAt: 0 },
+            presence: { currentTimeMs: 0, error: null, loading: false, paused: true, updatedAt: 0 },
         });
 
         const users = buildPresenceUsers([zero], new Map(), 'user-late');

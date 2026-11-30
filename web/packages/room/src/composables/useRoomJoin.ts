@@ -3,6 +3,7 @@
 // input and stays in the stage (see JoinPasswordPrompt).
 import type { RoomSocket, WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { useRoomToast } from '@bakawatch/shared/composables/useRoomToast.ts';
+
 import { useJoinPassword } from './useJoinPassword';
 
 export function useRoomJoin(socket: RoomSocket, getRoomId: () => string) {

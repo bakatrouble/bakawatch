@@ -1,18 +1,19 @@
 import { describe, expect, it } from 'vitest';
+
 import { presenceActions, roleLabel, tooltipText } from '../../src/components/presence-view';
 import type { PresenceUser } from '../../src/composables/useRoomFeed';
 
 function viewer(overrides: Partial<PresenceUser>): PresenceUser {
     return {
-        userId: 'u',
-        name: 'Ana',
-        positionMs: 0,
-        paused: false,
-        loading: false,
         error: null,
-        role: 'guest',
         isSelf: false,
+        loading: false,
+        name: 'Ana',
+        paused: false,
+        positionMs: 0,
+        role: 'guest',
         updatedAt: null,
+        userId: 'u',
         ...overrides,
     };
 }

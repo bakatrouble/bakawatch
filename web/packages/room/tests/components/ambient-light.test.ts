@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     canReadSource,
     frameHasLight,
@@ -11,7 +12,7 @@ const PAGE = 'http://127.0.0.1:4321';
 const SAMPLE_FRAME_BYTES = 16 * 9 * 4;
 
 describe('shouldSampleFrame', () => {
-    const running = { enabled: true, visible: true, paused: false, readable: true };
+    const running = { enabled: true, paused: false, readable: true, visible: true };
 
     it('samples a playing, readable source while the setting is on', () => {
         expect(shouldSampleFrame(running)).toBe(true);

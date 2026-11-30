@@ -3,11 +3,12 @@ in server order, filters by label and language code, keeps arrow-key navigation 
 states. Automatic tracks (caption kind 'captions', auto-dubbed audio labels) hide behind an
 "Auto-generated" nested row; search resets on view switches so each view filters its own list. -->
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { Input as UiInput } from '@bakawatch/ui/components/input/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiInput } from '@bakawatch/ui/components/input/index.ts';
 import { Check, ChevronLeft, ChevronRight } from '@lucide/vue';
-import { selectAudioTrack, selectTextTrack, type VideoPlayerStore } from '@videojs/html';
+import { type VideoPlayerStore, selectAudioTrack, selectTextTrack } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
 import { chooseSwitchableAudio, useSwitchableAudio } from '../../audio-choices';
 import { splitMenuEntries, useAutoDubbedAudioLabels } from '../../auto-tracks';
 import { requestCaptionPick, useUnavailableCaptions } from '../../caption-choices';
@@ -26,8 +27,9 @@ interface MenuEntry {
 }
 
 const UNAVAILABLE_NOTE = 'image subtitles not supported';
+const NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
-const props = defineProps<{
+const { kind: kindProp } = defineProps<{
     kind: 'audio' | 'captions';
 }>();
 
@@ -43,7 +45,7 @@ const entries = ref<MenuEntry[]>([]);
 const selectedId = ref('');
 let unsubscribe: (() => void) | null = null;
 
-const split = computed(() => splitMenuEntries(entries.value, props.kind, autoLabels.value));
+const split = computed(() => splitMenuEntries(entries.value, kindProp, autoLabels.value));
 const mainFiltered = computed(() => filterTracks(split.value.manual, query.value));
 const autoFiltered = computed(() => filterTracks(split.value.auto, query.value));
 const hasAuto = computed(() => split.value.auto.length > 0);
@@ -54,85 +56,104 @@ const showEmpty = computed(() => {
     return showAuto.value ? autoFiltered.value.length === 0 : mainFiltered.value.length === 0;
 });
 
+// Switchable renditions (own source per track) replace the native audio list,
+// which a single master leaves empty or unselectable.
+function readSwitchableEntries(): { list: MenuEntry[]; selected: string } | null {
+    if (kindProp !== 'audio' || switchable.published.value.length === 0) {
+        return null;
+    }
+    return {
+        list: switchable.published.value.map((choice) => ({
+            badge: null,
+            disabled: false,
+            id: choice.id,
+            kind: null,
+            label: choice.label,
+            language: choice.language,
+            note: null,
+        })),
+        selected: switchable.selectedId.value ?? '',
+    };
+}
+
+function readAudioEntries(playerStore: VideoPlayerStore): { list: MenuEntry[]; selected: string } {
+    const audio = selectAudioTrack(playerStore.state);
+    const list = (audio?.audioTrackList ?? []).map((track) => ({
+        badge: null,
+        disabled: false,
+        id: track.id,
+        kind: null,
+        label: track.label !== '' ? track.label : (track.language ?? 'Audio'),
+        language: track.language ?? null,
+        note: null,
+    }));
+    const selected = (audio?.audioTrackList ?? []).find((track) => track.enabled);
+    return { list, selected: selected?.id ?? '' };
+}
+
+function captionBadge(
+    counts: Map<string, number>,
+    label: string,
+    kind: string | null,
+): string | null {
+    if ((counts.get(label) ?? 0) <= 1) {
+        return null;
+    }
+    return kind === 'captions' ? 'CC' : 'SUB';
+}
+
+function readTextEntries(playerStore: VideoPlayerStore): { list: MenuEntry[]; selected: string } {
+    const text = selectTextTrack(playerStore.state);
+    const tracks = (text?.textTrackList ?? []).filter(
+        (track) => track.kind === 'captions' || track.kind === 'subtitles',
+    );
+    const counts = new Map<string, number>();
+    for (const track of tracks) {
+        counts.set(track.label, (counts.get(track.label) ?? 0) + 1);
+    }
+    const list: MenuEntry[] = [
+        {
+            badge: null,
+            disabled: false,
+            id: OFF_ID,
+            kind: null,
+            label: 'Off',
+            language: null,
+            note: null,
+        },
+        ...tracks.map((track) => ({
+            badge: captionBadge(counts, track.label, track.kind),
+            disabled: false,
+            id: track.id,
+            kind: track.kind,
+            label: track.label,
+            language: track.language ?? null,
+            note: null,
+        })),
+        ...unavailable.published.value.map((label, position) => ({
+            badge: null,
+            disabled: true,
+            id: `unavailable-${position}`,
+            kind: null,
+            label,
+            language: null,
+            note: UNAVAILABLE_NOTE,
+        })),
+    ];
+    const showing = tracks.find((track) => track.mode === 'showing');
+    return { list, selected: showing?.id ?? OFF_ID };
+}
+
 function readEntries(): { list: MenuEntry[]; selected: string } {
     if (!store) {
         return { list: [], selected: '' };
     }
     try {
-        // Switchable renditions (own source per track) replace the native
-        // audio list, which a single master leaves empty or unselectable.
-        if (props.kind === 'audio' && switchable.published.value.length > 0) {
-            return {
-                list: switchable.published.value.map((choice) => ({
-                    id: choice.id,
-                    label: choice.label,
-                    language: choice.language,
-                    badge: null,
-                    kind: null,
-                    disabled: false,
-                    note: null,
-                })),
-                selected: switchable.selectedId.value ?? '',
-            };
+        const switchableList = readSwitchableEntries();
+        if (switchableList) {
+            return switchableList;
         }
-        if (props.kind === 'audio') {
-            const audio = selectAudioTrack(store.state);
-            const list = (audio?.audioTrackList ?? []).map((track) => ({
-                id: track.id,
-                label: track.label !== '' ? track.label : (track.language ?? 'Audio'),
-                language: track.language ?? null,
-                badge: null,
-                kind: null,
-                disabled: false,
-                note: null,
-            }));
-            const selected = (audio?.audioTrackList ?? []).find((track) => track.enabled);
-            return { list, selected: selected?.id ?? '' };
-        }
-        const text = selectTextTrack(store.state);
-        const tracks = (text?.textTrackList ?? []).filter(
-            (track) => track.kind === 'captions' || track.kind === 'subtitles',
-        );
-        const counts = new Map<string, number>();
-        for (const track of tracks) {
-            counts.set(track.label, (counts.get(track.label) ?? 0) + 1);
-        }
-        const list: MenuEntry[] = [
-            {
-                id: OFF_ID,
-                label: 'Off',
-                language: null,
-                badge: null,
-                kind: null,
-                disabled: false,
-                note: null,
-            },
-            ...tracks.map((track) => ({
-                id: track.id,
-                label: track.label,
-                language: track.language ?? null,
-                badge:
-                    (counts.get(track.label) ?? 0) > 1
-                        ? track.kind === 'captions'
-                            ? 'CC'
-                            : 'SUB'
-                        : null,
-                kind: track.kind,
-                disabled: false,
-                note: null,
-            })),
-            ...unavailable.published.value.map((label, position) => ({
-                id: `unavailable-${position}`,
-                label,
-                language: null,
-                badge: null,
-                kind: null,
-                disabled: true,
-                note: UNAVAILABLE_NOTE,
-            })),
-        ];
-        const showing = tracks.find((track) => track.mode === 'showing');
-        return { list, selected: showing?.id ?? OFF_ID };
+        return kindProp === 'audio' ? readAudioEntries(store) : readTextEntries(store);
     } catch {
         return { list: [], selected: '' };
     }
@@ -162,9 +183,9 @@ function select(entry: MenuEntry): void {
         return;
     }
     try {
-        if (props.kind === 'audio' && switchable.published.value.length > 0) {
+        if (kindProp === 'audio' && switchable.published.value.length > 0) {
             chooseSwitchableAudio(entry.id);
-        } else if (props.kind === 'audio') {
+        } else if (kindProp === 'audio') {
             selectAudioTrack(store.state)?.selectAudioTrack(entry.id);
         } else {
             selectTextTrack(store.state)?.selectSubtitlesTrack(
@@ -195,17 +216,27 @@ function onSearchKeydown(event: KeyboardEvent): void {
     }
 }
 
-function onListKeyDown(event: KeyboardEvent): void {
-    if (
-        event.key !== 'ArrowDown' &&
-        event.key !== 'ArrowUp' &&
-        event.key !== 'Home' &&
-        event.key !== 'End'
-    ) {
-        return;
+function navTarget(event: KeyboardEvent): HTMLElement | null {
+    if (!NAV_KEYS.has(event.key)) {
+        return null;
     }
     const target = event.target as HTMLElement | null;
-    if (!target?.hasAttribute('data-menu-item')) {
+    return target?.hasAttribute('data-menu-item') ? target : null;
+}
+
+function stepWithinList(items: HTMLElement[], key: string, at: number): void {
+    const step = key === 'ArrowDown' ? 1 : -1;
+    items[(at + step + items.length) % items.length]?.focus();
+}
+
+function focusEdge(items: HTMLElement[], key: string): void {
+    const edge = key === 'Home' ? items[0] : items[items.length - 1];
+    edge?.focus();
+}
+
+function onListKeyDown(event: KeyboardEvent): void {
+    const target = navTarget(event);
+    if (!target) {
         return;
     }
     event.preventDefault();
@@ -213,14 +244,9 @@ function onListKeyDown(event: KeyboardEvent): void {
     const items = itemElements();
     const at = items.indexOf(target);
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        const next =
-            event.key === 'ArrowDown'
-                ? items[(at + 1 + items.length) % items.length]
-                : items[(at - 1 + items.length) % items.length];
-        next?.focus();
+        stepWithinList(items, event.key, at);
     } else {
-        const edge = event.key === 'Home' ? items[0] : items[items.length - 1];
-        edge?.focus();
+        focusEdge(items, event.key);
     }
 }
 

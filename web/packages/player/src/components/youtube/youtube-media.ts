@@ -5,32 +5,52 @@
 // muted, playbackRate, readyState, error, videoRenditions, textTracks) and
 // forwards store writes through YoutubeMediaController. Events follow the
 // diff in youtube-media-state so the skin sees a native-like element.
-import { MediaAttachMixin } from '@videojs/html';
+import { MediaAttachMixin as mediaAttachMixin } from '@videojs/html';
+
 import { YoutubeCaptionTrackList, YoutubeVideoRenditionList } from './youtube-media-lists';
 import {
+    YOUTUBE_RATE_RANGE,
+    type YoutubeMediaError,
+    type YoutubeMediaSnapshot,
     clampPlaybackRate,
     defaultYoutubeMediaSnapshot,
     diffMediaEvents,
     shouldSettleSeek,
-    YOUTUBE_RATE_RANGE,
-    type YoutubeMediaError,
-    type YoutubeMediaSnapshot,
 } from './youtube-media-state';
 
 export interface YoutubeMediaController {
-    play(): void;
-    pause(): void;
-    seek(seconds: number): void;
-    setVolume(value01: number): void;
-    setMuted(muted: boolean): void;
-    setPlaybackRate(rate: number): void;
-    selectQuality(id: string | null): void;
-    selectCaption(code: string | null): void;
-    cueVideo(videoId: string): void;
+    play: () => void;
+    pause: () => void;
+    seek: (seconds: number) => void;
+    setVolume: (value01: number) => void;
+    setMuted: (muted: boolean) => void;
+    setPlaybackRate: (rate: number) => void;
+    selectQuality: (id: string | null) => void;
+    selectCaption: (code: string | null) => void;
+    cueVideo: (videoId: string) => void;
 }
 
 function watchUrlFor(videoId: string): string {
     return videoId !== '' ? `https://www.youtube.com/watch?v=${videoId}` : '';
+}
+
+function idFromYoutuBeUrl(url: URL): string | null {
+    const id = url.pathname.split('/').find(Boolean) ?? '';
+    return id !== '' ? id : null;
+}
+
+function idFromUrl(trimmed: string): string | null {
+    try {
+        const url = new URL(trimmed, window.location.href);
+        if (url.hostname === 'youtu.be') {
+            return idFromYoutuBeUrl(url);
+        }
+        const param = url.searchParams.get('v');
+        return param !== null && param !== '' ? param : null;
+    } catch {
+        // Not a URL; the bare-id check decides.
+        return null;
+    }
 }
 
 function videoIdFromSrc(src: string): string | null {
@@ -38,42 +58,33 @@ function videoIdFromSrc(src: string): string | null {
     if (trimmed === '') {
         return null;
     }
-    try {
-        const url = new URL(trimmed, window.location.href);
-        if (url.hostname === 'youtu.be') {
-            const id = url.pathname.split('/').filter(Boolean)[0] ?? '';
-            return id !== '' ? id : null;
-        }
-        const param = url.searchParams.get('v');
-        if (param !== null && param !== '') {
-            return param;
-        }
-    } catch {
-        // Not a URL; fall through to the bare-id check.
+    const fromUrl = idFromUrl(trimmed);
+    if (fromUrl !== null) {
+        return fromUrl;
     }
     return /^[A-Za-z0-9_-]{6,}$/.test(trimmed) ? trimmed : null;
 }
 
-export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
+export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
     controller: YoutubeMediaController | null = null;
     readonly videoRenditions: YoutubeVideoRenditionList;
     readonly textTracks: YoutubeCaptionTrackList;
 
-    private _videoId = '';
-    private _paused = true;
-    private _ended = false;
-    private _buffering = false;
-    private _currentTime = 0;
-    private _duration = NaN;
-    private _volume = 1;
-    private _muted = false;
-    private _defaultMuted = false;
-    private _playbackRate = 1;
-    private _defaultPlaybackRate = 1;
-    private _readyState = 0;
-    private _error: YoutubeMediaError | null = null;
-    private _seekTarget: number | null = null;
-    private _seekStartedAt = 0;
+    private videoIdValue = '';
+    private pausedValue = true;
+    private endedValue = false;
+    private bufferingValue = false;
+    private currentTimeValue = 0;
+    private durationValue = NaN;
+    private volumeValue = 1;
+    private mutedValue = false;
+    private defaultMutedValue = false;
+    private playbackRateValue = 1;
+    private defaultPlaybackRateValue = 1;
+    private readyStateValue = 0;
+    private errorValue: YoutubeMediaError | null = null;
+    private seekTargetValue: number | null = null;
+    private seekStartedAtValue = 0;
 
     constructor() {
         super();
@@ -91,28 +102,28 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
 
     // -- source -----------------------------------------------------------
     get videoId(): string {
-        return this._videoId;
+        return this.videoIdValue;
     }
 
     set videoId(next: string) {
-        if (next === this._videoId) {
+        if (next === this.videoIdValue) {
             return;
         }
-        const volume = this._volume;
-        const muted = this._muted;
-        const playbackRate = this._playbackRate;
-        this._seekTarget = null;
+        const volume = this.volumeValue;
+        const muted = this.mutedValue;
+        const playbackRate = this.playbackRateValue;
+        this.seekTargetValue = null;
         this.pushSnapshot({
             ...defaultYoutubeMediaSnapshot(next),
-            volume,
             muted,
             playbackRate,
+            volume,
         });
         this.controller?.cueVideo(next);
     }
 
     get src(): string {
-        return watchUrlFor(this._videoId);
+        return watchUrlFor(this.videoIdValue);
     }
 
     set src(next: string) {
@@ -127,7 +138,7 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
     }
 
     get readyState(): number {
-        return this._readyState;
+        return this.readyStateValue;
     }
 
     load(): void {}
@@ -138,20 +149,20 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
 
     // -- playback ---------------------------------------------------------
     get paused(): boolean {
-        return this._paused;
+        return this.pausedValue;
     }
 
     get ended(): boolean {
-        return this._ended;
+        return this.endedValue;
     }
 
     get seeking(): boolean {
-        return this._seekTarget !== null;
+        return this.seekTargetValue !== null;
     }
 
     async play(): Promise<void> {
-        this._paused = false;
-        this._ended = false;
+        this.pausedValue = false;
+        this.endedValue = false;
         this.dispatchEvent(new Event('play'));
         try {
             this.controller?.play();
@@ -161,7 +172,7 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
     }
 
     pause(): void {
-        this._paused = true;
+        this.pausedValue = true;
         this.dispatchEvent(new Event('pause'));
         try {
             this.controller?.pause();
@@ -172,13 +183,13 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
 
     // -- time -------------------------------------------------------------
     get currentTime(): number {
-        return this._currentTime;
+        return this.currentTimeValue;
     }
 
     set currentTime(next: number) {
         const target = Math.max(0, next);
-        this._seekTarget = target;
-        this._seekStartedAt = Date.now();
+        this.seekTargetValue = target;
+        this.seekStartedAtValue = Date.now();
         this.dispatchEvent(new Event('seeking'));
         try {
             this.controller?.seek(target);
@@ -188,17 +199,17 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
     }
 
     get duration(): number {
-        return this._duration;
+        return this.durationValue;
     }
 
     // -- volume -----------------------------------------------------------
     get volume(): number {
-        return this._volume;
+        return this.volumeValue;
     }
 
     set volume(next: number) {
         const clamped = Math.min(1, Math.max(0, next));
-        this._volume = clamped;
+        this.volumeValue = clamped;
         this.dispatchEvent(new Event('volumechange'));
         try {
             this.controller?.setVolume(clamped);
@@ -208,11 +219,11 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
     }
 
     get muted(): boolean {
-        return this._muted;
+        return this.mutedValue;
     }
 
     set muted(next: boolean) {
-        this._muted = next;
+        this.mutedValue = next;
         this.dispatchEvent(new Event('volumechange'));
         try {
             this.controller?.setMuted(next);
@@ -222,21 +233,21 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
     }
 
     get defaultMuted(): boolean {
-        return this._defaultMuted;
+        return this.defaultMutedValue;
     }
 
     set defaultMuted(next: boolean) {
-        this._defaultMuted = next;
+        this.defaultMutedValue = next;
     }
 
     // -- rate -------------------------------------------------------------
     get playbackRate(): number {
-        return this._playbackRate;
+        return this.playbackRateValue;
     }
 
     set playbackRate(next: number) {
         const clamped = clampPlaybackRate(next);
-        this._playbackRate = clamped;
+        this.playbackRateValue = clamped;
         this.dispatchEvent(new Event('ratechange'));
         try {
             this.controller?.setPlaybackRate(clamped);
@@ -246,11 +257,11 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
     }
 
     get defaultPlaybackRate(): number {
-        return this._defaultPlaybackRate;
+        return this.defaultPlaybackRateValue;
     }
 
     set defaultPlaybackRate(next: number) {
-        this._defaultPlaybackRate = next;
+        this.defaultPlaybackRateValue = next;
     }
 
     get playbackRateRange(): { min: number; max: number } {
@@ -268,18 +279,18 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
 
     // -- error ------------------------------------------------------------
     get error(): YoutubeMediaError | null {
-        return this._error;
+        return this.errorValue;
     }
 
     setError(error: YoutubeMediaError | null): void {
         const changed =
-            (this._error === null) !== (error === null) ||
-            this._error?.code !== error?.code ||
-            this._error?.message !== error?.message;
+            (this.errorValue === null) !== (error === null) ||
+            this.errorValue?.code !== error?.code ||
+            this.errorValue?.message !== error?.message;
         if (!changed) {
             return;
         }
-        this._error = error;
+        this.errorValue = error;
         if (error !== null) {
             this.dispatchEvent(new Event('error'));
         }
@@ -298,55 +309,71 @@ export class YoutubeMediaElement extends MediaAttachMixin(HTMLElement) {
 
     // -- provider push ----------------------------------------------------
     pushSnapshot(next: YoutubeMediaSnapshot): void {
-        const prev = this.currentSnapshot();
-        const events = diffMediaEvents(prev, next);
-        this._videoId = next.videoId;
-        this._paused = next.paused;
-        this._ended = next.ended;
-        this._buffering = next.buffering;
-        this._currentTime = next.currentTime;
-        this._duration = next.duration;
-        this._volume = next.volume;
-        this._muted = next.muted;
-        this._playbackRate = next.playbackRate;
-        this._readyState = next.readyState;
-        if (
-            (this._error === null) !== (next.error === null) ||
-            this._error?.code !== next.error?.code
-        ) {
-            this._error = next.error;
-        }
+        const events = diffMediaEvents(this.currentSnapshot(), next);
+        this.applySnapshotFields(next);
+        this.syncSnapshotError(next.error);
         this.videoRenditions.replace(next.qualityLevels, next.qualitySelected);
         this.textTracks.replace(next.captionTracks, next.captionSelected);
         for (const type of events) {
             this.dispatchEvent(new Event(type));
         }
+        this.settleSeek();
+    }
+
+    private applySnapshotFields(next: YoutubeMediaSnapshot): void {
+        this.videoIdValue = next.videoId;
+        this.pausedValue = next.paused;
+        this.endedValue = next.ended;
+        this.bufferingValue = next.buffering;
+        this.currentTimeValue = next.currentTime;
+        this.durationValue = next.duration;
+        this.volumeValue = next.volume;
+        this.mutedValue = next.muted;
+        this.playbackRateValue = next.playbackRate;
+        this.readyStateValue = next.readyState;
+    }
+
+    private syncSnapshotError(next: YoutubeMediaError | null): void {
         if (
-            this._seekTarget !== null &&
-            shouldSettleSeek(this._seekTarget, this._currentTime, this._seekStartedAt, Date.now())
+            (this.errorValue === null) !== (next === null) ||
+            this.errorValue?.code !== next?.code
         ) {
-            this._seekTarget = null;
+            this.errorValue = next;
+        }
+    }
+
+    private settleSeek(): void {
+        if (
+            this.seekTargetValue !== null &&
+            shouldSettleSeek(
+                this.seekTargetValue,
+                this.currentTimeValue,
+                this.seekStartedAtValue,
+                Date.now(),
+            )
+        ) {
+            this.seekTargetValue = null;
             this.dispatchEvent(new Event('seeked'));
         }
     }
 
     private currentSnapshot(): YoutubeMediaSnapshot {
         return {
-            videoId: this._videoId,
-            paused: this._paused,
-            ended: this._ended,
-            buffering: this._buffering,
-            currentTime: this._currentTime,
-            duration: this._duration,
-            volume: this._volume,
-            muted: this._muted,
-            playbackRate: this._playbackRate,
-            readyState: this._readyState,
-            error: this._error,
+            buffering: this.bufferingValue,
+            captionSelected: null,
+            captionTracks: [],
+            currentTime: this.currentTimeValue,
+            duration: this.durationValue,
+            ended: this.endedValue,
+            error: this.errorValue,
+            muted: this.mutedValue,
+            paused: this.pausedValue,
+            playbackRate: this.playbackRateValue,
             qualityLevels: [],
             qualitySelected: null,
-            captionTracks: [],
-            captionSelected: null,
+            readyState: this.readyStateValue,
+            videoId: this.videoIdValue,
+            volume: this.volumeValue,
         };
     }
 }

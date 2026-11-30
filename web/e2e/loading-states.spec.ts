@@ -1,28 +1,39 @@
 // Loading states: skeletons hold the place of the content while the room, the
 // session and the owned-rooms list load, and no bare "Loading..." text is drawn.
 // Responses are held with Playwright routes and released by the test.
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+
 import { TIMEOUTS } from './support/config';
 import { createRandomRoom, registerViaApi } from './support/helpers';
 
 /** A gate the test opens to let held responses through. */
 function holdGate(): { gate: Promise<void>; release: () => void } {
-    let release: () => void = () => undefined;
+    let release: () => void = noop;
     const gate = new Promise<void>((resolve) => {
         release = resolve;
     });
     return { gate, release };
 }
 
-test('the header shows a skeleton, not the logged-out controls, until the session loads', async ({
-    page,
-}) => {
-    await registerViaApi(page.context());
+function noop(): undefined {
+    return undefined;
+}
+
+/** Holds the session fetch until the returned release function is called. */
+async function holdSessionResponse(page: Page): Promise<() => void> {
     const { gate, release } = holdGate();
     await page.route('**/api/me', async (route) => {
         await gate;
         await route.continue();
     });
+    return release;
+}
+
+test('the header shows a skeleton, not the logged-out controls, until the session loads', async ({
+    page,
+}) => {
+    await registerViaApi(page.context());
+    const release = await holdSessionResponse(page);
 
     await page.goto('/');
     await expect(page.locator('[data-slot="skeleton"]').first()).toBeVisible({

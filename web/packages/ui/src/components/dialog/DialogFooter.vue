@@ -2,24 +2,18 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { DialogClose } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
-import { Button } from '../button';
 
-const props = withDefaults(
-    defineProps<{
-        class?: HTMLAttributes['class'];
-        showCloseButton?: boolean;
-    }>(),
-    {
-        showCloseButton: false,
-    },
-);
+const { class: className, showCloseButton = false } = defineProps<{
+    class?: HTMLAttributes['class'];
+    showCloseButton?: boolean;
+}>();
 </script>
 
 <template>
     <div
         data-uipkge
         data-slot="dialog-footer"
-        :class="cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', props.class)"
+        :class="cn('flex flex-col-reverse gap-2 sm:flex-row sm:justify-end', className)"
     >
         <slot />
         <dialog-close v-if="showCloseButton" as-child>

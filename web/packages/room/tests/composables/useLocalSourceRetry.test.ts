@@ -1,5 +1,6 @@
 import type { RoomSocket } from '@bakawatch/api/realtime/ws.ts';
 import { describe, expect, it, vi } from 'vitest';
+
 import { useLocalSourceRetry } from '../../src/composables/useLocalSourceRetry';
 
 function socketStub(sent: unknown[]): RoomSocket {
@@ -28,7 +29,7 @@ describe('useLocalSourceRetry', () => {
         await probe('/api/media/local/abc?vt=old&uid=u');
         await probe('/api/media/local/abc?vt=new&uid=u');
         expect(sent).toHaveLength(1);
-        expect(sent[0]).toMatchObject({ type: 'viewer:remint', roomId: 'room-1' });
+        expect(sent[0]).toMatchObject({ roomId: 'room-1', type: 'viewer:remint' });
     });
 
     it('remints once for each source path, not once per room', async () => {

@@ -2,8 +2,7 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { ChevronUp } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
-import type { SelectScrollUpButtonProps } from 'reka-ui';
-import { SelectScrollUpButton, useForwardProps } from 'reka-ui';
+import { type SelectScrollUpButtonProps, SelectScrollUpButton, useForwardProps } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<SelectScrollUpButtonProps & { class?: HTMLAttributes['class'] }>();

@@ -2,7 +2,7 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import type { HTMLAttributes } from 'vue';
 
-const props = defineProps<{
+const { as: asProp, class: className } = defineProps<{
     as?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'div';
     class?: HTMLAttributes['class'];
 }>();
@@ -10,10 +10,10 @@ const props = defineProps<{
 
 <template>
     <component
-        :is="props.as ?? 'h3'"
+        :is="asProp ?? 'h3'"
         data-uipkge
         data-slot="card-title"
-        :class="cn('leading-none font-semibold tracking-tight', props.class)"
+        :class="cn('leading-none font-semibold tracking-tight', className)"
     >
         <slot />
     </component>

@@ -1,10 +1,16 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { PopoverContentEmits, PopoverContentProps } from 'reka-ui';
-import { PopoverContent, PopoverPortal, useForwardPropsEmits } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { inject } from 'vue';
+import {
+    type FocusOutsideEvent,
+    type PointerDownOutsideEvent,
+    type PopoverContentProps,
+    PopoverContent,
+    PopoverPortal,
+    useForwardPropsEmits,
+} from 'reka-ui';
+import { type HTMLAttributes, inject } from 'vue';
+
 import { POPOVER_INJECTION_KEY } from './context';
 
 defineOptions({
@@ -22,7 +28,14 @@ const props = withDefaults(
         sideOffset: 4,
     },
 );
-const emits = defineEmits<PopoverContentEmits>();
+const emits = defineEmits<{
+    escapeKeyDown: [event: KeyboardEvent];
+    pointerDownOutside: [event: PointerDownOutsideEvent];
+    focusOutside: [event: FocusOutsideEvent];
+    interactOutside: [event: PointerDownOutsideEvent | FocusOutsideEvent];
+    openAutoFocus: [event: Event];
+    closeAutoFocus: [event: Event];
+}>();
 
 const ctx = inject(POPOVER_INJECTION_KEY, null);
 

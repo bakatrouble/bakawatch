@@ -69,7 +69,7 @@ export function titleToReport(
 // duration event on every load, so one send per item (until the item changes)
 // keeps the room from being written on each event. Holds one item at a time.
 interface OncePerItem {
-    take(kind: 'duration' | 'title', itemId: string): boolean;
+    take: (kind: 'duration' | 'title', itemId: string) => boolean;
 }
 
 export function createOncePerItem(): OncePerItem {

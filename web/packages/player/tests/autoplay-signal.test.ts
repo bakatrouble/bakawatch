@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { readAutoplaySignal } from '../src/autoplay-signal';
 
 function permissionsReporting(state: string) {

@@ -3,31 +3,31 @@
 // with its item count. It fades and slides in and out with the sheet; the page
 // wires the pointer and click handlers, which fall through to the wrapper.
 import { computed } from 'vue';
+
 import type { SidebarTab } from './sidebar-tab';
 
-const props = defineProps<{
+const {
+    count: countProp,
+    show,
+    tab: tabProp,
+} = defineProps<{
     show: boolean;
     tab: SidebarTab;
     count: number;
 }>();
 
 const label = computed(() => {
-    if (props.tab === 'playlist') {
-        return `Playlist · ${props.count}`;
+    if (tabProp === 'playlist') {
+        return `Playlist · ${countProp}`;
     }
-    return props.tab === 'logs' ? 'Logs' : 'Watchers';
+    return tabProp === 'logs' ? 'Logs' : 'Watchers';
 });
 </script>
 
 <template>
     <div class="room-sheet-pill-wrap">
         <transition name="room-sheet-pill" appear>
-            <button
-                v-if="props.show"
-                type="button"
-                class="room-sheet-pill"
-                data-testid="room-sheet-pill"
-            >
+            <button v-if="show" type="button" class="room-sheet-pill" data-testid="room-sheet-pill">
                 <span class="room-sheet-pill-grip" aria-hidden="true" />
                 <span>{{ label }}</span>
             </button>

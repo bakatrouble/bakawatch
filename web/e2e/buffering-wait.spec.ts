@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type BrowserContext, type Page, expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -14,8 +15,10 @@ import {
  * function is called: the media element never gets data, so its player stalls
  * the way a slow origin does, and the presence heartbeat reports `loading`.
  */
+const noop = (): void => {};
+
 async function holdMedia(scope: Pick<Page, 'route'>, url: string): Promise<() => void> {
-    let release: () => void = () => {};
+    let release: () => void = noop;
     const gate = new Promise<void>((resolve) => {
         release = resolve;
     });
@@ -49,43 +52,77 @@ function playAnyway(page: Page) {
     return waitNotice(page).locator('[data-action]');
 }
 
+/** Join the room as a viewer, add the long clip and start it while it stalls. */
+async function startStalledRoom(page: Page, viewerPage: Page, roomId: string): Promise<string> {
+    await joinRoom(viewerPage, roomId);
+    await addMedia(page, MEDIA.long);
+    await expectReady(page, 0);
+    const owner = await ownName(page);
+    // Play while the owner's element still has no data: the room starts,
+    // the owner's stall holds it, and every viewer is told who it waits for.
+    await togglePlayback(page);
+    return owner;
+}
+
+/** Join the room as a viewer, add the clip and press play. */
+async function startRoom(page: Page, viewerPage: Page, roomId: string): Promise<void> {
+    await joinRoom(viewerPage, roomId);
+    await addMedia(page, MEDIA.long);
+    await expectReady(page, 0);
+    await togglePlayback(page);
+}
+
+async function expectPaused(page: Page, paused: boolean): Promise<void> {
+    await expect
+        .poll(async () => (await mediaState(page))?.paused, {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBe(paused);
+}
+
+async function expectPlayAnywayResumes(page: Page, viewerPage: Page): Promise<void> {
+    await expect(waitNotice(viewerPage)).toHaveCount(1);
+    await playAnyway(page).click();
+    await expect(waitNotice(viewerPage)).toHaveCount(0, { timeout: TIMEOUTS.playback });
+    await expect(playAnyway(page)).toHaveCount(0);
+    await expectPaused(viewerPage, false);
+}
+
+async function expectOwnerAdvances(page: Page): Promise<void> {
+    await expect
+        .poll(async () => (await mediaState(page))?.currentTime ?? 0, {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBeGreaterThan(1);
+}
+
+async function expectNoNotices(page: Page, viewerPage: Page): Promise<void> {
+    await expect(waitNotice(page)).toHaveCount(0);
+    await expect(waitNotice(viewerPage)).toHaveCount(0);
+}
+
+async function closeViewer(release: () => void, viewer: BrowserContext): Promise<void> {
+    release();
+    await viewer.close();
+}
+
 test('a stalled owner holds the room, and Play anyway resumes it', async ({ page, browser }) => {
     const roomId = await createRandomRoom(page);
     const release = await holdMedia(page, MEDIA.long);
     const viewer = await browser.newContext();
     try {
         const viewerPage = await viewer.newPage();
-        await joinRoom(viewerPage, roomId);
+        const owner = await startStalledRoom(page, viewerPage, roomId);
 
-        await addMedia(page, MEDIA.long);
-        await expectReady(page, 0);
-        const owner = await ownName(page);
-
-        // Play while the owner's element still has no data: the room starts,
-        // the owner's stall holds it, and every viewer is told who it waits for.
-        await togglePlayback(page);
         await expect(waitNotice(viewerPage)).toContainText(owner, {
             timeout: TIMEOUTS.playback,
         });
-        await expect
-            .poll(async () => (await mediaState(viewerPage))?.paused, {
-                timeout: TIMEOUTS.playback,
-            })
-            .toBe(true);
+        await expectPaused(viewerPage, true);
 
         // Only the owner gets the release; it resumes and stops waiting.
-        await expect(waitNotice(viewerPage)).toHaveCount(1);
-        await playAnyway(page).click();
-        await expect(waitNotice(viewerPage)).toHaveCount(0, { timeout: TIMEOUTS.playback });
-        await expect(playAnyway(page)).toHaveCount(0);
-        await expect
-            .poll(async () => (await mediaState(viewerPage))?.paused, {
-                timeout: TIMEOUTS.playback,
-            })
-            .toBe(false);
+        await expectPlayAnywayResumes(page, viewerPage);
     } finally {
-        release();
-        await viewer.close();
+        await closeViewer(release, viewer);
     }
 });
 
@@ -95,23 +132,14 @@ test('a stalled guest does not pause the room for the others', async ({ page, br
     const viewerPage = await viewer.newPage();
     const release = await holdMedia(viewerPage, MEDIA.long);
     try {
-        await joinRoom(viewerPage, roomId);
-        await addMedia(page, MEDIA.long);
-        await expectReady(page, 0);
+        await startRoom(page, viewerPage, roomId);
 
-        await togglePlayback(page);
         // The owner's clip keeps advancing past the threshold a co-host's
         // stall would have held it at; no notice appears on either side.
-        await expect
-            .poll(async () => (await mediaState(page))?.currentTime ?? 0, {
-                timeout: TIMEOUTS.playback,
-            })
-            .toBeGreaterThan(1);
+        await expectOwnerAdvances(page);
         expect((await mediaState(page))?.paused).toBe(false);
-        await expect(waitNotice(page)).toHaveCount(0);
-        await expect(waitNotice(viewerPage)).toHaveCount(0);
+        await expectNoNotices(page, viewerPage);
     } finally {
-        release();
-        await viewer.close();
+        await closeViewer(release, viewer);
     }
 });

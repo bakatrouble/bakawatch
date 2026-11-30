@@ -1,24 +1,25 @@
 import type { RoomSocket } from '@bakawatch/api/realtime/ws.ts';
 import type { ReportableItem } from '@bakawatch/player/item-reports.ts';
 import { describe, expect, it, vi } from 'vitest';
+
 import { useRoomPlayback } from '../../src/composables/useRoomPlayback';
 
 function setup(options: { canSend?: boolean; current?: ReportableItem | null } = {}) {
     const send = vi.fn(() => true);
     const current = options.current === undefined ? clip() : options.current;
     const playback = useRoomPlayback({
-        socket: { send } as unknown as RoomSocket,
-        getRoomId: () => 'room-1',
         canSend: () => options.canSend ?? true,
+        getCurrentItem: () => current,
+        getRoomId: () => 'room-1',
         isConnected: () => true,
         isSnapshotSeen: () => true,
-        getCurrentItem: () => current,
+        socket: { send } as unknown as RoomSocket,
     });
-    return { send, playback };
+    return { playback, send };
 }
 
 function clip(overrides: Partial<ReportableItem> = {}): ReportableItem {
-    return { id: 'item-1', name: 'Clip', ingestStatus: 'ready', ...overrides };
+    return { id: 'item-1', ingestStatus: 'ready', name: 'Clip', ...overrides };
 }
 
 describe('item write-back senders', () => {
@@ -26,10 +27,10 @@ describe('item write-back senders', () => {
         const { send, playback } = setup();
         playback.sendItemError('item-1', 'source not supported');
         expect(send).toHaveBeenCalledWith({
-            type: 'playlist:item:error',
-            roomId: 'room-1',
-            itemId: 'item-1',
             error: 'source not supported',
+            itemId: 'item-1',
+            roomId: 'room-1',
+            type: 'playlist:item:error',
         });
     });
 
@@ -51,10 +52,10 @@ describe('item write-back senders', () => {
         playback.sendItemDuration('item-1', 3.2);
         expect(send).toHaveBeenCalledTimes(1);
         expect(send).toHaveBeenCalledWith({
-            type: 'playlist:item:duration',
-            roomId: 'room-1',
-            itemId: 'item-1',
             durationSeconds: 3.2,
+            itemId: 'item-1',
+            roomId: 'room-1',
+            type: 'playlist:item:duration',
         });
     });
 
@@ -70,10 +71,10 @@ describe('item write-back senders', () => {
         playback.sendItemTitle('item-1', 'Real Title');
         expect(send).toHaveBeenCalledTimes(1);
         expect(send).toHaveBeenCalledWith({
-            type: 'playlist:item:title',
-            roomId: 'room-1',
             itemId: 'item-1',
+            roomId: 'room-1',
             title: 'Real Title',
+            type: 'playlist:item:title',
         });
     });
 

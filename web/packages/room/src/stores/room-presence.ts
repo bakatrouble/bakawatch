@@ -41,27 +41,22 @@ function asParticipantString(value: unknown): string | null {
 
 // Participants arrive as an id-keyed map or an array; keep
 // both the display names and the per-user name/role info.
+function participantEntries(frame: WireMessage): [string, unknown][] {
+    const raw = frame.participants;
+    if (!Array.isArray(raw)) {
+        const map = asStringRecord(raw);
+        return map ? Object.entries(map) : [];
+    }
+    return raw.flatMap((participant) => {
+        const record = asStringRecord(participant);
+        const userId = record ? asParticipantString(record.userId) : null;
+        return userId ? [[userId, participant] as [string, unknown]] : [];
+    });
+}
+
 export function readParticipants(frame: WireMessage): ParticipantInfo {
     const info: ParticipantInfo = new Map();
-    const raw = frame.participants;
-    const entries: Array<[string, unknown]> = [];
-    if (Array.isArray(raw)) {
-        for (const participant of raw) {
-            const record = asStringRecord(participant);
-            const userId = record ? asParticipantString(record.userId) : null;
-            if (userId) {
-                entries.push([userId, participant]);
-            }
-        }
-    } else {
-        const map = asStringRecord(raw);
-        if (map) {
-            for (const [userId, entry] of Object.entries(map)) {
-                entries.push([userId, entry]);
-            }
-        }
-    }
-    for (const [userId, entry] of entries) {
+    for (const [userId, entry] of participantEntries(frame)) {
         const record = asStringRecord(entry);
         const username = record ? asParticipantString(record.username) : null;
         const role = record ? asParticipantString(record.role) : null;
@@ -91,7 +86,7 @@ function presenceRecord(entry: PresenceEntry): Record<string, unknown> {
 
 function entryError(entry: PresenceEntry): string | null {
     const record = presenceRecord(entry);
-    const error = record.error;
+    const { error } = record;
     return typeof error === 'string' && error !== '' ? error : null;
 }
 
@@ -110,7 +105,7 @@ function entryLoading(entry: PresenceEntry): boolean {
 
 // Zero means the participant has not sent a heartbeat yet: no clock to age.
 function entryUpdatedAt(entry: PresenceEntry): number | null {
-    const updatedAt = presenceRecord(entry).updatedAt;
+    const { updatedAt } = presenceRecord(entry);
     return typeof updatedAt === 'number' && updatedAt > 0 ? updatedAt : null;
 }
 
@@ -135,15 +130,15 @@ export function buildPresenceUsers(
     return entries.map((entry) => {
         const detail = info.get(entry.userId);
         return {
-            userId: entry.userId,
-            name: entryName(entry, detail),
-            positionMs: entryPositionMs(entry),
-            paused: entryPaused(entry),
-            loading: entryLoading(entry) ?? false,
             error: entryError(entry),
-            role: entry.role ?? detail?.role ?? null,
             isSelf: selfUid !== null && entry.userId === selfUid,
+            loading: entryLoading(entry) ?? false,
+            name: entryName(entry, detail),
+            paused: entryPaused(entry),
+            positionMs: entryPositionMs(entry),
+            role: entry.role ?? detail?.role ?? null,
             updatedAt: entryUpdatedAt(entry),
+            userId: entry.userId,
         };
     });
 }

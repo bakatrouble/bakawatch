@@ -1,23 +1,24 @@
 // Bar play/pause button (and the big center variant): rest/play/pause // icons with the packaged
-state visibility, drawn with the shadcn Button.
+state visibility, drawn with the shadcn UiButton.
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { selectPlayback, type VideoPlayerStore } from '@videojs/html';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { type VideoPlayerStore, selectPlayback } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
 import { usePlaybackRights } from '../../playback-rights';
 import SkinIcon from './SkinIcon';
 import SkinTooltip from './SkinTooltip.vue';
-import { findPlayerStore, type PlayerHost, togglePausedAction } from './usePlayerSkin';
+import { findPlayerStore, togglePausedAction } from './usePlayerSkin';
 
-const props = withDefaults(defineProps<{ center?: boolean; compact?: boolean }>(), {
-    center: false,
-    compact: false,
-});
+const { center: centerProp = false, compact: compactProp = false } = defineProps<{
+    center?: boolean;
+    compact?: boolean;
+}>();
 
 const emit = defineEmits<(e: 'activate') => void>();
 
 // The store lookup walks up from this element, so it stays on the wrapper span, not on the
-// component-instance-valued Button.
+// component-instance-valued UiButton.
 const rootRef = ref<HTMLSpanElement | null>(null);
 // v-show, not v-if: the store lookup needs the button element to stay mounted.
 const canControl = usePlaybackRights();
@@ -27,7 +28,7 @@ const ended = ref(false);
 const started = ref(false);
 let unsubscribe: (() => void) | null = null;
 
-const iconSize = computed(() => (props.center && !props.compact ? 'size-6.75' : 'size-4.5'));
+const iconSize = computed(() => (centerProp && !compactProp ? 'size-6.75' : 'size-4.5'));
 
 function refresh(): void {
     if (!store) {

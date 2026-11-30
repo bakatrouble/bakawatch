@@ -11,14 +11,14 @@ interface PlaybackSyncState {
 const DRIFT_THRESHOLD_SEC = 0.8;
 // Catch-up band: drift inside (threshold, max] is closed with a temporary
 // local rate instead of another hard seek.
-const CATCH_UP_MAX_SEC = 3.0;
+const CATCH_UP_MAX_SEC = 3;
 const CATCH_UP_BOOST = 1.4;
 const CATCH_UP_MAX_FACTOR = 1.5;
 const RATE_SCHEMA_MAX = 3;
 // Drift at or below this restores the room rate after catch-up.
 export const CATCH_UP_CLEAR_SEC = 0.35;
 // A remote seek preview older than this is stale and no longer shown.
-const REMOTE_SEEK_STALE_MS = 2_500;
+const REMOTE_SEEK_STALE_MS = 2500;
 
 // Where the room clock says the playhead should be right now.
 export function expectedTimeSec(state: PlaybackSyncState, nowMs: number): number {

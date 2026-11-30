@@ -37,5 +37,5 @@ export function useSeekPreview(emit: (active: boolean, targetMs: number | null) 
         }
     }
 
-    return { onScrub, scheduleSeekEnd, dispose };
+    return { dispose, onScrub, scheduleSeekEnd };
 }

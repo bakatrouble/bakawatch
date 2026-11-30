@@ -1,8 +1,8 @@
 <!-- Settings button + menu (quality, audio, speed, captions rows with hints, sliding submenus with
 radio groups). Search + empty states for audio and captions lists are kept via SkinTrackMenu. -->
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { Separator as UiSeparator } from '@bakawatch/ui/components/separator/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiSeparator } from '@bakawatch/ui/components/separator/index.ts';
 import {
     Captions,
     CaseSensitive,
@@ -13,26 +13,19 @@ import {
     Settings,
     SlidersHorizontal,
 } from '@lucide/vue';
-import {
-    selectAudioTrack,
-    selectPlaybackRate,
-    selectQuality,
-    selectTextTrack,
-    type VideoPlayerStore,
-} from '@videojs/html';
+import { type VideoPlayerStore, selectQuality } from '@videojs/html';
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
 import { usePlaybackRateSender, usePlaybackRights } from '../../playback-rights';
+import { settingsMenuLayoutClasses } from './settingsMenuLayout';
 import SkinRadioList from './SkinRadioList.vue';
 import SkinTooltip from './SkinTooltip.vue';
 import SkinTrackMenu from './SkinTrackMenu.vue';
-import { settingsMenuLayoutClasses } from './settingsMenuLayout';
 import { findPlayerStore, selectSpeedAction } from './usePlayerSkin';
 import { usePopupSize } from './usePopupSize';
 import { useSettingsState } from './useSettingsState';
 
-withDefaults(defineProps<{ compact?: boolean }>(), {
-    compact: false,
-});
+const { compact = false } = defineProps<{ compact?: boolean }>();
 const emit = defineEmits<(e: 'open-change', open: boolean) => void>();
 
 const rootRef = ref<HTMLSpanElement | null>(null);
@@ -70,14 +63,45 @@ usePopupSize(menuRef);
 
 // The submenu rows, in menu order. A row is listed only when its view has content.
 type SubName = 'quality' | 'audio' | 'speed' | 'captions';
-function subRow(name: SubName, label: string, icon: Component, hint: string, show: boolean) {
-    return { name, label, icon, hint, show };
+interface SubRow {
+    hint: string;
+    icon: Component;
+    label: string;
+    name: SubName;
+    show: boolean;
+}
+function subRow(row: SubRow): SubRow {
+    return row;
 }
 const allRows = computed(() => [
-    subRow('quality', 'Quality', SlidersHorizontal, qualityHint.value, hasQuality.value),
-    subRow('audio', 'Audio', Mic, audioHint.value, hasAudio.value),
-    subRow('speed', 'Speed', Gauge, speedHint.value, canControl.value),
-    subRow('captions', 'Captions', Captions, captionsHint.value, hasCaptions.value),
+    subRow({
+        hint: qualityHint.value,
+        icon: SlidersHorizontal,
+        label: 'Quality',
+        name: 'quality',
+        show: hasQuality.value,
+    }),
+    subRow({
+        hint: audioHint.value,
+        icon: Mic,
+        label: 'Audio',
+        name: 'audio',
+        show: hasAudio.value,
+    }),
+    subRow({
+        hint: speedHint.value,
+        icon: Gauge,
+        label: 'Speed',
+        name: 'speed',
+        show: canControl.value,
+    }),
+    subRow({
+        hint: captionsHint.value,
+        icon: Captions,
+        label: 'Captions',
+        name: 'captions',
+        show: hasCaptions.value,
+    }),
 ]);
 const rootRows = computed(() => allRows.value.filter((row) => row.show));
 const subTitle = computed(() => allRows.value.find((row) => row.name === submenu.value)?.label);
@@ -147,27 +171,45 @@ function onRootKeyDown(event: KeyboardEvent): void {
     }
 }
 
+function targetIndex(event: KeyboardEvent, list: HTMLElement[]): number {
+    const target = event.target as HTMLElement | null;
+    return target ? list.indexOf(target) : -1;
+}
+
+function handleArrowKey(event: KeyboardEvent, list: HTMLElement[], at: number): boolean {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+        return false;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (list.length > 0) {
+        const step = event.key === 'ArrowDown' ? 1 : -1;
+        list[(at + step + list.length) % list.length]?.focus();
+    }
+    return true;
+}
+
+function handleEdgeKey(event: KeyboardEvent, list: HTMLElement[]): boolean {
+    if (event.key !== 'Home' && event.key !== 'End') {
+        return false;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    const edge = event.key === 'Home' ? list[0] : list[list.length - 1];
+    edge?.focus();
+    return true;
+}
+
 function onListKeyDown(event: KeyboardEvent, items: () => HTMLElement[]): void {
     const list = items();
-    const target = event.target as HTMLElement | null;
-    const at = target ? list.indexOf(target) : -1;
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        event.preventDefault();
-        event.stopPropagation();
-        if (list.length === 0) {
-            return;
-        }
-        const next =
-            event.key === 'ArrowDown'
-                ? list[(at + 1 + list.length) % list.length]
-                : list[(at - 1 + list.length) % list.length];
-        next?.focus();
-    } else if (event.key === 'Home' || event.key === 'End') {
-        event.preventDefault();
-        event.stopPropagation();
-        const edge = event.key === 'Home' ? list[0] : list[list.length - 1];
-        edge?.focus();
-    } else if (event.key === 'Escape') {
+    const at = targetIndex(event, list);
+    if (handleArrowKey(event, list, at)) {
+        return;
+    }
+    if (handleEdgeKey(event, list)) {
+        return;
+    }
+    if (event.key === 'Escape') {
         event.stopPropagation();
         goBack();
     }

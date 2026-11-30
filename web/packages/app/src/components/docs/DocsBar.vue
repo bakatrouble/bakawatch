@@ -4,10 +4,10 @@ import { useRoute } from 'vue-router';
 const route = useRoute();
 
 const tabs = [
-    { to: '/docs/scalar/rest', label: 'Scalar REST' },
-    { to: '/docs/scalar/ws', label: 'Scalar WebSocket' },
-    { to: '/docs/redoc/rest', label: 'Redoc REST' },
-    { to: '/docs/redoc/ws', label: 'Redoc WebSocket' },
+    { label: 'Scalar REST', to: '/docs/scalar/rest' },
+    { label: 'Scalar WebSocket', to: '/docs/scalar/ws' },
+    { label: 'Redoc REST', to: '/docs/redoc/rest' },
+    { label: 'Redoc WebSocket', to: '/docs/redoc/ws' },
 ];
 
 const tab = (path: string) =>

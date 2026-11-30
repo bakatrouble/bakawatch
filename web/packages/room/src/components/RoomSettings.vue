@@ -5,19 +5,20 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
 <script setup lang="ts">
 import { useErrorToast } from '@bakawatch/core/composables/useErrorToast.ts';
 import InstantText from '@bakawatch/shared/components/InstantText.vue';
-import { Badge } from '@bakawatch/ui/components/badge/index.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiBadge } from '@bakawatch/ui/components/badge/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { InputGroup, InputGroupButton } from '@bakawatch/ui/components/input/index.ts';
 import {
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-    Select as UiSelect,
+    UiSelect,
 } from '@bakawatch/ui/components/select/index.ts';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@bakawatch/ui/components/tabs/index.ts';
+import { UiTabs, TabsContent, TabsList, TabsTrigger } from '@bakawatch/ui/components/tabs/index.ts';
 import { Check, KeyRound, Trash2, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+
 import type {
     DefaultJoinRole,
     RoomSecurityController,
@@ -26,17 +27,20 @@ import type {
 import RoomSponsorBlockSettings from './RoomSponsorBlockSettings.vue';
 import SettingsSeparator from './SettingsSeparator.vue';
 
-const props = withDefaults(
-    defineProps<{
-        controller: RoomSecurityController;
-        isOwner?: boolean;
-        // A site admin may change the YouTube mode without owning the room.
-        isSiteAdmin?: boolean;
-        signedIn?: boolean;
-        canDelete?: boolean;
-    }>(),
-    { isOwner: true, isSiteAdmin: false, signedIn: false, canDelete: false },
-);
+const {
+    canDelete: canDeleteProp = false,
+    controller,
+    isOwner: isOwnerProp = true,
+    isSiteAdmin = false,
+    signedIn = false,
+} = defineProps<{
+    controller: RoomSecurityController;
+    isOwner?: boolean;
+    // A site admin may change the YouTube mode without owning the room.
+    isSiteAdmin?: boolean;
+    signedIn?: boolean;
+    canDelete?: boolean;
+}>();
 
 const emit = defineEmits<{ 'delete-click': [] }>();
 
@@ -44,30 +48,30 @@ function onDelete(): void {
     emit('delete-click');
 }
 
-const security = computed(() => props.controller.security.value);
-const settingsError = computed(() => props.controller.settingsError.value);
+const security = computed(() => controller.security.value);
+const settingsError = computed(() => controller.settingsError.value);
 useErrorToast(() => settingsError.value, 'Room settings');
-const settingsPending = computed(() => props.controller.settingsPending.value);
+const settingsPending = computed(() => controller.settingsPending.value);
 const password = ref('');
 const roleDraft = ref<DefaultJoinRole>(security.value.defaultJoinRole);
 const youtubeDraft = ref<'on' | 'off' | 'default'>(
-    toYoutubeDraft(props.controller.youtubeIframeOverride.value),
+    toYoutubeDraft(controller.youtubeIframeOverride.value),
 );
 // Pre-filled with the current name; blank clears to the slug.
-const nameDraft = ref(props.controller.displayName.value ?? '');
+const nameDraft = ref(controller.displayName.value ?? '');
 // Pre-filled with the current slug; saving moves the room and
 // makes it permanent. Only the signed-in owner sees this field.
-const slugDraft = ref(props.controller.slug.value ?? '');
+const slugDraft = ref(controller.slug.value ?? '');
 
 watch(
-    () => props.controller.displayName.value,
+    () => controller.displayName.value,
     (name) => {
         nameDraft.value = name ?? '';
     },
 );
 
 watch(
-    () => props.controller.slug.value,
+    () => controller.slug.value,
     (slug) => {
         slugDraft.value = slug ?? '';
     },
@@ -81,14 +85,20 @@ watch(
 );
 
 watch(
-    () => props.controller.youtubeIframeOverride.value,
+    () => controller.youtubeIframeOverride.value,
     (override) => {
         youtubeDraft.value = toYoutubeDraft(override);
     },
 );
 
 function toYoutubeDraft(override: YoutubeIframeOverride): 'on' | 'off' | 'default' {
-    return override === true ? 'on' : override === false ? 'off' : 'default';
+    if (override === true) {
+        return 'on';
+    }
+    if (override === false) {
+        return 'off';
+    }
+    return 'default';
 }
 
 const roleItems = [
@@ -103,36 +113,44 @@ const youtubeItems = [
 ];
 
 async function onSetPassword(): Promise<void> {
-    if (await props.controller.setPassword(password.value)) {
+    if (await controller.setPassword(password.value)) {
         password.value = '';
     }
 }
 
 async function onSaveName(): Promise<void> {
-    await props.controller.setDisplayName(nameDraft.value);
+    await controller.setDisplayName(nameDraft.value);
 }
 
 async function onSaveSlug(): Promise<void> {
-    await props.controller.setSlug(slugDraft.value);
+    await controller.setSlug(slugDraft.value);
 }
 
 async function onClearPassword(): Promise<void> {
-    await props.controller.clearPassword();
+    await controller.clearPassword();
 }
 
 async function onRoleSelect(value: unknown): Promise<void> {
     if (value === 'guest' || value === 'cohost') {
         roleDraft.value = value;
-        await props.controller.setDefaultRole(value);
+        await controller.setDefaultRole(value);
     }
+}
+
+function youtubeOverride(value: 'on' | 'off' | 'default'): boolean | null {
+    if (value === 'on') {
+        return true;
+    }
+    if (value === 'off') {
+        return false;
+    }
+    return null;
 }
 
 async function onYoutubeSelect(value: unknown): Promise<void> {
     if (value === 'on' || value === 'off' || value === 'default') {
         youtubeDraft.value = value;
-        await props.controller.setYoutubeIframe(
-            value === 'on' ? true : value === 'off' ? false : null,
-        );
+        await controller.setYoutubeIframe(youtubeOverride(value));
     }
 }
 </script>
@@ -142,8 +160,8 @@ async function onYoutubeSelect(value: unknown): Promise<void> {
         <!-- Only the owner has a General and a Security tab; everyone who opens the
              panel has Playback (the owner or a site admin changes the YouTube mode).
              Panels stay mounted (force-mount), so drafts survive a tab switch. -->
-        <tabs
-            :default-value="props.isOwner ? 'general' : 'playback'"
+        <ui-tabs
+            :default-value="isOwnerProp ? 'general' : 'playback'"
             class="flex min-h-0 w-full flex-1 flex-col gap-0"
         >
             <tabs-list class="mb-2 shrink-0">
@@ -244,9 +262,9 @@ async function onYoutubeSelect(value: unknown): Promise<void> {
                 <div class="flex flex-col gap-2 pt-2">
                     <div class="room-settings-head">
                         <h2 class="text-sm font-semibold">Room password</h2>
-                        <badge :variant="security.joinPasswordEnabled ? 'default' : 'secondary'">
+                        <ui-badge :variant="security.joinPasswordEnabled ? 'default' : 'secondary'">
                             {{ security.joinPasswordEnabled ? 'set' : 'not set' }}
-                        </badge>
+                        </ui-badge>
                     </div>
                     <input-group v-if="isOwner" class="bg-transparent">
                         <input
@@ -365,12 +383,8 @@ async function onYoutubeSelect(value: unknown): Promise<void> {
                     <room-sponsor-block-settings v-if="isOwner" :controller="controller" />
                 </div>
             </tabs-content>
-            <settings-separator v-if="props.canDelete" />
-            <section
-                v-if="props.canDelete"
-                class="shrink-0 space-y-2"
-                aria-labelledby="danger-zone"
-            >
+            <settings-separator v-if="canDeleteProp" />
+            <section v-if="canDeleteProp" class="shrink-0 space-y-2" aria-labelledby="danger-zone">
                 <h3 id="danger-zone" class="text-sm font-semibold text-foreground">Danger zone</h3>
                 <ui-button
                     type="button"
@@ -382,7 +396,7 @@ async function onYoutubeSelect(value: unknown): Promise<void> {
                     Delete room
                 </ui-button>
             </section>
-        </tabs>
+        </ui-tabs>
     </section>
 </template>
 

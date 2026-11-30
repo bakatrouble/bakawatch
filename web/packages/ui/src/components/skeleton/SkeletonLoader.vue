@@ -1,56 +1,55 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import type { HTMLAttributes } from 'vue';
+
 import { skeletonLoaderVariants } from './skeleton.variants.ts';
 
-const props = withDefaults(
-    defineProps<{
-        class?: HTMLAttributes['class'];
-        variant?:
-            | 'text'
-            | 'chip'
-            | 'chip-icon'
-            | 'article'
-            | 'avatar'
-            | 'avatar-small'
-            | 'avatar-large'
-            | 'heading'
-            | 'heading-medium'
-            | 'heading-small'
-            | 'image'
-            | 'image-small'
-            | 'image-large'
-            | 'card'
-            | 'card-avatar'
-            | 'actions'
-            | 'table'
-            | 'table-row'
-            | 'button'
-            | 'button-icon'
-            | 'badge'
-            | 'tab'
-            | 'date-picker'
-            | 'list-item'
-            | 'list-item-two-line'
-            | 'list-item-three-line';
-        loading?: boolean;
-        rows?: number;
-        boilerplate?: boolean;
-    }>(),
-    {
-        variant: 'text',
-        loading: true,
-        rows: 1,
-        boilerplate: false,
-    },
-);
+const {
+    class: className,
+    boilerplate = false,
+    loading = true,
+    rows = 1,
+    variant = 'text',
+} = defineProps<{
+    class?: HTMLAttributes['class'];
+    variant?:
+        | 'text'
+        | 'chip'
+        | 'chip-icon'
+        | 'article'
+        | 'avatar'
+        | 'avatar-small'
+        | 'avatar-large'
+        | 'heading'
+        | 'heading-medium'
+        | 'heading-small'
+        | 'image'
+        | 'image-small'
+        | 'image-large'
+        | 'card'
+        | 'card-avatar'
+        | 'actions'
+        | 'table'
+        | 'table-row'
+        | 'button'
+        | 'button-icon'
+        | 'badge'
+        | 'tab'
+        | 'date-picker'
+        | 'list-item'
+        | 'list-item-two-line'
+        | 'list-item-three-line';
+    loading?: boolean;
+    rows?: number;
+    boilerplate?: boolean;
+}>();
 </script>
 
 <template>
     <div data-uipkge data-slot="skeleton-loader" class="space-y-2">
         <!-- Single item -->
         <template v-if="rows === 1">
-            <div v-if="loading" :class="cn(skeletonLoaderVariants({ variant }), props.class)" />
+            <div v-if="loading" :class="cn(skeletonLoaderVariants({ variant }), className)" />
             <slot v-else />
         </template>
 

@@ -7,6 +7,7 @@
 import { type SponsorPlaybackView, sponsorCategoryLabel } from '@bakawatch/player/sponsorblock.ts';
 import { type Ref, watch } from 'vue';
 import { type Action, toast } from 'vue-sonner';
+
 import type { SponsorCommandType } from './useRoomPlayback';
 
 const SPONSOR_SKIPPING_TOAST_ID = 'sponsorblock-skipping';
@@ -27,7 +28,7 @@ export function useSponsorBlockToasts(options: SponsorToastOptions): void {
     let skippingStart: number | null = null;
     // Server time of the last skip already announced; the first view only
     // primes it, so joining a room does not replay an old skip.
-    let announcedSkipAt: number | null | undefined;
+    let announcedSkipAt: number | null | undefined = undefined;
 
     // sonner shows one action per toast; guests get none.
     function actionFor(type: SponsorCommandType, label: string): Action | undefined {
@@ -39,10 +40,10 @@ export function useSponsorBlockToasts(options: SponsorToastOptions): void {
 
     function showSkipping(category: string, startSec: number): void {
         toast(`Skipping ${sponsorCategoryLabel(category).toLowerCase()}...`, {
-            id: SPONSOR_SKIPPING_TOAST_ID,
-            duration: Infinity,
-            closeButton: false,
             action: actionFor('sponsorblock:cancel', 'Cancel'),
+            closeButton: false,
+            duration: Infinity,
+            id: SPONSOR_SKIPPING_TOAST_ID,
         });
         skippingStart = startSec;
     }
@@ -62,6 +63,10 @@ export function useSponsorBlockToasts(options: SponsorToastOptions): void {
             hideSkipping();
         }
 
+        noteLastSkip(view);
+    }
+
+    function noteLastSkip(view: SponsorPlaybackView | null): void {
         const last = view?.lastSkip ?? null;
         const lastAt = last?.atMs ?? null;
         if (announcedSkipAt === undefined) {
@@ -72,9 +77,9 @@ export function useSponsorBlockToasts(options: SponsorToastOptions): void {
             announcedSkipAt = lastAt;
             hideSkipping();
             toast(`Skipped ${sponsorCategoryLabel(last.category).toLowerCase()}`, {
-                id: SPONSOR_SKIPPED_TOAST_ID,
-                duration: SPONSOR_SKIPPED_TOAST_MS,
                 action: actionFor('sponsorblock:undo', 'Undo'),
+                duration: SPONSOR_SKIPPED_TOAST_MS,
+                id: SPONSOR_SKIPPED_TOAST_ID,
             });
         }
     }

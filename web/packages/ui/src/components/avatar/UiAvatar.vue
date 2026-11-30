@@ -1,7 +1,8 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiAvatar' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
-import type { HTMLAttributes } from 'vue';
-import { computed, provide, ref } from 'vue';
+import { type HTMLAttributes, computed, provide, ref } from 'vue';
+
 import { avatarVariants } from './avatar.variants.ts';
 import { AVATAR_INJECTION_KEY, type AvatarImageStatus } from './context';
 
@@ -28,9 +29,9 @@ const props = withDefaults(
         loading?: boolean;
     }>(),
     {
-        tile: false,
         disabled: false,
         loading: false,
+        tile: false,
     },
 );
 
@@ -56,9 +57,9 @@ provide(AVATAR_INJECTION_KEY, {
 const rootClasses = computed(() =>
     cn(
         avatarVariants({
-            size: props.size,
-            rounded: props.rounded,
             color: props.color,
+            rounded: props.rounded,
+            size: props.size,
             variant: props.variant,
         }),
         props.tile ? 'rounded-none' : '',
@@ -70,7 +71,6 @@ const rootClasses = computed(() =>
 </script>
 
 <template>
-    <!-- oxlint-disable-next-line vize/a11y/no-static-element-interactions -- Avatar emits click for callers that make it interactive; it has no role of its own. -->
     <span :class="rootClasses" data-uipkge data-slot="avatar" @click="handleClick">
         <slot />
     </span>

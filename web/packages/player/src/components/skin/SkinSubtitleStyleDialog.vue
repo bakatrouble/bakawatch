@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { ColorPicker } from '@bakawatch/ui/components/color-picker/index.ts';
 import {
     DialogClose,
@@ -8,10 +8,14 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    Dialog as UiDialog,
+    UiDialog,
 } from '@bakawatch/ui/components/dialog/index.ts';
-import { Popover, PopoverContent, PopoverTrigger } from '@bakawatch/ui/components/popover/index.ts';
-import { Slider } from '@bakawatch/ui/components/slider/index.ts';
+import {
+    UiPopover,
+    PopoverContent,
+    PopoverTrigger,
+} from '@bakawatch/ui/components/popover/index.ts';
+import { UiSlider } from '@bakawatch/ui/components/slider/index.ts';
 import { ToggleGroup, ToggleGroupItem } from '@bakawatch/ui/components/toggle-group/index.ts';
 // Subtitle style dialog: a shadcn dialog that edits the shared subtitle overlay style live
 // (persisted to localStorage). It portals to the body, so its backdrop covers the whole page;
@@ -19,10 +23,11 @@ import { ToggleGroup, ToggleGroupItem } from '@bakawatch/ui/components/toggle-gr
 import { X } from '@lucide/vue';
 import { useEventListener } from '@vueuse/core';
 import { computed, onMounted, ref } from 'vue';
+
 import {
-    resetSubtitleStyle,
     type SubtitleAlign,
     type SubtitleFont,
+    resetSubtitleStyle,
     subtitleOverlayStyle,
     subtitleStyle,
 } from '../../subtitle-style';
@@ -41,14 +46,14 @@ onMounted(syncFullscreen);
 useEventListener(document, 'fullscreenchange', syncFullscreen);
 
 const FONTS = [
-    { value: 'sans', label: 'Sans' },
-    { value: 'serif', label: 'Serif' },
-    { value: 'mono', label: 'Mono' },
+    { label: 'Sans', value: 'sans' },
+    { label: 'Serif', value: 'serif' },
+    { label: 'Mono', value: 'mono' },
 ];
 const ALIGNS = [
-    { value: 'left', label: 'Left' },
-    { value: 'center', label: 'Centre' },
-    { value: 'right', label: 'Right' },
+    { label: 'Left', value: 'left' },
+    { label: 'Centre', value: 'center' },
+    { label: 'Right', value: 'right' },
 ];
 
 // The slider reads an array but emits a plain number when it has one thumb; the settings
@@ -114,7 +119,7 @@ const previewStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
 
                 <div class="flex flex-col gap-2">
                     <span class="text-sm font-medium">Size ·{{ subtitleStyle.sizePercent }}%</span>
-                    <slider
+                    <ui-slider
                         v-model="sizeValue"
                         :min="50"
                         :max="200"
@@ -126,7 +131,7 @@ const previewStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
                 <div class="flex items-end gap-4">
                     <div class="flex flex-col gap-2">
                         <span class="text-sm font-medium">Text colour</span>
-                        <popover>
+                        <ui-popover>
                             <popover-trigger as-child>
                                 <ui-button
                                     variant="outline"
@@ -148,11 +153,11 @@ const previewStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
                             >
                                 <color-picker v-model="subtitleStyle.color" opacity />
                             </popover-content>
-                        </popover>
+                        </ui-popover>
                     </div>
                     <div class="flex flex-col gap-2">
                         <span class="text-sm font-medium">Background</span>
-                        <popover>
+                        <ui-popover>
                             <popover-trigger as-child>
                                 <ui-button
                                     variant="outline"
@@ -176,7 +181,7 @@ const previewStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
                             >
                                 <color-picker v-model="subtitleStyle.background" opacity />
                             </popover-content>
-                        </popover>
+                        </ui-popover>
                     </div>
                 </div>
 

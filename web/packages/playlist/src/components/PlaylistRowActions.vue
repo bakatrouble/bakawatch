@@ -2,7 +2,7 @@
 URL line beside the media link. The current row (index 0) gets skip plus the
 advance dropdown; other rows get remove. An errored row gets retry and remove. -->
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -10,9 +10,15 @@ import {
     DropdownMenuTrigger,
 } from '@bakawatch/ui/components/dropdown-menu/index.ts';
 import { Ellipsis, RotateCcw, SkipForward, Trash2 } from '@lucide/vue';
+
 import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist';
 
-const props = defineProps<{
+const {
+    controller,
+    count,
+    index: indexProp,
+    item: itemProp,
+} = defineProps<{
     item: PlaylistSnapshotItem;
     index: number;
     count: number;
@@ -22,9 +28,9 @@ const props = defineProps<{
 function reAddMenuItems() {
     return [
         {
-            label: 'Re-add and advance',
             // Same gate as skip: nothing to advance into past the last item.
-            disabled: props.item.sourceUrl === '' || props.index >= props.count - 1,
+            disabled: itemProp.sourceUrl === '' || indexProp >= count - 1,
+            label: 'Re-add and advance',
             onSelect: () => void reAddAndAdvance(),
         },
     ];
@@ -34,18 +40,18 @@ function reAddMenuItems() {
 // past it, so it plays again later. The advance waits for the add: a refused
 // add leaves the current item playing.
 async function reAddAndAdvance(): Promise<void> {
-    if (props.item.sourceUrl === '') {
+    if (itemProp.sourceUrl === '') {
         return;
     }
-    if (await props.controller.addUrl(props.item.sourceUrl)) {
-        props.controller.advanceItem(props.item.id, 'skip');
+    if (await controller.addUrl(itemProp.sourceUrl)) {
+        controller.advanceItem(itemProp.id, 'skip');
     }
 }
 </script>
 
 <template>
     <div class="ml-auto flex shrink-0 items-center gap-0.5">
-        <template v-if="props.item.ingestStatus === 'error'">
+        <template v-if="itemProp.ingestStatus === 'error'">
             <ui-button
                 class="size-6 text-muted-foreground hover:text-foreground"
                 type="button"
@@ -54,7 +60,7 @@ async function reAddAndAdvance(): Promise<void> {
                 aria-label="retry"
                 title="Retry"
                 data-testid="playlist-row-retry"
-                @click="void props.controller.retryItem(props.item.id)"
+                @click="void controller.retryItem(itemProp.id)"
             >
                 <rotate-ccw class="size-3.5" aria-hidden="true" />
             </ui-button>
@@ -66,12 +72,12 @@ async function reAddAndAdvance(): Promise<void> {
                 aria-label="remove"
                 title="Remove"
                 data-testid="playlist-row-remove"
-                @click="void props.controller.removeItem(props.item.id)"
+                @click="void controller.removeItem(itemProp.id)"
             >
                 <trash2 class="size-3.5" aria-hidden="true" />
             </ui-button>
         </template>
-        <div v-if="props.index === 0" class="flex items-center">
+        <div v-if="indexProp === 0" class="flex items-center">
             <ui-button
                 class="size-6 rounded-r-none"
                 type="button"
@@ -80,8 +86,8 @@ async function reAddAndAdvance(): Promise<void> {
                 aria-label="skip"
                 title="Skip to next"
                 data-testid="playlist-row-skip"
-                :disabled="props.index >= props.count - 1"
-                @click="props.controller.advanceItem(props.item.id, 'skip')"
+                :disabled="indexProp >= count - 1"
+                @click="controller.advanceItem(itemProp.id, 'skip')"
             >
                 <skip-forward class="size-3.5" aria-hidden="true" />
             </ui-button>
@@ -113,7 +119,7 @@ async function reAddAndAdvance(): Promise<void> {
             </dropdown-menu>
         </div>
         <ui-button
-            v-else-if="props.item.ingestStatus !== 'error'"
+            v-else-if="itemProp.ingestStatus !== 'error'"
             class="size-6 text-muted-foreground hover:text-destructive"
             type="button"
             variant="ghost"
@@ -121,7 +127,7 @@ async function reAddAndAdvance(): Promise<void> {
             aria-label="remove"
             title="Remove"
             data-testid="playlist-row-remove"
-            @click="void props.controller.removeItem(props.item.id)"
+            @click="void controller.removeItem(itemProp.id)"
         >
             <trash2 class="size-3.5" aria-hidden="true" />
         </ui-button>

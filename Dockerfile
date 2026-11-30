@@ -4,21 +4,16 @@
 # gzipped at build time) + yt-dlp binary.
 # Base images pinned by digest (human-readable tag kept in comments).
 #   rust:alpine             -> sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d3498869409
-#   node:24-bookworm-slim   -> sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 (glibc; web-build ONLY, see below)
+#   oven/bun:1.4.5-alpine   -> sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b (musl; web-build ONLY, see below)
 #   alpine:3.24.4           -> sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 # Compose pins valkey/valkey:9.1-alpine -> sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
 # No UDP ports anywhere; only TCP 3000 is exposed.
 
 # ---- web build ----
-# bun, pinned by web/package.json `packageManager` (bun 1.4.5) and web/bun.lock.
-# NOTE: glibc-based node here, NOT alpine. The `typescript`
-# package is the typescript-native-bridge fork whose platform addon
-# (@typescript-native-bridge/linux-x64/native/bridge.node) is linked against
-# glibc (DT_NEEDED libc.so.6); it cannot be dlopen'ed on musl, so `vue-tsc`
-# cannot run on alpine. The final runtime stage below is still Alpine.
-# node:24-bookworm-slim (node v24.22.3).
-FROM node:24-bookworm-slim@sha256:873f586f3794f52281bd039bf02c048a0be08fde619338f9941bad1eb6b34530 AS web-build
-RUN npm install -g bun@1.4.5
+# bun 1.4.5, pinned by web/package.json `packageManager` and web/bun.lock.
+# oven/bun:1.4.5-alpine (musl). The tsrs typecheck (`bun run typecheck`) runs on
+# its @tsrs/linux-*-musl binary. The final runtime stage below is also Alpine.
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS web-build
 WORKDIR /build/web
 COPY web/package.json web/bun.lock ./
 COPY web/packages/api/package.json ./packages/api/

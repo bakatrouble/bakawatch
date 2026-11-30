@@ -11,25 +11,25 @@ export const PROBLEM_TYPE = {
     accountDisabled: 'bakawatch:problem:account_disabled',
     confirmMismatch: 'bakawatch:problem:confirm_mismatch',
     createForbidden: 'bakawatch:problem:create_forbidden',
-    customSlugRequiresLogin: 'bakawatch:problem:custom_slug_requires_login',
     currentPasswordRequired: 'bakawatch:problem:current_password_required',
+    customSlugRequiresLogin: 'bakawatch:problem:custom_slug_requires_login',
     forbidden: 'bakawatch:problem:forbidden',
     invalidCurrentPassword: 'bakawatch:problem:invalid_current_password',
     invalidDisplayName: 'bakawatch:problem:invalid_display_name',
     invalidPayload: 'bakawatch:problem:invalid_payload',
     invalidUsername: 'bakawatch:problem:invalid_username',
     lastLoginMethod: 'bakawatch:problem:last_login_method',
+    lastOwner: 'bakawatch:problem:last_owner',
     ownedRooms: 'bakawatch:problem:owned_rooms',
     passwordTooShort: 'bakawatch:problem:password_too_short',
-    roomNotFound: 'bakawatch:problem:room_not_found',
     playlistLimit: 'bakawatch:problem:playlist_limit',
     playlistPreviewRequired: 'bakawatch:problem:playlist_preview_required',
+    roomNotFound: 'bakawatch:problem:room_not_found',
     selfActionForbidden: 'bakawatch:problem:self_action_forbidden',
     slugInvalid: 'bakawatch:problem:slug_invalid',
-    ssrfBlocked: 'bakawatch:problem:ssrf_blocked',
     slugTaken: 'bakawatch:problem:slug_taken',
+    ssrfBlocked: 'bakawatch:problem:ssrf_blocked',
     targetNotInRoom: 'bakawatch:problem:target_not_in_room',
-    lastOwner: 'bakawatch:problem:last_owner',
     unauthorized: 'bakawatch:problem:unauthorized',
     unknownProvider: 'bakawatch:problem:unknown_provider',
     usernameTaken: 'bakawatch:problem:username_taken',
@@ -71,16 +71,16 @@ export function problemFrom(response: Response | undefined, body: unknown): Prob
         typeof body === 'object' && body !== null ? (body as Record<string, unknown>) : {};
     const type = typeof record.type === 'string' ? record.type : '';
     if (!type.startsWith(PROBLEM_TYPE_PREFIX)) {
-        return new ProblemError({ type: '', code: '', status, title: '', detail: undefined });
+        return new ProblemError({ code: '', detail: undefined, status, title: '', type: '' });
     }
     const detail =
         typeof record.detail === 'string' && record.detail !== '' ? record.detail : undefined;
     return new ProblemError({
-        type,
         code: decodeCode(type.slice(PROBLEM_TYPE_PREFIX.length)),
+        detail,
         status: typeof record.status === 'number' ? record.status : status,
         title: typeof record.title === 'string' ? record.title : '',
-        detail,
+        type,
     });
 }
 

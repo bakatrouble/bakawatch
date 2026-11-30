@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 // Title row of the room sidebar: the Playlist / Logs (/ Watchers) tabs, the Embeds and
 // Room settings icons on the right, and the close X in the bottom sheet.
 // The sheet's drag listeners fall through to the row from the page.
 import { X } from '@lucide/vue';
+
 import RoomSidebarActions from './RoomSidebarActions.vue';
 import RoomSidebarTabs from './RoomSidebarTabs.vue';
 import type { SidebarTab } from './sidebar-tab';
@@ -18,8 +19,7 @@ defineProps<{
 
 const emit = defineEmits<{
     (e: 'update:tab', value: SidebarTab): void;
-    (e: 'settings-click'): void;
-    (e: 'close'): void;
+    (e: 'settings-click' | 'close'): void;
 }>();
 </script>
 

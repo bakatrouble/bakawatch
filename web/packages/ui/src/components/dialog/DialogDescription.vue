@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { DialogDescriptionProps } from 'reka-ui';
-import { DialogDescription, useForwardProps } from 'reka-ui';
+import { type DialogDescriptionProps, DialogDescription, useForwardProps } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<DialogDescriptionProps & { class?: HTMLAttributes['class'] }>();

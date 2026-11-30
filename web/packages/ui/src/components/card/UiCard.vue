@@ -1,6 +1,8 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiCard' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import type { HTMLAttributes } from 'vue';
+
 import { cardVariants } from './card.variants.ts';
 
 // Inlined union: SFC compiler can't extract runtime props from

@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { type Browser, type Locator, type Page, expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -22,11 +23,7 @@ async function createSlugRoom(page: Parameters<typeof createRandomRoom>[0], slug
     });
 }
 
-test('room deletion needs the typed slug and removes the room for everyone', async ({
-    page,
-    browser,
-}) => {
-    const roomId = uniqueTag('delete-me');
+async function createRoomWithViewer(page: Page, browser: Browser, roomId: string) {
     await createSlugRoom(page, roomId);
     await addMedia(page, MEDIA.long);
     await expectReady(page, 0);
@@ -35,8 +32,10 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
     const viewerPage = await viewer.newPage();
     await joinRoom(viewerPage, roomId);
     await expectReady(viewerPage, 0);
+    return { viewer, viewerPage };
+}
 
-    const dialog = await openDeleteRoomDialog(page);
+async function confirmDeleteWithSlug(page: Page, dialog: Locator, roomId: string): Promise<void> {
     const confirm = dialog.getByTestId('room-delete-confirm');
     await expect(confirm).toBeDisabled();
 
@@ -47,8 +46,10 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
     await slugInput.fill(roomId);
     await expect(confirm).toBeEnabled();
     await confirm.click();
-
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
+}
+
+async function expectRoomRemoved(page: Page, viewerPage: Page, roomId: string): Promise<void> {
     // The other tab is told by room:deleted, shows the reason as a toast, and
     // leaves the room too.
     await expect(viewerPage).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
@@ -64,6 +65,18 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
     });
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
     await expect(page.getByTestId('room-player')).toHaveCount(0);
+}
+
+test('room deletion needs the typed slug and removes the room for everyone', async ({
+    page,
+    browser,
+}) => {
+    const roomId = uniqueTag('delete-me');
+    const { viewer, viewerPage } = await createRoomWithViewer(page, browser, roomId);
+
+    const dialog = await openDeleteRoomDialog(page);
+    await confirmDeleteWithSlug(page, dialog, roomId);
+    await expectRoomRemoved(page, viewerPage, roomId);
 
     await viewer.close();
 });

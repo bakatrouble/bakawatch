@@ -4,13 +4,12 @@ import type { AdminUser } from '@bakawatch/api/index.ts';
 import { useUpdateUserMutation } from '@bakawatch/api/mutations.ts';
 import { useAdminUsersQuery } from '@bakawatch/api/queries.ts';
 import InstantText from '@bakawatch/shared/components/InstantText.vue';
-import { Checkbox } from '@bakawatch/ui/components/checkbox/index.ts';
 import {
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-    Select as UiSelect,
+    UiSelect,
 } from '@bakawatch/ui/components/select/index.ts';
 import { computed, ref } from 'vue';
 
@@ -40,9 +39,9 @@ async function onUpdate(
     busyUid.value = user.uid;
     updateError.value = '';
     try {
-        await updateUserMutation.mutateAsync({ uid: user.uid, patch });
-    } catch (err) {
-        updateError.value = err instanceof Error ? err.message : 'Update failed.';
+        await updateUserMutation.mutateAsync({ patch, uid: user.uid });
+    } catch (error_) {
+        updateError.value = error_ instanceof Error ? error_.message : 'Update failed.';
     } finally {
         busyUid.value = '';
     }

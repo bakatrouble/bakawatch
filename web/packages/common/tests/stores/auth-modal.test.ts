@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it } from 'vitest';
+
 import { useAuthModalStore } from '../../src/stores/auth-modal';
 
 describe('useAuthModalStore', () => {

@@ -8,15 +8,13 @@ interface Props {
     disabled?: boolean;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-    variant: 'ghost',
-});
+const { class: className, variant = 'ghost' } = defineProps<Props>();
 
 const variantClasses: Record<string, string> = {
     default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-    secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
     ghost: 'hover:bg-accent hover:text-accent-foreground',
     outline: 'border-l border-input hover:bg-accent hover:text-accent-foreground',
+    secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
 };
 </script>
 
@@ -33,7 +31,7 @@ const variantClasses: Record<string, string> = {
                 'focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none',
                 'disabled:pointer-events-none disabled:opacity-50',
                 variantClasses[variant],
-                props.class,
+                className,
             )
         "
     >

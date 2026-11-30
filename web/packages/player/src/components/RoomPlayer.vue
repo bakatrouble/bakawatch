@@ -2,6 +2,7 @@
 // Playback corrections arrive imperatively // through applyActions.
 <script setup lang="ts">
 import { computed, ref, useTemplateRef } from 'vue';
+
 import { type CaptionSelection, DEFAULT_CAPTION_SELECTION } from '../caption-selection';
 import type { ChapterMark } from '../chapters';
 import { usePlayerVolume } from '../composables/usePlayerVolume';
@@ -11,60 +12,64 @@ import type { SponsorMark } from '../sponsorblock';
 import type { RemotePointerView } from '../stores/room-pointers';
 import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../sync';
 import { extractYouTubeVideoId } from '../youtube';
-import RoomPointerLayer from './RoomPointerLayer.vue';
 import type { RoomPlayerApi, RoomPlayerEmits } from './room/room-player-types';
 import { useRoomPlayerMediaEvents } from './room/useRoomPlayerMediaEvents';
 import { useRoomPlayerSync } from './room/useRoomPlayerSync';
-import type { VideoJsPlayerApi } from './video/VideoJsPlayer.vue';
-import VideoJsPlayer from './video/VideoJsPlayer.vue';
+import RoomPointerLayer from './RoomPointerLayer.vue';
+import VideoJsPlayer, { type VideoJsPlayerApi } from './video/VideoJsPlayer.vue';
 import YoutubeIframePlayer from './YoutubeIframePlayer.vue';
 
-export type { RoomPlayerApi };
+export type { RoomPlayerApi } from './room/room-player-types';
 
-const props = withDefaults(
-    defineProps<{
-        src: string;
-        useHls: boolean;
-        playbackRate: number;
-        remoteSeeker?: string | null;
-        // Other viewers' shared pointers, already faded.
-        remotePointers?: RemotePointerView[];
-        youtubeIframe?: boolean;
-        sourceUrl?: string;
-        // Viewer media choices; each control-bar picker hides when
-        // its list is empty.
-        streams?: StreamChoice[];
-        captions?: CaptionChoice[];
-        streamId?: string | null;
-        // Three-state subtitle choice; the player only renders it.
-        caption?: CaptionSelection;
-        // MIME type for extensionless local sources; null leaves the type to the HEAD probe.
-        mimeType?: string | null;
-        // Chapters of the current item for the seekbar.
-        chapters?: ChapterMark[];
-        // SponsorBlock segments the room shows on the seekbar.
-        sponsorMarks?: SponsorMark[];
-        // Queue advance: the current item's id when a next
-        // item exists, else null. End-of-media emits `local-ended` instead
-        // of the seek+pause stop; Embed/Player omit it (no queue advance there).
-        advanceOnEnded?: string | null;
-        // Room slug attached to player.transition telemetry.
-        roomId?: string | null;
-        // Current item id, attached to buffer telemetry.
-        itemId?: string | null;
-    }>(),
-    {
-        streams: () => [],
-        captions: () => [],
-        streamId: null,
-        caption: () => DEFAULT_CAPTION_SELECTION,
-        mimeType: null,
-        chapters: () => [],
-        sponsorMarks: () => [],
-        advanceOnEnded: null,
-        itemId: null,
-    },
-);
+const {
+    advanceOnEnded: advanceOnEndedProp = null,
+    caption: captionProp = DEFAULT_CAPTION_SELECTION,
+    captions: captionsProp = [],
+    chapters: chaptersProp = [],
+    itemId: itemIdProp = null,
+    mimeType: mimeTypeProp = null,
+    playbackRate,
+    remotePointers: remotePointersProp,
+    remoteSeeker: remoteSeekerProp,
+    roomId: roomIdProp,
+    sourceUrl: sourceUrlProp,
+    sponsorMarks: sponsorMarksProp = [],
+    src,
+    streamId: streamIdProp = null,
+    streams: streamsProp = [],
+    useHls,
+    youtubeIframe: youtubeIframeProp,
+} = defineProps<{
+    src: string;
+    useHls: boolean;
+    playbackRate: number;
+    remoteSeeker?: string | null;
+    // Other viewers' shared pointers, already faded.
+    remotePointers?: RemotePointerView[];
+    youtubeIframe?: boolean;
+    sourceUrl?: string;
+    // Viewer media choices; each control-bar picker hides when
+    // its list is empty.
+    streams?: StreamChoice[];
+    captions?: CaptionChoice[];
+    streamId?: string | null;
+    // Three-state subtitle choice; the player only renders it.
+    caption?: CaptionSelection;
+    // MIME type for extensionless local sources; null leaves the type to the HEAD probe.
+    mimeType?: string | null;
+    // Chapters of the current item for the seekbar.
+    chapters?: ChapterMark[];
+    // SponsorBlock segments the room shows on the seekbar.
+    sponsorMarks?: SponsorMark[];
+    // Queue advance: the current item's id when a next
+    // item exists, else null. End-of-media emits `local-ended` instead
+    // of the seek+pause stop; Embed/Player omit it (no queue advance there).
+    advanceOnEnded?: string | null;
+    // Room slug attached to player.transition telemetry.
+    roomId?: string | null;
+    // Current item id, attached to buffer telemetry.
+    itemId?: string | null;
+}>();
 
 const emit = defineEmits<RoomPlayerEmits>();
 
@@ -72,7 +77,7 @@ const player = ref<VideoJsPlayerApi | null>(null);
 const youtubePlayer = useTemplateRef<RoomPlayerApi>('youtubePlayer');
 // IFrame path only for YouTube items (detected on the source URL).
 const youtubeVideoId = computed(() =>
-    props.youtubeIframe === true ? extractYouTubeVideoId(props.sourceUrl ?? props.src) : null,
+    youtubeIframeProp === true ? extractYouTubeVideoId(sourceUrlProp ?? src) : null,
 );
 // The browser refused autoplay even muted: the element stays paused until
 // the viewer clicks the prompt (see resumeFromPrompt).
@@ -85,10 +90,10 @@ const volume = usePlayerVolume(() => player.value?.getVolumeTarget() ?? null);
 
 // Echo/seek guards and the presence snapshots the room polls.
 const sync = useRoomPlayerSync({
-    player: () => player.value,
-    roomId: () => props.roomId ?? null,
-    itemId: () => props.itemId ?? null,
     emit,
+    itemId: () => itemIdProp ?? null,
+    player: () => player.value,
+    roomId: () => roomIdProp ?? null,
 });
 
 const {
@@ -108,13 +113,13 @@ const {
     onAutoplayBlocked,
     resumeFromPrompt,
 } = useRoomPlayerMediaEvents({
-    sync,
-    emit,
-    player: () => player.value,
-    volume,
+    advanceOnEnded: () => advanceOnEndedProp ?? null,
     autoplayBlocked,
-    advanceOnEnded: () => props.advanceOnEnded ?? null,
-    itemId: () => props.itemId ?? null,
+    emit,
+    itemId: () => itemIdProp ?? null,
+    player: () => player.value,
+    sync,
+    volume,
 });
 
 // The active child: the IFrame player when chosen, else the Video.js one.
@@ -147,7 +152,7 @@ function getMediaElement(): HTMLVideoElement | null {
 
 installMediaDebugLog();
 
-defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement });
+defineExpose({ applyActions, getLocalState, getMediaElement, getPresenceState });
 </script>
 
 <template>
@@ -156,10 +161,10 @@ defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement })
             v-if="youtubeVideoId !== null"
             ref="youtubePlayer"
             :video-id="youtubeVideoId"
-            :playback-rate="props.playbackRate"
-            :remote-seeker="props.remoteSeeker"
-            :advance-on-ended="props.advanceOnEnded"
-            :room-id="props.roomId ?? null"
+            :playback-rate="playbackRate"
+            :remote-seeker="remoteSeekerProp"
+            :advance-on-ended="advanceOnEndedProp"
+            :room-id="roomIdProp ?? null"
             @ready="$emit('ready')"
             @local-play="$emit('local-play')"
             @local-pause="$emit('local-pause')"
@@ -168,23 +173,23 @@ defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement })
             @local-ended="$emit('local-ended', $event)"
             @presence-change="$emit('presence-change')"
             @seek-preview="(active, target) => $emit('seek-preview', active, target)"
-            @item-error="(message) => $emit('item-error', props.itemId ?? '', message)"
-            @item-duration="(secs) => $emit('item-duration', props.itemId ?? '', secs)"
-            @item-title="(title) => $emit('item-title', props.itemId ?? '', title)"
+            @item-error="(message) => $emit('item-error', itemIdProp ?? '', message)"
+            @item-duration="(secs) => $emit('item-duration', itemIdProp ?? '', secs)"
+            @item-title="(title) => $emit('item-title', itemIdProp ?? '', title)"
         />
         <video-js-player
             v-else
             ref="player"
-            :src="props.src"
-            :use-hls="props.useHls"
-            :playback-rate="props.playbackRate"
-            :streams="props.streams"
-            :captions="props.captions"
-            :stream-id="props.streamId"
-            :caption="props.caption"
-            :mime-type="props.mimeType"
-            :chapters="props.chapters"
-            :sponsor-marks="props.sponsorMarks"
+            :src="src"
+            :use-hls="useHls"
+            :playback-rate="playbackRate"
+            :streams="streamsProp"
+            :captions="captionsProp"
+            :stream-id="streamIdProp"
+            :caption="captionProp"
+            :mime-type="mimeTypeProp"
+            :chapters="chaptersProp"
+            :sponsor-marks="sponsorMarksProp"
             class="size-full"
             @ready="onReady"
             @play="onPlay"
@@ -204,11 +209,11 @@ defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement })
         />
         <room-pointer-layer
             :native="youtubeVideoId === null"
-            :remote-pointers="props.remotePointers ?? []"
+            :remote-pointers="remotePointersProp ?? []"
             @cursor-point="(active, x, y) => $emit('cursor-point', active, x, y)"
         />
-        <p v-if="props.remoteSeeker" class="room-player-remote">
-            {{ props.remoteSeeker }}
+        <p v-if="remoteSeekerProp" class="room-player-remote">
+            {{ remoteSeekerProp }}
         </p>
         <button
             v-if="autoplayBlocked && youtubeVideoId === null"

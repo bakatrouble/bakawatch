@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { DropdownMenuSeparatorProps } from 'reka-ui';
-import { DropdownMenuSeparator } from 'reka-ui';
+import { type DropdownMenuSeparatorProps, DropdownMenuSeparator } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<

@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { ScrollAreaScrollbarProps } from 'reka-ui';
-import { ScrollAreaScrollbar, ScrollAreaThumb } from 'reka-ui';
+import { type ScrollAreaScrollbarProps, ScrollAreaScrollbar, ScrollAreaThumb } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = withDefaults(

@@ -23,8 +23,8 @@ vi.mock('@bakawatch/api/http/playlist.ts', () => ({
 import { usePlaylist } from '../../src/composables/usePlaylist';
 
 const socket = {
-    send: (): boolean => true,
     on: (): (() => void) => () => undefined,
+    send: (): boolean => true,
 } as unknown as RoomSocket;
 
 const refused = new ApiError(

@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { ScrollAreaRootProps } from 'reka-ui';
-import { ScrollAreaCorner, ScrollAreaRoot, ScrollAreaViewport } from 'reka-ui';
+import {
+    type ScrollAreaRootProps,
+    ScrollAreaCorner,
+    ScrollAreaRoot,
+    ScrollAreaViewport,
+} from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
+
 import ScrollBar from './ScrollBar.vue';
 
 const props = defineProps<ScrollAreaRootProps & { class?: HTMLAttributes['class'] }>();

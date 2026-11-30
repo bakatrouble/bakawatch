@@ -22,14 +22,14 @@ const PORT = Number(process.env.E2E_FIXTURE_PORT ?? 4410);
 const HOST = '127.0.0.1';
 const MEDIA_DIR = join(tmpdir(), 'bakawatch-e2e-media');
 const CLIPS = {
-    'short.webm': { seconds: 3, file: 'short.webm', size: '320x180' },
-    'long.webm': { seconds: 15, file: 'long.webm', size: '320x180' },
-    // 21:9 in a 16:9 stage: the letterbox ambient glow test.
-    'wide.webm': { seconds: 15, file: 'wide.webm', size: '840x360' },
     // Large enough that a seek misses the 256 KiB block cache.
-    'big.webm': { seconds: 60, file: 'big.webm', size: '640x360', bitrate: '2M' },
+    'big.webm': { bitrate: '2M', file: 'big.webm', seconds: 60, size: '640x360' },
+    'long.webm': { file: 'long.webm', seconds: 15, size: '320x180' },
+    'short.webm': { file: 'short.webm', seconds: 3, size: '320x180' },
     // MP4 written without faststart: moov at the end of the file.
-    'tail.mp4': { seconds: 60, file: 'tail.mp4', size: '640x360', bitrate: '2M', mp4: true },
+    'tail.mp4': { bitrate: '2M', file: 'tail.mp4', mp4: true, seconds: 60, size: '640x360' },
+    // 21:9 in a 16:9 stage: the letterbox ambient glow test.
+    'wide.webm': { file: 'wide.webm', seconds: 15, size: '840x360' },
 };
 // Extensionless alias -> CLIPS key. The yt-dlp generic-extractor fixtures
 // have no media extension; each e2e test keeps its own alias so the per-path
@@ -39,39 +39,44 @@ const CLIP_ALIASES = {
     'generic-retry': 'short.webm',
 };
 
+function generateClip(clip) {
+    const target = join(MEDIA_DIR, clip.file);
+    const ready = existsSync(target) && statSync(target).size > 0;
+    if (ready) {
+        return;
+    }
+    execFileSync(
+        'ffmpeg',
+        [
+            '-y',
+            '-loglevel',
+            'error',
+            '-f',
+            'lavfi',
+            '-i',
+            `testsrc=size=${clip.size}:rate=25:duration=${clip.seconds}`,
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=frequency=440:duration=${clip.seconds}`,
+            '-c:v',
+            clip.mp4 ? 'libx264' : 'libvpx-vp9',
+            '-b:v',
+            clip.bitrate ?? '200k',
+            '-c:a',
+            clip.mp4 ? 'aac' : 'libopus',
+            '-shortest',
+            target,
+        ],
+        { stdio: 'inherit' },
+    );
+}
+
 function generate() {
     mkdirSync(MEDIA_DIR, { recursive: true });
     prepareJellyfinHls(MEDIA_DIR);
     for (const clip of Object.values(CLIPS)) {
-        const target = join(MEDIA_DIR, clip.file);
-        if (existsSync(target) && statSync(target).size > 0) {
-            continue;
-        }
-        execFileSync(
-            'ffmpeg',
-            [
-                '-y',
-                '-loglevel',
-                'error',
-                '-f',
-                'lavfi',
-                '-i',
-                `testsrc=size=${clip.size}:rate=25:duration=${clip.seconds}`,
-                '-f',
-                'lavfi',
-                '-i',
-                `sine=frequency=440:duration=${clip.seconds}`,
-                '-c:v',
-                clip.mp4 ? 'libx264' : 'libvpx-vp9',
-                '-b:v',
-                clip.bitrate ?? '200k',
-                '-c:a',
-                clip.mp4 ? 'aac' : 'libopus',
-                '-shortest',
-                target,
-            ],
-            { stdio: 'inherit' },
-        );
+        generateClip(clip);
     }
 }
 
@@ -86,33 +91,36 @@ function clipNameFor(pathname) {
     return CLIP_ALIASES[base] ?? null;
 }
 
-function serveClip(req, res, pathname, cors) {
+function serveRange({ file, headers, range, res, size }) {
+    const [startText, endText] = range.slice('bytes='.length).split('-');
+    const start = Number.parseInt(startText ?? '', 10) || 0;
+    const end = endText === undefined || endText === '' ? size - 1 : Number.parseInt(endText, 10);
+    const last = Math.min(end, size - 1);
+    if (start > last) {
+        res.writeHead(416, { 'content-range': `bytes */${size}` }).end();
+        return;
+    }
+    res.writeHead(206, {
+        ...headers,
+        'content-length': String(last - start + 1),
+        'content-range': `bytes ${start}-${last}/${size}`,
+    });
+    createReadStream(file, { end: last, start }).pipe(res);
+}
+
+function serveClip({ cors, pathname, req, res }) {
     const name = clipNameFor(pathname);
     const file = join(MEDIA_DIR, CLIPS[name].file);
-    const size = statSync(file).size;
+    const { size } = statSync(file);
     const headers = {
-        'content-type': 'video/webm',
         'accept-ranges': 'bytes',
         'cache-control': 'no-store',
+        'content-type': 'video/webm',
         ...(cors ? { 'access-control-allow-origin': '*' } : {}),
     };
-    const range = req.headers.range;
+    const { range } = req.headers;
     if (typeof range === 'string' && range.startsWith('bytes=')) {
-        const [startText, endText] = range.slice('bytes='.length).split('-');
-        const start = Number.parseInt(startText ?? '', 10) || 0;
-        const end =
-            endText === undefined || endText === '' ? size - 1 : Number.parseInt(endText, 10);
-        const last = Math.min(end, size - 1);
-        if (start > last) {
-            res.writeHead(416, { 'content-range': `bytes */${size}` }).end();
-            return;
-        }
-        res.writeHead(206, {
-            ...headers,
-            'content-range': `bytes ${start}-${last}/${size}`,
-            'content-length': String(last - start + 1),
-        });
-        createReadStream(file, { start, end: last }).pipe(res);
+        serveRange({ file, headers, range, res, size });
         return;
     }
     res.writeHead(200, { ...headers, 'content-length': String(size) });
@@ -141,59 +149,101 @@ function json(res, status, value) {
 
 generate();
 
-const server = createServer(async (req, res) => {
-    const pathname = new URL(req.url ?? '/', `http://${HOST}:${PORT}`).pathname;
+async function setStatusOverride(req, res) {
+    const body = await readBody(req);
+    const path = typeof body.path === 'string' ? body.path : '';
+    const status = body.status === 404 ? 404 : 200;
+    if (path === '') {
+        json(res, 400, { error: 'path required' });
+        return;
+    }
+    statusOverride.set(path, status);
+    json(res, 200, { path, status });
+}
+
+function handleResetRoute(req, res, pathname) {
+    if (pathname !== '/__control/reset' || req.method !== 'POST') {
+        return false;
+    }
+    statusOverride.clear();
+    json(res, 200, { ok: true });
+    return true;
+}
+
+/** `/health` and the `/__control/*` endpoints; true when the request was handled. */
+async function handleControlRoute(req, res, pathname) {
     if (pathname === '/health') {
         res.writeHead(200, { 'content-type': 'text/plain' }).end('ok');
-        return;
+        return true;
     }
     if (pathname === '/__control/status' && req.method === 'POST') {
-        const body = await readBody(req);
-        const path = typeof body.path === 'string' ? body.path : '';
-        const status = body.status === 404 ? 404 : 200;
-        if (path === '') {
-            json(res, 400, { error: 'path required' });
-            return;
-        }
-        statusOverride.set(path, status);
-        json(res, 200, { path, status });
-        return;
+        await setStatusOverride(req, res);
+        return true;
     }
-    if (pathname === '/__control/reset' && req.method === 'POST') {
-        statusOverride.clear();
-        json(res, 200, { ok: true });
+    return handleResetRoute(req, res, pathname);
+}
+
+function handleCorsFixture(req, res, pathname) {
+    if (pathname === '/text/nope') {
+        res.writeHead(200, { 'content-type': 'text/plain' }).end('this is not media at all');
+        return true;
+    }
+    if (pathname.startsWith('/cors/unsupported.ts')) {
+        res.writeHead(200, { 'content-type': 'video/mp2t' }).end(
+            readFileSync(join(MEDIA_DIR, 'short.webm')),
+        );
+        return true;
+    }
+    if (pathname.startsWith('/cors/') && clipNameFor(pathname) !== null) {
+        serveClip({ cors: true, pathname, req, res });
+        return true;
+    }
+    return false;
+}
+
+function handleNoCorsFixture(req, res, pathname) {
+    // Bytes the browser cannot decode: the URL resolves as a direct file, then
+    // the player fails on it.
+    if (pathname === '/no-cors/broken.webm') {
+        res.writeHead(200, { 'content-type': 'video/webm' }).end('not a media stream');
+        return true;
+    }
+    if (pathname.startsWith('/no-cors/') && clipNameFor(pathname) !== null) {
+        serveClip({ cors: false, pathname, req, res });
+        return true;
+    }
+    return false;
+}
+
+function handleJellyfinRoute(req, res, pathname) {
+    if (!pathname.startsWith('/jellyfin/')) {
+        return false;
+    }
+    handleJellyfin(req, res, pathname, MEDIA_DIR, `${HOST}:${PORT}`);
+    return true;
+}
+
+/** The media, CORS and jellyfin fixtures; true when the request was handled. */
+function handleFixtureRoute(req, res, pathname) {
+    if (handleCorsFixture(req, res, pathname)) {
+        return true;
+    }
+    if (handleNoCorsFixture(req, res, pathname)) {
+        return true;
+    }
+    return handleJellyfinRoute(req, res, pathname);
+}
+
+const server = createServer(async (req, res) => {
+    const { pathname } = new URL(req.url ?? '/', `http://${HOST}:${PORT}`);
+    if (await handleControlRoute(req, res, pathname)) {
         return;
     }
     if (statusOverride.get(pathname) === 404) {
         res.writeHead(404, { 'content-type': 'text/plain' }).end('not found yet');
         return;
     }
-    if (pathname === '/text/nope') {
-        res.writeHead(200, { 'content-type': 'text/plain' }).end('this is not media at all');
-        return;
-    }
-    if (pathname.startsWith('/cors/unsupported.ts')) {
-        res.writeHead(200, { 'content-type': 'video/mp2t' }).end(
-            readFileSync(join(MEDIA_DIR, 'short.webm')),
-        );
-        return;
-    }
-    if (pathname.startsWith('/cors/') && clipNameFor(pathname) !== null) {
-        serveClip(req, res, pathname, true);
-        return;
-    }
-    // Bytes the browser cannot decode: the URL resolves as a direct file, then
-    // the player fails on it.
-    if (pathname === '/no-cors/broken.webm') {
-        res.writeHead(200, { 'content-type': 'video/webm' }).end('not a media stream');
-        return;
-    }
-    if (pathname.startsWith('/no-cors/') && clipNameFor(pathname) !== null) {
-        serveClip(req, res, pathname, false);
-        return;
-    }
-    if (pathname.startsWith('/jellyfin/')) {
-        handleJellyfin(req, res, pathname, MEDIA_DIR, `${HOST}:${PORT}`);
+    if (handleFixtureRoute(req, res, pathname)) {
         return;
     }
     res.writeHead(404, { 'content-type': 'text/plain' }).end('no such fixture');

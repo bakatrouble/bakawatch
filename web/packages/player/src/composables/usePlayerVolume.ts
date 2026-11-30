@@ -7,6 +7,7 @@
 
 import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 import { onUnmounted } from 'vue';
+
 import { consumeAutomaticMute } from '../automatic-mute';
 
 interface VolumeTarget extends EventTarget {

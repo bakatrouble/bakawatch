@@ -1,10 +1,9 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiTabs' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { TabsRootEmits, TabsRootProps } from 'reka-ui';
-import { TabsRoot, useForwardPropsEmits } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { computed, provide } from 'vue';
+import { type TabsRootEmits, type TabsRootProps, TabsRoot, useForwardPropsEmits } from 'reka-ui';
+import { type HTMLAttributes, computed, provide } from 'vue';
 
 const props = defineProps<
     TabsRootProps & {

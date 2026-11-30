@@ -2,8 +2,10 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { X } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
-import type { DialogContentEmits, DialogContentProps } from 'reka-ui';
 import {
+    type DialogContentProps,
+    type FocusOutsideEvent,
+    type PointerDownOutsideEvent,
     DialogClose,
     DialogContent,
     DialogOverlay,
@@ -17,7 +19,14 @@ defineOptions({
 });
 
 const props = defineProps<DialogContentProps & { class?: HTMLAttributes['class'] }>();
-const emits = defineEmits<DialogContentEmits>();
+const emits = defineEmits<{
+    escapeKeyDown: [event: KeyboardEvent];
+    pointerDownOutside: [event: PointerDownOutsideEvent];
+    focusOutside: [event: FocusOutsideEvent];
+    interactOutside: [event: PointerDownOutsideEvent | FocusOutsideEvent];
+    openAutoFocus: [event: Event];
+    closeAutoFocus: [event: Event];
+}>();
 
 const delegatedProps = reactiveOmit(props, 'class');
 

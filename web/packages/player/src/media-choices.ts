@@ -76,63 +76,71 @@ function asId(value: unknown): string | null {
 export function parseItemMediaChoices(raw: unknown): ItemMediaChoices {
     const record = asRecord(raw);
     const empty: ItemMediaChoices = {
-        streams: [],
-        captions: [],
         audios: [],
-        unavailableCaptions: [],
+        captions: [],
         defaultStreamId: null,
+        streams: [],
+        unavailableCaptions: [],
     };
     if (!record) {
         return empty;
     }
+    const streams = parseStreams(record.mediaStreams);
+    const captions = parseCaptions(record.textTracks);
+    return {
+        audios: parseAudioChoices(record.audioTracks),
+        captions,
+        defaultStreamId: asId(record.defaultStreamId),
+        streams,
+        unavailableCaptions: parseLabels(record.unavailableTextTracks),
+    };
+}
+
+function parseStreams(raw: unknown): StreamChoice[] {
+    if (!Array.isArray(raw)) {
+        return [];
+    }
     const streams: StreamChoice[] = [];
-    const rawStreams = record.mediaStreams;
-    if (Array.isArray(rawStreams)) {
-        for (const entry of rawStreams) {
-            const item = asRecord(entry);
-            const id = item ? asId(item.id) : null;
-            if (!item || !id) {
-                continue;
-            }
+    for (const entry of raw) {
+        const item = asRecord(entry);
+        const id = item ? asId(item.id) : null;
+        if (item && id) {
             const height =
                 typeof item.height === 'number' && Number.isFinite(item.height)
                     ? item.height
                     : null;
             streams.push({
+                adaptive: item.adaptive === true,
+                height,
                 id,
                 label: asString(item.label) ?? id,
                 src: asString(item.src) ?? '',
-                height,
-                adaptive: item.adaptive === true,
             });
         }
+    }
+    return streams;
+}
+
+function parseCaptions(raw: unknown): CaptionChoice[] {
+    if (!Array.isArray(raw)) {
+        return [];
     }
     const captions: CaptionChoice[] = [];
-    const rawTracks = record.textTracks;
-    if (Array.isArray(rawTracks)) {
-        for (const entry of rawTracks) {
-            const item = asRecord(entry);
-            const id = item ? asId(item.id) : null;
-            if (!item || !id) {
-                continue;
-            }
+    for (const entry of raw) {
+        const item = asRecord(entry);
+        const id = item ? asId(item.id) : null;
+        if (item && id) {
             captions.push({
                 id,
+                isDefault: item.isDefault === true,
+                kind: asString(item.kind) ?? 'subtitles',
                 label: asString(item.label) ?? id,
                 language: asString(item.language),
-                kind: asString(item.kind) ?? 'subtitles',
-                isDefault: item.isDefault === true,
                 src: asString(item.src) ?? '',
             });
         }
     }
-    return {
-        streams,
-        captions,
-        audios: parseAudioChoices(record.audioTracks),
-        unavailableCaptions: parseLabels(record.unavailableTextTracks),
-        defaultStreamId: asId(record.defaultStreamId),
-    };
+    return captions;
 }
 
 // Non-empty string labels of a list; anything else is skipped.
@@ -155,18 +163,17 @@ function parseAudioChoices(raw: unknown): AudioChoice[] {
     for (const entry of raw) {
         const item = asRecord(entry);
         const id = item ? asId(item.id) : null;
-        if (!item || !id) {
-            continue;
+        if (item && id) {
+            const src = asString(item.src);
+            audios.push({
+                autoDubbed: item.autoDubbed === true,
+                id,
+                isDefault: item.isDefault === true,
+                label: asString(item.label) ?? id,
+                language: asString(item.language),
+                src: src !== null && src.trim() !== '' ? src : null,
+            });
         }
-        const src = asString(item.src);
-        audios.push({
-            id,
-            label: asString(item.label) ?? id,
-            language: asString(item.language),
-            isDefault: item.isDefault === true,
-            autoDubbed: item.autoDubbed === true,
-            src: src !== null && src.trim() !== '' ? src : null,
-        });
     }
     return audios;
 }
@@ -184,7 +191,7 @@ function parseStoredPreference(raw: unknown): StoredMediaPreference | null {
     if (streamId === null && textTrackId === null && audioTrackId === null) {
         return null;
     }
-    return { streamId, textTrackId, audioTrackId };
+    return { audioTrackId, streamId, textTrackId };
 }
 
 // The snapshot carries every participant's stored preferences flattened on
@@ -198,23 +205,34 @@ export function parseOwnPreferences(
     if (!selfUid) {
         return stored;
     }
-    const raw = frame.participants;
-    let entry: unknown = null;
-    if (Array.isArray(raw)) {
-        entry = raw.find((participant) => asRecord(participant)?.userId === selfUid) ?? null;
-    } else {
-        entry = asRecord(raw)?.[selfUid] ?? null;
-    }
-    const preferences = asRecord(entry)?.preferences;
-    const map = asRecord(preferences);
+    const map = ownPreferenceMap(frame, selfUid);
     if (!map) {
         return stored;
     }
+    fillStoredPreferences(map, stored);
+    return stored;
+}
+
+function fillStoredPreferences(
+    map: Record<string, unknown>,
+    stored: Map<string, StoredMediaPreference>,
+): void {
     for (const [itemId, rawPref] of Object.entries(map)) {
         const parsed = parseStoredPreference(rawPref);
         if (parsed) {
             stored.set(itemId, parsed);
         }
     }
-    return stored;
+}
+
+function ownPreferenceMap(frame: WireMessage, selfUid: string): Record<string, unknown> | null {
+    const entry = findSelfEntry(frame.participants, selfUid);
+    const preferences = asRecord(entry)?.preferences;
+    return asRecord(preferences);
+}
+
+function findSelfEntry(raw: unknown, selfUid: string): unknown {
+    return Array.isArray(raw)
+        ? (raw.find((participant) => asRecord(participant)?.userId === selfUid) ?? null)
+        : (asRecord(raw)?.[selfUid] ?? null);
 }

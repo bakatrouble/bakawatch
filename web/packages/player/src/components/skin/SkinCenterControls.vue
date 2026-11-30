@@ -2,27 +2,20 @@
 playback starts); on coarse pointers the seek // buttons join it once started. Mirrors the packaged
 visibility rules.
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { selectPlayback, type VideoPlayerStore } from '@videojs/html';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { type VideoPlayerStore, selectPlayback } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
 import SkinIcon from './SkinIcon';
 import SkinPlayButton from './SkinPlayButton.vue';
-import { findPlayerStore, SEEK_STEP, seekByAction } from './usePlayerSkin';
+import { SEEK_STEP, findPlayerStore, seekByAction } from './usePlayerSkin';
 
-const props = withDefaults(
-    defineProps<{
-        visible?: boolean;
-        menuOpen?: boolean;
-        coarse?: boolean;
-        compact?: boolean;
-    }>(),
-    {
-        visible: true,
-        menuOpen: false,
-        coarse: false,
-        compact: false,
-    },
-);
+const { coarse: coarseProp = false, compact = false } = defineProps<{
+    visible?: boolean;
+    menuOpen?: boolean;
+    coarse?: boolean;
+    compact?: boolean;
+}>();
 
 const rootRef = ref<HTMLDivElement | null>(null);
 let store: VideoPlayerStore | null = null;
@@ -45,7 +38,7 @@ function refresh(): void {
 
 // The big play button is shown only until the first playback starts; afterwards the centre
 // carries no white button (pause and resume are shown by the translucent notification).
-const showPlay = computed(() => !started.value || props.coarse);
+const showPlay = computed(() => !started.value || coarseProp);
 
 // Centre cluster shows while the play button is wanted and the video is not buffering.
 const centerShown = computed(() => showPlay.value && !buffering.value);

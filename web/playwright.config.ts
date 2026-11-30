@@ -6,6 +6,7 @@
 // The webServer entries start the fixture media host, the Vite dev server and
 // the debug server (which reverse-proxies Vite for non-`/api/` paths).
 import { defineConfig, devices } from '@playwright/test';
+
 import {
     APP_PORT,
     APP_URL,
@@ -59,18 +60,18 @@ export default defineConfig({
     webServer: [
         {
             command: 'node e2e/support/fixture-server.js',
-            url: `${FIXTURE_URL}/health`,
             env: { E2E_FIXTURE_PORT: String(FIXTURE_PORT) },
             reuseExistingServer: false,
-            timeout: 120_000,
             stdout: 'pipe',
+            timeout: 120_000,
+            url: `${FIXTURE_URL}/health`,
         },
         {
-            command: `bun x vite --port ${VITE_PORT} --strictPort --host 127.0.0.1`,
-            url: `http://127.0.0.1:${VITE_PORT}`,
+            command: `bun x vp dev --port ${VITE_PORT} --strictPort --host 127.0.0.1`,
             reuseExistingServer: false,
-            timeout: 180_000,
             stdout: 'pipe',
+            timeout: 180_000,
+            url: `http://127.0.0.1:${VITE_PORT}`,
         },
         {
             command: [
@@ -87,16 +88,16 @@ export default defineConfig({
                 '--password-min-length',
                 '12',
             ].join(' '),
-            url: `${APP_URL}/api/auth/policy`,
             env: {
-                WEB_DEV_URL: `http://127.0.0.1:${VITE_PORT}`,
-                MEDIA__JELLYFIN_BASE_URL: JELLYFIN.base,
                 MEDIA__JELLYFIN_API_KEY: JELLYFIN.key,
+                MEDIA__JELLYFIN_BASE_URL: JELLYFIN.base,
+                WEB_DEV_URL: `http://127.0.0.1:${VITE_PORT}`,
             },
             reuseExistingServer: false,
-            timeout: 180_000,
-            stdout: 'pipe',
             stderr: 'pipe',
+            stdout: 'pipe',
+            timeout: 180_000,
+            url: `${APP_URL}/api/auth/policy`,
         },
     ],
 });

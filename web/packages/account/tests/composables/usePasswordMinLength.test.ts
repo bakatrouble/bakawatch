@@ -7,6 +7,7 @@ vi.mock('@bakawatch/api/queries.ts', () => ({
 }));
 
 import { PASSWORD_MIN_LENGTH_FLOOR } from '@bakawatch/shared/constants.ts';
+
 import { usePasswordMinLength } from '../../src/composables/usePasswordMinLength';
 
 describe('usePasswordMinLength', () => {

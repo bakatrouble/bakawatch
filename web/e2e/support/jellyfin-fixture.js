@@ -18,6 +18,7 @@ import { join } from 'node:path';
 
 export const JELLYFIN_KEY = 'e2e-jellyfin-key';
 
+const JF_KEY_QUERY = `ApiKey=${JELLYFIN_KEY}`;
 const JF_SEGMENT_SECONDS = 20;
 const JF_AUDIO_TONES = { 1: 440, 2: 880 };
 
@@ -31,38 +32,38 @@ const JF_SEASONS = {
 const JF_MOVIE = '00000000000000000000000000005000';
 const JF_SOURCE = '00000000000000000000000000005001';
 const JF_MOVIE_STREAMS = [
-    { Type: 'Video', Index: 0, Codec: 'h264' },
+    { Codec: 'h264', Index: 0, Type: 'Video' },
     {
-        Type: 'Audio',
+        Codec: 'aac',
+        DisplayTitle: 'English',
         Index: 1,
-        Language: 'eng',
-        DisplayTitle: 'English',
-        Codec: 'aac',
         IsDefault: true,
-    },
-    {
+        Language: 'eng',
         Type: 'Audio',
-        Index: 2,
-        Language: 'ger',
-        DisplayTitle: 'German',
+    },
+    {
         Codec: 'aac',
+        DisplayTitle: 'German',
+        Index: 2,
         IsDefault: false,
-    },
-    {
-        Type: 'Subtitle',
-        Index: 3,
-        Language: 'eng',
-        DisplayTitle: 'English',
-        Codec: 'srt',
-        IsDefault: true,
-    },
-    {
-        Type: 'Subtitle',
-        Index: 4,
         Language: 'ger',
-        DisplayTitle: 'German PGS',
+        Type: 'Audio',
+    },
+    {
+        Codec: 'srt',
+        DisplayTitle: 'English',
+        Index: 3,
+        IsDefault: true,
+        Language: 'eng',
+        Type: 'Subtitle',
+    },
+    {
         Codec: 'hdmv_pgs_subtitle',
+        DisplayTitle: 'German PGS',
+        Index: 4,
         IsDefault: false,
+        Language: 'ger',
+        Type: 'Subtitle',
     },
 ];
 
@@ -70,37 +71,62 @@ const JF_MOVIE_STREAMS = [
 // and a Spanish one, both served as WebVTT.
 const JF_EPISODE_SUBTITLES = [
     {
-        Type: 'Subtitle',
+        Codec: 'vtt',
         Index: 2,
+        IsDefault: true,
         Language: 'eng',
         Title: 'English',
-        Codec: 'vtt',
-        IsDefault: true,
+        Type: 'Subtitle',
     },
     {
-        Type: 'Subtitle',
+        Codec: 'vtt',
         Index: 3,
+        IsDefault: false,
         Language: 'spa',
         Title: 'Spanish',
-        Codec: 'vtt',
-        IsDefault: false,
+        Type: 'Subtitle',
     },
 ];
 
 const JF_EPISODES = [
-    jfEpisode('00000000000000000000000000002000', 2, 1, 'Return', 9e9),
-    jfEpisode('00000000000000000000000000004000', 0, 1, 'Special', 6e9),
-    jfEpisode('00000000000000000000000000001002', 1, 3, 'Missing', null, true),
-    jfEpisode(
-        '00000000000000000000000000001001',
-        1,
-        2,
-        'Second',
-        12e9,
-        false,
-        JF_EPISODE_SUBTITLES,
-    ),
-    jfEpisode('00000000000000000000000000001000', 1, 1, 'Pilot', 18e9, false, JF_EPISODE_SUBTITLES),
+    jfEpisode({
+        id: '00000000000000000000000000002000',
+        index: 1,
+        name: 'Return',
+        season: 2,
+        ticks: 9e9,
+    }),
+    jfEpisode({
+        id: '00000000000000000000000000004000',
+        index: 1,
+        name: 'Special',
+        season: 0,
+        ticks: 6e9,
+    }),
+    jfEpisode({
+        id: '00000000000000000000000000001002',
+        index: 3,
+        name: 'Missing',
+        season: 1,
+        ticks: null,
+        virtual: true,
+    }),
+    jfEpisode({
+        id: '00000000000000000000000000001001',
+        index: 2,
+        name: 'Second',
+        season: 1,
+        subtitles: JF_EPISODE_SUBTITLES,
+        ticks: 12e9,
+    }),
+    jfEpisode({
+        id: '00000000000000000000000000001000',
+        index: 1,
+        name: 'Pilot',
+        season: 1,
+        subtitles: JF_EPISODE_SUBTITLES,
+        ticks: 18e9,
+    }),
 ];
 
 // A 1x1 PNG for the Primary image route.
@@ -109,20 +135,27 @@ const JF_PNG = Buffer.from(
     'base64',
 );
 
-function jfEpisode(id, season, index, name, ticks, virtual = false, subtitles = []) {
+function jfEpisode({ id, index, name, season, subtitles = [], ticks, virtual = false }) {
     return {
         Id: id,
-        Type: 'Episode',
+        ImageTags: virtual ? {} : { Primary: 'tag' },
+        IndexNumber: index,
+        LocationType: virtual ? 'Virtual' : 'FileSystem',
         Name: name,
+        ParentIndexNumber: season,
+        RunTimeTicks: ticks ?? undefined,
         SeriesId: JF_SERIES,
         SeriesName: 'Show',
-        ParentIndexNumber: season,
-        IndexNumber: index,
-        RunTimeTicks: ticks ?? undefined,
-        LocationType: virtual ? 'Virtual' : 'FileSystem',
-        ImageTags: virtual ? {} : { Primary: 'tag' },
+        Type: 'Episode',
         subtitles,
     };
+}
+
+// A shallow copy of an episode without its listing-only `subtitles` member.
+function withoutSubtitles(episode) {
+    const copy = { ...episode };
+    delete copy.subtitles;
+    return copy;
 }
 
 // The episode's streams when fetched as an item (the listing omits sources,
@@ -130,28 +163,27 @@ function jfEpisode(id, season, index, name, ticks, virtual = false, subtitles = 
 // episode's own subtitles.
 function jfEpisodeStreams(episode) {
     return [
-        { Type: 'Video', Index: 0, Codec: 'h264' },
+        { Codec: 'h264', Index: 0, Type: 'Video' },
         {
-            Type: 'Audio',
-            Index: 1,
-            Language: 'eng',
-            DisplayTitle: 'English',
             Codec: 'aac',
+            DisplayTitle: 'English',
+            Index: 1,
             IsDefault: true,
+            Language: 'eng',
+            Type: 'Audio',
         },
         ...episode.subtitles,
     ];
 }
 
 function jfEpisodeItem(episode) {
+    const item = withoutSubtitles(episode);
     if (episode.LocationType === 'Virtual') {
-        const { subtitles, ...item } = episode;
         return item;
     }
-    const { subtitles, ...item } = episode;
     return {
         ...item,
-        MediaSources: [{ Id: episode.Id, MediaStreams: jfEpisodeStreams({ subtitles }) }],
+        MediaSources: [{ Id: episode.Id, MediaStreams: jfEpisodeStreams(episode) }],
     };
 }
 
@@ -164,39 +196,42 @@ export function prepareJellyfinHls(mediaDir) {
     mkdirSync(mediaDir, { recursive: true });
     for (const [index, tone] of Object.entries(JF_AUDIO_TONES)) {
         const target = join(mediaDir, `jf-segment-${index}.ts`);
-        if (existsSync(target) && statSync(target).size > 0) {
-            continue;
+        if (!existsSync(target) || statSync(target).size === 0) {
+            writeJellyfinSegment(target, tone);
         }
-        execFileSync(
-            'ffmpeg',
-            [
-                '-y',
-                '-loglevel',
-                'error',
-                '-f',
-                'lavfi',
-                '-i',
-                `testsrc=size=320x180:rate=25:duration=${JF_SEGMENT_SECONDS}`,
-                '-f',
-                'lavfi',
-                '-i',
-                `sine=frequency=${tone}:duration=${JF_SEGMENT_SECONDS}`,
-                '-c:v',
-                'libx264',
-                '-preset',
-                'ultrafast',
-                '-pix_fmt',
-                'yuv420p',
-                '-c:a',
-                'aac',
-                '-shortest',
-                '-f',
-                'mpegts',
-                target,
-            ],
-            { stdio: 'inherit' },
-        );
     }
+}
+
+function writeJellyfinSegment(target, tone) {
+    execFileSync(
+        'ffmpeg',
+        [
+            '-y',
+            '-loglevel',
+            'error',
+            '-f',
+            'lavfi',
+            '-i',
+            `testsrc=size=320x180:rate=25:duration=${JF_SEGMENT_SECONDS}`,
+            '-f',
+            'lavfi',
+            '-i',
+            `sine=frequency=${tone}:duration=${JF_SEGMENT_SECONDS}`,
+            '-c:v',
+            'libx264',
+            '-preset',
+            'ultrafast',
+            '-pix_fmt',
+            'yuv420p',
+            '-c:a',
+            'aac',
+            '-shortest',
+            '-f',
+            'mpegts',
+            target,
+        ],
+        { stdio: 'inherit' },
+    );
 }
 
 /** WebVTT body of one subtitle stream: English for the default index, Spanish otherwise. */
@@ -205,57 +240,181 @@ function jfWebVtt(index) {
     return `WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n${text}\n`;
 }
 
+function writePlaylist(res, body) {
+    res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl' }).end(body);
+}
+
+function serveMaster(res, url, rest) {
+    if (rest !== 'master.m3u8') {
+        return false;
+    }
+    const index = url.searchParams.get('AudioStreamIndex') ?? '1';
+    if (!(index in JF_AUDIO_TONES)) {
+        json(res, 404, { error: 'no such audio stream' });
+        return true;
+    }
+    writePlaylist(
+        res,
+        [
+            '#EXTM3U',
+            '#EXT-X-VERSION:3',
+            '#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=320x180',
+            `variant-${index}.m3u8?${JF_KEY_QUERY}`,
+            '',
+        ].join('\n'),
+    );
+    return true;
+}
+
+function serveVariant(res, rest) {
+    const variant = /^variant-(?<index>[12])\.m3u8$/.exec(rest);
+    if (variant === null) {
+        return false;
+    }
+    writePlaylist(
+        res,
+        [
+            '#EXTM3U',
+            '#EXT-X-VERSION:3',
+            `#EXT-X-TARGETDURATION:${JF_SEGMENT_SECONDS}`,
+            '#EXT-X-PLAYLIST-TYPE:VOD',
+            `#EXTINF:${JF_SEGMENT_SECONDS}.0,`,
+            `segment-${variant[1]}.ts?${JF_KEY_QUERY}`,
+            '#EXT-X-ENDLIST',
+            '',
+        ].join('\n'),
+    );
+    return true;
+}
+
+function serveSegment(mediaDir, res, rest) {
+    const segment = /^segment-(?<index>[12])\.ts$/.exec(rest);
+    if (segment === null) {
+        return false;
+    }
+    const file = join(mediaDir, `jf-segment-${segment[1]}.ts`);
+    res.writeHead(200, { 'content-length': statSync(file).size, 'content-type': 'video/mp2t' });
+    createReadStream(file).pipe(res);
+    return true;
+}
+
+function serveSubtitle(res, rest) {
+    const subtitle = /^[0-9a-f]{32}\/Subtitles\/(?<index>[0-9]+)\/Stream\.vtt$/.exec(rest);
+    if (subtitle === null) {
+        return false;
+    }
+    res.writeHead(200, { 'content-type': 'text/vtt' }).end(jfWebVtt(Number(subtitle[1])));
+    return true;
+}
+
 /** A playable item's files: master, variants, segments and text subtitles. */
-function serveVideo(res, url, rest, mediaDir) {
-    const key = `ApiKey=${JELLYFIN_KEY}`;
-    const playlist = (body) =>
-        res.writeHead(200, { 'content-type': 'application/vnd.apple.mpegurl' }).end(body);
-    if (rest === 'master.m3u8') {
-        const index = url.searchParams.get('AudioStreamIndex') ?? '1';
-        if (!(index in JF_AUDIO_TONES)) {
-            json(res, 404, { error: 'no such audio stream' });
+function serveVideo({ mediaDir, res, rest, url }) {
+    const handlers = [
+        () => serveMaster(res, url, rest),
+        () => serveVariant(res, rest),
+        () => serveSegment(mediaDir, res, rest),
+        () => serveSubtitle(res, rest),
+    ];
+    for (const handler of handlers) {
+        if (handler()) {
             return;
         }
-        playlist(
-            [
-                '#EXTM3U',
-                '#EXT-X-VERSION:3',
-                '#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=320x180',
-                `variant-${index}.m3u8?${key}`,
-                '',
-            ].join('\n'),
-        );
-        return;
-    }
-    const variant = /^variant-([12])\.m3u8$/.exec(rest);
-    if (variant !== null) {
-        playlist(
-            [
-                '#EXTM3U',
-                '#EXT-X-VERSION:3',
-                `#EXT-X-TARGETDURATION:${JF_SEGMENT_SECONDS}`,
-                '#EXT-X-PLAYLIST-TYPE:VOD',
-                `#EXTINF:${JF_SEGMENT_SECONDS}.0,`,
-                `segment-${variant[1]}.ts?${key}`,
-                '#EXT-X-ENDLIST',
-                '',
-            ].join('\n'),
-        );
-        return;
-    }
-    const segment = /^segment-([12])\.ts$/.exec(rest);
-    if (segment !== null) {
-        const file = join(mediaDir, `jf-segment-${segment[1]}.ts`);
-        res.writeHead(200, { 'content-type': 'video/mp2t', 'content-length': statSync(file).size });
-        createReadStream(file).pipe(res);
-        return;
-    }
-    const subtitle = /^[0-9a-f]{32}\/Subtitles\/([0-9]+)\/Stream\.vtt$/.exec(rest);
-    if (subtitle !== null) {
-        res.writeHead(200, { 'content-type': 'text/vtt' }).end(jfWebVtt(Number(subtitle[1])));
-        return;
     }
     json(res, 404, { error: 'not found' });
+}
+
+function movieItem(id) {
+    return {
+        Id: id,
+        ImageTags: {},
+        MediaSources: [{ Id: JF_SOURCE, MediaStreams: JF_MOVIE_STREAMS }],
+        Name: 'Bilingual',
+        RunTimeTicks: JF_SEGMENT_SECONDS * 10_000_000,
+        Type: 'Movie',
+    };
+}
+
+function seasonItem(id, number) {
+    return { Id: id, Name: `Season ${number}`, SeriesId: JF_SERIES, Type: 'Season' };
+}
+
+// One `/Items?ids=` answer: the series, the movie, an episode or a season.
+function itemById(id) {
+    if (id === JF_SERIES) {
+        return { Id: id, Name: 'Show', Type: 'Series' };
+    }
+    if (id === JF_MOVIE) {
+        return movieItem(id);
+    }
+    const episode = JF_EPISODES.find((item) => item.Id === id);
+    if (episode !== undefined) {
+        return jfEpisodeItem(episode);
+    }
+    const season = JF_SEASONS[id];
+    return season === undefined ? null : seasonItem(id, season.number);
+}
+
+function serveImage({ path, res }) {
+    const image = /^\/Items\/[0-9a-f]{32}\/Images\/Primary$/.test(path);
+    if (!image) {
+        return false;
+    }
+    res.writeHead(200, { 'content-type': 'image/png' }).end(JF_PNG);
+    return true;
+}
+
+function serveEpisodes({ path, res, url }) {
+    if (!/^\/Shows\/[0-9a-f]{32}\/Episodes$/.test(path)) {
+        return false;
+    }
+    const season = url.searchParams.get('SeasonId');
+    const items = JF_EPISODES.filter(
+        (item) => season === null || JF_SEASONS[season]?.number === item.ParentIndexNumber,
+    ).map((item) => withoutSubtitles(item));
+    json(res, 200, { Items: items, TotalRecordCount: items.length });
+    return true;
+}
+
+function serveVideoPath({ mediaDir, path, res, url }) {
+    if (!path.startsWith('/Videos/')) {
+        return false;
+    }
+    const video = /^\/Videos\/[0-9a-f]{32}\//.exec(path);
+    if (video === null) {
+        return false;
+    }
+    serveVideo({ mediaDir, res, rest: path.slice(video[0].length), url });
+    return true;
+}
+
+// Jellyfin 12.4 refuses the single-item path without a user id, which an
+// API key never has; the server must use the list query below.
+function rejectItemPath({ path, res }) {
+    if (!/^\/Items\/[0-9a-f]{32}$/.test(path)) {
+        return false;
+    }
+    json(res, 400, { error: 'Error processing request.' });
+    return true;
+}
+
+function serveItems({ path, res, url }) {
+    if (path !== '/Items') {
+        return false;
+    }
+    const found = itemById(url.searchParams.get('ids') ?? '');
+    const items = found === null ? [] : [found];
+    json(res, 200, { Items: items, TotalRecordCount: items.length });
+    return true;
+}
+
+function handleJellyfinPath(context) {
+    const handlers = [serveImage, serveEpisodes, serveVideoPath, rejectItemPath, serveItems];
+    for (const handler of handlers) {
+        if (handler(context)) {
+            return;
+        }
+    }
+    json(context.res, 404, { error: 'not found' });
 }
 
 /** Route one `/jellyfin/...` request. `host` is the fixture's own `host:port`. */
@@ -265,63 +424,10 @@ export function handleJellyfin(req, res, pathname, mediaDir, host) {
         json(res, 401, { error: 'unauthorized' });
         return;
     }
-    const path = pathname.slice('/jellyfin'.length);
-    const image = /^\/Items\/([0-9a-f]{32})\/Images\/Primary$/.exec(path);
-    if (image !== null) {
-        res.writeHead(200, { 'content-type': 'image/png' }).end(JF_PNG);
-        return;
-    }
-    const episodes = /^\/Shows\/([0-9a-f]{32})\/Episodes$/.exec(path);
-    if (episodes !== null) {
-        const season = url.searchParams.get('SeasonId');
-        const items = JF_EPISODES.filter(
-            (item) => season === null || JF_SEASONS[season]?.number === item.ParentIndexNumber,
-        ).map(({ subtitles, ...item }) => item);
-        json(res, 200, { Items: items, TotalRecordCount: items.length });
-        return;
-    }
-    if (path.startsWith('/Videos/')) {
-        const video = /^\/Videos\/[0-9a-f]{32}\//.exec(path);
-        if (video !== null) {
-            serveVideo(res, url, path.slice(video[0].length), mediaDir);
-            return;
-        }
-    }
-    // Jellyfin 12.4 refuses the single-item path without a user id, which an
-    // API key never has; the server must use the list query below.
-    if (/^\/Items\/([0-9a-f]{32})$/.test(path)) {
-        json(res, 400, { error: 'Error processing request.' });
-        return;
-    }
-    if (path === '/Items') {
-        const id = url.searchParams.get('ids') ?? '';
-        const season = JF_SEASONS[id];
-        const episode = JF_EPISODES.find((item) => item.Id === id);
-        let found = null;
-        if (id === JF_SERIES) {
-            found = { Id: id, Type: 'Series', Name: 'Show' };
-        } else if (id === JF_MOVIE) {
-            found = {
-                Id: id,
-                Type: 'Movie',
-                Name: 'Bilingual',
-                RunTimeTicks: JF_SEGMENT_SECONDS * 10_000_000,
-                ImageTags: {},
-                MediaSources: [{ Id: JF_SOURCE, MediaStreams: JF_MOVIE_STREAMS }],
-            };
-        } else if (episode !== undefined) {
-            found = jfEpisodeItem(episode);
-        } else if (season !== undefined) {
-            found = {
-                Id: id,
-                Type: 'Season',
-                Name: `Season ${season.number}`,
-                SeriesId: JF_SERIES,
-            };
-        }
-        const items = found === null ? [] : [found];
-        json(res, 200, { Items: items, TotalRecordCount: items.length });
-        return;
-    }
-    json(res, 404, { error: 'not found' });
+    handleJellyfinPath({
+        mediaDir,
+        path: pathname.slice('/jellyfin'.length),
+        res,
+        url,
+    });
 }

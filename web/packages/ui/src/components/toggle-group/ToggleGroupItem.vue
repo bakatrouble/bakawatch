@@ -2,15 +2,15 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
 import { ToggleGroupItem, useForwardProps } from 'reka-ui';
-import type { HTMLAttributes, Ref } from 'vue';
-import { computed, inject } from 'vue';
+import { type HTMLAttributes, type Ref, computed, inject } from 'vue';
+
 import { toggleVariants } from '../toggle';
 
-type ToggleGroupContext = {
+interface ToggleGroupContext {
     variant?: Ref<'default' | 'outline' | undefined> | 'default' | 'outline';
     size?: Ref<'default' | 'sm' | 'lg' | undefined> | 'default' | 'sm' | 'lg';
     spacing?: Ref<number | undefined> | number;
-};
+}
 
 // Inlined unions: SFC compiler can't extract runtime props from
 // indexed-access types. Same for reka-ui's ToggleGroupItemProps.
@@ -26,9 +26,11 @@ const props = defineProps<{
 
 const context = inject<ToggleGroupContext>('toggleGroup');
 
-function unwrap<T>(v: Ref<T> | T | undefined): T | undefined {
-    if (v && typeof v === 'object' && 'value' in (v as object)) return (v as Ref<T>).value;
-    return v as T | undefined;
+function unwrap<T>(value: Ref<T> | T | undefined): T | undefined {
+    if (value && typeof value === 'object' && 'value' in (value as object)) {
+        return (value as Ref<T>).value;
+    }
+    return value as T | undefined;
 }
 
 const effectiveVariant = computed(() => unwrap(context?.variant) || props.variant);

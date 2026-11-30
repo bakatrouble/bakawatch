@@ -1,7 +1,9 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiAlert' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { CircleAlert, CircleCheck, Info, TriangleAlert } from '@lucide/vue';
 import type { HTMLAttributes } from 'vue';
+
 import { alertVariants } from './alert.variants.ts';
 
 // Inlined union: SFC compiler can't extract runtime props from

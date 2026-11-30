@@ -1,10 +1,12 @@
+import { isTelemetryEnabled } from '@bakawatch/shared/telemetry/gate.ts';
 import { PiniaColada } from '@pinia/colada';
 import { createPinia } from 'pinia';
 import { createApp } from 'vue';
+
 import App from './App.vue';
-import { router } from './router';
+
 import '@bakawatch/ui/style.css';
-import { isTelemetryEnabled } from '@bakawatch/shared/telemetry/gate.ts';
+import { router } from './router';
 
 // The OpenTelemetry SDK is a separate chunk, fetched only when telemetry is
 // enabled and never before the first render. Events raised before it loads

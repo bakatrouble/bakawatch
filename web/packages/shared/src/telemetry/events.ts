@@ -11,10 +11,11 @@ import { emitTelemetryEvent } from './gate';
 
 /** FNV-1a 32-bit hex: item ids never leave the browser raw. */
 function hashId(value: string): string {
-    let hash = 0x811c9dc5;
+    // oxfmt-ignore
+    let hash = 0x81_1C_9D_C5;
     for (let index = 0; index < value.length; index += 1) {
         hash ^= value.charCodeAt(index);
-        hash = Math.imul(hash, 0x01000193);
+        hash = Math.imul(hash, 0x01_00_01_93);
     }
     return (hash >>> 0).toString(16).padStart(8, '0');
 }
@@ -24,16 +25,21 @@ function roomAttr(roomId?: string): Record<string, string> {
     return roomId !== undefined && roomId !== '' ? { 'room.id': roomId } : {};
 }
 
+// Upper bounds (ms, exclusive) and their bucket labels; the last one wins
+// for larger drift.
+const DRIFT_BUCKETS: readonly (readonly [number, string])[] = [
+    [100, 'under-100ms'],
+    [250, '100-250ms'],
+    [500, '250-500ms'],
+    [1000, '500ms-1s'],
+    [2000, '1-2s'],
+    [5000, '2-5s'],
+];
+
 /** Drift magnitude bucket label (ms) for sync corrections. */
 function driftBucket(driftMs: number): string {
     const absolute = Math.abs(driftMs);
-    if (absolute < 100) return 'under-100ms';
-    if (absolute < 250) return '100-250ms';
-    if (absolute < 500) return '250-500ms';
-    if (absolute < 1000) return '500ms-1s';
-    if (absolute < 2000) return '1-2s';
-    if (absolute < 5000) return '2-5s';
-    return 'over-5s';
+    return DRIFT_BUCKETS.find(([limit]) => absolute < limit)?.[1] ?? 'over-5s';
 }
 
 /** Seek-preview target bucketed to 5 s. */
@@ -51,8 +57,8 @@ export function logRouteNavigation(routeName: string, durationMs: number, roomId
     emitTelemetryEvent(
         'route.navigation',
         {
-            'route.name': routeName,
             'navigation.duration-ms': Math.max(0, Math.round(durationMs)),
+            'route.name': routeName,
             ...roomAttr(roomId),
         },
         'info',
@@ -119,8 +125,8 @@ export function logPlayerTransition(
     emitTelemetryEvent(
         'player.transition',
         {
-            'player.transition': transition,
             'player.time-sec': roundedTimeSec(currentTimeSec),
+            'player.transition': transition,
             ...(mediaErrorCode !== undefined ? { 'media.error-code': mediaErrorCode } : {}),
             ...roomAttr(roomId),
         },
@@ -146,9 +152,9 @@ function logDriftCorrection(action: string, driftSec: number | null, roomId?: st
     emitTelemetryEvent(
         'sync.drift-correction',
         {
-            'sync.action': action,
-            'drift.ms-bucket': driftBucket(driftMs),
             'drift.ms': Math.round(driftMs / 50) * 50,
+            'drift.ms-bucket': driftBucket(driftMs),
+            'sync.action': action,
             ...roomAttr(roomId),
         },
         'debug',
@@ -160,8 +166,8 @@ function logRemoteSeekApplied(targetSec: number, driftSec: number | null, roomId
     emitTelemetryEvent(
         'sync.remote-seek-applied',
         {
-            'seek.target-sec': roundedTimeSec(targetSec),
             'drift.ms-bucket': driftBucket(driftSec === null ? 0 : Math.round(driftSec * 1000)),
+            'seek.target-sec': roundedTimeSec(targetSec),
             ...roomAttr(roomId),
         },
         'debug',
@@ -264,10 +270,10 @@ export function logApiFailure(
     emitTelemetryEvent(
         'http.client-failure',
         {
+            'http.duration-ms': Math.max(0, Math.round(durationMs)),
             'http.method': method,
             'http.route': routeTemplate,
             'http.status': status,
-            'http.duration-ms': Math.max(0, Math.round(durationMs)),
         },
         status >= 500 ? 'error' : 'warn',
     );

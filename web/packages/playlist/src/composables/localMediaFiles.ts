@@ -52,13 +52,13 @@ const IDB_STORE = 'handles';
 function openHandlesDb(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
         const open = indexedDB.open(IDB_NAME, 1);
-        open.onupgradeneeded = () => {
+        open.addEventListener('upgradeneeded', () => {
             if (!open.result.objectStoreNames.contains(IDB_STORE)) {
                 open.result.createObjectStore(IDB_STORE, { keyPath: 'localMediaId' });
             }
-        };
-        open.onsuccess = () => resolve(open.result);
-        open.onerror = () => reject(open.error ?? new Error('idb open failed'));
+        });
+        open.addEventListener('success', () => resolve(open.result));
+        open.addEventListener('error', () => reject(open.error ?? new Error('idb open failed')));
     });
 }
 
@@ -72,8 +72,10 @@ export async function persistHandleBestEffort(
         try {
             await new Promise<void>((resolve, reject) => {
                 const tx = db.transaction(IDB_STORE, 'readwrite');
-                tx.oncomplete = () => resolve();
-                tx.onerror = () => reject(tx.error ?? new Error('idb write failed'));
+                tx.addEventListener('complete', () => resolve());
+                tx.addEventListener('error', () =>
+                    reject(tx.error ?? new Error('idb write failed')),
+                );
                 tx.objectStore(IDB_STORE).put({ ...record, handle });
             });
         } finally {
@@ -90,41 +92,58 @@ export async function persistHandleBestEffort(
 export async function listPersistedHandles(roomId: string): Promise<PersistedHandleRecord[]> {
     const db = await openHandlesDb();
     try {
-        const rows: unknown = await new Promise((resolve, reject) => {
-            const tx = db.transaction(IDB_STORE, 'readonly');
-            const request = tx.objectStore(IDB_STORE).getAll();
-            request.onsuccess = () => resolve(request.result);
-            request.onerror = () => reject(request.error ?? new Error('idb read failed'));
-        });
+        const rows: unknown = await readHandleRows(db);
         if (!Array.isArray(rows)) {
             return [];
         }
-        const records: PersistedHandleRecord[] = [];
-        for (const row of rows) {
-            if (typeof row !== 'object' || row === null) {
-                continue;
-            }
-            const record = row as Record<string, unknown>;
-            if (record.roomId !== roomId || typeof record.localMediaId !== 'string') {
-                continue;
-            }
-            const handle =
-                record.handle !== null && typeof record.handle === 'object'
-                    ? (record.handle as FsFileHandle)
-                    : null;
-            records.push({
-                localMediaId: record.localMediaId,
-                roomId,
-                filename: typeof record.filename === 'string' ? record.filename : 'Local media',
-                mimeType: typeof record.mimeType === 'string' ? record.mimeType : '',
-                sizeBytes: typeof record.sizeBytes === 'number' ? record.sizeBytes : 0,
-                handle,
-            });
-        }
-        return records;
+        return recordsOf(rows, roomId);
     } finally {
         db.close();
     }
+}
+
+function readHandleRows(db: IDBDatabase): Promise<unknown> {
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE, 'readonly');
+        const request = tx.objectStore(IDB_STORE).getAll();
+        request.addEventListener('success', () => resolve(request.result));
+        request.addEventListener('error', () =>
+            reject(request.error ?? new Error('idb read failed')),
+        );
+    });
+}
+
+function recordsOf(rows: unknown[], roomId: string): PersistedHandleRecord[] {
+    const records: PersistedHandleRecord[] = [];
+    for (const row of rows) {
+        const record = persistedRecordOf(row, roomId);
+        if (record !== null) {
+            records.push(record);
+        }
+    }
+    return records;
+}
+
+function persistedRecordOf(row: unknown, roomId: string): PersistedHandleRecord | null {
+    if (typeof row !== 'object' || row === null) {
+        return null;
+    }
+    const record = row as Record<string, unknown>;
+    if (record.roomId !== roomId || typeof record.localMediaId !== 'string') {
+        return null;
+    }
+    const handle =
+        record.handle !== null && typeof record.handle === 'object'
+            ? (record.handle as FsFileHandle)
+            : null;
+    return {
+        filename: typeof record.filename === 'string' ? record.filename : 'Local media',
+        handle,
+        localMediaId: record.localMediaId,
+        mimeType: typeof record.mimeType === 'string' ? record.mimeType : '',
+        roomId,
+        sizeBytes: typeof record.sizeBytes === 'number' ? record.sizeBytes : 0,
+    };
 }
 
 // Read permission state without a user gesture; null when the handle has
@@ -156,20 +175,20 @@ export async function requestHandlePermission(
 }
 
 const EXTENSION_MIME: Record<string, string> = {
-    mp4: 'video/mp4',
-    m4v: 'video/mp4',
-    mov: 'video/quicktime',
-    webm: 'video/webm',
-    mkv: 'video/x-matroska',
-    ogv: 'video/ogg',
-    mp3: 'audio/mpeg',
+    aac: 'audio/aac',
+    flac: 'audio/flac',
     m4a: 'audio/mp4',
+    m4v: 'video/mp4',
+    mkv: 'video/x-matroska',
+    mov: 'video/quicktime',
+    mp3: 'audio/mpeg',
+    mp4: 'video/mp4',
     oga: 'audio/ogg',
     ogg: 'audio/ogg',
+    ogv: 'video/ogg',
     opus: 'audio/opus',
     wav: 'audio/wav',
-    flac: 'audio/flac',
-    aac: 'audio/aac',
+    webm: 'video/webm',
 };
 
 // MIME-type gate: File.type first, then the extension. Null means
@@ -180,7 +199,7 @@ export function resolveShareableMimeType(file: File): string | null {
         return file.type.trim();
     }
     const dot = file.name.lastIndexOf('.');
-    const ext = dot >= 0 ? file.name.slice(dot + 1).toLowerCase() : '';
+    const ext = dot !== -1 ? file.name.slice(dot + 1).toLowerCase() : '';
     return EXTENSION_MIME[ext] ?? null;
 }
 
@@ -211,8 +230,8 @@ function probeLocalMedia(file: File): Promise<ProbedMedia> {
             () => done({ durationSeconds: null, height: null }),
             15_000,
         );
-        video.onloadedmetadata = () => {
-            const duration = video.duration;
+        video.addEventListener('loadedmetadata', () => {
+            const { duration } = video;
             done({
                 durationSeconds: Number.isFinite(duration) && duration > 0 ? duration : null,
                 height:
@@ -220,8 +239,8 @@ function probeLocalMedia(file: File): Promise<ProbedMedia> {
                         ? video.videoHeight
                         : null,
             });
-        };
-        video.onerror = () => done({ durationSeconds: null, height: null });
+        });
+        video.addEventListener('error', () => done({ durationSeconds: null, height: null }));
         video.src = url;
     });
 }
@@ -258,35 +277,45 @@ function pickViaInput(accept: string, multiple: boolean): Promise<File[]> {
     return openFileInput(accept, multiple);
 }
 
-const PICKER_ACCEPT = [{ description: 'Video or audio', accept: { 'video/*': [], 'audio/*': [] } }];
+const PICKER_ACCEPT = [{ accept: { 'audio/*': [], 'video/*': [] }, description: 'Video or audio' }];
 
 // FSA picker when available, plain <input type=file> fallback. Returns
 // null when the user cancels; otherwise up to maxCount picked files.
 async function pickLocalMediaFiles(maxCount: number): Promise<PickedLocalFile[] | null> {
     const pick = pickerOf(window).showOpenFilePicker;
     if (pick) {
-        try {
-            const handles = await pick.call(window, {
-                types: PICKER_ACCEPT,
-                multiple: true,
-            });
-            if (!handles || handles.length === 0) {
-                return null;
-            }
-            const picked: PickedLocalFile[] = [];
-            for (const handle of handles.slice(0, Math.max(1, maxCount))) {
-                picked.push({ file: await handle.getFile(), handle });
-            }
-            return picked.length > 0 ? picked : null;
-        } catch {
-            return null;
-        }
+        return pickWithFilePicker(pick, maxCount);
     }
     const files = await pickViaInput('video/*,audio/*', true);
     if (files.length === 0) {
         return null;
     }
     return files.slice(0, Math.max(1, maxCount)).map((file) => ({ file, handle: null }));
+}
+
+async function pickWithFilePicker(
+    pick: (options?: Record<string, unknown>) => Promise<FsFileHandle[]>,
+    maxCount: number,
+): Promise<PickedLocalFile[] | null> {
+    try {
+        const handles = await pick.call(window, {
+            multiple: true,
+            types: PICKER_ACCEPT,
+        });
+        if (!handles || handles.length === 0) {
+            return null;
+        }
+        // Read the files concurrently; Promise.all keeps the picker order.
+        const picked: PickedLocalFile[] = await Promise.all(
+            handles.slice(0, Math.max(1, maxCount)).map(async (handle) => ({
+                file: await handle.getFile(),
+                handle,
+            })),
+        );
+        return picked.length > 0 ? picked : null;
+    } catch {
+        return null;
+    }
 }
 
 // Single-file pick for the classic share path.

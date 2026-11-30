@@ -10,20 +10,21 @@ import {
     useUnlinkOidcMutation,
 } from '@bakawatch/api/mutations.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
     DialogContent,
     DialogDescription,
     DialogHeader,
     DialogTitle,
-    Dialog as UiDialog,
+    UiDialog,
 } from '@bakawatch/ui/components/dialog/index.ts';
-import { Input as UiInput } from '@bakawatch/ui/components/input/index.ts';
+import { UiInput } from '@bakawatch/ui/components/input/index.ts';
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
+
 import PasswordForm from '../auth/PasswordForm.vue';
 
-const props = defineProps<{ open: boolean }>();
+const { open: openProp } = defineProps<{ open: boolean }>();
 const emit = defineEmits<(event: 'update:open', value: boolean) => void>();
 
 const router = useRouter();
@@ -49,7 +50,7 @@ const deleteRooms = ref<string[]>([]);
 const deleteBusy = ref(false);
 
 const isOpen = computed({
-    get: () => props.open,
+    get: () => openProp,
     set: (value: boolean) => emit('update:open', value),
 });
 
@@ -83,11 +84,11 @@ async function onUnlink(): Promise<void> {
     try {
         // /api/me lists 'local' exactly when a password is set, so the OIDC
         // provider is the first other login method (default 'oidc').
-        const provider = session.value.loginMethods.find((m) => m !== 'local') ?? 'oidc';
+        const provider = session.value.loginMethods.find((method) => method !== 'local') ?? 'oidc';
         await unlinkOidcMutation.mutateAsync(provider);
         await fetchMe();
-    } catch (err) {
-        error.value = err instanceof Error ? err.message : 'Unlink failed.';
+    } catch (error_) {
+        error.value = error_ instanceof Error ? error_.message : 'Unlink failed.';
     } finally {
         busy.value = false;
     }
@@ -101,8 +102,8 @@ async function onLogout(): Promise<void> {
         await fetchMe();
         close();
         await router.push('/');
-    } catch (err) {
-        error.value = err instanceof Error ? err.message : 'Logout failed.';
+    } catch (error_) {
+        error.value = error_ instanceof Error ? error_.message : 'Logout failed.';
     } finally {
         busy.value = false;
     }
@@ -119,8 +120,8 @@ async function onSaveDisplayName(): Promise<void> {
         displayDraft.value = saved ?? '';
         displayDone.value = saved === null ? 'Display name cleared.' : 'Display name saved.';
         await fetchMe();
-    } catch (err) {
-        displayError.value = err instanceof Error ? err.message : 'Save failed.';
+    } catch (error_) {
+        displayError.value = error_ instanceof Error ? error_.message : 'Save failed.';
     } finally {
         displayBusy.value = false;
     }
@@ -134,36 +135,52 @@ function openConfirm(): void {
     confirmOpen.value = true;
 }
 
-async function onDelete(): Promise<void> {
+// Reset the confirm fields and check the typed username against the session.
+function beginDelete(): boolean {
     deleteBusy.value = true;
     deleteError.value = '';
     deleteRooms.value = [];
     const expected = session.value.username ?? '';
-    if (typedName.value.trim().toLowerCase() !== expected.toLowerCase()) {
-        deleteError.value = 'Type your username to confirm.';
-        deleteBusy.value = false;
+    if (typedName.value.trim().toLowerCase() === expected.toLowerCase()) {
+        return true;
+    }
+    deleteError.value = 'Type your username to confirm.';
+    deleteBusy.value = false;
+    return false;
+}
+
+async function submitDelete(): Promise<void> {
+    await deleteAccountMutation.mutateAsync({
+        ...(session.value.hasPassword ? { currentPassword: deletePassword.value } : {}),
+        typedUsername: typedName.value.trim(),
+    });
+    confirmOpen.value = false;
+    close();
+    await fetchMe();
+    await router.push('/');
+}
+
+function reportDeleteFailure(failure: unknown): void {
+    if (failure instanceof ApiError && failure.code === 'owned-rooms') {
+        const rooms = (failure as ApiError & { rooms?: string[] }).rooms ?? [];
+        deleteRooms.value = rooms;
+        deleteError.value =
+            rooms.length > 0
+                ? `Delete or transfer your rooms first: ${rooms.join(', ')}.`
+                : 'Delete or transfer your rooms first.';
+        return;
+    }
+    deleteError.value = failure instanceof Error ? failure.message : 'Delete failed.';
+}
+
+async function onDelete(): Promise<void> {
+    if (!beginDelete()) {
         return;
     }
     try {
-        await deleteAccountMutation.mutateAsync({
-            ...(session.value.hasPassword ? { currentPassword: deletePassword.value } : {}),
-            typedUsername: typedName.value.trim(),
-        });
-        confirmOpen.value = false;
-        close();
-        await fetchMe();
-        await router.push('/');
-    } catch (err) {
-        if (err instanceof ApiError && err.code === 'owned-rooms') {
-            const rooms = (err as ApiError & { rooms?: string[] }).rooms ?? [];
-            deleteRooms.value = rooms;
-            deleteError.value =
-                rooms.length > 0
-                    ? `Delete or transfer your rooms first: ${rooms.join(', ')}.`
-                    : 'Delete or transfer your rooms first.';
-        } else {
-            deleteError.value = err instanceof Error ? err.message : 'Delete failed.';
-        }
+        await submitDelete();
+    } catch (error_) {
+        reportDeleteFailure(error_);
     } finally {
         deleteBusy.value = false;
     }
@@ -172,7 +189,7 @@ async function onDelete(): Promise<void> {
 // The dialog mounts once in App.vue, so session data is refreshed on
 // every open rather than on mount.
 watch(
-    () => props.open,
+    () => openProp,
     (isOpenNow) => {
         if (isOpenNow) {
             error.value = '';

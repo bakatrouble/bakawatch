@@ -1,10 +1,18 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { ToggleGroupRootEmits } from 'reka-ui';
-import { ToggleGroupRoot, useForwardPropsEmits } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, toRef, watch } from 'vue';
+import { type ToggleGroupRootEmits, ToggleGroupRoot, useForwardPropsEmits } from 'reka-ui';
+import {
+    type HTMLAttributes,
+    computed,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    provide,
+    ref,
+    toRef,
+    watch,
+} from 'vue';
 
 // Inlined unions: SFC compiler can't extract runtime props from
 // `VariantProps<typeof toggleVariants>['...']`. Same for the
@@ -30,8 +38,8 @@ const props = withDefaults(
         animated?: boolean;
     }>(),
     {
-        spacing: 0,
         animated: true,
+        spacing: 0,
     },
 );
 
@@ -39,9 +47,9 @@ const emits = defineEmits<ToggleGroupRootEmits>();
 
 // Provide reactive refs so items pick up live variant/size/spacing changes.
 provide('toggleGroup', {
-    variant: toRef(props, 'variant'),
     size: toRef(props, 'size'),
     spacing: toRef(props, 'spacing'),
+    variant: toRef(props, 'variant'),
 });
 
 const delegatedProps = reactiveOmit(props, 'class', 'size', 'variant', 'animated');
@@ -59,8 +67,12 @@ let mo: MutationObserver | null = null;
 let firstPosition = true;
 
 function resolveListEl(node: unknown): HTMLElement | null {
-    if (!node) return null;
-    if (node instanceof HTMLElement) return node;
+    if (!node) {
+        return null;
+    }
+    if (node instanceof HTMLElement) {
+        return node;
+    }
     const el = (node as { $el?: unknown }).$el;
     return el instanceof HTMLElement ? el : null;
 }
@@ -81,30 +93,37 @@ function motionSafeTransition() {
         : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 220ms cubic-bezier(0.22, 1, 0.36, 1)';
 }
 
+function resetIndicator(): void {
+    indicatorStyle.value = { opacity: '0' };
+}
+
+function indicatorStyleFor(active: HTMLElement): Record<string, string> {
+    return {
+        borderRadius: getComputedStyle(active).borderRadius,
+        height: `${active.offsetHeight}px`,
+        opacity: '1',
+        transform: `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`,
+        transition: motionSafeTransition(),
+        width: `${active.offsetWidth}px`,
+    };
+}
+
 function updateIndicator() {
-    if (!indicatorActive.value) return;
     const root = listEl.value;
-    if (!root) return;
+    if (!indicatorActive.value || !root) {
+        return;
+    }
     const active = root.querySelector<HTMLElement>(
         '[data-slot="toggle-group-item"][data-state="on"]',
     );
     if (!active) {
-        indicatorStyle.value = { opacity: '0' };
+        resetIndicator();
         return;
     }
 
     // Layout offsets, not getBoundingClientRect: a parent's transform (the dialog's
     // zoom-in) scales the rects, and no ResizeObserver fires when it ends.
-    const transition = motionSafeTransition();
-
-    indicatorStyle.value = {
-        width: `${active.offsetWidth}px`,
-        height: `${active.offsetHeight}px`,
-        transform: `translate3d(${active.offsetLeft}px, ${active.offsetTop}px, 0)`,
-        borderRadius: getComputedStyle(active).borderRadius,
-        opacity: '1',
-        transition,
-    };
+    indicatorStyle.value = indicatorStyleFor(active);
     firstPosition = false;
 }
 
@@ -117,7 +136,9 @@ function unbindObservers() {
 
 function bindObservers() {
     const root = listEl.value;
-    if (!root || !indicatorActive.value) return;
+    if (!root || !indicatorActive.value) {
+        return;
+    }
 
     unbindObservers();
 
@@ -128,27 +149,27 @@ function bindObservers() {
     });
 
     mo = new MutationObserver((mutations) => {
-        for (const m of mutations) {
-            if (m.type === 'childList') {
+        for (const mutation of mutations) {
+            if (mutation.type === 'childList') {
                 root.querySelectorAll('[data-slot="toggle-group-item"]').forEach((el) => {
                     ro?.observe(el);
                 });
             }
         }
-        nextTick(updateIndicator);
+        void nextTick().then(updateIndicator);
     });
     mo.observe(root, {
-        attributes: true,
         attributeFilter: ['data-state'],
-        subtree: true,
+        attributes: true,
         childList: true,
+        subtree: true,
     });
 
     updateIndicator();
 }
 
 onMounted(() => {
-    nextTick(() => {
+    void nextTick().then(() => {
         if (!listEl.value) {
             requestAnimationFrame(() => bindObservers());
         } else {
@@ -163,8 +184,9 @@ onBeforeUnmount(() => {
 
 watch(indicatorActive, (on) => {
     firstPosition = true;
-    if (on) nextTick(() => bindObservers());
-    else {
+    if (on) {
+        void nextTick().then(bindObservers);
+    } else {
         unbindObservers();
         indicatorStyle.value = { opacity: '0' };
     }
@@ -174,7 +196,7 @@ watch(
     () => [props.spacing, props.size, props.variant, props.orientation] as const,
     () => {
         firstPosition = true;
-        nextTick(updateIndicator);
+        void nextTick().then(updateIndicator);
     },
 );
 </script>

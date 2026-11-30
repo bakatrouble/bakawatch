@@ -1,5 +1,6 @@
 // The viewer list is the sheet's Watchers tab; the side panel keeps it below the tabs.
-import { expect, type Page, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
+
 import { TIMEOUTS } from './support/config';
 import { enterRandomRoom, preferMobileLayout } from './support/helpers';
 
@@ -11,8 +12,31 @@ async function expectSheetOpen(page: Page): Promise<void> {
     await expect(sheet).not.toHaveAttribute('inert', '');
 }
 
+/** The checklist starts on the playlist tab, with no viewer list rendered. */
+async function expectPlaylistTabActive(
+    watchers: Locator,
+    playlist: Locator,
+    viewers: Locator,
+): Promise<void> {
+    await expect(watchers).toHaveAttribute('aria-pressed', 'false');
+    await expect(playlist).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewers).toHaveCount(0);
+}
+
+/** Clicking Watchers shows the viewer list under the sheet's tab list. */
+async function expectWatchersTabActive(
+    watchers: Locator,
+    viewers: Locator,
+    tabList: Locator,
+): Promise<void> {
+    await watchers.click();
+    await expect(watchers).toHaveAttribute('aria-pressed', 'true');
+    await expect(viewers).toBeVisible();
+    await expect(tabList).toBeVisible();
+}
+
 test.describe('sheet watchers tab', () => {
-    test.use({ viewport: { width: 390, height: 844 } });
+    test.use({ viewport: { height: 844, width: 390 } });
 
     test.beforeEach(async ({ page }) => {
         await preferMobileLayout(page.context(), 'sheet');
@@ -26,15 +50,14 @@ test.describe('sheet watchers tab', () => {
         const viewers = page.getByTestId('room-viewers');
         const watchers = page.getByTestId('room-sidebar-tab-watchers');
         const playlist = page.getByTestId('room-sidebar-tab-playlist');
-        await expect(watchers).toHaveAttribute('aria-pressed', 'false');
         // Playlist first: the viewer list is not rendered under the playlist.
-        await expect(playlist).toHaveAttribute('aria-pressed', 'true');
-        await expect(viewers).toHaveCount(0);
+        await expectPlaylistTabActive(watchers, playlist, viewers);
 
-        await watchers.click();
-        await expect(watchers).toHaveAttribute('aria-pressed', 'true');
-        await expect(viewers).toBeVisible();
-        await expect(page.locator('.room-sidebar-head [role="tablist"]')).toBeVisible();
+        await expectWatchersTabActive(
+            watchers,
+            viewers,
+            page.locator('.room-sidebar-head [role="tablist"]'),
+        );
 
         await playlist.click();
         await expect(viewers).toHaveCount(0);
@@ -47,7 +70,7 @@ test.describe('sheet watchers tab', () => {
         await page.getByTestId('room-sidebar-tab-watchers').click();
         await expect(page.getByTestId('room-viewers')).toBeVisible();
 
-        await page.setViewportSize({ width: 1280, height: 800 });
+        await page.setViewportSize({ height: 800, width: 1280 });
         await expect(page.getByTestId('room-sidebar-tab-watchers')).toHaveCount(0);
         await expect(page.getByTestId('room-sidebar-tab-playlist')).toHaveAttribute(
             'aria-pressed',

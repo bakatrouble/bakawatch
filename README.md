@@ -232,7 +232,7 @@ mise run gate                    # check, tests, fmt, clippy (default and
                                  # no-default-features), generated-docs check
 mise run test -- -p bakawatch-ratelimit   # extra args go to cargo nextest
 mise run layout                  # layout rules (scripts/check-layout.py)
-cd web && bun run check         # biome + oxlint
+cd web && bun run check         # vp fmt, vp lint, oxlint-tailwindcss-vue, tsrs typecheck
 cd web && bun run test              # vitest
 ```
 

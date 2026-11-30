@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Tabs, TabsList, TabsTrigger } from '@bakawatch/ui/components/tabs/index.ts';
+import { UiTabs, TabsList, TabsTrigger } from '@bakawatch/ui/components/tabs/index.ts';
 import { ListVideo, ScrollText, Users } from '@lucide/vue';
+
 import type { SidebarTab } from './sidebar-tab';
 
 // Playlist / Logs switch at the top of the room sidebar. In the bottom sheet a
@@ -17,7 +18,7 @@ function onUpdate(value: string | number): void {
 </script>
 
 <template>
-    <tabs :model-value="panelTab" class="room-sidebar-tabs-root" @update:model-value="onUpdate">
+    <ui-tabs :model-value="panelTab" class="room-sidebar-tabs-root" @update:model-value="onUpdate">
         <tabs-list class="room-sidebar-tabs" aria-label="Sidebar view">
             <tabs-trigger
                 value="playlist"
@@ -48,7 +49,7 @@ function onUpdate(value: string | number): void {
                 Watchers
             </tabs-trigger>
         </tabs-list>
-    </tabs>
+    </ui-tabs>
 </template>
 
 <style scoped>

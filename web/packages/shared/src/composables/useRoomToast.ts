@@ -5,6 +5,7 @@
 // by a short success toast) when the condition ends.
 import { type Component, h } from 'vue';
 import { toast } from 'vue-sonner';
+
 import { reportUiError } from '../telemetry/ui-error';
 
 // A description with a test id: sonner renders a component as the description.
@@ -33,44 +34,46 @@ interface RoomProgressToast {
 
 type RoomToastKind = 'error' | 'warning' | 'success';
 
+interface RoomToastEvent {
+    kind: RoomToastKind;
+    title: string;
+    description?: string;
+    testId?: string;
+}
+
+function showRoomToastEvent({ kind, title, description, testId }: RoomToastEvent): void {
+    if (kind === 'error') {
+        reportUiError('room-toast', description ? `${title}: ${description}` : title);
+    }
+    toast[kind](title, { description: describedWith(description, testId) });
+}
+
+function error(title: string, description?: string): void {
+    showRoomToastEvent({ description, kind: 'error', title });
+}
+
+function warning(title: string, description?: string, testId?: string): void {
+    showRoomToastEvent({ description, kind: 'warning', testId, title });
+}
+
+function success(title: string, description?: string): void {
+    showRoomToastEvent({ description, kind: 'success', title });
+}
+
 export function useRoomToast() {
     // Progress toasts this page owns, so unmount removes exactly those.
     const owned = new Set<string>();
-
-    function event(
-        kind: RoomToastKind,
-        title: string,
-        description?: string,
-        testId?: string,
-    ): void {
-        if (kind === 'error') {
-            reportUiError('room-toast', description ? `${title}: ${description}` : title);
-        }
-        toast[kind](title, { description: describedWith(description, testId) });
-    }
-
-    function error(title: string, description?: string): void {
-        event('error', title, description);
-    }
-
-    function warning(title: string, description?: string, testId?: string): void {
-        event('warning', title, description, testId);
-    }
-
-    function success(title: string, description?: string): void {
-        event('success', title, description);
-    }
 
     // One toast per key: sonner updates a toast that shares its id instead of
     // adding a second one. The loading type spins and never auto-dismisses.
     function progress(key: string, options: RoomProgressToast): void {
         owned.add(key);
         toast.loading(options.title, {
-            id: key,
+            action: options.action,
+            closeButton: false,
             description: options.description,
             duration: Infinity,
-            closeButton: false,
-            action: options.action,
+            id: key,
             testId: options.testId,
         });
     }
@@ -81,10 +84,10 @@ export function useRoomToast() {
     }
 
     function dispose(): void {
-        for (const key of [...owned]) {
+        for (const key of owned) {
             clearProgress(key);
         }
     }
 
-    return { error, warning, success, progress, clearProgress, dispose };
+    return { clearProgress, dispose, error, progress, success, warning };
 }

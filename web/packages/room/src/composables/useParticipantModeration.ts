@@ -4,8 +4,8 @@
 // bring the change to every viewer.
 import {
     type AnonymousRoomPair,
-    kickParticipant,
     type ParticipantRole,
+    kickParticipant,
     updateParticipantRole,
 } from '@bakawatch/api/http/rooms.ts';
 import { useRoomToast } from '@bakawatch/shared/composables/useRoomToast.ts';
@@ -19,8 +19,8 @@ export function useParticipantModeration(
     async function run(title: string, action: () => Promise<unknown>): Promise<void> {
         try {
             await action();
-        } catch (err) {
-            const description = err instanceof Error ? err.message : `${title}.`;
+        } catch (error) {
+            const description = error instanceof Error ? error.message : `${title}.`;
             toasts.error(title, description);
         }
     }
@@ -37,5 +37,5 @@ export function useParticipantModeration(
         );
     }
 
-    return { setRole, kick };
+    return { kick, setRole };
 }

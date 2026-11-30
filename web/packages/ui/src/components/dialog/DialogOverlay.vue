@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { DialogOverlayProps } from 'reka-ui';
-import { DialogOverlay } from 'reka-ui';
+import { type DialogOverlayProps, DialogOverlay } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<DialogOverlayProps & { class?: HTMLAttributes['class'] }>();

@@ -1,7 +1,7 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiSkeleton' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
-import type { HTMLAttributes } from 'vue';
-import { computed } from 'vue';
+import { type HTMLAttributes, computed } from 'vue';
 
 interface Props {
     class?: HTMLAttributes['class'];
@@ -19,26 +19,33 @@ interface Props {
     loading?: boolean;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-    variant: 'rectangular',
-    loading: true,
-});
+const {
+    class: className,
+    height: heightProp,
+    width: widthProp,
+    loading = true,
+    variant = 'rectangular',
+} = defineProps<Props>();
 
 const variantClasses = {
+    avatar: 'rounded-full size-10',
+    card: 'rounded-xl size-full min-h-30',
+    circular: 'rounded-full',
+    image: 'rounded-lg size-24',
     rectangular: '',
     rounded: 'rounded-md',
-    circular: 'rounded-full',
-    text: 'rounded h-4 w-full',
-    avatar: 'rounded-full size-10',
-    image: 'rounded-lg size-24',
-    card: 'rounded-xl size-full min-h-30',
     'table-row': 'rounded h-10 w-full',
+    text: 'rounded h-4 w-full',
 };
 
 const variantStyles = computed(() => {
     const base: Record<string, string> = {};
-    if (props.width) base.width = props.width;
-    if (props.height) base.height = props.height;
+    if (widthProp) {
+        base.width = widthProp;
+    }
+    if (heightProp) {
+        base.height = heightProp;
+    }
     return Object.keys(base).length > 0 ? base : undefined;
 });
 </script>
@@ -49,7 +56,7 @@ const variantStyles = computed(() => {
         data-uipkge
         data-slot="skeleton"
         aria-hidden="true"
-        :class="cn('skeleton-shimmer', variantClasses[variant || 'rectangular'], props.class)"
+        :class="cn('skeleton-shimmer', variantClasses[variant || 'rectangular'], className)"
         :style="variantStyles"
     />
     <slot v-else />

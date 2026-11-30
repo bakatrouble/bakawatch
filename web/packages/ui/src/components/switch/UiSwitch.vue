@@ -1,11 +1,16 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiSwitch' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { LoaderCircle } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
-import type { SwitchRootEmits, SwitchRootProps } from 'reka-ui';
-import { SwitchRoot, SwitchThumb, useForwardPropsEmits } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { computed, getCurrentInstance, useSlots } from 'vue';
+import {
+    type SwitchRootEmits,
+    type SwitchRootProps,
+    SwitchRoot,
+    SwitchThumb,
+    useForwardPropsEmits,
+} from 'reka-ui';
+import { type HTMLAttributes, computed, getCurrentInstance, useSlots } from 'vue';
 
 const props = defineProps<
     SwitchRootProps & {
@@ -44,8 +49,12 @@ const userPassedModelValue = computed(() => {
 });
 
 const switchStateBindings = computed(() => {
-    if (isControlled.value) return { 'model-value': props.modelValue };
-    if (userPassedModelValue.value) return { 'default-value': Boolean(props.modelValue) };
+    if (isControlled.value) {
+        return { 'model-value': props.modelValue };
+    }
+    if (userPassedModelValue.value) {
+        return { 'default-value': Boolean(props.modelValue) };
+    }
     return { 'default-value': false };
 });
 
@@ -60,59 +69,59 @@ const hasChildren = computed(() =>
 
 const sizeClasses = computed(() => {
     const height = {
-        sm: 'h-4',
         default: 'h-5',
         lg: 'h-6',
+        sm: 'h-4',
     }[props.size ?? 'default'];
 
     if (hasChildren.value) {
         const width = {
-            sm: 'min-w-8 w-fit',
             default: 'min-w-10 w-fit',
             lg: 'min-w-13 w-fit',
+            sm: 'min-w-8 w-fit',
         }[props.size ?? 'default'];
         return `${height} ${width}`;
     }
 
     const width = {
-        sm: 'w-6',
         default: 'w-8',
         lg: 'w-11',
+        sm: 'w-6',
     }[props.size ?? 'default'];
     return `${height} ${width}`;
 });
 
 const thumbSizes = {
-    sm: 'size-3',
     default: 'size-4',
     lg: 'size-5',
+    sm: 'size-3',
 };
 
 const thumbTranslate = {
-    sm: 'data-[state=checked]:translate-x-[calc(100%-2px)]',
     default: 'data-[state=checked]:translate-x-[calc(100%-2px)]',
     lg: 'data-[state=checked]:translate-x-[calc(100%-5px)]',
+    sm: 'data-[state=checked]:translate-x-[calc(100%-2px)]',
 };
 
 const textSizes = {
-    sm: 'text-[0.5rem]',
     default: 'text-xs',
     lg: 'text-xs',
+    sm: 'text-[0.5rem]',
 };
 
 const thumbIconSizes = {
-    sm: 'size-2',
     default: 'size-3',
     lg: 'size-3',
+    sm: 'size-2',
 };
 
 const colorMap: Record<string, string> = {
+    error: 'var(--destructive)',
+    info: 'var(--info)',
     primary: 'var(--primary)',
     secondary: 'var(--secondary)',
     success: 'var(--success)',
     warning: 'var(--warning)',
-    error: 'var(--destructive)',
-    info: 'var(--info)',
 };
 
 const trackStyle = computed(() => ({

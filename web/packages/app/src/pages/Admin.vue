@@ -4,6 +4,7 @@ anyone else sees // the not-allowed message instead of the tables.
 import LoadingRows from '@bakawatch/common/components/LoadingRows.vue';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
 import { onMounted, ref } from 'vue';
+
 import AdminRooms from '../components/admin/AdminRooms.vue';
 import AdminUsers from '../components/admin/AdminUsers.vue';
 

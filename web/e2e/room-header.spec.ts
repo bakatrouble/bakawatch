@@ -1,6 +1,7 @@
 // Room header: the Copy room link button copies the room URL, and the media's
 // author from the page appears in the header once media is added.
 import { expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,

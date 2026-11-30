@@ -4,17 +4,25 @@
 // reference (getPlayerState): -1 unstarted, 0 ended, 1 playing, 2 paused,
 // 3 buffering, 5 cued.
 export const YOUTUBE_PLAYER_STATE = {
-    unstarted: -1,
-    ended: 0,
-    playing: 1,
-    paused: 2,
     buffering: 3,
     cued: 5,
+    ended: 0,
+    paused: 2,
+    playing: 1,
+    unstarted: -1,
 } as const;
 
 const YOUTUBE_HOSTS = ['youtube.com', 'youtu.be', 'youtube-nocookie.com'] as const;
 
 const ID_PATH_PREFIXES = new Set(['embed', 'shorts', 'live', 'v']);
+
+function parseUrl(raw: string): URL | null {
+    try {
+        return new URL(raw);
+    } catch {
+        return null;
+    }
+}
 
 function isYouTubeHost(host: string): boolean {
     return YOUTUBE_HOSTS.some((known) => host === known || host.endsWith(`.${known}`));
@@ -28,14 +36,29 @@ function cleanId(candidate: string | null): string | null {
     return /^[A-Za-z0-9_-]{6,}$/.test(id) ? id : null;
 }
 
+function pathSegments(url: URL): string[] {
+    return url.pathname.split('/').filter(Boolean);
+}
+
+// youtu.be/<id>: the first non-empty path segment is the id.
+function idFromShortUrl(url: URL): string | null {
+    return cleanId(pathSegments(url).find(Boolean) ?? null);
+}
+
+// /embed/<id>, /shorts/<id>, /live/<id>, /v/<id> and watch?v=<id>.
+function idFromPathOrQuery(url: URL): string | null {
+    const parts = pathSegments(url);
+    if (parts.length >= 2 && ID_PATH_PREFIXES.has(parts[0]?.toLowerCase() ?? '')) {
+        return cleanId(parts[1] ?? null);
+    }
+    return cleanId(url.searchParams.get('v'));
+}
+
 // Video id from watch?v=, youtu.be/, /embed/, /shorts/, /live/ and /v/
 // URLs. Null for non-YouTube URLs and for URLs without a usable id.
 export function extractYouTubeVideoId(rawUrl: string): string | null {
-    const trimmed = rawUrl.trim();
-    let url: URL;
-    try {
-        url = new URL(trimmed);
-    } catch {
+    const url = parseUrl(rawUrl.trim());
+    if (!url) {
         return null;
     }
     const host = url.hostname.toLowerCase();
@@ -43,13 +66,9 @@ export function extractYouTubeVideoId(rawUrl: string): string | null {
         return null;
     }
     if (host === 'youtu.be' || host.endsWith('.youtu.be')) {
-        return cleanId(url.pathname.split('/').filter(Boolean)[0] ?? null);
+        return idFromShortUrl(url);
     }
-    const parts = url.pathname.split('/').filter(Boolean);
-    if (parts.length >= 2 && ID_PATH_PREFIXES.has(parts[0]?.toLowerCase() ?? '')) {
-        return cleanId(parts[1] ?? null);
-    }
-    return cleanId(url.searchParams.get('v'));
+    return idFromPathOrQuery(url);
 }
 
 // Local sync events the YouTube component emits, reusing the HLS player's

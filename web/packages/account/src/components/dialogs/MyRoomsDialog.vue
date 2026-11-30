@@ -9,20 +9,20 @@ import {
     DialogDescription,
     DialogHeader,
     DialogTitle,
-    Dialog as UiDialog,
+    UiDialog,
 } from '@bakawatch/ui/components/dialog/index.ts';
 import { Eye, Play } from '@lucide/vue';
 import { storeToRefs } from 'pinia';
 import { computed } from 'vue';
 
-const props = defineProps<{ open: boolean }>();
+const { open: openProp } = defineProps<{ open: boolean }>();
 const emit = defineEmits<(event: 'update:open', value: boolean) => void>();
 
 const store = useMyRoomsStore();
 const { rooms, loading, error } = storeToRefs(store);
 
 const isOpen = computed({
-    get: () => props.open,
+    get: () => openProp,
     set: (value: boolean) => emit('update:open', value),
 });
 
@@ -45,16 +45,16 @@ const sections = computed<RoomSection[]>(() => {
     const { permanent, temporary } = partitionRooms(rooms.value);
     return [
         {
-            key: 'permanent',
-            title: 'Permanent Rooms',
             emptyNote: 'No permanent rooms yet.',
+            key: 'permanent',
             rooms: permanent,
+            title: 'Permanent Rooms',
         },
         {
-            key: 'temporary',
-            title: 'Temporary Rooms',
             emptyNote: 'No temporary rooms yet.',
+            key: 'temporary',
             rooms: temporary,
+            title: 'Temporary Rooms',
         },
     ];
 });

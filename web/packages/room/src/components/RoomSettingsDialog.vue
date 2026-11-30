@@ -2,20 +2,26 @@
 holds the Danger zone's Delete room (shown only when canDelete). The page gates the dialog with //
 v-if on canSettings.
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
     DialogContent,
-    DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    Dialog as UiDialog,
+    UiDialog,
 } from '@bakawatch/ui/components/dialog/index.ts';
-import { Trash2 } from '@lucide/vue';
+
 import type { RoomSecurityController } from '../composables/useRoomSecurity';
 import RoomSettings from './RoomSettings.vue';
 
-const props = defineProps<{
+const {
+    canDelete: canDeleteProp,
+    controller,
+    isOwner: isOwnerProp,
+    isSiteAdmin: isSiteAdminProp,
+    open: openProp,
+    signedIn: signedInProp,
+} = defineProps<{
     controller: RoomSecurityController;
     open: boolean;
     isOwner?: boolean;
@@ -40,7 +46,7 @@ function onDelete(): void {
 </script>
 
 <template>
-    <ui-dialog :open="props.open" @update:open="onOpenChange">
+    <ui-dialog :open="openProp" @update:open="onOpenChange">
         <dialog-content
             class="flex h-[min(34rem,80vh)] flex-col overflow-hidden sm:w-lg sm:max-w-lg"
             data-testid="room-settings-dialog"
@@ -50,11 +56,11 @@ function onDelete(): void {
             </dialog-header>
             <div class="flex min-h-0 flex-1 flex-col gap-4">
                 <room-settings
-                    :controller="props.controller"
-                    :is-owner="props.isOwner ?? true"
-                    :is-site-admin="props.isSiteAdmin ?? false"
-                    :signed-in="props.signedIn ?? false"
-                    :can-delete="props.canDelete"
+                    :controller="controller"
+                    :is-owner="isOwnerProp ?? true"
+                    :is-site-admin="isSiteAdminProp ?? false"
+                    :signed-in="signedInProp ?? false"
+                    :can-delete="canDeleteProp"
                     @delete-click="onDelete"
                 />
             </div>

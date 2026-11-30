@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { DropdownMenuItemProps } from 'reka-ui';
-import { DropdownMenuItem, useForwardProps } from 'reka-ui';
+import { type DropdownMenuItemProps, DropdownMenuItem, useForwardProps } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = withDefaults(

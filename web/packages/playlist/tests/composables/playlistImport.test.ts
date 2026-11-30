@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     isPlaylistLink,
     selectableEntryIds,
@@ -42,9 +43,9 @@ describe('selectableEntryIds', () => {
     it('keeps only available, non-duplicate entries', () => {
         expect(
             selectableEntryIds([
-                { entryId: 'a', duplicate: false, unavailable: null },
-                { entryId: 'b', duplicate: true, unavailable: null },
-                { entryId: 'c', duplicate: false, unavailable: 'private' },
+                { duplicate: false, entryId: 'a', unavailable: null },
+                { duplicate: true, entryId: 'b', unavailable: null },
+                { duplicate: false, entryId: 'c', unavailable: 'private' },
             ]),
         ).toEqual(['a']);
     });

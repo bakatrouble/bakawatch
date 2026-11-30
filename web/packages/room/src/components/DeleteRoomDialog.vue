@@ -3,20 +3,24 @@ confirming. The typed value is emitted so the // caller sends exactly what the u
 400 confirm_mismatch // comes back as `serverError` and keeps the dialog open.
 <script setup lang="ts">
 import { useErrorToast } from '@bakawatch/core/composables/useErrorToast.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
     DialogContent,
     DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    Dialog as UiDialog,
+    UiDialog,
 } from '@bakawatch/ui/components/dialog/index.ts';
-import { Input as UiInput } from '@bakawatch/ui/components/input/index.ts';
+import { UiInput } from '@bakawatch/ui/components/input/index.ts';
 import { computed, ref } from 'vue';
 
-const props = defineProps<{ slug: string; busy: boolean; serverError?: string }>();
-useErrorToast(() => props.serverError ?? '', 'Delete room');
+const {
+    busy,
+    serverError: serverErrorProp,
+    slug,
+} = defineProps<{ slug: string; busy: boolean; serverError?: string }>();
+useErrorToast(() => serverErrorProp ?? '', 'Delete room');
 
 const emit = defineEmits<{
     (e: 'close'): void;
@@ -25,7 +29,7 @@ const emit = defineEmits<{
 
 const typed = ref('');
 
-const matches = computed(() => typed.value.trim() === props.slug);
+const matches = computed(() => typed.value.trim() === slug);
 
 function onOpenChange(open: boolean): void {
     if (!open) {
@@ -34,7 +38,7 @@ function onOpenChange(open: boolean): void {
 }
 
 function onConfirm(): void {
-    if (matches.value && !props.busy) {
+    if (matches.value && !busy) {
         emit('confirm', typed.value.trim());
     }
 }
@@ -44,7 +48,7 @@ function onConfirm(): void {
     <ui-dialog :open="true" @update:open="onOpenChange">
         <dialog-content data-testid="delete-room-dialog">
             <dialog-header>
-                <dialog-title>{{ `Delete room “${props.slug}”?` }}</dialog-title>
+                <dialog-title>{{ `Delete room “${slug}”?` }}</dialog-title>
                 <dialog-description>
                     Type the room slug to confirm. This removes the room, its playlist, and its
                     local media. This cannot be undone.
@@ -67,10 +71,10 @@ function onConfirm(): void {
                     type="button"
                     variant="destructive"
                     data-testid="room-delete-confirm"
-                    :disabled="!matches || props.busy"
+                    :disabled="!matches || busy"
                     @click="onConfirm"
                 >
-                    {{ props.busy ? 'Deleting...' : 'Delete room' }}
+                    {{ busy ? 'Deleting...' : 'Delete room' }}
                 </ui-button>
             </dialog-footer>
         </dialog-content>

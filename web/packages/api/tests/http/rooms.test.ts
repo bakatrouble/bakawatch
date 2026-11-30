@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { createRoom, updateParticipantRole } from '../../src/http/rooms';
 import { ApiError } from '../../src/types';
 
@@ -12,22 +13,22 @@ vi.mock('../../src/generated', () => ({
 }));
 
 function snapshot(overrides: Record<string, unknown> = {}): Record<string, unknown> {
-    return { roomId: 'room-1', participants: {}, ...overrides };
+    return { participants: {}, roomId: 'room-1', ...overrides };
 }
 
 function ok(body: Record<string, unknown>): void {
     sdkMock.mockResolvedValueOnce({
         data: body,
         error: undefined,
-        response: new Response(JSON.stringify(body), { status: 200 }),
+        response: Response.json(body, { status: 200 }),
     });
 }
 
 function fail(status: number, type: string): void {
     sdkMock.mockResolvedValueOnce({
         data: undefined,
-        error: { type, title: 'Failed', status, error: type.split(':').pop() },
-        response: new Response(JSON.stringify({ type }), { status }),
+        error: { error: type.split(':').pop(), status, title: 'Failed', type },
+        response: Response.json({ type }, { status }),
     });
 }
 
@@ -41,6 +42,18 @@ async function codeOf(promise: Promise<unknown>): Promise<string> {
     throw new Error('expected the call to reject');
 }
 
+function row(createdAt: unknown) {
+    return {
+        createdAt,
+        currentItem: null,
+        defaultJoinRole: 'guest',
+        hasPassword: false,
+        permanent: true,
+        roomId: 'room-1',
+        viewerCount: 1,
+    };
+}
+
 describe('updateParticipantRole', () => {
     it('sends role plus the anonymous pair and resolves the snapshot', async () => {
         ok(snapshot());
@@ -48,8 +61,8 @@ describe('updateParticipantRole', () => {
         const data = await updateParticipantRole('room-1', 'guest-1', 'cohost', pair);
         expect(data.roomId).toBe('room-1');
         expect(sdkMock).toHaveBeenCalledWith({
+            body: { identity: { userId: 'anon-1', userSecret: 's3cret' }, role: 'cohost' },
             path: { id: 'room-1', userId: 'guest-1' },
-            body: { role: 'cohost', identity: { userId: 'anon-1', userSecret: 's3cret' } },
         });
     });
 
@@ -57,8 +70,8 @@ describe('updateParticipantRole', () => {
         ok(snapshot());
         await updateParticipantRole('room-1', 'guest-1', 'guest', null);
         expect(sdkMock).toHaveBeenCalledWith({
-            path: { id: 'room-1', userId: 'guest-1' },
             body: { role: 'guest' },
+            path: { id: 'room-1', userId: 'guest-1' },
         });
     });
 
@@ -98,12 +111,12 @@ describe('createRoom', () => {
         const pair = { userId: 'anon-1', userSecret: 's3cret' };
         await expect(createRoom('my-room', pair)).resolves.toBe('my-room');
         expect(sdkMock).toHaveBeenCalledWith({
-            body: { roomId: 'my-room', identity: { userId: 'anon-1', userSecret: 's3cret' } },
+            body: { identity: { userId: 'anon-1', userSecret: 's3cret' }, roomId: 'my-room' },
         });
     });
 
     it('maps each refusal to a stable ApiError code', async () => {
-        const cases: Array<[number, string, string]> = [
+        const cases: [number, string, string][] = [
             [409, 'bakawatch:problem:slug_taken', 'slug-taken'],
             [400, 'bakawatch:problem:slug_invalid', 'slug-invalid'],
             [403, 'bakawatch:problem:create_forbidden', 'not-allowed'],
@@ -121,23 +134,9 @@ describe('createRoom', () => {
 describe('listMyRooms', () => {
     it('accepts the RFC 3339 createdAt and drops a numeric one', async () => {
         const { listMyRooms } = await import('../../src/http/rooms');
-        const row = (createdAt: unknown) => ({
-            roomId: 'room-1',
-            createdAt,
-            hasPassword: false,
-            defaultJoinRole: 'guest',
-            permanent: true,
-            currentItem: null,
-            viewerCount: 1,
-        });
-        const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
-            new Response(
-                JSON.stringify({
-                    rooms: [row('2023-11-14T22:13:20.123Z'), row(1_700_000_000_123)],
-                }),
-                { status: 200 },
-            ),
-        );
+        const payload = { rooms: [row('2023-11-14T22:13:20.123Z'), row(1_700_000_000_123)] };
+        const response = Response.json(payload, { status: 200 });
+        const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(response);
         const rooms = await listMyRooms();
         expect(rooms.map((room) => room.createdAt)).toEqual(['2023-11-14T22:13:20.123Z']);
         fetchMock.mockRestore();

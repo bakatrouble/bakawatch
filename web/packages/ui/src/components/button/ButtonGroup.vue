@@ -8,14 +8,10 @@ interface Props {
     attached?: boolean;
 }
 
-const props = withDefaults(defineProps<Props>(), {
-    orientation: 'horizontal',
-    attached: true,
-});
+const { class: className, attached = true, orientation = 'horizontal' } = defineProps<Props>();
 </script>
 
 <template>
-    <!-- biome-ignore lint/a11y/useSemanticElements: role=group keeps the button group layout; a fieldset would change its styling. -->
     <div
         data-uipkge
         data-slot="button-group"
@@ -53,7 +49,7 @@ const props = withDefaults(defineProps<Props>(), {
                     ],
                 ],
                 !attached && (orientation === 'vertical' ? 'gap-1' : 'gap-1.5'),
-                props.class,
+                className,
             )
         "
     >

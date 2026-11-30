@@ -4,6 +4,7 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
 import type { VideoPlayerStore } from '@videojs/html';
 import { useEventListener } from '@vueuse/core';
 import { onMounted, ref } from 'vue';
+
 import { usePlaybackRights } from '../../playback-rights';
 import SkinIndicator from './SkinIndicator.vue';
 import { findPlayerStore } from './usePlayerSkin';
@@ -22,20 +23,20 @@ const surface = (): HTMLElement | null => rootRef.value?.parentElement ?? null;
 
 const { announceMessage, indicator, announce, flash, volumeLevel } = useSkinFeedback();
 const shortcuts = useSkinShortcuts({
-    store: () => store,
-    host: () => rootRef.value?.closest('video-player') ?? null,
-    canControl,
     announce,
-    flash,
-    volumeLevel,
+    canControl,
     emit,
+    flash,
+    host: () => rootRef.value?.closest('video-player') ?? null,
+    store: () => store,
+    volumeLevel,
 });
 const gestures = useSkinGestures({
-    surface,
-    togglePaused: shortcuts.doTogglePaused,
-    seekStep: shortcuts.doSeekStep,
-    toggleFullscreen: shortcuts.doToggleFullscreen,
     emit,
+    seekStep: shortcuts.doSeekStep,
+    surface,
+    toggleFullscreen: shortcuts.doToggleFullscreen,
+    togglePaused: shortcuts.doTogglePaused,
 });
 
 // Same targets as the previous addEventListener calls; removed on unmount

@@ -2,8 +2,7 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { ChevronDown, LoaderCircle } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
-import type { SelectTriggerProps } from 'reka-ui';
-import { SelectIcon, SelectTrigger, useForwardProps } from 'reka-ui';
+import { type SelectTriggerProps, SelectIcon, SelectTrigger, useForwardProps } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = withDefaults(
@@ -15,16 +14,16 @@ const props = withDefaults(
             loading?: boolean;
         }
     >(),
-    { size: 'default', state: 'default', loading: false },
+    { loading: false, size: 'default', state: 'default' },
 );
 
 const delegatedProps = reactiveOmit(props, 'class', 'size', 'state', 'loading');
 const forwardedProps = useForwardProps(delegatedProps);
 
 const sizeClasses = {
-    sm: 'h-8 text-sm px-2.5 py-1.5',
     default: 'h-9 text-sm px-3 py-2',
     lg: 'h-11 text-base px-4 py-2.5',
+    sm: 'h-8 text-sm px-2.5 py-1.5',
 };
 
 const stateClasses = {

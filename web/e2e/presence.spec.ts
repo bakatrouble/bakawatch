@@ -1,4 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
+import { type Browser, type Page, expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -81,20 +82,23 @@ test('a viewer joining a room without media is counted and listed by name', asyn
     await viewer.close();
 });
 
-test('a guest gets no playlist form, settings or delete until the default role changes', async ({
-    page,
-    browser,
-}) => {
-    const roomId = await createRandomRoom(page);
+async function expectNoOwnerControls(page: Page): Promise<void> {
+    await expect(page.getByTestId('playlist-media-url-input')).toHaveCount(0);
+    await expect(page.getByTestId('room-sidebar-settings-button')).toHaveCount(0);
+    await expect(page.getByTestId('room-settings-delete-button')).toHaveCount(0);
+}
 
-    const guest = await browser.newContext();
-    const guestPage = await guest.newPage();
-    await joinRoom(guestPage, roomId);
+async function expectCohostControls(page: Page): Promise<void> {
+    await expect(page.getByTestId('playlist-media-url-input')).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    // A co-host has no room settings at all (owner or site admin only), so no
+    // Room settings button and no Delete room.
+    await expect(page.getByTestId('room-sidebar-settings-button')).toHaveCount(0);
+    await expect(page.getByTestId('room-settings-delete-button')).toHaveCount(0);
+}
 
-    await expect(guestPage.getByTestId('playlist-media-url-input')).toHaveCount(0);
-    await expect(guestPage.getByTestId('room-sidebar-settings-button')).toHaveCount(0);
-    await expect(guestPage.getByTestId('room-settings-delete-button')).toHaveCount(0);
-
+async function setJoinRoleToCohost(page: Page): Promise<void> {
     const settings = await openRoomSettings(page);
     await settings.getByTestId('room-settings-tab-security').click();
     await chooseSelectOption(
@@ -103,21 +107,9 @@ test('a guest gets no playlist form, settings or delete until the default role c
         'room-settings-join-role-option-cohost',
     );
     await settings.getByTestId('room-settings-done').click();
+}
 
-    const cohost = await browser.newContext();
-    const cohostPage = await cohost.newPage();
-    await joinRoom(cohostPage, roomId);
-    await expect(cohostPage.getByTestId('playlist-media-url-input')).toBeVisible({
-        timeout: TIMEOUTS.ui,
-    });
-    // A co-host has no room settings at all (owner or site admin only), so no
-    // Room settings button and no Delete room.
-    await expect(cohostPage.getByTestId('room-sidebar-settings-button')).toHaveCount(0);
-    await expect(cohostPage.getByTestId('room-settings-delete-button')).toHaveCount(0);
-});
-
-test('a join password gates the room until it is cleared', async ({ page, browser }) => {
-    const roomId = await createRandomRoom(page);
+async function setJoinPassword(page: Page): Promise<void> {
     await addMedia(page, MEDIA.long);
     await expectReady(page, 0);
 
@@ -130,13 +122,9 @@ test('a join password gates the room until it is cleared', async ({ page, browse
         timeout: TIMEOUTS.ui,
     });
     await settings.getByTestId('room-settings-done').click();
+}
 
-    const visitor = await browser.newContext();
-    const visitorPage = await visitor.newPage();
-    await visitorPage.goto(`/room/${roomId}`);
-    const prompt = visitorPage.getByTestId('room-password-form');
-    await expect(prompt).toBeVisible({ timeout: TIMEOUTS.ui });
-
+async function enterPassword(visitorPage: Page): Promise<void> {
     // The wrong attempt's refusal is the only sync point for the answer.
     await visitorPage.getByTestId('room-password-input').fill('not-the-password');
     await visitorPage.getByTestId('room-password-submit').click();
@@ -146,11 +134,32 @@ test('a join password gates the room until it is cleared', async ({ page, browse
 
     await visitorPage.getByTestId('room-password-input').fill(JOIN_PASSWORD);
     await visitorPage.getByTestId('room-password-submit').click();
-    await expect(prompt).toBeHidden({ timeout: TIMEOUTS.ui });
+    await expect(visitorPage.getByTestId('room-password-form')).toBeHidden({
+        timeout: TIMEOUTS.ui,
+    });
+}
+
+async function openPasswordRoom(visitorPage: Page, roomId: string): Promise<void> {
+    await visitorPage.goto(`/room/${roomId}`);
+    const prompt = visitorPage.getByTestId('room-password-form');
+    await expect(prompt).toBeVisible({ timeout: TIMEOUTS.ui });
+    await enterPassword(visitorPage);
     await expect(viewers(visitorPage).getByTestId('room-presence-row')).toHaveCount(2, {
         timeout: TIMEOUTS.ui,
     });
+}
 
+async function expectRoomReopensUnGated(browser: Browser, roomId: string): Promise<void> {
+    const later = await browser.newContext();
+    const laterPage = await later.newPage();
+    await laterPage.goto(`/room/${roomId}`);
+    await expect(viewers(laterPage)).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    await expect(laterPage.getByTestId('room-password-form')).toHaveCount(0);
+}
+
+async function clearJoinPassword(page: Page): Promise<void> {
     const reopened = await openRoomSettings(page);
     await reopened.getByTestId('room-settings-tab-security').click();
     await reopened.getByTestId('room-settings-clear-password').click();
@@ -159,12 +168,37 @@ test('a join password gates the room until it is cleared', async ({ page, browse
         timeout: TIMEOUTS.ui,
     });
     await reopened.getByTestId('room-settings-done').click();
+}
 
-    const later = await browser.newContext();
-    const laterPage = await later.newPage();
-    await laterPage.goto(`/room/${roomId}`);
-    await expect(viewers(laterPage)).toBeVisible({
-        timeout: TIMEOUTS.ui,
-    });
-    await expect(laterPage.getByTestId('room-password-form')).toHaveCount(0);
+test('a guest gets no playlist form, settings or delete until the default role changes', async ({
+    page,
+    browser,
+}) => {
+    const roomId = await createRandomRoom(page);
+
+    const guest = await browser.newContext();
+    const guestPage = await guest.newPage();
+    await joinRoom(guestPage, roomId);
+
+    await expectNoOwnerControls(guestPage);
+
+    await setJoinRoleToCohost(page);
+
+    const cohost = await browser.newContext();
+    const cohostPage = await cohost.newPage();
+    await joinRoom(cohostPage, roomId);
+    await expectCohostControls(cohostPage);
+});
+
+test('a join password gates the room until it is cleared', async ({ page, browser }) => {
+    const roomId = await createRandomRoom(page);
+    await setJoinPassword(page);
+
+    const visitor = await browser.newContext();
+    const visitorPage = await visitor.newPage();
+    await openPasswordRoom(visitorPage, roomId);
+
+    await clearJoinPassword(page);
+
+    await expectRoomReopensUnGated(browser, roomId);
 });

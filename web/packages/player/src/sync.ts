@@ -3,16 +3,17 @@
 // carries the remote-seek lockout the player component enforces.
 import type { RoomRole } from '@bakawatch/api/realtime/wire-types.ts';
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
+
 import {
     CATCH_UP_CLEAR_SEC,
+    type RemoteSeekPreview,
     catchUpRate,
     driftThresholdSec,
     expectedTimeSec,
     isBeyondThreshold,
-    type RemoteSeekPreview,
 } from './playback-sync';
 
-export type { RemoteSeekPreview };
+export type { RemoteSeekPreview } from './playback-sync';
 
 // Local echo of a remote change is swallowed for this long so applying
 // room:control never sends the same mutation straight back.
@@ -88,7 +89,7 @@ function asString(value: unknown): string | null {
 // room:control carries the instant room clock. Returns null when the
 // frame carries no usable clock fields at all.
 export function toRoomPlayback(message: WireMessage): RoomPlayback | null {
-    const paused = message.paused;
+    const { paused } = message;
     const positionMs = asNumber(message.positionMs) ?? asNumber(message.currentTimeMs);
     const positionSec = asNumber(message.positionSec);
     const hasClock = typeof paused === 'boolean' || positionMs !== null || positionSec !== null;
@@ -99,13 +100,13 @@ export function toRoomPlayback(message: WireMessage): RoomPlayback | null {
     const rate = asNumber(message.playbackRate) ?? asNumber(message.rate) ?? 1;
     const serverNowMs = asNumber(message.serverNowMs) ?? Date.now();
     return {
-        paused: typeof paused === 'boolean' ? paused : true,
-        positionSec: Math.max(0, position),
-        playbackRate: rate > 0 ? rate : 1,
-        serverNowMs,
         itemId: asString(message.itemId),
-        wait: toRoomWait(message.wait),
+        paused: typeof paused === 'boolean' ? paused : true,
+        playbackRate: rate > 0 ? rate : 1,
+        positionSec: Math.max(0, position),
+        serverNowMs,
         stallNotice: toStallNotice(message.stallNotice),
+        wait: toRoomWait(message.wait),
     };
 }
 
@@ -122,7 +123,7 @@ function toRoomWait(raw: unknown): RoomWait | null {
     }
     const record = raw as Record<string, unknown>;
     const viewers = stringList(record.viewers);
-    return viewers.length > 0 ? { viewers, capped: stringList(record.capped) } : null;
+    return viewers.length > 0 ? { capped: stringList(record.capped), viewers } : null;
 }
 
 function toStallNotice(raw: unknown): StallNotice | null {
@@ -132,7 +133,7 @@ function toStallNotice(raw: unknown): StallNotice | null {
     const record = raw as Record<string, unknown>;
     const userIds = stringList(record.userIds);
     const atMs = asNumber(record.atMs);
-    return userIds.length > 0 && atMs !== null ? { userIds, atMs } : null;
+    return userIds.length > 0 && atMs !== null ? { atMs, userIds } : null;
 }
 
 // session:capabilities decides who may mutate: owner and
@@ -155,7 +156,126 @@ export function toSeekPreview(message: WireMessage): RemoteSeekPreview | null {
     const targetMs = asNumber(preview.targetMs) ?? 0;
     const updatedAt = asNumber(preview.updatedAt) ?? 0;
     const userId = asString(preview.userId);
-    return { active: true, userId, targetMs: Math.max(0, targetMs), updatedAt };
+    return { active: true, targetMs: Math.max(0, targetMs), updatedAt, userId };
+}
+
+function clipDurationSec(local: LocalPlayback): number | null {
+    return typeof local.durationSec === 'number' &&
+        Number.isFinite(local.durationSec) &&
+        local.durationSec > 0
+        ? local.durationSec
+        : null;
+}
+
+function clipEnd(
+    local: LocalPlayback,
+    durationSec: number | null,
+): { endSec: number | null; localEnded: boolean } {
+    const reachedDuration = durationSec !== null && local.currentTimeSec >= durationSec;
+    const localEnded = local.ended === true || reachedDuration;
+    // Best-known end of the local clip: its duration when known, else the
+    // frozen playhead of an ended element (whose duration is unknown).
+    const endSec =
+        durationSec ??
+        (local.ended === true && Number.isFinite(local.currentTimeSec)
+            ? local.currentTimeSec
+            : null);
+    return { endSec, localEnded };
+}
+
+function expectedSecOf(room: RoomPlayback, nowMs: number): number {
+    return expectedTimeSec(
+        {
+            paused: room.paused,
+            playbackRate: room.playbackRate,
+            serverNowMs: room.serverNowMs,
+            timelineAnchorMs: room.positionSec * 1000,
+        },
+        nowMs,
+    );
+}
+
+function driftSecOf(local: LocalPlayback, expectedSec: number): number | null {
+    return Number.isFinite(local.currentTimeSec) && Number.isFinite(expectedSec)
+        ? local.currentTimeSec - expectedSec
+        : null;
+}
+
+interface PlaybackActionInput {
+    atEnd: boolean;
+    local: LocalPlayback;
+    room: RoomPlayback;
+}
+
+function pushPlaybackActions(actions: SyncAction[], input: PlaybackActionInput): void {
+    const { atEnd, local, room } = input;
+    if (room.paused && !local.paused) {
+        actions.push({ kind: 'pause' });
+    }
+    if (!room.paused && local.paused && !atEnd) {
+        actions.push({ kind: 'play' });
+    }
+}
+
+interface DriftActionInput {
+    actions: SyncAction[];
+    buffering: boolean;
+    driftSec: number | null;
+    durationSec: number | null;
+    endSec: number | null;
+    expectedSec: number;
+    local: LocalPlayback;
+    localEnded: boolean;
+    room: RoomPlayback;
+    rttMs: number;
+}
+
+function pushRateAction(input: DriftActionInput): void {
+    const { actions, buffering, driftSec, local, room } = input;
+    if (buffering || driftSec === null || room.paused) {
+        return;
+    }
+    const catchUp = catchUpRate(room.playbackRate, driftSec);
+    if (catchUp !== null && Math.abs(local.playbackRate - catchUp) > 0.01) {
+        actions.push({ kind: 'set-rate', rate: catchUp });
+        return;
+    }
+    if (
+        catchUp === null &&
+        Math.abs(driftSec) <= CATCH_UP_CLEAR_SEC &&
+        Math.abs(local.playbackRate - room.playbackRate) > 0.01
+    ) {
+        actions.push({ kind: 'set-rate', rate: room.playbackRate });
+    }
+}
+
+function pushDriftAction(input: DriftActionInput): void {
+    const {
+        actions,
+        buffering,
+        driftSec,
+        durationSec,
+        endSec,
+        expectedSec,
+        local,
+        localEnded,
+        rttMs,
+    } = input;
+    if (
+        !buffering &&
+        driftSec !== null &&
+        isBeyondThreshold(local.currentTimeSec, expectedSec, driftThresholdSec(rttMs))
+    ) {
+        const targetSec =
+            durationSec !== null
+                ? Math.min(Math.max(0, expectedSec), durationSec)
+                : Math.max(0, expectedSec);
+        if (!(localEnded && endSec !== null && targetSec >= endSec)) {
+            actions.push({ kind: 'seek', targetSec });
+        }
+    } else {
+        pushRateAction(input);
+    }
 }
 
 // Minimal correction that converges the local playhead onto the room
@@ -171,72 +291,30 @@ export function decideSyncAction(
     nowMs: number,
     rttMs: number,
 ): SyncDecision {
-    const durationSec =
-        typeof local.durationSec === 'number' &&
-        Number.isFinite(local.durationSec) &&
-        local.durationSec > 0
-            ? local.durationSec
-            : null;
-    const localEnded =
-        local.ended === true || (durationSec !== null && local.currentTimeSec >= durationSec);
-    // Best-known end of the local clip: its duration when known, else the
-    // frozen playhead of an ended element (whose duration is unknown).
-    const endSec =
-        durationSec ??
-        (local.ended === true && Number.isFinite(local.currentTimeSec)
-            ? local.currentTimeSec
-            : null);
-    const expectedSec = expectedTimeSec(
-        {
-            paused: room.paused,
-            playbackRate: room.playbackRate,
-            timelineAnchorMs: room.positionSec * 1000,
-            serverNowMs: room.serverNowMs,
-        },
-        nowMs,
-    );
+    const durationSec = clipDurationSec(local);
+    const { endSec, localEnded } = clipEnd(local, durationSec);
+    const expectedSec = expectedSecOf(room, nowMs);
     const actions: SyncAction[] = [];
     // A clip at its end stays put while the room still runs past it: the
     // `ended` sender pauses the room instead of replaying the tail.
     const atEnd = localEnded && endSec !== null && expectedSec >= endSec;
-    if (room.paused && !local.paused) {
-        actions.push({ kind: 'pause' });
-    }
-    if (!room.paused && local.paused && !atEnd) {
-        actions.push({ kind: 'play' });
-    }
-    const driftSec =
-        Number.isFinite(local.currentTimeSec) && Number.isFinite(expectedSec)
-            ? local.currentTimeSec - expectedSec
-            : null;
-    const threshold = driftThresholdSec(rttMs);
+    pushPlaybackActions(actions, { atEnd, local, room });
+    const driftSec = driftSecOf(local, expectedSec);
     // While the local player is stalled no drift correction is sent: a seek
     // would restart the stall the room is waiting on, so the viewer catches up
     // after the stall ends.
     const buffering = local.buffering === true;
-    if (
-        !buffering &&
-        driftSec !== null &&
-        isBeyondThreshold(local.currentTimeSec, expectedSec, threshold)
-    ) {
-        const targetSec =
-            durationSec !== null
-                ? Math.min(Math.max(0, expectedSec), durationSec)
-                : Math.max(0, expectedSec);
-        if (!(localEnded && endSec !== null && targetSec >= endSec)) {
-            actions.push({ kind: 'seek', targetSec });
-        }
-    } else if (!buffering && driftSec !== null && !room.paused) {
-        const catchUp = catchUpRate(room.playbackRate, driftSec);
-        if (catchUp !== null && Math.abs(local.playbackRate - catchUp) > 0.01) {
-            actions.push({ kind: 'set-rate', rate: catchUp });
-        } else if (
-            catchUp === null &&
-            Math.abs(driftSec) <= CATCH_UP_CLEAR_SEC &&
-            Math.abs(local.playbackRate - room.playbackRate) > 0.01
-        ) {
-            actions.push({ kind: 'set-rate', rate: room.playbackRate });
-        }
-    }
+    pushDriftAction({
+        actions,
+        buffering,
+        driftSec,
+        durationSec,
+        endSec,
+        expectedSec,
+        local,
+        localEnded,
+        room,
+        rttMs,
+    });
     return { actions, driftSec, expectedSec };
 }

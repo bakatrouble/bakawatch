@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
-import type { HTMLAttributes } from 'vue';
-import { computed, inject } from 'vue';
+import { type HTMLAttributes, computed, inject } from 'vue';
+
 import { avatarFallbackVariants } from './avatar.variants.ts';
 import { AVATAR_INJECTION_KEY } from './context';
 
@@ -24,8 +24,8 @@ const props = withDefaults(
         text?: string;
     }>(),
     {
-        size: 'default',
         color: 'default',
+        size: 'default',
     },
 );
 
@@ -42,12 +42,11 @@ const ctx = inject(AVATAR_INJECTION_KEY, null);
 const visible = computed(() => !ctx || ctx.imageStatus.value !== 'loaded');
 
 const rootClasses = computed(() =>
-    cn(avatarFallbackVariants({ size: props.size, color: props.color }), props.class),
+    cn(avatarFallbackVariants({ color: props.color, size: props.size }), props.class),
 );
 </script>
 
 <template>
-    <!-- oxlint-disable-next-line vize/a11y/no-static-element-interactions -- Fallback emits click for callers that make it interactive; it has no role of its own. -->
     <span
         v-if="visible"
         :class="rootClasses"

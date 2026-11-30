@@ -5,7 +5,7 @@
 import { ref } from 'vue';
 
 interface DocumentPipApi {
-    requestWindow(options?: { width?: number; height?: number }): Promise<Window>;
+    requestWindow: (options?: { width?: number; height?: number }) => Promise<Window>;
 }
 
 interface Session {
@@ -84,25 +84,34 @@ async function enterDocumentPip(host: HTMLElement): Promise<void> {
     }
     pending = true;
     try {
-        const width = PIP_WIDTH;
-        const height = Math.round(width * pictureAspect(host));
-        const win = await api.requestWindow({ width, height });
-        const marker = document.createComment('document-pip');
-        if (session || !host.parentNode) {
-            win.close();
-            return;
-        }
-        host.parentNode.replaceChild(marker, host);
-        copyPageStyles(win.document);
-        win.document.body.append(host);
-        session = { win, host, marker };
-        documentPipActive.value = true;
-        win.addEventListener('pagehide', () => endSession(false));
+        await moveHostIntoPipWindow(host, api);
     } catch {
         // The browser refused the window (no user activation, or closed); the page keeps the player.
     } finally {
         pending = false;
     }
+}
+
+function adoptHostIntoWindow(host: HTMLElement, win: Window): void {
+    const marker = document.createComment('document-pip');
+    host.replaceWith(marker);
+    copyPageStyles(win.document);
+    win.document.body.append(host);
+    session = { host, marker, win };
+    documentPipActive.value = true;
+    win.addEventListener('pagehide', () => endSession(false));
+}
+
+async function moveHostIntoPipWindow(host: HTMLElement, api: DocumentPipApi): Promise<void> {
+    const width = PIP_WIDTH;
+    const height = Math.round(width * pictureAspect(host));
+    const win = await api.requestWindow({ height, width });
+    const parent = host.parentNode;
+    if (session || !parent) {
+        win.close();
+        return;
+    }
+    adoptHostIntoWindow(host, win);
 }
 
 /** Moves the player back into the page and closes the PiP window. */

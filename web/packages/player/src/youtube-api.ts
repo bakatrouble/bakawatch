@@ -10,29 +10,29 @@ import { YOUTUBE_PLAYER_STATE } from './youtube';
 // Subset of YT.Player used by the room player. Names match the official
 // IFrame Player API reference exactly.
 export interface YTPlayer {
-    playVideo(): void;
-    pauseVideo(): void;
-    seekTo(seconds: number, allowSeekAhead: boolean): void;
-    getCurrentTime(): number;
-    getDuration(): number;
-    getVideoData(): { title?: string };
-    setPlaybackRate(rate: number): void;
-    getPlaybackRate(): number;
-    getAvailablePlaybackRates(): number[];
-    getAvailableQualityLevels(): string[];
-    getPlaybackQuality(): string;
-    setPlaybackQuality(quality: string): void;
-    setVolume(volume: number): void;
-    getVolume(): number;
-    mute(): void;
-    unMute(): void;
-    isMuted(): boolean;
-    getPlayerState(): number;
-    cueVideoById(videoId: string): void;
-    getOptions(module?: string): string[];
-    getOption(module: string, option: string): unknown;
-    setOption(module: string, option: string, value: unknown): void;
-    destroy(): void;
+    playVideo: () => void;
+    pauseVideo: () => void;
+    seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+    getCurrentTime: () => number;
+    getDuration: () => number;
+    getVideoData: () => { title?: string };
+    setPlaybackRate: (rate: number) => void;
+    getPlaybackRate: () => number;
+    getAvailablePlaybackRates: () => number[];
+    getAvailableQualityLevels: () => string[];
+    getPlaybackQuality: () => string;
+    setPlaybackQuality: (quality: string) => void;
+    setVolume: (volume: number) => void;
+    getVolume: () => number;
+    mute: () => void;
+    unMute: () => void;
+    isMuted: () => boolean;
+    getPlayerState: () => number;
+    cueVideoById: (videoId: string) => void;
+    getOptions: (module?: string) => string[];
+    getOption: (module: string, option: string) => unknown;
+    setOption: (module: string, option: string, value: unknown) => void;
+    destroy: () => void;
 }
 
 interface YTNamespace {
@@ -79,10 +79,10 @@ export function loadYouTubeApi(): Promise<YTNamespace> {
         const tag = document.createElement('script');
         tag.src = IFRAME_API_SRC;
         tag.async = true;
-        tag.onerror = () => {
+        tag.addEventListener('error', () => {
             apiPromise = null;
             reject(new Error('youtube api script failed'));
-        };
+        });
         document.head.appendChild(tag);
     });
     return apiPromise;
@@ -136,8 +136,8 @@ export function readClock(player: YTPlayer | null): PlayerClock | null {
             return null;
         }
         return {
-            timeSec: Math.max(0, timeSec),
             rate: Number.isFinite(rate) && rate > 0 ? rate : 1,
+            timeSec: Math.max(0, timeSec),
         };
     } catch {
         return null;
@@ -149,9 +149,10 @@ export function readVolume(player: YTPlayer | null): { volume: number; muted: bo
         return null;
     }
     try {
+        const volume = Math.round(player.getVolume());
         return {
-            volume: Math.min(100, Math.max(0, Math.round(player.getVolume()))),
             muted: player.isMuted(),
+            volume: Math.min(100, Math.max(0, volume)),
         };
     } catch {
         return null;
@@ -170,8 +171,25 @@ interface CaptionSnapshot {
 
 // Caption track list via the captions module (getOptions/getOption, filled
 // after the player's onApiChange). Empty when the video has no captions.
+function captionTracksFrom(list: unknown): CaptionTrackInfo[] {
+    if (!Array.isArray(list)) {
+        return [];
+    }
+    return list
+        .filter(
+            (track): track is { languageCode: string; languageName?: string } =>
+                typeof track === 'object' &&
+                track !== null &&
+                typeof (track as { languageCode?: unknown }).languageCode === 'string',
+        )
+        .map((track) => ({
+            code: track.languageCode,
+            name: track.languageName ?? track.languageCode,
+        }));
+}
+
 export function readCaptions(player: YTPlayer | null): CaptionSnapshot {
-    const empty: CaptionSnapshot = { tracks: [], selected: null };
+    const empty: CaptionSnapshot = { selected: null, tracks: [] };
     if (!player) {
         return empty;
     }
@@ -179,26 +197,13 @@ export function readCaptions(player: YTPlayer | null): CaptionSnapshot {
         if (!(player.getOptions() ?? []).includes('captions')) {
             return empty;
         }
-        const list = player.getOption('captions', 'tracklist');
-        const tracks = Array.isArray(list)
-            ? list
-                  .filter(
-                      (track): track is { languageCode: string; languageName?: string } =>
-                          typeof track === 'object' &&
-                          track !== null &&
-                          typeof (track as { languageCode?: unknown }).languageCode === 'string',
-                  )
-                  .map((track) => ({
-                      code: track.languageCode,
-                      name: track.languageName ?? track.languageCode,
-                  }))
-            : [];
+        const tracks = captionTracksFrom(player.getOption('captions', 'tracklist'));
         const current = player.getOption('captions', 'track') as {
             languageCode?: unknown;
         } | null;
         return {
-            tracks,
             selected: typeof current?.languageCode === 'string' ? current.languageCode : null,
+            tracks,
         };
     } catch {
         return empty;
@@ -244,29 +249,35 @@ const QUALITY_RANK = new Map([
 
 // Human label for a YouTube quality id (`hd1080` → `1080p`).
 function qualityLabelFor(id: string): string {
-    const match = /^hd(\d+)$/.exec(id);
+    const match = /^hd(?<height>\d+)$/.exec(id);
     if (match) {
         return `${match[1]}p`;
     }
     switch (id) {
-        case 'large':
+        case 'large': {
             return '480p';
-        case 'medium':
+        }
+        case 'medium': {
             return '360p';
-        case 'small':
+        }
+        case 'small': {
             return '240p';
-        case 'tiny':
+        }
+        case 'tiny': {
             return '144p';
-        case 'highres':
+        }
+        case 'highres': {
             return 'High';
-        default:
+        }
+        default: {
             return id;
+        }
     }
 }
 
 // Sort quality ids best-first; unknown ids keep input order at the end.
 function sortQualityIds(ids: string[]): string[] {
-    return [...ids].sort((a, b) => {
+    return [...ids].toSorted((a, b) => {
         const rankA = QUALITY_RANK.get(a) ?? QUALITY_RANK.size;
         const rankB = QUALITY_RANK.get(b) ?? QUALITY_RANK.size;
         return rankA - rankB;

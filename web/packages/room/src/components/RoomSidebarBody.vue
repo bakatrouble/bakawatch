@@ -10,13 +10,14 @@ import type {
 // the viewer list. In the bottom sheet the viewers show only on their own
 // Watchers tab; the side panel always shows them below the other content.
 import { ref, watch } from 'vue';
+
 import type { useParticipantModeration } from '../composables/useParticipantModeration';
 import type { PresenceUser } from '../composables/useRoomFeed';
 import RoomActionLog from './logs/RoomActionLog.vue';
 import RoomPresence from './RoomPresence.vue';
 import type { SidebarTab } from './sidebar-tab';
 
-const props = defineProps<{
+const { panelTab } = defineProps<{
     panelTab: SidebarTab;
     sheetMode: boolean;
     canMutate: boolean;
@@ -32,7 +33,7 @@ const props = defineProps<{
 const TAB_ORDER: SidebarTab[] = ['playlist', 'logs', 'watchers'];
 const slideDirection = ref<'left' | 'right'>('right');
 watch(
-    () => props.panelTab,
+    () => panelTab,
     (next, prev) => {
         slideDirection.value =
             TAB_ORDER.indexOf(next) >= TAB_ORDER.indexOf(prev) ? 'right' : 'left';

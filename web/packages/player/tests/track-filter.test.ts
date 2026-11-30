@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { filterTracks } from '../src/track-filter';
 
 const tracks = [

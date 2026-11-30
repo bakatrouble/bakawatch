@@ -2,14 +2,15 @@
 import { api } from '@bakawatch/api/index.ts';
 import { useRegisterMutation } from '@bakawatch/api/mutations.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
-import { Alert } from '@bakawatch/ui/components/alert/index.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiAlert } from '@bakawatch/ui/components/alert/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { DialogHeader, DialogTitle } from '@bakawatch/ui/components/dialog/index.ts';
-import { Input as UiInput } from '@bakawatch/ui/components/input/index.ts';
-import { Label as UiLabel } from '@bakawatch/ui/components/label/index.ts';
-import { Separator } from '@bakawatch/ui/components/separator/index.ts';
-import * as v from 'valibot';
+import { UiInput } from '@bakawatch/ui/components/input/index.ts';
+import { UiLabel } from '@bakawatch/ui/components/label/index.ts';
+import { UiSeparator } from '@bakawatch/ui/components/separator/index.ts';
+import * as valibot from 'valibot';
 import { computed, ref } from 'vue';
+
 import { usePasswordMinLength } from '../../composables/usePasswordMinLength';
 
 const emit = defineEmits<{
@@ -28,16 +29,19 @@ const error = ref('');
 const minPassword = usePasswordMinLength();
 
 const schema = computed(() =>
-    v.object({
-        username: v.pipe(
-            v.string(),
-            v.minLength(3, 'Username needs 3–32 characters.'),
-            v.maxLength(32, 'Username needs 3–32 characters.'),
-            v.regex(/^[a-zA-Z0-9_.-]+$/, 'Username may use letters, digits, _ . -.'),
+    valibot.object({
+        password: valibot.pipe(
+            valibot.string(),
+            valibot.minLength(
+                minPassword.value,
+                `Password needs ${minPassword.value}+ characters.`,
+            ),
         ),
-        password: v.pipe(
-            v.string(),
-            v.minLength(minPassword.value, `Password needs ${minPassword.value}+ characters.`),
+        username: valibot.pipe(
+            valibot.string(),
+            valibot.minLength(3, 'Username needs 3–32 characters.'),
+            valibot.maxLength(32, 'Username needs 3–32 characters.'),
+            valibot.regex(/^[a-zA-Z0-9_.-]+$/, 'Username may use letters, digits, _ . -.'),
         ),
     }),
 );
@@ -46,26 +50,30 @@ function onOidc(): void {
     api.auth.startOidcLogin();
 }
 
-async function onSubmit(): Promise<void> {
-    const parsed = v.safeParse(schema.value, {
-        username: username.value,
-        password: password.value,
-    });
-    if (!parsed.success) {
-        error.value = parsed.issues.map((i) => i.message).join(' ');
-        return;
-    }
+async function submitCredentials(output: { password: string; username: string }): Promise<void> {
     busy.value = true;
     error.value = '';
     try {
-        await registerMutation.mutateAsync(parsed.output);
+        await registerMutation.mutateAsync(output);
         await fetchMe();
         emit('success');
-    } catch (err) {
-        error.value = err instanceof Error ? err.message : 'Sign up failed.';
+    } catch (error_) {
+        error.value = error_ instanceof Error ? error_.message : 'Sign up failed.';
     } finally {
         busy.value = false;
     }
+}
+
+async function onSubmit(): Promise<void> {
+    const parsed = valibot.safeParse(schema.value, {
+        password: password.value,
+        username: username.value,
+    });
+    if (!parsed.success) {
+        error.value = parsed.issues.map((issue) => issue.message).join(' ');
+        return;
+    }
+    await submitCredentials(parsed.output);
 }
 </script>
 
@@ -104,12 +112,12 @@ async function onSubmit(): Promise<void> {
         </ui-button>
     </form>
 
-    <alert v-if="error !== ''" variant="destructive" class="mt-4" :title="error" />
+    <ui-alert v-if="error !== ''" variant="destructive" class="mt-4" :title="error" />
 
     <div class="my-2 flex items-center gap-3">
-        <separator class="flex-1" />
+        <ui-separator class="flex-1" />
         <span class="text-xs text-muted-foreground uppercase">or continue with</span>
-        <separator class="flex-1" />
+        <ui-separator class="flex-1" />
     </div>
     <ui-button variant="outline" type="button" class="w-full" :disabled="busy" @click="onOidc">
         Continue with OIDC

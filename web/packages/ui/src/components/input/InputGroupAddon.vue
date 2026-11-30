@@ -7,9 +7,7 @@ interface Props {
     align?: 'inline' | 'block';
 }
 
-const props = withDefaults(defineProps<Props>(), {
-    align: 'inline',
-});
+const { class: className } = defineProps<Props>();
 </script>
 
 <template>
@@ -21,7 +19,7 @@ const props = withDefaults(defineProps<Props>(), {
                 'flex shrink-0 items-center justify-center px-3 text-sm text-muted-foreground select-none',
                 'border-input first:rounded-l-[calc(var(--radius)-1px)] last:rounded-r-[calc(var(--radius)-1px)]',
                 'border-r first:border-l-0 last:border-r-0',
-                props.class,
+                className,
             )
         "
     >

@@ -49,38 +49,38 @@ export const SPONSOR_CATEGORIES: readonly string[] = [
 ];
 
 export const SPONSOR_CATEGORY_LABELS: Readonly<Record<string, string>> = {
-    sponsor: 'Sponsor',
-    selfpromo: 'Self-promo',
+    filler: 'Filler',
     interaction: 'Interaction reminder',
     intro: 'Intro',
+    music_offtopic: 'Off-topic music',
     outro: 'Outro',
     preview: 'Preview',
-    filler: 'Filler',
-    music_offtopic: 'Off-topic music',
+    selfpromo: 'Self-promo',
+    sponsor: 'Sponsor',
 };
 
 // Bar colors per category, as the SponsorBlock community draws them.
 const SPONSOR_CATEGORY_COLORS: Readonly<Record<string, string>> = {
-    sponsor: '#00d400',
-    selfpromo: '#ffff00',
+    filler: '#7300ff',
     interaction: '#cc00ff',
     intro: '#00ffff',
+    music_offtopic: '#ff9900',
     outro: '#0202ed',
     preview: '#008fd6',
-    filler: '#7300ff',
-    music_offtopic: '#ff9900',
+    selfpromo: '#ffff00',
+    sponsor: '#00d400',
 };
 
 // The server's defaults: sponsor, self-promo and interaction reminders are
 // skipped; the rest is only shown. Used when a snapshot has no settings.
 export const DEFAULT_SPONSOR_SETTINGS: SponsorBlockSettings = {
-    enabled: true,
     categories: Object.fromEntries(
         SPONSOR_CATEGORIES.map((category) => [
             category,
             ['sponsor', 'selfpromo', 'interaction'].includes(category) ? 'skip' : 'show',
         ]),
     ) as Record<string, SponsorMode>,
+    enabled: true,
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -112,44 +112,50 @@ export function parseSponsorSettings(raw: unknown): SponsorBlockSettings | null 
             categories[category] = mode;
         }
     }
-    return { enabled: record.enabled, categories };
+    return { categories, enabled: record.enabled };
 }
 
 // Wire `sponsorSegments` (`{startMs, endMs, category, actionType}`) as seconds,
 // sorted by start. Malformed entries and unknown categories are dropped. The
 // result has no mode yet; `visibleSponsorMarks` adds it.
-export function parseSponsorSegments(raw: unknown): Array<Omit<SponsorMark, 'mode'>> {
+export function parseSponsorSegments(raw: unknown): Omit<SponsorMark, 'mode'>[] {
     if (!Array.isArray(raw)) {
         return [];
     }
-    const marks: Array<Omit<SponsorMark, 'mode'>> = [];
+    const marks: Omit<SponsorMark, 'mode'>[] = [];
     for (const entry of raw) {
         const record = asRecord(entry);
-        if (!record) {
-            continue;
+        if (record) {
+            const segment = sponsorSegmentOf(record);
+            if (segment) {
+                marks.push(segment);
+            }
         }
-        const { startMs, endMs, category } = record;
-        if (
-            typeof startMs !== 'number' ||
-            typeof endMs !== 'number' ||
-            !Number.isFinite(startMs) ||
-            !Number.isFinite(endMs) ||
-            startMs < 0 ||
-            endMs <= startMs ||
-            typeof category !== 'string' ||
-            !SPONSOR_CATEGORIES.includes(category)
-        ) {
-            continue;
-        }
-        marks.push({ startSec: startMs / 1000, endSec: endMs / 1000, category });
     }
-    return marks.sort((a, b) => a.startSec - b.startSec);
+    return marks.toSorted((a, b) => a.startSec - b.startSec);
+}
+
+function sponsorSegmentOf(record: Record<string, unknown>): Omit<SponsorMark, 'mode'> | null {
+    const { startMs, endMs, category } = record;
+    if (
+        typeof startMs !== 'number' ||
+        typeof endMs !== 'number' ||
+        !Number.isFinite(startMs) ||
+        !Number.isFinite(endMs) ||
+        startMs < 0 ||
+        endMs <= startMs ||
+        typeof category !== 'string' ||
+        !SPONSOR_CATEGORIES.includes(category)
+    ) {
+        return null;
+    }
+    return { category, endSec: endMs / 1000, startSec: startMs / 1000 };
 }
 
 // The segments the room shows: none when SponsorBlock is off for the room,
 // and none in a category the room set to `off`.
 export function visibleSponsorMarks(
-    segments: Array<Omit<SponsorMark, 'mode'>>,
+    segments: Omit<SponsorMark, 'mode'>[],
     settings: SponsorBlockSettings,
 ): SponsorMark[] {
     if (!settings.enabled) {
@@ -176,7 +182,7 @@ function parseSkip(raw: unknown): SponsorSkipView | null {
     ) {
         return null;
     }
-    return { startSec: startMs / 1000, endSec: endMs / 1000, category, atMs };
+    return { atMs, category, endSec: endMs / 1000, startSec: startMs / 1000 };
 }
 
 // The wire `sponsor` block of the room clock. Null when the room has no
@@ -188,8 +194,8 @@ export function parseSponsorPlayback(raw: unknown): SponsorPlaybackView | null {
     }
     return {
         itemId: typeof record.itemId === 'string' ? record.itemId : '',
-        pending: parseSkip(record.pending),
         lastSkip: parseSkip(record.lastSkip),
+        pending: parseSkip(record.pending),
     };
 }
 
@@ -235,8 +241,8 @@ export function sponsorMarkStyle(
     const end = Math.min(duration, Math.max(start, mark.endSec));
     const color = SPONSOR_CATEGORY_COLORS[mark.category] ?? '#ffffff';
     return {
+        background: color,
         left: `${(start / duration) * 100}%`,
         width: `${((end - start) / duration) * 100}%`,
-        background: color,
     };
 }

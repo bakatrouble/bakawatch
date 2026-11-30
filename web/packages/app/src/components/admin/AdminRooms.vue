@@ -6,7 +6,7 @@ import { ApiError } from '@bakawatch/api/index.ts';
 import { useDeleteRoomMutation } from '@bakawatch/api/mutations.ts';
 import { useAdminRoomsQuery } from '@bakawatch/api/queries.ts';
 import DeleteRoomDialog from '@bakawatch/room/components/DeleteRoomDialog.vue';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { computed, ref } from 'vue';
 
 const roomsQuery = useAdminRoomsQuery();
@@ -29,6 +29,22 @@ const deleteError = ref('');
 // DELETE /api/rooms/{id} responses: 204 clears the dialog
 // and the invalidated table refetches; 400/401/403/404 stay inline in
 // the dialog, which stays open.
+function deleteFailureMessage(failure: unknown): string {
+    if (failure instanceof ApiError && failure.code === 'confirm-mismatch') {
+        return 'Confirmation does not match the room slug.';
+    }
+    if (failure instanceof ApiError && failure.code === 'not-logged-in') {
+        return 'Log in as a site admin to delete rooms.';
+    }
+    if (failure instanceof ApiError && failure.code === 'not-allowed') {
+        return 'You are not allowed to delete rooms.';
+    }
+    if (failure instanceof ApiError && failure.code === 'not-found') {
+        return 'Room not found. It may already have been deleted.';
+    }
+    return failure instanceof Error ? failure.message : 'Delete failed.';
+}
+
 async function onConfirmDelete(typed: string): Promise<void> {
     if (!pending.value) {
         return;
@@ -36,20 +52,10 @@ async function onConfirmDelete(typed: string): Promise<void> {
     busy.value = true;
     deleteError.value = '';
     try {
-        await deleteRoomMutation.mutateAsync({ id: pending.value.id, confirm: typed });
+        await deleteRoomMutation.mutateAsync({ confirm: typed, id: pending.value.id });
         pending.value = null;
-    } catch (err) {
-        if (err instanceof ApiError && err.code === 'confirm-mismatch') {
-            deleteError.value = 'Confirmation does not match the room slug.';
-        } else if (err instanceof ApiError && err.code === 'not-logged-in') {
-            deleteError.value = 'Log in as a site admin to delete rooms.';
-        } else if (err instanceof ApiError && err.code === 'not-allowed') {
-            deleteError.value = 'You are not allowed to delete rooms.';
-        } else if (err instanceof ApiError && err.code === 'not-found') {
-            deleteError.value = 'Room not found. It may already have been deleted.';
-        } else {
-            deleteError.value = err instanceof Error ? err.message : 'Delete failed.';
-        }
+    } catch (error_) {
+        deleteError.value = deleteFailureMessage(error_);
     } finally {
         busy.value = false;
     }

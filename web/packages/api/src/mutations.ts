@@ -2,19 +2,20 @@
 // ./http stay the mutation functions, unchanged; each mutation invalidates
 // the query keys it affects (see ./queries).
 import { defineMutation, useQueryCache } from '@pinia/colada';
+
 import {
     type AuthCredentials,
+    type MediaCheckRequest,
+    type PasswordChangeRequest,
+    type UpdateUserPatch,
     changePassword,
     checkMedia,
     deleteAccount,
     deleteRoom,
     login,
     logout,
-    type MediaCheckRequest,
-    type PasswordChangeRequest,
     register,
     setDisplayName,
-    type UpdateUserPatch,
     unlinkOidc,
     updateUser,
 } from './http';

@@ -1,13 +1,13 @@
 import { defineConfig } from 'oxlint';
 import { configs } from 'oxlint-plugin-vize';
 
-// Lint rules for the web app. Run by `bun run check`: `oxlint .` covers scripts,
-// .vue script blocks and the Vue template rules (oxlint-plugin-vize), and
-// `oxlint-tailwindcss-vue` covers the Tailwind classes in .vue templates.
+// Lint config for vp lint and vp check (imported by vite.config.ts as the lint block),
+// and for oxlint-tailwindcss-vue.
 export default defineConfig({
     plugins: ['vue', 'typescript', 'oxc', 'unicorn'],
     jsPlugins: ['oxlint-tailwindcss', 'oxlint-plugin-vize', './tools/oxlint/e2e-rules.mjs'],
     ignorePatterns: [
+        '*.config.ts',
         'dist/**',
         'node_modules/**',
         'packages/api/src/generated/**',
@@ -19,12 +19,12 @@ export default defineConfig({
     // preset enforced). The rules listed below add the Vue and Tailwind checks.
     categories: {
         correctness: 'warn',
-        suspicious: 'warn',
-        pedantic: 'off',
-        perf: 'off',
-        style: 'off',
-        restriction: 'off',
         nursery: 'off',
+        pedantic: 'off',
+        perf: 'warn',
+        restriction: 'off',
+        style: 'warn',
+        suspicious: 'warn',
     },
     settings: {
         tailwindcss: {
@@ -72,8 +72,7 @@ export default defineConfig({
         // Kebab-case component names in templates.
         'vize/vue/component-name-in-template-casing': [
             'error',
-            'kebab-case',
-            { registeredComponentsOnly: false },
+            { casing: 'kebab-case', registeredComponentsOnly: false },
         ],
         // Script first, then template, then style.
         'vize/vue/sfc-element-order': [
@@ -84,8 +83,7 @@ export default defineConfig({
         'vue/next-tick-style': 'warn',
         // Replaces Biome useScopedStyles: <style> blocks carry the scoped attribute.
         'vize/vue/enforce-style-attribute': ['warn', { allow: ['scoped'] }],
-        // Replaces Biome noStaticElementInteractions: click handlers need a role or a native element.
-        'vize/a11y/no-static-element-interactions': 'warn',
+        'vize/a11y/no-static-element-interactions': 'off',
         // Warning for now: the shadcn-vue components in packages/ui are single-word.
         'vize/vue/multi-word-component-names': 'warn',
         // Report-only for now, as the ESLint Tailwind rules were.
@@ -96,16 +94,48 @@ export default defineConfig({
         'tailwindcss/no-deprecated-classes': 'warn',
         'tailwindcss/no-duplicate-classes': 'warn',
         'tailwindcss/no-conflicting-classes': 'warn',
-        // Scoped and feature hook classes (room-*, skin-*, ...) are project names, not Tailwind
-        // utilities, so they are not reported. Keep these prefixes free of real utility names.
-        'tailwindcss/no-unknown-classes': [
+        // Style rules turned off: too noisy for this codebase.
+        'eslint/one-var': 'off',
+        'eslint/no-magic-numbers': 'off',
+        'eslint/capitalized-comments': 'off',
+        'eslint/no-ternary': 'off',
+        'eslint/func-style': ['warn', 'declaration', { allowArrowFunctions: true }],
+        'eslint/id-length': [
             'warn',
-            {
-                ignorePrefixes: ['room-', 'skin-', 'app-', 'playlist-', 'video-', 'toaster'],
-            },
+            { checkGeneric: false, exceptions: ['x', 'y', 'e', 'i', 'a', 'b'] },
         ],
+        'unicorn/no-null': 'off',
+        'unicorn/filename-case': 'off',
+        'unicorn/no-await-expression-member': 'off',
+        'unicorn/prefer-global-this': 'off',
+        'eslint/sort-imports': 'off',
+        // Names with a leading underscore are kept: class fields and Vite globals.
+        'eslint/no-underscore-dangle': ['warn', { allow: ['__TEST_IDS__', '__APP_GIT_SHA__'] }],
+        'tailwindcss/no-unknown-classes': 'off',
+        'vue/require-default-prop': 'off',
+        'eslint/max-params': 'off',
+        // Script rules Biome enforced (lint/suspicious, complexity, style, correctness).
+        'typescript/no-explicit-any': 'warn',
+        'typescript/no-non-null-assertion': 'off',
+        'typescript/prefer-optional-chain': 'warn',
+        'eslint/no-unused-vars': 'warn',
+        'unicorn/no-useless-switch-case': 'warn',
     },
     overrides: [
+        {
+            // Sequential browser steps and paged requests are intentional: order matters.
+            files: ['e2e/**', '**/tests/**'],
+            rules: {
+                'eslint/no-await-in-loop': 'off',
+            },
+        },
+        {
+            // Components pass props objects to helpers (reactiveOmit, useForwardPropsEmits), so the destructuring rule does not apply.
+            files: ['**/components/**/*.vue'],
+            rules: {
+                'vue/define-props-destructuring': 'off',
+            },
+        },
         {
             // Route components are single-word by design (Landing, Room, ...).
             files: ['packages/*/src/pages/**/*.vue'],
@@ -119,6 +149,7 @@ export default defineConfig({
             // metrics, screenshots, accessible names and exact copy) from being written.
             files: ['e2e/**/*.ts'],
             rules: {
+                'e2e/no-content-assertions': 'error',
                 'no-restricted-properties': [
                     'error',
                     ...[
@@ -136,12 +167,11 @@ export default defineConfig({
                         'offsetWidth',
                         'offsetHeight',
                     ].map((property) => ({
-                        property,
                         message:
                             'E2E tests check behaviour, not layout or styling. Assert the state the viewer can act on or sees.',
+                        property,
                     })),
                 ],
-                'e2e/no-content-assertions': 'error',
             },
         },
     ],

@@ -1,8 +1,10 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiBadge' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
 import { Primitive } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
+
 import { badgeVariants } from './badge.variants.ts';
 
 // Inlined unions: SFC compiler can't extract runtime props from

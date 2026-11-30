@@ -5,9 +5,8 @@
 // is re-exported through usePlaylist.
 
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
-import type { ChapterMark } from '@bakawatch/player/chapters.ts';
-import { parseChapters } from '@bakawatch/player/chapters.ts';
-import { parseSponsorSegments, type SponsorMark } from '@bakawatch/player/sponsorblock.ts';
+import { type ChapterMark, parseChapters } from '@bakawatch/player/chapters.ts';
+import { type SponsorMark, parseSponsorSegments } from '@bakawatch/player/sponsorblock.ts';
 
 export interface PlaylistPreviewEntry {
     entryId: string;
@@ -65,7 +64,7 @@ export interface PlaylistSnapshotItem {
     chapters: ChapterMark[];
     // SponsorBlock segments of the item, without the room's modes:
     // the room settings decide what shows (see visibleSponsorMarks).
-    sponsorSegments: Array<Omit<SponsorMark, 'mode'>>;
+    sponsorSegments: Omit<SponsorMark, 'mode'>[];
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -105,14 +104,14 @@ function parsePreviewEntry(raw: unknown, fallbackIndex: number): PlaylistPreview
     }
     const index = asFiniteNumber(record.index);
     return {
+        duplicate: record.duplicate === true,
+        durationSeconds: asFiniteNumber(record.durationSeconds),
         entryId,
         index: index === null ? fallbackIndex : Math.floor(index),
-        title,
-        durationSeconds: asFiniteNumber(record.durationSeconds),
         isLive: record.isLive === true,
-        duplicate: record.duplicate === true,
-        unavailable: asString(record.unavailable),
         thumbnailUrl: asString(record.thumbnailUrl),
+        title,
+        unavailable: asString(record.unavailable),
     };
 }
 
@@ -137,10 +136,10 @@ export function parsePlaylistPreview(message: WireMessage): PlaylistPreviewState
         }
     });
     return {
-        previewId,
         entries,
-        truncated: frame.truncated === true,
+        previewId,
         totalCount: asFiniteNumber(frame.totalCount),
+        truncated: frame.truncated === true,
     };
 }
 
@@ -158,19 +157,19 @@ export function parseSnapshotItem(raw: unknown): PlaylistSnapshotItem | null {
     }
     const name = asString(record.name) ?? '';
     return {
-        id,
-        name,
-        ingestStatus: asString(record.ingestStatus) ?? '',
-        ingestError: asString(record.ingestError),
-        durationSeconds: asFiniteNumber(record.durationSeconds),
-        isLive: record.isLive === true,
-        sourceUrl: asString(record.sourceUrl) ?? '',
-        playableUrl: asString(record.playableUrl) ?? '',
-        thumbnailUrl: asString(record.thumbnailUrl),
         author: asString(record.author),
-        mimeType: asString(record.localMimeType),
         chapters: parseChapters(record.chapters),
+        durationSeconds: asFiniteNumber(record.durationSeconds),
+        id,
+        ingestError: asString(record.ingestError),
+        ingestStatus: asString(record.ingestStatus) ?? '',
+        isLive: record.isLive === true,
+        mimeType: asString(record.localMimeType),
+        name,
+        playableUrl: asString(record.playableUrl) ?? '',
+        sourceUrl: asString(record.sourceUrl) ?? '',
         sponsorSegments: parseSponsorSegments(record.sponsorSegments),
+        thumbnailUrl: asString(record.thumbnailUrl),
     };
 }
 
@@ -188,12 +187,7 @@ export function parseRoomErrorText(message: WireMessage): string | null {
 // Snapshot playlist rows, dropping malformed entries. The server nests the
 // playlist under `state.playlist`; accept the old flat shape too.
 export function parseSnapshotItems(frame: WireMessage): PlaylistSnapshotItem[] {
-    const state = asRecord(frame.state);
-    const rawList = Array.isArray(frame.playlist)
-        ? frame.playlist
-        : state && Array.isArray(state.playlist)
-          ? state.playlist
-          : null;
+    const rawList = pickRawList(frame);
     if (!rawList) {
         return [];
     }
@@ -207,30 +201,50 @@ export function parseSnapshotItems(frame: WireMessage): PlaylistSnapshotItem[] {
     return items;
 }
 
+function pickRawList(frame: WireMessage): unknown[] | null {
+    if (Array.isArray(frame.playlist)) {
+        return frame.playlist;
+    }
+    const state = asRecord(frame.state);
+    if (state && Array.isArray(state.playlist)) {
+        return state.playlist;
+    }
+    return null;
+}
+
+function addParticipantNames(names: Map<string, string>, raw: unknown[]): void {
+    for (const participant of raw) {
+        const record = asRecord(participant);
+        const userId = record ? asString(record.userId) : null;
+        const username = record ? asString(record.username) : null;
+        if (userId && username) {
+            names.set(userId, username);
+        }
+    }
+}
+
+function addMapNames(names: Map<string, string>, raw: unknown): void {
+    const map = asRecord(raw);
+    if (!map) {
+        return;
+    }
+    for (const [userId, entry] of Object.entries(map)) {
+        const username = asRecord(entry)?.username;
+        if (typeof username === 'string' && username !== '') {
+            names.set(userId, username);
+        }
+    }
+}
+
 // Display names keyed by user id from a snapshot frame: the server sends an
 // id-keyed map, the generated contract an array; accept both.
 export function snapshotDisplayNames(frame: WireMessage): Map<string, string> {
     const names = new Map<string, string>();
     const raw = frame.participants;
     if (Array.isArray(raw)) {
-        for (const participant of raw) {
-            const record = asRecord(participant);
-            const userId = record ? asString(record.userId) : null;
-            const username = record ? asString(record.username) : null;
-            if (userId && username) {
-                names.set(userId, username);
-            }
-        }
-        return names;
-    }
-    const map = asRecord(raw);
-    if (map) {
-        for (const [userId, entry] of Object.entries(map)) {
-            const username = asRecord(entry)?.username;
-            if (typeof username === 'string' && username !== '') {
-                names.set(userId, username);
-            }
-        }
+        addParticipantNames(names, raw);
+    } else {
+        addMapNames(names, raw);
     }
     return names;
 }
@@ -270,35 +284,35 @@ export function describePlaylistRow(item: PlaylistRowInput | null | undefined): 
     if (status === 'ready') {
         return {
             label,
+            showDuration: true,
+            showThumbnail: true,
             statusKind: 'ready',
             statusText: 'ready',
-            showThumbnail: true,
-            showDuration: true,
         };
     }
     if (status === 'resolving') {
         return {
             label,
+            showDuration: false,
+            showThumbnail: false,
             statusKind: 'resolving',
             statusText: 'Resolving...',
-            showThumbnail: false,
-            showDuration: false,
         };
     }
     if (status === 'error') {
         return {
             label,
+            showDuration: false,
+            showThumbnail: false,
             statusKind: 'error',
             statusText: nonBlank(item?.ingestError) ?? 'error',
-            showThumbnail: false,
-            showDuration: false,
         };
     }
     return {
         label,
+        showDuration: false,
+        showThumbnail: false,
         statusKind: 'unknown',
         statusText: status === '' ? 'unknown' : status,
-        showThumbnail: false,
-        showDuration: false,
     };
 }

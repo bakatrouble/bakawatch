@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
+
 import {
+    type ReportableItem,
     createOncePerItem,
     durationToReport,
     errorToReport,
-    type ReportableItem,
     titleToReport,
 } from '../src/item-reports';
 
 function item(overrides: Partial<ReportableItem> = {}): ReportableItem {
-    return { id: 'item-1', name: 'Clip', ingestStatus: 'ready', ...overrides };
+    return { id: 'item-1', ingestStatus: 'ready', name: 'Clip', ...overrides };
 }
 
 describe('errorToReport', () => {

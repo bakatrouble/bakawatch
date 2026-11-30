@@ -1,10 +1,10 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiToggle' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { ToggleEmits } from 'reka-ui';
-import { Toggle, useForwardPropsEmits } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { computed, getCurrentInstance } from 'vue';
+import { type ToggleEmits, Toggle, useForwardPropsEmits } from 'reka-ui';
+import { type HTMLAttributes, computed, getCurrentInstance } from 'vue';
+
 import { toggleVariants } from './toggle.variants.ts';
 
 // Inlined unions for variant/size: Vue's SFC compiler can't extract
@@ -27,9 +27,9 @@ const props = withDefaults(
         required?: boolean;
     }>(),
     {
-        variant: 'default',
-        size: 'default',
         disabled: false,
+        size: 'default',
+        variant: 'default',
     },
 );
 
@@ -46,8 +46,12 @@ const userPassedModelValue = computed(() => {
 });
 
 const toggleStateBindings = computed(() => {
-    if (isControlled.value) return { 'model-value': props.modelValue };
-    if (userPassedModelValue.value) return { 'default-value': Boolean(props.modelValue) };
+    if (isControlled.value) {
+        return { 'model-value': props.modelValue };
+    }
+    if (userPassedModelValue.value) {
+        return { 'default-value': Boolean(props.modelValue) };
+    }
     return { 'default-value': false };
 });
 </script>

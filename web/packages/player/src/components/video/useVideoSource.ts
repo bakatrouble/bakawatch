@@ -5,7 +5,8 @@
 // retried once without the attribute, playback first.
 
 import { recordMediaSpan } from '@bakawatch/shared/telemetry/media-span.ts';
-import { nextTick, ref } from 'vue';
+import { type Ref, nextTick, ref } from 'vue';
+
 import type { PlayableMedia } from './useVideoJsControls';
 import { isCrossOriginSource, isHlsMime, sourceForLoaded } from './video-source';
 
@@ -38,150 +39,230 @@ interface VideoSourceOptions {
     fetchImpl?: typeof fetch;
 }
 
-export function useVideoSource(options: VideoSourceOptions) {
-    const pageOrigin = options.pageOrigin ?? window.location.origin;
-    const fetchStatus = options.fetchImpl ?? fetch;
-    // The proxy source whose re-resolve is awaited, and the bound on that wait.
-    let resolvingSrc: string | null = null;
-    let resolvingTimer: ReturnType<typeof setTimeout> | null = null;
-    // The resolved playback engine: the useHls prop (extension-based URLs) plus
-    // extensionless proxy URLs whose probed Content-Type is an HLS manifest.
-    const isHlsMedia = ref(options.useHls());
-    // Whether the media element loads the source in CORS mode.
-    const crossOrigin = ref(false);
-    // A source that already refused CORS: retried plainly from then on.
-    let corsRejectedFor: string | null = null;
+interface VideoSourceState {
+    /** A source that already refused CORS: retried plainly from then on. */
+    corsRejectedFor: string | null;
+    /** Whether the media element loads the source in CORS mode. */
+    crossOrigin: Ref<boolean>;
+    fetchStatus: typeof fetch;
+    /** The resolved playback engine. */
+    isHlsMedia: Ref<boolean>;
+    pageOrigin: string;
+    /** The proxy source whose re-resolve is awaited, and the bound on that wait. */
+    resolvingSrc: string | null;
+    resolvingTimer: ReturnType<typeof setTimeout> | null;
+    /** Latest request wins: a slow HEAD for an old source never overwrites a newer one. */
+    sourceSeq: number;
+}
 
-    function wantsCrossOrigin(src: string): boolean {
-        return src !== corsRejectedFor && isCrossOriginSource(src, pageOrigin);
+type LoadedSource = Awaited<ReturnType<typeof sourceForLoaded>>;
+
+function createState(options: VideoSourceOptions): VideoSourceState {
+    return {
+        corsRejectedFor: null,
+        crossOrigin: ref(false),
+        fetchStatus: options.fetchImpl ?? fetch,
+        isHlsMedia: ref(options.useHls()),
+        pageOrigin: options.pageOrigin ?? window.location.origin,
+        resolvingSrc: null,
+        resolvingTimer: null,
+        sourceSeq: 0,
+    };
+}
+
+function wantsCrossOrigin(
+    src: string,
+    corsRejectedFor: string | null,
+    pageOrigin: string,
+): boolean {
+    return src !== corsRejectedFor && isCrossOriginSource(src, pageOrigin);
+}
+
+function clearResolving(state: VideoSourceState): void {
+    state.resolvingSrc = null;
+    if (state.resolvingTimer !== null) {
+        clearTimeout(state.resolvingTimer);
+        state.resolvingTimer = null;
     }
+}
 
-    function clearResolving(): void {
-        resolvingSrc = null;
-        if (resolvingTimer !== null) {
-            clearTimeout(resolvingTimer);
-            resolvingTimer = null;
-        }
+// One-byte GET of a proxy source. An expired upstream link answers 409,
+// and that answer starts the server-side re-resolve. The body is dropped unread.
+async function proxyStatus(state: VideoSourceState, src: string): Promise<number | null> {
+    try {
+        const response = await state.fetchStatus(src, { headers: { Range: 'bytes=0-0' } });
+        void response.body?.cancel();
+        return response.status;
+    } catch {
+        return null;
     }
+}
 
-    // One-byte GET of a proxy source. An expired upstream link answers 409,
-    // and that answer starts the server-side re-resolve. The body is dropped unread.
-    async function proxyStatus(src: string): Promise<number | null> {
-        try {
-            const response = await fetchStatus(src, { headers: { Range: 'bytes=0-0' } });
-            void response.body?.cancel();
-            return response.status;
-        } catch {
-            return null;
-        }
-    }
-
-    // A failed proxy source: a 409 means the item's link expired and the server
-    // is re-resolving it, so the viewer sees "resolving" until the new source
-    // arrives (applySource clears it). Any other answer is a real failure. The
-    // wait is bounded by RESOLVING_TIMEOUT_MS.
-    async function onProxyError(src: string): Promise<void> {
-        const status = await proxyStatus(src);
-        if (src !== options.src()) {
-            return;
-        }
-        if (status !== 409 || options.onResolving === undefined) {
+function scheduleResolvingTimeout(
+    options: VideoSourceOptions,
+    state: VideoSourceState,
+    src: string,
+): void {
+    state.resolvingTimer = setTimeout(() => {
+        state.resolvingTimer = null;
+        if (state.resolvingSrc === src) {
+            state.resolvingSrc = null;
             options.onError();
-            return;
         }
-        clearResolving();
-        resolvingSrc = src;
-        options.onResolving();
-        resolvingTimer = setTimeout(() => {
-            resolvingTimer = null;
-            if (resolvingSrc === src) {
-                resolvingSrc = null;
-                options.onError();
-            }
-        }, RESOLVING_TIMEOUT_MS);
-    }
+    }, RESOLVING_TIMEOUT_MS);
+}
 
-    // Latest request wins: a slow HEAD for an old source never overwrites a newer one.
-    let sourceSeq = 0;
-    function applySource(): void {
-        const src = options.src();
-        if (src === '') {
-            return;
-        }
-        if (src !== resolvingSrc) {
-            clearResolving();
-        }
-        const seq = ++sourceSeq;
-        void sourceForLoaded(src, options.useHls(), options.mimeType()).then(async (source) => {
-            if (seq !== sourceSeq) {
-                return;
-            }
-            // An HLS manifest behind an extensionless proxy URL needs the hlsjs
-            // engine, which native playback cannot handle.
-            const hls = options.useHls() || isHlsMime(source.type);
-            if (hls !== isHlsMedia.value) {
-                isHlsMedia.value = hls;
-                await nextTick();
-                if (seq !== sourceSeq) {
-                    return;
-                }
-            }
-            // The attribute must be in place before the source is assigned.
-            // MSE sources (hlsjs) read the same either way, so only progressive
-            // ones take CORS mode.
-            const cors = !hls && wantsCrossOrigin(src);
-            if (cors !== crossOrigin.value) {
-                crossOrigin.value = cors;
-                await nextTick();
-                if (seq !== sourceSeq) {
-                    return;
-                }
-            }
-            const media = options.media();
-            if (!media) {
-                return;
-            }
-            try {
-                if (isHlsMedia.value) {
-                    (media as HlsJsMedia).source = { src: source.src, type: source.type };
-                } else {
-                    (media as HTMLVideoElement).src = source.src;
-                }
-            } catch {
-                // Media mid-rebuild; the next snapshot retries.
-            }
-        });
+// A failed proxy source: a 409 means the item's link expired and the server
+// is re-resolving it, so the viewer sees "resolving" until the new source
+// arrives (applySource clears it). Any other answer is a real failure. The
+// wait is bounded by RESOLVING_TIMEOUT_MS.
+async function onProxyError(
+    options: VideoSourceOptions,
+    state: VideoSourceState,
+    src: string,
+): Promise<void> {
+    const status = await proxyStatus(state, src);
+    if (src !== options.src()) {
+        return;
     }
-
-    // A load refused in CORS mode (a host without CORS headers) is retried
-    // without the attribute; the glow stays off for that source.
-    function onMediaError(): void {
-        const src = options.src();
-        if (crossOrigin.value && corsRejectedFor !== src) {
-            recordMediaSpan(
-                'player.media-retry',
-                { 'media.retry': 'cors', 'media.hls': isHlsMedia.value },
-                false,
-            );
-            corsRejectedFor = src;
-            crossOrigin.value = false;
-            // The attribute has to be gone before the source is assigned again.
-            options.media()?.removeAttribute('crossorigin');
-            applySource();
-            return;
-        }
-        if (src.startsWith(PROXY_PREFIX)) {
-            void onProxyError(src);
-            return;
-        }
+    if (status !== 409 || options.onResolving === undefined) {
         options.onError();
+        return;
     }
+    clearResolving(state);
+    state.resolvingSrc = src;
+    options.onResolving();
+    scheduleResolvingTimeout(options, state, src);
+}
 
-    // Drop any in-flight load (the media element is going away).
-    function cancel(): void {
-        sourceSeq += 1;
-        clearResolving();
+// Switch the engine ref, then wait a tick so the media element is re-rendered
+// before the source is assigned. False when a newer request took over meanwhile.
+async function syncEngine(state: VideoSourceState, hls: boolean, seq: number): Promise<boolean> {
+    if (hls === state.isHlsMedia.value) {
+        return true;
     }
+    state.isHlsMedia.value = hls;
+    await nextTick();
+    return seq === state.sourceSeq;
+}
 
-    return { isHlsMedia, crossOrigin, applySource, onMediaError, cancel };
+// Same for the CORS attribute: it must be in place before the source is assigned.
+async function syncCors(state: VideoSourceState, cors: boolean, seq: number): Promise<boolean> {
+    if (cors === state.crossOrigin.value) {
+        return true;
+    }
+    state.crossOrigin.value = cors;
+    await nextTick();
+    return seq === state.sourceSeq;
+}
+
+function assignSource(
+    options: VideoSourceOptions,
+    state: VideoSourceState,
+    source: LoadedSource,
+): void {
+    const media = options.media();
+    if (!media) {
+        return;
+    }
+    try {
+        if (state.isHlsMedia.value) {
+            (media as HlsJsMedia).source = { src: source.src, type: source.type };
+        } else {
+            (media as HTMLVideoElement).src = source.src;
+        }
+    } catch {
+        // Media mid-rebuild; the next snapshot retries.
+    }
+}
+
+async function applyLoadedSource(
+    options: VideoSourceOptions,
+    state: VideoSourceState,
+    request: { seq: number; source: LoadedSource; src: string },
+): Promise<void> {
+    const { seq, source, src } = request;
+    // An HLS manifest behind an extensionless proxy URL needs the hlsjs
+    // engine, which native playback cannot handle.
+    const hls = options.useHls() || isHlsMime(source.type);
+    if (!(await syncEngine(state, hls, seq))) {
+        return;
+    }
+    // MSE sources (hlsjs) read the same either way, so only progressive
+    // ones take CORS mode.
+    const cors = !hls && wantsCrossOrigin(src, state.corsRejectedFor, state.pageOrigin);
+    if (!(await syncCors(state, cors, seq))) {
+        return;
+    }
+    assignSource(options, state, source);
+}
+
+async function loadSource(
+    options: VideoSourceOptions,
+    state: VideoSourceState,
+    request: { seq: number; src: string },
+): Promise<void> {
+    const { seq, src } = request;
+    const source = await sourceForLoaded(src, options.useHls(), options.mimeType());
+    if (seq !== state.sourceSeq) {
+        return;
+    }
+    void applyLoadedSource(options, state, { seq, source, src });
+}
+
+function applySource(options: VideoSourceOptions, state: VideoSourceState): void {
+    const src = options.src();
+    if (src === '') {
+        return;
+    }
+    if (src !== state.resolvingSrc) {
+        clearResolving(state);
+    }
+    const seq = ++state.sourceSeq;
+    void loadSource(options, state, { seq, src });
+}
+
+function retryWithoutCors(options: VideoSourceOptions, state: VideoSourceState, src: string): void {
+    recordMediaSpan(
+        'player.media-retry',
+        { 'media.hls': state.isHlsMedia.value, 'media.retry': 'cors' },
+        false,
+    );
+    state.corsRejectedFor = src;
+    state.crossOrigin.value = false;
+    // The attribute has to be gone before the source is assigned again.
+    options.media()?.removeAttribute('crossorigin');
+    applySource(options, state);
+}
+
+// A load refused in CORS mode (a host without CORS headers) is retried
+// without the attribute; the glow stays off for that source.
+function onMediaError(options: VideoSourceOptions, state: VideoSourceState): void {
+    const src = options.src();
+    if (state.crossOrigin.value && state.corsRejectedFor !== src) {
+        retryWithoutCors(options, state, src);
+        return;
+    }
+    if (src.startsWith(PROXY_PREFIX)) {
+        void onProxyError(options, state, src);
+        return;
+    }
+    options.onError();
+}
+
+// Drop any in-flight load (the media element is going away).
+function cancelLoad(state: VideoSourceState): void {
+    state.sourceSeq += 1;
+    clearResolving(state);
+}
+
+export function useVideoSource(options: VideoSourceOptions) {
+    const state = createState(options);
+    return {
+        applySource: () => applySource(options, state),
+        cancel: () => cancelLoad(state),
+        crossOrigin: state.crossOrigin,
+        isHlsMedia: state.isHlsMedia,
+        onMediaError: () => onMediaError(options, state),
+    };
 }

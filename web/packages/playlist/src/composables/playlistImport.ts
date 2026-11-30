@@ -10,15 +10,21 @@ interface ImportableEntry {
 // no host allowlist to mirror on the client. A bare video URL is added as a
 // single item; a URL carrying a `list=` query parameter (YouTube playlists
 // and anything else the server can enumerate) routes to preview instead.
+function parseUrl(raw: string): URL | null {
+    try {
+        return new URL(raw);
+    } catch {
+        return null;
+    }
+}
+
 export function isPlaylistLink(raw: string): boolean {
     const text = raw.trim();
     if (text === '') {
         return false;
     }
-    let url: URL;
-    try {
-        url = new URL(text);
-    } catch {
+    const url = parseUrl(text);
+    if (!url) {
         return false;
     }
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {

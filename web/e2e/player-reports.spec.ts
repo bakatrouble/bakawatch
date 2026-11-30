@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+
 import { MEDIA } from './support/config';
 import {
     addMedia,
@@ -49,14 +50,18 @@ test('an item without a known duration gets one from the owner player', async ({
     await expectPlaying(page);
 
     const sent = () =>
-        frames.some((f) => f.startsWith('>') && f.includes('"type":"playlist:item:duration"'));
+        frames.some(
+            (frame) => frame.startsWith('>') && frame.includes('"type":"playlist:item:duration"'),
+        );
     await expect.poll(sent).toBe(true);
 
     // The server stored it: a room frame now carries the length (the clip is 3 s).
     const echoed = () =>
-        frames.flatMap((f) =>
-            f.startsWith('<')
-                ? [...f.matchAll(/"durationSeconds":([0-9.]+)/g)].map((m) => Number(m[1]))
+        frames.flatMap((frame) =>
+            frame.startsWith('<')
+                ? [...frame.matchAll(/"durationSeconds":(?<duration>[0-9.]+)/g)].map((match) =>
+                      Number(match.groups?.duration),
+                  )
                 : [],
         );
     await expect.poll(() => echoed().some((secs) => secs > 2 && secs < 4)).toBe(true);

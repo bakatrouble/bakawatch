@@ -3,6 +3,7 @@
 // (for example the Logs tab opened later) therefore shows the current log at
 // once, not only the next snapshot. No filters: every room action is listed.
 import { computed } from 'vue';
+
 import { useRoomStore } from '../stores/room';
 import type { ActionLogEntry } from './actionLogParse';
 
@@ -12,7 +13,7 @@ export { formatLogTime, parseActionLog, parseActionLogEntry } from './actionLogP
 export function useActionLog() {
     const room = useRoomStore();
     const entries = computed<ActionLogEntry[]>(() => room.actionLogEntries);
-    return { entries, dispose: () => {} };
+    return { dispose: () => {}, entries };
 }
 
 export type ActionLogController = ReturnType<typeof useActionLog>;

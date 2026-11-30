@@ -15,6 +15,21 @@ function asFiniteNumber(value: unknown): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+function retryWait(retryMs: number | null): string {
+    if (retryMs === null || retryMs <= 0) {
+        return '';
+    }
+    return ` Try again in ${Math.max(1, Math.ceil(retryMs / 1000))}s.`;
+}
+
+function readableCode(code: string): string {
+    const readable = code.replace(/_/g, ' ').trim();
+    if (readable === '') {
+        return 'Room error.';
+    }
+    return `${readable.charAt(0).toUpperCase()}${readable.slice(1)}.`;
+}
+
 // Short English line for a room:error frame; null when the frame is not a
 // room:error. Server error codes are unchanged — only the display text is
 // mapped here. `rate_limited` appends the retry wait when the server sends
@@ -26,18 +41,9 @@ function describeRoomErrorToast(message: WireMessage): string | null {
     }
     const code = asString(frame.code) ?? 'room error';
     if (code === 'rate_limited') {
-        const retryMs = asFiniteNumber(frame.retryAfterMs);
-        const wait =
-            retryMs === null || retryMs <= 0
-                ? ''
-                : ` Try again in ${Math.max(1, Math.ceil(retryMs / 1000))}s.`;
-        return `Too many actions; slow down a moment.${wait}`;
+        return `Too many actions; slow down a moment.${retryWait(asFiniteNumber(frame.retryAfterMs))}`;
     }
-    const readable = code.replace(/_/g, ' ').trim();
-    if (readable === '') {
-        return 'Room error.';
-    }
-    return `${readable.charAt(0).toUpperCase()}${readable.slice(1)}.`;
+    return readableCode(code);
 }
 
 // Notifier for a failed REST action: the same toast as room:error, for the

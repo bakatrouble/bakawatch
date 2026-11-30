@@ -13,28 +13,28 @@ export const FIXTURE_URL = `http://127.0.0.1:${FIXTURE_PORT}`;
 
 /** Local media fixtures (see support/fixture-server.mjs). */
 export const MEDIA = {
-    /** ~3 s clip; ends quickly for the auto-advance test. */
-    short: `${FIXTURE_URL}/cors/short.webm`,
+    /** Resolves as a direct file, but the bytes do not decode: the player fails on it. */
+    broken: `${FIXTURE_URL}/no-cors/broken.webm`,
     /** ~15 s clip; long enough for the +10 s seek. */
     long: `${FIXTURE_URL}/cors/long.webm`,
-    /** ~15 s 21:9 clip: letterbox bars in the room's 16:9 stage. */
-    wide: `${FIXTURE_URL}/cors/wide.webm`,
-    /** Same clip without CORS headers (relay-plan fixture). */
-    shortNoCors: `${FIXTURE_URL}/no-cors/short.webm`,
+    /** Not media at all, for the "Will it play?" tester. */
+    notMedia: `${FIXTURE_URL}/text/nope`,
+    /** Extensionless alias the retry test starts as a 404 (its own path). */
+    retryGeneric: `${FIXTURE_URL}/no-cors/generic-retry`,
+    /** ~3 s clip; ends quickly for the auto-advance test. */
+    short: `${FIXTURE_URL}/cors/short.webm`,
     /**
      * Extensionless alias of the no-CORS clip: the resolver cannot take the
      * native fast path, so yt-dlp's generic extractor resolves it and the
      * loopback host makes it a relay plan with a minted proxy URL.
      */
     shortGeneric: `${FIXTURE_URL}/no-cors/generic`,
-    /** Extensionless alias the retry test starts as a 404 (its own path). */
-    retryGeneric: `${FIXTURE_URL}/no-cors/generic-retry`,
-    /** Resolves as a direct file, but the bytes do not decode: the player fails on it. */
-    broken: `${FIXTURE_URL}/no-cors/broken.webm`,
+    /** Same clip without CORS headers (relay-plan fixture). */
+    shortNoCors: `${FIXTURE_URL}/no-cors/short.webm`,
     /** `.ts` is rejected by the resolver before any fetch. */
     unsupported: `${FIXTURE_URL}/cors/unsupported.ts`,
-    /** Not media at all, for the "Will it play?" tester. */
-    notMedia: `${FIXTURE_URL}/text/nope`,
+    /** ~15 s 21:9 clip: letterbox bars in the room's 16:9 stage. */
+    wide: `${FIXTURE_URL}/cors/wide.webm`,
 };
 
 /** Passwords are above the server's 12-character minimum. */
@@ -59,17 +59,17 @@ export const BLOCKED_URL = 'http://10.0.0.1/x.webm';
 /** Generated clips on disk (fixture-server.mjs creates them once per run). */
 export const MEDIA_DIR = join(tmpdir(), 'bakawatch-e2e-media');
 export const CLIP_FILES = {
-    short: join(MEDIA_DIR, 'short.webm'),
-    long: join(MEDIA_DIR, 'long.webm'),
     big: join(MEDIA_DIR, 'big.webm'),
+    long: join(MEDIA_DIR, 'long.webm'),
+    short: join(MEDIA_DIR, 'short.webm'),
     tail: join(MEDIA_DIR, 'tail.mp4'),
 };
 
 export const TIMEOUTS = {
+    /** Media element reaches `playing`/advances. */
+    playback: 15_000,
     /** A resolve round-trip against the local fixture host. */
     resolve: 15_000,
     /** A cross-context snapshot/presence round-trip. */
     ui: 10_000,
-    /** Media element reaches `playing`/advances. */
-    playback: 15_000,
 };

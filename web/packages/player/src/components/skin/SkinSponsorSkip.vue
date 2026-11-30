@@ -2,17 +2,16 @@
 may control playback can jump to its end. // The jump is a normal seek, so the room follows it like
 any other seek.
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { selectTime, type VideoPlayerStore } from '@videojs/html';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { type VideoPlayerStore, selectTime } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
 import { usePlaybackRights } from '../../playback-rights';
 import { type SponsorMark, sponsorCategoryLabel, sponsorMarkAt } from '../../sponsorblock';
 import { findPlayerStore, seekToAction } from './usePlayerSkin';
 
 // The current item's segments the room shows; only `show` ones are skipped by hand.
-const props = withDefaults(defineProps<{ marks?: SponsorMark[] }>(), {
-    marks: () => [],
-});
+const { marks: marksProp = [] } = defineProps<{ marks?: SponsorMark[] }>();
 
 const rootRef = ref<HTMLSpanElement | null>(null);
 const canControl = usePlaybackRights();
@@ -23,7 +22,7 @@ const currentTime = ref(0);
 const shownMark = computed(() =>
     canControl.value
         ? sponsorMarkAt(
-              props.marks.filter((mark) => mark.mode === 'show'),
+              marksProp.filter((mark) => mark.mode === 'show'),
               currentTime.value,
           )
         : null,

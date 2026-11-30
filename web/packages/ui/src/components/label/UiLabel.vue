@@ -1,8 +1,8 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiLabel' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { LabelProps } from 'reka-ui';
-import { Label } from 'reka-ui';
+import { type LabelProps } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<LabelProps & { class?: HTMLAttributes['class'] }>();
@@ -11,7 +11,6 @@ const delegatedProps = reactiveOmit(props, 'class');
 </script>
 
 <template>
-    <!-- biome-ignore lint/a11y/noLabelWithoutControl: The caller supplies the control through for or the slot. -->
     <label
         data-uipkge
         data-slot="label"

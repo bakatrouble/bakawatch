@@ -5,6 +5,7 @@
 
 import { useEventListener, useMutationObserver, useResizeObserver } from '@vueuse/core';
 import { type Ref, watch } from 'vue';
+
 import { fitInsidePlayer } from './fitInsidePlayer';
 
 const SIZE_MS = 250;
@@ -14,6 +15,27 @@ const INNER_WIDTH = '--skin-menu-inner-width';
 interface Size {
     width: number;
     height: number;
+}
+
+// Right-align the popup with the control bar's content edge: its `right` is the gap
+// between the anchor's right edge and that edge, so the width can change freely.
+function alignToBar(pop: HTMLElement): void {
+    const bar = pop.closest<HTMLElement>('.skin-control-bar-pill');
+    const anchor = pop.offsetParent as HTMLElement | null;
+    if (!bar || !anchor) {
+        return;
+    }
+    const padRight = parseFloat(getComputedStyle(bar).paddingRight) || 0;
+    const edge = bar.getBoundingClientRect().right - padRight;
+    pop.style.left = 'auto';
+    pop.style.right = `${anchor.getBoundingClientRect().right - edge}px`;
+}
+
+function setInnerWidth(pop: HTMLElement, size: Size): void {
+    const padding =
+        parseFloat(getComputedStyle(pop).paddingLeft) +
+        parseFloat(getComputedStyle(pop).paddingRight);
+    pop.style.setProperty(INNER_WIDTH, `${size.width - padding}px`);
 }
 
 export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void {
@@ -35,33 +57,11 @@ export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void 
 
     // Animate from the size on screen to the natural size of the new content. A change
     // during a running animation starts from the size it has reached, so it never jumps.
-    function fitSize(pop: HTMLElement): void {
-        // A running animation has set the size: the layout reads its current value. With
-        // none running, the last settled size is the one on screen.
-        const from: Size | null =
-            running !== null && running.playState !== 'finished'
-                ? { width: pop.offsetWidth, height: pop.offsetHeight }
-                : target;
-        running?.cancel();
-        running = null;
-        // The natural size of the new content. The pages take the width of the last
-        // target while they are shown, so they are released to measure the new content.
-        pop.style.setProperty(INNER_WIDTH, 'auto');
-        const to: Size = { width: pop.offsetWidth, height: pop.offsetHeight };
-        target = to;
-        // The pages are laid out at their final width from the first frame; the popup box
-        // grows over them (clipped), so rows do not reflow, wrap or change width.
-        const padding =
-            parseFloat(getComputedStyle(pop).paddingLeft) +
-            parseFloat(getComputedStyle(pop).paddingRight);
-        pop.style.setProperty(INNER_WIDTH, `${to.width - padding}px`);
-        if (from === null || (from.width === to.width && from.height === to.height)) {
-            return;
-        }
+    function animateTo(pop: HTMLElement, from: Size, to: Size): void {
         running = pop.animate(
             [
-                { width: `${from.width}px`, height: `${from.height}px` },
-                { width: `${to.width}px`, height: `${to.height}px` },
+                { height: `${from.height}px`, width: `${from.width}px` },
+                { height: `${to.height}px`, width: `${to.width}px` },
             ],
             { duration: SIZE_MS, easing: 'ease-in-out' },
         );
@@ -70,18 +70,27 @@ export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void 
         };
     }
 
-    // Right-align the popup with the control bar's content edge: its `right` is the gap
-    // between the anchor's right edge and that edge, so the width can change freely.
-    function alignToBar(pop: HTMLElement): void {
-        const bar = pop.closest<HTMLElement>('.skin-control-bar-pill');
-        const anchor = pop.offsetParent as HTMLElement | null;
-        if (!bar || !anchor) {
+    function fitSize(pop: HTMLElement): void {
+        // A running animation has set the size: the layout reads its current value. With
+        // none running, the last settled size is the one on screen.
+        const from: Size | null =
+            running !== null && running.playState !== 'finished'
+                ? { height: pop.offsetHeight, width: pop.offsetWidth }
+                : target;
+        running?.cancel();
+        running = null;
+        // The natural size of the new content. The pages take the width of the last
+        // target while they are shown, so they are released to measure the new content.
+        pop.style.setProperty(INNER_WIDTH, 'auto');
+        const to: Size = { height: pop.offsetHeight, width: pop.offsetWidth };
+        target = to;
+        // The pages are laid out at their final width from the first frame; the popup box
+        // grows over them (clipped), so rows do not reflow, wrap or change width.
+        setInnerWidth(pop, to);
+        if (from === null || (from.width === to.width && from.height === to.height)) {
             return;
         }
-        const padRight = parseFloat(getComputedStyle(bar).paddingRight) || 0;
-        const edge = bar.getBoundingClientRect().right - padRight;
-        pop.style.left = 'auto';
-        pop.style.right = `${anchor.getBoundingClientRect().right - edge}px`;
+        animateTo(pop, from, to);
     }
 
     function refresh(): void {
@@ -124,6 +133,6 @@ export function usePopupSize(popupRef: Readonly<Ref<HTMLElement | null>>): void 
             }
             refresh();
         },
-        { childList: true, subtree: true, characterData: true },
+        { characterData: true, childList: true, subtree: true },
     );
 }

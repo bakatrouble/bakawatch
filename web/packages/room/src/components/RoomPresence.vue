@@ -13,16 +13,17 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@bakawatch/ui/components/dropdown-menu/index.ts';
-import { Users, UserX } from '@lucide/vue';
+import { UserX, Users } from '@lucide/vue';
 import { useIntervalFn } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { ref } from 'vue';
+
 import type { PresenceUser } from '../composables/useRoomFeed';
 import { presenceActions, roleLabel } from './presence-view';
 import RoomPresenceRow from './RoomPresenceRow.vue';
 
 const ROLE_OPTIONS: ParticipantRole[] = ['owner', 'cohost', 'guest'];
 
-const props = defineProps<{ users: PresenceUser[]; viewerRole: RoomRole | null }>();
+const { viewerRole } = defineProps<{ users: PresenceUser[]; viewerRole: RoomRole | null }>();
 const emit = defineEmits<{
     setRole: [userId: string, role: ParticipantRole];
     kick: [userId: string];
@@ -30,7 +31,7 @@ const emit = defineEmits<{
 
 // A viewer with no heartbeat yet, or whose last one is older than STALE_MS, is dimmed.
 // Every viewer stays in the list; the server drops rows that never heartbeat.
-const STALE_MS = 5_000;
+const STALE_MS = 5000;
 const nowMs = ref(Date.now());
 useIntervalFn(() => {
     nowMs.value = Date.now();
@@ -52,7 +53,7 @@ function isStale(user: PresenceUser): boolean {
 
 // Whether the clicker may take any action on this entry: the menu is shown only then.
 function hasMenu(user: PresenceUser): boolean {
-    const actions = presenceActions(user, props.viewerRole);
+    const actions = presenceActions(user, viewerRole);
     return actions.changeRole || actions.kick;
 }
 

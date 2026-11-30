@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     formatInstantClock,
     formatInstantDate,
@@ -23,12 +24,15 @@ describe('parseInstant', () => {
     });
 });
 
+function pad(value: number): string {
+    return value.toString().padStart(2, '0');
+}
+
 describe('the display helpers', () => {
     it('format a parsed instant through the local clock', () => {
         const date = new Date(INSTANT);
         expect(formatInstantDate(INSTANT)).toBe(date.toLocaleDateString());
         expect(formatInstantLocal(INSTANT)).toBe(date.toLocaleString());
-        const pad = (n: number): string => n.toString().padStart(2, '0');
         expect(formatInstantClock(INSTANT)).toBe(
             `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
         );

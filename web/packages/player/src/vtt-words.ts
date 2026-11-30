@@ -13,17 +13,17 @@ export interface KaraokeWord {
     future: boolean;
 }
 
-// Group 1 is the timing tag's time; any other <...> is a tag to drop.
-const TAG = /<((?:\d{2}:)?\d{2}:\d{2}\.\d{3})>|<[^>]*>/g;
+// Group `time` is the timing tag's time; any other <...> is a tag to drop.
+const TAG = /<(?<time>(?:\d{2}:)?\d{2}:\d{2}\.\d{3})>|<[^>]*>/g;
 
 const NAMED_ENTITIES: Record<string, string> = {
     amp: '&',
-    lt: '<',
-    gt: '>',
-    quot: '"',
     apos: "'",
-    nbsp: ' ',
+    gt: '>',
     lrm: '‎',
+    lt: '<',
+    nbsp: ' ',
+    quot: '"',
     rlm: '‏',
 };
 
@@ -35,9 +35,35 @@ function parseTime(stamp: string): number {
     return hours * 3600 + minutes * 60 + seconds;
 }
 
+function pushPiece(out: TimedPiece[], raw: string, start: number): void {
+    if (raw !== '') {
+        out.push({ start, text: decodeEntities(raw) });
+    }
+}
+
+interface PieceCursor {
+    last: number;
+    start: number;
+}
+
+interface PieceSink {
+    out: TimedPiece[];
+    payload: string;
+}
+
+function consumeTag(cursor: PieceCursor, sink: PieceSink, match: RegExpMatchArray): void {
+    const at = match.index ?? 0;
+    pushPiece(sink.out, sink.payload.slice(cursor.last, at), cursor.start);
+    const tagTime = match.groups?.time;
+    if (tagTime !== undefined) {
+        cursor.start = parseTime(tagTime);
+    }
+    cursor.last = at + match[0].length;
+}
+
 // Decodes character references. Unknown names are left as written.
 function decodeEntities(text: string): string {
-    return text.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (whole, name: string) => {
+    return text.replace(/&(?<entity>#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (whole, name: string) => {
         if (name.startsWith('#x') || name.startsWith('#X')) {
             return String.fromCodePoint(Number.parseInt(name.slice(2), 16));
         }
@@ -52,22 +78,12 @@ function decodeEntities(text: string): string {
 // Leading and trailing spaces are kept: they separate the words.
 export function timedPieces(payload: string, cueStart: number): TimedPiece[] {
     const out: TimedPiece[] = [];
-    let start = cueStart;
-    let last = 0;
-    const push = (raw: string): void => {
-        if (raw !== '') {
-            out.push({ text: decodeEntities(raw), start });
-        }
-    };
+    const cursor: PieceCursor = { last: 0, start: cueStart };
+    const sink: PieceSink = { out, payload };
     for (const match of payload.matchAll(TAG)) {
-        const at = match.index ?? 0;
-        push(payload.slice(last, at));
-        if (match[1] !== undefined) {
-            start = parseTime(match[1]);
-        }
-        last = at + match[0].length;
+        consumeTag(cursor, sink, match);
     }
-    push(payload.slice(last));
+    pushPiece(out, payload.slice(cursor.last), cursor.start);
     return out;
 }
 
@@ -81,7 +97,7 @@ export function karaokeLines(pieces: TimedPiece[], now: number): KaraokeWord[][]
                 lines.push([]);
             }
             if (part !== '') {
-                lines[lines.length - 1]?.push({ text: part, future: piece.start > now });
+                lines[lines.length - 1]?.push({ future: piece.start > now, text: part });
             }
         });
     }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     formatLogTime,
     parseActionLog,
@@ -8,12 +9,12 @@ import {
 // One snapshot row as the server sends it: `at` is an RFC 3339 instant and
 // `payload` is the typed detail of the action.
 const ROW = {
-    at: '2023-11-14T22:13:20.123Z',
-    roomId: 'room-1',
+    action: 'playback:seek',
     actorUserId: 'u1',
     actorUsername: 'Alice',
-    action: 'playback:seek',
+    at: '2023-11-14T22:13:20.123Z',
     payload: { fromMs: 0, toMs: 42_000 },
+    roomId: 'room-1',
 };
 
 describe('parseActionLogEntry', () => {
@@ -64,7 +65,7 @@ describe('parseActionLogEntry', () => {
             {
                 ...ROW,
                 action: 'playlist.resolve',
-                payload: { itemId: 'item-1', status: 'error', error: 'resolver said no' },
+                payload: { error: 'resolver said no', itemId: 'item-1', status: 'error' },
             },
             'r',
             0,
@@ -86,7 +87,7 @@ describe('parseActionLogEntry', () => {
             {
                 ...ROW,
                 action: 'playlist.item_error',
-                payload: { itemId: 'item-1', error: 'player exploded' },
+                payload: { error: 'player exploded', itemId: 'item-1' },
             },
             'r',
             2,
@@ -109,8 +110,8 @@ describe('parseActionLogEntry', () => {
 describe('parseActionLog', () => {
     it('keeps the valid rows in received order', () => {
         const entries = parseActionLog({
-            type: 'room:snapshot',
             actionLog: [ROW, { ...ROW, at: '2023-11-14T22:13:21Z' }, { ...ROW, at: 5 }],
+            type: 'room:snapshot',
         });
         expect(entries.map((entry) => entry.at)).toEqual([
             '2023-11-14T22:13:20.123Z',
@@ -123,10 +124,13 @@ describe('parseActionLog', () => {
     });
 });
 
+function pad(value: number): string {
+    return value.toString().padStart(2, '0');
+}
+
 describe('formatLogTime', () => {
     it('shows the local HH:MM:SS of the instant', () => {
         const date = new Date(ROW.at);
-        const pad = (n: number): string => n.toString().padStart(2, '0');
         expect(formatLogTime(ROW.at)).toBe(
             `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`,
         );

@@ -56,14 +56,14 @@ const ICONS: Record<string, Component> = {
 export default defineComponent({
     name: 'SkinIcon',
     props: {
-        name: { type: String, required: true },
+        name: { required: true, type: String },
     },
     setup(props) {
         return () => {
             const icon = ICONS[props.name];
             return h(
                 'span',
-                { class: 'skin-icon block max-w-full', 'aria-hidden': 'true' },
+                { 'aria-hidden': 'true', class: 'skin-icon block max-w-full' },
                 icon ? [h(icon, { class: 'block h-full w-full' })] : [],
             );
         };

@@ -14,64 +14,84 @@ interface ConnectionToastOptions {
     label?: string;
 }
 
+interface ConnectionToastState {
+    toasts: ReturnType<typeof useRoomToast>;
+    label: string;
+    connectedOnce: boolean;
+    shown: boolean;
+    timer: ReturnType<typeof setTimeout> | null;
+}
+
 export function useConnectionToast(options: ConnectionToastOptions = {}) {
-    const toasts = useRoomToast();
-    const label = options.label ?? 'the room';
-    let connectedOnce = false;
-    let shown = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    const state: ConnectionToastState = {
+        connectedOnce: false,
+        label: options.label ?? 'the room',
+        shown: false,
+        timer: null,
+        toasts: useRoomToast(),
+    };
 
-    function stopTimer(): void {
-        if (timer !== null) {
-            clearTimeout(timer);
-            timer = null;
-        }
+    return {
+        dispose: () => clear(state),
+        onStatus: (status: SocketStatus) => onStatus(state, status),
+    };
+}
+
+function stopTimer(state: ConnectionToastState): void {
+    if (state.timer !== null) {
+        clearTimeout(state.timer);
+        state.timer = null;
     }
+}
 
-    function show(description: string): void {
-        stopTimer();
-        shown = true;
-        toasts.progress(CONNECTION_TOAST_ID, { title: 'Reconnecting...', description });
+function show(state: ConnectionToastState, description: string): void {
+    stopTimer(state);
+    state.shown = true;
+    state.toasts.progress(CONNECTION_TOAST_ID, {
+        description,
+        title: 'Reconnecting...',
+    });
+}
+
+function clear(state: ConnectionToastState): void {
+    stopTimer(state);
+    if (!state.shown) {
+        return;
     }
+    state.shown = false;
+    state.toasts.clearProgress(CONNECTION_TOAST_ID);
+}
 
-    function clear(): void {
-        stopTimer();
-        if (!shown) {
-            return;
-        }
-        shown = false;
-        toasts.clearProgress(CONNECTION_TOAST_ID);
+function onStatus(state: ConnectionToastState, status: SocketStatus): void {
+    if (status === 'open') {
+        onOpen(state);
+        return;
     }
-
-    function onStatus(status: SocketStatus): void {
-        if (status === 'open') {
-            const reconnected = connectedOnce;
-            clear();
-            connectedOnce = true;
-            if (reconnected) {
-                toasts.success('Reconnected', `You are back in ${label}.`);
-            }
-            return;
-        }
-        if (status === 'closed') {
-            clear();
-            return;
-        }
-        if (status === 'reconnecting' || connectedOnce) {
-            show(`The connection to ${label} dropped. Retrying.`);
-            return;
-        }
-        // First connect: only speak when it takes long enough to notice.
-        stopTimer();
-        timer = setTimeout(() => {
-            timer = null;
-            show(`Still connecting to ${label}.`);
-        }, FIRST_CONNECT_NOTICE_MS);
+    if (status === 'closed') {
+        clear(state);
+        return;
     }
-
-    function dispose(): void {
-        clear();
+    if (status === 'reconnecting' || state.connectedOnce) {
+        show(state, `The connection to ${state.label} dropped. Retrying.`);
+        return;
     }
+    scheduleFirstNotice(state);
+}
 
-    return { onStatus, dispose };
+function onOpen(state: ConnectionToastState): void {
+    const reconnected = state.connectedOnce;
+    clear(state);
+    state.connectedOnce = true;
+    if (reconnected) {
+        state.toasts.success('Reconnected', `You are back in ${state.label}.`);
+    }
+}
+
+function scheduleFirstNotice(state: ConnectionToastState): void {
+    // First connect: only speak when it takes long enough to notice.
+    stopTimer(state);
+    state.timer = setTimeout(() => {
+        state.timer = null;
+        show(state, `Still connecting to ${state.label}.`);
+    }, FIRST_CONNECT_NOTICE_MS);
 }

@@ -1,33 +1,44 @@
 import { describe, expect, it } from 'vitest';
+
 import {
-    decideSyncAction,
     type LocalPlayback,
     type RoomPlayback,
+    decideSyncAction,
     toRoomPlayback,
 } from '../src/sync';
 
 function room(overrides: Partial<RoomPlayback> = {}): RoomPlayback {
     return {
-        paused: false,
-        positionSec: 5,
-        playbackRate: 1,
-        serverNowMs: 1000,
         itemId: 'item-1',
-        wait: null,
+        paused: false,
+        playbackRate: 1,
+        positionSec: 5,
+        serverNowMs: 1000,
         stallNotice: null,
+        wait: null,
         ...overrides,
     };
 }
 
 function local(overrides: Partial<LocalPlayback> = {}): LocalPlayback {
     return {
-        paused: false,
         currentTimeSec: 5,
-        playbackRate: 1,
-        ended: false,
         durationSec: null,
+        ended: false,
+        paused: false,
+        playbackRate: 1,
         ...overrides,
     };
+}
+
+function frame(extra: Record<string, unknown>) {
+    return toRoomPlayback({
+        paused: false,
+        positionMs: 0,
+        serverNowMs: 1,
+        type: 'room:control',
+        ...extra,
+    });
 }
 
 describe('decideSyncAction', () => {
@@ -88,7 +99,7 @@ describe('decideSyncAction', () => {
     it('issues no play or seek when the local clip ended and the target is past its end', () => {
         // The reported loop: room runs at 580 s, the 10 s clip already ended.
         const decision = decideSyncAction(
-            local({ paused: true, currentTimeSec: 10, ended: true, durationSec: 10 }),
+            local({ currentTimeSec: 10, durationSec: 10, ended: true, paused: true }),
             room({ positionSec: 580 }),
             1000,
             0,
@@ -98,17 +109,19 @@ describe('decideSyncAction', () => {
 
     it('treats currentTime at the duration as ended even without the ended flag', () => {
         const decision = decideSyncAction(
-            local({ paused: true, currentTimeSec: 10, durationSec: 10 }),
+            local({ currentTimeSec: 10, durationSec: 10, paused: true }),
             room({ positionSec: 580 }),
             1000,
             0,
         );
         expect(decision.actions).toEqual([]);
     });
+});
 
+describe('decideSyncAction at the end of a clip', () => {
     it('suppresses play and seek at the end with an unknown duration too', () => {
         const decision = decideSyncAction(
-            local({ paused: true, currentTimeSec: 10, ended: true, durationSec: null }),
+            local({ currentTimeSec: 10, durationSec: null, ended: true, paused: true }),
             room({ positionSec: 580 }),
             1000,
             0,
@@ -129,7 +142,7 @@ describe('decideSyncAction', () => {
     it('plays and seeks from 0 when the room reset after a media change', () => {
         // Ended 10 s clip, but the room (reset to 0 on select) targets the start.
         const decision = decideSyncAction(
-            local({ paused: true, currentTimeSec: 10, ended: true, durationSec: 10 }),
+            local({ currentTimeSec: 10, durationSec: 10, ended: true, paused: true }),
             room({ positionSec: 0 }),
             1000,
             0,
@@ -140,7 +153,7 @@ describe('decideSyncAction', () => {
 
     it('keeps pausing a playing element when the room is paused at the end', () => {
         const decision = decideSyncAction(
-            local({ currentTimeSec: 10, ended: true, durationSec: 10 }),
+            local({ currentTimeSec: 10, durationSec: 10, ended: true }),
             room({ paused: true, positionSec: 10 }),
             1000,
             0,
@@ -153,7 +166,7 @@ describe('decideSyncAction while the local player buffers', () => {
     it('sends no drift seek while the local player is stalled', () => {
         // Far behind the room: a seek would restart the stall it is waiting out.
         const decision = decideSyncAction(
-            local({ currentTimeSec: 1, buffering: true }),
+            local({ buffering: true, currentTimeSec: 1 }),
             room(),
             1000,
             0,
@@ -164,7 +177,7 @@ describe('decideSyncAction while the local player buffers', () => {
 
     it('sends no rate catch-up while stalled either', () => {
         const decision = decideSyncAction(
-            local({ currentTimeSec: 3, buffering: true }),
+            local({ buffering: true, currentTimeSec: 3 }),
             room(),
             1000,
             4000,
@@ -180,13 +193,13 @@ describe('decideSyncAction while the local player buffers', () => {
             0,
         );
         expect(paused.actions).toContainEqual({ kind: 'pause' });
-        const playing = decideSyncAction(local({ paused: true, buffering: true }), room(), 1000, 0);
+        const playing = decideSyncAction(local({ buffering: true, paused: true }), room(), 1000, 0);
         expect(playing.actions).toContainEqual({ kind: 'play' });
     });
 
     it('seeks again once the stall ends', () => {
         const decision = decideSyncAction(
-            local({ currentTimeSec: 1, buffering: false }),
+            local({ buffering: false, currentTimeSec: 1 }),
             room(),
             1000,
             0,
@@ -198,55 +211,47 @@ describe('decideSyncAction while the local player buffers', () => {
 describe('room wait wire parsing', () => {
     it('reads the wait block and the stall notice from the flattened frame', () => {
         const parsed = toRoomPlayback({
-            type: 'room:control',
             paused: true,
             positionMs: 4000,
             serverNowMs: 1000,
-            wait: { viewers: ['mod-1', 'owner-1'], capped: [] },
-            stallNotice: { userIds: ['mod-2'], atMs: 900 },
+            stallNotice: { atMs: 900, userIds: ['mod-2'] },
+            type: 'room:control',
+            wait: { capped: [], viewers: ['mod-1', 'owner-1'] },
         });
-        expect(parsed?.wait).toEqual({ viewers: ['mod-1', 'owner-1'], capped: [] });
-        expect(parsed?.stallNotice).toEqual({ userIds: ['mod-2'], atMs: 900 });
+        expect(parsed?.wait).toEqual({ capped: [], viewers: ['mod-1', 'owner-1'] });
+        expect(parsed?.stallNotice).toEqual({ atMs: 900, userIds: ['mod-2'] });
     });
 
     it('reads no wait for a frame without one', () => {
         const parsed = toRoomPlayback({
-            type: 'room:control',
             paused: false,
             positionMs: 0,
             serverNowMs: 1,
+            type: 'room:control',
         });
         expect(parsed?.wait).toBeNull();
         expect(parsed?.stallNotice).toBeNull();
     });
 
     it('drops a wait without viewers and malformed notices', () => {
-        const frame = (extra: Record<string, unknown>) =>
-            toRoomPlayback({
-                type: 'room:control',
-                paused: false,
-                positionMs: 0,
-                serverNowMs: 1,
-                ...extra,
-            });
-        expect(frame({ wait: { viewers: [], capped: ['x'] } })?.wait).toBeNull();
+        expect(frame({ wait: { capped: ['x'], viewers: [] } })?.wait).toBeNull();
         expect(frame({ wait: 'nope' })?.wait).toBeNull();
         expect(frame({ stallNotice: { userIds: ['a'] } })?.stallNotice).toBeNull();
-        expect(frame({ stallNotice: { userIds: [], atMs: 1 } })?.stallNotice).toBeNull();
-        expect(frame({ stallNotice: { userIds: ['a'], atMs: '1' } })?.stallNotice).toBeNull();
-        expect(frame({ stallNotice: { userIds: [''], atMs: 1 } })?.stallNotice).toBeNull();
+        expect(frame({ stallNotice: { atMs: 1, userIds: [] } })?.stallNotice).toBeNull();
+        expect(frame({ stallNotice: { atMs: '1', userIds: ['a'] } })?.stallNotice).toBeNull();
+        expect(frame({ stallNotice: { atMs: 1, userIds: [''] } })?.stallNotice).toBeNull();
     });
 
     it('keeps only non-empty string ids and reads a missing capped list as none', () => {
         const parsed = toRoomPlayback({
-            type: 'room:control',
             paused: false,
             positionMs: 0,
             serverNowMs: 1,
-            wait: { viewers: ['mod-1', '', 7, 'owner-1'], capped: 'x' },
-            stallNotice: { userIds: ['', 'mod-2', 3], atMs: 900 },
+            stallNotice: { atMs: 900, userIds: ['', 'mod-2', 3] },
+            type: 'room:control',
+            wait: { capped: 'x', viewers: ['mod-1', '', 7, 'owner-1'] },
         });
-        expect(parsed?.wait).toEqual({ viewers: ['mod-1', 'owner-1'], capped: [] });
-        expect(parsed?.stallNotice).toEqual({ userIds: ['mod-2'], atMs: 900 });
+        expect(parsed?.wait).toEqual({ capped: [], viewers: ['mod-1', 'owner-1'] });
+        expect(parsed?.stallNotice).toEqual({ atMs: 900, userIds: ['mod-2'] });
     });
 });

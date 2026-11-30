@@ -1,13 +1,13 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiSeparator' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { SeparatorProps } from 'reka-ui';
-import { Separator } from 'reka-ui';
+import { type SeparatorProps, Separator } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = withDefaults(defineProps<SeparatorProps & { class?: HTMLAttributes['class'] }>(), {
-    orientation: 'horizontal',
     decorative: true,
+    orientation: 'horizontal',
 });
 
 const delegatedProps = reactiveOmit(props, 'class');

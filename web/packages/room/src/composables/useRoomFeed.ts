@@ -11,26 +11,33 @@ import { useRemotePointers } from '@bakawatch/player/stores/room-pointers.ts';
 import type { PlaylistSnapshotItem } from '@bakawatch/playlist/composables/usePlaylist.ts';
 import { storeToRefs } from 'pinia';
 import { nextTick, onBeforeUnmount, watch } from 'vue';
-import { type PresenceUser, useRoomStore } from '../stores/room';
 
-export type { PresenceUser };
+import { useRoomStore } from '../stores/room';
 
-export function useRoomFeed(
-    getPlayer: () => RoomPlayerApi | null,
-    getSelfUid: () => string | null,
-    getFallbackItems: () => PlaylistSnapshotItem[],
-    getRoomId?: () => string,
-) {
-    const store = useRoomStore();
+export type { PresenceUser } from '../stores/room';
 
-    // ClientRoomState lifetime: reset when the room changes so no
-    // snapshot/presence leaks across rooms, and on unmount so a remount
-    // never sees stale state.
-    if (getRoomId) {
-        watch(getRoomId, (id) => store.ensureRoom(id), { immediate: true });
-        onBeforeUnmount(() => store.resetRoom());
+type RoomStore = ReturnType<typeof useRoomStore>;
+
+// ClientRoomState lifetime: reset when the room changes so no
+// snapshot/presence leaks across rooms, and on unmount so a remount
+// never sees stale state.
+function bindRoomLifecycle(store: RoomStore, getRoomId?: () => string): void {
+    if (!getRoomId) {
+        return;
     }
+    watch(getRoomId, (id) => store.ensureRoom(id), { immediate: true });
+    onBeforeUnmount(() => store.resetRoom());
+}
 
+interface StoreWatchersOptions {
+    getFallbackItems: () => PlaylistSnapshotItem[];
+    getPlayer: () => RoomPlayerApi | null;
+    getSelfUid: () => string | null;
+    store: RoomStore;
+}
+
+function bindStoreWatchers(options: StoreWatchersOptions): void {
+    const { getFallbackItems, getPlayer, getSelfUid, store } = options;
     watch(
         () => getSelfUid(),
         (uid) => store.setSelfUid(uid),
@@ -45,6 +52,14 @@ export function useRoomFeed(
             store.applyToPlayer(getPlayer());
         },
     );
+}
+
+interface HandlersOptions extends StoreWatchersOptions {
+    remotePointers: ReturnType<typeof useRemotePointers>;
+}
+
+function createHandlers(options: HandlersOptions) {
+    const { getFallbackItems, getPlayer, getSelfUid, remotePointers, store } = options;
 
     function onSnapshot(
         message: Parameters<typeof store.onSnapshot>[0],
@@ -87,6 +102,20 @@ export function useRoomFeed(
         store.onPlayerReady(getPlayer());
     }
 
+    return { onCapabilities, onClock, onControl, onPlayerReady, onPresence, onSnapshot };
+}
+
+export function useRoomFeed(
+    getPlayer: () => RoomPlayerApi | null,
+    getSelfUid: () => string | null,
+    getFallbackItems: () => PlaylistSnapshotItem[],
+    getRoomId?: () => string,
+) {
+    const store = useRoomStore();
+
+    bindRoomLifecycle(store, getRoomId);
+    bindStoreWatchers({ getFallbackItems, getPlayer, getSelfUid, store });
+
     const {
         panelItems,
         currentItem,
@@ -106,27 +135,29 @@ export function useRoomFeed(
     } = storeToRefs(store);
     // Other viewers' shared pointers, fed from room:control (see room-pointers).
     const remotePointers = useRemotePointers(selfUid, seekerNames);
+    const handlers = createHandlers({
+        getFallbackItems,
+        getPlayer,
+        getSelfUid,
+        remotePointers,
+        store,
+    });
 
     return {
-        panelItems,
+        ...handlers,
+        advanceOnEndedId,
         currentItem,
         currentName,
-        advanceOnEndedId,
         currentSrc,
         isHls,
-        roomRate,
+        panelItems,
         playback,
-        youtubeIframe,
         presenceUsers,
-        seekPreviewText,
         remotePointers: remotePointers.views,
+        roomRate,
+        seekPreviewText,
         sponsor,
         sponsorMarks,
-        onSnapshot,
-        onControl,
-        onPresence,
-        onCapabilities,
-        onClock,
-        onPlayerReady,
+        youtubeIframe,
     };
 }

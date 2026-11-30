@@ -1,35 +1,37 @@
 // Room page: WS player, playlist/logs panel, users strip, owner/admin delete.
 <script setup lang="ts">
 import type { AnonymousRoomPair } from '@bakawatch/api/http/rooms.ts';
+import { RoomSocket, ensureAnonymousIdentity } from '@bakawatch/api/realtime/ws.ts';
 import AppFooter from '@bakawatch/common/components/AppFooter.vue';
 import SessionLoadError from '@bakawatch/common/components/SessionLoadError.vue';
-import type { RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
-import LocalFilePicker from '@bakawatch/playlist/components/LocalFilePicker.vue';
-import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
-import { computed, ref } from 'vue';
-import { useRoute, useRouter } from 'vue-router';
-import DeleteRoomDialog from '../components/DeleteRoomDialog.vue';
-import RoomHeader from '../components/RoomHeader.vue';
-import RoomPlayerArea from '../components/RoomPlayerArea.vue';
-import RoomSettingsDialog from '../components/RoomSettingsDialog.vue';
-import RoomSheetHandle from '../components/RoomSheetHandle.vue';
-import RoomSheetPill from '../components/RoomSheetPill.vue';
-import RoomSidebarBody from '../components/RoomSidebarBody.vue';
-import RoomSidebarHead from '../components/RoomSidebarHead.vue';
-import RoomSidebarResizer from '../components/RoomSidebarResizer.vue';
-import RoomSkeleton from '../components/RoomSkeleton.vue';
-import '../components/RoomLayout.css';
-import { ensureAnonymousIdentity, RoomSocket } from '@bakawatch/api/realtime/ws.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
+import type { RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
 import {
     providePlaybackRateSender,
     providePlaybackRights,
 } from '@bakawatch/player/playback-rights.ts';
+import LocalFilePicker from '@bakawatch/playlist/components/LocalFilePicker.vue';
 import { useLocalShare } from '@bakawatch/playlist/composables/useLocalShare.ts';
 import {
     type PlaylistSnapshotItem,
     usePlaylist,
 } from '@bakawatch/playlist/composables/usePlaylist.ts';
+import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
+import { computed, ref } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+
+import DeleteRoomDialog from '../components/DeleteRoomDialog.vue';
+import RoomHeader from '../components/RoomHeader.vue';
+import RoomPlayerArea from '../components/RoomPlayerArea.vue';
+import RoomSettingsDialog from '../components/RoomSettingsDialog.vue';
+import RoomSheetHandle from '../components/RoomSheetHandle.vue';
+
+import '../components/RoomLayout.css';
+import RoomSheetPill from '../components/RoomSheetPill.vue';
+import RoomSidebarBody from '../components/RoomSidebarBody.vue';
+import RoomSidebarHead from '../components/RoomSidebarHead.vue';
+import RoomSidebarResizer from '../components/RoomSidebarResizer.vue';
+import RoomSkeleton from '../components/RoomSkeleton.vue';
 import { useBufferingWaitToast } from '../composables/useBufferingWaitToast';
 import { useLocalSourceRetry } from '../composables/useLocalSourceRetry';
 import { useParticipantModeration } from '../composables/useParticipantModeration';
@@ -51,7 +53,7 @@ const { session, fetchMe } = useSession();
 const socket = new RoomSocket();
 // Connection state, role, and the frames the feed does not own; the page
 // binds the feature handlers below, before mount.
-const connection = useRoomConnection({ socket, route, router, session, fetchMe });
+const connection = useRoomConnection({ fetchMe, route, router, session, socket });
 const { room, roomId, connected, role, selfUid, snapshotSeen } = connection;
 const { isOwner, canMutate, canSettings, canDelete, sessionFailed, retrySession } = connection;
 
@@ -74,8 +76,8 @@ const getAnonymousPair = (): AnonymousRoomPair | null => {
     return { userId: identity.uid, userSecret: identity.secret };
 };
 const security = useRoomSecurity(socket, {
-    getRoomId: () => roomId.value,
     getAnonymousPair,
+    getRoomId: () => roomId.value,
     // The rename answer carries the new room id; move the URL
     // with it the way the snapshot fan-out did for the WS path.
     onRoomRenamed: (nextId) => {
@@ -131,18 +133,18 @@ const feed = useRoomFeed(
     () => selfUid.value,
     (): PlaylistSnapshotItem[] =>
         (room.value?.items ?? []).map((item) => ({
-            id: item.id,
-            name: item.name,
-            ingestStatus: 'ready',
-            ingestError: null,
-            isLive: item.isLive,
-            sourceUrl: '',
-            playableUrl: '',
-            thumbnailUrl: null,
             author: null,
-            mimeType: null,
             chapters: [],
+            id: item.id,
+            ingestError: null,
+            ingestStatus: 'ready',
+            isLive: item.isLive,
+            mimeType: null,
+            name: item.name,
+            playableUrl: '',
+            sourceUrl: '',
             sponsorSegments: [],
+            thumbnailUrl: null,
         })),
     () => roomId.value,
 );
@@ -169,13 +171,13 @@ const {
     onClock: onClockFeed,
     onPlayerReady: feedOnPlayerReady,
 } = feed;
+// Every joined viewer reports its own presence (server: participant:update is open).
 const reporter = usePresenceReporter({
-    socket,
-    getRoomId: () => roomId.value,
-    getPlayer,
-    isJoined: () => connected.value && snapshotSeen.value,
-    // Every joined viewer reports its own presence (server: participant:update is open).
     canSend: () => true,
+    getPlayer,
+    getRoomId: () => roomId.value,
+    isJoined: () => connected.value && snapshotSeen.value,
+    socket,
 });
 const {
     streams,
@@ -187,12 +189,12 @@ const {
     chooseStream,
     onPlayerReady: applyPrefsToPlayer,
 } = useViewerMediaPreferences({
-    socket,
-    getRoomId: () => roomId.value,
-    getItemId: () => currentItem.value?.id ?? null,
-    getSelfUid: () => selfUid.value,
-    getPlayer,
     canSend: () => canMutate.value,
+    getItemId: () => currentItem.value?.id ?? null,
+    getPlayer,
+    getRoomId: () => roomId.value,
+    getSelfUid: () => selfUid.value,
+    socket,
 });
 // A switchable audio source (Jellyfin per-track master) wins over the
 // stream choice; a viewer's position follows the room's shared sync after
@@ -208,43 +210,43 @@ useLocalSourceRetry(
 
 // Playback, seek-preview, advance and item write-back senders live in useRoomPlayback.
 const send = useRoomPlayback({
-    socket,
-    getRoomId: () => roomId.value,
     canSend: () => canMutate.value,
+    getCurrentItem: () => currentItem.value,
+    getRoomId: () => roomId.value,
     isConnected: () => connected.value,
     isSnapshotSeen: () => snapshotSeen.value,
-    getCurrentItem: () => currentItem.value,
+    socket,
 });
 providePlaybackRateSender(send.sendRate);
 // SponsorBlock toasts: Skipping/Skipped with owner and co-host actions.
 useSponsorBlockToasts({
-    sponsor,
     canControl: () => canMutate.value,
     send: send.sendSponsorCommand,
+    sponsor,
 });
 
 // The buffering wait is a toast, not a player overlay: one in-progress
 // toast per wait, with the owner's release as its action.
 useBufferingWaitToast({
+    canRelease: () => role.value === 'owner',
+    onRelease: () => send.sendPlayback('playback:play'),
     playback: () => playback.value,
     presence: () => presenceUsers.value,
     selfUserId: () => selfUid.value,
-    canRelease: () => role.value === 'owner',
-    onRelease: () => send.sendPlayback('playback:play'),
 });
 
 // The connection's S2C handlers: the feed's frames plus the join gate and
 // the delete dialog's close on a remote delete.
 connection.bind({
+    confirmDelete,
     feed: {
-        onSnapshot,
+        onCapabilities: onCapabilitiesFeed,
+        onClock: onClockFeed,
         onControl,
         onPresence,
-        onClock: onClockFeed,
-        onCapabilities: onCapabilitiesFeed,
+        onSnapshot,
     },
     join: { onJoinRejected, onSnapshotSeen: onJoinSnapshotSeen },
-    confirmDelete,
 });
 
 function onPlayerReady(): void {

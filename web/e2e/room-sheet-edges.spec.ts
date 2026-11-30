@@ -1,12 +1,21 @@
 // The sheet's footer pill and drags: the pill opens the closed sheet and comes
 // back when the sheet is hidden, a pill drag opens the sheet, and a short
 // handle drag leaves it open.
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+
 import { TIMEOUTS } from './support/config';
 import { enterRandomRoom, preferMobileLayout } from './support/helpers';
 import { centre, expectSheetClosed, expectSheetOpen } from './support/room-sheet';
 
-test.use({ viewport: { width: 390, height: 844 } });
+test.use({ viewport: { height: 844, width: 390 } });
+
+// Drag the pill upwards in two moves, the way a finger would.
+async function dragPillUp(page: Page, from: { x: number; y: number }): Promise<void> {
+    await page.mouse.down();
+    await page.mouse.move(from.x, from.y - 120, { steps: 8 });
+    await page.mouse.move(from.x, from.y - 320, { steps: 8 });
+    await page.mouse.up();
+}
 
 test.describe('bottom sheet footer and edges', () => {
     test.beforeEach(async ({ page }) => {
@@ -52,10 +61,7 @@ test.describe('bottom sheet footer and edges', () => {
         // the pill's resting position, not a point mid-animation.
         await pill.hover();
         const from = await centre(pill);
-        await page.mouse.down();
-        await page.mouse.move(from.x, from.y - 120, { steps: 8 });
-        await page.mouse.move(from.x, from.y - 320, { steps: 8 });
-        await page.mouse.up();
+        await dragPillUp(page, from);
         await expectSheetOpen(page);
         await expect(pill).toBeHidden({ timeout: TIMEOUTS.ui });
     });

@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
+
 import type { StreamChoice } from '../src/media-choices';
 import { heightForStreamId } from '../src/videojs-choices';
 
 function stream(overrides: Partial<StreamChoice> & { id: string }): StreamChoice {
-    return { label: overrides.id, src: '', height: null, adaptive: false, ...overrides };
+    return { adaptive: false, height: null, label: overrides.id, src: '', ...overrides };
 }
 
 describe('heightForStreamId', () => {
     const streams = [
-        stream({ id: 'auto', adaptive: true }),
-        stream({ id: 'hd', height: 720 }),
-        stream({ id: 'full', height: 1080 }),
+        stream({ adaptive: true, id: 'auto' }),
+        stream({ height: 720, id: 'hd' }),
+        stream({ height: 1080, id: 'full' }),
     ];
 
     it('returns null for auto and unknown ids', () => {

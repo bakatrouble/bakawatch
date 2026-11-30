@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { karaokeLines, timedPieces } from '../src/vtt-words';
 
 // Lines from a YouTube-style rolling caption (word timing on every word).
@@ -21,13 +22,13 @@ describe('timedPieces', () => {
 
     it('decodes entities after the timing tags are split, so escaped tags stay text', () => {
         expect(timedPieces('x &lt;00:00:01.000&gt; y', 0)).toEqual([
-            { text: 'x <00:00:01.000> y', start: 0 },
+            { start: 0, text: 'x <00:00:01.000> y' },
         ]);
     });
 
     it('drops every tag but keeps the leading space of each word', () => {
         const pieces = timedPieces(ROLLING, 4.4);
-        expect(pieces.map((p) => p.text)).toEqual(['this', ' journey,', " we'll", ' have']);
+        expect(pieces.map((piece) => piece.text)).toEqual(['this', ' journey,', " we'll", ' have']);
     });
 
     it('starts text before the first timing tag at the cue start', () => {
@@ -49,16 +50,16 @@ describe('karaokeLines', () => {
     it('greys words whose time is still ahead', () => {
         const lines = karaokeLines(timedPieces(ROLLING, 4.4), 4.7);
         const words = lines[0] ?? [];
-        expect(words.map((w) => w.future)).toEqual([false, false, true, true]);
+        expect(words.map((word) => word.future)).toEqual([false, false, true, true]);
     });
 
     it('splits on newlines and drops lines with no visible text', () => {
         const lines = karaokeLines(timedPieces(' \nI<00:00:00.240><c> am</c>\n ', 0), 1);
-        expect(lines.map((line) => line.map((w) => w.text).join(''))).toEqual(['I am']);
+        expect(lines.map((line) => line.map((word) => word.text).join(''))).toEqual(['I am']);
     });
 
     it('keeps a plain cue as one line with no greyed words', () => {
         const lines = karaokeLines(timedPieces('I am going for 100% Steam', 2), 3);
-        expect(lines).toEqual([[{ text: 'I am going for 100% Steam', future: false }]]);
+        expect(lines).toEqual([[{ future: false, text: 'I am going for 100% Steam' }]]);
     });
 });

@@ -2,7 +2,7 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import type { HTMLAttributes } from 'vue';
 
-const props = defineProps<{
+const { class: className } = defineProps<{
     class?: HTMLAttributes['class'];
 }>();
 </script>
@@ -12,7 +12,7 @@ const props = defineProps<{
         data-uipkge
         data-slot="alert-description"
         :class="
-            cn('text-sm leading-relaxed text-muted-foreground [&_p]:leading-relaxed', props.class)
+            cn('text-sm leading-relaxed text-muted-foreground [&_p]:leading-relaxed', className)
         "
     >
         <slot />

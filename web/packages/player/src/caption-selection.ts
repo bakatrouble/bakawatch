@@ -23,13 +23,16 @@ function defaultCaptionTrack(tracks: readonly CaptionChoice[]): CaptionChoice | 
     return tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
 }
 
+function languageBase(tag: string): string {
+    return tag.trim().toLowerCase().split(/[-_]/)[0] ?? '';
+}
+
 // BCP-47 tags match exactly or on the base subtag (`en` ≈ `en-US`), the same
 // leniency the resolver uses for language comparisons.
 function sameLanguage(left: string, right: string): boolean {
-    const base = (tag: string) => tag.trim().toLowerCase().split(/[-_]/)[0] ?? '';
     const a = left.trim().toLowerCase();
     const b = right.trim().toLowerCase();
-    return a !== '' && b !== '' && (a === b || base(a) === base(b));
+    return a !== '' && b !== '' && (a === b || languageBase(a) === languageBase(b));
 }
 
 // A stored preferred language names a track by its language; a track without
@@ -61,7 +64,7 @@ export function captionSelectionForDevice(
             ? (tracks.find((track) => matchesPreferredLanguage(track, language)) ?? null)
             : null;
     const track = preferred ?? defaultCaptionTrack(tracks);
-    return track === null ? DEFAULT_CAPTION_SELECTION : { kind: 'track', id: track.id };
+    return track === null ? DEFAULT_CAPTION_SELECTION : { id: track.id, kind: 'track' };
 }
 
 // The engine label a selection shows, or null when captions are off.

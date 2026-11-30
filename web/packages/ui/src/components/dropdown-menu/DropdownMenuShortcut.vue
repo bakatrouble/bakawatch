@@ -2,7 +2,7 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import type { HTMLAttributes } from 'vue';
 
-const props = defineProps<{
+const { class: className } = defineProps<{
     class?: HTMLAttributes['class'];
 }>();
 </script>
@@ -11,7 +11,7 @@ const props = defineProps<{
     <span
         data-uipkge
         data-slot="dropdown-menu-shortcut"
-        :class="cn('ml-auto text-xs tracking-widest text-muted-foreground', props.class)"
+        :class="cn('ml-auto text-xs tracking-widest text-muted-foreground', className)"
     >
         <slot />
     </span>

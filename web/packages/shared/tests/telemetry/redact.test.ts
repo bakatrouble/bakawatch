@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { redactText, sanitizeAttributes, stripQuery } from '../../src/telemetry/redact';
 
 // The redaction marker every sensitive value is replaced with.
@@ -70,10 +71,10 @@ describe('sanitizeAttributes', () => {
     });
 
     it('redacts a sensitive key whatever the value type', () => {
-        expect(sanitizeAttributes({ token: 12345, session: { id: 1 }, secret: false })).toEqual({
-            token: MASK,
-            session: MASK,
+        expect(sanitizeAttributes({ secret: false, session: { id: 1 }, token: 12_345 })).toEqual({
             secret: MASK,
+            session: MASK,
+            token: MASK,
         });
     });
 
@@ -91,9 +92,9 @@ describe('sanitizeAttributes', () => {
     });
 
     it('leaves non-string ordinary values alone', () => {
-        expect(sanitizeAttributes({ positionMs: 12500, paused: false })).toEqual({
-            positionMs: 12500,
+        expect(sanitizeAttributes({ paused: false, positionMs: 12_500 })).toEqual({
             paused: false,
+            positionMs: 12_500,
         });
     });
 
@@ -101,15 +102,15 @@ describe('sanitizeAttributes', () => {
         expect(
             sanitizeAttributes({
                 joinPassword: 'hunter2',
-                url: 'https://cdn.example.com/a.m3u8?sig=abc',
+                positionMs: 12_500,
                 roomId: 'room-1',
-                positionMs: 12500,
+                url: 'https://cdn.example.com/a.m3u8?sig=abc',
             }),
         ).toEqual({
             joinPassword: MASK,
-            url: 'https://cdn.example.com/a.m3u8',
+            positionMs: 12_500,
             roomId: 'room-1',
-            positionMs: 12500,
+            url: 'https://cdn.example.com/a.m3u8',
         });
     });
 });

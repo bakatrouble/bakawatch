@@ -2,6 +2,7 @@
 // through `failed`, so the page can show a retry state instead of waiting
 // on its loading text forever.
 import { ref } from 'vue';
+
 import type { Session } from './useSession';
 
 export function useSessionLoad(fetchMe: () => Promise<Session>) {

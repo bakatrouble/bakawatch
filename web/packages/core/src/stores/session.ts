@@ -3,7 +3,7 @@
 // entry so query consumers stay consistent, while the store stays the
 // source of truth for guards and pages (same public API as before).
 
-import { api, type MeResponse } from '@bakawatch/api/index.ts';
+import { type MeResponse, api } from '@bakawatch/api/index.ts';
 import { queryKeys } from '@bakawatch/api/queries.ts';
 import { useQueryCache } from '@pinia/colada';
 import { defineStore } from 'pinia';
@@ -19,14 +19,14 @@ function toSession(me: MeResponse): Session {
 
 function anonymousSession(): Session {
     return toSession({
+        canChooseSlug: false,
+        canCreateRooms: true,
+        displayName: null,
+        hasPassword: false,
+        loginMethods: [],
+        role: null,
         userId: null,
         username: null,
-        displayName: null,
-        role: null,
-        loginMethods: [],
-        hasPassword: false,
-        canCreateRooms: true,
-        canChooseSlug: false,
     });
 }
 
@@ -68,5 +68,5 @@ export const useSessionStore = defineStore('session', () => {
         return initial;
     }
 
-    return { session, known, fetchMe, applyMe, ensureKnown };
+    return { applyMe, ensureKnown, fetchMe, known, session };
 });

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { settingsMenuLayoutClasses } from '../../../src/components/skin/settingsMenuLayout';
 
 // SkinSettingsMenu.vue applies these classes to its popover; the compact

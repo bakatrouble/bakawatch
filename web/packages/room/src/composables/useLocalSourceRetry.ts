@@ -22,7 +22,34 @@ function decideSourceRetry(status: number | null, retriesUsed: number): SourceRe
 // recognised as the one retry.
 function sourceKey(src: string): string {
     const query = src.indexOf('?');
-    return query >= 0 ? src.slice(0, query) : src;
+    return query !== -1 ? src.slice(0, query) : src;
+}
+
+function shouldRemint(status: number, retried: boolean): boolean {
+    return decideSourceRetry(status, retried ? 1 : 0) === 'remint-and-retry';
+}
+
+// Bounded: a long session must not grow this without limit.
+function trimReminted(reminted: Set<string>): void {
+    if (reminted.size <= 50) {
+        return;
+    }
+    const [oldest] = reminted;
+    if (oldest !== undefined) {
+        reminted.delete(oldest);
+    }
+}
+
+// The response status of the range probe, null when the request failed.
+async function fetchSourceStatus(fetchImpl: typeof fetch, src: string): Promise<number | null> {
+    try {
+        const response = await fetchImpl(src, { headers: { Range: 'bytes=0-0' } });
+        const { status } = response;
+        await response.arrayBuffer();
+        return status;
+    } catch {
+        return null;
+    }
 }
 
 export function useLocalSourceRetry(
@@ -38,25 +65,13 @@ export function useLocalSourceRetry(
             return;
         }
         const key = sourceKey(src);
-        let status: number | null = null;
-        try {
-            const response = await fetchImpl(src, { headers: { Range: 'bytes=0-0' } });
-            status = response.status;
-            await response.arrayBuffer();
-        } catch {
+        const status = await fetchSourceStatus(fetchImpl, src);
+        if (status === null || !shouldRemint(status, reminted.has(key))) {
             return;
         }
-        if (decideSourceRetry(status, reminted.has(key) ? 1 : 0) === 'remint-and-retry') {
-            reminted.add(key);
-            // Bounded: a long session must not grow this without limit.
-            if (reminted.size > 50) {
-                const [oldest] = reminted;
-                if (oldest !== undefined) {
-                    reminted.delete(oldest);
-                }
-            }
-            socket.send({ type: 'viewer:remint', roomId: getRoomId() });
-        }
+        reminted.add(key);
+        trimReminted(reminted);
+        socket.send({ roomId: getRoomId(), type: 'viewer:remint' });
     }
 
     watch(getSrc, (src) => {

@@ -13,9 +13,9 @@ export const useMyRoomsStore = defineStore('myRooms', () => {
     // Lazy: no fetch until load() refetches, so mounting the dialog (or the
     // store in App.vue) never hits the API for anonymous visitors.
     const myRoomsQuery = useQuery({
+        enabled: false,
         key: [...queryKeys.myRooms],
         query: () => listMyRooms(),
-        enabled: false,
     });
 
     const rooms = computed<MyRoomRow[]>(() => myRoomsQuery.data.value ?? []);
@@ -43,5 +43,5 @@ export const useMyRoomsStore = defineStore('myRooms', () => {
         void load();
     }
 
-    return { rooms, loading, error, load, open, show };
+    return { error, load, loading, open, rooms, show };
 });

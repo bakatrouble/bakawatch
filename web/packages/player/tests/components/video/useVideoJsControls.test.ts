@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
 import {
     type PlayableMedia,
     useVideoJsControls,
@@ -11,13 +12,13 @@ function refusal(): Error {
 }
 
 // Media double whose play() settles with the queued outcomes in order.
-function fakeMedia(outcomes: Array<'ok' | 'refused' | 'other'>): PlayableMedia {
+function fakeMedia(outcomes: ('ok' | 'refused' | 'other')[]): PlayableMedia {
     const queue = [...outcomes];
     const media = {
-        muted: false,
-        paused: true,
         currentTime: 0,
-        playbackRate: 1,
+        muted: false,
+        pause: vi.fn(),
+        paused: true,
         play: vi.fn(() => {
             const next = queue.shift() ?? 'ok';
             if (next === 'refused') {
@@ -31,13 +32,17 @@ function fakeMedia(outcomes: Array<'ok' | 'refused' | 'other'>): PlayableMedia {
             media.paused = false;
             return Promise.resolve();
         }),
-        pause: vi.fn(),
+        playbackRate: 1,
     };
     return media as unknown as PlayableMedia;
 }
 
 async function settle(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 0));
+}
+
+function stubPermission(query: () => Promise<{ state: string }>): void {
+    vi.stubGlobal('navigator', { permissions: { query: vi.fn(query) } });
 }
 
 describe('useVideoJsControls.play', () => {
@@ -84,10 +89,6 @@ describe('useVideoJsControls.play with the autoplay permission', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
     });
-
-    function stubPermission(query: () => Promise<{ state: string }>): void {
-        vi.stubGlobal('navigator', { permissions: { query: vi.fn(query) } });
-    }
 
     it('skips the prompt and plays again when the permission reports autoplay allowed', async () => {
         stubPermission(() => Promise.resolve({ state: 'granted' }));

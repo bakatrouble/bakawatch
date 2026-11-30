@@ -1,6 +1,7 @@
 // Shared page helpers for the web e2e suite. Every helper drives the app the
 // way a person would (accessible names, real clicks) so the specs stay short.
-import { type BrowserContext, expect, type Page } from '@playwright/test';
+import { type BrowserContext, type Page, expect } from '@playwright/test';
+
 import { APP_URL, FIXTURE_URL, PASSWORD, TIMEOUTS } from './config';
 
 let counter = 0;
@@ -25,14 +26,14 @@ export async function registerViaApi(
     password = PASSWORD,
 ): Promise<Credentials> {
     const response = await context.request.post(`${APP_URL}/api/auth/register`, {
-        data: { username, password },
+        data: { password, username },
     });
     if (response.status() !== 201) {
         throw new Error(
             `register ${username} failed: ${response.status()} ${await response.text()}`,
         );
     }
-    return { username, password };
+    return { password, username };
 }
 
 /** localStorage key of the device's mobile room layout (src/stores/device-prefs.ts). */
@@ -74,7 +75,7 @@ export async function enterRandomRoom(page: Page): Promise<string> {
     await page.getByTestId('landing-random-room').click();
     // The landing page creates the room over REST, then opens /room/<slug>.
     await expect
-        .poll(() => /\/room\/([^/?#]+)/.exec(page.url())?.[1] ?? '', {
+        .poll(() => /\/room\/(?<roomId>[^/?#]+)/.exec(page.url())?.groups?.roomId ?? '', {
             timeout: TIMEOUTS.ui,
         })
         .not.toBe('');
@@ -93,11 +94,12 @@ export async function createRandomRoom(page: Page): Promise<string> {
 
 /** The slug in `/room/<slug>`. */
 export function roomIdFromUrl(page: Page): string {
-    const match = /\/room\/([^/?#]+)/.exec(page.url());
-    if (match?.[1] === undefined) {
+    const match = /\/room\/(?<roomId>[^/?#]+)/.exec(page.url());
+    const roomId = match?.groups?.roomId;
+    if (roomId === undefined) {
         throw new Error(`not on a room page: ${page.url()}`);
     }
-    return match[1];
+    return roomId;
 }
 
 /** Join an existing room as whoever this context is. */
@@ -181,11 +183,11 @@ export function mediaState(page: Page) {
             return null;
         }
         return {
-            src: video.currentSrc || video.src,
-            paused: video.paused,
             currentTime: video.currentTime,
             ended: video.ended,
+            paused: video.paused,
             readyState: video.readyState,
+            src: video.currentSrc || video.src,
         };
     });
 }
@@ -206,9 +208,9 @@ export function recordSocketFrames(page: Page): string[] {
 /** Flip one fixture path between 200 and 404. */
 export async function setFixtureStatus(path: string, status: 200 | 404): Promise<void> {
     const response = await fetch(`${FIXTURE_URL}/__control/status`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ path, status }),
+        headers: { 'content-type': 'application/json' },
+        method: 'POST',
     });
     if (!response.ok) {
         throw new Error(`fixture control failed: ${response.status}`);
@@ -334,23 +336,30 @@ function withAuthor(message: string | Buffer): string | Buffer {
     if (typeof message !== 'string') {
         return message;
     }
-    let parsed: Record<string, unknown>;
+    const parsed = parseMessage(message);
+    if (parsed === null || parsed.type !== 'room:snapshot') {
+        return message;
+    }
+    const payload = isRecord(parsed.payload) ? parsed.payload : {};
+    addAuthors(parsed, payload);
+    return JSON.stringify(parsed);
+}
+
+function parseMessage(message: string): Record<string, unknown> | null {
     try {
-        parsed = JSON.parse(message) as Record<string, unknown>;
+        return JSON.parse(message) as Record<string, unknown>;
     } catch {
-        return message;
+        return null;
     }
-    if (parsed.type !== 'room:snapshot') {
-        return message;
-    }
-    const payload =
-        typeof parsed.payload === 'object' && parsed.payload !== null
-            ? (parsed.payload as Record<string, unknown>)
-            : {};
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null;
+}
+
+function addAuthors(parsed: Record<string, unknown>, payload: Record<string, unknown>): void {
     // The playlist sits under payload.state (older shapes: payload or the frame).
-    const frames = [parsed, payload, payload.state, parsed.state].filter(
-        (frame): frame is Record<string, unknown> => typeof frame === 'object' && frame !== null,
-    );
+    const frames = [parsed, payload, payload.state, parsed.state].filter(isRecord);
     for (const frame of frames) {
         if (Array.isArray(frame.playlist)) {
             for (const item of frame.playlist as Record<string, unknown>[]) {
@@ -358,7 +367,6 @@ function withAuthor(message: string | Buffer): string | Buffer {
             }
         }
     }
-    return JSON.stringify(parsed);
 }
 
 export async function routeAuthor(page: Page): Promise<void> {

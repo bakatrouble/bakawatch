@@ -1,8 +1,12 @@
 import { Server } from 'node:http';
+
 import tailwindcss from '@tailwindcss/vite';
-import vue from '@vitejs/plugin-vue';
-import { defineConfig, type Plugin } from 'vite';
+import vize from '@vizejs/vite-plugin';
+import { type Plugin, defineConfig } from 'vite-plus';
+
 import { gitRevision } from './git-revision.ts';
+import fmtConfig from './oxfmt.config.ts';
+import lintConfig from './oxlint.config.ts';
 
 // Video.js v10 registers these custom elements; the Vue skin now only
 // needs the player provider plus the HLS and media elements (the store and
@@ -20,46 +24,18 @@ const videoJsElements = new Set([
 // and be answered 502. Node's idle timeout is set above the proxy's pool.
 const PROXY_POOL_IDLE_MS = 60_000;
 const keepAliveForProxy: Plugin = {
-    name: 'keep-alive-for-debug-proxy',
     configureServer(server) {
         if (server.httpServer instanceof Server) {
-            server.httpServer.keepAliveTimeout = PROXY_POOL_IDLE_MS + 5_000;
-            server.httpServer.headersTimeout = PROXY_POOL_IDLE_MS + 6_000;
+            server.httpServer.keepAliveTimeout = PROXY_POOL_IDLE_MS + 5000;
+            server.httpServer.headersTimeout = PROXY_POOL_IDLE_MS + 6000;
         }
     },
+    name: 'keep-alive-for-debug-proxy',
 };
 
-// Node type numbers of the Vue template compiler (NodeTypes): ELEMENT, ATTRIBUTE,
-// DIRECTIVE and SIMPLE_EXPRESSION. Named here so the transform needs no compiler import.
-const ELEMENT = 1;
-const ATTRIBUTE = 6;
-const DIRECTIVE = 7;
-const SIMPLE_EXPRESSION = 4;
-
-type VueOptions = NonNullable<Parameters<typeof vue>[0]>;
-type NodeTransform = NonNullable<
-    NonNullable<VueOptions['template']>['compilerOptions']
->['nodeTransforms'] extends (infer T)[] | undefined
-    ? T
-    : never;
-
-// Release builds drop data-testid (static and bound) from every template, so the
-// test hooks do not ship. The dev server and tests keep them; KEEP_TEST_IDS=1
-// keeps them in a build.
-const stripTestIds: NodeTransform = (node) => {
-    if (node.type !== ELEMENT) {
-        return;
-    }
-    node.props = node.props.filter(
-        (prop) =>
-            !(prop.type === ATTRIBUTE && prop.name === 'data-testid') &&
-            !(
-                prop.type === DIRECTIVE &&
-                prop.name === 'bind' &&
-                prop.arg?.type === SIMPLE_EXPRESSION &&
-                prop.arg.content === 'data-testid'
-            ),
-    );
+const testConfig = {
+    environment: 'node',
+    include: ['packages/*/tests/**/*.test.ts'],
 };
 
 export default defineConfig(({ command }) => {
@@ -69,15 +45,12 @@ export default defineConfig(({ command }) => {
             __APP_GIT_SHA__: JSON.stringify(gitRevision()),
             __TEST_IDS__: JSON.stringify(keepTestIds),
         },
+        fmt: fmtConfig,
+        lint: lintConfig,
         plugins: [
             keepAliveForProxy,
-            vue({
-                template: {
-                    compilerOptions: {
-                        isCustomElement: (tag) => videoJsElements.has(tag),
-                        nodeTransforms: keepTestIds ? [] : [stripTestIds],
-                    },
-                },
+            vize({
+                customElements: [...videoJsElements],
             }),
             tailwindcss(),
         ],
@@ -86,5 +59,6 @@ export default defineConfig(({ command }) => {
                 '@': new URL('./packages/app/src', import.meta.url).pathname,
             },
         },
+        test: testConfig,
     };
 });

@@ -1,9 +1,16 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
-import type { SelectContentEmits, SelectContentProps } from 'reka-ui';
-import { SelectContent, SelectPortal, SelectViewport, useForwardPropsEmits } from 'reka-ui';
+import {
+    type SelectContentEmits,
+    type SelectContentProps,
+    SelectContent,
+    SelectPortal,
+    SelectViewport,
+    useForwardPropsEmits,
+} from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
+
 import { SelectScrollDownButton, SelectScrollUpButton } from '.';
 
 defineOptions({

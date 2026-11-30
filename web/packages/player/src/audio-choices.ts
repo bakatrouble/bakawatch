@@ -5,6 +5,7 @@
 // the source and stores the viewer's choice. Paired yt-dlp renditions never
 // reach this list, so their native menu is unchanged.
 import { ref } from 'vue';
+
 import type { AudioChoice } from './media-choices';
 
 const published = ref<readonly AudioChoice[]>([]);

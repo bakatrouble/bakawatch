@@ -21,22 +21,30 @@ interface SubtitleStyle {
 const SUBTITLE_STYLE_KEY = 'bakawatch.subtitleStyle';
 
 const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
-    font: 'sans',
-    sizePercent: 100,
-    color: '#ffffff',
+    align: 'center',
     // 75% opacity (0xbf = 191 of 255).
     background: '#000000bf',
-    align: 'center',
+    color: '#ffffff',
+    font: 'sans',
+    sizePercent: 100,
 };
 
-const FONTS: readonly SubtitleFont[] = ['sans', 'serif', 'mono'];
-const ALIGNS: readonly SubtitleAlign[] = ['left', 'center', 'right'];
+const FONTS = new Set<SubtitleFont>(['sans', 'serif', 'mono']);
+const ALIGNS = new Set<SubtitleAlign>(['left', 'center', 'right']);
 
 function isHexColor(value: unknown): value is string {
-    return typeof value === 'string' && /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value);
+    return typeof value === 'string' && /^#[0-9a-fA-F]{6}(?<alpha>[0-9a-fA-F]{2})?$/.test(value);
 }
 
-function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+interface ClampIntOptions {
+    fallback: number;
+    max: number;
+    min: number;
+    value: unknown;
+}
+
+function clampInt(options: ClampIntOptions): number {
+    const { fallback, max, min, value } = options;
     if (typeof value !== 'number' || !Number.isFinite(value)) {
         return fallback;
     }
@@ -49,29 +57,34 @@ function parseSubtitleStyle(raw: unknown): SubtitleStyle {
         return { ...DEFAULT_SUBTITLE_STYLE };
     }
     const input = raw as Record<string, unknown>;
-    const font = FONTS.includes(input.font as SubtitleFont)
+    const font = FONTS.has(input.font as SubtitleFont)
         ? (input.font as SubtitleFont)
         : DEFAULT_SUBTITLE_STYLE.font;
-    let sizePercent = clampInt(input.sizePercent, 50, 200, DEFAULT_SUBTITLE_STYLE.sizePercent);
+    let sizePercent = clampInt({
+        fallback: DEFAULT_SUBTITLE_STYLE.sizePercent,
+        max: 200,
+        min: 50,
+        value: input.sizePercent,
+    });
     // Snap to the 10-step the range input produces.
     sizePercent = Math.min(200, Math.max(50, Math.round(sizePercent / 10) * 10));
     const color = isHexColor(input.color) ? input.color : DEFAULT_SUBTITLE_STYLE.color;
     const background = isHexColor(input.background)
         ? input.background
         : DEFAULT_SUBTITLE_STYLE.background;
-    const align = ALIGNS.includes(input.align as SubtitleAlign)
+    const align = ALIGNS.has(input.align as SubtitleAlign)
         ? (input.align as SubtitleAlign)
         : DEFAULT_SUBTITLE_STYLE.align;
-    return { font, sizePercent, color, background, align };
+    return { align, background, color, font, sizePercent };
 }
 
 function serializeSubtitleStyle(style: SubtitleStyle): string {
     return JSON.stringify({
+        align: style.align,
+        background: style.background,
+        color: style.color,
         font: style.font,
         sizePercent: style.sizePercent,
-        color: style.color,
-        background: style.background,
-        align: style.align,
     });
 }
 
@@ -124,9 +137,9 @@ export function resetSubtitleStyle(): void {
 }
 
 const FONT_STACKS: Record<SubtitleFont, string> = {
+    mono: 'ui-monospace, SFMono-Regular, Menlo, monospace',
     sans: 'Inter_Variable, Inter, ui-sans-serif, system-ui, sans-serif',
     serif: 'Georgia, "Times New Roman", serif',
-    mono: 'ui-monospace, SFMono-Regular, Menlo, monospace',
 };
 
 function hexToRgb(hex: string): [number, number, number] {
@@ -148,13 +161,13 @@ function hexToAlpha(hex: string): number {
 
 /** CSS for the cue overlay box (and the settings preview) from settings. */
 export function subtitleOverlayStyle(style: SubtitleStyle): CSSProperties {
-    const [r, g, b] = hexToRgb(style.background);
+    const [red, green, blue] = hexToRgb(style.background);
     const alpha = hexToAlpha(style.background);
     return {
+        backgroundColor: `rgba(${red}, ${green}, ${blue}, ${alpha})`,
+        color: style.color,
         fontFamily: FONT_STACKS[style.font],
         fontSize: `calc(1.125rem * ${style.sizePercent / 100})`,
-        backgroundColor: `rgba(${r}, ${g}, ${b}, ${alpha})`,
-        color: style.color,
         textAlign: style.align,
     };
 }

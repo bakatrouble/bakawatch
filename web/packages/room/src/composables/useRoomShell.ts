@@ -3,6 +3,7 @@
 // the shell renders. The page owns the element refs and passes them in.
 
 import { type Ref, ref, watch } from 'vue';
+
 import type { SidebarTab } from '../components/sidebar-tab';
 import { useBottomSheet } from './useBottomSheet';
 import { useMobileRoomLayout } from './useMobileRoomLayout';
@@ -25,18 +26,18 @@ export function useRoomShell(elements: RoomShellElements) {
     // device setting. Only the container differs between the two.
     const { sheetMode } = useMobileRoomLayout();
     const { mobilePanelOpen } = useRoomSidePanel({
-        layoutEl: layoutRef,
-        panelEl: panelRef,
         collapsed: sidebarCollapsed,
         focusToggle: () => headerRef.value?.focusToggle(),
+        layoutEl: layoutRef,
+        panelEl: panelRef,
         sheetMode,
     });
     const sheet = useBottomSheet({
-        sheetEl: panelRef,
-        layoutEl: layoutRef,
         bodyEl: sheetBodyRef,
-        enabled: sheetMode,
         collapsed: sidebarCollapsed,
+        enabled: sheetMode,
+        layoutEl: layoutRef,
+        sheetEl: panelRef,
     });
 
     // The header toggle closes the sheet with the same animation as its X.
@@ -57,13 +58,13 @@ export function useRoomShell(elements: RoomShellElements) {
     const settingsOpen = ref(false);
 
     return {
-        sidebarCollapsed,
-        panelOpen,
-        sheetMode,
         mobilePanelOpen,
-        sheet,
         onToggleClick,
+        panelOpen,
         panelTab,
         settingsOpen,
+        sheet,
+        sheetMode,
+        sidebarCollapsed,
     };
 }

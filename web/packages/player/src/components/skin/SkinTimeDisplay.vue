@@ -2,16 +2,17 @@
 mirrors the packaged time element. The 'chapter' part shows the title of the chapter playing;
 clicking it seeks to the chapter start.
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { selectBuffer, selectTime, type VideoPlayerStore } from '@videojs/html';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { type VideoPlayerStore, selectBuffer, selectTime } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
 import { type ChapterMark, chapterIndexAt, chapterLabel } from '../../chapters';
 import { findPlayerStore, formatTime, seekToAction } from './usePlayerSkin';
 
-const props = withDefaults(
-    defineProps<{ part: 'current' | 'remaining' | 'chapter'; chapters?: ChapterMark[] }>(),
-    { chapters: () => [] },
-);
+const { chapters: chaptersProp = [] } = defineProps<{
+    part: 'current' | 'remaining' | 'chapter';
+    chapters?: ChapterMark[];
+}>();
 // Wraps the part so the store lookup has an element to start from; `contents` keeps the
 // part's own box as the flex item of the caller.
 const rootRef = ref<HTMLSpanElement | null>(null);
@@ -23,8 +24,8 @@ const showDuration = ref(false);
 let unsubscribe: (() => void) | null = null;
 
 const currentChapter = computed<{ label: string; startSec: number } | null>(() => {
-    const index = chapterIndexAt(props.chapters, currentTime.value);
-    const chapter = props.chapters[index];
+    const index = chapterIndexAt(chaptersProp, currentTime.value);
+    const chapter = chaptersProp[index];
     return chapter === undefined
         ? null
         : { label: chapterLabel(chapter, index), startSec: chapter.startSec };
@@ -37,6 +38,20 @@ function seekChapter(): void {
     }
 }
 
+function rangeEndFor(playerStore: VideoPlayerStore, time: ReturnType<typeof selectTime>): number {
+    if (Number.isFinite(time?.duration) && (time?.duration ?? 0) > 0) {
+        return time?.duration ?? 0;
+    }
+    try {
+        const buffer = selectBuffer(playerStore.state);
+        const seekable = (buffer?.seekable ?? []) as [number, number][];
+        const last = seekable[seekable.length - 1];
+        return last && Number.isFinite(last[1]) && last[1] > 0 ? (last[1] as number) : 0;
+    } catch {
+        return 0;
+    }
+}
+
 function refresh(): void {
     if (!store) {
         return;
@@ -45,19 +60,7 @@ function refresh(): void {
         const time = selectTime(store.state);
         currentTime.value = Number.isFinite(time?.currentTime) ? (time?.currentTime ?? 0) : 0;
         duration.value = Number.isFinite(time?.duration) ? (time?.duration ?? 0) : 0;
-        if (Number.isFinite(time?.duration) && (time?.duration ?? 0) > 0) {
-            rangeEnd.value = time?.duration ?? 0;
-        } else {
-            try {
-                const buffer = selectBuffer(store.state);
-                const seekable = (buffer?.seekable ?? []) as Array<[number, number]>;
-                const last = seekable[seekable.length - 1];
-                rangeEnd.value =
-                    last && Number.isFinite(last[1]) && last[1] > 0 ? (last[1] as number) : 0;
-            } catch {
-                rangeEnd.value = 0;
-            }
-        }
+        rangeEnd.value = rangeEndFor(store, time);
     } catch {
         // Engine mid-rebuild.
     }

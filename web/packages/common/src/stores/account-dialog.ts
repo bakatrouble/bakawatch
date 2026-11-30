@@ -16,5 +16,5 @@ export const useAccountDialogStore = defineStore('accountDialog', () => {
         open.value = false;
     }
 
-    return { open, show, close };
+    return { close, open, show };
 });

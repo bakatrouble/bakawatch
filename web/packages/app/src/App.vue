@@ -17,9 +17,9 @@ import { useRoute } from 'vue-router';
 // The room page renders its own compact top bar and footer, so the
 // global shell chrome hides there and stays everywhere else.
 const route = useRoute();
-const accountDialog = useAccountDialogStore();
+const accountDialogStore = useAccountDialogStore();
 const myRooms = useMyRoomsStore();
-const settingsDialog = useSettingsDialogStore();
+const settingsDialogStore = useSettingsDialogStore();
 // Reference pages render their own minimal bar (toggle + back link),
 // so the global shell chrome hides there just like in rooms.
 const isBare = computed(() => route.name === 'room' || route.path.startsWith('/docs'));
@@ -49,9 +49,9 @@ const toasterTarget = computed<string | HTMLElement>(() => {
             </div>
             <app-footer v-if="!isBare" class="border-t border-border" />
             <auth-modal />
-            <account-dialog v-model:open="accountDialog.open" />
+            <account-dialog v-model:open="accountDialogStore.open" />
             <my-rooms-dialog v-model:open="myRooms.open" />
-            <settings-dialog v-model:open="settingsDialog.open" />
+            <settings-dialog v-model:open="settingsDialogStore.open" />
             <teleport :to="toasterTarget">
                 <toaster position="bottom-center" />
             </teleport>

@@ -1,18 +1,26 @@
 import { describe, expect, it } from 'vitest';
-import { isMalformedBody, PROBLEM_TYPE, problemFrom, problemText } from '../../src/http/problem';
+
+import { PROBLEM_TYPE, isMalformedBody, problemFrom, problemText } from '../../src/http/problem';
 
 function response(status: number): Response {
     return new Response(null, { status });
 }
 
+const problemOf = (status: number, code: string): ReturnType<typeof problemFrom> =>
+    problemFrom(response(status), {
+        status,
+        title: 'x',
+        type: `bakawatch:problem:${code}`,
+    });
+
 describe('problemFrom', () => {
     it('reads type, code, status, title and detail from a problem body', () => {
         const problem = problemFrom(response(404), {
-            type: 'bakawatch:problem:room_not_found',
-            title: 'Not Found',
-            status: 404,
             detail: 'no such room',
             error: 'room_not_found',
+            status: 404,
+            title: 'Not Found',
+            type: 'bakawatch:problem:room_not_found',
         });
         expect(problem.type).toBe('bakawatch:problem:room_not_found');
         expect(problem.code).toBe('room_not_found');
@@ -23,20 +31,20 @@ describe('problemFrom', () => {
 
     it('leaves detail undefined when the body has none', () => {
         const problem = problemFrom(response(403), {
-            type: 'bakawatch:problem:forbidden',
-            title: 'Forbidden',
-            status: 403,
             error: 'forbidden',
+            status: 403,
+            title: 'Forbidden',
+            type: 'bakawatch:problem:forbidden',
         });
         expect(problem.detail).toBeUndefined();
     });
 
     it('ignores the error member and reads the code from type', () => {
         const problem = problemFrom(response(400), {
-            type: 'bakawatch:problem:confirm_mismatch',
-            title: 'Bad Request',
-            status: 400,
             error: 'something_else',
+            status: 400,
+            title: 'Bad Request',
+            type: 'bakawatch:problem:confirm_mismatch',
         });
         expect(problem.type).toBe(PROBLEM_TYPE.confirmMismatch);
         expect(problem.code).toBe('confirm_mismatch');
@@ -44,9 +52,9 @@ describe('problemFrom', () => {
 
     it('decodes a percent-encoded code', () => {
         const problem = problemFrom(response(403), {
-            type: 'bakawatch:problem:Forbidden%20redirect',
-            title: 'Forbidden',
             status: 403,
+            title: 'Forbidden',
+            type: 'bakawatch:problem:Forbidden%20redirect',
         });
         expect(problem.code).toBe('Forbidden redirect');
     });
@@ -69,19 +77,19 @@ describe('problemFrom', () => {
 describe('problemText', () => {
     it('shows the detail when present', () => {
         const problem = problemFrom(response(400), {
-            type: 'bakawatch:problem:owned_rooms',
-            title: 'Bad Request',
-            status: 400,
             detail: 'delete or transfer owned rooms first',
+            status: 400,
+            title: 'Bad Request',
+            type: 'bakawatch:problem:owned_rooms',
         });
         expect(problemText(problem, 'fallback')).toBe('delete or transfer owned rooms first');
     });
 
     it('shows title and status when there is no detail', () => {
         const problem = problemFrom(response(404), {
-            type: 'bakawatch:problem:room_not_found',
-            title: 'Not Found',
             status: 404,
+            title: 'Not Found',
+            type: 'bakawatch:problem:room_not_found',
         });
         expect(problemText(problem, 'fallback')).toBe('Not Found (404)');
     });
@@ -93,13 +101,6 @@ describe('problemText', () => {
 });
 
 describe('isMalformedBody', () => {
-    const problemOf = (status: number, code: string): ReturnType<typeof problemFrom> =>
-        problemFrom(response(status), {
-            type: `bakawatch:problem:${code}`,
-            title: 'x',
-            status,
-        });
-
     it.each([
         [400, 'bad_request'],
         [415, 'unsupported_media_type'],

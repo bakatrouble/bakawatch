@@ -39,5 +39,5 @@ export const useAuthModalStore = defineStore('authModal', () => {
         return target;
     }
 
-    return { open, mode, openLogin, openRegister, close, setMode, takeAfterLogin };
+    return { close, mode, open, openLogin, openRegister, setMode, takeAfterLogin };
 });

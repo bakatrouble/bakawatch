@@ -9,5 +9,5 @@ function clampRoomRate(rate: number): number {
 }
 
 export function roomRateFrame(roomId: string, rate: number) {
-    return { type: 'playback:rate' as const, roomId, playbackRate: clampRoomRate(rate) };
+    return { playbackRate: clampRoomRate(rate), roomId, type: 'playback:rate' as const };
 }

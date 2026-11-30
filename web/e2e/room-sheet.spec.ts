@@ -3,7 +3,8 @@
 // toggle, the X, a handle drag (pointer events) and a content swipe (touch
 // events). Phone viewport 390x844. Footer pill and drag cases live in
 // room-sheet-edges.spec.ts.
-import { expect, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+
 import { MEDIA, TIMEOUTS } from './support/config';
 import {
     addMedia,
@@ -23,7 +24,41 @@ import {
     touchSwipeDown,
 } from './support/room-sheet';
 
-test.use({ viewport: { width: 390, height: 844 } });
+test.use({ viewport: { height: 844, width: 390 } });
+
+/** Playback started and the current time keeps advancing. */
+async function expectPlaying(page: Page): Promise<void> {
+    await expect
+        .poll(async () => (await mediaState(page))?.paused ?? true, { timeout: TIMEOUTS.playback })
+        .toBe(false);
+    const before = (await mediaState(page))?.currentTime ?? 0;
+    await expect
+        .poll(async () => (await mediaState(page))?.currentTime ?? 0, {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBeGreaterThan(before + 0.3);
+}
+
+/** The embeds icon opens its popover; Escape closes it without moving the sheet. */
+async function expectEmbedsPopover(page: Page): Promise<void> {
+    await page.getByTestId('sidebar-embeds').click();
+    await expect(page.getByTestId('embeds-popover-heading')).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('embeds-popover-heading')).toBeHidden({
+        timeout: TIMEOUTS.ui,
+    });
+}
+
+/** The settings icon opens the dialog; Done closes it. */
+async function expectSettingsDialog(page: Page): Promise<void> {
+    await page.getByTestId('room-sidebar-settings-button').click();
+    const settings = page.getByTestId('room-settings-dialog');
+    await expect(settings).toBeVisible({ timeout: TIMEOUTS.ui });
+    await settings.getByTestId('room-settings-done').click();
+    await expect(settings).toBeHidden({ timeout: TIMEOUTS.ui });
+}
 
 test.describe('bottom sheet', () => {
     test.beforeEach(async ({ page }) => {
@@ -43,17 +78,7 @@ test.describe('bottom sheet', () => {
 
         // The video keeps playing under the open sheet.
         await togglePlayback(page);
-        await expect
-            .poll(async () => (await mediaState(page))?.paused ?? true, {
-                timeout: TIMEOUTS.playback,
-            })
-            .toBe(false);
-        const before = (await mediaState(page))?.currentTime ?? 0;
-        await expect
-            .poll(async () => (await mediaState(page))?.currentTime ?? 0, {
-                timeout: TIMEOUTS.playback,
-            })
-            .toBeGreaterThan(before + 0.3);
+        await expectPlaying(page);
     });
 
     test('the X closes the sheet and focus returns to the toggle', async ({ page }) => {
@@ -112,21 +137,8 @@ test.describe('bottom sheet', () => {
         await page.getByTestId('room-panel-toggle').click();
         await expectSheetOpen(page);
 
-        const embeds = page.getByTestId('sidebar-embeds');
-        await embeds.click();
-        await expect(page.getByTestId('embeds-popover-heading')).toBeVisible({
-            timeout: TIMEOUTS.ui,
-        });
-        await page.keyboard.press('Escape');
-        await expect(page.getByTestId('embeds-popover-heading')).toBeHidden({
-            timeout: TIMEOUTS.ui,
-        });
-
-        await page.getByTestId('room-sidebar-settings-button').click();
-        const settings = page.getByTestId('room-settings-dialog');
-        await expect(settings).toBeVisible({ timeout: TIMEOUTS.ui });
-        await settings.getByTestId('room-settings-done').click();
-        await expect(settings).toBeHidden({ timeout: TIMEOUTS.ui });
+        await expectEmbedsPopover(page);
+        await expectSettingsDialog(page);
         await expectSheetOpen(page);
 
         await dragDown(page, await emptyTitleSpot(page), 360);
@@ -147,7 +159,7 @@ test.describe('bottom sheet', () => {
     });
 
     test('the sidebar is inert in landscape on a phone', async ({ page }) => {
-        await page.setViewportSize({ width: 844, height: 390 });
+        await page.setViewportSize({ height: 390, width: 844 });
         await enterRandomRoom(page);
         await expect(page.locator('.room-sidebar')).toHaveAttribute('inert', '');
     });

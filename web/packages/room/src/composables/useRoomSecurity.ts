@@ -8,16 +8,16 @@
 
 import {
     type AnonymousRoomPair,
-    patchRoomSettings,
     type RoomSnapshotPayload,
+    patchRoomSettings,
 } from '@bakawatch/api/http/rooms.ts';
 import type { RoomSocket, WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { ApiError } from '@bakawatch/api/types.ts';
 import {
     DEFAULT_SPONSOR_SETTINGS,
-    parseSponsorSettings,
     type SponsorBlockSettings,
     type SponsorMode,
+    parseSponsorSettings,
 } from '@bakawatch/player/sponsorblock.ts';
 import { parseRoomErrorText, unwrapPayload } from '@bakawatch/playlist/composables/usePlaylist.ts';
 import { onUnmounted, ref } from 'vue';
@@ -35,16 +35,43 @@ interface RoomSecurity {
 }
 
 const defaultRoomSecurity: RoomSecurity = {
-    joinPasswordEnabled: false,
-    joinPasswordUpdatedAt: null,
     admissionVersion: 0,
     defaultJoinRole: 'guest',
+    joinPasswordEnabled: false,
+    joinPasswordUpdatedAt: null,
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
         ? (value as Record<string, unknown>)
         : null;
+}
+
+function copyJoinPassword(source: Record<string, unknown>, partial: Partial<RoomSecurity>): void {
+    if (typeof source.joinPasswordEnabled === 'boolean') {
+        partial.joinPasswordEnabled = source.joinPasswordEnabled;
+    }
+    if (typeof source.joinPasswordUpdatedAt === 'string' || source.joinPasswordUpdatedAt === null) {
+        partial.joinPasswordUpdatedAt = source.joinPasswordUpdatedAt;
+    }
+}
+
+function copyAdmissionVersion(
+    source: Record<string, unknown>,
+    partial: Partial<RoomSecurity>,
+): void {
+    if (typeof source.admissionVersion === 'number' && Number.isFinite(source.admissionVersion)) {
+        partial.admissionVersion = Math.floor(source.admissionVersion);
+    }
+}
+
+function copyDefaultJoinRole(
+    source: Record<string, unknown>,
+    partial: Partial<RoomSecurity>,
+): void {
+    if (source.defaultJoinRole === 'guest' || source.defaultJoinRole === 'cohost') {
+        partial.defaultJoinRole = source.defaultJoinRole;
+    }
 }
 
 // Public roomSecurity from a room:snapshot or room:admission:changed frame
@@ -55,18 +82,9 @@ function extractRoomSecurity(message: WireMessage): Partial<RoomSecurity> {
     const frame = unwrapPayload(message);
     const source = asRecord(frame.roomSecurity) ?? asRecord(frame.security) ?? frame;
     const partial: Partial<RoomSecurity> = {};
-    if (typeof source.joinPasswordEnabled === 'boolean') {
-        partial.joinPasswordEnabled = source.joinPasswordEnabled;
-    }
-    if (typeof source.joinPasswordUpdatedAt === 'string' || source.joinPasswordUpdatedAt === null) {
-        partial.joinPasswordUpdatedAt = source.joinPasswordUpdatedAt;
-    }
-    if (typeof source.admissionVersion === 'number' && Number.isFinite(source.admissionVersion)) {
-        partial.admissionVersion = Math.floor(source.admissionVersion);
-    }
-    if (source.defaultJoinRole === 'guest' || source.defaultJoinRole === 'cohost') {
-        partial.defaultJoinRole = source.defaultJoinRole;
-    }
+    copyJoinPassword(source, partial);
+    copyAdmissionVersion(source, partial);
+    copyDefaultJoinRole(source, partial);
     return partial;
 }
 
@@ -84,212 +102,252 @@ interface RoomSecurityOptions {
     onRoomRenamed?: (nextId: string) => void;
 }
 
-export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions | (() => string)) {
-    const resolved: RoomSecurityOptions =
-        typeof options === 'function' ? { getRoomId: options } : options;
-    const security = ref<RoomSecurity>({ ...defaultRoomSecurity });
-    const settingsError = ref('');
-    const settingsPending = ref(false);
+interface PatchFields {
+    joinPassword?: string | null;
+    defaultRole?: DefaultJoinRole | null;
+    youtubeIframe?: YoutubeIframeOverride;
+    displayName?: string | null;
+    slug?: string;
+    sponsorBlock?: SponsorBlockPatchInput;
+}
+
+class RoomSecurityState {
+    readonly security = ref<RoomSecurity>({ ...defaultRoomSecurity });
+    readonly settingsError = ref('');
+    readonly settingsPending = ref(false);
     // Raw IFrame override from room:snapshot.
-    const youtubeIframeOverride = ref<YoutubeIframeOverride>(null);
+    readonly youtubeIframeOverride = ref<YoutubeIframeOverride>(null);
     // Room display name from room:snapshot (null when unset). The
     // slug stays the room id; the name never leaves this tab.
-    const displayName = ref<string | null>(null);
+    readonly displayName = ref<string | null>(null);
     // Current room slug from room:snapshot (the rename target moves
     // here, so the page can navigate after an upgrade).
-    const slug = ref<string | null>(null);
+    readonly slug = ref<string | null>(null);
     // SponsorBlock settings from room:snapshot; defaults until one arrives.
-    const sponsorBlock = ref<SponsorBlockSettings>(DEFAULT_SPONSOR_SETTINGS);
+    readonly sponsorBlock = ref<SponsorBlockSettings>(DEFAULT_SPONSOR_SETTINGS);
 
-    function markPending(): void {
-        settingsError.value = '';
-        settingsPending.value = true;
+    private readonly resolved: RoomSecurityOptions;
+    private readonly offSnapshot: () => void;
+    private readonly offAdmission: () => void;
+    private readonly offError: () => void;
+
+    constructor(socket: RoomSocket, options: RoomSecurityOptions | (() => string)) {
+        this.resolved = typeof options === 'function' ? { getRoomId: options } : options;
+        this.offSnapshot = socket.on('room:snapshot', (message) => {
+            this.mergeSecurity(message);
+        });
+        this.offAdmission = socket.on('room:admission:changed', (message) => {
+            this.onAdmissionChanged(message);
+        });
+        this.offError = socket.on('room:error', (message) => {
+            this.onRoomError(message);
+        });
+        onUnmounted(() => {
+            this.dispose();
+        });
     }
 
-    function mergeSecurity(message: WireMessage): void {
+    markPending(): void {
+        this.settingsError.value = '';
+        this.settingsPending.value = true;
+    }
+
+    mergeSecurity(message: WireMessage): void {
         const partial = extractRoomSecurity(message);
-        if (Object.keys(partial).length > 0) {
-            security.value = { ...security.value, ...partial };
-        }
+        this.applyPartial(partial);
         // Track the room slug so the settings form pre-fills it and
         // the page can navigate after an upgrade.
         const frame = unwrapPayload(message);
-        if (typeof frame.roomId === 'string' && frame.roomId !== '') {
-            slug.value = frame.roomId;
-        }
-        const sponsor = parseSponsorSettings(frame.sponsorBlock);
-        if (sponsor) {
-            sponsorBlock.value = sponsor;
-        }
-        // Snapshot-only fields (admission frames carry no change).
-        if (
-            frame.youtubeIframeOverride === null ||
-            typeof frame.youtubeIframeOverride === 'boolean'
-        ) {
-            youtubeIframeOverride.value = frame.youtubeIframeOverride;
-        }
-        // displayName rides room:snapshot (null when unset). A blank
-        // name falls back to the slug, same as the header helper.
-        if (typeof frame.displayName === 'string') {
-            displayName.value = frame.displayName.trim() === '' ? null : frame.displayName;
-        } else if (frame.displayName === null) {
-            displayName.value = null;
-        }
+        this.mergeSnapshotFields(frame);
     }
 
     // room:admission:changed: the owner op landed, so resolve the
     // pending send and clear any rejection shown inline.
-    function onAdmissionChanged(message: WireMessage): void {
-        mergeSecurity(message);
-        settingsPending.value = false;
-        settingsError.value = '';
+    onAdmissionChanged(message: WireMessage): void {
+        this.mergeSecurity(message);
+        this.settingsPending.value = false;
+        this.settingsError.value = '';
     }
 
     // Attribute a room:error to the in-flight PATCH, if any. Unrelated
     // errors still reach the room page's own subscription.
-    function onRoomError(message: WireMessage): void {
-        if (!settingsPending.value) {
+    onRoomError(message: WireMessage): void {
+        if (!this.settingsPending.value) {
             return;
         }
-        settingsError.value = parseRoomErrorText(message) ?? 'room-error';
-        settingsPending.value = false;
+        this.settingsError.value = parseRoomErrorText(message) ?? 'room-error';
+        this.settingsPending.value = false;
     }
 
-    const offSnapshot = socket.on('room:snapshot', mergeSecurity);
-    const offAdmission = socket.on('room:admission:changed', onAdmissionChanged);
-    const offError = socket.on('room:error', onRoomError);
-
-    function dispose(): void {
-        offSnapshot();
-        offAdmission();
-        offError();
+    dispose(): void {
+        this.offSnapshot();
+        this.offAdmission();
+        this.offError();
     }
-
-    onUnmounted(dispose);
 
     // Merge the PATCH answer the same way snapshot fan-out merges: the
     // server fans out the same payload right after persisting, so this is
     // idempotent with the socket update that follows.
-    function mergePatchResponse(response: RoomSnapshotPayload): void {
-        mergeSecurity({
-            type: 'room:snapshot',
-            roomId: response.roomId,
+    mergePatchResponse(response: RoomSnapshotPayload): void {
+        this.mergeSecurity({
             payload: response,
+            roomId: response.roomId,
+            type: 'room:snapshot',
         } as unknown as WireMessage);
     }
 
     // PATCH /api/rooms/{id}/settings: absent fields stay, null
     // clears the tri-state ones. Returns false without sending when the
     // call is offline-busy; rejections land in settingsError.
-    async function sendPatch(fields: {
-        joinPassword?: string | null;
-        defaultRole?: DefaultJoinRole | null;
-        youtubeIframe?: YoutubeIframeOverride;
-        displayName?: string | null;
-        slug?: string;
-        sponsorBlock?: SponsorBlockPatchInput;
-    }): Promise<boolean> {
-        if (settingsPending.value) {
+    async sendPatch(fields: PatchFields): Promise<boolean> {
+        if (this.settingsPending.value) {
             return false;
         }
-        const roomId = resolved.getRoomId();
+        const roomId = this.resolved.getRoomId();
         if (roomId === '') {
             return false;
         }
-        markPending();
-        let response: RoomSnapshotPayload;
-        try {
-            response = await patchRoomSettings(
-                roomId,
-                fields,
-                resolved.getAnonymousPair?.() ?? null,
-            );
-        } catch (error) {
-            settingsPending.value = false;
-            settingsError.value =
-                error instanceof ApiError ? error.message : 'Could not reach the server.';
-            return false;
-        }
-        mergePatchResponse(response);
-        settingsPending.value = false;
-        settingsError.value = '';
-        if (typeof fields.slug === 'string' && response.roomId !== roomId) {
-            resolved.onRoomRenamed?.(response.roomId);
-        }
-        return true;
+        this.markPending();
+        const response = await this.requestPatch(roomId, fields);
+        return this.finishPatch(response, roomId, fields);
     }
 
     // joinPassword set: null clears, a string sets.
-    async function setPassword(password: string): Promise<boolean> {
+    async setPassword(password: string): Promise<boolean> {
         if (password === '') {
             return false;
         }
-        return sendPatch({ joinPassword: password });
+        return this.sendPatch({ joinPassword: password });
     }
 
     // joinPassword clear: null clears the gate.
-    async function clearPassword(): Promise<boolean> {
-        return sendPatch({ joinPassword: null });
+    async clearPassword(): Promise<boolean> {
+        return this.sendPatch({ joinPassword: null });
     }
 
     // defaultRole set: guest or co-host only.
-    async function setDefaultRole(role: DefaultJoinRole): Promise<boolean> {
-        if (role === security.value.defaultJoinRole) {
+    async setDefaultRole(role: DefaultJoinRole): Promise<boolean> {
+        if (role === this.security.value.defaultJoinRole) {
             return false;
         }
-        return sendPatch({ defaultRole: role });
+        return this.sendPatch({ defaultRole: role });
     }
 
     // youtubeIframe set: true/false pins the room, null clears
     // back to the server default.
-    async function setYoutubeIframe(enabled: YoutubeIframeOverride): Promise<boolean> {
-        if (enabled === youtubeIframeOverride.value) {
+    async setYoutubeIframe(enabled: YoutubeIframeOverride): Promise<boolean> {
+        if (enabled === this.youtubeIframeOverride.value) {
             return false;
         }
-        return sendPatch({ youtubeIframe: enabled });
+        return this.sendPatch({ youtubeIframe: enabled });
     }
 
     // displayName set: owner only. The trimmed value goes
     // on the wire; a blank name clears back to the slug.
-    async function setDisplayName(name: string): Promise<boolean> {
+    async setDisplayName(name: string): Promise<boolean> {
         const trimmed = name.trim();
-        if (trimmed === displayName.value) {
+        if (trimmed === this.displayName.value) {
             return false;
         }
-        return sendPatch({ displayName: trimmed === '' ? null : trimmed });
+        return this.sendPatch({ displayName: trimmed === '' ? null : trimmed });
     }
 
     // sponsorBlock set (owner only): the on/off switch and/or per-category modes.
-    async function setSponsorBlock(patch: SponsorBlockPatchInput): Promise<boolean> {
-        return sendPatch({ sponsorBlock: patch });
+    async setSponsorBlock(patch: SponsorBlockPatchInput): Promise<boolean> {
+        return this.sendPatch({ sponsorBlock: patch });
     }
 
     // slug set: signed-in owner only. Moves the room to the new
     // slug and makes it permanent; the page navigates to the new id.
-    async function setSlug(next: string): Promise<boolean> {
+    async setSlug(next: string): Promise<boolean> {
         const trimmed = next.trim();
-        if (trimmed === '' || trimmed === slug.value) {
+        if (trimmed === '' || trimmed === this.slug.value) {
             return false;
         }
-        return sendPatch({ slug: trimmed });
+        return this.sendPatch({ slug: trimmed });
     }
 
-    return {
-        security,
-        settingsError,
-        settingsPending,
-        youtubeIframeOverride,
-        displayName,
-        slug,
-        setPassword,
-        clearPassword,
-        setDefaultRole,
-        setYoutubeIframe,
-        setDisplayName,
-        setSlug,
-        sponsorBlock,
-        setSponsorBlock,
-    };
+    private applyPartial(partial: Partial<RoomSecurity>): void {
+        if (Object.keys(partial).length > 0) {
+            this.security.value = { ...this.security.value, ...partial };
+        }
+    }
+
+    private mergeSnapshotFields(frame: Record<string, unknown>): void {
+        this.mergeRoomId(frame.roomId);
+        this.mergeSponsor(frame.sponsorBlock);
+        // Snapshot-only fields (admission frames carry no change).
+        this.mergeYoutubeIframe(frame.youtubeIframeOverride);
+        // displayName rides room:snapshot (null when unset). A blank
+        // name falls back to the slug, same as the header helper.
+        this.mergeDisplayName(frame.displayName);
+    }
+
+    private mergeRoomId(value: unknown): void {
+        if (typeof value === 'string' && value !== '') {
+            this.slug.value = value;
+        }
+    }
+
+    private mergeSponsor(raw: unknown): void {
+        const sponsor = parseSponsorSettings(raw);
+        if (sponsor) {
+            this.sponsorBlock.value = sponsor;
+        }
+    }
+
+    private mergeYoutubeIframe(value: unknown): void {
+        if (value === null || typeof value === 'boolean') {
+            this.youtubeIframeOverride.value = value;
+        }
+    }
+
+    private mergeDisplayName(value: unknown): void {
+        if (typeof value === 'string') {
+            this.displayName.value = value.trim() === '' ? null : value;
+        } else if (value === null) {
+            this.displayName.value = null;
+        }
+    }
+
+    private async requestPatch(
+        roomId: string,
+        fields: PatchFields,
+    ): Promise<RoomSnapshotPayload | null> {
+        try {
+            return await patchRoomSettings(
+                roomId,
+                fields,
+                this.resolved.getAnonymousPair?.() ?? null,
+            );
+        } catch (error_) {
+            this.settingsPending.value = false;
+            this.settingsError.value =
+                error_ instanceof ApiError ? error_.message : 'Could not reach the server.';
+            return null;
+        }
+    }
+
+    private finishPatch(
+        response: RoomSnapshotPayload | null,
+        roomId: string,
+        fields: PatchFields,
+    ): boolean {
+        if (response === null) {
+            return false;
+        }
+        this.mergePatchResponse(response);
+        this.settingsPending.value = false;
+        this.settingsError.value = '';
+        if (typeof fields.slug === 'string' && response.roomId !== roomId) {
+            this.resolved.onRoomRenamed?.(response.roomId);
+        }
+        return true;
+    }
+}
+
+export function useRoomSecurity(socket: RoomSocket, options: RoomSecurityOptions | (() => string)) {
+    return new RoomSecurityState(socket, options);
 }
 
 export type RoomSecurityController = ReturnType<typeof useRoomSecurity>;

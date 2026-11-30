@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { headerAuthor, roomTitle } from '../../src/utils/roomTitle';
 
 describe('roomTitle', () => {

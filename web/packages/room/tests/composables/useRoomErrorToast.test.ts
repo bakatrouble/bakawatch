@@ -1,11 +1,14 @@
 import type { RoomSocket } from '@bakawatch/api/realtime/ws.ts';
 import { describe, expect, it, vi } from 'vitest';
+
 import { useRoomActionToast, useRoomErrorToast } from '../../src/composables/useRoomErrorToast';
 
 const added: unknown[] = [];
 
 // Records each sonner call as one flat object: the title, its options, and the toast type.
 vi.mock('vue-sonner', () => {
+    // Must stay inside the hoisted factory: vi.mock runs above module-level consts (TDZ).
+    // oxlint-disable-next-line unicorn/consistent-function-scoping
     const record =
         (type: string) =>
         (title: string, data: Record<string, unknown> = {}) => {
@@ -14,11 +17,11 @@ vi.mock('vue-sonner', () => {
         };
     return {
         toast: Object.assign(record('default'), {
+            dismiss: vi.fn(),
             error: record('error'),
+            loading: record('loading'),
             success: record('success'),
             warning: record('warning'),
-            loading: record('loading'),
-            dismiss: vi.fn(),
         }),
     };
 });
@@ -27,13 +30,13 @@ type Handler = (message: never) => void;
 
 function socketStub(handlers: Map<string, Handler>): RoomSocket {
     return {
-        send: (): boolean => true,
         on: (type: string, handler: Handler): (() => void) => {
             handlers.set(type, handler);
             return () => {
                 handlers.delete(type);
             };
         },
+        send: (): boolean => true,
     } as unknown as RoomSocket;
 }
 
@@ -46,7 +49,7 @@ function descriptionFor(payload: Record<string, unknown>): string | undefined {
     added.length = 0;
     const handlers = new Map<string, Handler>();
     const controller = useRoomErrorToast(socketStub(handlers));
-    emit(handlers, { type: 'room:error', payload });
+    emit(handlers, { payload, type: 'room:error' });
     controller.dispose();
     return (added.at(-1) as { description?: string } | undefined)?.description;
 }
@@ -56,7 +59,7 @@ describe('useRoomActionToast', () => {
         added.length = 0;
         useRoomActionToast()('The playlist is full.');
         expect(added).toEqual([
-            { title: 'Room error', description: 'The playlist is full.', type: 'error' },
+            { description: 'The playlist is full.', title: 'Room error', type: 'error' },
         ]);
     });
 });
@@ -66,11 +69,11 @@ describe('useRoomErrorToast', () => {
         added.length = 0;
         const handlers = new Map<string, Handler>();
         const controller = useRoomErrorToast(socketStub(handlers));
-        emit(handlers, { type: 'room:error', payload: { code: 'unauthorized' } });
+        emit(handlers, { payload: { code: 'unauthorized' }, type: 'room:error' });
         expect(added).toHaveLength(1);
         expect(added[0]).toMatchObject({
-            title: 'Room error',
             description: 'Unauthorized.',
+            title: 'Room error',
             type: 'error',
         });
         controller.dispose();
@@ -90,8 +93,8 @@ describe('useRoomErrorToast', () => {
         const handlers = new Map<string, Handler>();
         const onRoomMissing = vi.fn();
         const controller = useRoomErrorToast(socketStub(handlers), { onRoomMissing });
-        emit(handlers, { type: 'room:error', payload: { code: 'room_not_found' } });
-        expect(added[0]).toMatchObject({ title: 'Room error', description: 'Room not found.' });
+        emit(handlers, { payload: { code: 'room_not_found' }, type: 'room:error' });
+        expect(added[0]).toMatchObject({ description: 'Room not found.', title: 'Room error' });
         expect(onRoomMissing).toHaveBeenCalledTimes(1);
         controller.dispose();
     });

@@ -1,7 +1,15 @@
 <script setup lang="ts">
 import { cn } from '@bakawatch/shared/lib/utils.ts';
-import type { HTMLAttributes, VNode } from 'vue';
-import { Comment, computed, defineComponent, Fragment, Text, useSlots } from 'vue';
+import {
+    type HTMLAttributes,
+    type VNode,
+    Comment,
+    Fragment,
+    Text,
+    computed,
+    defineComponent,
+    useSlots,
+} from 'vue';
 
 export interface AvatarGroupProps {
     class?: HTMLAttributes['class'];
@@ -12,10 +20,13 @@ export interface AvatarGroupProps {
     total?: number;
 }
 
-const props = withDefaults(defineProps<AvatarGroupProps>(), {
-    overlap: true,
-    size: 'default',
-});
+const {
+    class: className,
+    max: maxProp,
+    size: sizeProp = 'default',
+    total: totalProp,
+    overlap = true,
+} = defineProps<AvatarGroupProps>();
 
 const emit = defineEmits<{
     click: [event: MouseEvent];
@@ -27,27 +38,40 @@ function handleClick(event: MouseEvent) {
 
 const slots = useSlots();
 
+function isVisibleNode(node: VNode): boolean {
+    if (node.type === Comment) {
+        return false;
+    }
+    if (node.type === Text && !String(node.children ?? '').trim()) {
+        return false;
+    }
+    return true;
+}
+
+function pushNode(out: VNode[], node: VNode): void {
+    if (node.type === Fragment) {
+        out.push(...flattenVNodes(node.children as VNode[]));
+    } else {
+        out.push(node);
+    }
+}
+
 function flattenVNodes(nodes: VNode[] | undefined): VNode[] {
     const out: VNode[] = [];
     for (const node of nodes ?? []) {
-        if (!node) continue;
-        if (node.type === Comment) continue;
-        if (node.type === Text && !String(node.children ?? '').trim()) continue;
-        if (node.type === Fragment) {
-            out.push(...flattenVNodes(node.children as VNode[]));
-        } else {
-            out.push(node);
+        if (node && isVisibleNode(node)) {
+            pushNode(out, node);
         }
     }
     return out;
 }
 
 const allChildren = computed(() => flattenVNodes(slots.default?.() as VNode[] | undefined));
-const totalCount = computed(() => props.total ?? allChildren.value.length);
+const totalCount = computed(() => totalProp ?? allChildren.value.length);
 // When overflowing, reserve one slot for the +N chip so max includes the badge.
-const isOverflowing = computed(() => props.max != null && totalCount.value > props.max);
+const isOverflowing = computed(() => maxProp != null && totalCount.value > maxProp);
 const visibleLimit = computed(() =>
-    isOverflowing.value ? Math.max((props.max ?? 0) - 1, 0) : allChildren.value.length,
+    isOverflowing.value ? Math.max((maxProp ?? 0) - 1, 0) : allChildren.value.length,
 );
 const overflowCount = computed(() =>
     isOverflowing.value ? totalCount.value - visibleLimit.value : 0,
@@ -55,19 +79,25 @@ const overflowCount = computed(() =>
 const visibleChildren = computed(() => allChildren.value.slice(0, visibleLimit.value));
 
 const overflowSizeClass = computed(() => {
-    switch (props.size) {
-        case 'xs':
+    switch (sizeProp) {
+        case 'xs': {
             return 'size-4 text-xs';
-        case 'sm':
+        }
+        case 'sm': {
             return 'size-6 text-xs';
-        case 'lg':
+        }
+        case 'lg': {
             return 'size-12 text-base';
-        case 'xl':
+        }
+        case 'xl': {
             return 'size-16 text-lg';
-        case '2xl':
+        }
+        case '2xl': {
             return 'size-20 text-xl';
-        default:
+        }
+        default: {
             return 'size-8 text-sm';
+        }
     }
 });
 
@@ -81,9 +111,8 @@ const VisibleAvatars = defineComponent({
 </script>
 
 <template>
-    <!-- oxlint-disable-next-line vize/a11y/no-static-element-interactions -- Group emits click for callers that make it interactive; it has no role of its own. -->
     <div
-        :class="cn('flex items-center', overlap ? '-space-x-2' : 'gap-1', props.class)"
+        :class="cn('flex items-center', overlap ? '-space-x-2' : 'gap-1', className)"
         data-uipkge
         data-slot="avatar-group"
         @click="handleClick"

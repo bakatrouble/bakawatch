@@ -1,13 +1,26 @@
-import { defineConfig } from 'oxfmt';
+import type { UserConfig } from 'vite-plus';
 
-// Formatter for the web app (oxfmt). Mirrors the Biome settings it replaces.
-export default defineConfig({
+// Format config for vp fmt (imported by vite.config.ts as the fmt block).
+const fmtConfig: NonNullable<UserConfig['fmt']> = {
     printWidth: 100,
     tabWidth: 4,
     useTabs: false,
     semi: true,
     singleQuote: true,
     trailingComma: 'all',
-    // package.json keeps its field order.
-    sortPackageJson: false,
-});
+    // Biome organizeImports: sort import declarations.
+    sortImports: {},
+    ignorePatterns: [
+        // bun writes package.json; vp fmt would reorder its fields and dependencies.
+        '**/package.json',
+        'dist',
+        'node_modules',
+        'packages/api/src/ws-types',
+        'packages/api/src/generated',
+        'packages/api/src/realtime/generated',
+        'auto-imports.d.ts',
+        'components.d.ts',
+    ],
+};
+
+export default fmtConfig;

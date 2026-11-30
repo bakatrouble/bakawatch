@@ -1,15 +1,14 @@
 <script setup lang="ts">
 import type { RoomRole } from '@bakawatch/api/realtime/wire-types.ts';
 import {
-    ensureAnonymousIdentity,
     RoomSocket,
     type WireMessage,
+    ensureAnonymousIdentity,
 } from '@bakawatch/api/realtime/ws.ts';
 import SessionLoadError from '@bakawatch/common/components/SessionLoadError.vue';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
 import { useSessionLoad } from '@bakawatch/core/composables/useSessionLoad.ts';
-import type { RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
-import RoomPlayer from '@bakawatch/player/components/RoomPlayer.vue';
+import RoomPlayer, { type RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
 import {
     providePlaybackRateSender,
     providePlaybackRights,
@@ -21,8 +20,8 @@ import {
     serverNowEstimateMs,
 } from '@bakawatch/player/server-clock.ts';
 import {
-    decideSyncAction,
     type RoomPlayback,
+    decideSyncAction,
     toRoomPlayback,
     toRoomRole,
 } from '@bakawatch/player/sync.ts';
@@ -35,6 +34,7 @@ import {
 } from '@bakawatch/shared/telemetry/events.ts';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { useRoute } from 'vue-router';
+
 import JoinPasswordPrompt from '../components/JoinPasswordPrompt.vue';
 import { isHlsSource } from '../stores/room-local-source';
 
@@ -96,6 +96,20 @@ const currentSrc = computed(() => {
 const isHls = computed(() => isHlsSource(currentSrc.value));
 const roomRate = computed(() => playback.value?.playbackRate ?? 1);
 
+type PlayerLocalState = NonNullable<ReturnType<RoomPlayerApi['getLocalState']>>;
+
+function applyDecision(
+    target: RoomPlayerApi,
+    local: PlayerLocalState,
+    roomState: RoomPlayback,
+): void {
+    const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs());
+    logSyncDecision(decision, roomId.value);
+    if (decision.actions.length > 0) {
+        target.applyActions(decision.actions);
+    }
+}
+
 function applyControlToPlayer(): void {
     const target = playerRef.value;
     const roomState = playback.value;
@@ -108,11 +122,7 @@ function applyControlToPlayer(): void {
         logSyncSkipped('no-local-state', roomId.value);
         return;
     }
-    const decision = decideSyncAction(local, roomState, serverNowEstimateMs(), getLastRttMs());
-    logSyncDecision(decision, roomId.value);
-    if (decision.actions.length > 0) {
-        target.applyActions(decision.actions);
-    }
+    applyDecision(target, local, roomState);
 }
 
 function onSnapshot(message: WireMessage): void {
@@ -164,28 +174,57 @@ function onRoomKicked(): void {
     error.value = 'You were removed from this room.';
 }
 
+function applyMediaUnsupported(reason: string): boolean {
+    if (reason !== 'media_unsupported' && reason !== 'media_url_unsupported') {
+        return false;
+    }
+    mediaUnsupported.value = true;
+    logRoomJoin('rejected', reason, roomId.value);
+    return true;
+}
+
+function applyPasswordGate(reason: string): boolean {
+    if (reason !== 'password_required' && reason !== 'invalid_password') {
+        return false;
+    }
+    needsPassword.value = true;
+    passwordInvalid.value = reason === 'invalid_password';
+    error.value = '';
+    logRoomJoin(reason, undefined, roomId.value);
+    return true;
+}
+
+function applyRoomMissing(reason: string): boolean {
+    if (reason !== 'room_not_found') {
+        return false;
+    }
+    error.value = 'This room does not exist.';
+    logRoomJoin('rejected', reason, roomId.value);
+    return true;
+}
+
+function applyRejection(reason: string): boolean {
+    if (applyMediaUnsupported(reason)) {
+        return true;
+    }
+    if (applyPasswordGate(reason)) {
+        return true;
+    }
+    if (applyRoomMissing(reason)) {
+        return true;
+    }
+    logRoomJoin('rejected', reason === '' ? 'room-error' : reason, roomId.value);
+    return false;
+}
+
+// Join refusals: unsupported media, the password gate, or a room that is not
+// live (the same deleted state as room:deleted, no retry).
 function onJoinRejected(message: WireMessage): void {
     const marker = message.reason ?? message.code;
     const reason = typeof marker === 'string' ? marker : '';
-    if (reason === 'media_unsupported' || reason === 'media_url_unsupported') {
-        mediaUnsupported.value = true;
-        logRoomJoin('rejected', reason, roomId.value);
+    if (applyRejection(reason)) {
         return;
     }
-    if (reason === 'password_required' || reason === 'invalid_password') {
-        needsPassword.value = true;
-        passwordInvalid.value = reason === 'invalid_password';
-        error.value = '';
-        logRoomJoin(reason, undefined, roomId.value);
-        return;
-    }
-    // Not live: the same deleted state as room:deleted. No retry.
-    if (reason === 'room_not_found') {
-        error.value = 'This room does not exist.';
-        logRoomJoin('rejected', reason, roomId.value);
-        return;
-    }
-    logRoomJoin('rejected', reason === '' ? 'room-error' : reason, roomId.value);
     onRoomError(message);
 }
 
@@ -203,8 +242,8 @@ function sendPlayback(
         return;
     }
     socket.send({
-        type,
         roomId: roomId.value,
+        type,
         ...(positionMs !== undefined
             ? { [type === 'playback:seek' ? 'targetMs' : 'currentTimeMs']: positionMs }
             : {}),
@@ -239,9 +278,9 @@ async function connectSession(): Promise<void> {
         selfUid.value = identity.uid;
         socket.connect({
             roomId: roomId.value,
+            sessionKind: 'embed',
             userId: identity.uid,
             userSecret: identity.secret,
-            sessionKind: 'embed',
         });
     } else {
         selfUid.value = me.userId;

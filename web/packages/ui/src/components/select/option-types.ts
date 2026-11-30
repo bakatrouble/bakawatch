@@ -16,7 +16,9 @@ export interface SelectOption<V = string> {
  * accessor obeys `value-key` / `label-key`.
  */
 export function readKey<T>(option: T, key: string, fallback?: unknown): unknown {
-    if (option == null || typeof option !== 'object') return fallback;
-    const v = (option as Record<string, unknown>)[key];
-    return v === undefined ? fallback : v;
+    if (option == null || typeof option !== 'object') {
+        return fallback;
+    }
+    const value = (option as Record<string, unknown>)[key];
+    return value === undefined ? fallback : value;
 }

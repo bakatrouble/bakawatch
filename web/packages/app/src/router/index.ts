@@ -2,37 +2,29 @@ import { useAccountDialogStore } from '@bakawatch/common/stores/account-dialog.t
 import { useAuthModalStore } from '@bakawatch/common/stores/auth-modal.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
 import { logRouteNavigation } from '@bakawatch/shared/telemetry/events.ts';
-import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
+import { type RouteRecordRaw, createRouter, createWebHistory } from 'vue-router';
+
 import { authorizeRoute } from './auth-guard';
 
 export const routes: RouteRecordRaw[] = [
-    { path: '/', name: 'landing', component: () => import('../pages/Landing.vue') },
-    { path: '/room/:id', name: 'room', component: () => import('@bakawatch/room/pages/Room.vue') },
+    { component: () => import('../pages/Landing.vue'), name: 'landing', path: '/' },
+    { component: () => import('@bakawatch/room/pages/Room.vue'), name: 'room', path: '/room/:id' },
     {
-        path: '/room/:id/embed',
-        name: 'embed',
         component: () => import('@bakawatch/room/pages/Embed.vue'),
+        name: 'embed',
+        path: '/room/:id/embed',
     },
     {
-        path: '/room/:id/player',
-        name: 'player',
         component: () => import('@bakawatch/room/pages/Player.vue'),
+        name: 'player',
+        path: '/room/:id/player',
     },
     {
-        path: '/room/:id/control',
-        name: 'control',
         component: () => import('@bakawatch/room/pages/Control.vue'),
+        name: 'control',
+        path: '/room/:id/control',
     },
     {
-        path: '/account',
-        name: 'account',
-        meta: { requiresAuth: true },
-        // Entry point only: nothing renders here. The guard opens the
-        // account dialog and replaces the route with the page the user came
-        // from (or '/'), so the URL never sticks on /account. The route is
-        // kept for bookmarks and the OIDC link flow; the server link
-        // callback itself answers JSON and never redirects anywhere.
-        component: { render: () => null },
         beforeEnter: (to, from) => {
             useAccountDialogStore().show();
             const back = from.fullPath;
@@ -41,35 +33,44 @@ export const routes: RouteRecordRaw[] = [
             }
             return { path: back };
         },
+        // Entry point only: nothing renders here. The guard opens the
+        // account dialog and replaces the route with the page the user came
+        // from (or '/'), so the URL never sticks on /account. The route is
+        // kept for bookmarks and the OIDC link flow; the server link
+        // callback itself answers JSON and never redirects anywhere.
+        component: { render: () => undefined },
+        meta: { requiresAuth: true },
+        name: 'account',
+        path: '/account',
     },
     {
-        path: '/admin',
-        name: 'admin',
         component: () => import('../pages/Admin.vue'),
-        meta: { requiresAuth: true, requiresAdmin: true },
+        meta: { requiresAdmin: true, requiresAuth: true },
+        name: 'admin',
+        path: '/admin',
     },
     { path: '/docs', redirect: '/docs/scalar/rest' },
     { path: '/docs/scalar', redirect: '/docs/scalar/rest' },
     {
-        path: '/docs/scalar/rest',
-        name: 'docs-scalar-rest',
         component: () => import('../pages/DocsScalarRest.vue'),
+        name: 'docs-scalar-rest',
+        path: '/docs/scalar/rest',
     },
     {
-        path: '/docs/scalar/ws',
-        name: 'docs-scalar-ws',
         component: () => import('../pages/DocsScalarWs.vue'),
+        name: 'docs-scalar-ws',
+        path: '/docs/scalar/ws',
     },
     { path: '/docs/redoc', redirect: '/docs/redoc/rest' },
     {
-        path: '/docs/redoc/rest',
-        name: 'docs-redoc-rest',
         component: () => import('../pages/DocsRedocRest.vue'),
+        name: 'docs-redoc-rest',
+        path: '/docs/redoc/rest',
     },
     {
-        path: '/docs/redoc/ws',
-        name: 'docs-redoc-ws',
         component: () => import('../pages/DocsRedocWs.vue'),
+        name: 'docs-redoc-ws',
+        path: '/docs/redoc/ws',
     },
     // Former URLs redirect to their replacements.
     { path: '/docs/rest', redirect: '/docs/scalar/rest' },

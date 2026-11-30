@@ -2,16 +2,17 @@
 // key factory is the single source of truth: mutations invalidate through
 // it, and the session/my-rooms stores seed it via setQueryData.
 import { defineQuery } from '@pinia/colada';
+
 import { getPasswordPolicy, listAllRooms, listUsers } from './http';
 
 // ['me'] covers the session; ['me', 'rooms'] nests under it so one prefix
 // invalidation refreshes both after login/logout/register.
 export const queryKeys = {
+    adminRooms: ['admin', 'rooms'],
+    adminUsers: ['admin', 'users'],
+    authPolicy: ['auth', 'policy'],
     me: ['me'],
     myRooms: ['me', 'rooms'],
-    adminUsers: ['admin', 'users'],
-    adminRooms: ['admin', 'rooms'],
-    authPolicy: ['auth', 'policy'],
 } as const;
 
 // GET /api/auth/policy: the server's password minimum (public, no session).

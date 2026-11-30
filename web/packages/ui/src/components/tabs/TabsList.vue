@@ -2,8 +2,17 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { reactiveOmit } from '@vueuse/core';
 import { TabsList, useForwardProps } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+    type HTMLAttributes,
+    computed,
+    inject,
+    nextTick,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+} from 'vue';
+
 import { tabsListVariants } from './tabs.variants.ts';
 
 // Inlined unions: SFC compiler can't extract runtime props from
@@ -34,7 +43,9 @@ const tabsOrientation = inject<{ value: 'horizontal' | 'vertical' } | 'horizonta
     'horizontal',
 );
 const effectiveOrientation = computed(() => {
-    if (props.orientation) return props.orientation;
+    if (props.orientation) {
+        return props.orientation;
+    }
     return typeof tabsOrientation === 'string' ? tabsOrientation : tabsOrientation.value;
 });
 
@@ -49,8 +60,12 @@ let mo: MutationObserver | null = null;
 let firstPosition = true;
 
 function resolveListEl(node: unknown): HTMLElement | null {
-    if (!node) return null;
-    if (node instanceof HTMLElement) return node;
+    if (!node) {
+        return null;
+    }
+    if (node instanceof HTMLElement) {
+        return node;
+    }
     // reka-ui may expose a component instance with $el
     const el = (node as { $el?: unknown }).$el;
     return el instanceof HTMLElement ? el : null;
@@ -72,13 +87,59 @@ function motionSafeTransition() {
         : 'transform 220ms cubic-bezier(0.22, 1, 0.36, 1), width 220ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1)';
 }
 
+function activeTrigger(root: HTMLElement): HTMLElement | null {
+    return root.querySelector<HTMLElement>('[data-slot="tabs-trigger"][data-state="active"]');
+}
+
+function underlineStyle(
+    active: HTMLElement,
+    root: HTMLElement,
+    geometry: { left: number; top: number; transition: string },
+): Record<string, string> {
+    const thickness = 2;
+    const { left, top, transition } = geometry;
+    return effectiveOrientation.value === 'vertical'
+        ? {
+              height: `${active.offsetHeight}px`,
+              opacity: '1',
+              transform: `translate3d(${root.clientWidth - thickness}px, ${top}px, 0)`,
+              transition,
+              width: `${thickness}px`,
+          }
+        : {
+              height: `${thickness}px`,
+              opacity: '1',
+              transform: `translate3d(${left}px, ${root.clientHeight - thickness}px, 0)`,
+              transition,
+              width: `${active.offsetWidth}px`,
+          };
+}
+
+function indicatorStyleFor(
+    active: HTMLElement,
+    root: HTMLElement,
+    transition: string,
+): Record<string, string> {
+    const left = active.offsetLeft;
+    const top = active.offsetTop;
+    if (variant.value === 'underline') {
+        return underlineStyle(active, root, { left, top, transition });
+    }
+    return {
+        height: `${active.offsetHeight}px`,
+        opacity: '1',
+        transform: `translate3d(${left}px, ${top}px, 0)`,
+        transition,
+        width: `${active.offsetWidth}px`,
+    };
+}
+
 function updateIndicator() {
-    if (!props.animated) return;
-    const root = listEl.value;
-    if (!root) return;
-    const active = root.querySelector<HTMLElement>(
-        '[data-slot="tabs-trigger"][data-state="active"]',
-    );
+    const root = props.animated ? listEl.value : null;
+    if (!root) {
+        return;
+    }
+    const active = activeTrigger(root);
     if (!active) {
         indicatorStyle.value = { opacity: '0' };
         return;
@@ -87,38 +148,7 @@ function updateIndicator() {
     // Layout offsets, not getBoundingClientRect: rects include ancestor transforms (a dialog's
     // zoom-in), and no observer re-measures after that animation, so the highlight would stay off.
     // The triggers' offsetParent is the list (position: relative).
-    const left = active.offsetLeft;
-    const top = active.offsetTop;
-    const transition = motionSafeTransition();
-
-    if (variant.value === 'underline') {
-        const thickness = 2;
-        if (effectiveOrientation.value === 'vertical') {
-            indicatorStyle.value = {
-                width: `${thickness}px`,
-                height: `${active.offsetHeight}px`,
-                transform: `translate3d(${root.clientWidth - thickness}px, ${top}px, 0)`,
-                opacity: '1',
-                transition,
-            };
-        } else {
-            indicatorStyle.value = {
-                width: `${active.offsetWidth}px`,
-                height: `${thickness}px`,
-                transform: `translate3d(${left}px, ${root.clientHeight - thickness}px, 0)`,
-                opacity: '1',
-                transition,
-            };
-        }
-    } else {
-        indicatorStyle.value = {
-            width: `${active.offsetWidth}px`,
-            height: `${active.offsetHeight}px`,
-            transform: `translate3d(${left}px, ${top}px, 0)`,
-            opacity: '1',
-            transition,
-        };
-    }
+    indicatorStyle.value = indicatorStyleFor(active, root, motionSafeTransition());
     firstPosition = false;
 }
 
@@ -131,7 +161,9 @@ function unbindObservers() {
 
 function bindObservers() {
     const root = listEl.value;
-    if (!root || !props.animated) return;
+    if (!root || !props.animated) {
+        return;
+    }
 
     unbindObservers();
 
@@ -143,27 +175,27 @@ function bindObservers() {
 
     mo = new MutationObserver((mutations) => {
         // Re-observe new triggers without treating parent re-renders as first paint.
-        for (const m of mutations) {
-            if (m.type === 'childList') {
+        for (const mutation of mutations) {
+            if (mutation.type === 'childList') {
                 root.querySelectorAll('[data-slot="tabs-trigger"]').forEach((el) => {
                     ro?.observe(el);
                 });
             }
         }
-        nextTick(updateIndicator);
+        void nextTick().then(updateIndicator);
     });
     mo.observe(root, {
-        attributes: true,
         attributeFilter: ['data-state'],
-        subtree: true,
+        attributes: true,
         childList: true,
+        subtree: true,
     });
 
     updateIndicator();
 }
 
 onMounted(() => {
-    nextTick(() => {
+    void nextTick().then(() => {
         // reka-ui component ref may resolve a tick later
         if (!listEl.value) {
             requestAnimationFrame(() => bindObservers());
@@ -181,7 +213,7 @@ watch(
     () => [variant.value, effectiveOrientation.value] as const,
     () => {
         firstPosition = true;
-        nextTick(updateIndicator);
+        void nextTick().then(updateIndicator);
     },
 );
 
@@ -189,8 +221,9 @@ watch(
     () => props.animated,
     (on) => {
         firstPosition = true;
-        if (on) nextTick(() => bindObservers());
-        else {
+        if (on) {
+            void nextTick().then(bindObservers);
+        } else {
             unbindObservers();
             indicatorStyle.value = { opacity: '0' };
         }

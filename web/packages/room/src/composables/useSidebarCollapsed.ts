@@ -39,11 +39,11 @@ export function useSidebarCollapsed() {
         SIDEBAR_STORAGE_KEY,
         serializeSidebarState(!wideInitial),
         {
-            writeDefaults: false,
-            listenToStorageChanges: false,
             flush: 'sync',
             initOnMounted: true,
+            listenToStorageChanges: false,
             onError: () => undefined,
+            writeDefaults: false,
         },
     );
     const sidebarCollapsed = computed<boolean>({
@@ -64,5 +64,5 @@ export function useSidebarCollapsed() {
         }
     }
 
-    return { sidebarCollapsed, panelOpen, toggleSidebar, expandSidebar };
+    return { expandSidebar, panelOpen, sidebarCollapsed, toggleSidebar };
 }

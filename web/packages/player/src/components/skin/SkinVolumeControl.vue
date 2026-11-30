@@ -1,11 +1,12 @@
 // Mute button with hover volume popover (vertical slider). Mirrors the // packaged mute button +
-volume popover behaviour. The slider is the shadcn Slider; its keys are taken here (0.05 a step) //
-so the window shortcuts do not also change the volume.
+volume popover behaviour. The slider is the shadcn UiSlider; its keys are taken here (0.05 a step)
+// so the window shortcuts do not also change the volume.
 <script setup lang="ts">
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { Slider as UiSlider } from '@bakawatch/ui/components/slider/index.ts';
-import { selectVolume, type VideoPlayerStore } from '@videojs/html';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiSlider } from '@bakawatch/ui/components/slider/index.ts';
+import { type VideoPlayerStore, selectVolume } from '@videojs/html';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+
 import SkinIcon from './SkinIcon';
 import { findPlayerStore, setVolumeAction, toggleMutedAction } from './usePlayerSkin';
 

@@ -1,7 +1,8 @@
 // Shared sheet-state helpers for the bottom-sheet specs: mouse drags,
 // synthetic touch swipes, and the open/closed assertions. Phone viewport and
 // layout preference stay in each spec.
-import { expect, type Locator, type Page } from '@playwright/test';
+import { type Locator, type Page, expect } from '@playwright/test';
+
 import { TIMEOUTS } from './config';
 
 /**
@@ -55,16 +56,16 @@ export function touchSwipeDown(locator: Locator, distance: number): Promise<void
         const x = 200;
         const y0 = 400;
         const touch = (y: number) =>
-            new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+            new Touch({ clientX: x, clientY: y, identifier: 1, target: el });
         const fire = (type: string, y: number | null, ended = false) => {
             const list = y === null ? [] : [touch(y)];
             el.dispatchEvent(
                 new TouchEvent(type, {
-                    touches: ended ? [] : list,
-                    targetTouches: ended ? [] : list,
-                    changedTouches: list,
                     bubbles: true,
                     cancelable: true,
+                    changedTouches: list,
+                    targetTouches: ended ? [] : list,
+                    touches: ended ? [] : list,
                 }),
             );
         };

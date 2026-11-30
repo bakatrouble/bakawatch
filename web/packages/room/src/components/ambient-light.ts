@@ -59,16 +59,22 @@ export function canReadSource(
     if (src.startsWith('blob:') || src.startsWith('data:')) {
         return true;
     }
-    let url: URL;
-    try {
-        url = new URL(src, pageOrigin);
-    } catch {
+    const url = parseUrl(src, pageOrigin);
+    if (!url) {
         return false;
     }
     if (url.origin === pageOrigin) {
         return true;
     }
     return crossOrigin === 'anonymous' || crossOrigin === 'use-credentials';
+}
+
+function parseUrl(src: string, pageOrigin: string): URL | null {
+    try {
+        return new URL(src, pageOrigin);
+    } catch {
+        return null;
+    }
 }
 
 /** The brightest channel in a sampled frame (0 for black or empty pixels). */
@@ -93,7 +99,12 @@ export function frameHasLight(pixels: Uint8ClampedArray): boolean {
 
 /** The part of a 2D context the sampler reads. */
 interface PixelSource {
-    getImageData(x: number, y: number, width: number, height: number): { data: Uint8ClampedArray };
+    getImageData: (
+        x: number,
+        y: number,
+        width: number,
+        height: number,
+    ) => { data: Uint8ClampedArray };
 }
 
 /** The sampled pixels, or null when the canvas is tainted (a SecurityError):

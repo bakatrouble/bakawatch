@@ -7,30 +7,41 @@ applyActions, suppressUntil, drift correction via getLocalState) is unchanged; o
 bar moved into the skin.
 <script setup lang="ts">
 import '@videojs/html/video/player';
-import { logPlayerTransition, type PlayerTransition } from '@bakawatch/shared/telemetry/events.ts';
+import { type PlayerTransition, logPlayerTransition } from '@bakawatch/shared/telemetry/events.ts';
 import { useIntervalFn } from '@vueuse/core';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
+
 import { usePlayerVolume } from '../composables/usePlayerVolume';
 import { useSeekPreview } from '../composables/useSeekPreview';
 import { scrubbing } from '../scrubbing';
-import type { LocalPlayback, PresenceSnapshot, SyncAction } from '../sync';
-import { REMOTE_SEEK_LOCKOUT_MS } from '../sync';
+import {
+    type LocalPlayback,
+    type PresenceSnapshot,
+    type SyncAction,
+    REMOTE_SEEK_LOCKOUT_MS,
+} from '../sync';
 import { YOUTUBE_PLAYER_STATE, youtubeStateToSyncEvent } from '../youtube';
 import {
+    type YTPlayer,
     loadYouTubeApi,
     readClock,
     readDuration,
     readPlayerState,
     readVideoTitle,
-    type YTPlayer,
 } from '../youtube-api';
 import CustomVideoSkin from './skin/VideoSkin.vue';
 import type { YoutubeMediaElement } from './youtube/youtube-media';
 import { createYoutubeMediaBridge } from './youtube/youtube-media-bridge';
-import { snapshotFromPlayer, type YoutubeMediaError } from './youtube/youtube-media-state';
+import { type YoutubeMediaError, snapshotFromPlayer } from './youtube/youtube-media-state';
 import './youtube/youtube-media';
 
-const props = defineProps<{
+const {
+    advanceOnEnded: advanceOnEndedProp,
+    playbackRate,
+    remoteSeeker: remoteSeekerProp,
+    roomId: roomIdProp,
+    videoId,
+} = defineProps<{
     videoId: string;
     playbackRate: number;
     remoteSeeker?: string | null;
@@ -43,20 +54,10 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    (e: 'ready'): void;
-    (e: 'local-play'): void;
-    (e: 'local-pause'): void;
-    (e: 'local-seek', positionSec: number): void;
-    // A viewer's seek while scrubbing (throttled); the final position
-    // arrives as local-seek on release, like the HTML path.
-    (e: 'local-seek-progress', positionSec: number): void;
-    (e: 'local-ended', itemId: string): void;
-    (e: 'presence-change'): void;
+    (e: 'ready' | 'local-play' | 'local-pause' | 'presence-change'): void;
+    (e: 'local-seek' | 'local-seek-progress' | 'item-duration', value: number): void;
+    (e: 'local-ended' | 'item-error' | 'item-title', value: string): void;
     (e: 'seek-preview', active: boolean, targetMs: number | null): void;
-    // Item write-backs: the duration and title the IFrame API knows, and the failure.
-    (e: 'item-error', message: string): void;
-    (e: 'item-duration', secs: number): void;
-    (e: 'item-title', title: string): void;
 }>();
 
 const mountRef = ref<HTMLDivElement | null>(null);
@@ -87,7 +88,7 @@ function logTransition(
     timeSec: number,
     mediaErrorCode?: number,
 ): void {
-    logPlayerTransition(transition, timeSec, mediaErrorCode, props.roomId ?? undefined);
+    logPlayerTransition(transition, timeSec, mediaErrorCode, roomIdProp ?? undefined);
 }
 
 const POLL_MS = 500;
@@ -109,20 +110,20 @@ function toMediaError(): YoutubeMediaError | null {
 // Store writes arrive through the adapter controller (bridge); room sync
 // stays here.
 const { controller, syncMedia, cueVideo, applyRoomRate } = createYoutubeMediaBridge({
-    getPlayer: () => player,
-    getVideoId: () => props.videoId,
-    getPlaybackRate: () => props.playbackRate,
-    getMedia: () => mediaRef.value,
-    getMediaError: () => toMediaError(),
-    markRemoteAction: () => {
-        suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
-    },
     clearMediaError: () => {
         mediaError = null;
     },
-    play: () => setPlaying(true),
-    pause: () => setPlaying(false),
     commitSeek: (targetSec: number) => onSeekCommit(targetSec),
+    getMedia: () => mediaRef.value,
+    getMediaError: () => toMediaError(),
+    getPlaybackRate: () => playbackRate,
+    getPlayer: () => player,
+    getVideoId: () => videoId,
+    markRemoteAction: () => {
+        suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+    },
+    pause: () => setPlaying(false),
+    play: () => setPlaying(true),
 });
 
 function pollPlayer(): void {
@@ -143,58 +144,92 @@ function pollPlayer(): void {
 // its own copy for the skin).
 const currentSec = ref(0);
 
-function onStateChange(data: unknown): void {
-    const state = typeof data === 'number' ? data : YOUTUBE_PLAYER_STATE.unstarted;
-    const ended = state === YOUTUBE_PLAYER_STATE.ended;
-    buffering = state === YOUTUBE_PLAYER_STATE.buffering;
-    const syncEvent = youtubeStateToSyncEvent(state);
-    if (syncEvent !== null) {
-        // Ended media bypasses the lockout. With a next item queued the room
-        // advances instead of stopping: `local-ended` replaces the end seek
-        // plus pause; otherwise the end goes first so the room stops.
-        if (ended && props.advanceOnEnded) {
-            emit('local-ended', props.advanceOnEnded);
+function emitEndOrStop(syncEvent: 'local-play' | 'local-pause', ended: boolean): void {
+    const kind = syncEvent === 'local-play' ? 'play' : 'pause';
+    const echo = takeEcho(kind);
+    if (ended) {
+        emit('local-seek', Math.max(0, currentSec.value));
+    }
+    if (ended || !echo) {
+        if (syncEvent === 'local-play') {
+            emit('local-play');
         } else {
-            const kind = syncEvent === 'local-play' ? 'play' : 'pause';
-            const echo = takeEcho(kind);
-            if (ended) emit('local-seek', Math.max(0, currentSec.value));
-            if (ended || !echo) {
-                if (syncEvent === 'local-play') emit('local-play');
-                else emit('local-pause');
-            }
+            emit('local-pause');
         }
+    }
+}
+
+function applyStateEvent(syncEvent: 'local-play' | 'local-pause', ended: boolean): void {
+    // Ended media bypasses the lockout. With a next item queued the room
+    // advances instead of stopping: `local-ended` replaces the end seek
+    // plus pause; otherwise the end goes first so the room stops.
+    if (ended && advanceOnEndedProp) {
+        emit('local-ended', advanceOnEndedProp);
+    } else {
+        emitEndOrStop(syncEvent, ended);
+    }
+}
+
+function finishStateChange(syncEvent: 'local-play' | 'local-pause' | null): void {
+    if (syncEvent !== null) {
         logTransition(syncEvent === 'local-play' ? 'play' : 'pause', currentSec.value);
     }
     emit('presence-change');
     syncMedia();
 }
 
-function onSeekCommit(targetSec: number): void {
-    if (!player) {
-        return;
+function onStateChange(data: unknown): void {
+    const state = typeof data === 'number' ? data : YOUTUBE_PLAYER_STATE.unstarted;
+    const ended = state === YOUTUBE_PLAYER_STATE.ended;
+    buffering = state === YOUTUBE_PLAYER_STATE.buffering;
+    const syncEvent = youtubeStateToSyncEvent(state);
+    if (syncEvent !== null) {
+        applyStateEvent(syncEvent, ended);
     }
-    const target = Math.max(0, targetSec);
+    finishStateChange(syncEvent);
+}
+
+function reportScrubProgress(target: number): void {
+    // One report per move would flood the room; throttle the
+    // in-progress frames and report the final position on release,
+    // like the HTML path.
+    scrubSeekPending = true;
+    const now = Date.now();
+    if (now - lastProgressAt >= SEEK_PROGRESS_THROTTLE_MS) {
+        lastProgressAt = now;
+        emit('local-seek-progress', target);
+    }
+}
+
+function seekPlayerTo(target: number): boolean {
+    if (!player) {
+        return false;
+    }
     try {
         player.seekTo(target, true);
     } catch {
+        return false;
+    }
+    return true;
+}
+
+function finishSeek(): void {
+    emit('presence-change');
+    scheduleSeekEnd();
+}
+
+function onSeekCommit(targetSec: number): void {
+    const target = Math.max(0, targetSec);
+    if (!seekPlayerTo(target)) {
         return;
     }
     currentSec.value = target;
     if (scrubbing.value) {
-        // One report per move would flood the room; throttle the
-        // in-progress frames and report the final position on release,
-        // like the HTML path.
-        scrubSeekPending = true;
-        const now = Date.now();
-        if (now - lastProgressAt >= SEEK_PROGRESS_THROTTLE_MS) {
-            lastProgressAt = now;
-            emit('local-seek-progress', target);
-        }
+        reportScrubProgress(target);
     } else if (Date.now() >= suppressUntil) {
         emit('local-seek', target);
     }
-    emit('presence-change');
-    scheduleSeekEnd();
+    finishSeek();
 }
 
 function setPlaying(want: boolean): void {
@@ -209,6 +244,26 @@ function setPlaying(want: boolean): void {
     }
 }
 
+function markEcho(action: SyncAction): void {
+    if (action.kind === 'play' || action.kind === 'pause') {
+        echoKind = action.kind;
+        echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+    }
+}
+
+function applyAction(action: SyncAction): void {
+    markEcho(action);
+    if (action.kind === 'play') {
+        player?.playVideo();
+    } else if (action.kind === 'pause') {
+        player?.pauseVideo();
+    } else if (action.kind === 'seek') {
+        player?.seekTo(Math.max(0, action.targetSec), true);
+    } else if (action.kind === 'set-rate') {
+        player?.setPlaybackRate(action.rate);
+    }
+}
+
 function applyActions(actions: SyncAction[]): void {
     if (!player) {
         return;
@@ -216,19 +271,7 @@ function applyActions(actions: SyncAction[]): void {
     suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
     for (const action of actions) {
         try {
-            if (action.kind === 'play' || action.kind === 'pause') {
-                echoKind = action.kind;
-                echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
-            }
-            if (action.kind === 'play') {
-                player.playVideo();
-            } else if (action.kind === 'pause') {
-                player.pauseVideo();
-            } else if (action.kind === 'seek') {
-                player.seekTo(Math.max(0, action.targetSec), true);
-            } else if (action.kind === 'set-rate') {
-                player.setPlaybackRate(action.rate);
-            }
+            applyAction(action);
         } catch {
             // Provider mid-rebuild; the next room:control tick retries.
         }
@@ -242,12 +285,12 @@ function getLocalState(): LocalPlayback | null {
     }
     const state = readPlayerState(player);
     return {
-        paused: state !== YOUTUBE_PLAYER_STATE.playing,
-        currentTimeSec: clock.timeSec,
-        playbackRate: clock.rate,
-        ended: state === YOUTUBE_PLAYER_STATE.ended,
-        durationSec: readDuration(player),
         buffering,
+        currentTimeSec: clock.timeSec,
+        durationSec: readDuration(player),
+        ended: state === YOUTUBE_PLAYER_STATE.ended,
+        paused: state !== YOUTUBE_PLAYER_STATE.playing,
+        playbackRate: clock.rate,
     };
 }
 
@@ -257,10 +300,10 @@ function getPresenceState(): PresenceSnapshot | null {
         return null;
     }
     return {
-        paused: readPlayerState(player) !== YOUTUBE_PLAYER_STATE.playing,
-        loading: buffering,
-        error: mediaError,
         currentTimeMs: Math.max(0, Math.round(clock.timeSec * 1000)),
+        error: mediaError,
+        loading: buffering,
+        paused: readPlayerState(player) !== YOUTUBE_PLAYER_STATE.playing,
     };
 }
 
@@ -282,7 +325,7 @@ watch(scrubbing, (active) => {
 });
 
 watch(
-    () => props.videoId,
+    () => videoId,
     (next, prev) => {
         if (next === prev || next === '') {
             return;
@@ -301,7 +344,7 @@ onMounted(() => {
         mediaRef.value.controller = controller;
         // Seed the adapter with the source before the provider loads so
         // the skin shows loadstart rather than an empty pipeline.
-        mediaRef.value.pushSnapshot(snapshotFromPlayer(null, props.videoId, null));
+        mediaRef.value.pushSnapshot(snapshotFromPlayer(null, videoId, null));
     }
     if (!mountRef.value) {
         return;
@@ -312,30 +355,7 @@ onMounted(() => {
                 return;
             }
             player = new api.Player(mountRef.value, {
-                videoId: props.videoId,
-                // Chromeless (controls=0; the skin covers the standard features);
-                // modestbranding is deprecated (no effect, left unset); origin is the
-                // documented anti-hijack measure; rel=0 keeps endscreens on-channel.
-                playerVars: {
-                    controls: 0,
-                    playsinline: 1,
-                    rel: 0,
-                    origin: window.location.origin,
-                },
                 events: {
-                    onReady: () => {
-                        applyRoomRate();
-                        pollPlayer();
-                        volume.apply();
-                        emit('ready');
-                        // Item write-backs: the duration and title the API knows.
-                        const secs = readDuration(player);
-                        const title = readVideoTitle(player);
-                        if (secs !== null) emit('item-duration', secs);
-                        if (title !== null) emit('item-title', title);
-                    },
-                    onStateChange: (event) => onStateChange(event.data),
-                    onPlaybackRateChange: () => syncMedia(),
                     onApiChange: () => syncMedia(),
                     onError: (event) => {
                         buffering = false;
@@ -348,7 +368,34 @@ onMounted(() => {
                         emit('presence-change');
                         syncMedia();
                     },
+                    onPlaybackRateChange: () => syncMedia(),
+                    onReady: () => {
+                        applyRoomRate();
+                        pollPlayer();
+                        volume.apply();
+                        emit('ready');
+                        // Item write-backs: the duration and title the API knows.
+                        const secs = readDuration(player);
+                        const title = readVideoTitle(player);
+                        if (secs !== null) {
+                            emit('item-duration', secs);
+                        }
+                        if (title !== null) {
+                            emit('item-title', title);
+                        }
+                    },
+                    onStateChange: (event) => onStateChange(event.data),
                 },
+                // Chromeless (controls=0; the skin covers the standard features);
+                // modestbranding is deprecated (no effect, left unset); origin is the
+                // documented anti-hijack measure; rel=0 keeps endscreens on-channel.
+                playerVars: {
+                    controls: 0,
+                    origin: window.location.origin,
+                    playsinline: 1,
+                    rel: 0,
+                },
+                videoId,
             });
         })
         .catch(() => {
@@ -369,7 +416,7 @@ onUnmounted(() => {
     player = null;
 });
 
-defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement });
+defineExpose({ applyActions, getLocalState, getMediaElement, getPresenceState });
 </script>
 
 <template>
@@ -380,8 +427,8 @@ defineExpose({ applyActions, getLocalState, getPresenceState, getMediaElement })
                 <youtube-media ref="mediaRef" class="hidden"></youtube-media>
             </custom-video-skin>
         </video-player>
-        <p v-if="props.remoteSeeker" class="youtube-iframe-remote">
-            {{ props.remoteSeeker }}
+        <p v-if="remoteSeekerProp" class="youtube-iframe-remote">
+            {{ remoteSeekerProp }}
         </p>
     </div>
 </template>

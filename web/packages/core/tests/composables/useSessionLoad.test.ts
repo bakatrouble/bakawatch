@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import type { Session } from '../../src/composables/useSession';
 import { useSessionLoad } from '../../src/composables/useSessionLoad';
 

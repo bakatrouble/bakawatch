@@ -4,6 +4,7 @@
 // the store directly, so it does not need the HTTP server.
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+
 import { ADMIN_PASSWORD, ADMIN_USERNAME } from './config';
 
 const BINARY = fileURLToPath(new URL('../../../target/debug/bakawatch', import.meta.url));
@@ -25,7 +26,7 @@ export default function globalSetup(): void {
             'create',
             ADMIN_USERNAME,
         ],
-        { input: `${ADMIN_PASSWORD}\n`, encoding: 'utf8' },
+        { encoding: 'utf8', input: `${ADMIN_PASSWORD}\n` },
     );
     if (result.status !== 0) {
         throw new Error(`admin create failed (${result.status}): ${result.stderr}`);

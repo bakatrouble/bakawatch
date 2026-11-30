@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+
 import { BLOCKED_URL, TIMEOUTS } from './support/config';
 import { addMedia, createRandomRoom, playlistRows } from './support/helpers';
 
@@ -17,17 +18,17 @@ test('a private-network URL is refused under the add form and the URL is kept', 
 
 test('a private-network URL is refused by the playlist REST surface', async ({ page }) => {
     await createRandomRoom(page);
-    const roomId = /\/room\/([^/?#]+)/.exec(page.url())?.[1] ?? '';
+    const roomId = /\/room\/(?<roomId>[^/?#]+)/.exec(page.url())?.groups?.roomId ?? '';
     const identity = await page.evaluate(() => ({
-        uid: window.localStorage.getItem('bakawatch.anon.uid'),
         secret: window.localStorage.getItem('bakawatch.anon.secret'),
+        uid: window.localStorage.getItem('bakawatch.anon.uid'),
     }));
     expect(identity.uid).not.toBeNull();
 
     const response = await page.request.post(`/api/rooms/${roomId}/playlist/items`, {
         data: {
-            url: BLOCKED_URL,
             identity: { userId: identity.uid, userSecret: identity.secret },
+            url: BLOCKED_URL,
         },
     });
     expect(response.status()).toBe(400);

@@ -5,15 +5,13 @@ with the shadcn tooltip tokens but is not the shadcn TooltipContent: that portal
 <script setup lang="ts">
 import { useEventListener } from '@vueuse/core';
 import { ref } from 'vue';
+
 import { fitInsidePlayer } from './fitInsidePlayer';
 
-withDefaults(
-    defineProps<{
-        label: string;
-        shortcut?: string;
-    }>(),
-    { shortcut: '' },
-);
+const { label, shortcut = '' } = defineProps<{
+    label: string;
+    shortcut?: string;
+}>();
 
 const rootRef = ref<HTMLSpanElement | null>(null);
 

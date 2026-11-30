@@ -16,7 +16,7 @@
  *   silently: no console spam, no retries.
  */
 
-import { type Logger, logs, SeverityNumber, SpanStatusCode, trace } from '@opentelemetry/api';
+import { type Logger, SeverityNumber, SpanStatusCode, logs, trace } from '@opentelemetry/api';
 import { DocumentLoadInstrumentation } from '@opentelemetry/browser-instrumentation/experimental/document-load';
 import { FetchInstrumentation } from '@opentelemetry/browser-instrumentation/experimental/fetch';
 import { ZoneContextManager } from '@opentelemetry/context-zone';
@@ -26,8 +26,8 @@ import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
 import { resourceFromAttributes } from '@opentelemetry/resources';
 import {
     BatchLogRecordProcessor,
-    LoggerProvider,
     type LogRecordExporter,
+    LoggerProvider,
     type ReadableLogRecord,
 } from '@opentelemetry/sdk-logs';
 import {
@@ -37,7 +37,8 @@ import {
     WebTracerProvider,
 } from '@opentelemetry/sdk-trace-web';
 import { useEventListener } from '@vueuse/core';
-import { isTelemetryEnabled, setTelemetryEmitter, type TelemetryLevel } from './gate';
+
+import { type TelemetryLevel, isTelemetryEnabled, setTelemetryEmitter } from './gate';
 import { redactText, sanitizeAttributes, stripQuery } from './redact';
 
 const SERVICE_NAME = 'bakawatch-web';
@@ -50,7 +51,7 @@ const API_PATH_PATTERN = /\/api\//;
 const OTLP_PROXY_PATTERN = /\/api\/otlp\//;
 
 let started = false;
-let appLogger: Logger | undefined;
+let appLogger: Logger | undefined = undefined;
 
 function isNotFoundError(error: unknown): boolean {
     if (typeof error === 'object' && error !== null) {
@@ -75,8 +76,11 @@ type ExportCallback = (result: ExportResult) => void;
  */
 class SilencingSpanExporter implements SpanExporter {
     private disabled = false;
+    private readonly inner: SpanExporter;
 
-    constructor(private readonly inner: SpanExporter) {}
+    constructor(inner: SpanExporter) {
+        this.inner = inner;
+    }
 
     export(spans: ReadableSpan[], resultCallback: ExportCallback): void {
         if (this.disabled) {
@@ -98,8 +102,11 @@ class SilencingSpanExporter implements SpanExporter {
 
 class SilencingLogExporter implements LogRecordExporter {
     private disabled = false;
+    private readonly inner: LogRecordExporter;
 
-    constructor(private readonly inner: LogRecordExporter) {}
+    constructor(inner: LogRecordExporter) {
+        this.inner = inner;
+    }
 
     export(records: ReadableLogRecord[], resultCallback: ExportCallback): void {
         if (this.disabled) {
@@ -125,9 +132,40 @@ class SilencingLogExporter implements LogRecordExporter {
 
 function errorParts(error: unknown): { name: string; message: string; stack?: string } {
     if (error instanceof Error) {
-        return { name: error.name || 'Error', message: error.message, stack: error.stack };
+        return { message: error.message, name: error.name || 'Error', stack: error.stack };
     }
-    return { name: 'UnknownError', message: String(error) };
+    return { message: String(error), name: 'UnknownError' };
+}
+
+interface ErrorSpan {
+    kind: string;
+    message: string;
+    name: string;
+    safeBody: string;
+    stack?: string;
+}
+
+function recordErrorSpan(span: ErrorSpan): void {
+    const tracer = trace.getTracer(SERVICE_NAME);
+    const errorSpan = tracer.startSpan('browser.error');
+    errorSpan.setAttribute('error.kind', span.kind);
+    errorSpan.setAttribute('error.type', redactText(span.name));
+    errorSpan.recordException({
+        message: redactText(span.message),
+        name: span.name,
+        stack: span.stack ? redactText(span.stack) : undefined,
+    });
+    errorSpan.setStatus({ code: SpanStatusCode.ERROR, message: span.safeBody });
+    errorSpan.end();
+}
+
+function emitErrorLog(kind: string, name: string, safeBody: string): void {
+    appLogger?.emit({
+        attributes: sanitizeAttributes({ 'error.kind': kind, 'error.type': name }),
+        body: safeBody,
+        severityNumber: SeverityNumber.ERROR,
+        severityText: 'ERROR',
+    });
 }
 
 /** Report an uncaught error both as a span exception event and a log record. */
@@ -135,26 +173,12 @@ function reportError(kind: string, error: unknown): void {
     const { name, message, stack } = errorParts(error);
     const safeBody = redactText(`${name}: ${message}`);
     try {
-        const span = trace.getTracer(SERVICE_NAME).startSpan('browser.error');
-        span.setAttribute('error.kind', kind);
-        span.setAttribute('error.type', redactText(name));
-        span.recordException({
-            name,
-            message: redactText(message),
-            stack: stack ? redactText(stack) : undefined,
-        });
-        span.setStatus({ code: SpanStatusCode.ERROR, message: safeBody });
-        span.end();
+        recordErrorSpan({ kind, message, name, safeBody, stack });
     } catch {
         // Telemetry must never break the app.
     }
     try {
-        appLogger?.emit({
-            severityNumber: SeverityNumber.ERROR,
-            severityText: 'ERROR',
-            body: safeBody,
-            attributes: sanitizeAttributes({ 'error.kind': kind, 'error.type': name }),
-        });
+        emitErrorLog(kind, name, safeBody);
     } catch {
         // Telemetry must never break the app.
     }
@@ -174,14 +198,18 @@ function severityForLevel(level: TelemetryLevel): {
     severityText: string;
 } {
     switch (level) {
-        case 'debug':
+        case 'debug': {
             return { severityNumber: SeverityNumber.DEBUG, severityText: 'DEBUG' };
-        case 'warn':
+        }
+        case 'warn': {
             return { severityNumber: SeverityNumber.WARN, severityText: 'WARN' };
-        case 'error':
+        }
+        case 'error': {
             return { severityNumber: SeverityNumber.ERROR, severityText: 'ERROR' };
-        default:
+        }
+        default: {
             return { severityNumber: SeverityNumber.INFO, severityText: 'INFO' };
+        }
     }
 }
 
@@ -192,11 +220,64 @@ function emitLog(event: string, attributes: Record<string, unknown>, level: Tele
     }
     const { severityNumber, severityText } = severityForLevel(level);
     appLogger.emit({
+        attributes: { 'event.name': event, ...sanitizeAttributes(attributes) },
+        body: redactText(event),
         severityNumber,
         severityText,
-        body: redactText(event),
-        attributes: { 'event.name': event, ...sanitizeAttributes(attributes) },
     });
+}
+
+type TelemetryResource = ReturnType<typeof resourceFromAttributes>;
+
+function startTracing(resource: TelemetryResource): void {
+    const traceExporter = new SilencingSpanExporter(
+        new OTLPTraceExporter({ url: `${location.origin}${TRACES_PATH}` }),
+    );
+    const tracerProvider = new WebTracerProvider({
+        resource,
+        spanProcessors: [new BatchSpanProcessor(traceExporter)],
+    });
+    tracerProvider.register({ contextManager: new ZoneContextManager() });
+}
+
+function startLogging(resource: TelemetryResource): void {
+    const logExporter = new SilencingLogExporter(
+        new OTLPLogExporter({ url: `${location.origin}${LOGS_PATH}` }),
+    );
+    const loggerProvider = new LoggerProvider({
+        processors: [new BatchLogRecordProcessor({ exporter: logExporter })],
+        resource,
+    });
+    logs.setGlobalLoggerProvider(loggerProvider);
+    appLogger = loggerProvider.getLogger(SERVICE_NAME);
+    setTelemetryEmitter(emitLog);
+}
+
+function requestUrl(request: unknown): string | undefined {
+    if (typeof request === 'string') {
+        return request;
+    }
+    return request instanceof Request ? request.url : undefined;
+}
+
+function installInstrumentations(): void {
+    // The browser-instrumentation classes share one base class that starts patching on
+    // enable(), so they are enabled directly instead of through registerInstrumentations.
+    new DocumentLoadInstrumentation().enable();
+    new FetchInstrumentation({
+        // Redact query strings; request/response bodies are never read.
+        applyCustomAttributesOnSpan: (span, request) => {
+            const rawUrl = requestUrl(request);
+            if (typeof rawUrl === 'string') {
+                span.setAttribute('http.url', stripQuery(rawUrl));
+            }
+        },
+        // Never trace the telemetry proxy itself (feedback loop).
+        ignoreUrls: [OTLP_PROXY_PATTERN],
+        // Propagate W3C traceparent to same-origin backend API calls only.
+        propagateTraceHeaderCorsUrls: [API_PATH_PATTERN],
+    }).enable();
+    listenForErrors();
 }
 
 export function initBrowserTelemetry(): void {
@@ -206,50 +287,9 @@ export function initBrowserTelemetry(): void {
     started = true;
     try {
         const resource = resourceFromAttributes({ 'service.name': SERVICE_NAME });
-
-        const traceExporter = new SilencingSpanExporter(
-            new OTLPTraceExporter({ url: `${location.origin}${TRACES_PATH}` }),
-        );
-        const tracerProvider = new WebTracerProvider({
-            resource,
-            spanProcessors: [new BatchSpanProcessor(traceExporter)],
-        });
-        tracerProvider.register({ contextManager: new ZoneContextManager() });
-
-        const logExporter = new SilencingLogExporter(
-            new OTLPLogExporter({ url: `${location.origin}${LOGS_PATH}` }),
-        );
-        const loggerProvider = new LoggerProvider({
-            resource,
-            processors: [new BatchLogRecordProcessor({ exporter: logExporter })],
-        });
-        logs.setGlobalLoggerProvider(loggerProvider);
-        appLogger = loggerProvider.getLogger(SERVICE_NAME);
-        setTelemetryEmitter(emitLog);
-
-        // The browser-instrumentation classes share one base class that starts patching on
-        // enable(), so they are enabled directly instead of through registerInstrumentations.
-        new DocumentLoadInstrumentation().enable();
-        new FetchInstrumentation({
-            // Propagate W3C traceparent to same-origin backend API calls only.
-            propagateTraceHeaderCorsUrls: [API_PATH_PATTERN],
-            // Never trace the telemetry proxy itself (feedback loop).
-            ignoreUrls: [OTLP_PROXY_PATTERN],
-            // Redact query strings; request/response bodies are never read.
-            applyCustomAttributesOnSpan: (span, request) => {
-                const rawUrl =
-                    typeof request === 'string'
-                        ? request
-                        : request instanceof Request
-                          ? request.url
-                          : undefined;
-                if (typeof rawUrl === 'string') {
-                    span.setAttribute('http.url', stripQuery(rawUrl));
-                }
-            },
-        }).enable();
-
-        listenForErrors();
+        startTracing(resource);
+        startLogging(resource);
+        installInstrumentations();
     } catch {
         // Telemetry must never break the app.
     }

@@ -4,7 +4,7 @@ set. Read-only; the server caps the length.
 import { describeAction } from '../../composables/actionLogLabel';
 import { type ActionLogEntry, formatLogTime } from '../../composables/useActionLog';
 
-const props = defineProps<{ entries: ActionLogEntry[] }>();
+const { entries } = defineProps<{ entries: ActionLogEntry[] }>();
 
 function actorLabel(entry: ActionLogEntry): string {
     return entry.actorUsername ?? entry.actorUserId ?? 'System';
@@ -12,9 +12,9 @@ function actorLabel(entry: ActionLogEntry): string {
 </script>
 
 <template>
-    <ul v-if="props.entries.length > 0" class="log-list">
+    <ul v-if="entries.length > 0" class="log-list">
         <li
-            v-for="entry in props.entries"
+            v-for="entry in entries"
             :key="entry.id"
             class="log-list-item"
             :data-testid="`room-log-entry-${entry.action}`"

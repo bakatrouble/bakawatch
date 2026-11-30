@@ -7,10 +7,10 @@ const mock = vi.hoisted(() => {
     class MockClient {
         isOpen = false;
         private listeners = new Map<string, Listener[]>();
-        private closeHandlers: Array<() => void> = [];
+        private closeHandlers: (() => void)[] = [];
 
         constructor() {
-            mock.created.push(this);
+            state.created.push(this);
         }
 
         connect(): Promise<void> {
@@ -24,7 +24,7 @@ const mock = vi.hoisted(() => {
 
         // Record every frame the socket writes (room:join included).
         send(message: unknown): void {
-            mock.sent.push(message);
+            state.sent.push(message);
         }
 
         onBinary(): () => void {
@@ -58,8 +58,8 @@ const mock = vi.hoisted(() => {
             }
         }
     }
-    const mock = { created: [] as MockClient[], sent: [] as unknown[], MockClient };
-    return mock;
+    const state = { MockClient, created: [] as MockClient[], sent: [] as unknown[] };
+    return state;
 });
 
 vi.mock('../../src/realtime/generated/client', () => ({
@@ -79,8 +79,25 @@ async function flush(): Promise<void> {
     await Promise.resolve();
 }
 
+// The room:join frames the socket has written, in order.
+function joinFrames(): Record<string, unknown>[] {
+    return mock.sent.filter(
+        (frame): frame is Record<string, unknown> =>
+            typeof frame === 'object' &&
+            frame !== null &&
+            (frame as { type?: unknown }).type === 'room:join',
+    );
+}
+
 describe('RoomSocket reconnect', () => {
     let socket: RoomSocket | null = null;
+
+    async function connectAndJoin(join: Parameters<RoomSocket['connect']>[0]) {
+        socket = new RoomSocket();
+        socket.connect(join);
+        await flush();
+        return joinFrames();
+    }
 
     beforeAll(() => {
         // RoomSocket schedules through window.setTimeout; Node has no window.
@@ -106,7 +123,7 @@ describe('RoomSocket reconnect', () => {
         expect(mock.created).toHaveLength(1);
 
         mock.created[0]?.drop();
-        await vi.advanceTimersByTimeAsync(2_000);
+        await vi.advanceTimersByTimeAsync(2000);
 
         expect(mock.created).toHaveLength(2);
     });
@@ -115,10 +132,10 @@ describe('RoomSocket reconnect', () => {
         socket = new RoomSocket();
         socket.connect({ roomId: 'room-a', sessionKind: 'room' });
         await flush();
-        const first = mock.created[0];
+        const [first] = mock.created;
         expect(first).toBeDefined();
 
-        first?.emit('room:deleted', { type: 'room:deleted', payload: { roomId: 'room-a' } });
+        first?.emit('room:deleted', { payload: { roomId: 'room-a' }, type: 'room:deleted' });
         first?.drop();
         await vi.advanceTimersByTimeAsync(60_000);
 
@@ -129,10 +146,10 @@ describe('RoomSocket reconnect', () => {
         socket = new RoomSocket();
         socket.connect({ roomId: 'room-a', sessionKind: 'room' });
         await flush();
-        const first = mock.created[0];
+        const [first] = mock.created;
         first?.emit('room:join:rejected', {
-            type: 'room:join:rejected',
             payload: { reason: 'room_not_found', roomId: 'room-a' },
+            type: 'room:join:rejected',
         });
         first?.drop();
         await vi.advanceTimersByTimeAsync(60_000);
@@ -141,45 +158,25 @@ describe('RoomSocket reconnect', () => {
     });
 
     it('a connect() after room:deleted starts a fresh session', async () => {
-        socket = new RoomSocket();
-        socket.connect({ roomId: 'room-a', sessionKind: 'room' });
-        await flush();
+        await connectAndJoin({ roomId: 'room-a', sessionKind: 'room' });
         mock.created[0]?.emit('room:deleted', { type: 'room:deleted' });
         mock.created[0]?.drop();
 
-        socket.connect({ roomId: 'room-b', sessionKind: 'room' });
-        await flush();
+        await connectAndJoin({ roomId: 'room-b', sessionKind: 'room' });
 
         expect(mock.created).toHaveLength(2);
         mock.created[1]?.drop();
-        await vi.advanceTimersByTimeAsync(2_000);
+        await vi.advanceTimersByTimeAsync(2000);
         expect(mock.created).toHaveLength(3);
     });
 
     describe('room:join frame built from connect()', () => {
-        // The room:join frames the socket has written, in order.
-        function joinFrames(): Record<string, unknown>[] {
-            return mock.sent.filter(
-                (frame): frame is Record<string, unknown> =>
-                    typeof frame === 'object' &&
-                    frame !== null &&
-                    (frame as { type?: unknown }).type === 'room:join',
-            );
-        }
-
-        async function connectAndJoin(join: Parameters<RoomSocket['connect']>[0]) {
-            socket = new RoomSocket();
-            socket.connect(join);
-            await flush();
-            return joinFrames();
-        }
-
         it('trims the room id and defaults the session kind to room', async () => {
             const [frame] = await connectAndJoin({ roomId: '  room-a  ' });
             expect(frame).toMatchObject({
-                type: 'room:join',
                 roomId: 'room-a',
                 sessionKind: 'room',
+                type: 'room:join',
             });
             expect(typeof frame?.requestId).toBe('string');
         });
@@ -207,17 +204,17 @@ describe('RoomSocket reconnect', () => {
         });
 
         it('sends the join password only when it is non-empty', async () => {
-            const [empty] = await connectAndJoin({ roomId: 'room-a', joinPassword: '' });
+            const [empty] = await connectAndJoin({ joinPassword: '', roomId: 'room-a' });
             expect(empty).not.toHaveProperty('joinPassword');
 
             mock.sent.length = 0;
             socket?.close();
-            const [withPassword] = await connectAndJoin({ roomId: 'room-a', joinPassword: 'pw' });
+            const [withPassword] = await connectAndJoin({ joinPassword: 'pw', roomId: 'room-a' });
             expect(withPassword?.joinPassword).toBe('pw');
         });
 
         it('never sends an initialMediaUrl field, even when the caller passes one', async () => {
-            const withExtra = { roomId: 'room-1', initialMediaUrl: 'https://example.com/a.mp4' };
+            const withExtra = { initialMediaUrl: 'https://example.com/a.mp4', roomId: 'room-1' };
             const [frame] = await connectAndJoin(withExtra);
             expect(frame?.roomId).toBe('room-1');
             expect(frame).not.toHaveProperty('initialMediaUrl');

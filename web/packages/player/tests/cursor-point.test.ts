@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     fromNormalized,
     pictureRect,
@@ -25,12 +26,12 @@ describe('pictureRect', () => {
     });
 
     it('fills the stage when the video size is unknown', () => {
-        expect(pictureRect(800, 450, 0, 0)).toEqual({ left: 0, top: 0, width: 800, height: 450 });
+        expect(pictureRect(800, 450, 0, 0)).toEqual({ height: 450, left: 0, top: 0, width: 800 });
         expect(pictureRect(800, 450, Number.NaN, 300)).toEqual({
+            height: 450,
             left: 0,
             top: 0,
             width: 800,
-            height: 450,
         });
     });
 });
@@ -63,7 +64,7 @@ describe('toNormalized and fromNormalized', () => {
     });
 
     it('refuses a degenerate rect', () => {
-        expect(toNormalized(1, 1, { left: 0, top: 0, width: 0, height: 0 })).toBeNull();
+        expect(toNormalized(1, 1, { height: 0, left: 0, top: 0, width: 0 })).toBeNull();
     });
 });
 
@@ -90,7 +91,7 @@ describe('pointerOpacity', () => {
     });
 
     it('reads a future timestamp as fresh', () => {
-        expect(pointerOpacity(t0 + 5_000, t0)).toBe(1);
+        expect(pointerOpacity(t0 + 5000, t0)).toBe(1);
     });
 });
 
@@ -98,20 +99,20 @@ describe('toRemotePointers', () => {
     it('reads each valid entry keyed by user id', () => {
         expect(
             toRemotePointers({
-                'user-1': { x: 0.1, y: 0.9, updatedAt: 42 },
-                'user-2': { x: 0, y: 1, updatedAt: 43 },
+                'user-1': { updatedAt: 42, x: 0.1, y: 0.9 },
+                'user-2': { updatedAt: 43, x: 0, y: 1 },
             }),
         ).toEqual([
-            { userId: 'user-1', x: 0.1, y: 0.9, updatedAt: 42 },
-            { userId: 'user-2', x: 0, y: 1, updatedAt: 43 },
+            { updatedAt: 42, userId: 'user-1', x: 0.1, y: 0.9 },
+            { updatedAt: 43, userId: 'user-2', x: 0, y: 1 },
         ]);
     });
 
     it('drops malformed entries', () => {
         expect(
             toRemotePointers({
-                bad_range: { x: 1.5, y: 0.5, updatedAt: 1 },
-                bad_nan: { x: Number.NaN, y: 0.5, updatedAt: 1 },
+                bad_nan: { updatedAt: 1, x: Number.NaN, y: 0.5 },
+                bad_range: { updatedAt: 1, x: 1.5, y: 0.5 },
                 missing_time: { x: 0.5, y: 0.5 },
                 not_object: 7,
                 null_entry: null,
@@ -122,6 +123,6 @@ describe('toRemotePointers', () => {
     it('reads absent or non-object frames as none', () => {
         expect(toRemotePointers(undefined)).toEqual([]);
         expect(toRemotePointers(null)).toEqual([]);
-        expect(toRemotePointers([{ x: 0, y: 0, updatedAt: 1 }])).toEqual([]);
+        expect(toRemotePointers([{ updatedAt: 1, x: 0, y: 0 }])).toEqual([]);
     });
 });

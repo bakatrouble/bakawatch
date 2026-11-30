@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { describeAction } from '../../src/composables/actionLogLabel';
 import type {
     ActionLogEntry,
@@ -9,30 +10,34 @@ import type {
 
 function known<K extends KnownAction>(action: K, payload: ActionPayloadMap[K]): ActionLogEntry {
     return {
-        id: 'r:1:0',
-        at: '2023-11-14T22:13:20Z',
-        roomId: 'r',
+        action,
         actorUserId: null,
         actorUsername: null,
-        action,
+        at: '2023-11-14T22:13:20Z',
+        error: null,
+        id: 'r:1:0',
         known: true,
         payload,
-        error: null,
+        roomId: 'r',
     } as ActionLogEntry;
 }
 
 function unknown(action: string, payload: unknown = {}): UnknownActionLogEntry {
     return {
-        id: 'r:1:0',
-        at: '2023-11-14T22:13:20Z',
-        roomId: 'r',
+        action,
         actorUserId: null,
         actorUsername: null,
-        action,
+        at: '2023-11-14T22:13:20Z',
+        error: null,
+        id: 'r:1:0',
         known: false,
         payload,
-        error: null,
+        roomId: 'r',
     };
+}
+
+function paused(atMs: number) {
+    return describeAction(known('playback:pause', { atMs }));
 }
 
 describe('describeAction', () => {
@@ -50,7 +55,6 @@ describe('describeAction', () => {
     });
 
     it('formats positions as m:ss, and as h:mm:ss from one hour', () => {
-        const paused = (atMs: number) => describeAction(known('playback:pause', { atMs }));
         expect(paused(59_999)).toBe('Paused at 0:59');
         expect(paused(60_000)).toBe('Paused at 1:00');
         expect(paused(3_599_999)).toBe('Paused at 59:59');
@@ -85,9 +89,9 @@ describe('describeAction', () => {
         expect(
             describeAction(
                 known('playlist.resolve', {
+                    error: 'resolver said no',
                     itemId: 'item-1',
                     status: 'error',
-                    error: 'resolver said no',
                 }),
             ),
         ).toBe('Media could not be loaded: resolver said no');
@@ -95,7 +99,7 @@ describe('describeAction', () => {
 
     it('no longer labels the removed video loop action', () => {
         // The server stopped emitting `playback:loop`; an old entry falls back.
-        expect(describeAction(unknown('playback:loop', { scope: 'video', nextMode: 'once' }))).toBe(
+        expect(describeAction(unknown('playback:loop', { nextMode: 'once', scope: 'video' }))).toBe(
             'Playback loop',
         );
     });

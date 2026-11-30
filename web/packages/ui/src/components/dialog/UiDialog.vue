@@ -1,6 +1,11 @@
 <script setup lang="ts">
-import type { DialogRootEmits, DialogRootProps } from 'reka-ui';
-import { DialogRoot, useForwardPropsEmits } from 'reka-ui';
+defineOptions({ name: 'UiDialog' });
+import {
+    type DialogRootEmits,
+    type DialogRootProps,
+    DialogRoot,
+    useForwardPropsEmits,
+} from 'reka-ui';
 import { computed } from 'vue';
 
 const props = defineProps<DialogRootProps>();

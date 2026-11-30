@@ -1,14 +1,15 @@
 // Password add/change form: current password shown only when a // password is already set; minimum
-length from a shared constant.
+// length from a shared constant.
 <script setup lang="ts">
 import { useChangePasswordMutation } from '@bakawatch/api/mutations.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { Input as UiInput } from '@bakawatch/ui/components/input/index.ts';
-import * as v from 'valibot';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiInput } from '@bakawatch/ui/components/input/index.ts';
+import * as valibot from 'valibot';
 import { computed, ref } from 'vue';
+
 import { usePasswordMinLength } from '../../composables/usePasswordMinLength';
 
-const props = defineProps<{ hasPassword: boolean }>();
+const { hasPassword } = defineProps<{ hasPassword: boolean }>();
 
 const emit = defineEmits<(e: 'saved') => void>();
 
@@ -18,66 +19,76 @@ const currentPassword = ref('');
 const newPassword = ref('');
 const confirmPassword = ref('');
 const busy = ref(false);
-const error = ref('');
+const errorMessage = ref('');
 const done = ref('');
 
 const minPassword = usePasswordMinLength();
 
 const schema = computed(() =>
-    v.object({
-        currentPassword: props.hasPassword
-            ? v.pipe(v.string(), v.minLength(1, 'Current password is required.'))
-            : v.string(),
-        newPassword: v.pipe(
-            v.string(),
-            v.minLength(minPassword.value, `At least ${minPassword.value} characters.`),
+    valibot.object({
+        currentPassword: hasPassword
+            ? valibot.pipe(valibot.string(), valibot.minLength(1, 'Current password is required.'))
+            : valibot.string(),
+        newPassword: valibot.pipe(
+            valibot.string(),
+            valibot.minLength(minPassword.value, `At least ${minPassword.value} characters.`),
         ),
     }),
 );
 
-async function onSubmit(): Promise<void> {
-    busy.value = true;
-    error.value = '';
-    done.value = '';
+function validateForm(): boolean {
     if (newPassword.value !== confirmPassword.value) {
-        error.value = 'New passwords do not match.';
-        busy.value = false;
-        return;
+        errorMessage.value = 'New passwords do not match.';
+        return false;
     }
-    const parsed = v.safeParse(schema.value, {
+    const parsed = valibot.safeParse(schema.value, {
         currentPassword: currentPassword.value,
         newPassword: newPassword.value,
     });
     if (!parsed.success) {
-        error.value = parsed.issues.map((i) => i.message).join(' ');
-        busy.value = false;
-        return;
+        errorMessage.value = parsed.issues.map((i) => i.message).join(' ');
+        return false;
     }
+    return true;
+}
+
+async function submitChange(): Promise<void> {
     try {
         await changePasswordMutation.mutateAsync({
-            currentPassword: props.hasPassword ? currentPassword.value : undefined,
+            currentPassword: hasPassword ? currentPassword.value : undefined,
             newPassword: newPassword.value,
         });
-        done.value = props.hasPassword ? 'Password changed.' : 'Password added.';
+        done.value = hasPassword ? 'Password changed.' : 'Password added.';
         currentPassword.value = '';
         newPassword.value = '';
         confirmPassword.value = '';
         emit('saved');
-    } catch (err) {
-        error.value = err instanceof Error ? err.message : 'Password change failed.';
+    } catch (error) {
+        errorMessage.value = error instanceof Error ? error.message : 'Password change failed.';
     } finally {
         busy.value = false;
     }
+}
+
+async function onSubmit(): Promise<void> {
+    busy.value = true;
+    errorMessage.value = '';
+    done.value = '';
+    if (!validateForm()) {
+        busy.value = false;
+        return;
+    }
+    await submitChange();
 }
 </script>
 
 <template>
     <section class="panel-card">
         <h2 class="text-lg font-semibold">
-            {{ props.hasPassword ? 'Change password' : 'Add password' }}
+            {{ hasPassword ? 'Change password' : 'Add password' }}
         </h2>
         <form class="password-form" @submit.prevent="onSubmit">
-            <label v-if="props.hasPassword" class="field-stack text-sm" for="account-current">
+            <label v-if="hasPassword" class="field-stack text-sm" for="account-current">
                 Current password
                 <ui-input
                     v-model="currentPassword"
@@ -116,10 +127,10 @@ async function onSubmit(): Promise<void> {
                 :disabled="busy"
                 data-testid="account-password-submit"
             >
-                {{ busy ? 'Saving...' : props.hasPassword ? 'Change password' : 'Add password' }}
+                {{ busy ? 'Saving...' : hasPassword ? 'Change password' : 'Add password' }}
             </ui-button>
         </form>
-        <p v-if="error !== ''" class="mt-3 text-sm text-red-400">{{ error }}</p>
+        <p v-if="errorMessage !== ''" class="mt-3 text-sm text-red-400">{{ errorMessage }}</p>
         <p v-if="done !== ''" class="mt-3 text-sm text-green-400">{{ done }}</p>
     </section>
 </template>

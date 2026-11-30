@@ -1,14 +1,15 @@
 // Unit tests for the youtube-media list facades: rendition selection
 // forwarding and caption track mode forwarding, with event delivery.
 import { describe, expect, it, vi } from 'vitest';
+
 import {
     YoutubeCaptionTrackList,
     YoutubeVideoRenditionList,
 } from '../../../src/components/youtube/youtube-media-lists';
 
 const LEVELS = [
-    { id: 'hd1080', label: '1080p', height: 1080 },
-    { id: 'hd720', label: '720p', height: 720 },
+    { height: 1080, id: 'hd1080', label: '1080p' },
+    { height: 720, id: 'hd720', label: '720p' },
 ];
 
 describe('YoutubeVideoRenditionList', () => {
@@ -18,9 +19,9 @@ describe('YoutubeVideoRenditionList', () => {
         expect(list.length).toBe(2);
         expect([...list].map((item) => item.id)).toEqual(['hd1080', 'hd720']);
         expect(list.getRenditionById('hd720')).toMatchObject({
-            selected: true,
             active: true,
             height: 720,
+            selected: true,
             width: 1280,
         });
         expect(list.getRenditionById('hd1080')).toMatchObject({ selected: false });

@@ -2,7 +2,8 @@
 // play/pause, seeks and a reload, and a chosen language carries to the next
 // item. The fixture Jellyfin episodes carry a default English subtitle track
 // and a Spanish one (see support/fixture-server.js).
-import { expect, type Page, test } from '@playwright/test';
+import { type Page, expect, test } from '@playwright/test';
+
 import { JELLYFIN, TIMEOUTS } from './support/config';
 import { addMedia, createRandomRoom, expectReady, playlistRows } from './support/helpers';
 
@@ -31,7 +32,7 @@ function showingTracks(page: Page): Promise<string[]> {
         }
         return [...media.textTracks]
             .filter((track) => track.mode === 'showing')
-            .map((t) => t.label);
+            .map((track) => track.label);
     }, MEDIA_SELECTOR);
 }
 
@@ -50,7 +51,7 @@ function mediaInfo(
     return page.evaluate((selector) => {
         const media = document.querySelector<HTMLMediaElement>(selector);
         return media
-            ? { paused: media.paused, currentTime: media.currentTime, src: media.currentSrc }
+            ? { currentTime: media.currentTime, paused: media.paused, src: media.currentSrc }
             : null;
     }, MEDIA_SELECTOR);
 }
@@ -100,19 +101,16 @@ async function addEpisodes(page: Page, ids: string[]): Promise<void> {
     }
 }
 
-test('subtitles turned off stay off through play/pause, seeks and a reload', async ({ page }) => {
-    await createRandomRoom(page);
-    await addEpisodes(page, [PILOT, SECOND]);
-    await expectDefaultCaption(page);
-    await startAndPause(page);
-
-    // The captions button turns the applied default off.
+/** Turn the applied default caption off and check the list is empty. */
+async function turnCaptionsOff(page: Page): Promise<void> {
     const captionsButton = page.getByTestId('skin-captions-toggle');
     await expect(captionsButton).toBeVisible({ timeout: TIMEOUTS.playback });
     await captionsButton.click();
     await expect.poll(() => showingTracks(page)).toEqual([]);
+}
 
-    // Play/pause several times and seek; nothing turns captions back on.
+/** Play/pause several times and seek; nothing turns captions back on. */
+async function expectCaptionsStayOffThroughPlay(page: Page): Promise<void> {
     for (let round = 0; round < 3; round += 1) {
         await togglePaused(page, false);
         await togglePaused(page, true);
@@ -125,8 +123,10 @@ test('subtitles turned off stay off through play/pause, seeks and a reload', asy
         })
         .toBeGreaterThan(8);
     await expect.poll(() => showingTracks(page)).toEqual([]);
+}
 
-    // The item's preference does not carry a stale track into the reload.
+/** The item's preference does not carry a stale track into the reload. */
+async function expectCaptionsOffAfterReload(page: Page): Promise<void> {
     await page.reload();
     await expect.poll(() => trackCount(page), { timeout: TIMEOUTS.playback }).toBeGreaterThan(0);
     await expect.poll(() => showingTracks(page)).toEqual([]);
@@ -135,8 +135,10 @@ test('subtitles turned off stay off through play/pause, seeks and a reload', asy
         .poll(async () => (await mediaInfo(page))?.currentTime ?? 0, { timeout: TIMEOUTS.playback })
         .toBeGreaterThan(0);
     await expect.poll(() => showingTracks(page)).toEqual([]);
+}
 
-    // The next item has a default track of its own; the stored off state wins.
+/** The next item has a default track of its own; the stored off state wins. */
+async function expectNextItemKeepsCaptionsOff(page: Page): Promise<void> {
     const previousSrc = (await mediaInfo(page))?.src;
     await page.getByTestId('playlist-row-skip').click();
     await expect
@@ -152,6 +154,27 @@ test('subtitles turned off stay off through play/pause, seeks and a reload', asy
     // to be applied before checking that nothing turned captions back on.
     await page.waitForTimeout(750);
     await expect.poll(() => showingTracks(page)).toEqual([]);
+}
+
+/** Choose Spanish from the player skin's own menu. */
+async function chooseSpanishCaptions(page: Page): Promise<void> {
+    await page.getByTestId('skin-settings-trigger').click();
+    await page.getByTestId('settings-row-captions').click();
+    await page.getByTestId('skin-track-option-Spanish').click();
+    await expect
+        .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
+        .toEqual(['Spanish']);
+}
+
+test('subtitles turned off stay off through play/pause, seeks and a reload', async ({ page }) => {
+    await createRandomRoom(page);
+    await addEpisodes(page, [PILOT, SECOND]);
+    await expectDefaultCaption(page);
+    await startAndPause(page);
+    await turnCaptionsOff(page);
+    await expectCaptionsStayOffThroughPlay(page);
+    await expectCaptionsOffAfterReload(page);
+    await expectNextItemKeepsCaptionsOff(page);
 });
 
 test('the next item starts with the subtitle language the viewer chose', async ({ page }) => {
@@ -159,15 +182,8 @@ test('the next item starts with the subtitle language the viewer chose', async (
     await addEpisodes(page, [PILOT, SECOND]);
     await expectDefaultCaption(page);
     await startAndPause(page);
-
     // The player skin's own menu (the sidebar has a Settings dialog too).
-    await page.getByTestId('skin-settings-trigger').click();
-    await page.getByTestId('settings-row-captions').click();
-    await page.getByTestId('skin-track-option-Spanish').click();
-    await expect
-        .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
-        .toEqual(['Spanish']);
-
+    await chooseSpanishCaptions(page);
     await page.getByTestId('playlist-row-skip').click();
     await expect
         .poll(async () => (await playlistRows(page).first().textContent()) ?? '', {

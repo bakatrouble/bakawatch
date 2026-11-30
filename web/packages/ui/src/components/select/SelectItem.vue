@@ -2,8 +2,13 @@
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { Check } from '@lucide/vue';
 import { reactiveOmit } from '@vueuse/core';
-import type { SelectItemProps } from 'reka-ui';
-import { SelectItem, SelectItemIndicator, SelectItemText, useForwardProps } from 'reka-ui';
+import {
+    type SelectItemProps,
+    SelectItem,
+    SelectItemIndicator,
+    SelectItemText,
+    useForwardProps,
+} from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
 
 const props = defineProps<SelectItemProps & { class?: HTMLAttributes['class'] }>();

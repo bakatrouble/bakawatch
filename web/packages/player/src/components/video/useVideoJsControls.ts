@@ -9,8 +9,8 @@ import { markAutomaticMute } from '../../automatic-mute';
 import { readAutoplaySignal } from '../../autoplay-signal';
 
 export interface PlayableMedia extends HTMLElement {
-    play(): Promise<void>;
-    pause(): void;
+    play: () => Promise<void>;
+    pause: () => void;
     muted: boolean;
     volume: number;
     paused: boolean;
@@ -18,14 +18,14 @@ export interface PlayableMedia extends HTMLElement {
     playbackRate: number;
 }
 
+function isNotAllowed(error: unknown): boolean {
+    return (error as { name?: string } | null)?.name === 'NotAllowedError';
+}
+
 export function useVideoJsControls(
     getMedia: () => PlayableMedia | null,
     notifyAutoplayBlocked: () => void,
 ) {
-    function isNotAllowed(error: unknown): boolean {
-        return (error as { name?: string } | null)?.name === 'NotAllowedError';
-    }
-
     // Both attempts were refused. When the browser reports autoplay allowed, the
     // refusal is not a policy block: play once more and skip the prompt (the
     // room's clock re-check keeps retrying a paused element). Otherwise, or when
@@ -160,13 +160,13 @@ export function useVideoJsControls(
     }
 
     return {
-        play,
+        currentTimeSec,
+        getMediaElement,
         pause,
+        paused,
+        play,
+        playbackRateValue,
         seek,
         setPlaybackRate,
-        paused,
-        currentTimeSec,
-        playbackRateValue,
-        getMediaElement,
     };
 }

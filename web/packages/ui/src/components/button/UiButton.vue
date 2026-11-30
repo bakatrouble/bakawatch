@@ -1,7 +1,9 @@
 <script setup lang="ts">
+defineOptions({ name: 'UiButton' });
 import { cn } from '@bakawatch/shared/lib/utils.ts';
 import { Primitive } from 'reka-ui';
 import type { HTMLAttributes } from 'vue';
+
 import { buttonVariants } from './button.variants.ts';
 
 // Why inline these unions instead of `ButtonVariants['variant']` /
@@ -40,11 +42,12 @@ interface Props {
     class?: HTMLAttributes['class'];
 }
 
-const props = withDefaults(defineProps<Props>(), {
-    as: 'button',
-    type: 'button',
-    variant: 'default',
-});
+const {
+    class: className,
+    as = 'button',
+    type = 'button',
+    variant = 'default',
+} = defineProps<Props>();
 </script>
 
 <template>
@@ -56,7 +59,7 @@ const props = withDefaults(defineProps<Props>(), {
         :as="as"
         :as-child="asChild"
         :type="as === 'button' && !asChild ? type : undefined"
-        :class="cn(buttonVariants({ variant, size }), props.class)"
+        :class="cn(buttonVariants({ variant, size }), className)"
     >
         <slot />
     </primitive>

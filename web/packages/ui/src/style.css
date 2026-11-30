@@ -451,3 +451,107 @@ hlsjs-video::cue {
 @utility row-3 {
     @apply flex items-center gap-3;
 }
+
+/* From tabs/TabsContent.vue */
+/* Non-scoped on purpose: the arbitrary animation utilities above name these keyframes. */
+[data-slot='tabs-content'][data-animating='true'] {
+    overflow: hidden !important;
+}
+
+@keyframes tab-content-slide-from-right {
+    from {
+        transform: translateX(1.5rem);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+@keyframes tab-content-slide-from-left {
+    from {
+        transform: translateX(-1.5rem);
+        opacity: 0;
+    }
+    to {
+        transform: none;
+        opacity: 1;
+    }
+}
+
+/* Clip sideways overflow at all times, so the slide's offset never shows a horizontal scrollbar. */
+[data-slot='tabs-content'] {
+    overflow-x: clip;
+}
+
+/* From slider/UiSlider.vue */
+/*
+  Subtle motion suite for slider:
+  - Range fill + thumb position ease on keyboard / programmatic steps
+  - Press scale on thumb (CSS `scale`, not `transform` — primitives set transform inline)
+  - While the root is :active (pointer drag / track scrub), drop positional transitions so the
+    thumb and fill track the pointer 1:1 with no lag
+  - prefers-reduced-motion kills all of it
+*/
+@media (prefers-reduced-motion: no-preference) {
+    [data-slot='slider-range'] {
+        transition-property: left, right, top, bottom;
+        transition-duration: 150ms;
+        transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-slot='slider-thumb'] {
+        scale: 1;
+        transition-property: color, box-shadow, border-color, scale, left, right, top, bottom;
+        transition-duration: 150ms;
+        transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-slot='slider-thumb']:active:not([data-disabled]) {
+        scale: 0.94;
+        transition-duration: 100ms;
+    }
+
+    /* Instant follow while pointer is down — keyboard still gets the ease above */
+    [data-slot='slider']:active [data-slot='slider-range'],
+    [data-slot='slider']:active [data-slot='slider-thumb'] {
+        transition-property: color, box-shadow, border-color, scale;
+        transition-duration: 100ms;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-slot='slider-range'],
+    [data-slot='slider-thumb'] {
+        transition: none !important;
+        scale: 1 !important;
+    }
+}
+
+/* From checkbox/UiCheckbox.vue */
+/* Subtle scale-in when the check / indeterminate mark mounts. */
+@keyframes checkbox-check-in {
+    0% {
+        opacity: 0;
+        transform: scale(0.55);
+    }
+    70% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+    100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+[data-slot='checkbox-indicator'] .checkbox-indicator-icon {
+    animation: checkbox-check-in 200ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-slot='checkbox-indicator'] .checkbox-indicator-icon {
+        animation: none !important;
+    }
+}

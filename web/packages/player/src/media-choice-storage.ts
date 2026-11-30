@@ -28,9 +28,9 @@ function parse(raw: string): StoredMediaPreference | null {
         const pick = (key: string): string | null =>
             typeof record[key] === 'string' ? (record[key] as string) : null;
         return {
+            audioTrackId: pick('audioTrackId'),
             streamId: pick('streamId'),
             textTrackId: pick('textTrackId'),
-            audioTrackId: pick('audioTrackId'),
         };
     } catch {
         return null;

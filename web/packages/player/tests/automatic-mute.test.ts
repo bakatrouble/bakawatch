@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { consumeAutomaticMute, markAutomaticMute } from '../src/automatic-mute';
 
 describe('automatic mute marks', () => {

@@ -1,31 +1,32 @@
 import { describe, expect, it, vi } from 'vitest';
-import { readQualityLevels, setQualityLevel, type YTPlayer } from '../src/youtube-api';
+
+import { type YTPlayer, readQualityLevels, setQualityLevel } from '../src/youtube-api';
 
 function fakePlayer(overrides: Partial<YTPlayer> = {}): YTPlayer {
     return {
-        playVideo: vi.fn(),
-        pauseVideo: vi.fn(),
-        seekTo: vi.fn(),
-        getCurrentTime: () => 0,
-        getDuration: () => 0,
-        getVideoData: () => ({}),
-        setPlaybackRate: vi.fn(),
-        getPlaybackRate: () => 1,
+        cueVideoById: vi.fn(),
+        destroy: vi.fn(),
         getAvailablePlaybackRates: () => [1],
         getAvailableQualityLevels: () => ['hd1080', 'hd720', 'large', 'medium'],
-        getPlaybackQuality: () => 'auto',
-        setPlaybackQuality: vi.fn(),
-        setVolume: vi.fn(),
-        getVolume: () => 100,
-        mute: vi.fn(),
-        unMute: vi.fn(),
-        isMuted: () => false,
-        getPlayerState: () => 1,
-        cueVideoById: vi.fn(),
-        getOptions: () => [],
+        getCurrentTime: () => 0,
+        getDuration: () => 0,
         getOption: () => null,
+        getOptions: () => [],
+        getPlaybackQuality: () => 'auto',
+        getPlaybackRate: () => 1,
+        getPlayerState: () => 1,
+        getVideoData: () => ({}),
+        getVolume: () => 100,
+        isMuted: () => false,
+        mute: vi.fn(),
+        pauseVideo: vi.fn(),
+        playVideo: vi.fn(),
+        seekTo: vi.fn(),
         setOption: vi.fn(),
-        destroy: vi.fn(),
+        setPlaybackQuality: vi.fn(),
+        setPlaybackRate: vi.fn(),
+        setVolume: vi.fn(),
+        unMute: vi.fn(),
         ...overrides,
     };
 }

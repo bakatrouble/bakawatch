@@ -2,6 +2,7 @@
 // src/routes/admin/rooms.rs), through the generated SDK.
 
 import { logApiFailure } from '@bakawatch/shared/telemetry/events.ts';
+
 import {
     listRooms as listRoomsSdk,
     listUsers as listUsersSdk,
@@ -38,7 +39,7 @@ export async function listUsers(limit = 50, offset = 0): Promise<AdminUser[]> {
 // admin is refused by the body decoder (422); the role picker never sends one.
 export async function updateUser(uid: string, patch: UpdateUserPatch): Promise<AdminUser> {
     const startedAt = Date.now();
-    const result = await patchUserSdk({ path: { uid }, body: patch });
+    const result = await patchUserSdk({ body: patch, path: { uid } });
     if (result.error === undefined && result.data !== undefined) {
         return toAdminUser(result.data);
     }
@@ -46,61 +47,73 @@ export async function updateUser(uid: string, patch: UpdateUserPatch): Promise<A
         logApiFailure('PATCH', '/api/admin/users/{uid}', 0, Date.now() - startedAt);
         throw networkError();
     }
-    const status = result.response.status;
+    const { status } = result.response;
     logApiFailure('PATCH', '/api/admin/users/{uid}', status, Date.now() - startedAt);
-    const body = result.error;
-    const problem = problemFrom(result.response, body);
+    throw updateUserError(status, result.response, result.error);
+}
+
+// The failed PATCH answer as the error the form shows.
+function updateUserError(status: number, response: Response, body: unknown): ApiError {
+    const problem = problemFrom(response, body);
     if (status === 400 && problem.type === PROBLEM_TYPE.selfActionForbidden) {
-        throw new ApiError(
+        return new ApiError(
             'self-action-forbidden',
             'An admin cannot disable or demote themselves.',
         );
     }
-    throw adminError(status, body, 'Update failed.');
+    return adminError(status, body, 'Update failed.');
 }
 
 // GET /api/admin/rooms?limit=&offset= (max 200 per page). Pages through
 // until total is reached so the admin table shows every room.
 export async function listAllRooms(): Promise<AdminRoomRow[]> {
-    const all: AdminRoomRow[] = [];
-    const limit = 200;
-    let offset = 0;
-    let total = Number.POSITIVE_INFINITY;
-    const startedAt = Date.now();
-    while (offset < total) {
-        const result = await listRoomsSdk({ query: { limit, offset } });
-        if (result.error !== undefined) {
-            if (result.response === undefined) {
-                logApiFailure('GET', '/api/admin/rooms', 0, Date.now() - startedAt);
-                throw networkError();
-            }
-            logApiFailure(
-                'GET',
-                '/api/admin/rooms',
-                result.response.status,
-                Date.now() - startedAt,
-            );
-            throw adminError(result.response.status, result.error, 'Could not load rooms.');
+    return collectAllRooms(Date.now());
+}
+
+interface RoomPage {
+    rooms: AdminRoomRow[];
+    total: number;
+}
+
+const ROOM_PAGE_LIMIT = 200;
+
+async function fetchRoomPage(offset: number, startedAt: number): Promise<RoomPage> {
+    const result = await listRoomsSdk({ query: { limit: ROOM_PAGE_LIMIT, offset } });
+    if (result.error !== undefined) {
+        if (result.response === undefined) {
+            logApiFailure('GET', '/api/admin/rooms', 0, Date.now() - startedAt);
+            throw networkError();
         }
-        const page = result.data;
-        all.push(...page.rooms);
-        total = page.total;
-        if (page.rooms.length === 0) {
+        logApiFailure('GET', '/api/admin/rooms', result.response.status, Date.now() - startedAt);
+        throw adminError(result.response.status, result.error, 'Could not load rooms.');
+    }
+    return result.data;
+}
+
+async function collectAllRooms(startedAt: number): Promise<AdminRoomRow[]> {
+    const all: AdminRoomRow[] = [];
+    let total = Number.POSITIVE_INFINITY;
+    for (let offset = 0; offset < total;) {
+        // oxlint-disable-next-line no-await-in-loop
+        const { rooms, total: pageTotal } = await fetchRoomPage(offset, startedAt);
+        all.push(...rooms);
+        total = pageTotal;
+        if (rooms.length === 0) {
             break;
         }
-        offset += page.rooms.length;
+        offset += rooms.length;
     }
     return all;
 }
 
 function toAdminUser(data: AdminUserRow): AdminUser {
     return {
+        disabled: data.disabled,
+        identities: data.identities.map((link) => ({ ...link })),
+        loginMethods: [...data.loginMethods],
+        role: data.siteRole,
         uid: data.id,
         username: data.username,
-        role: data.siteRole,
-        disabled: data.disabled,
-        loginMethods: [...data.loginMethods],
-        identities: data.identities.map((link) => ({ ...link })),
     };
 }
 

@@ -50,18 +50,22 @@ export function observeServerNowMs(
         observeRttMs(rttMs);
     }
     const sample = estimateOffsetMs(serverNowMs, clientNowMs, effectiveRtt);
-    let verdict = 'first';
+    const verdict = commitSample(sample);
+    playerLog('clock', verdict, { offsetMs, rttMs: effectiveRtt, sample, serverNowMs });
+    return offsetMs;
+}
+
+function commitSample(sample: number): string {
     if (!hasSample) {
         offsetMs = sample;
         hasSample = true;
-    } else if (Math.abs(sample - offsetMs) <= OUTLIER_MS) {
-        offsetMs = offsetMs * (1 - OFFSET_BLEND) + sample * OFFSET_BLEND;
-        verdict = 'blended';
-    } else {
-        verdict = 'rejected-outlier';
+        return 'first';
     }
-    playerLog('clock', verdict, { serverNowMs, sample, offsetMs, rttMs: effectiveRtt });
-    return offsetMs;
+    if (Math.abs(sample - offsetMs) <= OUTLIER_MS) {
+        offsetMs = offsetMs * (1 - OFFSET_BLEND) + sample * OFFSET_BLEND;
+        return 'blended';
+    }
+    return 'rejected-outlier';
 }
 
 // Wall time on the server clock, for drift and expected-playhead math.

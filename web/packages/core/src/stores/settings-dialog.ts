@@ -14,5 +14,5 @@ export const useSettingsDialogStore = defineStore('settingsDialog', () => {
         open.value = false;
     }
 
-    return { open, show, close };
+    return { close, open, show };
 });

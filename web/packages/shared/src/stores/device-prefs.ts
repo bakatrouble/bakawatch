@@ -4,7 +4,7 @@
 
 import { useLocalStorage } from '@vueuse/core';
 import { defineStore } from 'pinia';
-import { computed, customRef, type Ref } from 'vue';
+import { type Ref, computed, customRef } from 'vue';
 
 // Desktop room sidebar width in px (22rem by default). Clamped to a range that keeps
 // the stage usable on the current window.
@@ -45,11 +45,11 @@ interface PrefSerializer<T> {
 // same default a corrupt stored value reads as.
 function devicePref<T>(key: string, fallback: T, serializer: PrefSerializer<T>): Ref<T> {
     const storage = useLocalStorage<T>(key, fallback, {
+        flush: 'sync',
+        listenToStorageChanges: false,
+        onError: () => undefined,
         serializer: { read: serializer.read, write: serializer.write ?? String },
         writeDefaults: false,
-        listenToStorageChanges: false,
-        flush: 'sync',
-        onError: () => undefined,
     });
     const storageWrite = serializer.write ?? String;
     return customRef<T>((track, trigger) => ({
@@ -64,12 +64,30 @@ function devicePref<T>(key: string, fallback: T, serializer: PrefSerializer<T>):
     }));
 }
 
-export const useDevicePrefsStore = defineStore('devicePrefs', () => {
+function createLayoutPrefs() {
     // Any stored value other than 'panel' (absent, corrupt) reads as 'sheet'.
     const mobileRoomLayout = devicePref<MobileRoomLayout>('bakawatch.mobileRoomLayout', 'sheet', {
         read: (raw) => (raw === 'panel' ? 'panel' : 'sheet'),
     });
 
+    // Desktop sidebar width, kept across reloads; a stored value outside the range is clamped.
+    const storedSidebarWidth = devicePref<number>('bakawatch.sidebarWidth', SIDEBAR_WIDTH_DEFAULT, {
+        read: (raw) => {
+            const width = Number(raw);
+            return raw !== null && Number.isFinite(width) ? width : SIDEBAR_WIDTH_DEFAULT;
+        },
+    });
+    const sidebarWidth = computed<number>({
+        get: () => clampSidebarWidth(storedSidebarWidth.value),
+        set: (px) => {
+            storedSidebarWidth.value = clampSidebarWidth(px);
+        },
+    });
+
+    return { mobileRoomLayout, sidebarWidth };
+}
+
+function createPlayerPrefs() {
     // Player volume (0..1) and mute, applied to every player and kept across reloads.
     // A stored volume outside 0..1, or not a number, reads as full volume.
     const playerVolume = devicePref<number>('bakawatch.playerVolume', 1, {
@@ -94,6 +112,10 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         write: (value) => (value ? 'on' : 'off'),
     });
 
+    return { ambientLight, playerMuted, playerVolume };
+}
+
+function createSubtitlePrefs() {
     // Subtitles: on/off by choice (null = no choice yet) and the preferred
     // language of the last track the viewer picked. A language is trimmed and
     // capped at 64 characters; an empty or too long one reads as null.
@@ -113,6 +135,10 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         write: (value) => value ?? '',
     });
 
+    return { subtitleLanguage, subtitlesEnabled };
+}
+
+function createPointerPrefs() {
     // Shared pointer: activation, its key (used when activation is 'key'),
     // and whether this device shares a pointer at all. A key is a KeyboardEvent.code,
     // trimmed and capped at 32 characters; an empty or too long one reads as KeyP.
@@ -135,30 +161,25 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         write: (value) => (value ? 'on' : 'off'),
     });
 
-    // Desktop sidebar width, kept across reloads; a stored value outside the range is clamped.
-    const storedSidebarWidth = devicePref<number>('bakawatch.sidebarWidth', SIDEBAR_WIDTH_DEFAULT, {
-        read: (raw) => {
-            const width = Number(raw);
-            return raw !== null && Number.isFinite(width) ? width : SIDEBAR_WIDTH_DEFAULT;
-        },
-    });
-    const sidebarWidth = computed<number>({
-        get: () => clampSidebarWidth(storedSidebarWidth.value),
-        set: (px) => {
-            storedSidebarWidth.value = clampSidebarWidth(px);
-        },
-    });
+    return { pointerActivation, pointerKey, pointerSharing };
+}
+
+export const useDevicePrefsStore = defineStore('devicePrefs', () => {
+    const { mobileRoomLayout, sidebarWidth } = createLayoutPrefs();
+    const { ambientLight, playerMuted, playerVolume } = createPlayerPrefs();
+    const { subtitleLanguage, subtitlesEnabled } = createSubtitlePrefs();
+    const { pointerActivation, pointerKey, pointerSharing } = createPointerPrefs();
 
     return {
-        mobileRoomLayout,
-        sidebarWidth,
-        playerVolume,
-        playerMuted,
         ambientLight,
-        subtitlesEnabled,
-        subtitleLanguage,
+        mobileRoomLayout,
+        playerMuted,
+        playerVolume,
         pointerActivation,
         pointerKey,
         pointerSharing,
+        sidebarWidth,
+        subtitleLanguage,
+        subtitlesEnabled,
     };
 });

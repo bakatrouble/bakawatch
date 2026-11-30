@@ -8,6 +8,7 @@
 // answer locally — the snapshot subscription stays the source of truth.
 
 import { logApiFailure } from '@bakawatch/shared/telemetry/events.ts';
+
 import {
     addLocalHandler as addLocalHandlerSdk,
     addUrlHandler as addUrlHandlerSdk,
@@ -23,15 +24,23 @@ import type {
 } from '../generated/types.gen.ts';
 import { readAnonymousIdentity } from '../realtime/ws';
 import { ApiError } from '../types';
-import { isMalformedBody, PROBLEM_TYPE, problemFrom, problemText } from './problem';
+import { PROBLEM_TYPE, isMalformedBody, problemFrom, problemText } from './problem';
 import { networkError } from './shared';
 
-type SdkResult<T> = {
+interface SdkResult<T> {
     data?: T;
     error?: unknown;
     response?: Response;
     request?: Request;
-};
+}
+
+interface PlaylistCallContext {
+    action: string;
+    method: string;
+    path: string;
+    startedAt: number;
+    url?: string;
+}
 
 function identityFields(): { identity?: { userId?: string; userSecret?: string } } {
     const pair = readAnonymousIdentity();
@@ -61,79 +70,92 @@ function ssrfText(detail: string | undefined, url: string): string {
     return detail ?? 'This URL is not allowed on this server.';
 }
 
-function throwPlaylistError(
-    method: string,
-    path: string,
-    startedAt: number,
-    result: { response?: Response; error?: unknown },
-    action: string,
-    url: string,
-): never {
-    if (result.response === undefined) {
-        logApiFailure(method, path, 0, Date.now() - startedAt);
-        throw networkError();
-    }
-    const status = result.response.status;
-    logApiFailure(method, path, status, Date.now() - startedAt);
-    const problem = problemFrom(result.response, result.error);
-    if (status === 403) {
-        throw new ApiError('not-allowed', 'You are not allowed to change the playlist.');
-    }
-    if (status === 404) {
-        const missing =
-            problem.code === 'item_not_found' || problem.code === 'preview_not_found'
-                ? 'The playlist item was not found.'
-                : 'Room not found.';
-        throw new ApiError('not-found', missing);
-    }
+// 'not-found' text for a missing item or preview.
+function missingPlaylistText(problem: ReturnType<typeof problemFrom>): string {
+    const missing = problem.code === 'item_not_found' || problem.code === 'preview_not_found';
+    return missing ? 'The playlist item was not found.' : 'Room not found.';
+}
+
+// Conflict and bad-request errors that carry a problem type.
+function problemTypeError(
+    status: number,
+    problem: ReturnType<typeof problemFrom>,
+    context: PlaylistCallContext,
+): ApiError | null {
     if (status === 409 && problem.type === PROBLEM_TYPE.playlistLimit) {
-        throw new ApiError('playlist-full', 'The playlist is full.');
+        return new ApiError('playlist-full', 'The playlist is full.');
     }
     if (status === 400 && problem.type === PROBLEM_TYPE.ssrfBlocked) {
-        throw new ApiError('ssrf-blocked', ssrfText(problem.detail, url));
+        return new ApiError('ssrf-blocked', ssrfText(problem.detail, context.url ?? ''));
     }
     if (status === 409 && problem.type === PROBLEM_TYPE.playlistPreviewRequired) {
-        throw new ApiError(
+        return new ApiError(
             'playlist-preview-required',
             'This link names a series or season. Its episodes import as a playlist preview.',
         );
     }
     if (isMalformedBody(status, problem)) {
-        throw new ApiError(
+        return new ApiError(
             'playlist-malformed',
-            `${action}: the server did not accept the request.`,
+            `${context.action}: the server did not accept the request.`,
         );
     }
-    throw new ApiError('playlist-failed', problemText(problem, `${action} (HTTP ${status}).`));
+    return null;
 }
 
-function unwrap<T>(
-    method: string,
-    path: string,
-    startedAt: number,
-    result: SdkResult<T>,
-    action: string,
-    url = '',
-): T {
+function playlistErrorFor(
+    status: number,
+    problem: ReturnType<typeof problemFrom>,
+    context: PlaylistCallContext,
+): ApiError | null {
+    if (status === 403) {
+        return new ApiError('not-allowed', 'You are not allowed to change the playlist.');
+    }
+    if (status === 404) {
+        return new ApiError('not-found', missingPlaylistText(problem));
+    }
+    return problemTypeError(status, problem, context);
+}
+
+function throwPlaylistError(
+    result: { response?: Response; error?: unknown },
+    context: PlaylistCallContext,
+): never {
+    const { method, path, startedAt, action } = context;
+    if (result.response === undefined) {
+        logApiFailure(method, path, 0, Date.now() - startedAt);
+        throw networkError();
+    }
+    const { status } = result.response;
+    logApiFailure(method, path, status, Date.now() - startedAt);
+    const problem = problemFrom(result.response, result.error);
+    throw (
+        playlistErrorFor(status, problem, context) ??
+        new ApiError('playlist-failed', problemText(problem, `${action} (HTTP ${status}).`))
+    );
+}
+
+function unwrap<T>(context: PlaylistCallContext & { result: SdkResult<T> }): T {
+    const { result } = context;
     if (result.error === undefined && result.data !== undefined) {
         return result.data;
     }
-    throwPlaylistError(method, path, startedAt, result, action, url);
+    throwPlaylistError(result, context);
 }
 
 export async function addPlaylistUrl(roomId: string, url: string): Promise<PlaylistItemDto> {
     const startedAt = Date.now();
-    return unwrap(
-        'POST',
-        '/api/rooms/{id}/playlist/items',
-        startedAt,
-        await addUrlHandlerSdk({
-            path: { id: roomId },
+    return unwrap({
+        action: 'Queue failed',
+        method: 'POST',
+        path: '/api/rooms/{id}/playlist/items',
+        result: await addUrlHandlerSdk({
             body: { url, ...identityFields() },
+            path: { id: roomId },
         }),
-        'Queue failed',
+        startedAt,
         url,
-    );
+    });
 }
 
 export async function addPlaylistLocal(
@@ -147,16 +169,16 @@ export async function addPlaylistLocal(
     },
 ): Promise<PlaylistItemDto> {
     const startedAt = Date.now();
-    return unwrap(
-        'POST',
-        '/api/rooms/{id}/playlist/items/local',
-        startedAt,
-        await addLocalHandlerSdk({
-            path: { id: roomId },
+    return unwrap({
+        action: 'Queue failed',
+        method: 'POST',
+        path: '/api/rooms/{id}/playlist/items/local',
+        result: await addLocalHandlerSdk({
             body: { ...local, ...identityFields() },
+            path: { id: roomId },
         }),
-        'Queue failed',
-    );
+        startedAt,
+    });
 }
 
 export async function removePlaylistItem(
@@ -164,16 +186,16 @@ export async function removePlaylistItem(
     itemId: string,
 ): Promise<PlaylistStateResponse> {
     const startedAt = Date.now();
-    return unwrap(
-        'DELETE',
-        '/api/rooms/{id}/playlist/items/{itemId}',
-        startedAt,
-        await removeHandlerSdk({
-            path: { id: roomId, itemId },
+    return unwrap({
+        action: 'Remove failed',
+        method: 'DELETE',
+        path: '/api/rooms/{id}/playlist/items/{itemId}',
+        result: await removeHandlerSdk({
             body: { ...identityFields() },
+            path: { id: roomId, itemId },
         }),
-        'Remove failed',
-    );
+        startedAt,
+    });
 }
 
 export async function retryPlaylistItem(
@@ -181,16 +203,16 @@ export async function retryPlaylistItem(
     itemId: string,
 ): Promise<PlaylistStateResponse> {
     const startedAt = Date.now();
-    return unwrap(
-        'POST',
-        '/api/rooms/{id}/playlist/items/{itemId}/retry',
-        startedAt,
-        await retryHandlerSdk({
-            path: { id: roomId, itemId },
+    return unwrap({
+        action: 'Retry failed',
+        method: 'POST',
+        path: '/api/rooms/{id}/playlist/items/{itemId}/retry',
+        result: await retryHandlerSdk({
             body: { ...identityFields() },
+            path: { id: roomId, itemId },
         }),
-        'Retry failed',
-    );
+        startedAt,
+    });
 }
 
 export async function movePlaylistItem(
@@ -199,16 +221,16 @@ export async function movePlaylistItem(
     toIndex: number,
 ): Promise<PlaylistStateResponse> {
     const startedAt = Date.now();
-    return unwrap(
-        'POST',
-        '/api/rooms/{id}/playlist/items/{itemId}/move',
-        startedAt,
-        await moveHandlerSdk({
-            path: { id: roomId, itemId },
+    return unwrap({
+        action: 'Move failed',
+        method: 'POST',
+        path: '/api/rooms/{id}/playlist/items/{itemId}/move',
+        result: await moveHandlerSdk({
             body: { toIndex, ...identityFields() },
+            path: { id: roomId, itemId },
         }),
-        'Move failed',
-    );
+        startedAt,
+    });
 }
 
 export async function importPlaylist(
@@ -217,14 +239,14 @@ export async function importPlaylist(
     entryIds: string[],
 ): Promise<ImportResponse> {
     const startedAt = Date.now();
-    return unwrap(
-        'POST',
-        '/api/rooms/{id}/playlist/import',
-        startedAt,
-        await importHandlerSdk({
+    return unwrap({
+        action: 'Import failed',
+        method: 'POST',
+        path: '/api/rooms/{id}/playlist/import',
+        result: await importHandlerSdk({
+            body: { entryIds, previewId, ...identityFields() },
             path: { id: roomId },
-            body: { previewId, entryIds, ...identityFields() },
         }),
-        'Import failed',
-    );
+        startedAt,
+    });
 }

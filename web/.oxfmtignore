@@ -1,7 +1,0 @@
-dist
-node_modules
-packages/api/src/ws-types
-packages/api/src/generated
-packages/api/src/realtime/generated
-auto-imports.d.ts
-components.d.ts

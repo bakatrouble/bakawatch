@@ -9,16 +9,10 @@
 -->
 <script setup lang="ts">
 import { useAuthModalStore } from '@bakawatch/common/stores/auth-modal.ts';
-import {
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-    Dialog as UiDialog,
-} from '@bakawatch/ui/components/dialog/index.ts';
+import { DialogContent, UiDialog } from '@bakawatch/ui/components/dialog/index.ts';
 import { storeToRefs } from 'pinia';
-import { computed } from 'vue';
 import { useRouter } from 'vue-router';
+
 import AuthSignIn from '../blocks/AuthSignIn.vue';
 import AuthSignUp from '../blocks/AuthSignUp.vue';
 

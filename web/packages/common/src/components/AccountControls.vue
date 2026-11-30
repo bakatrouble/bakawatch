@@ -2,7 +2,7 @@
 import { useLogoutMutation } from '@bakawatch/api/mutations.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
 import { useSettingsDialogStore } from '@bakawatch/core/stores/settings-dialog.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -10,13 +10,14 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@bakawatch/ui/components/dropdown-menu/index.ts';
-import { Skeleton } from '@bakawatch/ui/components/skeleton/index.ts';
+import { UiSkeleton } from '@bakawatch/ui/components/skeleton/index.ts';
 // Account controls shared by the app header and the room header. Logged in:
 // one account dropdown (Profile, My rooms, Settings, Log out). Anonymous:
 // Log in, Register and the device Preferences gear.
 import { ChevronDown, Folders, LogOut, Settings, User, UserPen } from '@lucide/vue';
 import { computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
+
 import { useAccountDialogStore } from '../stores/account-dialog';
 import { useAuthModalStore } from '../stores/auth-modal';
 import { useMyRoomsStore } from '../stores/my-rooms';
@@ -50,7 +51,7 @@ onMounted(() => {
 
 <template>
     <div class="flex items-center gap-1.5">
-        <skeleton v-if="!known" class="h-7 w-24 motion-reduce:animate-none" aria-hidden="true" />
+        <ui-skeleton v-if="!known" class="h-7 w-24 motion-reduce:animate-none" aria-hidden="true" />
         <template v-else-if="isLoggedIn">
             <dropdown-menu>
                 <dropdown-menu-trigger as-child>

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+
 import { createRandomRoom, openRoomSettings, roomIdFromUrl } from './support/helpers';
 
 test('random room button lands on a room owned by the anonymous creator', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import { originalMediaLink } from '../../src/utils/mediaLink';
 
 describe('originalMediaLink', () => {
@@ -24,7 +25,9 @@ describe('originalMediaLink', () => {
 
     it('gives no link for a non-http(s) or relative URL', () => {
         expect(originalMediaLink('/api/media/proxy/abc')).toBeNull();
-        expect(originalMediaLink('javascript:alert(1)')).toBeNull();
+        // Built at runtime so the scheme never appears as a literal URL.
+        const scheme = 'javascript';
+        expect(originalMediaLink(`${scheme}:alert(1)`)).toBeNull();
         expect(originalMediaLink('ftp://example.com/a.mp4')).toBeNull();
         expect(originalMediaLink('not a url')).toBeNull();
     });

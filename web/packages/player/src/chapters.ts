@@ -32,36 +32,40 @@ function asRecord(value: unknown): Record<string, unknown> | null {
         : null;
 }
 
+// One wire chapter entry as a mark, or null when the entry is malformed.
+function chapterFromEntry(entry: unknown): ChapterMark | null {
+    const record = asRecord(entry);
+    if (!record) {
+        return null;
+    }
+    const { startMs } = record;
+    const { endMs } = record;
+    if (
+        typeof startMs !== 'number' ||
+        typeof endMs !== 'number' ||
+        !Number.isFinite(startMs) ||
+        !Number.isFinite(endMs) ||
+        startMs < 0 ||
+        endMs <= startMs
+    ) {
+        return null;
+    }
+    return {
+        endSec: endMs / 1000,
+        startSec: startMs / 1000,
+        title: typeof record.title === 'string' ? record.title.trim() : '',
+    };
+}
+
 // Wire chapters (`{startMs, endMs, title}`) as seconds. Malformed entries are
 // dropped, the rest sorted by start. Fewer than two chapters is no chapter list.
 export function parseChapters(raw: unknown): ChapterMark[] {
     if (!Array.isArray(raw)) {
         return [];
     }
-    const marks: ChapterMark[] = [];
-    for (const entry of raw) {
-        const record = asRecord(entry);
-        if (!record) {
-            continue;
-        }
-        const startMs = record.startMs;
-        const endMs = record.endMs;
-        if (
-            typeof startMs !== 'number' ||
-            typeof endMs !== 'number' ||
-            !Number.isFinite(startMs) ||
-            !Number.isFinite(endMs) ||
-            startMs < 0 ||
-            endMs <= startMs
-        ) {
-            continue;
-        }
-        marks.push({
-            startSec: startMs / 1000,
-            endSec: endMs / 1000,
-            title: typeof record.title === 'string' ? record.title.trim() : '',
-        });
-    }
+    const marks = raw
+        .map((entry) => chapterFromEntry(entry))
+        .filter((mark): mark is ChapterMark => mark !== null);
     marks.sort((a, b) => a.startSec - b.startSec);
     return marks.length >= 2 ? marks : [];
 }
@@ -95,32 +99,32 @@ export function seekSegments(chapters: readonly ChapterMark[], duration: number)
         duration > 0 && chapters.length >= 2
             ? chapters
                   .map((chapter) => ({
-                      startSec: Math.min(Math.max(chapter.startSec, 0), duration),
                       endSec: Math.min(Math.max(chapter.endSec, 0), duration),
+                      startSec: Math.min(Math.max(chapter.startSec, 0), duration),
                   }))
                   .filter((span) => span.endSec > span.startSec)
             : [];
     if (spans.length === 0) {
         return [
             {
-                index: 0,
-                startSec: 0,
                 endSec: Math.max(duration, 0),
-                startPct: 0,
-                widthPct: 100,
-                gapStartPx: 0,
                 gapEndPx: 0,
+                gapStartPx: 0,
+                index: 0,
+                startPct: 0,
+                startSec: 0,
+                widthPct: 100,
             },
         ];
     }
     return spans.map((span, index) => ({
-        index,
-        startSec: span.startSec,
         endSec: span.endSec,
-        startPct: (span.startSec / duration) * 100,
-        widthPct: ((span.endSec - span.startSec) / duration) * 100,
-        gapStartPx: index > 0 ? CHAPTER_GAP_PX : 0,
         gapEndPx: index < spans.length - 1 ? CHAPTER_GAP_PX : 0,
+        gapStartPx: index > 0 ? CHAPTER_GAP_PX : 0,
+        index,
+        startPct: (span.startSec / duration) * 100,
+        startSec: span.startSec,
+        widthPct: ((span.endSec - span.startSec) / duration) * 100,
     }));
 }
 

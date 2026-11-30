@@ -6,14 +6,19 @@ import type { AnonymousRoomPair } from '@bakawatch/api/http/rooms.ts';
 import { ApiError, api } from '@bakawatch/api/index.ts';
 import { ensureAnonymousIdentity } from '@bakawatch/api/realtime/ws.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { Card } from '@bakawatch/ui/components/card/index.ts';
-import { Input as UiInput } from '@bakawatch/ui/components/input/index.ts';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@bakawatch/ui/components/tooltip/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { UiCard } from '@bakawatch/ui/components/card/index.ts';
+import { UiInput } from '@bakawatch/ui/components/input/index.ts';
+import {
+    UiTooltip,
+    TooltipContent,
+    TooltipTrigger,
+} from '@bakawatch/ui/components/tooltip/index.ts';
 import { Dices, Play } from '@lucide/vue';
-import * as v from 'valibot';
+import * as valibot from 'valibot';
 import { onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+
 import logoSvg from '../../../../assets/favicon.svg';
 
 const router = useRouter();
@@ -22,17 +27,17 @@ const { session, fetchMe } = useSession();
 const error = ref('');
 const room = ref('');
 
-const slugSchema = v.pipe(
-    v.string(),
-    v.minLength(1, 'Slug is required.'),
-    v.maxLength(128, 'At most 128 characters.'),
-    v.regex(/^[a-z0-9\-_]+$/, 'Only a–z, 0–9, - and _.'),
+const slugSchema = valibot.pipe(
+    valibot.string(),
+    valibot.minLength(1, 'Slug is required.'),
+    valibot.maxLength(128, 'At most 128 characters.'),
+    valibot.regex(/^[a-z0-9\-_]+$/, 'Only a–z, 0–9, - and _.'),
 );
 
 function extractRoomId(input: string): string {
     const trimmed = input.trim();
-    const match = /room\/([^/?#]+)/.exec(trimmed);
-    return match?.[1] ?? trimmed;
+    const match = /room\/(?<id>[^/?#]+)/.exec(trimmed);
+    return match?.groups?.id ?? trimmed;
 }
 
 // Logged-in callers send no pair; anonymous callers send the browser-kept
@@ -55,8 +60,8 @@ async function createAndOpen(roomId: string | null): Promise<void> {
     try {
         const id = await api.rooms.createRoom(roomId, anonymousPair());
         await router.push({ name: 'room', params: { id } });
-    } catch (caught) {
-        error.value = messageOf(caught);
+    } catch (error_) {
+        error.value = messageOf(error_);
     }
 }
 
@@ -67,12 +72,12 @@ async function claimOrOpen(name: string): Promise<void> {
     try {
         const id = await api.rooms.createRoom(name, null);
         await router.push({ name: 'room', params: { id } });
-    } catch (caught) {
-        if (caught instanceof ApiError && caught.code === 'slug-taken') {
+    } catch (error_) {
+        if (error_ instanceof ApiError && error_.code === 'slug-taken') {
             await router.push({ name: 'room', params: { id: name } });
             return;
         }
-        error.value = messageOf(caught);
+        error.value = messageOf(error_);
     }
 }
 
@@ -86,6 +91,19 @@ async function onRandomRoom(): Promise<void> {
     await createAndOpen(null);
 }
 
+async function openTypedName(id: string, input: string): Promise<boolean> {
+    if (!session.value.canChooseSlug || id !== input) {
+        return false;
+    }
+    const parsed = valibot.safeParse(slugSchema, id.toLowerCase());
+    if (!parsed.success) {
+        error.value = parsed.issues.map((issue) => issue.message).join(' ');
+        return true;
+    }
+    await claimOrOpen(parsed.output);
+    return true;
+}
+
 // A pasted link opens its room. A typed name is a create-or-open for a
 // logged-in caller: a new name is claimed, a taken one opens the room.
 // Anonymous callers only open.
@@ -96,13 +114,7 @@ async function onSubmit(): Promise<void> {
         error.value = 'Paste a room link or id first.';
         return;
     }
-    if (session.value.canChooseSlug && id === input) {
-        const parsed = v.safeParse(slugSchema, id.toLowerCase());
-        if (!parsed.success) {
-            error.value = parsed.issues.map((i) => i.message).join(' ');
-            return;
-        }
-        await claimOrOpen(parsed.output);
+    if (await openTypedName(id, input)) {
         return;
     }
     error.value = '';
@@ -127,7 +139,7 @@ onMounted(() => {
                 <img :src="logoSvg" alt="" width="96" height="96" class="size-24" />
                 <h1 class="text-4xl font-bold tracking-tight sm:text-5xl">bakawatch</h1>
             </div>
-            <card
+            <ui-card
                 class="mx-auto mt-8 max-w-xl rounded-2xl border-border bg-card/95 p-6 text-left shadow-sm backdrop-blur-md sm:p-8"
             >
                 <form
@@ -143,7 +155,7 @@ onMounted(() => {
                         data-testid="landing-room-input"
                         class="h-11 min-w-0 flex-1 bg-background font-mono text-sm"
                     />
-                    <tooltip>
+                    <ui-tooltip>
                         <tooltip-trigger>
                             <ui-button
                                 variant="ghost"
@@ -158,7 +170,7 @@ onMounted(() => {
                             </ui-button>
                         </tooltip-trigger>
                         <tooltip-content>Generate a random slug</tooltip-content>
-                    </tooltip>
+                    </ui-tooltip>
                     <ui-button
                         type="submit"
                         size="lg"
@@ -170,7 +182,7 @@ onMounted(() => {
                     </ui-button>
                 </form>
                 <p v-if="error" class="mt-3 text-sm text-destructive" role="alert">{{ error }}</p>
-            </card>
+            </ui-card>
         </section>
     </main>
 </template>

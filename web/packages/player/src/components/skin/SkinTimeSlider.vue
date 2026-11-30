@@ -1,9 +1,10 @@
 // Time slider: rail, buffered range, fill, thumb, hover preview bubble // with the pointer time.
 Pointer and keyboard input seek through the // player store; ARIA mirrors the packaged slider.
 <script setup lang="ts">
-import { Slider as UiSlider } from '@bakawatch/ui/components/slider/index.ts';
-import { selectBuffer, selectTime, type VideoPlayerStore } from '@videojs/html';
+import { UiSlider } from '@bakawatch/ui/components/slider/index.ts';
+import { type VideoPlayerStore, selectBuffer, selectTime } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+
 import {
     type ChapterMark,
     previewLabel,
@@ -25,13 +26,10 @@ import { findPlayerStore, formatTime, seekToAction } from './usePlayerSkin';
 // their boundaries. Empty (or a single entry) keeps the plain seekbar.
 // SponsorBlock segments the room shows: a thin bar along the rail
 // in each category's color; the hover legend names the segment under the pointer.
-const props = withDefaults(
-    defineProps<{ chapters?: ChapterMark[]; sponsorMarks?: SponsorMark[] }>(),
-    {
-        chapters: () => [],
-        sponsorMarks: () => [],
-    },
-);
+const { chapters: chaptersProp = [], sponsorMarks: sponsorMarksProp = [] } = defineProps<{
+    chapters?: ChapterMark[];
+    sponsorMarks?: SponsorMark[];
+}>();
 
 // The shadcn slider draws the rail, fill and thumb, and handles pointer and
 // keys (arrows and Page keys step by 1 s and 10 s, Home and End jump).
@@ -55,7 +53,7 @@ const bufferedPercent = computed(() =>
     duration.value > 0 ? Math.min(100, Math.max(0, (bufferedEnd.value / duration.value) * 100)) : 0,
 );
 const pointerTime = computed(() => pointerPercent.value * duration.value);
-const segments = computed(() => seekSegments(props.chapters, duration.value));
+const segments = computed(() => seekSegments(chaptersProp, duration.value));
 const segmented = computed(() => segments.value.length > 1);
 const hoveredSegment = computed(() =>
     pointing.value || dragging.value
@@ -63,23 +61,33 @@ const hoveredSegment = computed(() =>
         : -1,
 );
 const sponsorBars = computed(() =>
-    props.sponsorMarks.flatMap((mark) => {
+    sponsorMarksProp.flatMap((mark) => {
         const style = sponsorMarkStyle(mark, duration.value);
         return style ? [{ key: `${mark.startSec}-${mark.category}`, style }] : [];
     }),
 );
 // Preview bubble: the sponsor segment under the pointer, then the chapter, then the time.
 const previewText = computed(() => {
-    const sponsor = sponsorMarkAt(props.sponsorMarks, pointerTime.value);
+    const sponsor = sponsorMarkAt(sponsorMarksProp, pointerTime.value);
     if (sponsor) {
         return sponsorMarkLabel(sponsor);
     }
     return previewLabel(
-        props.chapters,
+        chaptersProp,
         pointerTime.value,
         formatTime(pointerTime.value, duration.value),
     );
 });
+
+function maxBufferedEnd(buffered: [number, number][]): number {
+    let end = 0;
+    for (const range of buffered) {
+        if (Array.isArray(range) && Number.isFinite(range[1])) {
+            end = Math.max(end, range[1]);
+        }
+    }
+    return end;
+}
 
 function readState(): void {
     if (!store) {
@@ -90,13 +98,7 @@ function readState(): void {
         currentTime.value = Number.isFinite(time?.currentTime) ? (time?.currentTime ?? 0) : 0;
         duration.value = Number.isFinite(time?.duration) ? (time?.duration ?? 0) : 0;
         const buffer = selectBuffer(store.state);
-        let end = 0;
-        for (const range of (buffer?.buffered ?? []) as Array<[number, number]>) {
-            if (Array.isArray(range) && Number.isFinite(range[1])) {
-                end = Math.max(end, range[1]);
-            }
-        }
-        bufferedEnd.value = end;
+        bufferedEnd.value = maxBufferedEnd((buffer?.buffered ?? []) as [number, number][]);
     } catch {
         // Engine mid-rebuild.
     }

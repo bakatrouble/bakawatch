@@ -4,7 +4,7 @@
 //
 // The room page also provides the playback:rate sender, so a permitted Speed pick reaches the room.
 
-import { type ComputedRef, computed, type InjectionKey, inject, provide } from 'vue';
+import { type ComputedRef, type InjectionKey, computed, inject, provide } from 'vue';
 
 export type RateSender = (rate: number) => void;
 

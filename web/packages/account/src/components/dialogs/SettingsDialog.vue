@@ -1,23 +1,22 @@
 <script setup lang="ts">
 import { useSettingsDialogStore } from '@bakawatch/core/stores/settings-dialog.ts';
 import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
-import { Checkbox } from '@bakawatch/ui/components/checkbox/index.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
     DialogContent,
     DialogDescription,
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    Dialog as UiDialog,
+    UiDialog,
 } from '@bakawatch/ui/components/dialog/index.ts';
-import { Label as UiLabel } from '@bakawatch/ui/components/label/index.ts';
+import { UiLabel } from '@bakawatch/ui/components/label/index.ts';
 import {
     SelectContent,
     SelectItem,
     SelectTrigger,
     SelectValue,
-    Select as UiSelect,
+    UiSelect,
 } from '@bakawatch/ui/components/select/index.ts';
 import { ToggleGroup, ToggleGroupItem } from '@bakawatch/ui/components/toggle-group/index.ts';
 // Device-local settings (localStorage, never sent to the server). Mounted

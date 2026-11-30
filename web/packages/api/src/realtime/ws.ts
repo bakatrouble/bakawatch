@@ -5,6 +5,7 @@
 // narrowing live in ./envelope.
 
 import { logReconnectAttempt, logSocketStatus } from '@bakawatch/shared/telemetry/events.ts';
+
 import { asKnownMessage, flattenMessage, newRequestId } from './envelope';
 import {
     BakawatchWebSocketAPIClient,
@@ -81,7 +82,7 @@ export function ensureAnonymousIdentity(): { uid: string; secret: string } {
         window.localStorage.setItem(ANON_UID_KEY, uid);
         window.localStorage.setItem(ANON_SECRET_KEY, secret);
     }
-    return { uid, secret };
+    return { secret, uid };
 }
 
 // Read the stored anonymous pair without creating one (null when the socket
@@ -90,7 +91,7 @@ export function ensureAnonymousIdentity(): { uid: string; secret: string } {
 export function readAnonymousIdentity(): { uid: string; secret: string } | null {
     const uid = window.localStorage.getItem(ANON_UID_KEY);
     const secret = window.localStorage.getItem(ANON_SECRET_KEY);
-    return uid && secret ? { uid, secret } : null;
+    return uid && secret ? { secret, uid } : null;
 }
 
 function backoffDelayMs(attempt: number): number {
@@ -124,7 +125,7 @@ export class RoomSocket {
     }
 
     send(message: Record<string, unknown> & { type: string }): boolean {
-        const client = this.client;
+        const { client } = this;
         if (!client?.isOpen) {
             return false;
         }
@@ -139,7 +140,7 @@ export class RoomSocket {
 
     // Raw binary send for the local-media:chunk fast path (JSON base64 stays the fallback).
     sendBinary(bytes: Uint8Array<ArrayBuffer>): boolean {
-        const client = this.client;
+        const { client } = this;
         if (!client?.isOpen) {
             return false;
         }
@@ -152,22 +153,71 @@ export class RoomSocket {
     }
 
     on(type: string, handler: MessageHandler): Unsubscribe {
+        const set = this.handlerSet(type);
+        set.add(handler);
+        const { client } = this;
+        if (client) {
+            this.bridgeSubscriptions(client, type);
+        }
+        return () => {
+            set.delete(handler);
+        };
+    }
+
+    private handlerSet(type: string): Set<MessageHandler> {
         let set = this.handlers.get(type);
         if (!set) {
             set = new Set();
             this.handlers.set(type, set);
         }
-        set.add(handler);
-        const client = this.client;
-        if (client) {
-            const targets = type === '*' ? KNOWN_SERVER_TYPES : [type];
-            for (const target of targets) {
-                this.bridge(client, target);
+        return set;
+    }
+
+    private bridgeSubscriptions(client: BakawatchWebSocketAPIClient, type: string): void {
+        const targets = type === '*' ? KNOWN_SERVER_TYPES : [type];
+        for (const target of targets) {
+            this.bridge(client, target);
+        }
+    }
+
+    private bridgeKnownTypes(client: BakawatchWebSocketAPIClient): void {
+        // Bridge every known server type (so '*' sees all frames) plus any extra subscribed string.
+        for (const type of KNOWN_SERVER_TYPES) {
+            this.bridge(client, type);
+        }
+        for (const type of this.handlers.keys()) {
+            if (type !== '*') {
+                this.bridge(client, type);
             }
         }
-        return () => {
-            set?.delete(handler);
-        };
+    }
+
+    private onClientConnected(client: BakawatchWebSocketAPIClient): void {
+        if (this.client !== client || this.closed) {
+            client.close();
+            return;
+        }
+        this.attempts = 0;
+        this.setStatus('open');
+        if (this.joinInput) {
+            this.sendJoin(this.joinInput);
+        }
+    }
+
+    private onClientFailed(client: BakawatchWebSocketAPIClient): void {
+        if (this.client !== client) {
+            return;
+        }
+        this.client = null;
+        this.scheduleReconnect();
+    }
+
+    private onClientClosed(client: BakawatchWebSocketAPIClient): void {
+        if (this.client !== client || this.closed) {
+            return;
+        }
+        this.client = null;
+        this.scheduleReconnect();
     }
 
     close(): void {
@@ -221,43 +271,19 @@ export class RoomSocket {
         const client = new BakawatchWebSocketAPIClient();
         this.client = client;
         this.bridged.clear();
-        // Bridge every known server type (so '*' sees all frames) plus any extra subscribed string.
-        for (const type of KNOWN_SERVER_TYPES) {
-            this.bridge(client, type);
-        }
-        for (const type of this.handlers.keys()) {
-            if (type !== '*') {
-                this.bridge(client, type);
-            }
-        }
+        this.bridgeKnownTypes(client);
         // No inbound binary frames in the room protocol; drop them.
         client.onBinary(() => {});
         // A close while this socket is current (not one we closed on purpose) runs the backoff reconnect.
         client.onClose(() => {
-            if (this.client !== client || this.closed) {
-                return;
-            }
-            this.client = null;
-            this.scheduleReconnect();
+            this.onClientClosed(client);
         });
         void client.connect().then(
             () => {
-                if (this.client !== client || this.closed) {
-                    client.close();
-                    return;
-                }
-                this.attempts = 0;
-                this.setStatus('open');
-                if (this.joinInput) {
-                    this.sendJoin(this.joinInput);
-                }
+                this.onClientConnected(client);
             },
             () => {
-                if (this.client !== client) {
-                    return;
-                }
-                this.client = null;
-                this.scheduleReconnect();
+                this.onClientFailed(client);
             },
         );
     }
@@ -287,16 +313,12 @@ export class RoomSocket {
         }, delay);
     }
 
-    private sendJoin(join: RoomJoinInput): void {
-        const client = this.client;
-        if (!client?.isOpen) {
-            return;
-        }
+    private joinEnvelope(join: RoomJoinInput): Record<string, unknown> {
         const envelope: Record<string, unknown> = {
-            type: 'room:join',
             requestId: newRequestId(),
             roomId: join.roomId.trim(),
             sessionKind: join.sessionKind ?? 'room',
+            type: 'room:join',
         };
         // Anonymous callers prove ownership with the stored pair.
         if (join.userId && join.userSecret) {
@@ -309,6 +331,15 @@ export class RoomSocket {
         if (typeof join.joinPassword === 'string' && join.joinPassword !== '') {
             envelope.joinPassword = join.joinPassword;
         }
+        return envelope;
+    }
+
+    private sendJoin(join: RoomJoinInput): void {
+        const { client } = this;
+        if (!client?.isOpen) {
+            return;
+        }
+        const envelope = this.joinEnvelope(join);
         try {
             client.send(envelope as unknown as ClientMessage);
         } catch {

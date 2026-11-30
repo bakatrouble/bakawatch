@@ -1,7 +1,8 @@
 // On-screen feedback for playback, seek and volume/status changes. The feedback layer // flashes an
 indicator object; the parent keys this component so each flash restarts.
 <script setup lang="ts">
-import { Badge } from '@bakawatch/ui/components/badge/index.ts';
+import { UiBadge } from '@bakawatch/ui/components/badge/index.ts';
+
 import SkinIcon from './SkinIcon';
 
 export interface SkinIndicatorState {
@@ -43,7 +44,7 @@ defineProps<{ indicator: SkinIndicatorState | null }>();
                 <skin-icon name="chevron" class="block size-6.75" />
                 <span class="text-[13px] tabular-nums">{{ indicator.value }}</span>
             </span>
-            <badge
+            <ui-badge
                 v-else-if="indicator"
                 :key="indicator.key"
                 variant="secondary"
@@ -54,7 +55,7 @@ defineProps<{ indicator: SkinIndicatorState | null }>();
                     {{ indicator.value }}
                 </span>
                 <span v-else>{{ indicator.label }}</span>
-            </badge>
+            </ui-badge>
         </transition>
     </div>
 </template>

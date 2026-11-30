@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     type ChapterMark,
     chapterIndexAt,
@@ -12,30 +13,30 @@ import {
 } from '../src/chapters';
 
 const threeChapters: ChapterMark[] = [
-    { startSec: 0, endSec: 40, title: 'Intro' },
-    { startSec: 40, endSec: 90, title: '' },
-    { startSec: 90, endSec: 120, title: 'Outro' },
+    { endSec: 40, startSec: 0, title: 'Intro' },
+    { endSec: 90, startSec: 40, title: '' },
+    { endSec: 120, startSec: 90, title: 'Outro' },
 ];
 
 describe('parseChapters', () => {
     it('reads wire chapters as seconds, sorted, trimmed', () => {
         const parsed = parseChapters([
-            { startMs: 40_000, endMs: 90_000, title: ' Main ' },
-            { startMs: 0, endMs: 40_000, title: 'Intro' },
+            { endMs: 90_000, startMs: 40_000, title: ' Main ' },
+            { endMs: 40_000, startMs: 0, title: 'Intro' },
         ]);
         expect(parsed).toEqual([
-            { startSec: 0, endSec: 40, title: 'Intro' },
-            { startSec: 40, endSec: 90, title: 'Main' },
+            { endSec: 40, startSec: 0, title: 'Intro' },
+            { endSec: 90, startSec: 40, title: 'Main' },
         ]);
     });
 
     it('drops malformed entries and keeps no list under two chapters', () => {
         expect(
             parseChapters([
-                { startMs: 0, endMs: 40_000, title: 'ok' },
-                { startMs: 'x', endMs: 1000 },
-                { startMs: -1, endMs: 1000 },
-                { startMs: 5000, endMs: 5000 },
+                { endMs: 40_000, startMs: 0, title: 'ok' },
+                { endMs: 1000, startMs: 'x' },
+                { endMs: 1000, startMs: -1 },
+                { endMs: 5000, startMs: 5000 },
                 null,
             ]),
         ).toEqual([]);
@@ -46,8 +47,8 @@ describe('parseChapters', () => {
     it('returns the list when two valid chapters remain', () => {
         expect(
             parseChapters([
-                { startMs: 0, endMs: 10_000, title: 'a' },
-                { startMs: 10_000, endMs: 20_000 },
+                { endMs: 10_000, startMs: 0, title: 'a' },
+                { endMs: 20_000, startMs: 10_000 },
             ]),
         ).toHaveLength(2);
     });
@@ -71,17 +72,17 @@ describe('seekSegments', () => {
 
     it('lays out one segment per chapter, with gaps at shared boundaries only', () => {
         const segments = seekSegments(threeChapters, 120);
-        expect(segments.map((s) => [s.startPct, s.widthPct])).toEqual([
+        expect(segments.map((segment) => [segment.startPct, segment.widthPct])).toEqual([
             [0, (40 / 120) * 100],
             [(40 / 120) * 100, (50 / 120) * 100],
             [(90 / 120) * 100, (30 / 120) * 100],
         ]);
-        expect(segments.map((s) => [s.gapStartPx, s.gapEndPx])).toEqual([
+        expect(segments.map((segment) => [segment.gapStartPx, segment.gapEndPx])).toEqual([
             [0, 1],
             [1, 1],
             [1, 0],
         ]);
-        const middle = segments[1];
+        const [, middle] = segments;
         expect(middle && segmentStyle(middle)).toEqual({
             left: `calc(${(40 / 120) * 100}% + 1px)`,
             width: `calc(${(50 / 120) * 100}% - 2px)`,
@@ -91,9 +92,9 @@ describe('seekSegments', () => {
     it('clamps chapters to the duration and drops those past it', () => {
         const segments = seekSegments(
             [
-                { startSec: 0, endSec: 60, title: 'a' },
-                { startSec: 60, endSec: 400, title: 'b' },
-                { startSec: 500, endSec: 600, title: 'c' },
+                { endSec: 60, startSec: 0, title: 'a' },
+                { endSec: 400, startSec: 60, title: 'b' },
+                { endSec: 600, startSec: 500, title: 'c' },
             ],
             120,
         );

@@ -1,17 +1,26 @@
 <script setup lang="ts">
 import { originalMediaLink } from '@bakawatch/shared/utils/mediaLink.ts';
-import { Button as UiButton } from '@bakawatch/ui/components/button/index.ts';
+import { safeUrl } from '@bakawatch/shared/utils/safeUrl.ts';
+import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 // One playlist item: thumbnail, title, author, link with copy, status, and the
 // owner actions. No surface of its own: the list draws the separators, and the
 // playing row (position 0) gets the accent bar and equalizer.
 import { Check, Copy, Film, LoaderCircle } from '@lucide/vue';
 import { ref } from 'vue';
+
 import { thumbnailForItem } from '../composables/playlistDrag';
 import { describePlaylistRow } from '../composables/playlistMessages';
 import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist';
 import PlaylistRowActions from './PlaylistRowActions.vue';
 
-const props = defineProps<{
+const {
+    canMutate,
+    controller,
+    count,
+    item: itemProp,
+    playing: playingProp,
+    position: positionProp,
+} = defineProps<{
     item: PlaylistSnapshotItem;
     position: number;
     playing: boolean;
@@ -23,11 +32,11 @@ const props = defineProps<{
 const copied = ref(false);
 
 function displayUrl(): string {
-    return props.item.sourceUrl !== '' ? props.item.sourceUrl : props.item.playableUrl;
+    return itemProp.sourceUrl !== '' ? itemProp.sourceUrl : itemProp.playableUrl;
 }
 
 function shortUrl(): string {
-    return displayUrl().replace(/^https?:\/\/(www\.)?/, '');
+    return displayUrl().replace(/^https?:\/\/(?<www>www\.)?/, '');
 }
 
 async function copyUrl(): Promise<void> {
@@ -43,37 +52,37 @@ async function copyUrl(): Promise<void> {
 }
 
 function label(): string {
-    return describePlaylistRow(props.item).label;
+    return describePlaylistRow(itemProp).label;
 }
 
 // Server or YouTube frame only once the item is ready:
 // resolving rows keep the placeholder + spinner, never a thumbnail.
 function thumbnail(): string | null {
-    if (!describePlaylistRow(props.item).showThumbnail) {
+    if (!describePlaylistRow(itemProp).showThumbnail) {
         return null;
     }
-    return thumbnailForItem(props.item);
+    return thumbnailForItem(itemProp);
 }
 
 function positionText(): string {
-    return String(props.position).padStart(2, '0');
+    return String(positionProp).padStart(2, '0');
 }
 </script>
 
 <template>
     <li
         class="relative flex items-center gap-3 px-3 py-2.5 transition-colors duration-150 select-none"
-        :class="props.playing ? '' : 'hover:bg-muted/60'"
+        :class="playingProp ? '' : 'hover:bg-muted/60'"
         data-testid="playlist-row"
     >
         <span
-            v-if="props.playing"
+            v-if="playingProp"
             class="absolute inset-y-2 left-0 w-1 rounded-r bg-primary"
             aria-hidden="true"
         />
         <div class="flex size-4 shrink-0 items-center justify-center">
             <div
-                v-if="props.playing"
+                v-if="playingProp"
                 class="flex size-3.5 items-end justify-center gap-0.5"
                 aria-hidden="true"
             >
@@ -105,7 +114,7 @@ function positionText(): string {
             <div v-else class="playlist-thumb-fallback" aria-hidden="true">
                 <film class="size-4" />
             </div>
-            <div v-if="props.item.isLive" class="playlist-live-badge absolute right-1 bottom-1">
+            <div v-if="itemProp.isLive" class="playlist-live-badge absolute right-1 bottom-1">
                 live
             </div>
         </div>
@@ -113,23 +122,23 @@ function positionText(): string {
         <div class="min-w-0 flex-1 space-y-0.5">
             <p
                 class="playlist-row-title truncate text-sm font-semibold"
-                :class="props.playing ? 'text-primary' : 'text-foreground'"
+                :class="playingProp ? 'text-primary' : 'text-foreground'"
                 :title="label()"
             >
                 {{ label() }}
             </p>
             <p
-                v-if="props.item.author"
+                v-if="itemProp.author"
                 class="playlist-row-author truncate text-xs text-muted-foreground"
             >
-                {{ props.item.author }}
+                {{ itemProp.author }}
             </p>
             <div v-if="displayUrl() !== ''" class="flex min-w-0 items-center gap-1.5">
                 <a
-                    v-if="originalMediaLink(props.item.sourceUrl) !== null"
+                    v-if="originalMediaLink(itemProp.sourceUrl) !== null"
                     class="playlist-row-url-text playlist-row-url-link truncate text-[11px] text-muted-foreground hover:text-foreground"
                     data-testid="playlist-row-link"
-                    :href="originalMediaLink(props.item.sourceUrl) ?? undefined"
+                    :href="safeUrl(originalMediaLink(itemProp.sourceUrl))"
                     target="_blank"
                     rel="noopener noreferrer"
                     :title="displayUrl()"
@@ -155,29 +164,29 @@ function positionText(): string {
                     <copy v-else class="size-3.5" aria-hidden="true" />
                 </ui-button>
                 <playlist-row-actions
-                    v-if="props.canMutate"
-                    :item="props.item"
-                    :index="props.position"
-                    :count="props.count"
-                    :controller="props.controller"
+                    v-if="canMutate"
+                    :item="itemProp"
+                    :index="positionProp"
+                    :count="count"
+                    :controller="controller"
                 />
             </div>
             <p
-                v-if="describePlaylistRow(props.item).statusKind === 'error'"
+                v-if="describePlaylistRow(itemProp).statusKind === 'error'"
                 class="text-xs wrap-break-word text-destructive"
             >
-                {{ describePlaylistRow(props.item).statusText }}
+                {{ describePlaylistRow(itemProp).statusText }}
             </p>
             <p
-                v-else-if="describePlaylistRow(props.item).statusKind !== 'ready'"
+                v-else-if="describePlaylistRow(itemProp).statusKind !== 'ready'"
                 class="playlist-row-status flex items-center gap-1 text-xs text-muted-foreground"
             >
                 <loader-circle
-                    v-if="describePlaylistRow(props.item).statusKind === 'resolving'"
+                    v-if="describePlaylistRow(itemProp).statusKind === 'resolving'"
                     class="size-3.5 animate-spin"
                     aria-hidden="true"
                 />
-                {{ describePlaylistRow(props.item).statusText }}
+                {{ describePlaylistRow(itemProp).statusText }}
             </p>
         </div>
     </li>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { RoomRole } from '@bakawatch/api/realtime/wire-types.ts';
 import {
-    ensureAnonymousIdentity,
     RoomSocket,
     type WireMessage,
+    ensureAnonymousIdentity,
 } from '@bakawatch/api/realtime/ws.ts';
 import SessionLoadError from '@bakawatch/common/components/SessionLoadError.vue';
 import { readHashIdentity } from '@bakawatch/core/composables/useHashIdentity.ts';
@@ -17,6 +17,7 @@ import { logRoomJoin, logSnapshotReceived } from '@bakawatch/shared/telemetry/ev
 import { useIntervalFn } from '@vueuse/core';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRoute } from 'vue-router';
+
 import ControlPanel from '../components/ControlPanel.vue';
 import { useConnectionToast } from '../composables/useConnectionToast';
 
@@ -65,8 +66,8 @@ const positionSec = computed(() => {
             {
                 paused: state.paused,
                 playbackRate: state.playbackRate,
-                timelineAnchorMs: state.positionSec * 1000,
                 serverNowMs: state.serverNowMs,
+                timelineAnchorMs: state.positionSec * 1000,
             },
             atMs,
         ),
@@ -118,9 +119,9 @@ async function connectSession(): Promise<void> {
         const identity = ensureAnonymousIdentity();
         socket.connect({
             roomId: roomId.value,
+            sessionKind: 'control',
             userId: identity.uid,
             userSecret: identity.secret,
-            sessionKind: 'control',
         });
     } else {
         socket.connect({ roomId: roomId.value, sessionKind: 'control' });
@@ -166,14 +167,14 @@ function sendPlay(): void {
     if (!canMutate.value) {
         return;
     }
-    socket.send({ type: 'playback:play', roomId: roomId.value, currentTimeMs: currentMs() });
+    socket.send({ currentTimeMs: currentMs(), roomId: roomId.value, type: 'playback:play' });
 }
 
 function sendPause(): void {
     if (!canMutate.value) {
         return;
     }
-    socket.send({ type: 'playback:pause', roomId: roomId.value, currentTimeMs: currentMs() });
+    socket.send({ currentTimeMs: currentMs(), roomId: roomId.value, type: 'playback:pause' });
 }
 
 function sendSeekBy(deltaSec: number): void {
@@ -181,9 +182,9 @@ function sendSeekBy(deltaSec: number): void {
         return;
     }
     socket.send({
-        type: 'playback:seek',
         roomId: roomId.value,
         targetMs: Math.max(0, currentMs() + Math.round(deltaSec * 1000)),
+        type: 'playback:seek',
     });
 }
 
@@ -192,13 +193,13 @@ function sendRate(value: number): void {
         return;
     }
     socket.send({
-        type: 'playback:rate',
-        roomId: roomId.value,
         playbackRate: Math.min(3, Math.max(0.25, value)),
+        roomId: roomId.value,
+        type: 'playback:rate',
     });
 }
 
-onMounted(() => {
+function subscribeSocket(): void {
     socket.onStatusChange = (status) => {
         connectionToast.onStatus(status);
     };
@@ -210,20 +211,28 @@ onMounted(() => {
     socket.on('room:join:rejected', onJoinRejected);
     socket.on('room:deleted', onRoomDeleted);
     socket.on('room:kicked', onRoomKicked);
-    resumeTick();
-    // Hash identity first (stripped from the address bar on read); without a
-    // hash fall back to the room page's session/anonymous identity.
+}
+
+// Hash identity first (stripped from the address bar on read); without a
+// hash fall back to the room page's session/anonymous identity.
+function connectIdentity(): void {
     const hash = readHashIdentity();
     if (hash.uid !== null && hash.secret !== null) {
         socket.connect({
             roomId: roomId.value,
+            sessionKind: 'control',
             userId: hash.uid,
             userSecret: hash.secret,
-            sessionKind: 'control',
         });
         return;
     }
     void connectSession();
+}
+
+onMounted(() => {
+    subscribeSocket();
+    resumeTick();
+    connectIdentity();
 });
 
 onBeforeUnmount(() => {

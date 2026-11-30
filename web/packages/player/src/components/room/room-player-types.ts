@@ -12,22 +12,17 @@ export interface RoomPlayerApi {
 export type RoomPlayerEcho = 'play' | 'pause';
 
 export interface RoomPlayerEmits {
-    (e: 'ready'): void;
-    (e: 'local-play'): void;
-    (e: 'local-pause'): void;
-    (e: 'local-seek', positionSec: number): void;
+    (e: 'ready' | 'local-play' | 'local-pause' | 'presence-change'): void;
     // A viewer's seek while scrubbing (throttled); the YouTube path
     // reports it, like the HTML path.
-    (e: 'local-seek-progress', positionSec: number): void;
+    (e: 'local-seek' | 'local-seek-progress', positionSec: number): void;
     (e: 'local-ended', itemId: string): void;
-    (e: 'presence-change'): void;
     (e: 'seek-preview', active: boolean, targetMs: number | null): void;
     // This viewer's shared pointer: normalized x/y in the picture rect.
     (e: 'cursor-point', active: boolean, x?: number, y?: number): void;
     (e: 'stream-change', id: string | null): void;
     // Item write-backs: the item the player plays, then its failure,
     // duration or title.
-    (e: 'item-error', itemId: string, message: string): void;
+    (e: 'item-error' | 'item-title', itemId: string, text: string): void;
     (e: 'item-duration', itemId: string, secs: number): void;
-    (e: 'item-title', itemId: string, title: string): void;
 }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { CaptionSelection } from '@bakawatch/player/caption-selection.ts';
-import type { RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
-import RoomPlayer from '@bakawatch/player/components/RoomPlayer.vue';
+import RoomPlayer, { type RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
 import type { CaptionChoice, StreamChoice } from '@bakawatch/player/media-choices.ts';
 import type { SponsorMark } from '@bakawatch/player/sponsorblock.ts';
 import type { RemotePointerView } from '@bakawatch/player/stores/room-pointers.ts';
@@ -11,11 +10,12 @@ import type { PlaylistSnapshotItem } from '@bakawatch/playlist/composables/usePl
 // owns the socket and the senders; this pane renders and forwards the
 // player's events.
 import { ref } from 'vue';
+
 import JoinPasswordPrompt from './JoinPasswordPrompt.vue';
 import RoomStage from './RoomStage.vue';
 import RoomStageEmpty from './RoomStageEmpty.vue';
 
-const props = defineProps<{
+const { inert } = defineProps<{
     /** The current item's playable URL; empty keeps the empty-stage card. */
     currentSrc: string;
     /** The source actually loaded (a preferred stream or audio track may win). */
@@ -43,20 +43,14 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    (e: 'submit', password: string): void;
-    (e: 'ready'): void;
-    (e: 'local-play'): void;
-    (e: 'local-pause'): void;
-    (e: 'local-seek', positionSec: number): void;
-    (e: 'local-seek-progress', positionSec: number): void;
-    (e: 'local-ended', itemId: string): void;
-    (e: 'presence-change'): void;
+    (e: 'ready' | 'local-play' | 'local-pause' | 'presence-change'): void;
+    (e: 'submit' | 'local-ended', value: string): void;
+    (e: 'local-seek' | 'local-seek-progress', positionSec: number): void;
     (e: 'seek-preview', active: boolean, targetMs: number | null): void;
     (e: 'cursor-point', active: boolean, x?: number, y?: number): void;
     (e: 'stream-change', id: string | null): void;
-    (e: 'item-error', itemId: string, message: string): void;
+    (e: 'item-error' | 'item-title', itemId: string, value: string): void;
     (e: 'item-duration', itemId: string, secs: number): void;
-    (e: 'item-title', itemId: string, title: string): void;
 }>();
 
 const player = ref<RoomPlayerApi | null>(null);
@@ -78,7 +72,7 @@ defineExpose({
 </script>
 
 <template>
-    <div class="room-main" :inert="props.inert">
+    <div class="room-main" :inert="inert">
         <room-stage
             :get-media-element="() => player?.getMediaElement() ?? null"
             :item-id="item?.id ?? null"

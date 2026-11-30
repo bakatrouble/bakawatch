@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { reactiveOmit } from '@vueuse/core';
 import { CheckboxGroupRoot, useForwardProps } from 'reka-ui';
-import type { HTMLAttributes } from 'vue';
-import { computed, provide } from 'vue';
-import Checkbox from './Checkbox.vue';
+import { type HTMLAttributes, computed, provide } from 'vue';
+
+import UiCheckbox from './UiCheckbox.vue';
 
 export interface CheckboxOption {
     label: string;
@@ -40,9 +40,9 @@ export interface CheckboxGroupProps {
 }
 
 const props = withDefaults(defineProps<CheckboxGroupProps>(), {
-    orientation: 'vertical',
-    density: 'default',
     bordered: false,
+    density: 'default',
+    orientation: 'vertical',
 });
 
 const modelValue = defineModel<string[]>();
@@ -100,7 +100,7 @@ provide('checkboxGroupContext', {
             ]"
         >
             <template v-if="options && options.length > 0">
-                <checkbox
+                <ui-checkbox
                     v-for="(option, i) in options"
                     :key="i"
                     :value="typeof option === 'string' ? option : option.value"

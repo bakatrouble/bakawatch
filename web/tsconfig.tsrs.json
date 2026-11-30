@@ -1,0 +1,12 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "noUnusedLocals": true
+    },
+    "contentMappers": [
+        {
+            "package": "vize",
+            "extensions": [".vue"]
+        }
+    ]
+}

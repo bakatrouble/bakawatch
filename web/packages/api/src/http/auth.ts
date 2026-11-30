@@ -4,6 +4,7 @@
 // navigations, not fetch calls.
 
 import { logApiFailure, logAuthOutcome } from '@bakawatch/shared/telemetry/events.ts';
+
 import {
     login as loginSdk,
     logout as logoutSdk,
@@ -28,6 +29,32 @@ interface AuthApiUser {
     siteRole: string;
 }
 
+type StatusLogger = (status: number) => void;
+
+/** The parts of the generated SDK result the auth calls read. */
+interface SdkResult<T> {
+    data?: T;
+    error?: unknown;
+    response?: Response;
+}
+
+interface AuthFailure {
+    problem: ReturnType<typeof problemFrom>;
+    status: number;
+}
+
+/** The failed answer's status and problem body; a missing response is a network error. */
+function failureFrom(result: SdkResult<unknown>, failed: StatusLogger): AuthFailure {
+    if (result.response === undefined) {
+        failed(0);
+        throw networkError();
+    }
+    return {
+        problem: problemFrom(result.response, result.error),
+        status: result.response.status,
+    };
+}
+
 // GET /api/auth/oidc/login (src/auth/oidc_routes.rs) answers 302 to the
 // IdP, so the OIDC button is a plain navigation, not a fetch call.
 export function startOidcLogin(): void {
@@ -42,6 +69,35 @@ export function startOidcLink(): void {
     window.location.assign(`${API_BASE}/api/auth/oidc/link`);
 }
 
+function unlinkOidcError(status: number, problem: AuthFailure['problem']): ApiError {
+    if (status === 401) {
+        return new ApiError('not-authenticated', 'Log in first.');
+    }
+    if (status === 404) {
+        return problem.type === PROBLEM_TYPE.unknownProvider
+            ? new ApiError('unknown-provider', 'No such identity provider.')
+            : new ApiError('not-linked', 'No linked OIDC identity found.');
+    }
+    if (status === 400) {
+        return problem.type === PROBLEM_TYPE.lastLoginMethod
+            ? new ApiError(
+                  'last-login-method',
+                  'Add a password before unlinking the last login method.',
+              )
+            : new ApiError('unlink-failed', problemText(problem, 'Unlink failed.'));
+    }
+    return new ApiError('unlink-failed', problemText(problem, `Unlink failed (HTTP ${status}).`));
+}
+
+function settleUnlink(result: SdkResult<unknown>, failed: StatusLogger): void {
+    if (result.error === undefined && result.data !== undefined) {
+        return;
+    }
+    const { problem, status } = failureFrom(result, failed);
+    failed(status);
+    throw unlinkOidcError(status, problem);
+}
+
 // DELETE /api/auth/oidc/link (src/auth/oidc_link.rs): the provider goes in
 // the query (a JSON body with {provider} works too) and defaults to
 // "oidc". 200 answers {ok:true}; 400 last_login_method means the unlink
@@ -52,35 +108,49 @@ export async function unlinkOidc(provider = 'oidc'): Promise<void> {
         logApiFailure('DELETE', '/api/auth/oidc/link', status, Date.now() - startedAt);
     };
     const result = await oidcUnlinkSdk({ body: { provider }, query: { provider } });
-    if (result.error === undefined && result.data !== undefined) {
-        return;
+    settleUnlink(result, failed);
+}
+
+function registerBadRequestError(problem: AuthFailure['problem']): ApiError {
+    if (problem.type === PROBLEM_TYPE.passwordTooShort) {
+        return new ApiError('password-too-short', problemText(problem, 'Password is too short.'));
     }
-    if (result.response === undefined) {
-        failed(0);
-        throw networkError();
-    }
-    const status = result.response.status;
-    failed(status);
-    const problem = problemFrom(result.response, result.error);
-    if (status === 401) {
-        throw new ApiError('not-authenticated', 'Log in first.');
-    }
-    if (status === 400 && problem.type === PROBLEM_TYPE.lastLoginMethod) {
-        throw new ApiError(
-            'last-login-method',
-            'Add a password before unlinking the last login method.',
+    if (problem.type === PROBLEM_TYPE.invalidUsername) {
+        return new ApiError(
+            'invalid-username',
+            problemText(problem, 'Username may use 3-32 chars: letters, digits, _ . -.'),
         );
     }
+    return new ApiError('register-failed', problemText(problem, 'Registration failed.'));
+}
+
+function registerError(status: number, problem: AuthFailure['problem']): ApiError {
+    if (status === 409 && problem.type === PROBLEM_TYPE.usernameTaken) {
+        return new ApiError('username-taken', 'That username is already taken.');
+    }
     if (status === 400) {
-        throw new ApiError('unlink-failed', problemText(problem, 'Unlink failed.'));
+        return registerBadRequestError(problem);
     }
-    if (status === 404 && problem.type === PROBLEM_TYPE.unknownProvider) {
-        throw new ApiError('unknown-provider', 'No such identity provider.');
+    if (status === 403) {
+        return new ApiError('local-auth-disabled', 'Local accounts are disabled.');
     }
-    if (status === 404) {
-        throw new ApiError('not-linked', 'No linked OIDC identity found.');
+    return new ApiError(
+        'register-failed',
+        problemText(problem, `Registration failed (HTTP ${status}).`),
+    );
+}
+
+function settleRegister(result: SdkResult<unknown>, failed: StatusLogger): AuthApiUser {
+    if (result.error === undefined && result.data !== undefined) {
+        if (!isAuthUser(result.data)) {
+            failed(0);
+            throw new ApiError('register-failed', 'Registration failed.');
+        }
+        return result.data;
     }
-    throw new ApiError('unlink-failed', problemText(problem, `Unlink failed (HTTP ${status}).`));
+    const { problem, status } = failureFrom(result, failed);
+    failed(status);
+    throw registerError(status, problem);
 }
 
 // POST /api/auth/register: 201 + user, 409 username_taken, 400 invalid
@@ -92,45 +162,53 @@ export async function register(input: AuthCredentials): Promise<AuthApiUser> {
         logAuthOutcome('register', 'error', status);
     };
     const result = await registerSdk({
-        body: { username: input.username, password: input.password },
+        body: { password: input.password, username: input.username },
     });
-    if (result.error === undefined && result.data !== undefined) {
-        if (isAuthUser(result.data)) {
-            logAuthOutcome('register', 'success', 201);
-            return result.data;
-        }
-        failed(0);
-        throw new ApiError('register-failed', 'Registration failed.');
+    const user = settleRegister(result, failed);
+    logAuthOutcome('register', 'success', 201);
+    return user;
+}
+
+function retryWait(retryAfter: string | null): string {
+    return retryAfter !== null && retryAfter !== ''
+        ? `, try again in ${retryAfter}s`
+        : ', try again later';
+}
+
+function loginError(
+    status: number,
+    problem: AuthFailure['problem'],
+    retryAfter: string | null,
+): ApiError {
+    if (status === 401) {
+        return new ApiError('invalid-credentials', 'Wrong username or password.');
     }
-    if (result.response === undefined) {
-        failed(0);
-        throw networkError();
-    }
-    const status = result.response.status;
-    failed(status);
-    const problem = problemFrom(result.response, result.error);
-    if (status === 409 && problem.type === PROBLEM_TYPE.usernameTaken) {
-        throw new ApiError('username-taken', 'That username is already taken.');
-    }
-    if (status === 400 && problem.type === PROBLEM_TYPE.passwordTooShort) {
-        throw new ApiError('password-too-short', problemText(problem, 'Password is too short.'));
-    }
-    if (status === 400 && problem.type === PROBLEM_TYPE.invalidUsername) {
-        throw new ApiError(
-            'invalid-username',
-            problemText(problem, 'Username may use 3-32 chars: letters, digits, _ . -.'),
-        );
-    }
-    if (status === 400) {
-        throw new ApiError('register-failed', problemText(problem, 'Registration failed.'));
+    if (status === 403 && problem.type === PROBLEM_TYPE.accountDisabled) {
+        return new ApiError('account-disabled', 'This account is disabled.');
     }
     if (status === 403) {
-        throw new ApiError('local-auth-disabled', 'Local accounts are disabled.');
+        return new ApiError('local-auth-disabled', 'Local accounts are disabled.');
     }
-    throw new ApiError(
-        'register-failed',
-        problemText(problem, `Registration failed (HTTP ${status}).`),
-    );
+    if (status === 429) {
+        return new ApiError(
+            'too-many-attempts',
+            `Too many login attempts${retryWait(retryAfter)}.`,
+        );
+    }
+    return new ApiError('login-failed', problemText(problem, `Login failed (HTTP ${status}).`));
+}
+
+function settleLogin(result: SdkResult<unknown>, failed: StatusLogger): AuthApiUser {
+    if (result.error === undefined && result.data !== undefined) {
+        if (!isAuthUser(result.data)) {
+            failed(0);
+            throw new ApiError('login-failed', 'Login failed.');
+        }
+        return result.data;
+    }
+    const { problem, status } = failureFrom(result, failed);
+    failed(status);
+    throw loginError(status, problem, result.response?.headers.get('retry-after') ?? null);
 }
 
 // POST /api/auth/login: 200 + user, 401 invalid_credentials (unknown user
@@ -143,41 +221,11 @@ export async function login(input: AuthCredentials): Promise<AuthApiUser> {
         logAuthOutcome('login', 'error', status);
     };
     const result = await loginSdk({
-        body: { username: input.username, password: input.password },
+        body: { password: input.password, username: input.username },
     });
-    if (result.error === undefined && result.data !== undefined) {
-        if (isAuthUser(result.data)) {
-            logAuthOutcome('login', 'success', 200);
-            return result.data;
-        }
-        failed(0);
-        throw new ApiError('login-failed', 'Login failed.');
-    }
-    if (result.response === undefined) {
-        failed(0);
-        throw networkError();
-    }
-    const status = result.response.status;
-    failed(status);
-    const problem = problemFrom(result.response, result.error);
-    if (status === 401) {
-        throw new ApiError('invalid-credentials', 'Wrong username or password.');
-    }
-    if (status === 403 && problem.type === PROBLEM_TYPE.accountDisabled) {
-        throw new ApiError('account-disabled', 'This account is disabled.');
-    }
-    if (status === 403) {
-        throw new ApiError('local-auth-disabled', 'Local accounts are disabled.');
-    }
-    if (status === 429) {
-        const retryAfter = result.response.headers.get('retry-after');
-        const wait =
-            retryAfter !== null && retryAfter !== ''
-                ? `, try again in ${retryAfter}s`
-                : ', try again later';
-        throw new ApiError('too-many-attempts', `Too many login attempts${wait}.`);
-    }
-    throw new ApiError('login-failed', problemText(problem, `Login failed (HTTP ${status}).`));
+    const user = settleLogin(result, failed);
+    logAuthOutcome('login', 'success', 200);
+    return user;
 }
 
 // GET /api/auth/policy: the password minimum the server enforces for local
@@ -190,6 +238,22 @@ export async function getPasswordPolicy(): Promise<number> {
     throw new ApiError('policy-failed', 'Could not load the password rules.');
 }
 
+function logoutError(status: number, problem: AuthFailure['problem']): ApiError {
+    if (status === 403) {
+        return new ApiError('local-auth-disabled', 'Local accounts are disabled.');
+    }
+    return new ApiError('logout-failed', problemText(problem, `Logout failed (HTTP ${status}).`));
+}
+
+function settleLogout(result: SdkResult<unknown>, failed: StatusLogger): void {
+    if (result.error === undefined && result.data !== undefined) {
+        return;
+    }
+    const { problem, status } = failureFrom(result, failed);
+    failed(status);
+    throw logoutError(status, problem);
+}
+
 // POST /api/auth/logout: destroys the session, always 200 while local
 // auth is on.
 export async function logout(): Promise<void> {
@@ -199,21 +263,8 @@ export async function logout(): Promise<void> {
         logAuthOutcome('logout', 'error', status);
     };
     const result = await logoutSdk();
-    if (result.error === undefined && result.data !== undefined) {
-        logAuthOutcome('logout', 'success', 200);
-        return;
-    }
-    if (result.response === undefined) {
-        failed(0);
-        throw networkError();
-    }
-    const status = result.response.status;
-    failed(status);
-    const problem = problemFrom(result.response, result.error);
-    if (status === 403) {
-        throw new ApiError('local-auth-disabled', 'Local accounts are disabled.');
-    }
-    throw new ApiError('logout-failed', problemText(problem, `Logout failed (HTTP ${status}).`));
+    settleLogout(result, failed);
+    logAuthOutcome('logout', 'success', 200);
 }
 
 function isAuthUser(body: unknown): body is AuthApiUser {

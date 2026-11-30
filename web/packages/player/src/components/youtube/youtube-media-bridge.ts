@@ -4,9 +4,9 @@
 // provider→adapter push (syncMedia) and the room-rate pin. The room sync
 // itself (local-* emits, suppressUntil, applyActions) stays in
 // YoutubeIframePlayer; this file only translates between the two.
-import { setCaptionTrack, setQualityLevel, type YTPlayer } from '../../youtube-api';
+import { type YTPlayer, setCaptionTrack, setQualityLevel } from '../../youtube-api';
 import type { YoutubeMediaController, YoutubeMediaElement } from './youtube-media';
-import { snapshotFromPlayer, type YoutubeMediaError } from './youtube-media-state';
+import { type YoutubeMediaError, snapshotFromPlayer } from './youtube-media-state';
 
 interface YoutubeMediaBridgeDeps {
     getPlayer: () => YTPlayer | null;
@@ -72,22 +72,18 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
     }
 
     const controller: YoutubeMediaController = {
-        play: () => deps.play(),
+        cueVideo: (videoId: string) => cueVideo(videoId),
         pause: () => deps.pause(),
+        play: () => deps.play(),
         seek: (seconds: number) => deps.commitSeek(seconds),
-        setVolume: (value01: number) => {
-            const player = deps.getPlayer();
-            if (!player) {
-                return;
-            }
-            try {
-                player.setVolume(Math.round(value01 * 100));
-                if (value01 > 0 && player.isMuted()) {
-                    player.unMute();
-                }
+        selectCaption: (code: string | null) => {
+            if (setCaptionTrack(deps.getPlayer(), code)) {
                 syncMedia();
-            } catch {
-                // Next poll converges.
+            }
+        },
+        selectQuality: (id: string | null) => {
+            if (setQualityLevel(deps.getPlayer(), id)) {
+                syncMedia();
             }
         },
         setMuted: (muted: boolean) => {
@@ -120,18 +116,22 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
                 // Next poll converges.
             }
         },
-        selectQuality: (id: string | null) => {
-            if (setQualityLevel(deps.getPlayer(), id)) {
+        setVolume: (value01: number) => {
+            const player = deps.getPlayer();
+            if (!player) {
+                return;
+            }
+            try {
+                player.setVolume(Math.round(value01 * 100));
+                if (value01 > 0 && player.isMuted()) {
+                    player.unMute();
+                }
                 syncMedia();
+            } catch {
+                // Next poll converges.
             }
         },
-        selectCaption: (code: string | null) => {
-            if (setCaptionTrack(deps.getPlayer(), code)) {
-                syncMedia();
-            }
-        },
-        cueVideo: (videoId: string) => cueVideo(videoId),
     };
 
-    return { controller, syncMedia, cueVideo, applyRoomRate };
+    return { applyRoomRate, controller, cueVideo, syncMedia };
 }

@@ -5,35 +5,46 @@
 // is needed.
 import { computed, ref, watch } from 'vue';
 
-const props = withDefaults(
-    defineProps<{
-        modelValue?: string;
-        disabled?: boolean;
-        size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
-        opacity?: boolean;
-    }>(),
-    { modelValue: '#ffffff', disabled: false, size: 'md', opacity: false },
-);
+const {
+    disabled: disabledProp = false,
+    modelValue: modelValueProp = '#ffffff',
+    opacity: opacityProp = false,
+    size: sizeProp = 'md',
+} = defineProps<{
+    modelValue?: string;
+    disabled?: boolean;
+    size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+    opacity?: boolean;
+}>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
 
-type Hsv = { h: number; s: number; v: number };
+interface Hsv {
+    hue: number;
+    saturation: number;
+    value: number;
+}
 
-const HEX = /^#?([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+const HEX = /^#?(?<value>[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 function hexToRgb(hex: string): [number, number, number] {
     const match = HEX.exec(hex.trim());
-    if (!match) return [255, 255, 255];
-    let digits = match[1];
-    if (digits.length === 3) digits = [...digits].map((c) => c + c).join('');
-    const n = Number.parseInt(digits.slice(0, 6), 16);
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    if (!match) {
+        return [255, 255, 255];
+    }
+    const { value: captured = '' } = match.groups ?? {};
+    const digits =
+        captured.length === 3 ? [...captured].map((char) => char + char).join('') : captured;
+    const rgbValue = Number.parseInt(digits.slice(0, 6), 16);
+    return [(rgbValue >> 16) & 255, (rgbValue >> 8) & 255, rgbValue & 255];
 }
 
 // Alpha from an #rrggbbaa value; 1 when the value has no alpha.
 function hexToAlpha(hex: string): number {
     const match = HEX.exec(hex.trim());
-    if (!match || match[1].length !== 8) return 1;
+    if (!match || match[1].length !== 8) {
+        return 1;
+    }
     return Number.parseInt(match[1].slice(6, 8), 16) / 255;
 }
 
@@ -41,38 +52,47 @@ function toHex2(value: number): string {
     return Math.round(value).toString(16).padStart(2, '0');
 }
 
-function rgbToHsv(hex: string): Hsv {
-    const [r, g, b] = hexToRgb(hex).map((c) => c / 255);
-    const max = Math.max(r, g, b);
-    const min = Math.min(r, g, b);
-    const d = max - min;
-    let h = 0;
-    if (d !== 0) {
-        if (max === r) h = ((g - b) / d) % 6;
-        else if (max === g) h = (b - r) / d + 2;
-        else h = (r - g) / d + 4;
-        h *= 60;
-        if (h < 0) h += 360;
+function hueOf([red, green, blue]: [number, number, number], max: number, delta: number): number {
+    if (delta === 0) {
+        return 0;
     }
-    return { h, s: max === 0 ? 0 : (d / max) * 100, v: max * 100 };
+    let hue = 0;
+    if (max === red) {
+        hue = ((green - blue) / delta) % 6;
+    } else if (max === green) {
+        hue = (blue - red) / delta + 2;
+    } else {
+        hue = (red - green) / delta + 4;
+    }
+    hue *= 60;
+    return hue < 0 ? hue + 360 : hue;
 }
 
-function hsvToRgb({ h, s, v }: Hsv): [number, number, number] {
-    const sat = s / 100;
-    const val = v / 100;
-    const c = val * sat;
-    const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-    const m = val - c;
-    const sector = Math.floor(h / 60) % 6;
-    const [r, g, b] = [
-        [c, x, 0],
-        [x, c, 0],
-        [0, c, x],
-        [0, x, c],
-        [x, 0, c],
-        [c, 0, x],
+function rgbToHsv(hex: string): Hsv {
+    const [red, green, blue] = hexToRgb(hex).map((channel) => channel / 255);
+    const max = Math.max(red, green, blue);
+    const min = Math.min(red, green, blue);
+    const delta = max - min;
+    const hue = hueOf([red, green, blue], max, delta);
+    return { hue, saturation: max === 0 ? 0 : (delta / max) * 100, value: max * 100 };
+}
+
+function hsvToRgb({ hue, saturation, value }: Hsv): [number, number, number] {
+    const sat = saturation / 100;
+    const val = value / 100;
+    const chroma = val * sat;
+    const x = chroma * (1 - Math.abs(((hue / 60) % 2) - 1));
+    const offset = val - chroma;
+    const sector = Math.floor(hue / 60) % 6;
+    const [red, green, blue] = [
+        [chroma, x, 0],
+        [x, chroma, 0],
+        [0, chroma, x],
+        [0, x, chroma],
+        [x, 0, chroma],
+        [chroma, 0, x],
     ][sector];
-    return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+    return [(red + offset) * 255, (green + offset) * 255, (blue + offset) * 255];
 }
 
 function hsvToHex(hsv: Hsv): string {
@@ -82,16 +102,18 @@ function hsvToHex(hsv: Hsv): string {
 // The value the picker emits: #rrggbbaa with the opacity track, #rrggbb without it.
 function formatValue(hsv: Hsv, alpha: number): string {
     const hex = hsvToHex(hsv);
-    return props.opacity ? `${hex}${toHex2(alpha * 255)}` : hex;
+    return opacityProp ? `${hex}${toHex2(alpha * 255)}` : hex;
 }
 
 // The picker keeps its own HSV and alpha so dragging to a black or white point keeps the hue.
-const hsv = ref<Hsv>(rgbToHsv(props.modelValue));
-const alpha = ref(hexToAlpha(props.modelValue));
+const hsv = ref<Hsv>(rgbToHsv(modelValueProp));
+const alpha = ref(hexToAlpha(modelValueProp));
 watch(
-    () => props.modelValue,
+    () => modelValueProp,
     (value) => {
-        if (formatValue(hsv.value, alpha.value).toLowerCase() === value.toLowerCase()) return;
+        if (formatValue(hsv.value, alpha.value).toLowerCase() === value.toLowerCase()) {
+            return;
+        }
         hsv.value = rgbToHsv(value);
         alpha.value = hexToAlpha(value);
     },
@@ -110,21 +132,23 @@ function commit(nextHsv: Hsv, nextAlpha: number): void {
 
 function fraction(el: HTMLElement, event: PointerEvent, axis: 'x' | 'y'): number {
     const rect = el.getBoundingClientRect();
-    const f =
+    const frac =
         axis === 'x'
             ? (event.clientX - rect.left) / rect.width
             : (event.clientY - rect.top) / rect.height;
-    return Math.min(Math.max(f, 0), 1);
+    return Math.min(Math.max(frac, 0), 1);
 }
 
 function onSelector(event: PointerEvent): void {
     const el = selectorEl.value;
-    if (!el) return;
+    if (!el) {
+        return;
+    }
     commit(
         {
             ...hsv.value,
-            s: fraction(el, event, 'x') * 100,
-            v: (1 - fraction(el, event, 'y')) * 100,
+            saturation: fraction(el, event, 'x') * 100,
+            value: (1 - fraction(el, event, 'y')) * 100,
         },
         alpha.value,
     );
@@ -132,27 +156,35 @@ function onSelector(event: PointerEvent): void {
 
 function onTrack(event: PointerEvent): void {
     const el = trackEl.value;
-    if (!el) return;
-    commit({ ...hsv.value, h: fraction(el, event, 'y') * 360 }, alpha.value);
+    if (!el) {
+        return;
+    }
+    commit({ ...hsv.value, hue: fraction(el, event, 'y') * 360 }, alpha.value);
 }
 
 function onAlpha(event: PointerEvent): void {
     const el = alphaEl.value;
-    if (!el) return;
+    if (!el) {
+        return;
+    }
     commit(hsv.value, 1 - fraction(el, event, 'y'));
 }
 
-const handlers = { selector: onSelector, track: onTrack, alpha: onAlpha };
+const handlers = { alpha: onAlpha, selector: onSelector, track: onTrack };
 
 function press(kind: 'selector' | 'track' | 'alpha', event: PointerEvent): void {
-    if (props.disabled) return;
+    if (disabledProp) {
+        return;
+    }
     drag = kind;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     handlers[kind](event);
 }
 
 function move(event: PointerEvent): void {
-    if (drag !== null && !props.disabled) handlers[drag](event);
+    if (drag !== null && !disabledProp) {
+        handlers[drag](event);
+    }
 }
 
 function release(event: PointerEvent): void {
@@ -160,20 +192,20 @@ function release(event: PointerEvent): void {
     (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
 }
 
-const SIZE = { xs: 152, sm: 160, md: 168, lg: 176, xl: 184 } as const;
-const side = computed(() => `${SIZE[props.size]}px`);
+const SIZE = { lg: 176, md: 168, sm: 160, xl: 184, xs: 152 } as const;
+const side = computed(() => `${SIZE[sizeProp]}px`);
 
-const hueColor = computed(() => hsvToHex({ h: hsv.value.h, s: 100, v: 100 }));
+const hueColor = computed(() => hsvToHex({ hue: hsv.value.hue, saturation: 100, value: 100 }));
 const currentColor = computed(() => hsvToHex(hsv.value));
 const selectorStyle = computed(() => ({ backgroundColor: hueColor.value }));
 const selectorThumbStyle = computed(() => ({
     backgroundColor: currentColor.value,
-    left: `${hsv.value.s}%`,
-    top: `${100 - hsv.value.v}%`,
+    left: `${hsv.value.saturation}%`,
+    top: `${100 - hsv.value.value}%`,
 }));
 const trackThumbStyle = computed(() => ({
     backgroundColor: hueColor.value,
-    top: `${(hsv.value.h / 360) * 100}%`,
+    top: `${(hsv.value.hue / 360) * 100}%`,
 }));
 const alphaTrackStyle = computed(() => ({
     backgroundImage: `linear-gradient(to top, ${currentColor.value}00, ${currentColor.value})`,
@@ -189,13 +221,13 @@ const alphaThumbStyle = computed(() => ({
         data-uipkge
         data-slot="color-picker"
         class="inline-flex gap-4"
-        :data-disabled="props.disabled ? '' : undefined"
+        :data-disabled="disabledProp ? '' : undefined"
     >
         <div
             ref="selectorEl"
             class="relative cursor-crosshair touch-none rounded-md select-none data-disabled:cursor-not-allowed"
             :style="{ width: side, height: side }"
-            :data-disabled="props.disabled ? '' : undefined"
+            :data-disabled="disabledProp ? '' : undefined"
             @pointerdown="press('selector', $event)"
             @pointermove="move"
             @pointerup="release"
@@ -235,7 +267,7 @@ const alphaThumbStyle = computed(() => ({
         </div>
 
         <div
-            v-if="props.opacity"
+            v-if="opacityProp"
             ref="alphaEl"
             class="relative w-3 cursor-pointer touch-none rounded-md select-none"
             :style="{ height: side }"
