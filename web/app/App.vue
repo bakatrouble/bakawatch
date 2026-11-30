@@ -4,9 +4,8 @@
     import { useRoute } from 'vue-router';
     import { Toaster } from '@/components/ui/sonner';
     import { TooltipProvider } from '@/components/ui/tooltip';
-    import logoSvg from '../assets/favicon.svg';
-    import AccountControls from './components/account/AccountControls.vue';
     import AuthModal from './components/auth/AuthModal.vue';
+    import AppHeader from './components/common/AppHeader.vue';
     import BuildRevision from './components/common/BuildRevision.vue';
     import AccountDialog from './components/dialogs/AccountDialog.vue';
     import MyRoomsDialog from './components/dialogs/MyRoomsDialog.vue';
@@ -44,29 +43,16 @@
 <template>
     <tooltip-provider>
         <div class="app-root app-shell">
-            <header v-if="!isBare" class="border-b border-border">
-                <div class="app-header-inner">
-                    <router-link
-                        to="/"
-                        class="flex items-center gap-2 text-sm font-semibold tracking-tight"
-                    >
-                        <img :src="logoSvg" alt="" width="24" height="24" class="size-6">
-                        bakawatch
-                    </router-link>
-                    <nav class="flex items-center gap-1 text-sm" aria-label="account">
-                        <account-controls />
-                    </nav>
-                </div>
-            </header>
+            <app-header v-if="!isBare" limited class="border-b border-border" />
             <div class="flex-1">
                 <router-view />
             </div>
             <footer v-if="!isBare" class="border-t border-border">
                 <div class="app-footer-inner">
-                    <p>&copy; 2026 bakawatch <build-revision /></p>
-                    <router-link to="/docs/scalar/rest" class="hover:text-foreground"
-                        >API docs</router-link
-                    >
+                    <p>&copy; 2026 bakawatch<build-revision /></p>
+                    <router-link to="/docs/scalar/rest" class="hover:text-foreground">
+                        API docs
+                    </router-link>
                 </div>
             </footer>
             <auth-modal />
@@ -85,10 +71,6 @@
 
     .app-root {
         @apply flex min-h-screen flex-col bg-background text-foreground;
-    }
-
-    .app-header-inner {
-        @apply mx-auto flex h-12 max-w-5xl items-center justify-between px-4;
     }
 
     .app-footer-inner {

@@ -1,6 +1,7 @@
 // Poster image, buffering spinner, error dialog and title. Visibility // mirrors the packaged
 overlays; the spinner uses the shared spin animation.
 <script setup lang="ts">
+    import { LoaderCircle } from '@lucide/vue';
     import {
         selectError,
         selectMetadata,
@@ -8,7 +9,8 @@ overlays; the spinner uses the shared spin animation.
         type VideoPlayerStore,
     } from '@videojs/html';
     import { onBeforeUnmount, onMounted, ref } from 'vue';
-    import SkinIcon from './SkinIcon';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
     import { findPlayerStore } from './usePlayerSkin';
 
     const rootRef = ref<HTMLDivElement | null>(null);
@@ -98,74 +100,44 @@ overlays; the spinner uses the shared spin animation.
 
 <template>
     <div ref="rootRef" class="contents">
-        <div v-if="poster !== ''" class="pointer-events-none absolute inset-0 ">
+        <div v-if="poster !== ''" class="pointer-events-none absolute inset-0">
             <img :src="poster" alt="" decoding="async" class="block size-full object-contain">
         </div>
-        <div v-if="waiting" class="skin-overlays-spinner-layer" role="status" aria-label="Loading">
-            <span class="skin-overlays-spinner-badge">
-                <skin-icon name="spinner" class="skin-overlays-spinner-icon" />
+        <div
+            v-if="waiting"
+            class="pointer-events-none absolute inset-0 grid place-items-center"
+            role="status"
+            aria-label="Loading"
+        >
+            <span
+                class="grid size-16 place-items-center rounded-full bg-background/80 backdrop-blur-sm"
+            >
+                <loader-circle class="size-6 animate-spin text-foreground" />
             </span>
         </div>
         <div
             v-if="errorMessage !== ''"
-            class="skin-overlays-error-layer"
+            class="absolute inset-0 grid place-items-center p-6"
             role="alertdialog"
             aria-modal="true"
             :aria-label="errorTitle"
         >
-            <div class="skin-overlays-error-scrim" />
-            <div class="skin-overlays-error-dialog skin-surface">
-                <div>
-                    <p class="text-[15px] font-semibold">{{ errorTitle }}</p>
-                    <p class="mt-1 text-[13px] text-white/65">
-                        {{ errorMessage }}
-                    </p>
-                </div>
-                <div class="mt-4 flex justify-end">
-                    <button type="button" class="skin-overlays-error-button" @click="dismissError">
-                        OK
-                    </button>
-                </div>
-            </div>
+            <div class="absolute inset-0 bg-background/70 backdrop-blur-sm" />
+            <card class="relative w-full max-w-72 gap-4 py-6">
+                <card-header>
+                    <card-title class="text-base">{{ errorTitle }}</card-title>
+                    <card-description>{{ errorMessage }}</card-description>
+                </card-header>
+                <card-footer class="justify-end">
+                    <ui-button size="sm" @click="dismissError">OK</ui-button>
+                </card-footer>
+            </card>
         </div>
-        <div v-if="title !== ''" class="skin-overlays-title">
+        <div
+            v-if="title !== ''"
+            class="pointer-events-none absolute top-2 left-4 max-w-[60%] truncate text-sm font-medium text-foreground drop-shadow-md"
+        >
             {{ title }}
         </div>
     </div>
 </template>
-
-<style scoped>
-    @reference "../../../style.css";
-
-    .skin-overlays-spinner-layer {
-        @apply pointer-events-none absolute inset-0 grid place-items-center;
-    }
-
-    .skin-overlays-spinner-badge {
-        @apply grid size-16 place-items-center rounded-full bg-skin-scrim backdrop-blur-sm;
-    }
-
-    .skin-overlays-spinner-icon {
-        @apply block size-4.5 animate-spin text-white drop-shadow-skin-spinner;
-    }
-
-    .skin-overlays-error-layer {
-        @apply absolute inset-0 grid place-items-center p-6;
-    }
-
-    .skin-overlays-error-scrim {
-        @apply absolute inset-0 bg-black/60 backdrop-blur-lg backdrop-saturate-125;
-    }
-
-    .skin-overlays-error-dialog {
-        @apply relative w-[calc(100%-24px)] max-w-72 rounded-[28px] bg-skin-surface p-6 text-white;
-    }
-
-    .skin-overlays-error-button {
-        @apply rounded-full bg-white px-4 py-1.5 text-[13px] font-medium text-black outline-2 -outline-offset-2 outline-transparent transition-[background-color] duration-150 hover:bg-white/85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
-    }
-
-    .skin-overlays-title {
-        @apply pointer-events-none absolute top-2 left-4 max-w-[60%] truncate text-[13px] text-white/85;
-    }
-</style>

@@ -10,7 +10,7 @@ defineOptions({
   inheritAttrs: false,
 })
 
-const props = withDefaults(defineProps<DropdownMenuContentProps & { class?: HTMLAttributes['class'] }>(), {
+const props = withDefaults(defineProps<DropdownMenuContentProps & { class?: HTMLAttributes['class'] } & { to?: string | HTMLElement }>(), {
   sideOffset: 4,
 })
 const emits = defineEmits<DropdownMenuContentEmits>()
@@ -21,7 +21,7 @@ const forwarded = useForwardPropsEmits(delegatedProps, emits)
 </script>
 
 <template>
-  <DropdownMenuPortal>
+  <DropdownMenuPortal :to="props.to">
     <DropdownMenuContent
       data-uipkge
       data-slot="dropdown-menu-content"

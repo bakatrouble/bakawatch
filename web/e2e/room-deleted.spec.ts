@@ -81,15 +81,16 @@ test('a deleted room is not recreated by a reconnect, and each viewer surface sa
     }
 
     const dialog = await openDeleteRoomDialog(page);
-    await dialog.getByRole('textbox', { name: 'confirm slug' }).fill(roomId);
-    await dialog.getByRole('button', { name: 'Delete room' }).click();
+    await dialog.getByTestId('room-delete-slug').fill(roomId);
+    await dialog.getByTestId('room-delete-confirm').click();
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
 
     for (const { surface, viewerPage } of watched) {
+        // eslint-disable-next-line no-restricted-syntax -- server-defined room state text; the only signal
         await expect(
-            viewerPage.getByText('This room was deleted.', { exact: true }),
+            viewerPage.getByTestId('room-error-message'),
             `${surface} page shows the deletion`,
-        ).toBeVisible({ timeout: TIMEOUTS.ui });
+        ).toHaveText('This room was deleted.', { timeout: TIMEOUTS.ui });
     }
 
     // The reconnect backoff starts at about 500 ms: wait past it, then check
@@ -106,8 +107,8 @@ test('a deleted room stays deleted when its URL is reopened', async ({ page, bro
     const roomId = await createRandomRoom(page);
 
     const dialog = await openDeleteRoomDialog(page);
-    await dialog.getByRole('textbox', { name: 'confirm slug' }).fill(roomId);
-    await dialog.getByRole('button', { name: 'Delete room' }).click();
+    await dialog.getByTestId('room-delete-slug').fill(roomId);
+    await dialog.getByTestId('room-delete-confirm').click();
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
 
     const viewer = await browser.newContext();
@@ -117,11 +118,11 @@ test('a deleted room stays deleted when its URL is reopened', async ({ page, bro
     const roomPage = await viewer.newPage();
     const roomWatch = await watchSocket(roomPage);
     await roomPage.goto(`/room/${roomId}`);
-    await expect(roomPage.getByText('This room does not exist.', { exact: true })).toBeVisible({
+    await expect(roomPage.getByTestId('room-not-found-toast')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
     await expect(roomPage).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
-    await expect(roomPage.getByRole('region', { name: 'player', exact: true })).toHaveCount(0);
+    await expect(roomPage.getByTestId('room-player')).toHaveCount(0);
     expect(roomWatch.rejections, 'the room page was refused as room_not_found').toEqual([
         'room_not_found',
     ]);
@@ -131,10 +132,11 @@ test('a deleted room stays deleted when its URL is reopened', async ({ page, bro
         const viewerPage = await viewer.newPage();
         const watch = await watchSocket(viewerPage);
         await viewerPage.goto(`/room/${roomId}/${surface}`);
+        // eslint-disable-next-line no-restricted-syntax -- server-defined room state text; the only signal
         await expect(
-            viewerPage.getByText('This room does not exist.', { exact: true }),
+            viewerPage.getByTestId('room-error-message'),
             `${surface} page says the room does not exist`,
-        ).toBeVisible({ timeout: TIMEOUTS.ui });
+        ).toHaveText('This room does not exist.', { timeout: TIMEOUTS.ui });
         await expect
             .poll(() => watch.rejections, { timeout: TIMEOUTS.ui })
             .toEqual(['room_not_found']);

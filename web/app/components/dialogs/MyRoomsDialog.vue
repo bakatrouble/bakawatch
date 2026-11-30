@@ -1,5 +1,5 @@
 <script setup lang="ts">
-    import { EyeIcon, PlayIcon } from '@lucide/vue';
+    import { Eye, Play } from '@lucide/vue';
     import { storeToRefs } from 'pinia';
     import { computed } from 'vue';
     import {
@@ -68,12 +68,18 @@
 
 <template>
     <ui-dialog :open="isOpen" @update:open="onOpenChange">
-        <dialog-content>
+        <dialog-content data-testid="my-rooms-dialog">
             <dialog-header>
                 <dialog-title>My rooms</dialog-title>
                 <dialog-description>Every room your account owns, newest first.</dialog-description>
             </dialog-header>
-            <loading-rows v-if="loading" label="Loading rooms" :rows="3" row-class="h-14" />
+            <loading-rows
+                v-if="loading"
+                label="Loading rooms"
+                :rows="3"
+                row-class="h-14"
+                data-testid="my-rooms-loading"
+            />
             <p v-else-if="error !== null" class="py-4 text-center text-sm text-destructive">
                 {{ error }}
             </p>
@@ -96,6 +102,7 @@
                             <router-link
                                 :to="{ name: 'room', params: { id: room.roomId } }"
                                 class="my-rooms-link"
+                                :data-testid="`my-room-link-${room.roomId}`"
                                 @click="close"
                             >
                                 <span class="my-rooms-thumb">
@@ -105,16 +112,16 @@
                                         :alt="`Currently playing in ${roomTitle(room.roomId, room.displayName)}`"
                                         class="size-full object-cover"
                                     >
-                                    <play-icon
+                                    <play
                                         v-else
                                         class="size-5 text-muted-foreground"
                                         aria-hidden="true"
                                     />
                                 </span>
                                 <span class="min-w-0 flex-1">
-                                    <span class="block truncate text-sm font-medium">{{
-                                        roomTitle(room.roomId, room.displayName)
-                                    }}</span>
+                                    <span class="block truncate text-sm font-medium">
+                                        {{ roomTitle(room.roomId, room.displayName) }}
+                                    </span>
                                     <span v-if="room.displayName" class="my-rooms-room-id">
                                         {{ room.roomId }}
                                     </span>
@@ -122,7 +129,7 @@
                                         v-if="currentlyPlaying(room) !== null"
                                         class="block truncate text-xs text-muted-foreground"
                                     >
-                                        Currently playing: {{ currentlyPlaying(room) }}
+                                        Currently playing:{{ currentlyPlaying(room) }}
                                     </span>
                                     <span
                                         v-else
@@ -134,8 +141,9 @@
                                 <span
                                     class="my-rooms-viewers"
                                     :aria-label="`${room.viewerCount} viewers`"
+                                    :data-testid="`my-room-viewers-${room.roomId}`"
                                 >
-                                    <eye-icon class="size-3.5" aria-hidden="true" />
+                                    <eye class="size-3.5" aria-hidden="true" />
                                     {{ room.viewerCount }}
                                 </span>
                             </router-link>

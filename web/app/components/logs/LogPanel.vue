@@ -9,7 +9,7 @@ Read-only; no mutations are sent from the log.
 </script>
 
 <template>
-    <section class="flex min-h-0 flex-col gap-2" aria-label="action log">
+    <section class="flex min-h-0 flex-col gap-2" aria-label="action log" data-testid="action-log">
         <p v-if="!props.embedded" class="meta-muted">
             {{ props.controller.entries.value.length }} actions
         </p>

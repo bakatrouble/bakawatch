@@ -86,17 +86,22 @@ controller.clearPreview. Results arrive on the // controller via the client subs
 <template>
     <ui-dialog :open="open" @update:open="onOpenChange">
         <dialog-content
+            data-testid="playlist-import-dialog"
             :show-close-button="!previewPending"
             @escape-key-down="guardDismiss"
             @pointer-down-outside="guardDismiss"
         >
             <dialog-header>
                 <dialog-title>Import playlist</dialog-title>
-                <dialog-description
-                    >Choose the entries to add to the room playlist.</dialog-description
-                >
+                <dialog-description>
+                    Choose the entries to add to the room playlist.
+                </dialog-description>
             </dialog-header>
-            <section class="flex flex-col gap-2" aria-label="playlist import">
+            <section
+                class="flex flex-col gap-2"
+                aria-label="playlist import"
+                data-testid="playlist-import-preview"
+            >
                 <loading-rows
                     v-if="previewPending"
                     label="Loading preview"
@@ -108,10 +113,11 @@ controller.clearPreview. Results arrive on the // controller via the client subs
                 </p>
                 <template v-if="preview">
                     <p v-if="preview.truncated" class="text-xs text-amber-300">
-                        Showing the first {{ preview.entries.length }} entries — the list was cut at
+                        Showing the first{{ preview.entries.length }} entries — the list was cut at
                         the import cap<template v-if="preview.totalCount !== null">
-                            of {{ preview.totalCount }}</template
-                        >.
+                            of{{ preview.totalCount }}
+                        </template>
+                        .
                     </p>
                     <div class="row-2">
                         <ui-button
@@ -122,9 +128,9 @@ controller.clearPreview. Results arrive on the // controller via the client subs
                         >
                             Select all
                         </ui-button>
-                        <span class="text-xs text-muted-foreground"
-                            >{{ selected.length }} selected</span
-                        >
+                        <span class="text-xs text-muted-foreground">
+                            {{ selected.length }} selected
+                        </span>
                     </div>
                     <ul v-if="entries.length > 0" class="max-h-80 space-y-1 overflow-y-auto">
                         <li
@@ -147,9 +153,9 @@ controller.clearPreview. Results arrive on the // controller via the client subs
                                 alt=""
                                 class="h-8 w-14 shrink-0 rounded object-cover"
                             >
-                            <span class="min-w-0 flex-1 truncate" :title="entry.title">{{
-                                entry.title
-                            }}</span>
+                            <span class="min-w-0 flex-1 truncate" :title="entry.title">
+                                {{ entry.title }}
+                            </span>
                             <span v-if="entry.duplicate" class="meta-muted">
                                 already in playlist
                             </span>
@@ -163,19 +169,26 @@ controller.clearPreview. Results arrive on the // controller via the client subs
                         {{ importError }}
                     </p>
                     <p v-if="importResult" class="text-xs text-muted-foreground" role="status">
-                        Added {{ importResult.added.length }}, skipped
+                        Added{{ importResult.added.length }}, skipped
                         {{ importResult.skipped.length }}, failed
                         {{ importResult.failed.length }}.
                     </p>
                 </template>
             </section>
             <dialog-footer v-if="preview">
-                <ui-button type="button" variant="secondary" size="xs" @click="dismiss"
-                    >Cancel</ui-button
+                <ui-button
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    data-testid="playlist-import-cancel"
+                    @click="dismiss"
                 >
+                    Cancel
+                </ui-button>
                 <ui-button
                     type="button"
                     size="xs"
+                    data-testid="playlist-import-submit"
                     :disabled="selected.length === 0 || importPending"
                     @click="onImport"
                 >

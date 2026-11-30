@@ -15,6 +15,20 @@ const SUBTITLE_LANGUAGE_KEY = 'bakawatch.subtitleLanguage';
 const POINTER_ACTIVATION_KEY = 'bakawatch.pointerActivation';
 const POINTER_KEY_KEY = 'bakawatch.pointerKey';
 const POINTER_SHARING_KEY = 'bakawatch.pointerSharing';
+const SIDEBAR_WIDTH_KEY = 'bakawatch.sidebarWidth';
+
+// Desktop room sidebar width in px (22rem by default). Clamped to a range that keeps
+// the stage usable on the current window.
+export const SIDEBAR_WIDTH_DEFAULT = 352;
+export const SIDEBAR_WIDTH_MIN = 280;
+export const SIDEBAR_WIDTH_MAX = 640;
+const SIDEBAR_MIN_STAGE_PX = 360;
+
+export function clampSidebarWidth(px: number): number {
+    const windowLimit = window.innerWidth - SIDEBAR_MIN_STAGE_PX;
+    const upper = Math.min(SIDEBAR_WIDTH_MAX, windowLimit);
+    return Math.round(Math.min(Math.max(px, SIDEBAR_WIDTH_MIN), upper));
+}
 
 // 'sheet': the sidebar opens as a bottom sheet under the video (default).
 // 'panel': the sidebar slides in from the right and pushes the video.
@@ -113,11 +127,12 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
             onError: () => undefined,
         },
     );
-    const mobileRoomLayout = computed<MobileRoomLayout>(() => stored.value);
-
-    function setMobileRoomLayout(layout: MobileRoomLayout): void {
-        stored.value = layout;
-    }
+    const mobileRoomLayout = computed<MobileRoomLayout>({
+        get: () => stored.value,
+        set: (layout) => {
+            stored.value = layout;
+        },
+    });
 
     // Player volume (0..1) and mute, applied to every player and kept across reloads.
     const storedVolume = useLocalStorage<number>(PLAYER_VOLUME_KEY, DEFAULT_PLAYER_VOLUME, {
@@ -162,11 +177,12 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         flush: 'sync',
         onError: () => undefined,
     });
-    const ambientLight = computed<boolean>(() => storedAmbient.value);
-
-    function setAmbientLight(enabled: boolean): void {
-        storedAmbient.value = enabled;
-    }
+    const ambientLight = computed<boolean>({
+        get: () => storedAmbient.value,
+        set: (enabled) => {
+            storedAmbient.value = enabled;
+        },
+    });
 
     // Subtitles: on/off by choice (null = no choice yet) and the preferred
     // language of the last track the viewer picked.
@@ -238,31 +254,48 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         flush: 'sync',
         onError: () => undefined,
     });
-    const pointerActivation = computed<PointerActivation>(() => storedActivation.value);
+    const pointerActivation = computed<PointerActivation>({
+        get: () => storedActivation.value,
+        set: (activation) => {
+            storedActivation.value = activation;
+        },
+    });
     const pointerKey = computed<string>(() => storedPointerKey.value);
-    const pointerSharing = computed<boolean>(() => storedPointerSharing.value);
+    const pointerSharing = computed<boolean>({
+        get: () => storedPointerSharing.value,
+        set: (enabled) => {
+            storedPointerSharing.value = enabled;
+        },
+    });
 
-    function setPointerActivation(activation: PointerActivation): void {
-        storedActivation.value = activation;
-    }
-
+    // Sanitises the code (trimmed, length-capped) before it is stored.
     function setPointerKey(code: string): void {
         storedPointerKey.value = parsePointerKey(code);
     }
 
-    function setPointerSharing(enabled: boolean): void {
-        storedPointerSharing.value = enabled;
+    // Desktop sidebar width, kept across reloads; a stored value outside the range is clamped.
+    const storedSidebarWidth = useLocalStorage<number>(SIDEBAR_WIDTH_KEY, SIDEBAR_WIDTH_DEFAULT, {
+        writeDefaults: false,
+        listenToStorageChanges: false,
+        flush: 'sync',
+    });
+    const sidebarWidth = computed<number>(() => {
+        const stored = Number(storedSidebarWidth.value);
+        return clampSidebarWidth(Number.isFinite(stored) ? stored : SIDEBAR_WIDTH_DEFAULT);
+    });
+    function setSidebarWidth(px: number): void {
+        storedSidebarWidth.value = clampSidebarWidth(px);
     }
 
     return {
         mobileRoomLayout,
-        setMobileRoomLayout,
+        sidebarWidth,
+        setSidebarWidth,
         playerVolume,
         playerMuted,
         setPlayerVolume,
         setPlayerMuted,
         ambientLight,
-        setAmbientLight,
         subtitlesEnabled,
         subtitleLanguage,
         setSubtitlesEnabled,
@@ -270,8 +303,6 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         pointerActivation,
         pointerKey,
         pointerSharing,
-        setPointerActivation,
         setPointerKey,
-        setPointerSharing,
     };
 });

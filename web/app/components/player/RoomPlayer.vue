@@ -217,6 +217,7 @@
             v-if="autoplayBlocked && youtubeVideoId === null"
             type="button"
             class="absolute inset-0 m-auto size-fit rounded bg-black/70 px-4 py-2 text-sm text-white"
+            data-testid="click-to-play-prompt"
             @click="resumeFromPrompt"
         >
             Click to play

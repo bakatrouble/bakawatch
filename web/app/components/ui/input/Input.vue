@@ -3,7 +3,7 @@ import type { Component, HTMLAttributes } from 'vue'
 import { computed, ref, useAttrs, useSlots } from 'vue'
 import { useVModel } from '@vueuse/core'
 import { cn } from '@/lib/utils'
-import { X, Eye, EyeOff } from 'lucide-vue-next'
+import { Eye, EyeOff, X } from '@lucide/vue';
 
 defineOptions({
   inheritAttrs: false,
@@ -262,7 +262,7 @@ function togglePassword() {
           @mousedown.prevent="handleClear"
           @click="handleClear"
         >
-          <X class="size-4" aria-hidden="true" />
+          <x  class="size-4" aria-hidden="true" />
         </button>
 
         <button
@@ -274,8 +274,8 @@ function togglePassword() {
           @mousedown.prevent="togglePassword"
           @click="togglePassword"
         >
-          <EyeOff v-if="passwordVisible" class="size-4" aria-hidden="true" />
-          <Eye v-else class="size-4" aria-hidden="true" />
+          <eye-off  v-if="passwordVisible" class="size-4" aria-hidden="true" />
+          <eye  v-else class="size-4" aria-hidden="true" />
         </button>
 
         <span v-if="showCountDisplay" class="text-muted-foreground pointer-events-none text-xs select-none">

@@ -40,7 +40,7 @@ confirming. The typed value is emitted so the // caller sends exactly what the u
 
 <template>
     <ui-dialog :open="true" @update:open="onOpenChange">
-        <dialog-content>
+        <dialog-content data-testid="delete-room-dialog">
             <dialog-header>
                 <dialog-title>{{ `Delete room “${props.slug}”?` }}</dialog-title>
                 <dialog-description>
@@ -54,6 +54,7 @@ confirming. The typed value is emitted so the // caller sends exactly what the u
                 type="text"
                 placeholder="room slug"
                 aria-label="confirm slug"
+                data-testid="room-delete-slug"
             />
             <p v-if="props.serverError" class="form-error">
                 {{ props.serverError }}
@@ -65,6 +66,7 @@ confirming. The typed value is emitted so the // caller sends exactly what the u
                 <ui-button
                     type="button"
                     variant="destructive"
+                    data-testid="room-delete-confirm"
                     :disabled="!matches || props.busy"
                     @click="onConfirm"
                 >

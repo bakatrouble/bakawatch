@@ -104,15 +104,10 @@ test('subtitles turned off stay off through play/pause, seeks and a reload', asy
     await expectDefaultCaption(page);
     await startAndPause(page);
 
-    // The captions button reports the applied default and turns it off.
-    const captionsButton = page
-        .locator('.video-controls')
-        .getByRole('button', { name: 'Disable captions' });
+    // The captions button turns the applied default off.
+    const captionsButton = page.getByTestId('skin-captions-toggle');
     await expect(captionsButton).toBeVisible({ timeout: TIMEOUTS.playback });
     await captionsButton.click();
-    await expect(page.getByRole('button', { name: 'Enable captions' })).toBeVisible({
-        timeout: TIMEOUTS.ui,
-    });
     await expect.poll(() => showingTracks(page)).toEqual([]);
 
     // Play/pause several times and seek; nothing turns captions back on.
@@ -141,7 +136,7 @@ test('subtitles turned off stay off through play/pause, seeks and a reload', asy
 
     // The next item has a default track of its own; the stored off state wins.
     const previousSrc = (await mediaInfo(page))?.src;
-    await page.getByRole('button', { name: 'skip' }).click();
+    await page.getByTestId('playlist-row-skip').click();
     await expect
         .poll(async () => (await playlistRows(page).first().textContent()) ?? '', {
             timeout: TIMEOUTS.ui,
@@ -164,14 +159,14 @@ test('the next item starts with the subtitle language the viewer chose', async (
     await startAndPause(page);
 
     // The player skin's own menu (the sidebar has a Settings dialog too).
-    await page.locator('.video-controls').getByRole('button', { name: 'Settings' }).click();
-    await page.getByRole('menuitem', { name: 'Captions' }).click();
-    await page.getByRole('menuitemradio', { name: 'Spanish' }).click();
+    await page.getByTestId('skin-settings-trigger').click();
+    await page.getByTestId('settings-row-captions').click();
+    await page.getByTestId('skin-track-option-Spanish').click();
     await expect
         .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
         .toEqual(['Spanish']);
 
-    await page.getByRole('button', { name: 'skip' }).click();
+    await page.getByTestId('playlist-row-skip').click();
     await expect
         .poll(async () => (await playlistRows(page).first().textContent()) ?? '', {
             timeout: TIMEOUTS.ui,

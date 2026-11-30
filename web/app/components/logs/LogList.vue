@@ -13,21 +13,25 @@ set. Read-only; the server caps the length.
 
 <template>
     <ul v-if="props.entries.length > 0" class="log-list">
-        <li v-for="entry in props.entries" :key="entry.id" class="log-list-item">
+        <li
+            v-for="entry in props.entries"
+            :key="entry.id"
+            class="log-list-item"
+            :data-testid="`room-log-entry-${entry.action}`"
+        >
             <div class="flex flex-wrap items-baseline gap-x-2">
-                <span class="shrink-0 font-mono text-xs text-muted-foreground">{{
-                    formatLogTime(entry.at)
-                }}</span>
-                <span class="max-w-32 meta-muted truncate" :title="actorLabel(entry)">{{
-                    actorLabel(entry)
-                }}</span>
+                <span class="shrink-0 font-mono text-xs text-muted-foreground">
+                    {{ formatLogTime(entry.at) }}
+                </span>
+                <span class="max-w-32 meta-muted truncate" :title="actorLabel(entry)">
+                    {{ actorLabel(entry) }}
+                </span>
                 <span
                     class="min-w-0 flex-1 wrap-break-word text-card-foreground"
                     :title="entry.action"
-                    >{{
-                        describeAction(entry)
-                    }}</span
                 >
+                    {{ describeAction(entry) }}
+                </span>
             </div>
             <p v-if="entry.error" class="mt-0.5 pl-1 text-xs text-destructive">{{ entry.error }}</p>
         </li>

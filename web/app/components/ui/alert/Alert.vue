@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HTMLAttributes } from 'vue'
-import { AlertCircle, CheckCircle, Info, TriangleAlert } from 'lucide-vue-next'
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from '@lucide/vue';
 import { cn } from '@/lib/utils'
 import { alertVariants } from './alert.variants'
 
@@ -21,10 +21,10 @@ const props = defineProps<{
       Icons and composition children must be direct root descendants so the
       `[&>svg]` absolute layout in alertVariants can position and pad correctly.
     -->
-    <AlertCircle v-if="icon === 'error'" class="size-4" aria-hidden="true" />
-    <CheckCircle v-else-if="icon === 'success'" class="size-4" aria-hidden="true" />
-    <TriangleAlert v-else-if="icon === 'warning'" class="size-4" aria-hidden="true" />
-    <Info v-else-if="icon === 'info'" class="size-4" aria-hidden="true" />
+    <circle-alert  v-if="icon === 'error'" class="size-4" aria-hidden="true" />
+    <circle-check  v-else-if="icon === 'success'" class="size-4" aria-hidden="true" />
+    <triangle-alert  v-else-if="icon === 'warning'" class="size-4" aria-hidden="true" />
+    <info  v-else-if="icon === 'info'" class="size-4" aria-hidden="true" />
 
     <p v-if="title" data-uipkge data-slot="alert-title" class="mb-1 text-sm leading-none font-medium tracking-tight">
       {{ title }}

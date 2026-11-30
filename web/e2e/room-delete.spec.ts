@@ -14,10 +14,10 @@ import {
 async function createSlugRoom(page: Parameters<typeof createRandomRoom>[0], slug: string) {
     await registerViaApi(page.context());
     await page.goto('/');
-    await page.getByRole('textbox', { name: 'custom slug' }).fill(slug);
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByTestId('landing-room-input').fill(slug);
+    await page.getByTestId('landing-go-button').click();
     await expect(page).toHaveURL(new RegExp(`/room/${slug}$`), { timeout: TIMEOUTS.ui });
-    await expect(page.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
+    await expect(page.getByTestId('playlist-media-url-input')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
 }
@@ -37,10 +37,10 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
     await expectReady(viewerPage, 0);
 
     const dialog = await openDeleteRoomDialog(page);
-    const confirm = dialog.getByRole('button', { name: 'Delete room' });
+    const confirm = dialog.getByTestId('room-delete-confirm');
     await expect(confirm).toBeDisabled();
 
-    const slugInput = dialog.getByRole('textbox', { name: 'confirm slug' });
+    const slugInput = dialog.getByTestId('room-delete-slug');
     await slugInput.fill('not-the-slug');
     await expect(confirm).toBeDisabled();
 
@@ -52,32 +52,30 @@ test('room deletion needs the typed slug and removes the room for everyone', asy
     // The other tab is told by room:deleted, shows the reason as a toast, and
     // leaves the room too.
     await expect(viewerPage).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
-    await expect(viewerPage.getByText('This room was deleted.', { exact: true })).toBeVisible({
+    await expect(viewerPage.getByTestId('room-deleted-toast')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
 
     // The slug no longer resolves: reopening it says the room does not exist.
     // The join is refused as room_not_found and the room is not recreated.
     await page.goto(`/room/${roomId}`);
-    await expect(page.getByText('This room does not exist.', { exact: true })).toBeVisible({
+    await expect(page.getByTestId('room-not-found-toast')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
-    await expect(page.getByRole('region', { name: 'player', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('room-player')).toHaveCount(0);
 
     await viewer.close();
 });
 
 test('a randomly created room can be deleted with its slug confirmation', async ({ page }) => {
     const roomId = await createRandomRoom(page);
-    await expect(page.getByRole('heading', { level: 1 })).toContainText(roomId, {
-        timeout: TIMEOUTS.ui,
-    });
+    await expect(page.locator('.room-layout')).toBeVisible({ timeout: TIMEOUTS.ui });
     const dialog = await openDeleteRoomDialog(page);
-    const confirm = dialog.getByRole('button', { name: 'Delete room' });
+    const confirm = dialog.getByTestId('room-delete-confirm');
 
     await expect(confirm).toBeDisabled();
-    await dialog.getByRole('textbox', { name: 'confirm slug' }).fill(roomId);
+    await dialog.getByTestId('room-delete-slug').fill(roomId);
     await expect(confirm).toBeEnabled();
     await confirm.click();
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });

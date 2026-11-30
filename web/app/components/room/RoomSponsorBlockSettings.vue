@@ -1,17 +1,11 @@
 <script setup lang="ts">
     import { computed } from 'vue';
+    import { Switch as UiSwitch } from '@/components/ui/switch';
     // Room settings: the SponsorBlock section. The owner switches
     // SponsorBlock on or off for the room and picks Skip, Show only, or Off per
     // category. Every change is a PATCH; the snapshot that answers it updates the
     // list, so the section never guesses the stored state.
-    import {
-        SelectContent,
-        SelectItem,
-        SelectTrigger,
-        SelectValue,
-        Select as UiSelect,
-    } from '@/components/ui/select';
-    import { Switch as UiSwitch } from '@/components/ui/switch';
+    import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
     import type { RoomSecurityController } from '../../composables/useRoomSecurity';
     import {
         SPONSOR_CATEGORIES,
@@ -56,40 +50,44 @@
             viewer skips together. Owners and co-hosts can cancel or undo a skip.
         </p>
         <div class="row-2">
-            <span class="text-xs text-muted-foreground" id="sponsorblock-enabled-label"
-                >SponsorBlock in this room</span
-            >
+            <span class="text-sm text-foreground" id="sponsorblock-enabled-label">
+                SponsorBlock in this room
+            </span>
             <ui-switch
+                data-testid="room-settings-sponsorblock"
                 :model-value="settings.enabled"
                 aria-labelledby="sponsorblock-enabled-label"
                 :disabled="pending"
                 @update:model-value="onToggle"
             />
         </div>
-        <div
-            v-for="category in SPONSOR_CATEGORIES"
-            :key="category"
-            class="row-2"
-            :class="settings.enabled ? '' : 'opacity-60'"
-        >
-            <span :id="`sponsorblock-${category}-label`" class="text-xs text-muted-foreground">{{
-                categoryLabel(category)
-            }}</span>
-            <ui-select
-                :model-value="sponsorModeOf(settings, category)"
-                :disabled="pending"
-                @update:model-value="(value: unknown) => onMode(category, value)"
-            >
-                <select-trigger class="w-36" :aria-labelledby="`sponsorblock-${category}-label`">
-                    <select-value :placeholder="`${categoryLabel(category)} mode`" />
-                </select-trigger>
-                <select-content>
-                    <select-item v-for="item in modeItems" :key="item.value" :value="item.value">
+        <template v-if="settings.enabled">
+            <div v-for="category in SPONSOR_CATEGORIES" :key="category" class="row-2">
+                <span :id="`sponsorblock-${category}-label`" class="text-sm text-foreground">
+                    {{ categoryLabel(category) }}
+                </span>
+                <toggle-group
+                    class="ml-auto"
+                    type="single"
+                    variant="outline"
+                    size="sm"
+                    :model-value="sponsorModeOf(settings, category)"
+                    :disabled="pending"
+                    :aria-labelledby="`sponsorblock-${category}-label`"
+                    :data-testid="`sponsorblock-${category}-mode`"
+                    @update:model-value="(value: unknown) => onMode(category, value)"
+                >
+                    <toggle-group-item
+                        v-for="item in modeItems"
+                        :key="item.value"
+                        :value="item.value"
+                        :data-testid="`sponsorblock-mode-option-${item.value}`"
+                    >
                         {{ item.label }}
-                    </select-item>
-                </select-content>
-            </ui-select>
-        </div>
+                    </toggle-group-item>
+                </toggle-group>
+            </div>
+        </template>
     </section>
 </template>
 

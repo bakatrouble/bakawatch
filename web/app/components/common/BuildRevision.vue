@@ -10,6 +10,6 @@
     @reference "../../style.css";
 
     .build-revision {
-        @apply font-mono;
+        @apply font-mono ml-2;
     }
 </style>

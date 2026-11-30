@@ -11,12 +11,10 @@ interface SubtitleStyle {
     font: SubtitleFont;
     /** 50 to 200 in steps of 10; 100 matches the default cue size. */
     sizePercent: number;
-    /** Hex #rrggbb text colour. */
+    /** Hex #rrggbb or #rrggbbaa text colour. */
     color: string;
-    /** Hex #rrggbb cue-box background. */
+    /** Hex #rrggbb or #rrggbbaa cue-box background; the alpha byte is the box opacity. */
     background: string;
-    /** 0 to 100. */
-    backgroundOpacity: number;
     align: SubtitleAlign;
 }
 
@@ -26,8 +24,8 @@ const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
     font: 'sans',
     sizePercent: 100,
     color: '#ffffff',
-    background: '#000000',
-    backgroundOpacity: 75,
+    // 75% opacity (0xbf = 191 of 255).
+    background: '#000000bf',
     align: 'center',
 };
 
@@ -35,7 +33,7 @@ const FONTS: readonly SubtitleFont[] = ['sans', 'serif', 'mono'];
 const ALIGNS: readonly SubtitleAlign[] = ['left', 'center', 'right'];
 
 function isHexColor(value: unknown): value is string {
-    return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
+    return typeof value === 'string' && /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(value);
 }
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
@@ -61,16 +59,10 @@ function parseSubtitleStyle(raw: unknown): SubtitleStyle {
     const background = isHexColor(input.background)
         ? input.background
         : DEFAULT_SUBTITLE_STYLE.background;
-    const backgroundOpacity = clampInt(
-        input.backgroundOpacity,
-        0,
-        100,
-        DEFAULT_SUBTITLE_STYLE.backgroundOpacity,
-    );
     const align = ALIGNS.includes(input.align as SubtitleAlign)
         ? (input.align as SubtitleAlign)
         : DEFAULT_SUBTITLE_STYLE.align;
-    return { font, sizePercent, color, background, backgroundOpacity, align };
+    return { font, sizePercent, color, background, align };
 }
 
 function serializeSubtitleStyle(style: SubtitleStyle): string {
@@ -79,7 +71,6 @@ function serializeSubtitleStyle(style: SubtitleStyle): string {
         sizePercent: style.sizePercent,
         color: style.color,
         background: style.background,
-        backgroundOpacity: style.backgroundOpacity,
         align: style.align,
     });
 }
@@ -139,18 +130,26 @@ const FONT_STACKS: Record<SubtitleFont, string> = {
 };
 
 function hexToRgb(hex: string): [number, number, number] {
-    const clean = hex.slice(1);
-    const num = Number.parseInt(clean, 16);
+    const num = Number.parseInt(hex.slice(1, 7), 16);
     if (!Number.isFinite(num)) {
         return [0, 0, 0];
     }
     return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
 }
 
+/** Alpha from #rrggbbaa; 1 for #rrggbb. */
+function hexToAlpha(hex: string): number {
+    if (hex.length !== 9) {
+        return 1;
+    }
+    const alpha = Number.parseInt(hex.slice(7, 9), 16);
+    return Number.isFinite(alpha) ? alpha / 255 : 1;
+}
+
 /** CSS for the cue overlay box (and the settings preview) from settings. */
 export function subtitleOverlayStyle(style: SubtitleStyle): CSSProperties {
     const [r, g, b] = hexToRgb(style.background);
-    const alpha = Math.min(1, Math.max(0, style.backgroundOpacity / 100));
+    const alpha = hexToAlpha(style.background);
     return {
         fontFamily: FONT_STACKS[style.font],
         fontSize: `calc(1.125rem * ${style.sizePercent / 100})`,

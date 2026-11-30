@@ -50,14 +50,14 @@ test('volume and mute are saved per device and applied after a reload and to the
     await expectPlaying(page);
     await revealControls(page);
     // Lower the volume with the slider's keys (0.05 a step), then mute.
-    await page.getByRole('button', { name: 'Mute' }).hover();
-    const slider = page.getByRole('slider', { name: 'Volume' });
+    await page.getByTestId('skin-mute-button').hover();
+    const slider = page.getByTestId('skin-volume-slider').getByRole('slider');
     await slider.focus();
     for (let step = 0; step < 6; step += 1) {
         await slider.press('ArrowDown');
     }
-    await page.getByRole('button', { name: 'Mute' }).click();
-    await expect(page.getByRole('button', { name: 'Unmute' })).toBeVisible({
+    await page.getByTestId('skin-mute-button').click();
+    await expect(page.getByTestId('skin-mute-button')).toHaveAttribute('aria-label', 'Unmute', {
         timeout: TIMEOUTS.ui,
     });
 
@@ -82,7 +82,8 @@ test('volume and mute are saved per device and applied after a reload and to the
     // The next item of the queue keeps the same state.
     await addMedia(page, MEDIA.short);
     await expectReady(page, 1);
-    await playlistRows(page).nth(0).getByLabel('skip').click();
+    await playlistRows(page).nth(0).getByTestId('playlist-row-skip').click();
+    // eslint-disable-next-line no-restricted-syntax -- the media path identifies which item plays
     await expect(playlistRows(page).nth(0)).toContainText('cors/short.webm', {
         timeout: TIMEOUTS.ui,
     });
@@ -129,8 +130,10 @@ test('an HLS item that loads already muted by device preference still unmutes', 
         });
 
     await revealControls(page);
-    await page.getByRole('button', { name: 'Unmute' }).click();
-    await expect(page.getByRole('button', { name: 'Mute' })).toBeVisible({ timeout: TIMEOUTS.ui });
+    await page.getByTestId('skin-mute-button').click();
+    await expect(page.getByTestId('skin-mute-button')).toHaveAttribute('aria-label', 'Mute', {
+        timeout: TIMEOUTS.ui,
+    });
     await expect
         .poll(() => videoState(page), { timeout: TIMEOUTS.ui })
         .toMatchObject({

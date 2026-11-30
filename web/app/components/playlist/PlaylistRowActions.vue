@@ -2,7 +2,7 @@
 URL line beside the media link. The current row (index 0) gets skip plus the
 advance dropdown; other rows get remove. An errored row gets retry and remove. -->
 <script setup lang="ts">
-    import { EllipsisIcon, RotateCcwIcon, SkipForwardIcon, Trash2Icon } from '@lucide/vue';
+    import { Ellipsis, RotateCcw, SkipForward, Trash2 } from '@lucide/vue';
     import { Button as UiButton } from '@/components/ui/button';
     import {
         DropdownMenu,
@@ -53,9 +53,10 @@ advance dropdown; other rows get remove. An errored row gets retry and remove. -
                 size="icon-xs"
                 aria-label="retry"
                 title="Retry"
+                data-testid="playlist-row-retry"
                 @click="void props.controller.retryItem(props.item.id)"
             >
-                <rotate-ccw-icon class="size-3.5" aria-hidden="true" />
+                <rotate-ccw class="size-3.5" aria-hidden="true" />
             </ui-button>
             <ui-button
                 class="size-6 text-muted-foreground hover:text-destructive"
@@ -64,9 +65,10 @@ advance dropdown; other rows get remove. An errored row gets retry and remove. -
                 size="icon-xs"
                 aria-label="remove"
                 title="Remove"
+                data-testid="playlist-row-remove"
                 @click="void props.controller.removeItem(props.item.id)"
             >
-                <trash2-icon class="size-3.5" aria-hidden="true" />
+                <trash2 class="size-3.5" aria-hidden="true" />
             </ui-button>
         </template>
         <div v-if="props.index === 0" class="flex items-center">
@@ -77,10 +79,11 @@ advance dropdown; other rows get remove. An errored row gets retry and remove. -
                 size="icon-xs"
                 aria-label="skip"
                 title="Skip to next"
+                data-testid="playlist-row-skip"
                 :disabled="props.index >= props.count - 1"
                 @click="props.controller.advanceItem(props.item.id, 'skip')"
             >
-                <skip-forward-icon class="size-3.5" aria-hidden="true" />
+                <skip-forward class="size-3.5" aria-hidden="true" />
             </ui-button>
             <dropdown-menu>
                 <dropdown-menu-trigger as-child>
@@ -91,14 +94,16 @@ advance dropdown; other rows get remove. An errored row gets retry and remove. -
                         size="icon-xs"
                         aria-label="More advance options"
                         title="More advance options"
+                        data-testid="playlist-row-advance-menu"
                     >
-                        <ellipsis-icon class="size-3.5" aria-hidden="true" />
+                        <ellipsis class="size-3.5" aria-hidden="true" />
                     </ui-button>
                 </dropdown-menu-trigger>
                 <dropdown-menu-content align="end">
                     <dropdown-menu-item
                         v-for="menuItem in reAddMenuItems()"
                         :key="menuItem.label"
+                        data-testid="playlist-row-readd"
                         :disabled="menuItem.disabled"
                         @select="menuItem.onSelect()"
                     >
@@ -115,9 +120,10 @@ advance dropdown; other rows get remove. An errored row gets retry and remove. -
             size="icon-xs"
             aria-label="remove"
             title="Remove"
+            data-testid="playlist-row-remove"
             @click="void props.controller.removeItem(props.item.id)"
         >
-            <trash2-icon class="size-3.5" aria-hidden="true" />
+            <trash2 class="size-3.5" aria-hidden="true" />
         </ui-button>
     </div>
 </template>

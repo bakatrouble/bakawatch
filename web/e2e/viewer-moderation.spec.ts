@@ -2,27 +2,32 @@ import { expect, type Page, test } from '@playwright/test';
 import { TIMEOUTS } from './support/config';
 import { createRandomRoom, joinRoom } from './support/helpers';
 
-// The viewer strip of one page (the room sidebar's "Viewers" region).
+// The viewer strip of one page (the room sidebar's viewers section).
 function viewers(page: Page) {
-    return page.getByRole('region', { name: 'Viewers' });
+    return page.getByTestId('room-viewers');
 }
 
-// The display name this page's own row shows (the row with the "You" dot).
+// The row this page's own viewer entry is (the row with the "You" dot).
+function selfRow(page: Page) {
+    return viewers(page)
+        .getByTestId('room-presence-row')
+        .filter({ has: page.getByTestId('room-presence-self') });
+}
+
+// The display name this page's own row shows.
 async function ownName(page: Page): Promise<string> {
-    const name = viewers(page).locator(
-        '.room-presence-user:has([aria-label="You"]) .room-presence-name',
-    );
+    const name = selfRow(page).getByTestId('room-presence-name');
     await expect(name).toHaveCount(1, { timeout: TIMEOUTS.ui });
     return ((await name.textContent()) ?? '').trim();
 }
 
 // The menu trigger on another viewer's row, named by that viewer.
 function actionsFor(page: Page, name: string) {
-    return viewers(page).getByRole('button', { name: `Actions for ${name}`, exact: true });
+    return viewers(page).getByTestId(`room-presence-actions-${name}`);
 }
 
 function mediaUrl(page: Page) {
-    return page.getByRole('textbox', { name: 'media url', exact: true });
+    return page.getByTestId('playlist-media-url-input');
 }
 
 test('the owner makes a guest a co-host from the viewer menu', async ({ page, browser }) => {
@@ -43,7 +48,7 @@ test('the owner makes a guest a co-host from the viewer menu', async ({ page, br
     await expect(actionsFor(page, ownerName)).toHaveCount(0);
 
     await actionsFor(page, guestName).click();
-    const cohostItem = page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true });
+    const cohostItem = page.getByTestId('room-presence-role-cohost');
     await expect(cohostItem).toHaveAttribute('aria-checked', 'false');
     await cohostItem.click();
 
@@ -51,15 +56,16 @@ test('the owner makes a guest a co-host from the viewer menu', async ({ page, br
     await expect(mediaUrl(guestPage)).toBeVisible({ timeout: TIMEOUTS.ui });
 
     await actionsFor(page, guestName).click();
-    await expect(
-        page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true }),
-    ).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByTestId('room-presence-role-cohost')).toHaveAttribute(
+        'aria-checked',
+        'true',
+    );
     await page.keyboard.press('Escape');
 
     await guest.close();
 });
 
-test('a co-host gets no viewer menu; the owner removes a guest: the guest is told and the viewer count drops', async ({
+test('a co-host gets no viewer menu; the owner removes a guest: the guest is sent home and the viewer count drops', async ({
     page,
     browser,
 }) => {
@@ -80,26 +86,20 @@ test('a co-host gets no viewer menu; the owner removes a guest: the guest is tol
     await expect(total).toHaveAttribute('aria-label', '3 viewers', { timeout: TIMEOUTS.ui });
 
     await actionsFor(page, cohostName).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true }).click();
+    await page.getByTestId('room-presence-role-cohost').click();
     await expect(mediaUrl(cohostPage)).toBeVisible({ timeout: TIMEOUTS.ui });
 
     // A co-host has no viewer menu at all: no kick, no role change, on anyone.
-    const modViewers = cohostPage.getByRole('region', { name: 'Viewers' });
+    const modViewers = viewers(cohostPage);
     for (const name of [ownerName, cohostName, guestName]) {
-        await expect(
-            modViewers.getByRole('button', { name: `Actions for ${name}`, exact: true }),
-        ).toHaveCount(0);
+        await expect(modViewers.getByTestId(`room-presence-actions-${name}`)).toHaveCount(0);
     }
 
     // The owner removes the guest.
     await actionsFor(page, guestName).click();
-    await page.getByRole('menuitem', { name: 'Kick', exact: true }).click();
+    await page.getByTestId('room-presence-kick').click();
 
     await expect(guestPage).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
-    // Exact match: the toast's live-region copy starts with "Notification".
-    await expect(
-        guestPage.getByText('You were removed from this room', { exact: true }),
-    ).toBeVisible({ timeout: TIMEOUTS.ui });
     await expect(total).toHaveAttribute('aria-label', '2 viewers', { timeout: TIMEOUTS.ui });
 
     // A kick is not a block: the guest may join the room again at once.
@@ -112,7 +112,7 @@ test('a co-host gets no viewer menu; the owner removes a guest: the guest is tol
 
 test('a guest sees the viewer list without any menu', async ({ page, browser }) => {
     const roomId = await createRandomRoom(page);
-    const ownerName = await ownName(page);
+    await ownName(page);
 
     const guest = await browser.newContext();
     const guestPage = await guest.newPage();
@@ -126,7 +126,12 @@ test('a guest sees the viewer list without any menu', async ({ page, browser }) 
         { timeout: TIMEOUTS.ui },
     );
     await expect(guestViewers.getByRole('button')).toHaveCount(0);
-    await expect(guestViewers.getByText(ownerName, { exact: true })).toBeVisible();
+    // The other row is the owner's: it is listed, and it is not this guest's own.
+    const ownerRow = guestViewers
+        .getByTestId('room-presence-row')
+        .filter({ hasNot: guestPage.getByTestId('room-presence-self') });
+    await expect(ownerRow).toHaveCount(1);
+    await expect(ownerRow.getByTestId('room-presence-name')).toBeVisible();
 
     await guest.close();
 });

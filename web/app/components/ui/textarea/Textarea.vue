@@ -4,7 +4,7 @@ import { provide, computed, ref, nextTick, watch, onMounted } from 'vue'
 import { useId } from 'reka-ui'
 import { useVModel } from '@vueuse/core'
 import { cn } from '@/lib/utils'
-import { Loader, Check, AlertCircle, X } from 'lucide-vue-next'
+import { Check, CircleAlert, LoaderCircle, X } from '@lucide/vue';
 import { Label } from '@/components/ui/label'
 
 export interface TextareaProps {
@@ -522,20 +522,20 @@ onMounted(() => {
         :class="suffix ? 'right-10' : 'right-3'"
         @click="handleClear"
       >
-        <X class="size-4" aria-hidden="true" />
+        <x  class="size-4" aria-hidden="true" />
       </button>
 
       <!-- Loading spinner -->
       <div v-if="loading" class="absolute top-3 right-3 flex items-center justify-center">
-        <Loader class="text-muted-foreground size-4 animate-spin" />
+        <loader-circle  class="text-muted-foreground size-4 animate-spin" />
       </div>
 
       <!-- Success/Error indicators -->
       <div v-if="hasSuccess && !loading" class="text-success absolute top-3 right-3 flex items-center justify-center">
-        <Check class="size-4" aria-hidden="true" />
+        <check  class="size-4" aria-hidden="true" />
       </div>
       <div v-if="hasError && !loading" class="text-destructive absolute top-3 right-3 flex items-center justify-center">
-        <AlertCircle class="size-4" aria-hidden="true" />
+        <circle-alert  class="size-4" aria-hidden="true" />
       </div>
 
       <!-- Show count -->
@@ -565,7 +565,7 @@ onMounted(() => {
         class="text-destructive flex items-center gap-1 text-sm"
         role="alert"
       >
-        <AlertCircle class="size-3 shrink-0" aria-hidden="true" />
+        <circle-alert  class="size-3 shrink-0" aria-hidden="true" />
         {{ msg }}
       </p>
 
@@ -575,7 +575,7 @@ onMounted(() => {
         :key="`success-${i}`"
         class="text-success flex items-center gap-1 text-sm"
       >
-        <Check class="size-3 shrink-0" aria-hidden="true" />
+        <check  class="size-3 shrink-0" aria-hidden="true" />
         {{ msg }}
       </p>
 

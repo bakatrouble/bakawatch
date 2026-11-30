@@ -85,16 +85,18 @@ length from a shared constant.
                     id="account-current"
                     type="password"
                     autocomplete="current-password"
+                    data-testid="account-password-current"
                 />
             </label>
             <label class="field-stack text-sm" for="account-new">
-                New password (min {{ minPassword }} chars)
+                New password (min{{ minPassword }} chars)
                 <ui-input
                     v-model="newPassword"
                     class="input-tint"
                     id="account-new"
                     type="password"
                     autocomplete="new-password"
+                    data-testid="account-password-new"
                 />
             </label>
             <label class="field-stack text-sm" for="account-confirm">
@@ -105,9 +107,15 @@ length from a shared constant.
                     id="account-confirm"
                     type="password"
                     autocomplete="new-password"
+                    data-testid="account-password-confirm"
                 />
             </label>
-            <ui-button class="mt-1 self-start" type="submit" :disabled="busy">
+            <ui-button
+                class="mt-1 self-start"
+                type="submit"
+                :disabled="busy"
+                data-testid="account-password-submit"
+            >
                 {{ busy ? 'Saving…' : props.hasPassword ? 'Change password' : 'Add password' }}
             </ui-button>
         </form>

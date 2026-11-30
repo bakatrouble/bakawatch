@@ -56,7 +56,7 @@ test('shows the click-to-play prompt when no autoplay signal exists and play is 
     await expectReady(page, 0);
     await togglePlayback(page);
 
-    await expect(viewerPage.getByRole('button', { name: 'Click to play' })).toBeVisible({
+    await expect(viewerPage.getByTestId('click-to-play-prompt')).toBeVisible({
         timeout: TIMEOUTS.playback,
     });
     await viewer.close();
@@ -80,6 +80,6 @@ test('skips the click-to-play prompt when the permission reports autoplay grante
     await expect
         .poll(() => attempts(viewerPage), { timeout: TIMEOUTS.playback })
         .toBeGreaterThanOrEqual(3);
-    await expect(viewerPage.getByRole('button', { name: 'Click to play' })).toHaveCount(0);
+    await expect(viewerPage.getByTestId('click-to-play-prompt')).toHaveCount(0);
     await viewer.close();
 });

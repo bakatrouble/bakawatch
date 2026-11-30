@@ -266,7 +266,13 @@
             :invalid="passwordInvalid"
             @submit="onPasswordSubmit"
         />
-        <p v-else-if="error !== ''" class="p-2 text-center text-sm text-red-400">{{ error }}</p>
+        <p
+            v-else-if="error !== ''"
+            data-testid="room-error-message"
+            class="p-2 text-center text-sm text-red-400"
+        >
+            {{ error }}
+        </p>
         <p
             v-if="!connected && error === '' && !needsPassword && !sessionFailed"
             class="p-2 text-center text-sm text-muted-foreground"

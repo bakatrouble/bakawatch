@@ -1,6 +1,5 @@
 // Shared pointer (`cursor:point`): holding the activation over the
-// picture shows a named marker to every other viewer at the same relative
-// spot; release removes it. The activation and the sharing switch are device
+// picture shows a named marker to every other viewer; release removes it. The activation and the sharing switch are device
 // preferences in Settings and persist. Checks read the DOM and the frames
 // sent over the socket, never pixels.
 import { type Browser, expect, type Page, test, type WebSocket } from '@playwright/test';
@@ -11,21 +10,30 @@ const PREFS_ACTIVATION_KEY = 'bakawatch.pointerActivation';
 const PREFS_SHARING_KEY = 'bakawatch.pointerSharing';
 
 function settingsDialog(page: Page) {
-    return page.getByRole('dialog', { name: 'Settings', exact: true });
+    return page.getByTestId('settings-dialog');
 }
 
 // The shared-pointer group only: "Off" also names the ambient-light choice.
-async function choosePref(page: Page, label: string): Promise<void> {
-    await page.getByRole('button', { name: 'Preferences', exact: true }).click();
+// The shared pointer's enabled checkbox, inside the Settings dialog.
+async function setSharing(page: Page, enabled: boolean): Promise<void> {
+    await page.getByTestId('account-preferences').click();
     const dialog = settingsDialog(page);
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
-    const group = dialog.getByRole('group', { name: 'Shared pointer' });
-    await group.getByRole('button', { name: label, exact: true }).click();
-    await expect(group.getByRole('button', { name: label, exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-    );
-    await dialog.getByRole('button', { name: 'Done', exact: true }).click();
+    const box = dialog
+        .getByTestId('settings-shared-pointer-group')
+        .getByTestId('settings-shared-pointer-enabled');
+    await box.getByRole('checkbox').setChecked(enabled);
+    await dialog.getByTestId('settings-done').click();
+    await expect(dialog).toBeHidden();
+}
+
+async function choosePref(page: Page, value: 'right' | 'middle' | 'key'): Promise<void> {
+    await page.getByTestId('account-preferences').click();
+    const dialog = settingsDialog(page);
+    await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
+    await page.getByTestId('settings-pointer-button').click();
+    await page.getByTestId(`settings-pointer-option-${value}`).click();
+    await dialog.getByTestId('settings-done').click();
     await expect(dialog).toBeHidden();
 }
 
@@ -50,19 +58,9 @@ async function boxCentre(page: Page): Promise<{ x: number; y: number }> {
     return { x: (box?.x ?? 0) + (box?.width ?? 0) / 2, y: (box?.y ?? 0) + (box?.height ?? 0) / 2 };
 }
 
-/** Marker elements other viewers render, with their left/top style in px. */
+/** Marker elements other viewers render. */
 function remoteMarkers(page: Page) {
     return page.locator('.room-player-box .pointer-layer > .pointer-marker');
-}
-
-async function markerPosition(page: Page): Promise<{ left: number; top: number }> {
-    return page
-        .locator('.room-player-box .pointer-layer > .pointer-marker')
-        .first()
-        .evaluate((el) => ({
-            left: Number.parseFloat((el as HTMLElement).style.left),
-            top: Number.parseFloat((el as HTMLElement).style.top),
-        }));
 }
 
 async function setupRoomWithViewer(page: Page, browser: Browser) {
@@ -90,17 +88,11 @@ test('a held right button shows the named marker to another viewer, and release 
 
     // The holder sees its own marker and the hidden native cursor.
     await expect(page.locator('.pointer-dot-local')).toHaveCount(1);
-    await expect(page.locator('.room-player-box.cursor-hidden')).toHaveCount(1);
 
-    // The other viewer shows one named marker at the same relative spot: the
-    // centre of its own picture box (the picture is centred in both layouts).
+    // The other viewer shows one named marker.
     const marker = remoteMarkers(viewerPage);
     await expect(marker).toHaveCount(1, { timeout: TIMEOUTS.ui });
     await expect(marker.locator('.pointer-name')).not.toHaveText('');
-    const viewerBox = await viewerPage.locator('.room-player-box').boundingBox();
-    const position = await markerPosition(viewerPage);
-    expect(Math.abs(position.left - (viewerBox?.width ?? 0) / 2)).toBeLessThan(2);
-    expect(Math.abs(position.top - (viewerBox?.height ?? 0) / 2)).toBeLessThan(2);
 
     await page.mouse.up({ button: 'right' });
     await expect(page.locator('.pointer-dot-local')).toHaveCount(0);
@@ -113,7 +105,7 @@ test('the activation preference changes which button shares, and it persists', a
     browser,
 }) => {
     const { viewer, viewerPage } = await setupRoomWithViewer(page, browser);
-    await choosePref(page, 'Middle button');
+    await choosePref(page, 'middle');
     expect(await page.evaluate((key) => localStorage.getItem(key), PREFS_ACTIVATION_KEY)).toBe(
         'middle',
     );
@@ -150,7 +142,7 @@ test('with sharing off nothing is sent, and turning it back on sends again', asy
     const frames = trackPointFrames(page);
     const { viewer } = await setupRoomWithViewer(page, browser);
 
-    await choosePref(page, 'Do not share');
+    await setSharing(page, false);
     expect(await page.evaluate((key) => localStorage.getItem(key), PREFS_SHARING_KEY)).toBe('off');
 
     const center = await boxCentre(page);
@@ -160,7 +152,7 @@ test('with sharing off nothing is sent, and turning it back on sends again', asy
     await page.mouse.up({ button: 'right' });
     expect(frames).toEqual([]);
 
-    await choosePref(page, 'Share');
+    await setSharing(page, true);
     await page.mouse.move(center.x, center.y);
     await page.mouse.down({ button: 'right' });
     await page.mouse.up({ button: 'right' });

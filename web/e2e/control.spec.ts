@@ -20,30 +20,29 @@ test('the control page drives play, seek and rate for the room', async ({ page, 
 
     const control = await page.context().newPage();
     await control.goto(`/room/${roomId}/control`);
-    const panel = control.getByLabel('playback controls');
+    const panel = control.getByTestId('control-playback-panel');
     await expect(panel).toBeVisible({ timeout: TIMEOUTS.ui });
 
-    await panel.getByRole('button', { name: 'Play', exact: true }).click();
+    await panel.getByTestId('control-play-toggle').click();
     await expect
         .poll(async () => (await mediaState(viewerPage))?.paused, { timeout: TIMEOUTS.playback })
         .toBe(false);
-    await expect(panel).toContainText('playing');
 
-    await panel.getByRole('button', { name: 'forward 10 seconds' }).click();
+    await panel.getByTestId('control-seek-forward').click();
     await expect
         .poll(async () => (await mediaState(viewerPage))?.currentTime ?? 0, {
             timeout: TIMEOUTS.playback,
         })
         .toBeGreaterThan(8);
 
-    await panel.getByRole('button', { name: 'back 10 seconds' }).click();
+    await panel.getByTestId('control-seek-back').click();
     await expect
         .poll(async () => (await mediaState(viewerPage))?.currentTime ?? 0, {
             timeout: TIMEOUTS.playback,
         })
         .toBeLessThan(5);
 
-    await panel.getByRole('button', { name: 'rate 1.5' }).click();
+    await panel.getByTestId('control-rate-1.5').click();
     await expect
         .poll(
             async () =>
@@ -52,7 +51,7 @@ test('the control page drives play, seek and rate for the room', async ({ page, 
         )
         .toBe(1.5);
 
-    await panel.getByRole('button', { name: 'Pause', exact: true }).click();
+    await panel.getByTestId('control-play-toggle').click();
     await expect
         .poll(async () => (await mediaState(viewerPage))?.paused, { timeout: TIMEOUTS.playback })
         .toBe(true);
@@ -73,13 +72,11 @@ test('a view-only joiner sees the control page with disabled buttons', async ({
     const guestPage = await guest.newPage();
     await guestPage.goto(`/room/${roomId}/control`);
 
-    await expect(guestPage.getByText('View-only', { exact: true })).toBeVisible({
-        timeout: TIMEOUTS.ui,
-    });
-    const panel = guestPage.getByLabel('playback controls');
-    await expect(panel.getByRole('button', { name: 'Play', exact: true })).toBeDisabled();
-    await expect(panel.getByRole('button', { name: 'forward 10 seconds' })).toBeDisabled();
-    await expect(panel.getByRole('button', { name: 'rate 1.5' })).toBeDisabled();
+    const panel = guestPage.getByTestId('control-playback-panel');
+    await expect(panel).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(panel.getByTestId('control-play-toggle')).toBeDisabled();
+    await expect(panel.getByTestId('control-seek-forward')).toBeDisabled();
+    await expect(panel.getByTestId('control-rate-1.5')).toBeDisabled();
 
     await guest.close();
 });

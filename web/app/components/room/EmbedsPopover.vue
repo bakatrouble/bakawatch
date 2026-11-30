@@ -1,7 +1,7 @@
 <script setup lang="ts">
     // Embeds popover on the sidebar tab row (icon trigger): open links for the room, and for
     // owners and co-hosts the control page as a QR code to scan on a phone.
-    import { CheckIcon, CodeXmlIcon, CopyIcon, ExternalLinkIcon } from '@lucide/vue';
+    import { Check, Code as CodeIcon, Copy, ExternalLink } from '@lucide/vue';
     import QrCode from 'qrcode.vue';
     import { computed, ref } from 'vue';
     import { Button as UiButton } from '@/components/ui/button';
@@ -40,20 +40,26 @@
                 type="button"
                 variant="ghost"
                 size="icon-sm"
+                data-testid="sidebar-embeds"
                 aria-label="Embeds"
                 title="Embeds"
             >
-                <code-xml-icon class="size-4" aria-hidden="true" />
+                <code-icon class="size-4" aria-hidden="true" />
             </ui-button>
         </popover-trigger>
         <popover-content align="end" :side-offset="8" class="w-auto p-0">
             <div class="w-80 space-y-3 p-3 text-sm">
                 <div>
-                    <p class="px-2 pb-1 text-xs text-muted-foreground">Open in new window</p>
+                    <p
+                        data-testid="embeds-popover-heading"
+                        class="px-2 pb-1 text-xs text-muted-foreground"
+                    >
+                        Open in new window
+                    </p>
                     <ul class="flex flex-col">
                         <li>
                             <span aria-disabled="true" class="embeds-popover-disabled">
-                                <external-link-icon class="size-3.5" aria-hidden="true" />
+                                <external-link class="size-3.5" aria-hidden="true" />
                                 Room view
                             </span>
                         </li>
@@ -64,7 +70,7 @@
                                 rel="noopener"
                                 class="embeds-popover-link"
                             >
-                                <external-link-icon class="size-3.5" aria-hidden="true" />
+                                <external-link class="size-3.5" aria-hidden="true" />
                                 Player embed
                             </a>
                         </li>
@@ -75,7 +81,7 @@
                                 rel="noopener"
                                 class="embeds-popover-link"
                             >
-                                <external-link-icon class="size-3.5" aria-hidden="true" />
+                                <external-link class="size-3.5" aria-hidden="true" />
                                 Control embed
                             </a>
                         </li>
@@ -104,8 +110,8 @@
                         class="w-full"
                         @click="copyControlUrl"
                     >
-                        <check-icon v-if="copied" class="size-3.5" aria-hidden="true" />
-                        <copy-icon v-else class="size-3.5" aria-hidden="true" />
+                        <check v-if="copied" class="size-3.5" aria-hidden="true" />
+                        <copy v-else class="size-3.5" aria-hidden="true" />
                         {{ copied ? 'Copied' : 'Copy control URL' }}
                     </ui-button>
                     <p v-if="copyFailed" class="text-xs text-red-400">Copy failed.</p>

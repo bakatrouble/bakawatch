@@ -20,7 +20,7 @@ anyone else sees // the not-allowed message instead of the tables.
 <template>
     <main class="admin-page">
         <section class="pt-16 sm:pt-20">
-            <h1 class="text-3xl font-bold tracking-tight">Admin</h1>
+            <h1 class="text-3xl font-bold tracking-tight" data-testid="admin-heading">Admin</h1>
             <p class="mt-2 text-sm text-muted-foreground">
                 Manage users and rooms across this site.
             </p>

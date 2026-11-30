@@ -42,7 +42,7 @@ function relayWithChapters(message: string | Buffer): string | Buffer {
     }
 }
 
-test('a chaptered item splits the seekbar and names the chapter under the pointer', async ({
+test('hovering the seekbar names the chapter under the pointer, and its title seeks back', async ({
     page,
 }) => {
     await page.routeWebSocket(/\/api\/ws/, (ws) => {
@@ -60,33 +60,31 @@ test('a chaptered item splits the seekbar and names the chapter under the pointe
     // The control bar stays invisible until playback starts; start it so the
     // seekbar is in the accessibility tree and can be hovered.
     await togglePlayback(page);
-    const slider = page.getByRole('slider', { name: 'Seek' });
-    const segments = slider.locator('.skin-time-slider-segment');
-    await expect(segments).toHaveCount(CHAPTERS.length);
-    await expect(page.locator('.skin-chapter-title')).toHaveText('Opening');
+    const slider = page.getByTestId('skin-seek-slider').getByRole('slider');
+    const seekbar = page.locator('.skin-time-slider-root');
+    await expect(page.locator('.skin-chapter-title')).toHaveText(CHAPTERS[0].title);
 
     // Hovering the middle of the rail (about 7.5 s of a 15 s clip) names that chapter.
-    const box = await slider.boundingBox();
+    const box = await seekbar.boundingBox();
     expect(box).not.toBeNull();
     if (box === null) {
         return;
     }
     await page.mouse.move(box.x + box.width * 0.5, box.y + box.height / 2);
-    await expect(slider.locator('.skin-time-slider-preview-label')).toContainText('Middle part ·');
-    await expect(slider.locator('.skin-time-slider-segment.skin-time-slider-hovered')).toHaveCount(
-        1,
+    await expect(seekbar.locator('.skin-time-slider-preview-label')).toContainText(
+        CHAPTERS[1].title,
     );
 
     // A click on the rail seeks into the middle chapter; its title is then the
     // current one, and clicking the title jumps back to that chapter's start.
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
     const title = page.locator('.skin-chapter-title');
-    await expect(title).toHaveText('Middle part');
+    await expect(title).toHaveText(CHAPTERS[1].title);
     await title.click();
     await expect
         .poll(async () => Number(await slider.getAttribute('aria-valuenow')), {
             timeout: TIMEOUTS.ui,
         })
-        .toBeLessThanOrEqual(6);
-    await expect(title).toHaveText('Middle part');
+        .toBeLessThanOrEqual(CHAPTERS[1].startMs / 1000 + 1);
+    await expect(title).toHaveText(CHAPTERS[1].title);
 });

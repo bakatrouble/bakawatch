@@ -2,7 +2,7 @@
 the clicker may moderate opens a menu (owner only: role and kick); everyone else's row is read-only.
 Data comes from the room feed's presenceUsers.
 <script setup lang="ts">
-    import { UsersIcon } from '@lucide/vue';
+    import { Users, UserX } from '@lucide/vue';
     import { useIntervalFn } from '@vueuse/core';
     import { computed, ref } from 'vue';
     import {
@@ -10,6 +10,7 @@ Data comes from the room feed's presenceUsers.
         DropdownMenuCheckboxItem,
         DropdownMenuContent,
         DropdownMenuItem,
+        DropdownMenuSeparator,
         DropdownMenuTrigger,
     } from '@/components/ui/dropdown-menu';
     import type { ParticipantRole } from '../../api/http/rooms';
@@ -64,19 +65,29 @@ Data comes from the room feed's presenceUsers.
 </script>
 
 <template>
-    <section class="room-presence" aria-label="Viewers">
-        <p class="room-presence-total" :aria-label="`${users.length} viewers`">
-            <users-icon class="size-3.5" aria-hidden="true" />
+    <section class="room-presence" aria-label="Viewers" data-testid="room-viewers">
+        <p
+            class="room-presence-total"
+            :aria-label="`${users.length} viewers`"
+            data-testid="room-presence-total"
+        >
+            <users class="size-3.5" aria-hidden="true" />
             {{ users.length }}
         </p>
         <ul v-if="users.length > 0" class="room-presence-list">
-            <li v-for="user in users" :key="user.userId" :class="isStale(user) ? 'opacity-50' : ''">
+            <li
+                v-for="user in users"
+                :key="user.userId"
+                :class="isStale(user) ? 'opacity-50' : ''"
+                data-testid="room-presence-row"
+            >
                 <dropdown-menu v-if="hasMenu(user)">
                     <dropdown-menu-trigger as-child>
                         <button
                             type="button"
-                            class="room-presence-user hover:bg-muted"
+                            class="room-presence-user hover:bg-muted cursor-pointer"
                             :aria-label="`Actions for ${user.name}`"
+                            :data-testid="`room-presence-actions-${user.name}`"
                         >
                             <room-presence-row :user="user" />
                         </button>
@@ -87,6 +98,7 @@ Data comes from the room feed's presenceUsers.
                                 v-for="role in ROLE_OPTIONS"
                                 :key="role"
                                 :model-value="user.role === role"
+                                :data-testid="`room-presence-role-${role}`"
                                 @update:model-value="
                                     (checked: boolean) => onRoleChecked(user, role, checked)
                                 "
@@ -94,16 +106,24 @@ Data comes from the room feed's presenceUsers.
                                 {{ roleLabel(role) }}
                             </dropdown-menu-checkbox-item>
                         </template>
+                        <dropdown-menu-separator
+                            v-if="
+                                presenceActions(user, viewerRole).changeRole &&
+                                presenceActions(user, viewerRole).kick
+                            "
+                        />
                         <dropdown-menu-item
                             v-if="presenceActions(user, viewerRole).kick"
                             variant="destructive"
+                            data-testid="room-presence-kick"
                             @select="emit('kick', user.userId)"
                         >
+                            <user-x class="size-3.5" aria-hidden="true" />
                             Kick
                         </dropdown-menu-item>
                     </dropdown-menu-content>
                 </dropdown-menu>
-                <div v-else class="room-presence-user">
+                <div v-else class="room-presence-user cursor-default">
                     <room-presence-row :user="user" />
                 </div>
             </li>
@@ -116,7 +136,7 @@ Data comes from the room feed's presenceUsers.
     @reference "../../style.css";
 
     .room-presence {
-        @apply flex shrink-0 flex-col gap-2 rounded-xl border border-border bg-card p-3;
+        @apply flex shrink-0 flex-col gap-2 rounded-xl border border-border frosted p-3;
     }
 
     .room-presence-total {

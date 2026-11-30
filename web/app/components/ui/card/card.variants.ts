@@ -10,7 +10,7 @@ import { cva } from 'class-variance-authority'
  * the module graph had fully resolved.
  */
 export const cardVariants = cva(
-  'bg-card text-card-foreground rounded-xl border shadow-sm transition-colors duration-150',
+  'frosted text-card-foreground rounded-xl border shadow-sm transition-colors duration-150',
   {
     variants: {
       variant: {

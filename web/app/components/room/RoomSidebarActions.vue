@@ -1,7 +1,7 @@
 <script setup lang="ts">
     // Room actions in the sidebar's tab row, as icon buttons: the Embeds popover and
     // Room settings. The page owns the settings dialog; this emits only.
-    import { SettingsIcon } from '@lucide/vue';
+    import { Settings } from '@lucide/vue';
     import { Button as UiButton } from '@/components/ui/button';
     import EmbedsPopover from './EmbedsPopover.vue';
 
@@ -24,9 +24,10 @@
             size="icon-sm"
             aria-label="Room settings"
             title="Room settings"
+            data-testid="room-sidebar-settings-button"
             @click="emit('settings-click')"
         >
-            <settings-icon class="size-4" aria-hidden="true" />
+            <settings class="size-4" aria-hidden="true" />
         </ui-button>
     </div>
 </template>

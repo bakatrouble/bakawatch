@@ -1,8 +1,11 @@
 // Mute button with hover volume popover (vertical slider). Mirrors the // packaged mute button +
-volume popover behaviour and styling.
+volume popover behaviour. The slider is the shadcn Slider; its keys are taken here (0.05 a step) //
+so the window shortcuts do not also change the volume.
 <script setup lang="ts">
     import { selectVolume, type VideoPlayerStore } from '@videojs/html';
     import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Slider as UiSlider } from '@/components/ui/slider';
     import SkinIcon from './SkinIcon';
     import { findPlayerStore, setVolumeAction, toggleMutedAction } from './usePlayerSkin';
 
@@ -36,8 +39,16 @@ volume popover behaviour and styling.
         return volume.value < 0.5 ? 'low' : 'high';
     }
 
+    // The slider works in 0-100; the store takes 0-1.
+    const sliderValue = (): number => (muted.value ? 0 : volume.value) * 100;
+
     function onMuteClick(): void {
         toggleMutedAction(store);
+    }
+
+    function onVolumeChange(value: number | number[] | [number, number]): void {
+        const next = Array.isArray(value) ? (value[0] ?? 0) : value;
+        setVolumeAction(store, next / 100);
     }
 
     function scheduleOpen(): void {
@@ -68,35 +79,8 @@ volume popover behaviour and styling.
         }, 100);
     }
 
-    function sliderPercent(event: PointerEvent): number {
-        const track = rootRef.value?.querySelector('.skin-volume-track') as HTMLElement | null;
-        if (!track) {
-            return volume.value;
-        }
-        const rect = track.getBoundingClientRect();
-        const frac = rect.height > 0 ? 1 - (event.clientY - rect.top) / rect.height : 0;
-        return Math.min(1, Math.max(0, frac));
-    }
-
-    function onSliderDown(event: PointerEvent): void {
-        if (event.button !== 0) {
-            return;
-        }
-        dragging.value = true;
-        setVolumeAction(store, sliderPercent(event));
-        (event.target as HTMLElement).setPointerCapture?.(event.pointerId);
-    }
-
-    function onSliderMove(event: PointerEvent): void {
-        if (dragging.value) {
-            setVolumeAction(store, sliderPercent(event));
-        }
-    }
-
-    function onSliderUp(): void {
-        dragging.value = false;
-    }
-
+    // Capture phase on the slider: the arrow and Home/End keys are handled here and stop before
+    // the slider's own keyboard handling and the window shortcuts see them.
     function onSliderKeyDown(event: KeyboardEvent): void {
         let handled = true;
         if (event.key === 'ArrowUp' || event.key === 'ArrowRight') {
@@ -151,95 +135,59 @@ volume popover behaviour and styling.
         @pointerenter="scheduleOpen"
         @pointerleave="scheduleClose"
     >
-        <button
+        <ui-button
             type="button"
+            variant="ghost"
+            size="icon"
             :aria-label="muted ? 'Unmute' : 'Mute'"
-            class="skin-volume-control-button skin-ctrl-btn"
+            data-testid="skin-mute-button"
+            class="relative rounded-full [&_svg]:size-full!"
             @click="onMuteClick"
         >
             <skin-icon
                 name="volume-off"
-                class="skin-btn-icon ease-out"
+                class="absolute inset-0 m-auto size-4.5 transition-[opacity,scale] duration-150 ease-out"
                 :class="level() === 'off' ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
             />
             <skin-icon
                 name="volume-low"
-                class="skin-btn-icon ease-out"
+                class="absolute inset-0 m-auto size-4.5 transition-[opacity,scale] duration-150 ease-out"
                 :class="level() === 'low' ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
             />
             <skin-icon
                 name="volume-high"
-                class="skin-btn-icon ease-out"
+                class="absolute inset-0 m-auto size-4.5 transition-[opacity,scale] duration-150 ease-out"
                 :class="level() === 'high' ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
             />
-        </button>
+        </ui-button>
         <span
-            class="skin-volume-control-popover skin-surface"
+            class="absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 rounded-full border frosted text-popover-foreground shadow-md transition-[opacity,scale] duration-150 ease-out"
             :class="
                 popoverOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-95 opacity-0'
             "
             @pointerenter="scheduleOpen"
             @pointerleave="scheduleClose"
         >
-            <span class="skin-volume-control-column">
-                <span
-                    class="skin-volume-control-slider"
-                    role="slider"
+            <span
+                class="skin-volume-slider flex flex-col items-center px-3.5 py-3"
+                data-testid="skin-volume-slider"
+            >
+                <ui-slider
+                    vertical
+                    :min="0"
+                    :max="100"
+                    :step="5"
+                    :tooltip="false"
+                    :height="144"
+                    :model-value="sliderValue()"
                     aria-label="Volume"
-                    :aria-valuemin="0"
-                    :aria-valuemax="100"
-                    :aria-valuenow="Math.round((muted ? 0 : volume) * 100)"
-                    :tabindex="0"
-                    @pointerdown="onSliderDown"
-                    @pointermove="onSliderMove"
-                    @pointerup="onSliderUp"
-                    @keydown="onSliderKeyDown"
-                >
-                    <span class="skin-volume-track">
-                        <span class="skin-volume-control-rail" />
-                        <span
-                            class="skin-volume-control-fill"
-                            :style="{ height: `${(muted ? 0 : volume) * 100}%` }"
-                        />
-                    </span>
-                    <span
-                        class="skin-volume-control-thumb"
-                        :style="{ top: `${(1 - (muted ? 0 : volume)) * 100}%` }"
-                    />
-                </span>
+                    class="min-h-0"
+                    @update:model-value="onVolumeChange"
+                    @keydown.capture="onSliderKeyDown"
+                    @pointerdown="dragging = true"
+                    @pointerup="dragging = false"
+                />
             </span>
         </span>
     </span>
 </template>
-
-<style scoped>
-    @reference "../../../style.css";
-
-    .skin-volume-control-button {
-        @apply bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
-    }
-
-    .skin-volume-control-popover {
-        @apply absolute bottom-[calc(100%+12px)] left-1/2 -translate-x-1/2 rounded-full bg-skin-surface text-white transition-[opacity,scale] duration-150 ease-out;
-    }
-
-    .skin-volume-control-column {
-        @apply flex flex-col items-center px-0 py-3;
-    }
-
-    .skin-volume-control-slider {
-        @apply relative flex h-18 w-8 min-w-0 cursor-pointer touch-pan-y items-center justify-center rounded-full outline-none select-none;
-    }
-
-    .skin-volume-control-rail {
-        @apply pointer-events-none absolute inset-0 rounded-full bg-white/20;
-    }
-
-    .skin-volume-control-fill {
-        @apply pointer-events-none absolute inset-x-0 bottom-0 min-h-1 rounded-full bg-white;
-    }
-
-    .skin-volume-control-thumb {
-        @apply absolute top-1/2 left-1/2 size-3 -translate-1/2 rounded-full bg-white opacity-100 shadow-skin-knob transition-[opacity,height,width,scale] duration-100 ease-out select-none;
-    }
-</style>

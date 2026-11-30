@@ -4,7 +4,7 @@ import type { HTMLAttributes } from 'vue'
 import { computed, getCurrentInstance, useSlots } from 'vue'
 import { reactiveOmit } from '@vueuse/core'
 import { SwitchRoot, SwitchThumb, useForwardPropsEmits } from 'reka-ui'
-import { Loader2 } from 'lucide-vue-next'
+import { LoaderCircle } from '@lucide/vue';
 import { cn } from '@/lib/utils'
 
 const props = defineProps<
@@ -165,7 +165,7 @@ const trackStyle = computed(() => ({
         )
       "
     >
-      <Loader2
+      <loader-circle
         v-if="loading"
         :class="[thumbIconSizes[size ?? 'default'], 'text-muted-foreground motion-safe:animate-spin']"
       />

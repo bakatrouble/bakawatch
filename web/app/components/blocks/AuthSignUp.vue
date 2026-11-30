@@ -5,38 +5,17 @@
     import { useRegisterMutation } from '@/api/mutations';
     import { Alert } from '@/components/ui/alert';
     import { Button as UiButton } from '@/components/ui/button';
-    import {
-        Card,
-        CardContent,
-        CardDescription,
-        CardHeader,
-        CardTitle,
-    } from '@/components/ui/card';
+    import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
     import { Input as UiInput } from '@/components/ui/input';
     import { Label as UiLabel } from '@/components/ui/label';
     import { Separator } from '@/components/ui/separator';
     import { usePasswordMinLength } from '@/composables/usePasswordMinLength';
     import { useSession } from '@/composables/useSession';
 
-    // Adjusted from the uipkge Vue auth-sign-up block for this app: username
-    // accounts checked against the server's password policy, one OIDC provider,
-    // and AuthModal owns the switch to log in. The card chrome is the block's
-    // default layout. Removed: full name, email, confirm password, the terms gate,
-    // GitHub/Google, and the sign-in footer.
-    const props = withDefaults(
-        defineProps<{
-            title?: string;
-            description?: string;
-            idPrefix?: string;
-        }>(),
-        {
-            title: 'Create your account',
-            description: 'Start your 14-day free trial. No credit card required.',
-            idPrefix: 'register',
-        },
-    );
-
-    const emit = defineEmits<(e: 'success') => void>();
+    const emit = defineEmits<{
+        success: [];
+        switch: [];
+    }>();
 
     const { fetchMe } = useSession();
     const registerMutation = useRegisterMutation();
@@ -45,9 +24,6 @@
     const password = ref('');
     const busy = ref(false);
     const error = ref('');
-
-    const usernameId = computed(() => `${props.idPrefix}-username`);
-    const passwordId = computed(() => `${props.idPrefix}-password`);
 
     const minPassword = usePasswordMinLength();
 
@@ -86,7 +62,7 @@
             await fetchMe();
             emit('success');
         } catch (err) {
-            error.value = err instanceof Error ? err.message : 'Registration failed.';
+            error.value = err instanceof Error ? err.message : 'Sign up failed.';
         } finally {
             busy.value = false;
         }
@@ -94,58 +70,61 @@
 </script>
 
 <template>
-    <card class="w-full">
-        <card-header class="text-center">
-            <card-title class="text-2xl">{{ title }}</card-title>
-            <card-description>{{ description }}</card-description>
-        </card-header>
-        <card-content>
-            <form class="space-y-4" @submit.prevent="onSubmit">
-                <div class="grid gap-2">
-                    <ui-label :for="usernameId"
-                        >Username (3–32 chars, letters/digits/_ . -)</ui-label
-                    >
-                    <ui-input
-                        :id="usernameId"
-                        v-model="username"
-                        class="input-tint"
-                        name="username"
-                        type="text"
-                        autocomplete="username"
-                    />
-                </div>
-                <div class="grid gap-2">
-                    <ui-label :for="passwordId">Password (min {{ minPassword }} chars)</ui-label>
-                    <ui-input
-                        :id="passwordId"
-                        v-model="password"
-                        class="input-tint"
-                        name="password"
-                        type="password"
-                        autocomplete="new-password"
-                    />
-                </div>
-                <ui-button type="submit" class="w-full" :disabled="busy">
-                    {{ busy ? 'Registering…' : 'Register' }}
-                </ui-button>
-            </form>
+    <dialog-header>
+        <dialog-title>Sign up</dialog-title>
+    </dialog-header>
+    <form class="space-y-4" @submit.prevent="onSubmit">
+        <div class="grid gap-2">
+            <ui-label for="signup-username">Username (3–32 chars, letters/digits/_ . -)</ui-label>
+            <ui-input
+                id="signup-username"
+                v-model="username"
+                class="input-tint"
+                name="username"
+                type="text"
+                autocomplete="username"
+                data-testid="auth-username-input"
+            />
+        </div>
+        <div class="grid gap-2">
+            <ui-label for="signup-password">Password (min{{ minPassword }} chars)</ui-label>
+            <ui-input
+                id="signup-password"
+                v-model="password"
+                class="input-tint"
+                name="password"
+                type="password"
+                autocomplete="new-password"
+                data-testid="auth-password-input"
+            />
+        </div>
+        <ui-button type="submit" class="w-full" :disabled="busy" data-testid="auth-submit">
+            <template v-if="busy">Signing up...</template>
+            <template v-else>Sign up</template>
+        </ui-button>
+    </form>
 
-            <alert v-if="error !== ''" variant="destructive" class="mt-4" :title="error" />
+    <alert v-if="error !== ''" variant="destructive" class="mt-4" :title="error" />
 
-            <div class="my-6 flex items-center gap-3">
-                <separator class="flex-1" />
-                <span class="text-muted-foreground text-xs uppercase">or continue with</span>
-                <separator class="flex-1" />
-            </div>
-            <ui-button
-                variant="outline"
+    <div class="my-2 flex items-center gap-3">
+        <separator class="flex-1" />
+        <span class="text-xs text-muted-foreground uppercase">or continue with</span>
+        <separator class="flex-1" />
+    </div>
+    <ui-button variant="outline" type="button" class="w-full" :disabled="busy" @click="onOidc">
+        Continue with OIDC
+    </ui-button>
+    <div class="flex justify-center">
+        <p class="text-sm text-muted-foreground">
+            Already have an account?
+            <button
                 type="button"
-                class="w-full"
-                :disabled="busy"
-                @click="onOidc"
+                class="font-medium text-foreground underline-offset-4 hover:underline"
+                data-testid="auth-switch"
+                @click="emit('switch')"
             >
-                Continue with OIDC
-            </ui-button>
-        </card-content>
-    </card>
+                Sign in
+            </button>
+        </p>
+    </div>
 </template>

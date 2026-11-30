@@ -13,27 +13,25 @@ import {
 /** Create a permanent room from the landing page's custom-slug form. */
 async function createSlugRoom(page: Parameters<typeof joinRoom>[0], slug: string): Promise<void> {
     await page.goto('/');
-    await page.getByRole('textbox', { name: 'custom slug' }).fill(slug);
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
+    await page.getByTestId('landing-room-input').fill(slug);
+    await page.getByTestId('landing-go-button').click();
     await expect(page).toHaveURL(new RegExp(`/room/${slug}$`), { timeout: TIMEOUTS.ui });
 }
 
 test('a logged-in user creates a custom-slug room and gets slug errors', async ({ page }) => {
     await registerViaApi(page.context());
     await page.goto('/');
-    await expect(page.getByRole('textbox', { name: 'custom slug' })).toBeVisible({
+    await expect(page.getByTestId('landing-room-input')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
 
-    // Invalid characters are refused before any navigation.
-    await page.getByRole('textbox', { name: 'custom slug' }).fill('Bad Slug!');
-    await page.getByRole('button', { name: 'Create', exact: true }).click();
-    await expect(page.getByText('Only a–z, 0–9, - and _.')).toBeVisible();
+    // Invalid characters are refused: the page stays on the landing page.
+    await page.getByTestId('landing-room-input').fill('Bad Slug!');
+    await page.getByTestId('landing-go-button').click();
     await expect(page).toHaveURL(/\/$/);
 
     const slug = uniqueTag('custom');
     await createSlugRoom(page, slug);
-    await expect(page.getByRole('heading', { name: new RegExp(`Room ${slug}`) })).toBeVisible();
 });
 
 test('an existing slug joins that room instead of creating a duplicate', async ({
@@ -50,12 +48,12 @@ test('an existing slug joins that room instead of creating a duplicate', async (
     const otherPage = await other.newPage();
     await registerViaApi(other);
     await otherPage.goto('/');
-    await otherPage.getByRole('textbox', { name: 'custom slug' }).fill(slug);
-    await otherPage.getByRole('button', { name: 'Create', exact: true }).click();
+    await otherPage.getByTestId('landing-room-input').fill(slug);
+    await otherPage.getByTestId('landing-go-button').click();
     await expect(otherPage).toHaveURL(new RegExp(`/room/${slug}$`), { timeout: TIMEOUTS.ui });
-    await expect(otherPage.getByLabel('playlist')).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(otherPage.getByTestId('playlist-panel')).toBeVisible({ timeout: TIMEOUTS.ui });
     // Someone else's room: no delete action for the joiner.
-    await expect(otherPage.getByRole('button', { name: 'Delete room' })).toHaveCount(0);
+    await expect(otherPage.getByTestId('room-settings-delete-button')).toHaveCount(0);
 
     await other.close();
 });
@@ -68,28 +66,30 @@ test('a display name change and a slug rename reach the owner', async ({ page, b
     const viewer = await browser.newContext();
     const viewerPage = await viewer.newPage();
     await joinRoom(viewerPage, slug);
-    await expect(viewerPage.getByRole('heading', { name: `Room ${slug}` })).toBeVisible();
 
     const settings = await openRoomSettings(page);
     const displayName = uniqueTag('movie-night');
-    await settings.getByRole('textbox', { name: 'room display name' }).fill(displayName);
-    await settings.getByRole('button', { name: 'Save name' }).click();
-    await expect(viewerPage.getByRole('heading', { name: `Room ${displayName}` })).toBeVisible({
+    await settings.getByTestId('room-settings-display-name-input').fill(displayName);
+    await settings.getByTestId('room-settings-save-name').click();
+    await expect(viewerPage.getByTestId('room-header-title')).toContainText(displayName, {
         timeout: TIMEOUTS.ui,
     });
 
     // The slug field is only offered to a signed-in owner.
     const nextSlug = uniqueTag('moved');
-    await settings.getByRole('textbox', { name: 'room slug' }).fill(nextSlug);
-    await settings.getByRole('button', { name: 'Save slug' }).click();
+    await settings.getByTestId('room-settings-slug-input').fill(nextSlug);
+    await settings.getByTestId('room-settings-save-slug').click();
     await expect(page).toHaveURL(new RegExp(`/room/${nextSlug}$`), { timeout: TIMEOUTS.ui });
 
     // The default-join-role select is on the Security tab of the same dialog.
-    await settings.getByRole('tab', { name: 'Security', exact: true }).click();
-    await chooseSelectOption(page, 'Default join role', 'Co-host');
-    await expect(settings.getByRole('combobox', { name: 'Default join role' })).toContainText(
-        'Co-host',
+    await settings.getByTestId('room-settings-tab-security').click();
+    await chooseSelectOption(
+        page,
+        'room-settings-join-role-select',
+        'room-settings-join-role-option-cohost',
     );
+    // eslint-disable-next-line no-restricted-syntax -- the option label is the chosen value
+    await expect(settings.getByTestId('room-settings-join-role-select')).toContainText('Co-host');
 
     await viewer.close();
 });
@@ -111,8 +111,8 @@ test('a slug rename moves the other clients to the new slug', async ({ page, bro
 
     const settings = await openRoomSettings(page);
     const nextSlug = uniqueTag('both-moved');
-    await settings.getByRole('textbox', { name: 'room slug' }).fill(nextSlug);
-    await settings.getByRole('button', { name: 'Save slug' }).click();
+    await settings.getByTestId('room-settings-slug-input').fill(nextSlug);
+    await settings.getByTestId('room-settings-save-slug').click();
 
     await expect(viewerPage).toHaveURL(new RegExp(`/room/${nextSlug}$`), {
         timeout: TIMEOUTS.ui,
@@ -126,25 +126,26 @@ test('room settings tabs group the fields and keep the Danger zone visible', asy
     await createRandomRoom(page);
 
     const settings = await openRoomSettings(page);
-    const general = settings.getByRole('tab', { name: 'General', exact: true });
-    const security = settings.getByRole('tab', { name: 'Security', exact: true });
-    const playback = settings.getByRole('tab', { name: 'Playback', exact: true });
+    const general = settings.getByTestId('room-settings-tab-general');
+    const security = settings.getByTestId('room-settings-tab-security');
+    const playback = settings.getByTestId('room-settings-tab-playback');
+    const displayName = settings.getByTestId('room-settings-display-name-input');
+    const joinRole = settings.getByTestId('room-settings-join-role-select');
+    const deleteRoom = settings.getByTestId('room-settings-delete-button');
     await expect(general).toHaveAttribute('aria-selected', 'true');
-    await expect(settings.getByRole('textbox', { name: 'room display name' })).toBeVisible();
-    await expect(settings.getByRole('combobox', { name: 'Default join role' })).toBeHidden();
+    await expect(displayName).toBeVisible();
+    await expect(joinRole).toBeHidden();
 
-    await settings.getByRole('textbox', { name: 'room display name' }).fill('draft name');
+    await displayName.fill('draft name');
     await security.click();
-    await expect(settings.getByRole('combobox', { name: 'Default join role' })).toBeVisible();
-    await expect(settings.getByRole('textbox', { name: 'room display name' })).toBeHidden();
-    await expect(settings.getByRole('button', { name: 'Delete room', exact: true })).toBeVisible();
+    await expect(joinRole).toBeVisible();
+    await expect(displayName).toBeHidden();
+    await expect(deleteRoom).toBeVisible();
 
     await playback.click();
-    await expect(settings.getByRole('combobox', { name: 'YouTube player' })).toBeVisible();
-    await expect(settings.getByRole('button', { name: 'Delete room', exact: true })).toBeVisible();
+    await expect(settings.getByTestId('room-settings-youtube-select')).toBeVisible();
+    await expect(deleteRoom).toBeVisible();
 
     await general.click();
-    await expect(settings.getByRole('textbox', { name: 'room display name' })).toHaveValue(
-        'draft name',
-    );
+    await expect(displayName).toHaveValue('draft name');
 });

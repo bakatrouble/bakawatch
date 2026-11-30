@@ -14,22 +14,27 @@ import {
     togglePlayback,
 } from './support/helpers';
 
-// The viewer strip of one page (the room sidebar's "Viewers" region).
+// The viewer strip of one page (the room sidebar's viewers section).
 function viewers(page: Page) {
-    return page.getByRole('region', { name: 'Viewers' });
+    return page.getByTestId('room-viewers');
 }
 
-// The display name this page's own row shows (the row with the "You" dot).
+// The row this page's own viewer entry is (the row with the "You" dot).
+function selfRow(page: Page) {
+    return viewers(page)
+        .getByTestId('room-presence-row')
+        .filter({ has: page.getByTestId('room-presence-self') });
+}
+
+// The display name this page's own row shows.
 async function ownName(page: Page): Promise<string> {
-    const name = viewers(page).locator(
-        '.room-presence-user:has([aria-label="You"]) .room-presence-name',
-    );
+    const name = selfRow(page).getByTestId('room-presence-name');
     await expect(name).toHaveCount(1, { timeout: TIMEOUTS.ui });
     return ((await name.textContent()) ?? '').trim();
 }
 
 function actionsFor(page: Page, name: string) {
-    return viewers(page).getByRole('button', { name: `Actions for ${name}`, exact: true });
+    return viewers(page).getByTestId(`room-presence-actions-${name}`);
 }
 
 /** Count the `playback:*` frames this page sent over its room socket. */
@@ -47,9 +52,8 @@ function trackSentPlayback(page: Page): string[] {
 }
 
 /** Action-log rows of the given kind on the owner's Logs tab. */
-async function logRows(page: Page, prefix: string): Promise<number> {
-    const log = page.getByLabel('action log', { exact: true });
-    return log.getByText(new RegExp(`^${prefix}`)).count();
+async function logRows(page: Page, kind: 'playback:pause' | 'playback:unpause'): Promise<number> {
+    return page.getByTestId('action-log').getByTestId(`room-log-entry-${kind}`).count();
 }
 
 /**
@@ -124,14 +128,14 @@ test('two co-hosts pressing play/pause together settle with one entry per transi
     await joinRoom(otherPage, roomId);
     const otherName = await ownName(otherPage);
     await actionsFor(page, otherName).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true }).click();
-    await expect(otherPage.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
+    await page.getByTestId('room-presence-role-cohost').click();
+    await expect(otherPage.getByTestId('playlist-media-url-input')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
     await page.keyboard.press('Escape');
 
     // The owner's Logs tab stays open for the whole run.
-    await page.getByRole('button', { name: 'Logs' }).click();
+    await page.getByTestId('room-sidebar-tab-logs').click();
 
     // Start playback from the owner; both elements follow.
     await expectMedia(page);
@@ -173,10 +177,10 @@ test('two co-hosts pressing play/pause together settle with one entry per transi
 
     // The owner's log: exactly one pause entry for the one real transition.
     await expect
-        .poll(() => logRows(page, 'Paused at'), { timeout: TIMEOUTS.ui })
+        .poll(() => logRows(page, 'playback:pause'), { timeout: TIMEOUTS.ui })
         .toBeGreaterThanOrEqual(1);
     await page.waitForTimeout(500);
-    expect(await logRows(page, 'Paused at')).toBe(1);
+    expect(await logRows(page, 'playback:pause')).toBe(1);
 
     // No client re-sent a command in reaction to the remote apply.
     expect(ownerSent.length).toBeLessThanOrEqual(2);
@@ -201,11 +205,11 @@ test('two co-hosts pressing play/pause together settle with one entry per transi
         })
         .toBe(false);
     await expect
-        .poll(() => logRows(page, 'Playing from'), { timeout: TIMEOUTS.ui })
+        .poll(() => logRows(page, 'playback:unpause'), { timeout: TIMEOUTS.ui })
         .toBeGreaterThanOrEqual(2);
     await page.waitForTimeout(500);
-    expect(await logRows(page, 'Playing from')).toBe(2);
-    expect(await logRows(page, 'Paused at')).toBe(1);
+    expect(await logRows(page, 'playback:unpause')).toBe(2);
+    expect(await logRows(page, 'playback:pause')).toBe(1);
 
     await other.close();
 });
@@ -226,12 +230,12 @@ test('a CPU-throttled viewer converges with the room after a race', async ({ pag
     await joinRoom(otherPage, roomId);
     const otherName = await ownName(otherPage);
     await actionsFor(page, otherName).click();
-    await page.getByRole('menuitemcheckbox', { name: 'Co-host', exact: true }).click();
-    await expect(otherPage.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
+    await page.getByTestId('room-presence-role-cohost').click();
+    await expect(otherPage.getByTestId('playlist-media-url-input')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
     await page.keyboard.press('Escape');
-    await page.getByRole('button', { name: 'Logs' }).click();
+    await page.getByTestId('room-sidebar-tab-logs').click();
 
     await expectMedia(page);
     await expectMedia(otherPage);
@@ -246,7 +250,7 @@ test('a CPU-throttled viewer converges with the room after a race', async ({ pag
         .toBe(false);
 
     const entriesBefore = async () =>
-        (await logRows(page, 'Paused at')) + (await logRows(page, 'Playing from'));
+        (await logRows(page, 'playback:pause')) + (await logRows(page, 'playback:unpause'));
     const sentBefore = ownerSent.length + slowSent.length;
     const logBefore = await entriesBefore();
 

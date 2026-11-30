@@ -56,9 +56,13 @@
 </script>
 
 <template>
-    <section class="control-panel" aria-label="playback controls">
+    <section
+        class="control-panel"
+        aria-label="playback controls"
+        data-testid="control-playback-panel"
+    >
         <p class="text-sm text-gray-300" aria-live="polite">
-            {{ formatSec(props.positionSec) }} · {{ props.playbackRate }}× ·
+            {{ formatSec(props.positionSec) }} ·{{ props.playbackRate }}× ·
             {{ props.paused ? 'paused' : 'playing' }}
         </p>
         <div class="row-3">
@@ -66,6 +70,7 @@
                 class="control-panel-seek"
                 type="button"
                 aria-label="back 10 seconds"
+                data-testid="control-seek-back"
                 :disabled="!props.canMutate"
                 @click="onSeek(-SEEK_STEP_SEC)"
             >
@@ -75,6 +80,7 @@
                 class="control-panel-toggle"
                 type="button"
                 :aria-label="toggleLabel"
+                data-testid="control-play-toggle"
                 :disabled="!props.canMutate"
                 @click="onToggle"
             >
@@ -84,6 +90,7 @@
                 class="control-panel-seek"
                 type="button"
                 aria-label="forward 10 seconds"
+                data-testid="control-seek-forward"
                 :disabled="!props.canMutate"
                 @click="onSeek(SEEK_STEP_SEC)"
             >
@@ -99,6 +106,7 @@
                 :class="value === props.playbackRate ? 'bg-blue-700 font-semibold' : 'bg-gray-700'"
                 type="button"
                 :aria-label="`rate ${value}`"
+                :data-testid="`control-rate-${value}`"
                 :aria-pressed="value === props.playbackRate"
                 :disabled="!props.canMutate"
                 @click="onRate(value)"

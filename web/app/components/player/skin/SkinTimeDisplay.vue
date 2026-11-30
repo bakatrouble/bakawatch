@@ -4,6 +4,7 @@ clicking it seeks to the chapter start.
 <script setup lang="ts">
     import { selectBuffer, selectTime, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
     import { type ChapterMark, chapterIndexAt, chapterLabel } from '../../../player/chapters';
     import { findPlayerStore, formatTime, seekToAction } from './usePlayerSkin';
 
@@ -11,7 +12,9 @@ clicking it seeks to the chapter start.
         defineProps<{ part: 'current' | 'remaining' | 'chapter'; chapters?: ChapterMark[] }>(),
         { chapters: () => [] },
     );
-    const rootRef = ref<HTMLElement | null>(null);
+    // Wraps the part so the store lookup has an element to start from; `contents` keeps the
+    // part's own box as the flex item of the caller.
+    const rootRef = ref<HTMLSpanElement | null>(null);
     let store: VideoPlayerStore | null = null;
     const currentTime = ref(0);
     const duration = ref(0);
@@ -87,44 +90,36 @@ clicking it seeks to the chapter start.
 </script>
 
 <template>
-    <span v-if="part === 'current'" ref="rootRef" class="video-controls-current-time-value">{{
-        formatTime(currentTime, duration)
-    }}</span>
-    <button
-        v-else-if="part === 'chapter'"
-        ref="rootRef"
-        type="button"
-        class="skin-chapter-title"
-        :class="currentChapter === null ? 'hidden' : ''"
-        :title="currentChapter?.label ?? ''"
-        @click="seekChapter"
-    >
-        {{ currentChapter?.label ?? '' }}
-    </button>
-    <button
-        v-else
-        ref="rootRef"
-        type="button"
-        class="skin-time-display-toggle video-controls-remaining-time-value"
-        :aria-label="showDuration ? 'Show remaining time' : 'Show duration'"
-        @click="toggle"
-    >
-        {{
-            showDuration
-                ? formatTime(rangeEnd, rangeEnd)
-                : formatTime(currentTime - rangeEnd, rangeEnd)
-        }}
-    </button>
+    <span ref="rootRef" class="contents">
+        <span v-if="part === 'current'" class="text-sm video-controls-current-time-value">
+            {{ formatTime(currentTime, duration) }}
+        </span>
+        <ui-button
+            v-else-if="part === 'chapter'"
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="skin-chapter-title max-w-48 min-w-0 truncate rounded-full px-2 text-start"
+            :class="currentChapter === null ? 'hidden' : ''"
+            :title="currentChapter?.label ?? ''"
+            @click="seekChapter"
+        >
+            {{ currentChapter?.label ?? '' }}
+        </ui-button>
+        <ui-button
+            v-else
+            type="button"
+            variant="ghost"
+            size="sm"
+            class="rounded-full px-2 text-sm video-controls-remaining-time-value"
+            :aria-label="showDuration ? 'Show remaining time' : 'Show duration'"
+            @click="toggle"
+        >
+            {{
+                showDuration
+                    ? formatTime(rangeEnd, rangeEnd)
+                    : formatTime(currentTime - rangeEnd, rangeEnd)
+            }}
+        </ui-button>
+    </span>
 </template>
-
-<style scoped>
-    @reference "../../../style.css";
-
-    .skin-chapter-title {
-        @apply max-w-[12rem] min-w-0 truncate rounded text-left text-sm text-white/80 outline-2 -outline-offset-2 outline-transparent transition-[color,outline-color] duration-150 ease-out hover:text-white focus-visible:outline-2 focus-visible:outline-white;
-    }
-
-    .skin-time-display-toggle {
-        @apply rounded outline-2 -outline-offset-2 outline-transparent transition-[outline-color,outline-offset] duration-150 ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
-    }
-</style>

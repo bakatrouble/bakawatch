@@ -17,7 +17,7 @@ test('sharing a local file queues it through the REST local-media route', async 
         Reflect.deleteProperty(window, 'showOpenFilePicker');
     });
     await page.reload();
-    await expect(page.getByLabel('playlist')).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(page.getByTestId('playlist-panel')).toBeVisible({ timeout: TIMEOUTS.ui });
 
     const addLocal = page.waitForResponse(
         (response) =>
@@ -25,7 +25,7 @@ test('sharing a local file queues it through the REST local-media route', async 
             response.request().method() === 'POST',
     );
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Share Local File' }).click();
+    await page.getByTestId('playlist-share-local-file').click();
     await (await chooser).setFiles(CLIP_FILES.short);
 
     const response = await addLocal;
@@ -36,8 +36,7 @@ test('sharing a local file queues it through the REST local-media route', async 
     // The provider answers local-media:ready over the socket right after the
     // add, so the row leaves `resolving`; the relay of the bytes is what the
     // viewer capability would gate, not this transition.
-    const row = await expectReady(page, 0);
-    await expect(row).toContainText('short.webm');
+    await expectReady(page, 0);
 });
 
 // Reads for the owner's file go to the owner's sockets only. A guest who
@@ -52,10 +51,10 @@ test('a guest playing a shared local file sees no Unauthorized toast', async ({
         Reflect.deleteProperty(window, 'showOpenFilePicker');
     });
     await page.reload();
-    await expect(page.getByLabel('playlist')).toBeVisible({ timeout: TIMEOUTS.ui });
+    await expect(page.getByTestId('playlist-panel')).toBeVisible({ timeout: TIMEOUTS.ui });
 
     const chooser = page.waitForEvent('filechooser');
-    await page.getByRole('button', { name: 'Share Local File' }).click();
+    await page.getByTestId('playlist-share-local-file').click();
     await (await chooser).setFiles(CLIP_FILES.short);
     await expectReady(page, 0);
 
@@ -66,7 +65,10 @@ test('a guest playing a shared local file sees no Unauthorized toast', async ({
 
     await togglePlayback(page);
     await expectPlaying(guest);
+    // Server-defined error: must never appear on either page.
+    // eslint-disable-next-line no-restricted-syntax -- server-defined error that must never appear
     await expect(guest.getByText('Unauthorized.')).toHaveCount(0);
+    // eslint-disable-next-line no-restricted-syntax -- server-defined error that must never appear
     await expect(page.getByText('Unauthorized.')).toHaveCount(0);
     await guestContext.close();
 });

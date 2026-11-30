@@ -23,6 +23,7 @@ Behaviour mirrors the packaged hotkey, gesture and // indicator elements; visual
     const { announceMessage, indicator, announce, flash, volumeLevel } = useSkinFeedback();
     const shortcuts = useSkinShortcuts({
         store: () => store,
+        host: () => rootRef.value?.closest('video-player') ?? null,
         canControl,
         announce,
         flash,

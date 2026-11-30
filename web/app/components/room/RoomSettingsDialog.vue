@@ -2,7 +2,7 @@
 holds the Danger zone's Delete room (shown only when canDelete). The page gates the dialog with //
 v-if on canSettings.
 <script setup lang="ts">
-    import { Trash2Icon } from '@lucide/vue';
+    import { Trash2 } from '@lucide/vue';
     import { Button as UiButton } from '@/components/ui/button';
     import {
         DialogContent,
@@ -41,42 +41,30 @@ v-if on canSettings.
 
 <template>
     <ui-dialog :open="props.open" @update:open="onOpenChange">
-        <dialog-content class="max-h-[80vh] overflow-y-auto sm:max-w-lg">
+        <dialog-content
+            class="flex h-[min(34rem,80vh)] flex-col overflow-hidden sm:w-lg sm:max-w-lg"
+            data-testid="room-settings-dialog"
+        >
             <dialog-header>
                 <dialog-title>Room settings</dialog-title>
-                <dialog-description>
-                    Name, slug, join password, default join role, YouTube player and SponsorBlock
-                    for this room.
-                </dialog-description>
             </dialog-header>
-            <room-settings
-                :controller="props.controller"
-                :is-owner="props.isOwner ?? true"
-                :is-site-admin="props.isSiteAdmin ?? false"
-                :signed-in="props.signedIn ?? false"
-            />
-            <section
-                v-if="props.canDelete"
-                class="mt-4 space-y-2 border-t border-border pt-4"
-                aria-labelledby="danger-zone"
-            >
-                <h3 id="danger-zone" class="text-sm font-semibold text-foreground">Danger zone</h3>
-                <p class="text-xs text-muted-foreground">
-                    Deleting the room ends it for everyone in it. You confirm with the room slug on
-                    the next step.
-                </p>
+            <div class="flex min-h-0 flex-1 flex-col gap-4">
+                <room-settings
+                    :controller="props.controller"
+                    :is-owner="props.isOwner ?? true"
+                    :is-site-admin="props.isSiteAdmin ?? false"
+                    :signed-in="props.signedIn ?? false"
+                    :can-delete="props.canDelete"
+                    @delete-click="onDelete"
+                />
+            </div>
+            <dialog-footer class="shrink-0">
                 <ui-button
                     type="button"
-                    variant="outline"
-                    class="border-destructive text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    @click="onDelete"
+                    variant="secondary"
+                    data-testid="room-settings-done"
+                    @click="emit('close')"
                 >
-                    <trash2-icon class="size-3.5" aria-hidden="true" />
-                    Delete room
-                </ui-button>
-            </section>
-            <dialog-footer>
-                <ui-button type="button" variant="secondary" @click="emit('close')">
                     Done
                 </ui-button>
             </dialog-footer>

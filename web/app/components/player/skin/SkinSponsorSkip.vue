@@ -1,9 +1,10 @@
+// "Skip segment": while the playhead is inside a show-only // SponsorBlock segment, a viewer who
+may control playback can jump to its end. // The jump is a normal seek, so the room follows it like
+any other seek.
 <script setup lang="ts">
-    // "Skip segment": while the playhead is inside a show-only
-    // SponsorBlock segment, a viewer who may control playback can jump to its end.
-    // The jump is a normal seek, so the room follows it like any other seek.
     import { selectTime, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
     import { usePlaybackRights } from '../../../player/playback-rights';
     import {
         type SponsorMark,
@@ -74,23 +75,18 @@
 </script>
 
 <template>
-    <span ref="rootRef" class="skin-sponsor-skip-root">
-        <button
+    <span ref="rootRef" class="contents">
+        <ui-button
             v-if="shownMark"
             type="button"
-            class="skin-sponsor-skip"
+            variant="secondary"
+            size="sm"
+            class="relative rounded-full text-xs"
+            data-testid="skin-skip-segment"
             :title="`${sponsorCategoryLabel(shownMark.category)}: skip to the end of the segment`"
             @click="onSkip"
         >
             Skip segment
-        </button>
+        </ui-button>
     </span>
 </template>
-
-<style scoped>
-    @reference "../../../style.css";
-
-    .skin-sponsor-skip {
-        @apply shrink-0 rounded-full bg-white/20 px-3 py-1 text-xs whitespace-nowrap text-white transition-colors hover:bg-white/30;
-    }
-</style>

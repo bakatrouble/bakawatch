@@ -2,7 +2,7 @@
     // Title row of the room sidebar: the Playlist / Logs (/ Watchers) tabs, the Embeds and
     // Room settings icons on the right, and the close X in the bottom sheet.
     // The sheet's drag listeners fall through to the row from the page.
-    import { XIcon } from '@lucide/vue';
+    import { X } from '@lucide/vue';
     import { Button as UiButton } from '@/components/ui/button';
     import RoomSidebarActions from './RoomSidebarActions.vue';
     import RoomSidebarTabs from './RoomSidebarTabs.vue';
@@ -40,13 +40,14 @@
             <ui-button
                 type="button"
                 class="room-sheet-close"
+                data-testid="room-sheet-close"
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Close panel"
                 title="Close panel"
                 @click="emit('close')"
             >
-                <x-icon class="size-4" aria-hidden="true" />
+                <x class="size-4" aria-hidden="true" />
             </ui-button>
         </div>
     </div>

@@ -26,13 +26,6 @@
     const router = useRouter();
     const { open, mode } = storeToRefs(store);
 
-    const title = computed(() => (mode.value === 'login' ? 'Log in' : 'Register'));
-    const description = computed(() =>
-        mode.value === 'login'
-            ? 'Welcome back — log in to manage rooms and settings.'
-            : 'Create an account to host rooms with a custom slug.',
-    );
-
     function onOpenChange(next: boolean): void {
         if (!next) {
             store.close();
@@ -50,40 +43,21 @@
 
 <template>
     <ui-dialog :open="open" @update:open="onOpenChange">
-        <dialog-content>
-            <!-- The dialog name for screen readers; the card below shows the same text. -->
-            <dialog-header class="sr-only">
-                <dialog-title as="div">{{ title }}</dialog-title>
-                <dialog-description>{{ description }}</dialog-description>
-            </dialog-header>
+        <dialog-content class="max-w-sm!" data-testid="auth-modal">
             <auth-sign-in
                 v-if="mode === 'login'"
-                :title="title"
-                :description="description"
+                title="Sign in"
                 id-prefix="modal-login"
                 @success="onSuccess"
+                @switch="store.setMode('register')"
             />
             <auth-sign-up
                 v-else
-                :title="title"
-                :description="description"
+                title="Sign up"
                 id-prefix="modal-register"
                 @success="onSuccess"
+                @switch="store.setMode('login')"
             />
-            <p class="form-note">
-                <template v-if="mode === 'login'">
-                    No account?
-                    <button class="link-inline" type="button" @click="store.setMode('register')">
-                        Register
-                    </button>
-                </template>
-                <template v-else>
-                    Have an account?
-                    <button class="link-inline" type="button" @click="store.setMode('login')">
-                        Log in
-                    </button>
-                </template>
-            </p>
         </dialog-content>
     </ui-dialog>
 </template>

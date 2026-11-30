@@ -22,7 +22,12 @@
 <template>
     <div class="room-sheet-pill-wrap">
         <transition name="room-sheet-pill" appear>
-            <button v-if="props.show" type="button" class="room-sheet-pill">
+            <button
+                v-if="props.show"
+                type="button"
+                class="room-sheet-pill"
+                data-testid="room-sheet-pill"
+            >
                 <span class="room-sheet-pill-grip" aria-hidden="true" />
                 <span>{{ label }}</span>
             </button>
@@ -38,7 +43,7 @@
     }
 
     .room-sheet-pill {
-        @apply flex h-9 touch-none flex-col items-center gap-1 rounded-full border border-border bg-card px-4 pt-1.5 pb-1 text-xs font-medium text-foreground shadow-md;
+        @apply flex h-9 touch-none flex-col items-center gap-1 rounded-full border border-border frosted px-4 pt-1.5 pb-1 text-xs font-medium text-foreground shadow-md;
         transition:
             opacity 200ms ease-out,
             transform 200ms ease-out;

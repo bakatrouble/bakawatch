@@ -1,30 +1,23 @@
-// Playlist panel: the room playlist from room:snapshot with // ingestStatus badges, mutation
-actions for owner/co-host (read-only for // guests), a single-URL add form, and the playlist-import
-dialog. // All sends go through the usePlaylist controller prop; snapshot // fan-out refreshes the
-list, so the panel emits no change events. Local-file // shares go through the useLocalShare
-controller prop.
 <script setup lang="ts">
-    import {
-        CheckIcon,
-        CopyIcon,
-        FileUpIcon,
-        FilmIcon,
-        LoaderCircleIcon,
-        PlayIcon,
-        PlusIcon,
-    } from '@lucide/vue';
-    import { computed, ref } from 'vue';
+    // Playlist panel: the room queue from room:snapshot. The head (index 0) is the
+    // current item and sits in its own card; the rest form the queue. Owners and
+    // co-hosts add, reorder (drag), skip and remove; guests see the queue read-only.
+    // All sends go through the usePlaylist controller prop, and snapshot fan-out
+    // refreshes the list, so the panel emits no change events. Local-file shares go
+    // through the useLocalShare controller prop.
+    import { ListVideo, Plus, Upload } from '@lucide/vue';
+    import { type ComponentPublicInstance, computed, ref } from 'vue';
+    import { Badge } from '@/components/ui/badge';
     import { Button as UiButton } from '@/components/ui/button';
-    import { Input as UiInput } from '@/components/ui/input';
-    import { thumbnailForItem, usePlaylistDrag } from '../../composables/playlistDrag';
+    import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+    import { InputGroup, InputGroupButton } from '@/components/ui/input';
+    import { usePlaylistDrag } from '../../composables/playlistDrag';
     import { isPlaylistLink } from '../../composables/playlistImport';
-    import { describePlaylistRow } from '../../composables/playlistMessages';
     import type { LocalShareController } from '../../composables/useLocalShare';
     import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist';
-    import { originalMediaLink } from '../../utils/mediaLink';
     import './PlaylistPanel.css';
     import PlaylistImportDialog from './PlaylistImportDialog.vue';
-    import PlaylistRowActions from './PlaylistRowActions.vue';
+    import PlaylistRow from './PlaylistRow.vue';
 
     const props = defineProps<{
         items: PlaylistSnapshotItem[];
@@ -42,8 +35,11 @@ controller prop.
     );
 
     const addUrl = ref('');
-    const copiedId = ref<string | null>(null);
 
+    const head = computed<PlaylistSnapshotItem | null>(() => props.items[0] ?? null);
+    // The head is the current item, shown in its own card; the list holds the rest.
+    const queuedRows = computed(() => rows.value.filter((row) => row.index > 0));
+    const queuedCount = computed(() => Math.max(props.items.length - 1, 0));
     const addError = computed(() => props.controller.addError.value);
     const shareBusy = computed(() => props.share?.sharing.value ?? false);
     const shareError = computed(() => props.share?.shareError.value ?? '');
@@ -69,83 +65,10 @@ controller prop.
     function onRegrant(): void {
         void props.share?.regrantAccess();
     }
-
-    function displayUrl(item: PlaylistSnapshotItem): string {
-        return item.sourceUrl !== '' ? item.sourceUrl : item.playableUrl;
-    }
-
-    function shortUrl(item: PlaylistSnapshotItem): string {
-        return displayUrl(item).replace(/^https?:\/\/(www\.)?/, '');
-    }
-
-    async function copyUrl(item: PlaylistSnapshotItem): Promise<void> {
-        const url = displayUrl(item);
-        if (url === '') {
-            return;
-        }
-        try {
-            await navigator.clipboard.writeText(url);
-            copiedId.value = item.id;
-        } catch {
-            copiedId.value = null;
-        }
-    }
-
-    function rowLabel(item: PlaylistSnapshotItem): string {
-        return describePlaylistRow(item).label;
-    }
-
-    // Server or YouTube frame only once the item is ready:
-    // resolving rows keep the placeholder + spinner, never a thumbnail.
-    function rowThumbnail(item: PlaylistSnapshotItem): string | null {
-        if (!describePlaylistRow(item).showThumbnail) {
-            return null;
-        }
-        return thumbnailForItem(item);
-    }
 </script>
 
 <template>
-    <section class="flex min-h-0 flex-col gap-2" aria-label="playlist">
-        <form v-if="props.canMutate" class="flex flex-col gap-2" @submit.prevent="onAdd">
-            <div class="flex items-center">
-                <ui-input
-                    v-model="addUrl"
-                    class="min-w-0 flex-1 rounded-r-none"
-                    type="url"
-                    placeholder="Media URL"
-                    aria-label="media url"
-                />
-                <ui-button
-                    class="-ml-px rounded-l-none"
-                    type="submit"
-                    size="xs"
-                    :disabled="addUrl.trim() === ''"
-                >
-                    <plus-icon class="size-4" aria-hidden="true" />
-                    Add Media
-                </ui-button>
-            </div>
-            <p v-if="addError !== ''" class="text-xs text-destructive" role="alert">
-                {{ addError }}
-            </p>
-            <div class="row-2">
-                <fieldset class="playlist-share-field">
-                    <legend class="sr-only">Share local media</legend>
-                    <ui-button
-                        class="min-w-0 flex-1"
-                        type="button"
-                        variant="secondary"
-                        size="xs"
-                        :disabled="shareBusy || !props.share"
-                        @click="onShare"
-                    >
-                        <file-up-icon class="size-4" aria-hidden="true" />
-                        {{ shareBusy ? 'Sharing…' : 'Share Local File' }}
-                    </ui-button>
-                </fieldset>
-            </div>
-        </form>
+    <section class="flex min-h-0 flex-col gap-3" aria-label="playlist" data-testid="playlist-panel">
         <playlist-import-dialog :controller="props.controller" />
         <p v-if="shareError !== ''" class="text-xs text-destructive" role="alert">
             {{ shareError }}
@@ -172,101 +95,118 @@ controller prop.
                 {{ restoreMessage }}
             </p>
         </div>
-        <ul v-if="props.items.length > 0" class="playlist-list">
-            <li
-                v-for="{ item, index } in rows"
-                :key="item.id"
-                class="playlist-row"
-                :style="canDrag(index) ? { touchAction: 'none' } : undefined"
-                :class="[
-                    index === 0 ? 'playlist-row-current' : '',
-                    canDrag(index) ? 'cursor-grab active:cursor-grabbing' : '',
-                    dragId === item.id ? 'relative z-20 shadow-lg' : '',
-                ]"
-                :ref="(el) => bindRow(item.id, el)"
-                @pointerdown="onPointerDown($event, item.id, index)"
-            >
-                <div class="relative h-12 w-20 shrink-0">
-                    <img
-                        v-if="rowThumbnail(item)"
-                        :src="rowThumbnail(item) ?? undefined"
-                        alt=""
-                        loading="lazy"
-                        class="size-full rounded object-cover"
+
+        <card v-if="props.canMutate" class="gap-0 py-3">
+            <card-content class="px-3 pb-0">
+                <form class="flex flex-col gap-2" @submit.prevent="onAdd">
+                    <input-group class="bg-transparent">
+                        <input
+                            v-model="addUrl"
+                            type="url"
+                            placeholder="Media URL"
+                            aria-label="media url"
+                            class="min-w-0 flex-1"
+                            data-testid="playlist-media-url-input"
+                        >
+                        <input-group-button
+                            type="submit"
+                            variant="default"
+                            aria-label="Add Media"
+                            title="Add Media"
+                            :disabled="addUrl.trim() === ''"
+                            data-testid="playlist-add-media"
+                        >
+                            <plus class="size-4" aria-hidden="true" />
+                        </input-group-button>
+                        <input-group-button
+                            v-if="props.share"
+                            type="button"
+                            variant="outline"
+                            aria-label="Share Local File"
+                            title="Share Local File"
+                            :disabled="shareBusy"
+                            data-testid="playlist-share-local-file"
+                            @click="onShare"
+                        >
+                            <upload class="size-4" aria-hidden="true" />
+                        </input-group-button>
+                    </input-group>
+                    <p
+                        v-if="addError !== ''"
+                        class="text-xs text-destructive"
+                        role="alert"
+                        data-testid="playlist-add-error"
                     >
-                    <div v-else class="playlist-thumb-fallback" aria-hidden="true">
-                        <film-icon class="size-4" />
-                    </div>
-                    <div v-if="index === 0" class="playlist-thumb-playing" aria-hidden="true">
-                        <play-icon class="size-5 text-white" />
+                        {{ addError }}
+                    </p>
+                </form>
+            </card-content>
+        </card>
+
+        <card v-if="head !== null" class="gap-0 py-0">
+            <card-content class="p-0">
+                <ul class="divide-y divide-border/60">
+                    <playlist-row
+                        :item="head"
+                        :position="0"
+                        :playing="true"
+                        :can-mutate="props.canMutate"
+                        :count="props.items.length"
+                        :controller="props.controller"
+                    />
+                </ul>
+            </card-content>
+        </card>
+
+        <card class="flex min-h-0 flex-1 flex-col gap-0 overflow-hidden py-0">
+            <card-header class="gap-1 px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <card-title class="flex items-center gap-2 text-sm font-semibold">
+                            <list-video class="size-4 text-primary" aria-hidden="true" />
+                            Playlist
+                        </card-title>
+                        <badge variant="default" class="font-mono text-xs">
+                            {{ queuedCount }}
+                        </badge>
                     </div>
                 </div>
-                <div class="min-w-0 flex-1">
-                    <div class="flex items-center gap-1.5">
-                        <span class="playlist-row-title" :title="rowLabel(item)">
-                            {{ rowLabel(item) }}
-                        </span>
-                        <span v-if="item.isLive" class="playlist-live-badge"> live </span>
-                    </div>
-                    <p v-if="item.author" class="playlist-row-author">{{ item.author }}</p>
-                    <div v-if="displayUrl(item) !== '' || props.canMutate" class="playlist-row-url">
-                        <template v-if="displayUrl(item) !== ''">
-                            <a
-                                v-if="originalMediaLink(item.sourceUrl) !== null"
-                                class="playlist-row-url-text playlist-row-url-link"
-                                :href="originalMediaLink(item.sourceUrl) ?? undefined"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                :title="displayUrl(item)"
-                            >
-                                {{ shortUrl(item) }}
-                            </a>
-                            <span v-else class="playlist-row-url-text" :title="displayUrl(item)">
-                                {{ shortUrl(item) }}
-                            </span>
-                            <button
-                                class="playlist-copy-button"
-                                type="button"
-                                aria-label="Copy media URL"
-                                :title="copiedId === item.id ? 'Copied' : 'Copy media URL'"
-                                @click="copyUrl(item)"
-                            >
-                                <check-icon
-                                    v-if="copiedId === item.id"
-                                    class="size-3.5"
-                                    aria-hidden="true"
-                                />
-                                <copy-icon v-else class="size-3.5" aria-hidden="true" />
-                            </button>
-                        </template>
-                        <playlist-row-actions
-                            v-if="props.canMutate"
-                            :item="item"
-                            :index="index"
-                            :count="props.items.length"
-                            :controller="props.controller"
-                        />
-                    </div>
-                    <p
-                        v-if="describePlaylistRow(item).statusKind === 'error'"
-                        class="mt-0.5 text-xs wrap-break-word text-destructive"
-                    >
-                        {{ describePlaylistRow(item).statusText }}
-                    </p>
-                    <p
-                        v-else-if="describePlaylistRow(item).statusKind !== 'ready'"
-                        class="playlist-row-status"
-                    >
-                        <loader-circle-icon
-                            v-if="describePlaylistRow(item).statusKind === 'resolving'"
-                            class="size-3 animate-spin"
-                            aria-hidden="true"
-                        />
-                        {{ describePlaylistRow(item).statusText }}
-                    </p>
-                </div>
-            </li>
-        </ul>
-        <p v-else class="text-sm text-muted-foreground">No items yet.</p>
+            </card-header>
+
+            <card-content class="min-h-0 flex-1 overflow-y-auto p-0">
+                <ul v-if="queuedCount > 0" class="playlist-list divide-y divide-border/60">
+                    <playlist-row
+                        v-for="{ item, index } in queuedRows"
+                        :key="item.id"
+                        :item="item"
+                        :position="index"
+                        :playing="false"
+                        :can-mutate="props.canMutate"
+                        :count="props.items.length"
+                        :controller="props.controller"
+                        :ref="
+                            (el) =>
+                                bindRow(
+                                    item.id,
+                                    (el as ComponentPublicInstance | null)?.$el ?? null,
+                                )
+                        "
+                        :style="canDrag(index) ? { touchAction: 'none' } : undefined"
+                        :class="[
+                            canDrag(index) ? 'cursor-grab active:cursor-grabbing' : '',
+                            dragId === item.id ? 'relative z-20 shadow-lg' : '',
+                        ]"
+                        @pointerdown="onPointerDown($event, item.id, index)"
+                    />
+                </ul>
+                <p v-else class="p-4 text-sm text-muted-foreground">
+                    {{
+                        props.items.length === 0
+                            ? 'No items yet.'
+                            : 'Nothing queued after the current item.'
+                    }}
+                </p>
+            </card-content>
+        </card>
     </section>
 </template>

@@ -1,40 +1,20 @@
 <script setup lang="ts">
     import * as v from 'valibot';
-    import { computed, ref } from 'vue';
+    import { ref } from 'vue';
     import { api } from '@/api';
     import { useLoginMutation } from '@/api/mutations';
     import { Alert } from '@/components/ui/alert';
     import { Button as UiButton } from '@/components/ui/button';
-    import {
-        Card,
-        CardContent,
-        CardDescription,
-        CardHeader,
-        CardTitle,
-    } from '@/components/ui/card';
+    import { DialogHeader, DialogTitle } from '@/components/ui/dialog';
     import { Input as UiInput } from '@/components/ui/input';
     import { Label as UiLabel } from '@/components/ui/label';
     import { Separator } from '@/components/ui/separator';
     import { useSession } from '@/composables/useSession';
 
-    // Adjusted from the uipkge Vue auth-sign-in block for this app: username
-    // accounts, one OIDC provider, and AuthModal owns the switch to register. The
-    // card chrome is the block's default layout. Removed: email, remember-me,
-    // forgot-password, GitHub/Google, and the sign-up footer.
-    const props = withDefaults(
-        defineProps<{
-            title?: string;
-            description?: string;
-            idPrefix?: string;
-        }>(),
-        {
-            title: 'Welcome back',
-            description: 'Sign in to your account to continue',
-            idPrefix: 'login',
-        },
-    );
-
-    const emit = defineEmits<(e: 'success') => void>();
+    const emit = defineEmits<{
+        success: [];
+        switch: [];
+    }>();
 
     const { fetchMe } = useSession();
     const loginMutation = useLoginMutation();
@@ -43,9 +23,6 @@
     const password = ref('');
     const busy = ref(false);
     const error = ref('');
-
-    const usernameId = computed(() => `${props.idPrefix}-username`);
-    const passwordId = computed(() => `${props.idPrefix}-password`);
 
     const schema = v.object({
         username: v.pipe(v.string(), v.minLength(3, 'Username needs 3+ characters.')),
@@ -69,7 +46,7 @@
             await fetchMe();
             emit('success');
         } catch (err) {
-            error.value = err instanceof Error ? err.message : 'Login failed.';
+            error.value = err instanceof Error ? err.message : 'Sign in failed.';
         } finally {
             busy.value = false;
         }
@@ -77,54 +54,59 @@
 </script>
 
 <template>
-    <card class="w-full">
-        <card-header class="text-center">
-            <card-title class="text-2xl">{{ title }}</card-title>
-            <card-description>{{ description }}</card-description>
-        </card-header>
-        <card-content>
-            <form class="space-y-4" @submit.prevent="onSubmit">
-                <div class="grid gap-2">
-                    <ui-label :for="usernameId">Username</ui-label>
-                    <ui-input
-                        :id="usernameId"
-                        v-model="username"
-                        name="username"
-                        type="text"
-                        autocomplete="username"
-                    />
-                </div>
-                <div class="grid gap-2">
-                    <ui-label :for="passwordId">Password</ui-label>
-                    <ui-input
-                        :id="passwordId"
-                        v-model="password"
-                        name="password"
-                        type="password"
-                        autocomplete="current-password"
-                    />
-                </div>
-                <ui-button type="submit" class="w-full" :disabled="busy">
-                    {{ busy ? 'Logging in…' : 'Log in' }}
-                </ui-button>
-            </form>
+    <dialog-header>
+        <dialog-title>Sign in</dialog-title>
+    </dialog-header>
+    <form class="space-y-4" @submit.prevent="onSubmit">
+        <div class="grid gap-2">
+            <ui-label for="signin-username">Username</ui-label>
+            <ui-input
+                id="signin-username"
+                v-model="username"
+                name="username"
+                type="text"
+                autocomplete="username"
+                data-testid="auth-username-input"
+            />
+        </div>
+        <div class="grid gap-2">
+            <ui-label for="signin-password">Password</ui-label>
+            <ui-input
+                id="signin-password"
+                v-model="password"
+                name="password"
+                type="password"
+                autocomplete="current-password"
+                data-testid="auth-password-input"
+            />
+        </div>
+        <ui-button type="submit" class="w-full" :disabled="busy" data-testid="auth-submit">
+            <template v-if="busy">Signing in...</template>
+            <template v-else>Sign in</template>
+        </ui-button>
+    </form>
 
-            <alert v-if="error !== ''" variant="destructive" class="mt-4" :title="error" />
+    <alert v-if="error !== ''" variant="destructive" class="mt-4" :title="error" />
 
-            <div class="my-6 flex items-center gap-3">
-                <separator class="flex-1" />
-                <span class="text-muted-foreground text-xs uppercase">or continue with</span>
-                <separator class="flex-1" />
-            </div>
-            <ui-button
-                variant="outline"
+    <div class="my-2 flex items-center gap-3">
+        <separator class="flex-1" />
+        <span class="text-xs text-muted-foreground uppercase">or continue with</span>
+        <separator class="flex-1" />
+    </div>
+    <ui-button variant="outline" type="button" class="w-full" :disabled="busy" @click="onOidc">
+        Continue with OIDC
+    </ui-button>
+    <div class="flex justify-center">
+        <p class="text-sm text-muted-foreground">
+            Don't have an account?
+            <button
                 type="button"
-                class="w-full"
-                :disabled="busy"
-                @click="onOidc"
+                class="font-medium text-foreground underline-offset-4 hover:underline"
+                data-testid="auth-switch"
+                @click="emit('switch')"
             >
-                Continue with OIDC
-            </ui-button>
-        </card-content>
-    </card>
+                Sign up
+            </button>
+        </p>
+    </div>
 </template>

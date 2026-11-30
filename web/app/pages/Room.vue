@@ -15,7 +15,9 @@
     import RoomSheetPill from '../components/room/RoomSheetPill.vue';
     import RoomSidebarBody from '../components/room/RoomSidebarBody.vue';
     import RoomSidebarHead from '../components/room/RoomSidebarHead.vue';
+    import RoomSidebarResizer from '../components/room/RoomSidebarResizer.vue';
     import RoomSkeleton from '../components/room/RoomSkeleton.vue';
+    import { useDevicePrefsStore } from '../stores/device-prefs';
     import '../components/room/RoomLayout.css';
     import { useBufferingWaitToast } from '../composables/useBufferingWaitToast';
     import { useLocalShare } from '../composables/useLocalShare';
@@ -91,6 +93,7 @@
     // sidebar panel with the sheet body inside it.
     const headerRef = ref<{ focusToggle: () => void } | null>(null);
     const layoutRef = ref<HTMLElement | null>(null);
+    const devicePrefs = useDevicePrefsStore();
     const panelRef = ref<HTMLElement | null>(null);
     const sheetBodyRef = ref<HTMLElement | null>(null);
     const {
@@ -253,7 +256,7 @@
         <room-header
             v-if="room"
             ref="headerRef"
-            class="shrink-0"
+            class="-mx-3 -mt-3 shrink-0 sm:-mx-4 sm:-mt-4"
             :slug="room.slug"
             :panel-open="panelOpen"
             :paused="playback?.paused ?? null"
@@ -311,10 +314,12 @@
                         @item-duration="send.sendItemDuration"
                         @item-title="send.sendItemTitle"
                     />
+                    <room-sidebar-resizer v-if="!sidebarCollapsed" />
                     <aside
                         ref="panelRef"
                         class="room-sidebar"
                         :class="{ 'room-sidebar-collapsed': sidebarCollapsed }"
+                        :style="{ '--room-sidebar-width': `${devicePrefs.sidebarWidth}px` }"
                         tabindex="-1"
                         :inert="sidebarCollapsed"
                     >
@@ -355,6 +360,7 @@
                     type="button"
                     class="room-strip-close"
                     aria-label="Close panel"
+                    data-testid="room-strip-close"
                     @click="sidebarCollapsed = true"
                 />
             </div>

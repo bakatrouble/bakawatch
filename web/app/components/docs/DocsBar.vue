@@ -29,10 +29,9 @@
                 :to="item.to"
                 role="tab"
                 :class="tab(item.to)"
-                >{{
-                    item.label
-                }}</router-link
             >
+                {{ item.label }}
+            </router-link>
         </div>
     </nav>
 </template>

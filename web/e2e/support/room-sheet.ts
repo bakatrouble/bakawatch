@@ -1,59 +1,8 @@
-// Shared geometry and sheet-state helpers for the bottom-sheet specs: the
-// stage/sheet boxes, mouse drags, synthetic touch swipes, and the open/closed
-// assertions. Phone viewport and layout preference stay in each spec.
+// Shared sheet-state helpers for the bottom-sheet specs: mouse drags,
+// synthetic touch swipes, and the open/closed assertions. Phone viewport and
+// layout preference stay in each spec.
 import { expect, type Locator, type Page } from '@playwright/test';
 import { TIMEOUTS } from './config';
-
-export interface SheetGeometry {
-    viewport: number;
-    layoutTop: number;
-    layoutBottom: number;
-    layoutLeft: number;
-    stageTop: number;
-    stageBottom: number;
-    stageLeft: number;
-    stageWidth: number;
-    stageHeight: number;
-    sheetTop: number;
-    sheetBottom: number;
-    sheetHeight: number;
-    sheetTranslateY: number;
-}
-
-/** Boxes of the stage and the sheet, and the sheet's drag offset, in one read. */
-export function geometry(page: Page): Promise<SheetGeometry> {
-    return page.evaluate(() => {
-        const box = (selector: string): DOMRect => {
-            const el = document.querySelector(selector);
-            if (el === null) {
-                throw new Error(`missing ${selector}`);
-            }
-            return el.getBoundingClientRect();
-        };
-        const sheetEl = document.querySelector('.room-sidebar');
-        if (sheetEl === null) {
-            throw new Error('missing .room-sidebar');
-        }
-        const layout = box('.room-layout');
-        const stage = box('.room-stage');
-        const sheet = box('.room-sidebar');
-        return {
-            viewport: window.innerHeight,
-            layoutTop: layout.top,
-            layoutBottom: layout.bottom,
-            layoutLeft: layout.left,
-            stageTop: stage.top,
-            stageBottom: stage.bottom,
-            stageLeft: stage.left,
-            stageWidth: stage.width,
-            stageHeight: stage.height,
-            sheetTop: sheet.top,
-            sheetBottom: sheet.bottom,
-            sheetHeight: sheet.height,
-            sheetTranslateY: new DOMMatrix(getComputedStyle(sheetEl).transform).m42,
-        };
-    });
-}
 
 /**
  * Wait until the sheet pill's CSS transitions have ended. The pill slides in

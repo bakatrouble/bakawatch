@@ -2,7 +2,7 @@
 import type { SelectTriggerProps } from 'reka-ui'
 import type { HTMLAttributes } from 'vue'
 import { reactiveOmit } from '@vueuse/core'
-import { ChevronDown, Loader } from 'lucide-vue-next'
+import { ChevronDown, LoaderCircle } from '@lucide/vue';
 import { SelectIcon, SelectTrigger, useForwardProps } from 'reka-ui'
 import { cn } from '@/lib/utils'
 
@@ -55,8 +55,8 @@ const stateClasses = {
   >
     <slot />
     <SelectIcon v-if="!loading" as-child>
-      <ChevronDown class="size-4 opacity-50" aria-hidden="true" />
+      <chevron-down  class="size-4 opacity-50" aria-hidden="true" />
     </SelectIcon>
-    <Loader v-else class="size-4 animate-spin opacity-50" aria-hidden="true" />
+    <loader-circle  v-else class="size-4 animate-spin opacity-50" aria-hidden="true" />
   </SelectTrigger>
 </template>

@@ -12,7 +12,7 @@ run`, which covers the whole workspace unless they pick packages with
 
     mise run test -- --no-fail-fast
     mise run test -- -p bakawatch-ratelimit
-    mise run test -- --exec bunx playwright test e2e
+    mise run test -- --exec pnpm exec playwright test e2e
 
 `--exec <cmd> [args...]` runs that command instead of `cargo nextest run`,
 with the same kevy lifecycle and the same VALKEY_TEST_URL export (the web e2e

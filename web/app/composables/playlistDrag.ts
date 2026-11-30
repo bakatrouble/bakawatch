@@ -186,36 +186,34 @@ export function usePlaylistDrag<T extends { id: string }>(
         el.style.transform = `translateY(${clamped - el.offsetTop}px)`;
     }
 
-    // Insertion index among the other rows from the dragged row's centre.
+    // Insertion index among the queued rows from the dragged row's centre. A row changes sides
+    // when the dragged row's centre crosses the boundary between the two rows: the row's edge
+    // facing the dragged row. That is the middle of the two rows (half of the dragged row is over
+    // the neighbour) in both directions.
     function retarget(): void {
         const id = dragId.value;
         const el = dragEl;
         if (id === null || el === null) {
             return;
         }
-        const shift = el.offsetTop - startOffsetTop;
-        const offset = lastClientY - startClientY - shift;
-        const centre = el.offsetTop + offset + el.offsetHeight / 2;
-        const others = rows.value.map((row) => row.item.id).filter((rowId) => rowId !== id);
-        // The dragged row's centre is tested against the other rows' edges. A row that started
-        // below moves above once the centre reaches its top edge; a row that started above moves
-        // below once the centre passes its bottom edge.
-        const dragStart = startOrder.indexOf(id);
-        let desired = others.filter((rowId) => {
+        const centre = startOffsetTop + (lastClientY - startClientY) + el.offsetHeight / 2;
+        const queued = rows.value
+            .map((row) => row.item.id)
+            .filter((rowId) => rowId === id || rowEls.has(rowId));
+        const current = queued.indexOf(id);
+        const others = queued.filter((rowId) => rowId !== id);
+        const desired = others.filter((rowId) => {
             const other = rowEls.get(rowId);
             if (other === undefined) {
                 return false;
             }
-            const startedAbove = startOrder.indexOf(rowId) < dragStart;
-            if (startedAbove) {
-                return centre > other.offsetTop + other.offsetHeight;
-            }
-            return centre >= other.offsetTop;
+            const top = other.offsetTop;
+            const bottom = top + other.offsetHeight;
+            // Above the dragged row: it stays before until the centre rises past its bottom edge.
+            // Below it: it moves before once the centre drops past its top edge.
+            const above = queued.indexOf(rowId) < current;
+            return above ? centre > bottom : centre > top;
         }).length;
-        if (others[0] === pinnedId()) {
-            desired = Math.max(desired, 1);
-        }
-        const current = rows.value.findIndex((row) => row.item.id === id);
         if (desired !== current) {
             reorderTo(id, others, desired);
         }

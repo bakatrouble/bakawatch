@@ -71,7 +71,7 @@ export async function preferMobileLayout(
  */
 export async function enterRandomRoom(page: Page): Promise<string> {
     await page.goto('/');
-    await page.getByLabel('random room').click();
+    await page.getByTestId('landing-random-room').click();
     // The landing page creates the room over REST, then opens /room/<slug>.
     await expect
         .poll(() => /\/room\/([^/?#]+)/.exec(page.url())?.[1] ?? '', {
@@ -85,7 +85,7 @@ export async function enterRandomRoom(page: Page): Promise<string> {
 /** Open a fresh room with the sidebar's add-media field in view. */
 export async function createRandomRoom(page: Page): Promise<string> {
     const roomId = await enterRandomRoom(page);
-    await expect(page.getByRole('textbox', { name: 'media url', exact: true })).toBeVisible({
+    await expect(page.getByTestId('playlist-media-url-input')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
     return roomId;
@@ -103,17 +103,16 @@ export function roomIdFromUrl(page: Page): string {
 /** Join an existing room as whoever this context is. */
 export async function joinRoom(page: Page, roomId: string): Promise<void> {
     await page.goto(`/room/${roomId}`);
-    // The room stage; `getByLabel('player')` would also match the video skin's
-    // "Media player" group.
-    await expect(page.getByRole('region', { name: 'player', exact: true })).toBeVisible({
+    // The room stage: the room player's own container.
+    await expect(page.getByTestId('room-player')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
 }
 
 /** Queue one media URL through the playlist panel's add form. */
 export async function addMedia(page: Page, url: string): Promise<void> {
-    await page.getByRole('textbox', { name: 'media url', exact: true }).fill(url);
-    await page.getByRole('button', { name: 'Add Media' }).click();
+    await page.getByTestId('playlist-media-url-input').fill(url);
+    await page.getByTestId('playlist-add-media').click();
 }
 
 /**
@@ -128,7 +127,7 @@ export async function togglePlayback(page: Page): Promise<void> {
 
 /** The playlist rows, in order. */
 export function playlistRows(page: Page) {
-    return page.getByLabel('playlist').locator('li.playlist-row');
+    return page.getByTestId('playlist-row');
 }
 
 /** Wait for the item at `index` to reach `ready` and return its row. */
@@ -137,7 +136,7 @@ export async function expectReady(page: Page, index = 0) {
     await expect(row).toBeVisible({ timeout: TIMEOUTS.resolve });
     // Every unresolved row reports its own status line (the panel has no
     // global notice any more); wait for the playlist to leave that state.
-    const rowStatus = page.getByLabel('playlist').locator('li.playlist-row .playlist-row-status');
+    const rowStatus = page.getByTestId('playlist-row').locator('.playlist-row-status');
     await expect(rowStatus).toHaveCount(0, { timeout: TIMEOUTS.resolve });
     await expect(row.locator('.playlist-row-status')).toHaveCount(0);
     return row;
@@ -147,17 +146,15 @@ export async function expectReady(page: Page, index = 0) {
 export async function expectErrorRow(page: Page, index = 0) {
     const row = playlistRows(page).nth(index);
     await expect(row).toBeVisible({ timeout: TIMEOUTS.resolve });
-    await expect(row.getByLabel('retry')).toBeVisible({ timeout: TIMEOUTS.resolve });
+    await expect(row.getByTestId('playlist-row-retry')).toBeVisible({ timeout: TIMEOUTS.resolve });
     return row;
 }
 
 /** Total viewers shown by the presence panel. */
 export async function expectViewerCount(page: Page, count: number): Promise<void> {
-    await expect(page.getByLabel('Viewers').locator('.room-presence-total')).toHaveAttribute(
-        'aria-label',
-        `${count} viewers`,
-        { timeout: TIMEOUTS.ui },
-    );
+    await expect(
+        page.getByTestId('room-viewers').getByTestId('room-presence-total'),
+    ).toHaveAttribute('aria-label', `${count} viewers`, { timeout: TIMEOUTS.ui });
 }
 
 /** A `<video>` element inside the room player, or null when not mounted yet. */
@@ -219,20 +216,18 @@ export async function setFixtureStatus(path: string, status: 200 | 404): Promise
 }
 
 /**
- * The auth modal, titled "Log in" or "Register". The header buttons and the
- * auth guard open it. The account dialog is a separate dialog.
+ * The auth modal, titled "Sign in" or "Sign up". The header buttons and the
+ * auth guard open it. The account dialog is a separate dialog, so this is the
+ * modal's own testid and not the generic dialog role.
  */
 export function authDialog(page: Page) {
-    return page.getByRole('dialog', { name: /^(Log in|Register)$/ });
+    return page.getByTestId('auth-modal');
 }
 
 /** Open the register form from the header on the landing page. */
 export async function openRegisterModal(page: Page): Promise<void> {
     await page.goto('/');
-    await page
-        .getByRole('navigation', { name: 'account' })
-        .getByRole('button', { name: 'Register', exact: true })
-        .click();
+    await page.getByTestId('header-register-button').click();
 }
 
 /** Register through the auth modal opened from the header. */
@@ -240,9 +235,9 @@ export async function registerViaUi(page: Page, username: string, password: stri
     await openRegisterModal(page);
     const dialog = authDialog(page);
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
-    await dialog.getByRole('textbox', { name: /^Username/ }).fill(username);
-    await dialog.getByRole('textbox', { name: /^Password \(min/ }).fill(password);
-    await dialog.getByRole('button', { name: 'Register', exact: true }).click();
+    await dialog.getByTestId('auth-username-input').fill(username);
+    await dialog.getByTestId('auth-password-input').fill(password);
+    await dialog.getByTestId('auth-submit').click();
     await expect(dialog).toBeHidden({ timeout: TIMEOUTS.ui });
 }
 
@@ -261,31 +256,28 @@ export async function loginViaUi(
         await page.goto(options.guardedPath);
     } else {
         await page.goto('/');
-        await page
-            .getByRole('navigation', { name: 'account' })
-            .getByRole('button', { name: 'Log in', exact: true })
-            .click();
+        await page.getByTestId('header-login-button').click();
     }
     const dialog = authDialog(page);
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
-    await dialog.getByRole('textbox', { name: 'Username' }).fill(username);
-    await dialog.getByRole('textbox', { name: 'Password' }).fill(password);
-    await dialog.getByRole('button', { name: 'Log in', exact: true }).click();
+    await dialog.getByTestId('auth-username-input').fill(username);
+    await dialog.getByTestId('auth-password-input').fill(password);
+    await dialog.getByTestId('auth-submit').click();
     await expect(dialog).toBeHidden({ timeout: TIMEOUTS.ui });
 }
 
 /** The account dialog, reached through the /account route. */
 export async function openAccountDialog(page: Page) {
     await page.goto('/account');
-    const dialog = page.getByRole('dialog', { name: 'Account' });
+    const dialog = page.getByTestId('account-dialog');
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
     return dialog;
 }
 
 /** The room settings dialog, opened from the sidebar's Room settings icon. */
 export async function openRoomSettings(page: Page) {
-    await page.getByRole('button', { name: 'Room settings', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'Room settings' });
+    await page.getByTestId('room-sidebar-settings-button').click();
+    const dialog = page.getByTestId('room-settings-dialog');
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
     return dialog;
 }
@@ -296,20 +288,20 @@ export async function openRoomSettings(page: Page) {
  */
 export async function openDeleteRoomDialog(page: Page) {
     const settings = await openRoomSettings(page);
-    await settings.getByRole('button', { name: 'Delete room', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: /Delete room/ });
+    await settings.getByTestId('room-settings-delete-button').click();
+    const dialog = page.getByTestId('delete-room-dialog');
     await expect(dialog).toBeVisible({ timeout: TIMEOUTS.ui });
     return dialog;
 }
 
-/** Pick a Nuxt UI select option by the select's accessible name. */
+/** Pick a select option by the select trigger's testid and the option's testid. */
 export async function chooseSelectOption(
     page: Page,
-    selectName: string,
-    option: string,
+    triggerTestId: string,
+    optionTestId: string,
 ): Promise<void> {
-    await page.getByRole('combobox', { name: selectName }).click();
-    await page.getByRole('option', { name: option, exact: true }).click();
+    await page.getByTestId(triggerTestId).click();
+    await page.getByTestId(optionTestId).click();
 }
 
 /** Wait until the room player has a media element and return its state. */

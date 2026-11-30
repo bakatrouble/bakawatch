@@ -11,6 +11,7 @@ import {
     type VideoPlayerStore,
 } from '@videojs/html';
 import type { ComputedRef } from 'vue';
+import { documentPipActive, toggleDocumentPip } from '@/composables/documentPip';
 import { requestCaptionPick } from '../../../player/caption-choices';
 import type { SkinIndicatorState } from './SkinIndicator.vue';
 import {
@@ -28,6 +29,8 @@ import type { SkinFeedbackEmits } from './useSkinFeedback';
 
 interface SkinShortcutOptions {
     store: () => VideoPlayerStore | null;
+    /** The <video-player> host, which the document PiP window takes over. */
+    host: () => HTMLElement | null;
     canControl: ComputedRef<boolean>;
     announce: (message: string) => void;
     flash: (next: SkinIndicatorState) => void;
@@ -185,6 +188,11 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
     }
 
     function doTogglePip(): void {
+        const wasInDocumentPip = documentPipActive.value;
+        if (toggleDocumentPip(options.host())) {
+            options.announce(wasInDocumentPip ? 'Exit picture in picture' : 'Picture in picture');
+            return;
+        }
         const store = options.store();
         if (!store) {
             return;

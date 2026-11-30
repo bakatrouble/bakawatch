@@ -79,10 +79,11 @@ function updateIndicator() {
     return
   }
 
-  const listRect = root.getBoundingClientRect()
-  const activeRect = active.getBoundingClientRect()
-  const left = activeRect.left - listRect.left + root.scrollLeft
-  const top = activeRect.top - listRect.top + root.scrollTop
+  // Layout offsets, not getBoundingClientRect: rects include ancestor transforms (a dialog's
+  // zoom-in), and no observer re-measures after that animation, so the highlight would stay off.
+  // The triggers' offsetParent is the list (position: relative).
+  const left = active.offsetLeft
+  const top = active.offsetTop
   const transition = motionSafeTransition()
 
   if (variant.value === 'underline') {
@@ -90,24 +91,24 @@ function updateIndicator() {
     if (effectiveOrientation.value === 'vertical') {
       indicatorStyle.value = {
         width: `${thickness}px`,
-        height: `${activeRect.height}px`,
-        transform: `translate3d(${listRect.width - thickness}px, ${top}px, 0)`,
+        height: `${active.offsetHeight}px`,
+        transform: `translate3d(${root.clientWidth - thickness}px, ${top}px, 0)`,
         opacity: '1',
         transition,
       }
     } else {
       indicatorStyle.value = {
-        width: `${activeRect.width}px`,
+        width: `${active.offsetWidth}px`,
         height: `${thickness}px`,
-        transform: `translate3d(${left}px, ${listRect.height - thickness}px, 0)`,
+        transform: `translate3d(${left}px, ${root.clientHeight - thickness}px, 0)`,
         opacity: '1',
         transition,
       }
     }
   } else {
     indicatorStyle.value = {
-      width: `${activeRect.width}px`,
-      height: `${activeRect.height}px`,
+      width: `${active.offsetWidth}px`,
+      height: `${active.offsetHeight}px`,
       transform: `translate3d(${left}px, ${top}px, 0)`,
       opacity: '1',
       transition,
@@ -195,7 +196,7 @@ const indicatorClass = computed(() => {
     return 'pointer-events-none absolute top-0 left-0 z-0 bg-foreground will-change-transform'
   }
   // segmented
-  return 'pointer-events-none absolute top-0 left-0 z-0 rounded-sm bg-background shadow-xs will-change-transform'
+  return 'pointer-events-none absolute top-0 left-0 z-0 rounded-sm bg-primary shadow-xs will-change-transform'
 })
 </script>
 

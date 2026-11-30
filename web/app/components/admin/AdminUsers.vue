@@ -62,7 +62,7 @@
 
 <template>
     <section class="panel-card">
-        <h2 class="text-lg font-semibold">Users</h2>
+        <h2 class="text-lg font-semibold" data-testid="admin-users-heading">Users</h2>
         <p v-if="error !== ''" class="form-error">{{ error }}</p>
         <table class="mt-2 w-full text-left text-sm">
             <thead>
@@ -75,12 +75,17 @@
                 </tr>
             </thead>
             <tbody>
-                <tr v-for="user in users" :key="user.uid" class="border-t border-border">
+                <tr
+                    v-for="user in users"
+                    :key="user.uid"
+                    class="border-t border-border"
+                    :data-testid="`admin-user-${user.username}`"
+                >
                     <td class="py-1">{{ user.username }}</td>
                     <td class="py-1 text-muted-foreground">{{ user.loginMethods.join(', ') }}</td>
                     <td class="py-1 text-muted-foreground">
                         <template v-for="link in user.identities" :key="link.provider">
-                            <div>{{ link.provider }}: {{ linkedAtLabel(link.linkedAt) }}</div>
+                            <div>{{ link.provider }}:{{ linkedAtLabel(link.linkedAt) }}</div>
                         </template>
                     </td>
                     <td class="py-1">
@@ -92,22 +97,26 @@
                                 class="input-tint"
                                 :disabled="busyUid === user.uid"
                                 :aria-label="`role for ${user.username}`"
+                                :data-testid="`admin-role-${user.username}`"
                             >
                                 <select-value placeholder="role" />
                             </select-trigger>
                             <select-content>
                                 <select-item value="user">user</select-item>
-                                <select-item value="admin">admin</select-item>
+                                <select-item value="admin" data-testid="admin-role-option-admin">
+                                    admin
+                                </select-item>
                             </select-content>
                         </ui-select>
                     </td>
                     <td class="py-1">
                         <label :for="`admin-disabled-${user.uid}`" class="sr-only">
-                            disabled for {{ user.username }}
+                            disabled for{{ user.username }}
                         </label>
                         <checkbox
                             :id="`admin-disabled-${user.uid}`"
                             :model-value="user.disabled"
+                            :data-testid="`admin-disabled-${user.username}`"
                             :disabled="busyUid === user.uid"
                             @update:model-value="onUpdate(user, { disabled: $event === true })"
                         />

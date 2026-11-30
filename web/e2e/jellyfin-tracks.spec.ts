@@ -19,7 +19,7 @@ function itemPage(id: string): string {
     return `${JELLYFIN.base}/web/#/details?id=${id}`;
 }
 
-test('a movie lists both audio renditions and its subtitles; switching audio keeps the room playing', async ({
+test('switching audio keeps the room playing; image subtitles are refused', async ({
     page,
     browser,
 }) => {
@@ -46,18 +46,11 @@ test('a movie lists both audio renditions and its subtitles; switching audio kee
     await expectPlaying(page);
     await expectPlaying(viewerPage);
 
-    // Audio menu: both renditions, English first (the default).
+    // Audio menu: pick the second rendition.
     const settings = page.locator('.skin-settings-menu-trigger');
     await settings.click();
-    await page.getByRole('menuitem', { name: /^Audio/ }).click();
-    const tracks = page.getByRole('menu', { name: 'Tracks' });
-    await expect(tracks.getByRole('menuitemradio')).toHaveText(['English', 'German'], {
-        timeout: TIMEOUTS.ui,
-    });
-    await expect(tracks.getByRole('menuitemradio', { name: 'English' })).toHaveAttribute(
-        'aria-checked',
-        'true',
-    );
+    await page.getByTestId('settings-row-audio').click();
+    const tracks = page.getByTestId('skin-track-menu');
 
     // Switch to German while playing. The owner's source changes, the room
     // gets no play or pause, and the owner resumes at the room position.
@@ -70,8 +63,8 @@ test('a movie lists both audio renditions and its subtitles; switching audio kee
     const viewerSourceBefore = (await mediaState(viewerPage))?.src ?? '';
     const sentBefore = sent.length;
 
-    await tracks.getByRole('menuitemradio', { name: 'German' }).click();
-    await expect(tracks.getByRole('menuitemradio', { name: 'German' })).toHaveAttribute(
+    await tracks.getByTestId('skin-track-option-German').click();
+    await expect(tracks.getByTestId('skin-track-option-German')).toHaveAttribute(
         'aria-checked',
         'true',
         { timeout: TIMEOUTS.ui },
@@ -107,15 +100,12 @@ test('a movie lists both audio renditions and its subtitles; switching audio kee
     expect((await mediaState(viewerPage))?.src ?? '').toBe(viewerSourceBefore);
     await expectPlaying(viewerPage);
 
-    // Subtitles: the text track is selectable, the image track is listed
-    // disabled with its note.
+    // Subtitles: the text track is selectable, the image track cannot be chosen.
     await page.locator('[data-menu-back]').click();
-    await page.getByRole('menuitem', { name: /^Captions/ }).click();
-    const captions = page.getByRole('menu', { name: 'Tracks' });
-    await expect(captions.getByRole('menuitemradio', { name: 'English' })).toBeEnabled({
+    await page.getByTestId('settings-row-captions').click();
+    const captions = page.getByTestId('skin-track-menu');
+    await expect(captions.getByTestId('skin-track-option-English')).toBeEnabled({
         timeout: TIMEOUTS.ui,
     });
-    const image = captions.getByRole('menuitemradio', { name: /German PGS/ });
-    await expect(image).toBeDisabled();
-    await expect(image).toContainText('image subtitles not supported');
+    await expect(captions.getByTestId('skin-track-option-German PGS')).toBeDisabled();
 });

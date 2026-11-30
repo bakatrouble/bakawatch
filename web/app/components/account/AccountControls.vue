@@ -2,7 +2,7 @@
     // Account controls shared by the app header and the room header. Logged in:
     // one account dropdown (Profile, My rooms, Settings, Log out). Anonymous:
     // Log in, Register and the device Preferences gear.
-    import { SettingsIcon, UserIcon } from '@lucide/vue';
+    import { ChevronDown, Folders, LogOut, Settings, User, UserPen } from '@lucide/vue';
     import { computed, onMounted } from 'vue';
     import { useRouter } from 'vue-router';
     import { Button as UiButton } from '@/components/ui/button';
@@ -54,36 +54,63 @@
         <template v-else-if="isLoggedIn">
             <dropdown-menu>
                 <dropdown-menu-trigger as-child>
-                    <ui-button variant="outline" size="xs" class="max-w-36 min-w-0">
-                        <user-icon class="size-3.5 shrink-0" aria-hidden="true" />
+                    <ui-button
+                        variant="outline"
+                        class="max-w-40 min-w-0"
+                        data-testid="account-menu-trigger"
+                    >
+                        <user class="size-3.5 shrink-0" aria-hidden="true" />
                         <span class="min-w-0 truncate">{{ accountLabel }}</span>
+                        <chevron-down class="size-3.5 shrink-0" aria-hidden="true" />
                     </ui-button>
                 </dropdown-menu-trigger>
-                <dropdown-menu-content align="end">
-                    <dropdown-menu-item @select="accountDialog.show()">Profile</dropdown-menu-item>
+                <dropdown-menu-content align="end" class="w-50">
+                    <dropdown-menu-item @select="accountDialog.show()">
+                        <user-pen class="size-4" aria-hidden="true" />
+                        Edit profile
+                    </dropdown-menu-item>
                     <dropdown-menu-separator />
-                    <dropdown-menu-item @select="myRooms.show()">My rooms</dropdown-menu-item>
-                    <dropdown-menu-item @select="settingsDialog.show()"
-                        >Settings</dropdown-menu-item
+                    <dropdown-menu-item
+                        data-testid="account-menu-my-rooms"
+                        @select="myRooms.show()"
                     >
+                        <folders class="size-4" aria-hidden="true" />
+                        My rooms
+                    </dropdown-menu-item>
+                    <dropdown-menu-item
+                        data-testid="account-menu-ui-settings"
+                        @select="settingsDialog.show()"
+                    >
+                        <settings class="size-4" aria-hidden="true" />
+                        UI settings
+                    </dropdown-menu-item>
                     <dropdown-menu-separator />
-                    <dropdown-menu-item @select="() => void onLogout()">Log out</dropdown-menu-item>
+                    <dropdown-menu-item @select="() => void onLogout()" variant="destructive">
+                        <log-out class="size-4" aria-hidden="true" />
+                        Log out
+                    </dropdown-menu-item>
                 </dropdown-menu-content>
             </dropdown-menu>
         </template>
         <template v-else>
-            <ui-button variant="ghost" size="xs" @click="authModal.openLogin()">Log in</ui-button>
-            <ui-button variant="outline" size="xs" @click="authModal.openRegister()"
-                >Register</ui-button
+            <ui-button data-testid="header-login-button" @click="authModal.openLogin()">
+                Log in
+            </ui-button>
+            <ui-button
+                variant="secondary"
+                data-testid="header-register-button"
+                @click="authModal.openRegister()"
             >
+                Register
+            </ui-button>
             <ui-button
                 variant="ghost"
-                size="icon-sm"
+                data-testid="account-preferences"
                 aria-label="Preferences"
                 title="Preferences"
                 @click="settingsDialog.show()"
             >
-                <settings-icon class="size-4" aria-hidden="true" />
+                <settings class="size-4" aria-hidden="true" />
             </ui-button>
         </template>
     </div>

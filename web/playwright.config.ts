@@ -66,7 +66,7 @@ export default defineConfig({
             stdout: 'pipe',
         },
         {
-            command: `bun run dev -- --port ${VITE_PORT} --strictPort --host 127.0.0.1`,
+            command: `pnpm exec vite --port ${VITE_PORT} --strictPort --host 127.0.0.1`,
             url: `http://127.0.0.1:${VITE_PORT}`,
             reuseExistingServer: false,
             timeout: 180_000,

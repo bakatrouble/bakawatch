@@ -4,6 +4,7 @@ visibility rules.
 <script setup lang="ts">
     import { selectPlayback, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
     import SkinIcon from './SkinIcon';
     import SkinPlayButton from './SkinPlayButton.vue';
     import { findPlayerStore, SEEK_STEP, seekByAction } from './usePlayerSkin';
@@ -82,65 +83,54 @@ visibility rules.
 <template>
     <div ref="rootRef" class="contents">
         <div
-            class="skin-center-controls-cluster"
+            class="skin-center-controls-cluster pointer-events-none absolute top-1/2 left-1/2 flex -translate-1/2 items-center gap-6 transition-[filter,opacity,scale] duration-50 ease-out"
             :class="
                 centerShown
                     ? 'opacity-100 scale-100'
                     : 'scale-95 opacity-0 pointer-fine:duration-150 pointer-fine:blur-sm'
             "
         >
-            <button
+            <ui-button
                 v-if="coarse"
                 type="button"
+                variant="secondary"
+                size="icon"
                 aria-label="Seek backward 10 seconds"
-                class="skin-center-controls-seek"
+                class="pointer-events-auto backdrop-blur-sm [&_svg]:size-full!"
                 @click="seekBackward"
             >
                 <span class="relative grid">
-                    <skin-icon
-                        name="seek"
-                        class="block size-4.5 -scale-x-100 drop-shadow-skin-icon"
-                    />
-                    <span class="skin-center-controls-seek-label-back">10</span>
+                    <skin-icon name="seek" class="block size-4.5 -scale-x-100" />
+                    <span
+                        class="absolute -bottom-0.75 -left-px text-[9px] font-medium tracking-tighter tabular-nums"
+                    >
+                        10
+                    </span>
                 </span>
-            </button>
+            </ui-button>
             <skin-play-button
                 center
                 :compact="compact"
                 :class="centerShown ? 'pointer-events-auto' : 'pointer-events-none'"
             />
-            <button
+            <ui-button
                 v-if="coarse"
                 type="button"
+                variant="secondary"
+                size="icon"
                 aria-label="Seek forward 10 seconds"
-                class="skin-center-controls-seek"
+                class="pointer-events-auto backdrop-blur-sm [&_svg]:size-full!"
                 @click="seekForward"
             >
                 <span class="relative grid">
-                    <skin-icon name="seek" class="block size-4.5 drop-shadow-skin-icon" />
-                    <span class="skin-center-controls-seek-label-forward">10</span>
+                    <skin-icon name="seek" class="block size-4.5" />
+                    <span
+                        class="absolute -right-px bottom-[-3px] text-[9px] font-medium tracking-tighter tabular-nums"
+                    >
+                        10
+                    </span>
                 </span>
-            </button>
+            </ui-button>
         </div>
     </div>
 </template>
-
-<style scoped>
-    @reference "../../../style.css";
-
-    .skin-center-controls-cluster {
-        @apply pointer-events-none absolute top-1/2 left-1/2 flex -translate-1/2 items-center gap-6 transition-[filter,opacity,scale] duration-50 ease-out;
-    }
-
-    .skin-center-controls-seek {
-        @apply pointer-events-auto grid size-9 touch-manipulation place-items-center rounded-full border-0 bg-skin-scrim p-0 text-white outline-2 -outline-offset-2 outline-transparent backdrop-blur-sm transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none hover:bg-skin-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
-    }
-
-    .skin-center-controls-seek-label-back {
-        @apply absolute -bottom-0.75 -left-px text-[9px] font-medium tracking-tighter tabular-nums;
-    }
-
-    .skin-center-controls-seek-label-forward {
-        @apply absolute -right-px bottom-[-3px] text-[9px] font-medium tracking-tighter tabular-nums;
-    }
-</style>

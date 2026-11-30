@@ -68,10 +68,8 @@
         "experimentalFullSupportEnabled": true,
         "formatter": {
             "enabled": true,
-            "indentScriptAndStyle": true
-        },
-        "linter": {
-            "enabled": true
+            "indentScriptAndStyle": true,
+            "whitespaceSensitivity": "ignore"
         }
     }
 }

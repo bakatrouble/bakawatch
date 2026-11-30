@@ -87,6 +87,11 @@
 }
 
 :root {
+    /* Frosted floating surfaces (menus, dialogs, panels, cards, player bar):
+       one tint, one blur, used by the frosted utility. */
+    --frost-surface: oklch(1 0 0 / 10%);
+    --frost-blur: 24px;
+
     /* Native UI (scrollbars, form controls, dialogs) is dark, matching the
        app; the same signal lives in index.html for tools that read meta. */
     color-scheme: dark;
@@ -101,7 +106,7 @@
     --secondary: oklch(0.26 0.04 276);
     --secondary-foreground: oklch(0.93 0.012 270);
     --muted: oklch(0.25 0.03 276);
-    --muted-foreground: oklch(0.7 0.025 270);
+    --muted-foreground: oklch(0.8 0.025 270);
     --accent: oklch(0.3 0.07 45);
     --accent-foreground: oklch(0.93 0.012 270);
     --destructive: oklch(0.637 0.237 25.331);
@@ -140,7 +145,7 @@
     --secondary: oklch(0.26 0.04 276);
     --secondary-foreground: oklch(0.93 0.012 270);
     --muted: oklch(0.25 0.03 276);
-    --muted-foreground: oklch(0.7 0.025 270);
+    --muted-foreground: oklch(0.8 0.025 270);
     --accent: oklch(0.3 0.07 45);
     --accent-foreground: oklch(0.93 0.012 270);
     --destructive: oklch(0.637 0.237 25.331);
@@ -337,6 +342,34 @@ hlsjs-video::cue {
     @apply relative;
 }
 
+/* The thumb sits under the rail overlays in DOM order (track, buffered, segments), so it
+   needs its own layer to stay visible on top of them. */
+.skin-time-slider-root [role='slider'] {
+    z-index: 10;
+}
+
+/* The buffered overlay follows the range in DOM order, so the played range needs its own layer
+   to stay visible over the buffered part. */
+.skin-time-slider-root [data-slot='slider-range'] {
+    z-index: 2;
+}
+
+/* The vertical slider places its thumb at left: 0, so a thumb wider than the track sits
+   to one side. Centre it on the track. */
+.skin-volume-slider [role='slider'] {
+    left: 50% !important;
+    translate: -50% 0;
+}
+
+/* The shared track is bg-muted, which disappears on the frosted popup and on the player. */
+.skin-volume-slider [data-slot='slider-track'] {
+    background-color: color-mix(in oklab, var(--foreground) 15%, transparent);
+}
+
+.skin-time-slider-root [data-slot='slider-track'] {
+    background-color: color-mix(in oklab, var(--foreground) 15%, transparent);
+}
+
 @utility skin-volume-track {
     @apply relative h-full w-1 rounded-full;
 }
@@ -369,8 +402,13 @@ hlsjs-video::cue {
     @apply rounded-xl border-border bg-black/40;
 }
 
+@utility frosted {
+    background-color: var(--frost-surface);
+    backdrop-filter: blur(var(--frost-blur));
+}
+
 @utility panel-card {
-    @apply rounded-2xl border border-border bg-card p-6 shadow-lg;
+    @apply rounded-2xl border border-border frosted p-6 shadow-lg;
 }
 
 @utility form-note {

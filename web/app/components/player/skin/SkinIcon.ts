@@ -1,12 +1,13 @@
-// SkinIcon: the skin's icons, drawn with the Lucide icon set (@lucide/vue) that the
-// rest of the app already uses. Callers keep passing the same icon names.
+// SkinIcon: the skin's icons, drawn with Lucide components. Callers keep passing
+// the same icon names.
 
 import {
     Captions,
-    CaptionsOff,
+    CaseSensitive,
     Cast,
     Check,
     ChevronRight,
+    ClosedCaption,
     Gauge,
     Languages,
     LoaderCircle,
@@ -23,13 +24,13 @@ import {
     Type,
     Volume1,
     Volume2,
-    VolumeX,
+    VolumeOff,
 } from '@lucide/vue';
 import { type Component, defineComponent, h } from 'vue';
 
 const ICONS: Record<string, Component> = {
-    'captions-off': CaptionsOff,
-    'captions-on': Captions,
+    'captions-off': Captions,
+    'captions-on': ClosedCaption,
     'cast-enter': Cast,
     'cast-exit': Cast,
     check: Check,
@@ -50,7 +51,7 @@ const ICONS: Record<string, Component> = {
     type: Type,
     'volume-high': Volume2,
     'volume-low': Volume1,
-    'volume-off': VolumeX,
+    'volume-off': VolumeOff,
 };
 
 export default defineComponent({

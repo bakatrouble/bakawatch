@@ -29,16 +29,24 @@ async function holdMedia(scope: Pick<Page, 'route'>, url: string): Promise<() =>
 /** The viewer's own display name as the viewers strip shows it. */
 async function ownName(page: Page): Promise<string> {
     const name = await page
-        .getByRole('region', { name: 'Viewers' })
-        .locator('.room-presence-user:has([aria-label="You"]) .room-presence-name')
+        .getByTestId('room-viewers')
+        .getByTestId('room-presence-row')
+        .filter({ has: page.getByTestId('room-presence-self') })
+        .getByTestId('room-presence-name')
         .textContent();
     expect(name?.trim()).toBeTruthy();
     return (name ?? '').trim();
 }
 
-/** The buffering-wait description inside its toast, when it is showing. */
+/** The buffering-wait toast, when it is showing; its text names the owner. */
 function waitNotice(page: Page) {
-    return page.getByText(/^Waiting for /);
+    return page.getByTestId('buffering-wait-toast');
+}
+
+/** The owner's "Play anyway" action on the buffering-wait toast. */
+function playAnyway(page: Page) {
+    // vue-sonner gives the action button no test hook; it is the toast's only action.
+    return waitNotice(page).locator('[data-action]');
 }
 
 test('a stalled owner holds the room, and Play anyway resumes it', async ({ page, browser }) => {
@@ -56,7 +64,7 @@ test('a stalled owner holds the room, and Play anyway resumes it', async ({ page
         // Play while the owner's element still has no data: the room starts,
         // the owner's stall holds it, and every viewer is told who it waits for.
         await togglePlayback(page);
-        await expect(waitNotice(viewerPage)).toContainText(`Waiting for ${owner}`, {
+        await expect(waitNotice(viewerPage)).toContainText(owner, {
             timeout: TIMEOUTS.playback,
         });
         await expect
@@ -65,15 +73,11 @@ test('a stalled owner holds the room, and Play anyway resumes it', async ({ page
             })
             .toBe(true);
 
-        // Only the owner gets the release; it resumes and stops waiting. The
-        // toast sits outside the player, so the stage itself never shows it.
+        // Only the owner gets the release; it resumes and stops waiting.
         await expect(waitNotice(viewerPage)).toHaveCount(1);
-        await expect(
-            viewerPage.locator('.room-player-box').filter({ hasText: 'Waiting for' }),
-        ).toHaveCount(0);
-        await page.getByRole('button', { name: 'Play anyway' }).click();
+        await playAnyway(page).click();
         await expect(waitNotice(viewerPage)).toHaveCount(0, { timeout: TIMEOUTS.playback });
-        await expect(page.getByRole('button', { name: 'Play anyway' })).toHaveCount(0);
+        await expect(playAnyway(page)).toHaveCount(0);
         await expect
             .poll(async () => (await mediaState(viewerPage))?.paused, {
                 timeout: TIMEOUTS.playback,

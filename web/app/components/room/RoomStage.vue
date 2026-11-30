@@ -286,7 +286,12 @@
                 }"
             />
         </div>
-        <section class="room-stage" aria-label="player" :data-ambient="ambientLight ? 'on' : 'off'">
+        <section
+            class="room-stage"
+            data-testid="room-player"
+            aria-label="player"
+            :data-ambient="ambientLight ? 'on' : 'off'"
+        >
             <div
                 v-if="ambientLight"
                 class="room-ambient room-ambient-bars"

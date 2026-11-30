@@ -47,10 +47,10 @@
         <div
             class="absolute top-0 left-0 overflow-hidden"
             :style="{
-                width: inner.w + 'px',
-                height: inner.h + 'px',
-                left: (outer.w - inner.w) / 2 + 'px',
-                top: (outer.h - inner.h) / 2 + 'px',
+                width: `${inner.w}px`,
+                height: `${inner.h}px`,
+                left: `${(outer.w - inner.w) / 2}px`,
+                top: `${(outer.h - inner.h) / 2}px`,
             }"
         >
             <div class="size-full" v-html="stockHtml" />

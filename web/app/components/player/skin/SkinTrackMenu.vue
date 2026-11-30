@@ -1,15 +1,17 @@
-// Searchable audio/caption track list as pure Vue radio // items. Lists the player store's tracks
-in server order, filters by label // and language code, keeps arrow-key navigation and shows empty
-states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // labels) hide behind an
-"Auto-generated" nested row; search resets on // view switches so each view filters its own list.
+<!-- Searchable audio/caption track list as pure Vue radio items. Lists the player store's tracks
+in server order, filters by label and language code, keeps arrow-key navigation and shows empty
+states. Automatic tracks (caption kind 'captions', auto-dubbed audio labels) hide behind an
+"Auto-generated" nested row; search resets on view switches so each view filters its own list. -->
 <script setup lang="ts">
+    import { Check, ChevronLeft, ChevronRight } from '@lucide/vue';
     import { selectAudioTrack, selectTextTrack, type VideoPlayerStore } from '@videojs/html';
     import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Input as UiInput } from '@/components/ui/input';
     import { chooseSwitchableAudio, useSwitchableAudio } from '../../../player/audio-choices';
     import { splitMenuEntries, useAutoDubbedAudioLabels } from '../../../player/auto-tracks';
     import { requestCaptionPick, useUnavailableCaptions } from '../../../player/caption-choices';
     import { filterTracks } from '../../../player/track-filter';
-    import SkinIcon from './SkinIcon';
     import { findPlayerStore } from './usePlayerSkin';
 
     interface MenuEntry {
@@ -250,116 +252,107 @@ states. // Automatic tracks (caption kind 'captions', auto-dubbed audio // label
 
 <template>
     <div ref="rootRef" class="skin-menu-column">
-        <div class="skin-menu-head">
-            <input
+        <div class="skin-menu-head px-1 pb-1">
+            <ui-input
                 v-model="query"
                 type="search"
-                class="skin-track-menu-search"
                 placeholder="Search tracks"
                 aria-label="Search tracks"
                 @keydown="onSearchKeydown"
-            >
+            />
         </div>
         <div class="skin-menu-scroll">
-            <div role="menu" aria-label="Tracks" class="contents" @keydown="onListKeyDown">
+            <div
+                role="menu"
+                aria-label="Tracks"
+                data-testid="skin-track-menu"
+                class="flex flex-col gap-0.5"
+                @keydown="onListKeyDown"
+            >
                 <template v-if="!showAuto">
-                    <button
+                    <ui-button
                         v-for="entry in mainFiltered"
                         :key="entry.id"
-                        type="button"
+                        variant="ghost"
+                        size="sm"
                         data-menu-item
                         role="menuitemradio"
                         :aria-checked="selectedId === entry.id"
                         :disabled="entry.disabled"
                         :aria-disabled="entry.disabled"
-                        class="skin-menu-item"
+                        :data-testid="`skin-track-option-${entry.label}`"
+                        class="w-full justify-between font-normal focus:bg-accent focus:text-accent-foreground"
                         @click="select(entry)"
                     >
                         <span class="flex min-w-0 items-baseline gap-1">
                             <span class="overflow-hidden text-ellipsis">{{ entry.label }}</span>
-                            <sup v-if="entry.badge" class="text-[10px] opacity-65">{{
-                                entry.badge
-                            }}</sup>
+                            <sup v-if="entry.badge" class="text-[10px] opacity-65">
+                                {{ entry.badge }}
+                            </sup>
                         </span>
-                        <span v-if="entry.note" class="text-xs text-white/65">{{
-                            entry.note
-                        }}</span>
-                        <skin-icon
-                            name="check"
-                            class="skin-menu-icon size-4.5"
+                        <span v-if="entry.note" class="text-xs text-muted-foreground">
+                            {{ entry.note }}
+                        </span>
+                        <check
+                            class="size-4"
                             :class="selectedId === entry.id ? 'opacity-100' : 'opacity-0'"
                         />
-                    </button>
-                    <button
+                    </ui-button>
+                    <ui-button
                         v-if="hasAuto"
-                        type="button"
+                        variant="ghost"
+                        size="sm"
                         data-menu-item
                         role="menuitem"
-                        class="skin-menu-item"
+                        class="w-full justify-between font-normal focus:bg-accent focus:text-accent-foreground"
                         @click="openAuto"
                     >
-                        <span class="flex-1">Auto-generated</span>
-                        <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
-                    </button>
+                        <span class="flex-1 text-start">Auto-generated</span>
+                        <chevron-right class="size-3.5" />
+                    </ui-button>
                 </template>
                 <template v-else>
-                    <button
-                        type="button"
+                    <ui-button
+                        variant="ghost"
+                        size="sm"
                         data-menu-item
                         role="menuitem"
-                        class="skin-menu-item"
+                        class="w-full justify-start font-normal focus:bg-accent focus:text-accent-foreground"
                         @click="goBack"
                     >
-                        <skin-icon name="chevron" class="skin-menu-icon size-3.5 rotate-180" />
-                        <span class="flex-1">Back</span>
-                    </button>
-                    <button
+                        <chevron-left class="size-3.5" />
+                        <span class="flex-1 text-start">Back</span>
+                    </ui-button>
+                    <ui-button
                         v-for="entry in autoFiltered"
                         :key="entry.id"
-                        type="button"
+                        variant="ghost"
+                        size="sm"
                         data-menu-item
                         role="menuitemradio"
                         :aria-checked="selectedId === entry.id"
-                        class="skin-menu-item"
+                        class="w-full justify-between font-normal focus:bg-accent focus:text-accent-foreground"
                         @click="select(entry)"
                     >
                         <span class="flex min-w-0 items-baseline gap-1">
                             <span class="overflow-hidden text-ellipsis">{{ entry.label }}</span>
-                            <sup v-if="entry.badge" class="text-[10px] opacity-65">{{
-                                entry.badge
-                            }}</sup>
+                            <sup v-if="entry.badge" class="text-[10px] opacity-65">
+                                {{ entry.badge }}
+                            </sup>
                         </span>
-                        <skin-icon
-                            name="check"
-                            class="skin-menu-icon size-4.5"
+                        <check
+                            class="size-4"
                             :class="selectedId === entry.id ? 'opacity-100' : 'opacity-0'"
                         />
-                    </button>
+                    </ui-button>
                 </template>
             </div>
-            <div v-if="showEmpty" class="px-4 py-2 text-sm text-white/65">
+            <div v-if="showEmpty" class="px-2 py-1.5 text-sm text-muted-foreground">
                 No tracks match this search.
             </div>
-            <div v-else-if="entries.length === 0" class="px-4 py-2 text-sm text-white/65">
+            <div v-else-if="entries.length === 0" class="px-2 py-1.5 text-sm text-muted-foreground">
                 No tracks available.
             </div>
         </div>
     </div>
 </template>
-
-<style scoped>
-    @reference "../../../style.css";
-
-    /* The search row sits in the shared menu head; the rows scroll in the shared scroll box. */
-    .skin-menu-head {
-        @apply pb-1;
-    }
-
-    .skin-track-menu-search {
-        @apply mx-2 mb-1 rounded-md bg-white/10 px-2 py-1.5 text-sm outline-none placeholder:text-white/50 focus:bg-white/15;
-    }
-
-    .skin-menu-item:disabled {
-        @apply cursor-not-allowed opacity-50;
-    }
-</style>

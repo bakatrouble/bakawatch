@@ -31,6 +31,7 @@ test('a player that cannot load the current item marks it failed for the room', 
     // The owner's player reports the failure once its own retry gave up.
     await expectErrorRow(page, 0);
     // The viewer, who cannot retry, sees the item failed with the player's error.
+    // eslint-disable-next-line no-restricted-syntax -- the player's reported failure code is the state under test
     await expect(playlistRows(viewerPage).nth(0)).toContainText('code 4');
     // The viewer's own presence heartbeat carries the same failed state; it must
     // never be nacked (finding).

@@ -240,11 +240,11 @@ def main() -> int:
     excerpt("clippy", r"^(error|warning)", 6, 30)
 
     # Web: biome + eslint, type check, unit tests, then the Playwright suite.
-    if step("web_check", "bun", ["run", "check"], cwd=WEB):
+    if step("web_check", "pnpm", ["run", "check"], cwd=WEB):
         failed.append("web_check")
-    if step("web_types", "bunx", ["vue-tsc", "--noEmit"], cwd=WEB):
+    if step("web_types", "pnpm", ["exec", "vue-tsc", "--noEmit"], cwd=WEB):
         failed.append("web_types")
-    if step("web_test", "bun", ["run", "test"], cwd=WEB):
+    if step("web_test", "pnpm", ["run", "test"], cwd=WEB):
         failed.append("web_test")
     if step(
         "web_e2e",

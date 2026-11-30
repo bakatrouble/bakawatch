@@ -66,13 +66,24 @@ until total) and the delete action // (DELETE /api/rooms/ { id}) hit the real ba
         <h2 class="text-lg font-semibold">All rooms</h2>
         <p v-if="error !== ''" class="form-error">{{ error }}</p>
         <ul class="mt-3 space-y-2 text-sm">
-            <li v-for="room in rooms" :key="room.id" class="admin-rooms-row">
-                <span class="flex-1"
-                    >{{ room.slug }}
+            <li
+                v-for="room in rooms"
+                :key="room.id"
+                class="admin-rooms-row"
+                :data-testid="`admin-room-${room.slug}`"
+            >
+                <span class="flex-1">
+                    {{ room.slug }}
                     ({{ room.participantCount }}
-                    participants)</span
+                    participants)
+                </span>
+                <ui-button
+                    variant="destructive"
+                    size="xs"
+                    type="button"
+                    :data-testid="`admin-room-delete-${room.slug}`"
+                    @click="pending = room"
                 >
-                <ui-button variant="destructive" size="xs" type="button" @click="pending = room">
                     Delete
                 </ui-button>
             </li>

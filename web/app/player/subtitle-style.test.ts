@@ -9,8 +9,7 @@ const DEFAULTS = {
     font: 'sans',
     sizePercent: 100,
     color: '#ffffff',
-    background: '#000000',
-    backgroundOpacity: 75,
+    background: '#000000bf',
     align: 'center',
 } as const;
 
@@ -76,24 +75,24 @@ describe('loading the stored style', () => {
                 font: 'comic-sans',
                 sizePercent: 'big',
                 background: 'red',
-                backgroundOpacity: 'lots',
                 align: 'justify',
             }),
         );
         expect(mod.subtitleStyle.value).toEqual(DEFAULTS);
     });
 
-    it('clamps out-of-range numbers to the valid range', async () => {
-        const high = await loadModule(JSON.stringify({ sizePercent: 500, backgroundOpacity: -20 }));
-        expect(high.mod.subtitleStyle.value).toMatchObject({
-            sizePercent: 200,
-            backgroundOpacity: 0,
-        });
-        const low = await loadModule(JSON.stringify({ sizePercent: 10, backgroundOpacity: 1000 }));
-        expect(low.mod.subtitleStyle.value).toMatchObject({
-            sizePercent: 50,
-            backgroundOpacity: 100,
-        });
+    it('clamps out-of-range sizes to the valid range', async () => {
+        const high = await loadModule(JSON.stringify({ sizePercent: 500 }));
+        expect(high.mod.subtitleStyle.value.sizePercent).toBe(200);
+        const low = await loadModule(JSON.stringify({ sizePercent: 10 }));
+        expect(low.mod.subtitleStyle.value.sizePercent).toBe(50);
+    });
+
+    it('drops the retired backgroundOpacity field from stored styles', async () => {
+        const { mod } = await loadModule(
+            JSON.stringify({ background: '#123456', backgroundOpacity: 40 }),
+        );
+        expect(mod.subtitleStyle.value).toEqual({ ...DEFAULTS, background: '#123456' });
     });
 
     it('snaps sizePercent to steps of 10', async () => {
@@ -116,14 +115,16 @@ describe('loading the stored style', () => {
 
     it('rejects non-hex colours and keeps valid hex ones', async () => {
         const short = await loadModule(JSON.stringify({ background: '#fff' }));
-        expect(short.mod.subtitleStyle.value.background).toBe('#000000');
+        expect(short.mod.subtitleStyle.value.background).toBe('#000000bf');
         const bad = await loadModule(JSON.stringify({ background: '#gggggg', color: 'red' }));
         expect(bad.mod.subtitleStyle.value).toMatchObject({
-            background: '#000000',
+            background: '#000000bf',
             color: '#ffffff',
         });
         const valid = await loadModule(JSON.stringify({ background: '#123456' }));
         expect(valid.mod.subtitleStyle.value.background).toBe('#123456');
+        const withAlpha = await loadModule(JSON.stringify({ background: '#11223380' }));
+        expect(withAlpha.mod.subtitleStyle.value.background).toBe('#11223380');
     });
 
     it('keeps a fully valid stored style unchanged', async () => {
@@ -132,7 +133,6 @@ describe('loading the stored style', () => {
             sizePercent: 150,
             color: '#fedcba',
             background: '#112233',
-            backgroundOpacity: 40,
             align: 'left',
         };
         const { mod } = await loadModule(JSON.stringify(valid));
@@ -154,8 +154,7 @@ describe('saving the style', () => {
             font: 'serif',
             sizePercent: 80,
             color: '#101010',
-            background: '#a1b2c3',
-            backgroundOpacity: 10,
+            background: '#a1b2c380',
             align: 'right',
         };
         await flush();
@@ -210,15 +209,20 @@ describe('subtitleOverlayStyle', () => {
         );
     });
 
-    it('applies the background hex with opacity', async () => {
+    it('applies the background hex with the picker alpha', async () => {
         const { mod } = await loadModule();
         const style = mod.subtitleStyle.value;
+        expect(mod.subtitleOverlayStyle({ ...style, background: '#112233' }).backgroundColor).toBe(
+            'rgba(17, 34, 51, 1)',
+        );
         expect(
-            mod.subtitleOverlayStyle({ ...style, background: '#112233', backgroundOpacity: 75 })
-                .backgroundColor,
-        ).toBe('rgba(17, 34, 51, 0.75)');
-        expect(mod.subtitleOverlayStyle({ ...style, backgroundOpacity: 0 }).backgroundColor).toBe(
-            'rgba(0, 0, 0, 0)',
+            mod.subtitleOverlayStyle({ ...style, background: '#11223300' }).backgroundColor,
+        ).toBe('rgba(17, 34, 51, 0)');
+        expect(
+            mod.subtitleOverlayStyle({ ...style, background: '#112233ff' }).backgroundColor,
+        ).toBe('rgba(17, 34, 51, 1)');
+        expect(mod.subtitleOverlayStyle(style).backgroundColor).toMatch(
+            /^rgba\(0, 0, 0, 0\.74\d*\)$/,
         );
     });
 

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import type { ToasterProps } from 'vue-sonner'
-import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon, XIcon } from 'lucide-vue-next'
+import { CircleCheck, Info, LoaderCircle, OctagonX, TriangleAlert, X } from '@lucide/vue';
 import { Toaster as Sonner } from 'vue-sonner'
 import { cn } from '@/lib/utils'
 
@@ -30,24 +30,24 @@ const props = withDefaults(defineProps<ToasterProps>(), {
     v-bind="props"
   >
     <template #success-icon>
-      <CircleCheckIcon class="size-4" aria-hidden="true" />
+      <circle-check  class="size-4" aria-hidden="true" />
     </template>
     <template #info-icon>
-      <InfoIcon class="size-4" aria-hidden="true" />
+      <info  class="size-4" aria-hidden="true" />
     </template>
     <template #warning-icon>
-      <TriangleAlertIcon class="size-4" aria-hidden="true" />
+      <triangle-alert  class="size-4" aria-hidden="true" />
     </template>
     <template #error-icon>
-      <OctagonXIcon class="size-4" aria-hidden="true" />
+      <octagon-x  class="size-4" aria-hidden="true" />
     </template>
     <template #loading-icon>
       <div>
-        <Loader2Icon class="size-4 motion-safe:animate-spin" aria-hidden="true" />
+        <loader-circle  class="size-4 motion-safe:animate-spin" aria-hidden="true" />
       </div>
     </template>
     <template #close-icon>
-      <XIcon class="size-4" aria-hidden="true" />
+      <x  class="size-4" aria-hidden="true" />
     </template>
   </Sonner>
 </template>

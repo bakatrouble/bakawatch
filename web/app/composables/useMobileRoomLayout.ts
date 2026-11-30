@@ -22,6 +22,5 @@ export function useMobileRoomLayout() {
     return {
         sheetMode,
         mobileRoomLayout: computed<MobileRoomLayout>(() => prefs.mobileRoomLayout),
-        setMobileRoomLayout: prefs.setMobileRoomLayout,
     };
 }

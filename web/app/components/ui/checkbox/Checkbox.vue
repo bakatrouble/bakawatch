@@ -3,7 +3,7 @@ import type { CheckboxRootProps } from 'reka-ui'
 import type { ComputedRef, HTMLAttributes } from 'vue'
 import { computed, getCurrentInstance, inject, useId } from 'vue'
 import { reactiveOmit } from '@vueuse/core'
-import { Check, Minus, Loader2 } from 'lucide-vue-next'
+import { Check, LoaderCircle, Minus } from '@lucide/vue';
 import { CheckboxIndicator, CheckboxRoot, useForwardPropsEmits } from 'reka-ui'
 import { cn } from '@/lib/utils'
 
@@ -240,9 +240,9 @@ const checkboxClasses = computed(() => {
           :force-mount="isIndeterminate || hideIcon"
         >
           <slot v-bind="slotProps">
-            <Loader2 v-if="loading" :class="[iconSizes[size], 'animate-spin']" />
-            <Minus v-else-if="isIndeterminate" :class="[iconSizes[size], 'checkbox-indicator-icon']" />
-            <Check v-else-if="!hideIcon" :class="[iconSizes[size], 'checkbox-indicator-icon']" />
+            <loader-circle  v-if="loading" :class="[iconSizes[size], 'animate-spin']" />
+            <minus  v-else-if="isIndeterminate" :class="[iconSizes[size], 'checkbox-indicator-icon']" />
+            <check  v-else-if="!hideIcon" :class="[iconSizes[size], 'checkbox-indicator-icon']" />
           </slot>
         </CheckboxIndicator>
       </CheckboxRoot>

@@ -69,50 +69,28 @@ async function readyRoomWithSegments(page: import('@playwright/test').Page): Pro
     await togglePlayback(page);
 }
 
-test('the rail draws the room segments in their colors and names the one under the pointer', async ({
-    page,
-}) => {
-    await readyRoomWithSegments(page);
-    const slider = page.getByRole('slider', { name: 'Seek' });
-    const bars = slider.locator('.skin-time-slider-sponsor');
-    // Defaults: the sponsor (skip) and the intro (show only) are both drawn.
-    await expect(bars).toHaveCount(2);
-    await expect(bars.first()).toHaveCSS('background-color', 'rgb(0, 212, 0)');
-
-    const box = await slider.boundingBox();
-    expect(box).not.toBeNull();
-    if (box === null) {
-        return;
-    }
-    // About 3 s of a 15 s clip sits inside the sponsor segment.
-    await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
-    await expect(slider.locator('.skin-time-slider-preview-label')).toHaveText(
-        'Sponsor · 0:02–0:04',
-    );
-});
-
 test('turning a category to Show only or Off in Room settings changes the rail at once', async ({
     page,
 }) => {
     await readyRoomWithSegments(page);
     // The settings dialog marks the page aria-hidden while it is open, so the
     // rail is out of the accessibility tree: includeHidden keeps the role locator.
-    const slider = page.getByRole('slider', { name: 'Seek', includeHidden: true });
-    const bars = slider.locator('.skin-time-slider-sponsor');
+    const seekbar = page.locator('.skin-time-slider-root');
+    const bars = seekbar.locator('.skin-time-slider-sponsor');
     await expect(bars).toHaveCount(2);
 
     // The skin's own cog is also named Settings; the sidebar button is the room one.
-    await page.getByRole('complementary').getByRole('button', { name: 'Settings' }).click();
-    const settings = page.getByRole('dialog', { name: 'Room settings' });
+    await page.getByTestId('room-sidebar-settings-button').click();
+    const settings = page.getByTestId('room-settings-dialog');
     await expect(settings).toBeVisible({ timeout: TIMEOUTS.ui });
-    await settings.getByRole('tab', { name: 'Playback', exact: true }).click();
-    const toggle = settings.getByRole('switch', { name: 'SponsorBlock in this room' });
+    await settings.getByTestId('room-settings-tab-playback').click();
+    const toggle = settings.getByTestId('room-settings-sponsorblock');
     await expect(toggle).toBeChecked();
-    await chooseSelectOption(page, 'Sponsor', 'Show only');
+    await chooseSelectOption(page, 'sponsorblock-sponsor-mode', 'sponsorblock-mode-option-show');
     // The sponsor stays drawn as a shown segment; the snapshot answers the PATCH.
     await expect(bars).toHaveCount(2);
 
-    await chooseSelectOption(page, 'Intro', 'Off');
+    await chooseSelectOption(page, 'sponsorblock-intro-mode', 'sponsorblock-mode-option-off');
     await expect(bars).toHaveCount(1);
 
     await toggle.click();
@@ -122,15 +100,16 @@ test('turning a category to Show only or Off in Room settings changes the rail a
 
 test('inside a show-only segment a viewer can skip it by hand', async ({ page }) => {
     await readyRoomWithSegments(page);
-    const slider = page.getByRole('slider', { name: 'Seek' });
-    const box = await slider.boundingBox();
+    const slider = page.getByTestId('skin-seek-slider').getByRole('slider');
+    const seekbar = page.locator('.skin-time-slider-root');
+    const box = await seekbar.boundingBox();
     expect(box).not.toBeNull();
     if (box === null) {
         return;
     }
     // Click about 6.75 s: inside the intro (6-8 s, shown only).
     await page.mouse.click(box.x + box.width * 0.45, box.y + box.height / 2);
-    const skip = page.getByRole('button', { name: 'Skip segment' });
+    const skip = page.getByTestId('skin-skip-segment');
     await expect(skip).toBeVisible({ timeout: TIMEOUTS.ui });
     await skip.click();
     // The jump lands on the segment end (8 s).

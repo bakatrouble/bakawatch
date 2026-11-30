@@ -29,24 +29,62 @@ const keepAliveForProxy: Plugin = {
     },
 };
 
-export default defineConfig({
-    define: {
-        __APP_GIT_SHA__: JSON.stringify(gitRevision()),
-    },
-    plugins: [
-        keepAliveForProxy,
-        vue({
-            template: {
-                compilerOptions: {
-                    isCustomElement: (tag) => videoJsElements.has(tag),
-                },
-            },
-        }),
-        tailwindcss(),
-    ],
-    resolve: {
-        alias: {
-            '@': new URL('./app', import.meta.url).pathname,
+// Node type numbers of the Vue template compiler (NodeTypes): ELEMENT, ATTRIBUTE,
+// DIRECTIVE and SIMPLE_EXPRESSION. Named here so the transform needs no compiler import.
+const ELEMENT = 1;
+const ATTRIBUTE = 6;
+const DIRECTIVE = 7;
+const SIMPLE_EXPRESSION = 4;
+
+type VueOptions = NonNullable<Parameters<typeof vue>[0]>;
+type NodeTransform = NonNullable<
+    NonNullable<VueOptions['template']>['compilerOptions']
+>['nodeTransforms'] extends (infer T)[] | undefined
+    ? T
+    : never;
+
+// Release builds drop data-testid (static and bound) from every template, so the
+// test hooks do not ship. The dev server and tests keep them; KEEP_TEST_IDS=1
+// keeps them in a build.
+const stripTestIds: NodeTransform = (node) => {
+    if (node.type !== ELEMENT) {
+        return;
+    }
+    node.props = node.props.filter(
+        (prop) =>
+            !(prop.type === ATTRIBUTE && prop.name === 'data-testid') &&
+            !(
+                prop.type === DIRECTIVE &&
+                prop.name === 'bind' &&
+                prop.arg?.type === SIMPLE_EXPRESSION &&
+                prop.arg.content === 'data-testid'
+            ),
+    );
+};
+
+export default defineConfig(({ command }) => {
+    const keepTestIds = command !== 'build' || process.env.KEEP_TEST_IDS === '1';
+    return {
+        define: {
+            __APP_GIT_SHA__: JSON.stringify(gitRevision()),
+            __TEST_IDS__: JSON.stringify(keepTestIds),
         },
-    },
+        plugins: [
+            keepAliveForProxy,
+            vue({
+                template: {
+                    compilerOptions: {
+                        isCustomElement: (tag) => videoJsElements.has(tag),
+                        nodeTransforms: keepTestIds ? [] : [stripTestIds],
+                    },
+                },
+            }),
+            tailwindcss(),
+        ],
+        resolve: {
+            alias: {
+                '@': new URL('./app', import.meta.url).pathname,
+            },
+        },
+    };
 });

@@ -24,8 +24,16 @@ localStorage, never in the URL.
 </script>
 
 <template>
-    <form class="join-password-form" aria-label="room password" @submit.prevent="onSubmit">
-        <p class="text-center text-sm text-gray-300">
+    <form
+        class="join-password-form"
+        aria-label="room password"
+        data-testid="room-password-form"
+        @submit.prevent="onSubmit"
+    >
+        <p
+            class="text-center text-sm text-gray-300"
+            :data-testid="props.invalid ? 'room-password-invalid' : 'room-password-hint'"
+        >
             {{ props.invalid ? 'Wrong password, try again.' : 'This room needs a password.' }}
         </p>
         <ui-input
@@ -34,8 +42,11 @@ localStorage, never in the URL.
             placeholder="Room password"
             aria-label="room password"
             autocomplete="current-password"
+            data-testid="room-password-input"
         />
-        <ui-button type="submit" :disabled="password === ''">Join room</ui-button>
+        <ui-button type="submit" :disabled="password === ''" data-testid="room-password-submit">
+            Join room
+        </ui-button>
     </form>
 </template>
 

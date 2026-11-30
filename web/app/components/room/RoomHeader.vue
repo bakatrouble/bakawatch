@@ -1,15 +1,17 @@
-// Room top bar: brand, room name with Copy room link, playback state and media name on the left;
-the sidebar toggle and the account controls on the right. Room actions (Embeds, Settings, Delete
-room) live in the sidebar. Emits only; the page owns every dialog and the socket.
+<!--
+  Room top bar: the shared app header, with the room name and Copy room link, playback state
+  and media name on the left and the sidebar toggle on the right. Room actions (Embeds, Settings,
+  Delete room) live in the sidebar. Emits only; the page owns every dialog and the socket.
+-->
 <script setup lang="ts">
-    import { CheckIcon, CopyIcon, PanelRightCloseIcon, PanelRightOpenIcon } from '@lucide/vue';
+    import { Check, Copy, PanelRightClose, PanelRightOpen, Pause, Play } from '@lucide/vue';
     import { type ComponentPublicInstance, computed, ref } from 'vue';
     import { Button as UiButton } from '@/components/ui/button';
     import { useCopiedFlag } from '../../composables/useCopiedFlag';
     import { useRoomStore } from '../../stores/room';
     import { originalMediaLink } from '../../utils/mediaLink';
     import { headerAuthor, roomTitle } from '../../utils/roomTitle';
-    import AccountControls from '../account/AccountControls.vue';
+    import AppHeader from '../common/AppHeader.vue';
 
     const props = defineProps<{
         slug: string;
@@ -45,6 +47,13 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
         }
         return props.paused ? 'Paused' : 'Playing';
     });
+    // Same filled play and pause icons as the viewers list; idle has no icon.
+    const playbackIcon = computed(() => {
+        if (props.paused === null) {
+            return null;
+        }
+        return props.paused ? Pause : Play;
+    });
 
     async function copyRoomLink(): Promise<void> {
         try {
@@ -57,86 +66,91 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 </script>
 
 <template>
-    <div class="room-header">
-        <router-link
-            to="/"
-            class="room-header-brand text-sm font-semibold tracking-tight text-foreground"
-        >
-            bakawatch
-        </router-link>
-        <span class="room-header-divider" aria-hidden="true" />
-        <div class="room-header-heading">
-            <h1 class="room-header-title">Room {{ title }}</h1>
-            <ui-button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                class="room-header-hit shrink-0"
-                aria-label="Copy room link"
-                :title="copied ? 'Copied' : 'Copy room link'"
-                @click="copyRoomLink"
-            >
-                <copy-icon v-if="!copied" class="size-3.5" aria-hidden="true" />
-                <check-icon v-else class="size-3.5" aria-hidden="true" />
-            </ui-button>
-        </div>
-        <div class="room-header-status">
-            <span class="room-header-playback-badge">
-                {{ playbackLabel }}
-            </span>
-            <span v-if="authorName !== null" class="room-header-author">{{ authorName }}</span>
-            <span
-                v-if="authorName !== null && props.mediaName !== ''"
-                class="shrink-0 text-muted-foreground"
-                aria-hidden="true"
-                >–</span
-            >
-            <a
-                v-if="mediaLink !== null"
-                class="room-header-media-link"
-                :href="mediaLink"
-                target="_blank"
-                rel="noopener noreferrer"
-                :title="props.mediaSourceUrl"
-                >{{
-                    props.mediaName
-                }}</a
-            >
-            <span v-else class="min-w-0 truncate text-muted-foreground">{{ props.mediaName }}</span>
-        </div>
-        <div class="room-header-controls">
+    <app-header class="border-b border-border">
+        <template #left>
+            <span class="room-header-divider" aria-hidden="true" />
+            <div class="room-header-heading">
+                <h1 class="room-header-title" data-testid="room-header-title">Room{{ title }}</h1>
+                <ui-button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    class="room-header-hit shrink-0"
+                    aria-label="Copy room link"
+                    data-testid="room-copy-link"
+                    :title="copied ? 'Copied' : 'Copy room link'"
+                    @click="copyRoomLink"
+                >
+                    <copy v-if="!copied" class="size-3.5" aria-hidden="true" />
+                    <check v-else class="size-3.5" aria-hidden="true" />
+                </ui-button>
+            </div>
+            <div class="room-header-status">
+                <span
+                    v-if="playbackIcon !== null"
+                    class="room-header-playback-badge"
+                    role="img"
+                    :aria-label="playbackLabel"
+                    :title="playbackLabel"
+                >
+                    <component
+                        :is="playbackIcon"
+                        class="size-3.5"
+                        fill="currentColor"
+                        aria-hidden="true"
+                    />
+                </span>
+                <span
+                    v-if="authorName !== null"
+                    class="room-header-author"
+                    data-testid="room-header-author"
+                >
+                    {{ authorName }}
+                </span>
+                <span
+                    v-if="authorName !== null && props.mediaName !== ''"
+                    class="shrink-0 text-muted-foreground"
+                    aria-hidden="true"
+                >
+                    –
+                </span>
+                <a
+                    v-if="mediaLink !== null"
+                    class="room-header-media-link"
+                    :href="mediaLink"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    :title="props.mediaSourceUrl"
+                >
+                    {{ props.mediaName }}
+                </a>
+                <span v-else class="min-w-0 truncate text-muted-foreground">
+                    {{ props.mediaName }}
+                </span>
+            </div>
+        </template>
+        <template #right>
             <ui-button
                 ref="panelToggle"
                 type="button"
                 variant="outline"
                 size="icon-sm"
                 class="room-header-hit"
+                data-testid="room-panel-toggle"
                 :aria-label="props.panelOpen ? 'Hide panel' : 'Show panel'"
                 :title="props.panelOpen ? 'Hide panel' : 'Show panel'"
                 :aria-pressed="props.panelOpen"
                 @click="emit('toggle-panel')"
             >
-                <panel-right-close-icon v-if="props.panelOpen" class="size-4" aria-hidden="true" />
-                <panel-right-open-icon v-else class="size-4" aria-hidden="true" />
+                <panel-right-close v-if="props.panelOpen" class="size-4" aria-hidden="true" />
+                <panel-right-open v-else class="size-4" aria-hidden="true" />
             </ui-button>
-            <account-controls />
-        </div>
-    </div>
+        </template>
+    </app-header>
 </template>
 
 <style scoped>
     @reference "../../style.css";
-
-    /* Phone (below sm): three rows, each one fixed on purpose. Row 1 is the
-       brand and the controls, row 2 the room title with its copy button, row 3
-       the media status. From sm up it is one row in DOM order. */
-    .room-header {
-        @apply flex flex-wrap items-center gap-2;
-    }
-
-    .room-header-brand {
-        @apply order-1 shrink-0 sm:order-none;
-    }
 
     .room-header-divider {
         @apply hidden h-4 w-px bg-border sm:block;
@@ -148,10 +162,6 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
 
     .room-header-title {
         @apply min-w-0 truncate text-sm font-semibold text-foreground;
-    }
-
-    .room-header-controls {
-        @apply order-2 ml-auto flex shrink-0 items-center gap-1.5 sm:order-none;
     }
 
     .room-header-status {
@@ -188,6 +198,6 @@ room) live in the sidebar. Emits only; the page owns every dialog and the socket
     }
 
     .room-header-playback-badge {
-        @apply shrink-0 rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground;
+        @apply inline-flex shrink-0 items-center rounded-full border border-border p-1 text-muted-foreground;
     }
 </style>

@@ -11,6 +11,7 @@
         class="flex min-h-0 flex-1 flex-col gap-2"
         role="status"
         aria-label="Loading room"
+        data-testid="room-loading-skeleton"
         aria-busy="true"
     >
         <div class="flex shrink-0 flex-wrap items-center gap-2" aria-hidden="true">
@@ -30,7 +31,7 @@
                     </section>
                 </div>
                 <div
-                    class="ml-3 hidden w-88 shrink-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 lg:flex"
+                    class="ml-3 hidden w-88 shrink-0 flex-col gap-2 rounded-xl border border-border frosted p-3 lg:flex"
                 >
                     <skeleton variant="rounded" class="h-8 w-40 motion-reduce:animate-none" />
                     <skeleton

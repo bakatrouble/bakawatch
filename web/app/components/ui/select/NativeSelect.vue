@@ -2,7 +2,7 @@
 import type { HTMLAttributes } from 'vue'
 import { computed, useAttrs } from 'vue'
 import { useVModel } from '@vueuse/core'
-import { ChevronDown } from 'lucide-vue-next'
+import { ChevronDown } from '@lucide/vue';
 import { cn } from '@/lib/utils'
 
 defineOptions({
@@ -92,7 +92,7 @@ const normalizedOptions = computed(() => {
       </template>
       <slot v-else />
     </select>
-    <ChevronDown
+    <chevron-down
       data-slot="native-select-icon"
       aria-hidden="true"
       :class="

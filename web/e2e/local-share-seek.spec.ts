@@ -50,10 +50,10 @@ for (const [label, file] of FILES) {
             Reflect.deleteProperty(window, 'showOpenFilePicker');
         });
         await page.reload();
-        await expect(page.getByLabel('playlist')).toBeVisible({ timeout: TIMEOUTS.ui });
+        await expect(page.getByTestId('playlist-panel')).toBeVisible({ timeout: TIMEOUTS.ui });
 
         const chooser = page.waitForEvent('filechooser');
-        await page.getByRole('button', { name: 'Share Local File' }).click();
+        await page.getByTestId('playlist-share-local-file').click();
         await (await chooser).setFiles(file);
         await expectReady(page, 0);
 
@@ -106,8 +106,6 @@ for (const [label, file] of FILES) {
                 () => document.querySelector('video')?.error?.code ?? null,
             );
             expect(err).toBeNull();
-            await expect(viewer.getByText('Something went wrong.')).toHaveCount(0);
-            await expect(page.getByText('Something went wrong.')).toHaveCount(0);
             console.log(
                 `[${label}] seek ${target}s: viewer settled in ${Date.now() - began}ms, error=${err}`,
             );

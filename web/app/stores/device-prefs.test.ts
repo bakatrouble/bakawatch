@@ -66,7 +66,7 @@ describe('device prefs store, mobile room layout', () => {
 
     it('writes the chosen layout to storage', () => {
         const prefs = storeWith();
-        prefs.setMobileRoomLayout('panel');
+        prefs.mobileRoomLayout = 'panel';
         expect(storage.get(KEYS.layout)).toBe('panel');
         expect(prefs.mobileRoomLayout).toBe('panel');
     });
@@ -150,11 +150,11 @@ describe('device prefs store, ambient light', () => {
         const prefs = useDevicePrefsStore();
         expect(prefs.ambientLight).toBe(true);
 
-        prefs.setAmbientLight(false);
+        prefs.ambientLight = false;
         expect(prefs.ambientLight).toBe(false);
         expect(storage.get(KEYS.ambient)).toBe('off');
 
-        prefs.setAmbientLight(true);
+        prefs.ambientLight = true;
         expect(storage.get(KEYS.ambient)).toBe('on');
     });
 
@@ -246,7 +246,7 @@ describe('shared pointer preferences', () => {
 
     it('writes the activation to storage', () => {
         const prefs = storeWith();
-        prefs.setPointerActivation('middle');
+        prefs.pointerActivation = 'middle';
         expect(storage.get(KEYS.activation)).toBe('middle');
         expect(prefs.pointerActivation).toBe('middle');
     });
@@ -281,11 +281,11 @@ describe('shared pointer preferences', () => {
 
     it('writes sharing to storage on every change', () => {
         const prefs = storeWith();
-        prefs.setPointerSharing(false);
+        prefs.pointerSharing = false;
         expect(storage.get(KEYS.sharing)).toBe('off');
         expect(prefs.pointerSharing).toBe(false);
 
-        prefs.setPointerSharing(true);
+        prefs.pointerSharing = true;
         expect(storage.get(KEYS.sharing)).toBe('on');
     });
 });

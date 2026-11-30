@@ -139,16 +139,27 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
     outline: none;
 }`;
 
-    // One constructed sheet, shared by every shadow root that adopts it.
-    let cueSheet: CSSStyleSheet | null = null;
+    // One constructed sheet per document: a sheet cannot be adopted across documents, and the
+    // player can move into a document PiP window.
+    const cueSheets = new WeakMap<Document, CSSStyleSheet>();
+
+    function cueSheetFor(doc: Document): CSSStyleSheet {
+        let sheet = cueSheets.get(doc);
+        if (!sheet) {
+            const Sheet = doc.defaultView?.CSSStyleSheet ?? CSSStyleSheet;
+            sheet = new Sheet();
+            sheet.replaceSync(CUE_RULE);
+            cueSheets.set(doc, sheet);
+        }
+        return sheet;
+    }
 
     function hideShadowCues(el: Element): void {
         const root = el.shadowRoot;
         if (!root) {
             return;
         }
-        cueSheet ??= new CSSStyleSheet();
-        cueSheet.replaceSync(CUE_RULE);
+        const cueSheet = cueSheetFor(root.ownerDocument);
         const adopted = root.adoptedStyleSheets;
         if (!adopted.includes(cueSheet)) {
             root.adoptedStyleSheets = [...adopted, cueSheet];
@@ -208,10 +219,9 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
                     v-for="(word, wordAt) in line"
                     :key="wordAt"
                     :class="word.future ? 'opacity-40' : ''"
-                    >{{
-                        word.text
-                    }}</span
                 >
+                    {{ word.text }}
+                </span>
             </p>
         </div>
     </div>

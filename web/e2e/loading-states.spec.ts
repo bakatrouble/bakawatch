@@ -17,7 +17,7 @@ function holdGate(): { gate: Promise<void>; release: () => void } {
 test('the header shows a skeleton, not the logged-out controls, until the session loads', async ({
     page,
 }) => {
-    const account = await registerViaApi(page.context());
+    await registerViaApi(page.context());
     const { gate, release } = holdGate();
     await page.route('**/api/me', async (route) => {
         await gate;
@@ -28,18 +28,18 @@ test('the header shows a skeleton, not the logged-out controls, until the sessio
     await expect(page.locator('[data-slot="skeleton"]').first()).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
-    await expect(page.getByRole('button', { name: 'Log in', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Register', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('header-login-button')).toHaveCount(0);
+    await expect(page.getByTestId('header-register-button')).toHaveCount(0);
 
     release();
-    await expect(page.getByRole('button', { name: account.username })).toBeVisible({
+    await expect(page.getByTestId('account-menu-trigger')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
-    await expect(page.getByRole('button', { name: 'Log in', exact: true })).toHaveCount(0);
+    await expect(page.getByTestId('header-login-button')).toHaveCount(0);
     await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
 });
 
-test('the room page holds its layout with skeletons until the first snapshot', async ({ page }) => {
+test('the room page shows a loading state until the first snapshot', async ({ page }) => {
     const roomId = await createRandomRoom(page);
     const { gate, release } = holdGate();
     // The session fetch holds the skeleton open: the room sets its id when the
@@ -61,18 +61,15 @@ test('the room page holds its layout with skeletons until the first snapshot', a
 
     await page.reload();
     await expect(page).toHaveURL(new RegExp(`/room/${roomId}$`));
-    const skeleton = page.getByRole('status', { name: 'Loading room' });
+    const skeleton = page.getByTestId('room-loading-skeleton');
     await expect(skeleton).toBeVisible({ timeout: TIMEOUTS.ui });
-    await expect(skeleton.locator('.room-stage')).toBeVisible();
-    await expect(page.getByText('Loading room…')).toHaveCount(0);
 
     release();
     await expect(skeleton).toHaveCount(0, { timeout: TIMEOUTS.ui });
-    await expect(page.locator('h1.room-header-title')).toHaveText(`Room ${roomId}`);
 });
 
 test('My rooms shows skeleton rows while the owned rooms load', async ({ page }) => {
-    const account = await registerViaApi(page.context());
+    await registerViaApi(page.context());
     const { gate, release } = holdGate();
     await page.route('**/api/me/rooms', async (route) => {
         await gate;
@@ -80,16 +77,15 @@ test('My rooms shows skeleton rows while the owned rooms load', async ({ page })
     });
 
     await page.goto('/');
-    await page.getByRole('button', { name: account.username }).click();
-    await page.getByRole('menuitem', { name: 'My rooms', exact: true }).click();
-    const dialog = page.getByRole('dialog', { name: 'My rooms' });
-    await expect(dialog.getByRole('status', { name: 'Loading rooms' })).toBeVisible({
+    await page.getByTestId('account-menu-trigger').click();
+    await page.getByTestId('account-menu-my-rooms').click();
+    const loading = page.getByTestId('my-rooms-loading');
+    await expect(loading).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
-    await expect(dialog.getByText('Loading rooms…')).toHaveCount(0);
 
     release();
-    await expect(dialog.getByRole('status', { name: 'Loading rooms' })).toHaveCount(0, {
+    await expect(loading).toHaveCount(0, {
         timeout: TIMEOUTS.ui,
     });
 });

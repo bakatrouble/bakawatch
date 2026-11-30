@@ -3,10 +3,11 @@ default join role, admission info) and Playback (YouTube player, SponsorBlock). 
 every panel mounted, so drafts survive a tab switch and switching needs no request. All // sends go
 through the useRoomSecurity controller prop, like PlaylistPanel does.
 <script setup lang="ts">
+    import { Check, KeyRound, Trash2, X } from '@lucide/vue';
     import { computed, ref, watch } from 'vue';
     import { Badge } from '@/components/ui/badge';
     import { Button as UiButton } from '@/components/ui/button';
-    import { Input as UiInput } from '@/components/ui/input';
+    import { InputGroup, InputGroupButton } from '@/components/ui/input';
     import {
         SelectContent,
         SelectItem,
@@ -22,6 +23,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
     } from '../../composables/useRoomSecurity';
     import { formatInstantLocal } from '../../utils/instant';
     import RoomSponsorBlockSettings from './RoomSponsorBlockSettings.vue';
+    import SettingsSeparator from './SettingsSeparator.vue';
 
     const props = withDefaults(
         defineProps<{
@@ -30,9 +32,16 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
             // A site admin may change the YouTube mode without owning the room.
             isSiteAdmin?: boolean;
             signedIn?: boolean;
+            canDelete?: boolean;
         }>(),
-        { isOwner: true, isSiteAdmin: false, signedIn: false },
+        { isOwner: true, isSiteAdmin: false, signedIn: false, canDelete: false },
     );
+
+    const emit = defineEmits<{ 'delete-click': [] }>();
+
+    function onDelete(): void {
+        emit('delete-click');
+    }
 
     const security = computed(() => props.controller.security.value);
     const settingsError = computed(() => props.controller.settingsError.value);
@@ -81,7 +90,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
     }
 
     const roleItems = [
-        { label: 'guest', value: 'guest' },
+        { label: 'Guest', value: 'guest' },
         { label: 'Co-host', value: 'cohost' },
     ];
 
@@ -131,108 +140,186 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
 </script>
 
 <template>
-    <section class="flex flex-col gap-2" aria-label="room settings">
+    <section class="flex min-h-0 flex-1 flex-col gap-2" aria-label="room settings">
         <!-- Only the owner has a General and a Security tab; everyone who opens the
              panel has Playback (the owner or a site admin changes the YouTube mode).
              Panels stay mounted (force-mount), so drafts survive a tab switch. -->
-        <tabs :default-value="props.isOwner ? 'general' : 'playback'" class="w-full gap-0">
-            <tabs-list>
-                <tabs-trigger v-if="isOwner" value="general">General</tabs-trigger>
-                <tabs-trigger v-if="isOwner" value="security">Security</tabs-trigger>
-                <tabs-trigger value="playback">Playback</tabs-trigger>
+        <tabs
+            :default-value="props.isOwner ? 'general' : 'playback'"
+            class="flex min-h-0 w-full flex-1 flex-col gap-0"
+        >
+            <tabs-list class="mb-2 shrink-0">
+                <tabs-trigger
+                    v-if="isOwner"
+                    value="general"
+                    data-testid="room-settings-tab-general"
+                >
+                    General
+                </tabs-trigger>
+                <tabs-trigger
+                    v-if="isOwner"
+                    value="security"
+                    data-testid="room-settings-tab-security"
+                >
+                    Security
+                </tabs-trigger>
+                <tabs-trigger value="playback" data-testid="room-settings-tab-playback">
+                    Playback
+                </tabs-trigger>
             </tabs-list>
-            <tabs-content v-if="isOwner" value="general" force-mount>
+            <tabs-content
+                v-if="isOwner"
+                value="general"
+                force-mount
+                class="min-h-0 flex-1 overflow-y-auto "
+            >
                 <div class="flex flex-col gap-2 pt-2">
                     <template v-if="isOwner">
-                        <div class="flex gap-2">
-                            <ui-input
+                        <h3 class="text-sm font-semibold text-foreground">Display name</h3>
+                        <input-group class="bg-transparent">
+                            <input
                                 v-model="nameDraft"
                                 type="text"
                                 placeholder="Room display name"
                                 aria-label="room display name"
                                 maxlength="64"
                                 :disabled="settingsPending"
-                            />
-                            <ui-button
+                                class="min-w-0 flex-1"
+                                data-testid="room-settings-display-name-input"
+                            >
+                            <input-group-button
                                 type="button"
+                                variant="default"
+                                aria-label="Save name"
+                                title="Save name"
                                 :disabled="settingsPending"
+                                data-testid="room-settings-save-name"
                                 @click="onSaveName"
                             >
-                                Save name
-                            </ui-button>
-                        </div>
+                                <check class="size-4" aria-hidden="true" />
+                            </input-group-button>
+                        </input-group>
                         <p class="text-xs text-muted-foreground">
                             Shown in the header and My rooms instead of the room id. Blank clears
                             back to the id. Only the owner can change it.
                         </p>
                     </template>
-                    <template v-if="isOwner && signedIn">
-                        <div class="flex gap-2">
-                            <ui-input
+                    <settings-separator v-if="isOwner && signedIn" />
+                    <div v-if="isOwner && signedIn" class="flex flex-col gap-2">
+                        <h3 class="text-sm font-semibold text-foreground">Room slug</h3>
+                        <input-group class="bg-transparent">
+                            <input
                                 v-model="slugDraft"
                                 type="text"
                                 placeholder="Room slug"
                                 aria-label="room slug"
                                 maxlength="128"
                                 :disabled="settingsPending"
-                            />
-                            <ui-button
+                                class="min-w-0 flex-1"
+                                data-testid="room-settings-slug-input"
+                            >
+                            <input-group-button
                                 type="button"
+                                variant="default"
+                                aria-label="Save slug"
+                                title="Save slug"
                                 :disabled="settingsPending"
+                                data-testid="room-settings-save-slug"
                                 @click="onSaveSlug"
                             >
-                                Save slug
-                            </ui-button>
-                        </div>
+                                <check class="size-4" aria-hidden="true" />
+                            </input-group-button>
+                        </input-group>
                         <p class="text-xs text-muted-foreground">
                             Moves the room to this address and makes it permanent. Letters, numbers,
                             dashes and underscores, up to 128 characters.
                         </p>
-                    </template>
+                    </div>
                 </div>
+                <settings-separator v-if="props.canDelete" />
+                <section
+                    v-if="props.canDelete"
+                    class="shrink-0 space-y-2"
+                    aria-labelledby="danger-zone"
+                >
+                    <h3 id="danger-zone" class="text-sm font-semibold text-foreground">
+                        Danger zone
+                    </h3>
+                    <ui-button
+                        type="button"
+                        variant="destructive"
+                        data-testid="room-settings-delete-button"
+                        @click="onDelete"
+                    >
+                        <trash2 class="size-3.5" aria-hidden="true" />
+                        Delete room
+                    </ui-button>
+                </section>
             </tabs-content>
-            <tabs-content v-if="isOwner" value="security" force-mount>
+            <tabs-content
+                v-if="isOwner"
+                value="security"
+                force-mount
+                class="min-h-0 flex-1 overflow-y-auto"
+            >
                 <div class="flex flex-col gap-2 pt-2">
                     <div class="room-settings-head">
-                        <h2 class="text-sm font-semibold">Room security</h2>
+                        <h2 class="text-sm font-semibold">Room password</h2>
                         <badge :variant="security.joinPasswordEnabled ? 'default' : 'secondary'">
-                            {{ security.joinPasswordEnabled ? 'Password on' : 'No password' }}
+                            {{ security.joinPasswordEnabled ? 'set' : 'not set' }}
                         </badge>
                     </div>
-                    <p v-if="isOwner" class="text-xs text-muted-foreground">
-                        Only the owner can change the password and default role. Guests join with
-                        the password when one is set.
-                    </p>
-                    <div v-if="isOwner" class="flex gap-2">
-                        <ui-input
+                    <input-group v-if="isOwner" class="bg-transparent">
+                        <input
                             v-model="password"
                             type="password"
                             placeholder="New join password"
                             aria-label="new join password"
                             :disabled="settingsPending"
-                        />
-                        <ui-button type="button" :disabled="password === ''" @click="onSetPassword">
-                            Set password
-                        </ui-button>
-                        <ui-button
+                            class="min-w-0 flex-1"
+                            data-testid="room-settings-join-password-input"
+                        >
+                        <input-group-button
+                            type="button"
+                            variant="default"
+                            aria-label="Set password"
+                            title="Set password"
+                            :disabled="password === ''"
+                            data-testid="room-settings-set-password"
+                            @click="onSetPassword"
+                        >
+                            <key-round class="size-4" aria-hidden="true" />
+                        </input-group-button>
+                        <input-group-button
                             type="button"
                             variant="outline"
+                            aria-label="Clear password"
+                            title="Clear password"
                             :disabled="!security.joinPasswordEnabled"
+                            data-testid="room-settings-clear-password"
                             @click="onClearPassword"
                         >
-                            Clear
-                        </ui-button>
-                    </div>
+                            <x class="size-4" aria-hidden="true" />
+                        </input-group-button>
+                    </input-group>
+                    <settings-separator v-if="isOwner" />
                     <div v-if="isOwner" class="row-2">
-                        <span class="text-xs text-muted-foreground" id="default-join-role-label"
-                            >Default join role</span
+                        <span
+                            class="text-sm font-semibold text-foreground"
+                            id="default-join-role-label"
                         >
+                            Default join role
+                        </span>
                         <ui-select
                             :model-value="roleDraft"
                             :disabled="settingsPending"
                             @update:model-value="onRoleSelect"
                         >
-                            <select-trigger class="w-36" aria-labelledby="default-join-role-label">
+                            <select-trigger
+                                class="ml-auto w-36"
+                                aria-labelledby="default-join-role-label"
+                                data-testid="room-settings-join-role-select"
+                            >
                                 <select-value placeholder="Default join role" />
                             </select-trigger>
                             <select-content>
@@ -240,30 +327,44 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
                                     v-for="item in roleItems"
                                     :key="item.value"
                                     :value="item.value"
+                                    :data-testid="`room-settings-join-role-option-${item.value}`"
                                 >
                                     {{ item.label }}
                                 </select-item>
                             </select-content>
                         </ui-select>
                     </div>
-                    <p class="text-xs text-muted-foreground">
-                        Admission version {{ security.admissionVersion }} • password updated
-                        {{ formatUpdatedAt(security.joinPasswordUpdatedAt) }}
+                    <p class="flex justify-between text-xs text-muted-foreground">
+                        <span>
+                            Admission version{{ ' ' }}
+                            {{ security.admissionVersion }}
+                        </span>
+                        <span>
+                            password updated
+                            {{ formatUpdatedAt(security.joinPasswordUpdatedAt) }}
+                        </span>
                     </p>
                 </div>
             </tabs-content>
-            <tabs-content value="playback" force-mount>
+            <tabs-content value="playback" force-mount class="min-h-0 flex-1 overflow-y-auto">
                 <div class="flex flex-col gap-2 pt-2">
                     <div v-if="isOwner || isSiteAdmin" class="row-2">
-                        <span class="text-xs text-muted-foreground" id="youtube-iframe-label"
-                            >YouTube player</span
+                        <span
+                            class="text-sm font-semibold text-foreground"
+                            id="youtube-iframe-label"
                         >
+                            YouTube player
+                        </span>
                         <ui-select
                             :model-value="youtubeDraft"
                             :disabled="settingsPending"
                             @update:model-value="onYoutubeSelect"
                         >
-                            <select-trigger class="w-36" aria-labelledby="youtube-iframe-label">
+                            <select-trigger
+                                class="ml-auto w-36"
+                                aria-labelledby="youtube-iframe-label"
+                                data-testid="room-settings-youtube-select"
+                            >
                                 <select-value placeholder="YouTube player" />
                             </select-trigger>
                             <select-content>
@@ -277,6 +378,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
                             </select-content>
                         </ui-select>
                     </div>
+                    <settings-separator v-if="isOwner" />
                     <room-sponsor-block-settings v-if="isOwner" :controller="controller" />
                 </div>
             </tabs-content>

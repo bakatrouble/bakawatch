@@ -241,7 +241,14 @@
             </div>
             <p v-if="!canMutate" class="control-page-viewonly">View-only</p>
         </header>
-        <p v-if="notice !== ''" role="alert" class="text-sm text-red-400">{{ notice }}</p>
+        <p
+            v-if="notice !== ''"
+            role="alert"
+            data-testid="room-error-message"
+            class="text-sm text-red-400"
+        >
+            {{ notice }}
+        </p>
         <control-panel
             :paused="paused"
             :position-sec="positionSec"

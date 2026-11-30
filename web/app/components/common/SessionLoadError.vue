@@ -7,7 +7,14 @@
 <template>
     <div role="alert" class="session-load-error">
         <p>Could not load your session.</p>
-        <button type="button" class="session-load-retry" @click="$emit('retry')">Retry</button>
+        <button
+            type="button"
+            class="session-load-retry"
+            data-testid="session-load-retry"
+            @click="$emit('retry')"
+        >
+            Retry
+        </button>
     </div>
 </template>
 

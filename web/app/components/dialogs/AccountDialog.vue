@@ -188,20 +188,20 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
 
 <template>
     <ui-dialog :open="isOpen" @update:open="onOpenChange">
-        <dialog-content>
+        <dialog-content data-testid="account-dialog">
             <dialog-header>
                 <dialog-title>Account</dialog-title>
-                <dialog-description
-                    >Manage your profile, login methods, and password.</dialog-description
-                >
+                <dialog-description>
+                    Manage your profile, login methods, and password.
+                </dialog-description>
             </dialog-header>
             <div class="flex flex-col gap-4 text-sm">
                 <p v-if="error !== ''" class="text-sm text-red-400">{{ error }}</p>
                 <section aria-label="profile">
-                    <p>Username: {{ session.username }}</p>
-                    <p class="mt-1 text-muted-foreground">Role: {{ session.role }}</p>
+                    <p>Username:{{ session.username }}</p>
+                    <p class="mt-1 text-muted-foreground">Role:{{ session.role }}</p>
                     <p class="mt-1 text-muted-foreground">
-                        Login methods: {{ session.loginMethods.join(', ') || 'none' }}
+                        Login methods:{{ session.loginMethods.join(', ') || 'none' }}
                     </p>
                     <form class="account-display-form" @submit.prevent="onSaveDisplayName">
                         <label class="field-stack" for="account-display-name">
@@ -209,6 +209,7 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                             <ui-input
                                 id="account-display-name"
                                 v-model="displayDraft"
+                                data-testid="account-display-name"
                                 class="input-tint"
                                 maxlength="64"
                                 placeholder="Optional display name"
@@ -216,12 +217,17 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                             />
                         </label>
                         <div class="row-2">
-                            <ui-button type="submit" variant="secondary" :disabled="displayBusy">
+                            <ui-button
+                                type="submit"
+                                variant="secondary"
+                                :disabled="displayBusy"
+                                data-testid="account-save-name"
+                            >
                                 {{ displayBusy ? 'Saving…' : 'Save' }}
                             </ui-button>
-                            <span v-if="displayDone !== ''" class="text-xs text-green-400">{{
-                                displayDone
-                            }}</span>
+                            <span v-if="displayDone !== ''" class="text-xs text-green-400">
+                                {{ displayDone }}
+                            </span>
                         </div>
                     </form>
                     <p v-if="displayError !== ''" class="mt-1 text-sm text-red-400">
@@ -244,13 +250,19 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                         >
                             Unlink OIDC
                         </ui-button>
-                        <ui-button variant="secondary" type="button" @click="onLogout"
-                            >Log out</ui-button
+                        <ui-button
+                            variant="secondary"
+                            type="button"
+                            data-testid="account-logout"
+                            @click="onLogout"
                         >
+                            Log out
+                        </ui-button>
                         <ui-button
                             variant="secondary"
                             type="button"
                             :disabled="busy"
+                            data-testid="account-delete-open"
                             @click="openConfirm"
                         >
                             Delete account
@@ -266,22 +278,27 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
         </dialog-content>
     </ui-dialog>
     <ui-dialog :open="confirmOpen" @update:open="(next: boolean) => (confirmOpen = next)">
-        <dialog-content>
+        <dialog-content data-testid="account-delete-dialog">
             <dialog-header>
                 <dialog-title>Delete account</dialog-title>
                 <dialog-description>
-                    Delete {{ session.username ?? 'this account' }}? This cannot be undone.
+                    Delete{{ session.username ?? 'this account' }}? This cannot be undone.
                 </dialog-description>
             </dialog-header>
             <div class="flex flex-col gap-3 text-sm">
                 <p>
-                    Type <strong>{{ session.username }}</strong> to confirm deletion of this
-                    account.
+                    Type<strong>{{ session.username }}</strong> to confirm deletion of this account.
                 </p>
                 <p v-if="deleteRooms.length > 0" class="text-amber-300">
-                    Owned rooms: {{ deleteRooms.join(', ') }}. Delete or transfer them first.
+                    Owned rooms:{{ deleteRooms.join(', ') }}. Delete or transfer them first.
                 </p>
-                <p v-if="deleteError !== ''" class="text-sm text-red-400">{{ deleteError }}</p>
+                <p
+                    v-if="deleteError !== ''"
+                    class="text-sm text-red-400"
+                    data-testid="account-delete-error"
+                >
+                    {{ deleteError }}
+                </p>
                 <label class="field-stack" for="account-delete-name">
                     Username
                     <ui-input
@@ -289,6 +306,7 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                         v-model="typedName"
                         class="input-tint"
                         autocomplete="off"
+                        data-testid="account-delete-username"
                     />
                 </label>
                 <label v-if="session.hasPassword" class="field-stack" for="account-delete-password">
@@ -299,6 +317,7 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                         class="input-tint"
                         type="password"
                         autocomplete="current-password"
+                        data-testid="account-delete-password"
                     />
                 </label>
                 <div class="flex gap-2">
@@ -306,6 +325,7 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                         variant="outline"
                         type="button"
                         :disabled="deleteBusy"
+                        data-testid="account-delete-cancel"
                         @click="confirmOpen = false"
                     >
                         Cancel
@@ -314,6 +334,7 @@ OIDC link/unlink, add or // change password, delete account (DELETE /api/account
                         variant="secondary"
                         type="button"
                         :disabled="deleteBusy"
+                        data-testid="account-delete-confirm"
                         @click="onDelete"
                     >
                         {{ deleteBusy ? 'Deleting…' : 'Delete account' }}

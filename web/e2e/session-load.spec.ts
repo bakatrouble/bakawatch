@@ -29,14 +29,15 @@ test('a failed session load shows a retry on the room, player, embed and control
     for (const surface of surfaces) {
         await page.goto(`/room/${roomId}${surface}`);
         await expect(
-            page.getByRole('alert').getByText('Could not load your session.', { exact: true }),
+            page.getByRole('alert'),
             `${surface || 'room'} page shows the failure`,
         ).toBeVisible({ timeout: TIMEOUTS.ui });
+        // eslint-disable-next-line no-restricted-syntax -- the loading copy is the only stuck-loading signal
         await expect(page.getByText('Connecting to room…')).toHaveCount(0);
     }
 
     failing = false;
-    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await page.getByTestId('session-load-retry').click();
     await expect(page.getByRole('alert')).toHaveCount(0, { timeout: TIMEOUTS.ui });
 });
 
@@ -47,7 +48,7 @@ test('a failed session load on a login-only route opens the login modal over hom
 
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
-    await expect(page.getByRole('dialog', { name: 'Log in' })).toBeVisible({
+    await expect(page.getByRole('dialog')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });
 });

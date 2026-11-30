@@ -3,6 +3,7 @@ captions button availability.
 <script setup lang="ts">
     import { selectTextTrack, type VideoPlayerStore } from '@videojs/html';
     import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
     import { requestCaptionPick } from '../../../player/caption-choices';
     import SkinIcon from './SkinIcon';
     import SkinTooltip from './SkinTooltip.vue';
@@ -63,32 +64,27 @@ captions button availability.
 
 <template>
     <span v-if="available" ref="rootRef" class="group skin-anchor">
-        <button
+        <ui-button
             type="button"
+            variant="ghost"
+            size="icon"
             :aria-label="active ? 'Disable captions' : 'Enable captions'"
-            class="skin-captions-button skin-ctrl-btn"
+            data-testid="skin-captions-toggle"
+            class="relative rounded-full [&_svg]:size-full!"
             @click="onToggle"
         >
             <skin-icon
                 name="captions-off"
-                class="skin-btn-icon ease-out"
+                class="absolute inset-0 m-auto size-4.5 transition-[opacity,scale] duration-150 ease-out"
                 :class="active ? 'scale-0 opacity-0' : 'scale-100 opacity-100'"
             />
             <skin-icon
                 name="captions-on"
-                class="skin-btn-icon ease-out"
+                class="absolute inset-0 m-auto size-4.5 transition-[opacity,scale] duration-150 ease-out"
                 :class="active ? 'scale-100 opacity-100' : 'scale-0 opacity-0'"
             />
-        </button>
+        </ui-button>
         <skin-tooltip :label="active ? 'Disable captions' : 'Enable captions'" shortcut="C" />
     </span>
     <span v-else ref="rootRef" class="hidden" aria-hidden="true" />
 </template>
-
-<style scoped>
-    @reference "../../../style.css";
-
-    .skin-captions-button {
-        @apply bg-transparent text-inherit hover:bg-skin-surface-hover hover:text-current;
-    }
-</style>

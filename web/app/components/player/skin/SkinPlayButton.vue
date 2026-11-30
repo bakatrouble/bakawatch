@@ -1,21 +1,24 @@
 // Bar play/pause button (and the big center variant): rest/play/pause // icons with the packaged
-state visibility, Tailwind styled.
+state visibility, drawn with the shadcn Button.
 <script setup lang="ts">
     import { selectPlayback, type VideoPlayerStore } from '@videojs/html';
-    import { onBeforeUnmount, onMounted, ref } from 'vue';
+    import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
     import { usePlaybackRights } from '../../../player/playback-rights';
     import SkinIcon from './SkinIcon';
     import SkinTooltip from './SkinTooltip.vue';
     import { findPlayerStore, type PlayerHost, togglePausedAction } from './usePlayerSkin';
 
-    withDefaults(defineProps<{ center?: boolean; compact?: boolean }>(), {
+    const props = withDefaults(defineProps<{ center?: boolean; compact?: boolean }>(), {
         center: false,
         compact: false,
     });
 
     const emit = defineEmits<(e: 'activate') => void>();
 
-    const rootRef = ref<HTMLButtonElement | null>(null);
+    // The store lookup walks up from this element, so it stays on the wrapper span, not on the
+    // component-instance-valued Button.
+    const rootRef = ref<HTMLSpanElement | null>(null);
     // v-show, not v-if: the store lookup needs the button element to stay mounted.
     const canControl = usePlaybackRights();
     let store: VideoPlayerStore | null = null;
@@ -23,6 +26,8 @@ state visibility, Tailwind styled.
     const ended = ref(false);
     const started = ref(false);
     let unsubscribe: (() => void) | null = null;
+
+    const iconSize = computed(() => (props.center && !props.compact ? 'size-6.75' : 'size-4.5'));
 
     function refresh(): void {
         if (!store) {
@@ -66,47 +71,38 @@ state visibility, Tailwind styled.
 </script>
 
 <template>
-    <span v-show="canControl" class="group skin-anchor">
-        <button
-            ref="rootRef"
+    <span ref="rootRef" v-show="canControl" class="group skin-anchor">
+        <ui-button
             type="button"
             :aria-label="ended ? 'Replay' : paused ? 'Play' : 'Pause'"
-            class="skin-play-button"
-            :class="
-                center
-                    ? [
-                          'h-auto w-auto rounded-full bg-white text-black hover:bg-skin-hover-solid',
-                          compact ? 'p-3' : 'p-4',
-                      ]
-                    : 'h-9 w-9 p-0 bg-transparent text-inherit outline-2 outline-transparent -outline-offset-2 hover:bg-skin-surface-hover hover:text-current'
-            "
+            :variant="center ? 'default' : 'ghost'"
+            :size="center ? 'default' : 'icon'"
+            class="skin-play-button relative shrink-0 touch-manipulation rounded-full [&_svg]:size-full!"
+            :class="center ? ['h-auto rounded-full', compact ? 'p-3' : 'p-4'] : ''"
             @click="onClick"
         >
             <skin-icon
                 name="restart"
-                class="skin-play-icon"
-                :class="[
-                    center && !compact ? 'size-6.75' : 'size-4.5',
-                    ended ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
-                ]"
+                class="absolute inset-0 m-auto transition-[opacity,scale] duration-150 ease-out"
+                :class="[iconSize, ended ? 'scale-100 opacity-100' : 'scale-0 opacity-0']"
             />
             <skin-icon
                 name="play"
-                class="skin-play-icon translate-x-px"
+                class="absolute inset-0 m-auto translate-x-px transition-[opacity,scale] duration-150 ease-out"
                 :class="[
-                    center && !compact ? 'size-6.75' : 'size-4.5',
+                    iconSize,
                     !ended && (!started || paused) ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
                 ]"
             />
             <skin-icon
                 name="pause"
-                class="skin-play-icon"
+                class="absolute inset-0 m-auto transition-[opacity,scale] duration-150 ease-out"
                 :class="[
-                    center && !compact ? 'size-6.75' : 'size-4.5',
+                    iconSize,
                     started && !paused && !ended ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
                 ]"
             />
-        </button>
+        </ui-button>
         <skin-tooltip
             v-if="!center"
             :label="ended ? 'Replay' : paused ? 'Play' : 'Pause'"
@@ -114,11 +110,3 @@ state visibility, Tailwind styled.
         />
     </span>
 </template>
-
-<style scoped>
-    @reference "../../../style.css";
-
-    .skin-play-button {
-        @apply grid shrink-0 touch-manipulation place-items-center rounded-full border-0 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
-    }
-</style>

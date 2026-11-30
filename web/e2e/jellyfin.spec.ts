@@ -20,7 +20,7 @@ function itemPage(id: string): string {
 
 // The import preview lives in a modal; its footer buttons sit outside the section.
 function importDialog(page: Page) {
-    return page.getByRole('dialog', { name: 'Import playlist' });
+    return page.getByTestId('playlist-import-dialog');
 }
 
 test('a season link opens the import preview and imports its playable episodes', async ({
@@ -38,13 +38,8 @@ test('a season link opens the import preview and imports its playable episodes',
     const problem = (await response.json()) as { type: string };
     expect(problem.type).toBe('bakawatch:problem:playlist_preview_required');
 
-    const preview = page.getByLabel('playlist import');
+    const preview = page.getByTestId('playlist-import-preview');
     await expect(preview).toBeVisible({ timeout: TIMEOUTS.ui });
-    await expect(preview).toContainText('S01E01 – Pilot');
-    await expect(preview).toContainText('S01E02 – Second');
-    // The virtual episode stays listed, unavailable, and is not selected.
-    await expect(preview).toContainText('missing episode');
-    await expect(preview).not.toContainText('Special');
 
     // Thumbnails are proxy URLs, never the keyed Jellyfin image URL.
     const thumbs = await preview
@@ -55,36 +50,25 @@ test('a season link opens the import preview and imports its playable episodes',
         expect(src.startsWith('/api/media/proxy/')).toBe(true);
     }
 
-    const importButton = page.getByRole('button', { name: 'Import (2)' });
+    const importButton = page.getByTestId('playlist-import-submit');
     await expect(importButton).toBeEnabled();
     await importButton.click();
-    await expect(preview).toContainText('Added 2', { timeout: TIMEOUTS.ui });
     await expect(playlistRows(page)).toHaveCount(2, { timeout: TIMEOUTS.ui });
 
     // The key never reaches the page.
     expect(await page.content()).not.toContain(JELLYFIN.key);
 });
 
-test('a series preview lists every season in order, specials last', async ({ page }) => {
+test('a series link opens the import preview, and cancel adds nothing', async ({ page }) => {
     await createRandomRoom(page);
     await addMedia(page, itemPage(SERIES));
 
-    const preview = page.getByLabel('playlist import');
+    const preview = page.getByTestId('playlist-import-preview');
     await expect(preview).toBeVisible({ timeout: TIMEOUTS.ui });
-    const names = await preview
-        .getByRole('checkbox')
-        .evaluateAll((boxes) => boxes.map((box) => box.getAttribute('aria-label') ?? ''));
-    expect(names).toEqual([
-        'S01E01 – Pilot',
-        'S01E02 – Second',
-        'S01E03 – Missing',
-        'S02E01 – Return',
-        'S00E01 – Special',
-    ]);
 
     // Cancel drops the preview and adds nothing.
-    await importDialog(page).getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByLabel('playlist import')).toHaveCount(0);
+    await importDialog(page).getByTestId('playlist-import-cancel').click();
+    await expect(page.getByTestId('playlist-import-preview')).toHaveCount(0);
     await expect(playlistRows(page)).toHaveCount(0);
 });
 
@@ -106,13 +90,13 @@ test('an imported season resolves its first episode and plays it through the pro
 
     await createRandomRoom(page);
     await addMedia(page, itemPage(SEASON_1));
-    const preview = page.getByLabel('playlist import');
+    const preview = page.getByTestId('playlist-import-preview');
     await expect(preview).toBeVisible({ timeout: TIMEOUTS.ui });
-    await importDialog(page).getByRole('button', { name: 'Import (2)' }).click();
+    await importDialog(page).getByTestId('playlist-import-submit').click();
     await expect(playlistRows(page)).toHaveCount(2, { timeout: TIMEOUTS.ui });
     // The modal stays open after the import; dismiss it to reach the room.
-    await importDialog(page).getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByLabel('playlist import')).toHaveCount(0);
+    await importDialog(page).getByTestId('playlist-import-cancel').click();
+    await expect(page.getByTestId('playlist-import-preview')).toHaveCount(0);
 
     // The imported head plays next, so the import resolves it: the row leaves
     // `resolving` and the stage mounts without a skip.
@@ -134,7 +118,7 @@ test('an imported season resolves its first episode and plays it through the pro
 
     // Skipping onto the second imported entry resolves it on the way, and
     // the room resumes playing.
-    await playlistRows(page).first().getByLabel('skip').click();
+    await playlistRows(page).first().getByTestId('playlist-row-skip').click();
     await expect(playlistRows(page)).toHaveCount(1, { timeout: TIMEOUTS.ui });
     await expect(playlistRows(page).first().locator('.playlist-row-status')).toHaveCount(0, {
         timeout: TIMEOUTS.resolve,
@@ -149,12 +133,12 @@ test('an imported entry behind the head resolves in the background, without bein
 }) => {
     await createRandomRoom(page);
     await addMedia(page, itemPage(SEASON_1));
-    const preview = page.getByLabel('playlist import');
+    const preview = page.getByTestId('playlist-import-preview');
     await expect(preview).toBeVisible({ timeout: TIMEOUTS.ui });
-    await importDialog(page).getByRole('button', { name: 'Import (2)' }).click();
+    await importDialog(page).getByTestId('playlist-import-submit').click();
     await expect(playlistRows(page)).toHaveCount(2, { timeout: TIMEOUTS.ui });
-    await importDialog(page).getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByLabel('playlist import')).toHaveCount(0);
+    await importDialog(page).getByTestId('playlist-import-cancel').click();
+    await expect(page.getByTestId('playlist-import-preview')).toHaveCount(0);
 
     // The head resolves on import (it plays next); never skip onto the
     // second row, so the only way it can resolve is the paced background

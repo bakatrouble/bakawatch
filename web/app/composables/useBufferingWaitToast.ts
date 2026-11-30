@@ -61,6 +61,7 @@ export function useBufferingWaitToast(options: BufferingWaitToastOptions): void 
         toasts.progress(WAIT_TOAST_ID, {
             title: 'Playback is waiting',
             description,
+            testId: 'buffering-wait-toast',
             ...(options.canRelease()
                 ? { action: { label: 'Play anyway', onClick: options.onRelease } }
                 : {}),

@@ -17,7 +17,7 @@ function videoRate(page: Page): Promise<number> {
 }
 
 function openSkinSettings(page: Page) {
-    return page.locator('.video-controls').getByRole('button', { name: 'Settings' }).click();
+    return page.getByTestId('skin-settings-trigger').click();
 }
 
 test('an owner speed pick reaches the room and holds on every viewer', async ({
@@ -36,8 +36,8 @@ test('an owner speed pick reaches the room and holds on every viewer', async ({
     await expectReady(viewerPage, 0);
 
     await openSkinSettings(page);
-    await page.getByRole('menuitem', { name: /^Speed/ }).click();
-    await page.getByRole('menuitemradio', { name: '1.5×', exact: true }).click();
+    await page.getByTestId('settings-row-speed').click();
+    await page.getByTestId('skin-radio-1.5').click();
 
     await expect.poll(() => videoRate(viewerPage), { timeout: TIMEOUTS.playback }).toBe(1.5);
     // Sync reverts a local-only pick within a control tick; the room rate holds.
@@ -60,9 +60,7 @@ test('a viewer without playback rights does not see the Speed row', async ({ pag
 
     // The guest's Settings trigger is not visible, so no menu and no Speed row
     // can be reached (the row itself is also gated on playback rights).
-    const trigger = viewerPage
-        .locator('.video-controls')
-        .getByRole('button', { name: 'Settings', includeHidden: true });
+    const trigger = viewerPage.getByTestId('skin-settings-trigger');
     await expect(trigger).toHaveCount(1);
     await expect(trigger).toBeHidden();
 

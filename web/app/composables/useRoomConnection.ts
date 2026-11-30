@@ -162,7 +162,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
             return;
         }
         bindings.confirmDelete.value = false;
-        toasts.warning('Room deleted', 'This room was deleted.');
+        toasts.warning('Room deleted', 'This room was deleted.', 'room-deleted-toast');
         await router.push('/');
     }
 
@@ -170,7 +170,7 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         if (bindings === null) {
             return;
         }
-        toasts.warning('Room not found', 'This room does not exist.');
+        toasts.warning('Room not found', 'This room does not exist.', 'room-not-found-toast');
         await router.push('/');
     }
 

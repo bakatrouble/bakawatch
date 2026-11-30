@@ -1,6 +1,16 @@
-// Settings button + menu (quality, audio, speed, captions rows with hints, // sliding submenus with
-radio groups). Search + empty states for audio and // captions lists are kept via SkinTrackMenu.
+<!-- Settings button + menu (quality, audio, speed, captions rows with hints, sliding submenus with
+radio groups). Search + empty states for audio and captions lists are kept via SkinTrackMenu. -->
 <script setup lang="ts">
+    import {
+        Captions,
+        CaseSensitive,
+        ChevronLeft,
+        ChevronRight,
+        Gauge,
+        Mic,
+        Settings,
+        SlidersHorizontal,
+    } from '@lucide/vue';
     import {
         selectAudioTrack,
         selectPlaybackRate,
@@ -8,9 +18,18 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
         selectTextTrack,
         type VideoPlayerStore,
     } from '@videojs/html';
-    import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+    import {
+        type Component,
+        computed,
+        nextTick,
+        onBeforeUnmount,
+        onMounted,
+        ref,
+        watch,
+    } from 'vue';
+    import { Button as UiButton } from '@/components/ui/button';
+    import { Separator as UiSeparator } from '@/components/ui/separator';
     import { usePlaybackRateSender, usePlaybackRights } from '../../../player/playback-rights';
-    import SkinIcon from './SkinIcon';
     import SkinRadioList from './SkinRadioList.vue';
     import SkinTooltip from './SkinTooltip.vue';
     import SkinTrackMenu from './SkinTrackMenu.vue';
@@ -56,6 +75,20 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
     } = useSettingsState();
     let unsubscribe: (() => void) | null = null;
     usePopupSize(menuRef);
+
+    // The submenu rows, in menu order. A row is listed only when its view has content.
+    type SubName = 'quality' | 'audio' | 'speed' | 'captions';
+    function subRow(name: SubName, label: string, icon: Component, hint: string, show: boolean) {
+        return { name, label, icon, hint, show };
+    }
+    const allRows = computed(() => [
+        subRow('quality', 'Quality', SlidersHorizontal, qualityHint.value, hasQuality.value),
+        subRow('audio', 'Audio', Mic, audioHint.value, hasAudio.value),
+        subRow('speed', 'Speed', Gauge, speedHint.value, canControl.value),
+        subRow('captions', 'Captions', Captions, captionsHint.value, hasCaptions.value),
+    ]);
+    const rootRows = computed(() => allRows.value.filter((row) => row.show));
+    const subTitle = computed(() => allRows.value.find((row) => row.name === submenu.value)?.label);
 
     watch(open, async (value) => {
         emit('open-change', value);
@@ -209,20 +242,21 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 
 <template>
     <span ref="rootRef" class="group skin-anchor">
-        <button
-            type="button"
+        <ui-button
+            variant="ghost"
+            size="icon"
             aria-label="Settings"
+            data-testid="skin-settings-trigger"
             :aria-expanded="open"
-            class="skin-settings-menu-trigger group/cog skin-ctrl-btn"
-            :class="open ? 'bg-skin-surface' : 'bg-transparent'"
+            class="group/cog skin-settings-menu-trigger rounded-full"
+            :class="open ? 'bg-accent text-accent-foreground' : ''"
             @click="toggleMenu"
         >
-            <skin-icon
-                name="gear"
-                class="skin-settings-menu-trigger-icon group-aria-expanded/cog:rotate-90"
+            <settings
+                class="size-4.5 transition-transform duration-150 ease-in-out group-aria-expanded/cog:rotate-90"
             />
             <span class="sr-only">Settings</span>
-        </button>
+        </ui-button>
         <skin-tooltip v-if="!open" label="Settings" />
         <transition
             enter-from-class="opacity-0 scale-95 blur-xs"
@@ -236,7 +270,7 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                 tabindex="-1"
                 @keydown="onRootKeyDown"
                 :class="[
-                    'skin-settings-menu-popover skin-menu-column p-1',
+                    'skin-settings-menu-popover skin-menu-column rounded-md border frosted p-1 text-popover-foreground shadow-md transition-[opacity,filter,scale] duration-100',
                     ...settingsMenuLayoutClasses(compact),
                 ]"
             >
@@ -254,76 +288,37 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                         class="skin-menu-root skin-menu-scroll"
                         @keydown="onListKeyDown($event, rootItems)"
                     >
-                        <button
-                            v-if="hasQuality"
-                            type="button"
+                        <ui-button
+                            v-for="row in rootRows"
+                            :key="row.name"
+                            variant="ghost"
+                            size="sm"
                             data-menu-item
                             role="menuitem"
-                            class="skin-menu-item"
-                            @click="openSub('quality')"
+                            :data-testid="`settings-row-${row.name}`"
+                            class="w-full justify-between font-normal focus:bg-accent focus:text-accent-foreground"
+                            @click="openSub(row.name)"
                         >
-                            <skin-icon name="switches" class="skin-menu-icon size-4.5" />
-                            <span class="flex-1">Quality</span>
-                            <span class="skin-menu-tail">
-                                <span class="skin-menu-hint">{{ qualityHint }}</span>
-                                <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
+                            <component :is="row.icon" class="size-4" />
+                            <span class="flex-1 text-start">{{ row.label }}</span>
+                            <span class="ml-auto inline-flex items-center gap-1 pl-2">
+                                <span class="max-w-24 truncate text-muted-foreground">
+                                    {{ row.hint }}
+                                </span>
+                                <chevron-right class="size-3.5" />
                             </span>
-                        </button>
-                        <button
-                            v-if="hasAudio"
-                            type="button"
+                        </ui-button>
+                        <ui-button
+                            variant="ghost"
+                            size="sm"
                             data-menu-item
                             role="menuitem"
-                            class="skin-menu-item"
-                            @click="openSub('audio')"
-                        >
-                            <skin-icon name="speech" class="skin-menu-icon size-4.5" />
-                            <span class="flex-1">Audio</span>
-                            <span class="skin-menu-tail">
-                                <span class="skin-menu-hint">{{ audioHint }}</span>
-                                <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
-                            </span>
-                        </button>
-                        <button
-                            v-if="canControl"
-                            type="button"
-                            data-menu-item
-                            role="menuitem"
-                            class="skin-menu-item"
-                            @click="openSub('speed')"
-                        >
-                            <skin-icon name="speed" class="skin-menu-icon size-4.5" />
-                            <span class="flex-1">Speed</span>
-                            <span class="skin-menu-tail">
-                                <span class="skin-menu-hint">{{ speedHint }}</span>
-                                <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
-                            </span>
-                        </button>
-                        <button
-                            v-if="hasCaptions"
-                            type="button"
-                            data-menu-item
-                            role="menuitem"
-                            class="skin-menu-item"
-                            @click="openSub('captions')"
-                        >
-                            <skin-icon name="captions-off" class="skin-menu-icon size-4.5" />
-                            <span class="flex-1">Captions</span>
-                            <span class="skin-menu-tail">
-                                <span class="skin-menu-hint">{{ captionsHint }}</span>
-                                <skin-icon name="chevron" class="skin-menu-icon size-3.5" />
-                            </span>
-                        </button>
-                        <button
-                            type="button"
-                            data-menu-item
-                            role="menuitem"
-                            class="skin-menu-item"
+                            class="w-full justify-between font-normal focus:bg-accent focus:text-accent-foreground"
                             @click="openSubtitleStyle"
                         >
-                            <skin-icon name="type" class="skin-menu-icon size-4.5" />
-                            <span class="flex-1">Subtitle style</span>
-                        </button>
+                            <case-sensitive class="size-4" />
+                            <span class="flex-1 text-start">Subtitle style</span>
+                        </ui-button>
                     </div>
                     <div
                         v-else
@@ -334,29 +329,19 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
                         @keydown="onListKeyDown($event, subItems)"
                     >
                         <div class="skin-menu-head">
-                            <button
-                                type="button"
+                            <ui-button
+                                variant="ghost"
+                                size="sm"
                                 data-menu-item
                                 data-menu-back
                                 role="menuitem"
-                                class="skin-settings-menu-back"
+                                class="mb-0.5 w-full justify-start font-normal focus:bg-accent focus:text-accent-foreground"
                                 @click="goBack"
                             >
-                                <skin-icon
-                                    name="chevron"
-                                    class="skin-menu-icon size-3.5 rotate-180"
-                                />
-                                <span>{{
-                                    submenu === 'quality'
-                                        ? 'Quality'
-                                        : submenu === 'audio'
-                                          ? 'Audio'
-                                          : submenu === 'speed'
-                                            ? 'Speed'
-                                            : 'Captions'
-                                }}</span>
-                            </button>
-                            <span class="skin-settings-menu-divider" />
+                                <chevron-left class="size-3.5" />
+                                <span>{{ subTitle }}</span>
+                            </ui-button>
+                            <ui-separator class="my-1" />
                         </div>
                         <div v-if="submenu === 'quality'" class="skin-menu-scroll">
                             <skin-radio-list
@@ -384,42 +369,23 @@ radio groups). Search + empty states for audio and // captions lists are kept vi
 <style scoped>
     @reference "../../../style.css";
 
-    .skin-settings-menu-trigger {
-        @apply text-inherit hover:bg-skin-surface-hover hover:text-current;
-    }
-
-    .skin-settings-menu-trigger-icon {
-        @apply block size-4.5 drop-shadow-skin-icon transition-transform duration-150 ease-in-out;
-    }
-
+    /* Pages keep the popup's content width (usePopupSize) and sit on its right edge, so the
+       popup box grows over them during a size transition without a reflow. */
     .skin-settings-menu-popover {
-        @apply absolute right-0 bottom-[calc(100%+12px)] flex max-h-56 min-w-44 flex-col overflow-hidden rounded-[12px] border-0 bg-skin-surface text-white shadow-skin-popover backdrop-blur-lg backdrop-saturate-125 transition-[opacity,filter,scale] duration-100;
+        @apply absolute right-0 bottom-[calc(100%+12px)] flex max-h-56 min-w-44 flex-col overflow-hidden;
     }
 
-    .skin-settings-menu-back {
-        @apply mb-0.5 flex w-full items-center gap-1.5 rounded-[8px] px-2 py-1.5 text-start leading-5 whitespace-nowrap outline-2 -outline-offset-2 outline-transparent transition-[background-color,color] duration-150 hover:bg-skin-surface-hover focus:bg-skin-surface-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
-    }
-
-    .skin-settings-menu-divider {
-        @apply my-1 block border-b border-skin-edge shadow-skin-divider;
-    }
-
-    /* Compact (player under 360 px): narrower popover and tighter, smaller rows. */
-    /* Every page is laid out at the popup's content width (set by usePopupSize), so during a
-       size transition the page does not reflow: the popup box grows over it. */
-    /* Anchored to the popup's right edge (the popup is right-aligned to the control bar), so a
-       page's final place does not move while the popup grows: the slide ends there. */
     .skin-settings-menu-popover > * {
         width: var(--skin-menu-inner-width, auto);
         align-self: flex-end;
     }
 
+    /* Compact (player under 360 px): narrower popover and tighter, smaller rows. */
     .skin-settings-menu-compact.skin-settings-menu-popover {
         @apply min-w-36;
     }
 
-    .skin-settings-menu-compact :deep(.skin-menu-item),
-    .skin-settings-menu-compact .skin-settings-menu-back {
+    .skin-settings-menu-compact :deep([data-menu-item]) {
         @apply gap-1 px-1.5 py-1 text-xs;
     }
 </style>

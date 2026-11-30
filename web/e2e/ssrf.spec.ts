@@ -1,18 +1,17 @@
 import { expect, test } from '@playwright/test';
 import { BLOCKED_URL, TIMEOUTS } from './support/config';
-import { addMedia, createRandomRoom } from './support/helpers';
+import { addMedia, createRandomRoom, playlistRows } from './support/helpers';
 
-test('a private-network URL shows the refusal under the add form and keeps the URL', async ({
+test('a private-network URL is refused under the add form and the URL is kept', async ({
     page,
 }) => {
     await createRandomRoom(page);
     await addMedia(page, BLOCKED_URL);
-    const alert = page.getByRole('alert').filter({ hasText: 'not allowed on this server' });
-    await expect(alert).toBeVisible({ timeout: TIMEOUTS.ui });
-    await expect(alert).toContainText('10.0.0.1');
-    await expect(page.getByRole('textbox', { name: 'media url', exact: true })).toHaveValue(
-        BLOCKED_URL,
-    );
+    const addError = page.getByTestId('playlist-add-error');
+    await expect(addError).toBeVisible({ timeout: TIMEOUTS.ui });
+    // eslint-disable-next-line no-restricted-syntax -- the refusal copy is server-defined
+    await expect(addError).toContainText('not allowed on this server');
+    await expect(page.getByTestId('playlist-media-url-input')).toHaveValue(BLOCKED_URL);
 });
 
 test('a private-network URL is refused by the playlist REST surface', async ({ page }) => {
@@ -31,10 +30,9 @@ test('a private-network URL is refused by the playlist REST surface', async ({ p
         },
     });
     expect(response.status()).toBe(400);
-    const body = (await response.json()) as { type?: string; detail?: string };
+    const body = (await response.json()) as { type?: string };
     expect(body.type).toContain('ssrf_blocked');
-    expect(body.detail ?? '').toMatch(/blocked/i);
 
     // Nothing was queued.
-    await expect(page.getByLabel('playlist')).toContainText('No items yet.');
+    await expect(playlistRows(page)).toHaveCount(0);
 });

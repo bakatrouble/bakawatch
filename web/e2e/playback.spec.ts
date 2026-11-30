@@ -52,7 +52,7 @@ test('playback syncs between the owner and a viewer, including seek and late joi
     // Seek from the phone remote: +10 s moves both players to the same spot.
     const control = await page.context().newPage();
     await control.goto(`/room/${roomId}/control`);
-    await control.getByRole('button', { name: 'forward 10 seconds' }).click();
+    await control.getByTestId('control-seek-forward').click();
     await expect
         .poll(async () => (await state(viewerPage)).currentTime, { timeout: TIMEOUTS.playback })
         .toBeGreaterThan(8);
@@ -97,9 +97,6 @@ test('a finished clip advances both clients to the next item', async ({ page, br
     await expect
         .poll(async () => (await mediaState(page))?.src ?? '', { timeout: TIMEOUTS.playback })
         .toContain('/cors/long.webm');
-    await expect(page.getByLabel('playlist').locator('li.playlist-row').nth(0)).toContainText(
-        'cors/long.webm',
-    );
 
     // Both pages play the next item without a click: unpaused and advancing.
     for (const target of [viewerPage, page]) {

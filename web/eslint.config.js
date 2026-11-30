@@ -79,6 +79,68 @@ export default [
         },
     },
     {
+        // E2E tests check behaviour: what the viewer can do and what happens after
+        // an action. These rules stop the content checks (computed styles, pixel
+        // metrics, screenshots, accessible names and exact copy) from being written.
+        files: ['e2e/**/*.ts'],
+        rules: {
+            'no-restricted-properties': [
+                'error',
+                ...[
+                    'toHaveCSS',
+                    'toHaveAccessibleName',
+                    'toHaveAccessibleDescription',
+                    'toHaveScreenshot',
+                    'getComputedStyle',
+                    'getBoundingClientRect',
+                    'elementFromPoint',
+                    'scrollWidth',
+                    'scrollHeight',
+                    'clientWidth',
+                    'clientHeight',
+                    'offsetWidth',
+                    'offsetHeight',
+                ].map((property) => ({
+                    property,
+                    message:
+                        'E2E tests check behaviour, not layout or styling. Assert the state the viewer can act on or sees.',
+                })),
+            ],
+            'no-restricted-syntax': [
+                'error',
+                {
+                    selector:
+                        "CallExpression[callee.property.name=/^(toHaveText|toContainText)$/][arguments.0.type='Literal'][arguments.0.value!='']",
+                    message:
+                        'Exact copy is content. Assert the state, or the server-defined value; if the text is server-defined, disable this rule on that line with the reason.',
+                },
+                {
+                    selector:
+                        'CallExpression[callee.property.name=/^(toHaveText|toContainText)$/][arguments.0.regex]',
+                    message:
+                        'Text matching is content. Assert the state, or the server-defined value; use a data-testid for the element.',
+                },
+                {
+                    selector:
+                        'CallExpression[callee.property.name=/^(getByText|getByLabel|getByPlaceholder|getByTitle|getByAltText)$/]',
+                    message:
+                        'Copy, labels and titles are content. Give the element a data-testid in the app and locate it with getByTestId.',
+                },
+                {
+                    selector:
+                        "CallExpression[callee.property.name='getByRole'] > ObjectExpression > Property[key.name='name']",
+                    message:
+                        'Accessible names are content. Give the element a data-testid in the app and locate it with getByTestId.',
+                },
+                {
+                    selector:
+                        "CallExpression[callee.property.name='locator'][arguments.0.value=/text=|has-text|:text/]",
+                    message: 'Text selectors are content. Give the element a data-testid.',
+                },
+            ],
+        },
+    },
+    {
         files: ['app/pages/**/*.vue'],
         rules: {
             // Route components are single-word by design (Landing, Room, ...).

@@ -13,12 +13,12 @@ export const tabsListVariants = cva(
   // instead of justify-center so an overflowing list stays scrollable from its
   // start edge (justify-center + overflow makes leading items unreachable).
   // The scrollbar is hidden; scrolling still works via wheel/touch/keyboard.
-  'inline-flex h-9 max-w-full items-center overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>[data-slot=tabs-trigger]:first-child]:ml-auto [&>[data-slot=tabs-trigger]:last-child]:mr-auto',
+  'inline-flex h-9 max-w-full items-center overflow-x-auto rounded-lg bg-white/10 p-1 text-muted-foreground overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>[data-slot=tabs-trigger]:first-child]:ml-auto [&>[data-slot=tabs-trigger]:last-child]:mr-auto',
   {
     variants: {
       variant: {
         // Solid muted track with rounded inset triggers — the default look.
-        segmented: 'gap-1 rounded-lg bg-muted p-1',
+        segmented: 'w-full gap-1 rounded-lg bg-white/10 p-1',
         // Transparent track with rounded-full pill triggers.
         pill: 'h-auto gap-2 bg-transparent p-0',
         // Bottom-border bar (horizontal) or right-border bar (vertical), with
@@ -61,7 +61,7 @@ export const tabsTriggerVariants = cva(
       variant: {
         // Active bg/shadow live on TabsList indicator so it can slide between triggers.
         segmented:
-          'rounded-md data-[state=active]:text-foreground group-data-[animated=false]/list:data-[state=active]:bg-background group-data-[animated=false]/list:data-[state=active]:shadow-xs',
+          'flex-1 rounded-md data-[state=active]:text-primary-foreground group-data-[animated=false]/list:data-[state=active]:bg-primary group-data-[animated=false]/list:data-[state=active]:shadow-xs',
         pill: 'rounded-full border border-border bg-transparent data-[state=active]:border-transparent data-[state=active]:text-primary-foreground group-data-[animated=false]/list:data-[state=active]:bg-primary group-data-[animated=false]/list:data-[state=active]:border-primary',
         // Underline bar slides on TabsList indicator; keep transparent border for layout stability.
         underline:
