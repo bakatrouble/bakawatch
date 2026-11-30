@@ -5,8 +5,8 @@
     import { Toaster } from '@/components/ui/sonner';
     import { TooltipProvider } from '@/components/ui/tooltip';
     import AuthModal from './components/auth/AuthModal.vue';
+    import AppFooter from './components/common/AppFooter.vue';
     import AppHeader from './components/common/AppHeader.vue';
-    import BuildRevision from './components/common/BuildRevision.vue';
     import AccountDialog from './components/dialogs/AccountDialog.vue';
     import MyRoomsDialog from './components/dialogs/MyRoomsDialog.vue';
     import SettingsDialog from './components/dialogs/SettingsDialog.vue';
@@ -44,17 +44,10 @@
     <tooltip-provider>
         <div class="app-root app-shell">
             <app-header v-if="!isBare" limited class="border-b border-border" />
-            <div class="flex-1">
+            <div class="flex-1 flex flex-col">
                 <router-view />
             </div>
-            <footer v-if="!isBare" class="border-t border-border">
-                <div class="app-footer-inner">
-                    <p>&copy; 2026 bakawatch<build-revision /></p>
-                    <router-link to="/docs/scalar/rest" class="hover:text-foreground">
-                        API docs
-                    </router-link>
-                </div>
-            </footer>
+            <app-footer v-if="!isBare" class="border-t border-border" />
             <auth-modal />
             <account-dialog v-model:open="accountDialog.open" />
             <my-rooms-dialog v-model:open="myRooms.open" />
@@ -71,9 +64,5 @@
 
     .app-root {
         @apply flex min-h-screen flex-col bg-background text-foreground;
-    }
-
-    .app-footer-inner {
-        @apply mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs text-muted-foreground;
     }
 </style>

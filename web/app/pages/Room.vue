@@ -3,11 +3,11 @@
     import { computed, ref } from 'vue';
     import { useRoute, useRouter } from 'vue-router';
     import type { AnonymousRoomPair } from '../api/http/rooms';
+    import AppFooter from '../components/common/AppFooter.vue';
     import SessionLoadError from '../components/common/SessionLoadError.vue';
     import type { RoomPlayerApi } from '../components/player/RoomPlayer.vue';
     import LocalFilePicker from '../components/playlist/LocalFilePicker.vue';
     import DeleteRoomDialog from '../components/room/DeleteRoomDialog.vue';
-    import RoomFooter from '../components/room/RoomFooter.vue';
     import RoomHeader from '../components/room/RoomHeader.vue';
     import RoomPlayerArea from '../components/room/RoomPlayerArea.vue';
     import RoomSettingsDialog from '../components/room/RoomSettingsDialog.vue';
@@ -383,7 +383,7 @@
                 @close="confirmDelete = false"
                 @confirm="onConfirmDelete"
             />
-            <room-footer>
+            <app-footer room class="room-footer">
                 <room-sheet-pill
                     :show="sheetMode && sidebarCollapsed"
                     :tab="panelTab"
@@ -394,7 +394,7 @@
                     @pointercancel="sheet.pill.pointercancel"
                     @click="sheet.pillClick(onToggleClick)"
                 />
-            </room-footer>
+            </app-footer>
         </template>
         <session-load-error v-else-if="sessionFailed" @retry="retrySession" />
         <room-skeleton v-else />

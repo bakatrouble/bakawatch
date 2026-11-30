@@ -118,7 +118,7 @@
     <main class="landing-page">
         <section
             data-slot="hero-waitlist-glow"
-            class="relative overflow-hidden bg-background px-4 py-16 text-center sm:px-6 sm:py-24 lg:px-8"
+            class="relative overflow-hidden px-4 py-16 text-center sm:px-6 sm:py-24 lg:px-8"
         >
             <div
                 class="pointer-events-none absolute top-1/4 left-1/2 -z-10 h-96 w-full max-w-4xl -translate-1/2 rounded-full bg-primary/15 blur-xl"
@@ -179,6 +179,6 @@
     @reference "../style.css";
 
     .landing-page {
-        @apply mx-auto flex w-full max-w-3xl flex-col px-4;
+        @apply mx-auto flex w-full max-w-3xl flex-col px-4 flex-1 justify-center;
     }
 </style>
