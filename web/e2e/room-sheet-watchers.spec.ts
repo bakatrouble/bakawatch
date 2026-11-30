@@ -34,7 +34,7 @@ test.describe('sheet watchers tab', () => {
         await watchers.click();
         await expect(watchers).toHaveAttribute('aria-pressed', 'true');
         await expect(viewers).toBeVisible();
-        await expect(page.locator('.room-sidebar-head fieldset')).toBeVisible();
+        await expect(page.locator('.room-sidebar-head [role="tablist"]')).toBeVisible();
 
         await playlist.click();
         await expect(viewers).toHaveCount(0);

@@ -3,7 +3,6 @@
 
 import {
     Captions,
-    CaseSensitive,
     Cast,
     Check,
     ChevronRight,

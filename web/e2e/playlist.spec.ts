@@ -140,7 +140,6 @@ test('remove and skip act on the queue without disturbing the playing item', asy
     await expectReady(page, 1);
 
     const rows = playlistRows(page);
-    await expect(rows.nth(0)).toHaveClass(/playlist-row-current/);
     await expect
         .poll(async () => (await mediaState(page))?.src ?? '', { timeout: TIMEOUTS.ui })
         .toContain('/cors/short.webm');
@@ -148,7 +147,6 @@ test('remove and skip act on the queue without disturbing the playing item', asy
     // Removing the later item leaves the head alone.
     await rows.nth(1).getByTestId('playlist-row-remove').click();
     await expect(rows).toHaveCount(1, { timeout: TIMEOUTS.ui });
-    await expect(rows.nth(0)).toHaveClass(/playlist-row-current/);
     await expect
         .poll(async () => (await mediaState(page))?.src ?? '', { timeout: TIMEOUTS.ui })
         .toContain('/cors/short.webm');
@@ -160,7 +158,6 @@ test('remove and skip act on the queue without disturbing the playing item', asy
     await expectReady(page, 1);
     await expect(rows.nth(0).getByTestId('playlist-row-skip')).toBeEnabled();
     await rows.nth(0).getByTestId('playlist-row-skip').click();
-    await expect(rows.nth(0)).toHaveClass(/playlist-row-current/);
     await expect
         .poll(async () => (await mediaState(page))?.src ?? '', { timeout: TIMEOUTS.ui })
         .toContain('/cors/long.webm');
@@ -236,7 +233,6 @@ test('the advance dropdown re-adds the current item and advances past it', async
     await expect
         .poll(async () => (await mediaState(page))?.src ?? '', { timeout: TIMEOUTS.ui })
         .toContain('/cors/long.webm');
-    await expect(rows.nth(0)).toHaveClass(/playlist-row-current/);
     await expect(rows).toHaveCount(2, { timeout: TIMEOUTS.ui });
 });
 

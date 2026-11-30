@@ -71,7 +71,9 @@ async function expectDefaultCaption(page: Page): Promise<void> {
 async function togglePaused(page: Page, paused: boolean): Promise<void> {
     await blurActive(page);
     await page.keyboard.press('k');
-    await expect(page.locator('.room-header-playback-badge')).toHaveText(
+    // The badge is an icon now; its state is in the label.
+    await expect(page.locator('.room-header-playback-badge')).toHaveAttribute(
+        'aria-label',
         paused ? 'Paused' : 'Playing',
         { timeout: TIMEOUTS.playback },
     );

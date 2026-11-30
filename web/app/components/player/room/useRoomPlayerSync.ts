@@ -34,8 +34,10 @@ export function useRoomPlayerSync(options: RoomPlayerSyncOptions) {
     // The play or pause this viewer just applied from the room. Its echo event (the
     // media element reporting the change) is not sent back; any other local play or
     // pause is sent, even right after a remote one.
-    let echoKind: RoomPlayerEcho | null = null;
-    let echoUntil = 0;
+    // One entry per remote play/pause applied and not yet seen as a media event: the
+    // time it expires. A later remote action must not overwrite an earlier pending echo
+    // (a play then a pause applied together would otherwise send the play back).
+    const pendingEchoes: Record<RoomPlayerEcho, number[]> = { play: [], pause: [] };
     // Buffering/error state for the presence heartbeat (polled, not rendered).
     let buffering = false;
     let mediaError: string | null = null;
@@ -74,15 +76,17 @@ export function useRoomPlayerSync(options: RoomPlayerSyncOptions) {
 
     // True (and consumed) when a local play/pause event is the echo of a remote one.
     function takeEcho(kind: RoomPlayerEcho): boolean {
-        const echo = echoKind === kind && Date.now() < echoUntil;
-        echoKind = null;
+        const now = Date.now();
+        const live = pendingEchoes[kind].filter((until) => until > now);
+        const echo = live.length > 0;
+        live.shift();
+        pendingEchoes[kind] = live;
         return echo;
     }
 
     // Marks the next play/pause of this kind as the echo of a local action.
     function markEcho(kind: RoomPlayerEcho): void {
-        echoKind = kind;
-        echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+        pendingEchoes[kind].push(Date.now() + REMOTE_SEEK_LOCKOUT_MS);
     }
 
     function mediaElement(): HTMLVideoElement | null {
@@ -208,8 +212,12 @@ export function useRoomPlayerSync(options: RoomPlayerSyncOptions) {
             });
             try {
                 if (action.kind === 'play' || action.kind === 'pause') {
-                    echoKind = action.kind;
-                    echoUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
+                    // Only a real change of state raises a media event to suppress; a
+                    // play on a playing element (or a pause on a paused one) raises none.
+                    const media = mediaElementOf(handle);
+                    if (media === null || media.paused !== (action.kind === 'pause')) {
+                        markEcho(action.kind);
+                    }
                 }
                 if (action.kind === 'play') {
                     handle.play();

@@ -252,6 +252,11 @@ test('a CPU-throttled viewer converges with the room after a race', async ({ pag
     const entriesBefore = async () =>
         (await logRows(page, 'playback:pause')) + (await logRows(page, 'playback:unpause'));
     const sentBefore = ownerSent.length + slowSent.length;
+    // The start of playback must be in the owner's log before the baseline is read;
+    // otherwise that row arrives later and counts as a race entry.
+    await expect
+        .poll(() => logRows(page, 'playback:unpause'), { timeout: TIMEOUTS.ui })
+        .toBeGreaterThanOrEqual(1);
     const logBefore = await entriesBefore();
 
     // One race: both press at once, then the room must settle with both

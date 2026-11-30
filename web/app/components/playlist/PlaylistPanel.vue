@@ -13,6 +13,7 @@
     import { InputGroup, InputGroupButton } from '@/components/ui/input';
     import { usePlaylistDrag } from '../../composables/playlistDrag';
     import { isPlaylistLink } from '../../composables/playlistImport';
+    import { useErrorToast } from '../../composables/useErrorToast';
     import type { LocalShareController } from '../../composables/useLocalShare';
     import type { PlaylistController, PlaylistSnapshotItem } from '../../composables/usePlaylist';
     import './PlaylistPanel.css';
@@ -43,6 +44,8 @@
     const addError = computed(() => props.controller.addError.value);
     const shareBusy = computed(() => props.share?.sharing.value ?? false);
     const shareError = computed(() => props.share?.shareError.value ?? '');
+    useErrorToast(() => shareError.value, 'Share');
+    useErrorToast(() => addError.value, 'Add to playlist');
     const restoreList = computed(() => props.share?.restoreCandidates.value ?? []);
     const restoreMessage = computed(() => props.share?.restoreNotice.value ?? '');
     const regrantBusy = computed(() => props.share?.regranting.value ?? false);
@@ -70,9 +73,6 @@
 <template>
     <section class="flex min-h-0 flex-col gap-3" aria-label="playlist" data-testid="playlist-panel">
         <playlist-import-dialog :controller="props.controller" />
-        <p v-if="shareError !== ''" class="text-xs text-destructive" role="alert">
-            {{ shareError }}
-        </p>
         <div v-if="props.canMutate && props.share" class="flex flex-col gap-1">
             <div v-if="restoreList.length > 0" class="flex flex-col gap-1">
                 <p class="text-xs text-amber-300" role="status">{{ restoreMessage }}</p>
@@ -131,14 +131,6 @@
                             <upload class="size-4" aria-hidden="true" />
                         </input-group-button>
                     </input-group>
-                    <p
-                        v-if="addError !== ''"
-                        class="text-xs text-destructive"
-                        role="alert"
-                        data-testid="playlist-add-error"
-                    >
-                        {{ addError }}
-                    </p>
                 </form>
             </card-content>
         </card>

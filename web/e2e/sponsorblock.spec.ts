@@ -6,13 +6,7 @@
 // tests (the room clock needs a YouTube item and a SponsorBlock source here).
 import { expect, test } from '@playwright/test';
 import { MEDIA, TIMEOUTS } from './support/config';
-import {
-    addMedia,
-    chooseSelectOption,
-    createRandomRoom,
-    expectReady,
-    togglePlayback,
-} from './support/helpers';
+import { addMedia, createRandomRoom, expectReady, togglePlayback } from './support/helpers';
 
 // A sponsor (skipped by default) at 2-4 s and an intro (only shown) at 6-8 s on the ~15 s clip.
 const SEGMENTS = [
@@ -86,11 +80,18 @@ test('turning a category to Show only or Off in Room settings changes the rail a
     await settings.getByTestId('room-settings-tab-playback').click();
     const toggle = settings.getByTestId('room-settings-sponsorblock');
     await expect(toggle).toBeChecked();
-    await chooseSelectOption(page, 'sponsorblock-sponsor-mode', 'sponsorblock-mode-option-show');
+    // Each category is a toggle group now; the option ids repeat per group, so scope them.
+    await settings
+        .getByTestId('sponsorblock-sponsor-mode')
+        .getByTestId('sponsorblock-mode-option-show')
+        .click();
     // The sponsor stays drawn as a shown segment; the snapshot answers the PATCH.
     await expect(bars).toHaveCount(2);
 
-    await chooseSelectOption(page, 'sponsorblock-intro-mode', 'sponsorblock-mode-option-off');
+    await settings
+        .getByTestId('sponsorblock-intro-mode')
+        .getByTestId('sponsorblock-mode-option-off')
+        .click();
     await expect(bars).toHaveCount(1);
 
     await toggle.click();

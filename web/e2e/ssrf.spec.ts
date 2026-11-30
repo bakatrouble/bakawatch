@@ -7,10 +7,11 @@ test('a private-network URL is refused under the add form and the URL is kept', 
 }) => {
     await createRandomRoom(page);
     await addMedia(page, BLOCKED_URL);
-    const addError = page.getByTestId('playlist-add-error');
-    await expect(addError).toBeVisible({ timeout: TIMEOUTS.ui });
+    // The refusal is a toast now, not text under the form.
     // eslint-disable-next-line no-restricted-syntax -- the refusal copy is server-defined
-    await expect(addError).toContainText('not allowed on this server');
+    await expect(page.getByText('not allowed on this server')).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
     await expect(page.getByTestId('playlist-media-url-input')).toHaveValue(BLOCKED_URL);
 });
 

@@ -16,6 +16,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
         Select as UiSelect,
     } from '@/components/ui/select';
     import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+    import { useErrorToast } from '../../composables/useErrorToast';
     import type {
         DefaultJoinRole,
         RoomSecurityController,
@@ -45,6 +46,7 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
 
     const security = computed(() => props.controller.security.value);
     const settingsError = computed(() => props.controller.settingsError.value);
+    useErrorToast(() => settingsError.value, 'Room settings');
     const settingsPending = computed(() => props.controller.settingsPending.value);
     const password = ref('');
     const roleDraft = ref<DefaultJoinRole>(security.value.defaultJoinRole);
@@ -236,25 +238,6 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
                         </p>
                     </div>
                 </div>
-                <settings-separator v-if="props.canDelete" />
-                <section
-                    v-if="props.canDelete"
-                    class="shrink-0 space-y-2"
-                    aria-labelledby="danger-zone"
-                >
-                    <h3 id="danger-zone" class="text-sm font-semibold text-foreground">
-                        Danger zone
-                    </h3>
-                    <ui-button
-                        type="button"
-                        variant="destructive"
-                        data-testid="room-settings-delete-button"
-                        @click="onDelete"
-                    >
-                        <trash2 class="size-3.5" aria-hidden="true" />
-                        Delete room
-                    </ui-button>
-                </section>
             </tabs-content>
             <tabs-content
                 v-if="isOwner"
@@ -382,8 +365,24 @@ through the useRoomSecurity controller prop, like PlaylistPanel does.
                     <room-sponsor-block-settings v-if="isOwner" :controller="controller" />
                 </div>
             </tabs-content>
+            <settings-separator v-if="props.canDelete" />
+            <section
+                v-if="props.canDelete"
+                class="shrink-0 space-y-2"
+                aria-labelledby="danger-zone"
+            >
+                <h3 id="danger-zone" class="text-sm font-semibold text-foreground">Danger zone</h3>
+                <ui-button
+                    type="button"
+                    variant="destructive"
+                    data-testid="room-settings-delete-button"
+                    @click="onDelete"
+                >
+                    <trash2 class="size-3.5" aria-hidden="true" />
+                    Delete room
+                </ui-button>
+            </section>
         </tabs>
-        <p v-if="settingsError !== ''" class="text-sm text-destructive">{{ settingsError }}</p>
     </section>
 </template>
 

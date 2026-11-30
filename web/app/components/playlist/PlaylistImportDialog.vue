@@ -17,6 +17,7 @@ controller.clearPreview. Results arrive on the // controller via the client subs
         Dialog as UiDialog,
     } from '@/components/ui/dialog';
     import { selectableEntryIds, toggleSelected } from '../../composables/playlistImport';
+    import { useErrorToast } from '../../composables/useErrorToast';
     import type { PlaylistController } from '../../composables/usePlaylist';
     import LoadingRows from '../common/LoadingRows.vue';
 
@@ -32,13 +33,14 @@ controller.clearPreview. Results arrive on the // controller via the client subs
     const importResult = props.controller.importResult;
     const importPending = props.controller.importPending;
     const importError = props.controller.importError;
+    // Failures are toasts now; a failed preview no longer keeps the dialog open.
+    useErrorToast(() => previewError.value, 'Playlist preview');
+    useErrorToast(() => importError.value, 'Playlist import');
 
     const entries = computed(() => preview.value?.entries ?? []);
 
     // The dialog is open while a preview is loading, shown, or failed.
-    const open = computed(
-        () => previewPending.value || preview.value !== null || previewError.value !== '',
-    );
+    const open = computed(() => previewPending.value || preview.value !== null);
 
     // A fresh preview checks every entry that can be imported.
     watch(
@@ -108,9 +110,6 @@ controller.clearPreview. Results arrive on the // controller via the client subs
                     :rows="2"
                     row-class="h-6"
                 />
-                <p v-if="previewError !== ''" class="text-xs text-destructive" role="alert">
-                    {{ previewError }}
-                </p>
                 <template v-if="preview">
                     <p v-if="preview.truncated" class="text-xs text-amber-300">
                         Showing the first{{ preview.entries.length }} entries — the list was cut at
@@ -165,9 +164,6 @@ controller.clearPreview. Results arrive on the // controller via the client subs
                         </li>
                     </ul>
                     <p v-else class="text-sm text-muted-foreground">No entries found.</p>
-                    <p v-if="importError !== ''" class="text-xs text-destructive" role="alert">
-                        {{ importError }}
-                    </p>
                     <p v-if="importResult" class="text-xs text-muted-foreground" role="status">
                         Added{{ importResult.added.length }}, skipped
                         {{ importResult.skipped.length }}, failed

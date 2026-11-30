@@ -292,9 +292,12 @@
     transition: background-color 150ms ease;
 }
 
-.room-sidebar-resizer:hover .room-sidebar-resizer-grip,
-.room-sidebar-resizer:focus-visible .room-sidebar-resizer-grip,
 .room-sidebar-resizer-active .room-sidebar-resizer-grip {
+    background: var(--primary);
+}
+
+.room-sidebar-resizer:hover .room-sidebar-resizer-grip,
+.room-sidebar-resizer:focus-visible .room-sidebar-resizer-grip {
     background: var(--primary);
 }
 

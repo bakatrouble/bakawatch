@@ -58,10 +58,20 @@ test('a room toast shows while an element is fullscreen', async ({ page }) => {
 
     // Fullscreen needs a user gesture; a click provides it.
     await page.locator('.room-layout').click({ position: { x: 1, y: 1 } });
+    // The toaster moves into the fullscreen element on the `fullscreenchange` event,
+    // which comes after `fullscreenElement` is already set. Wait for that event, so a
+    // toast sent next is mounted in the fullscreen element.
+    const fullscreenChanged = page.evaluate(
+        () =>
+            new Promise<void>((resolve) =>
+                document.addEventListener('fullscreenchange', () => resolve(), { once: true }),
+            ),
+    );
     // A room element, not the document: the browser shows only the fullscreen element.
     await page.evaluate(() =>
         document.querySelector<HTMLElement>('.room-layout')?.requestFullscreen(),
     );
+    await fullscreenChanged;
     await expect
         .poll(() => page.evaluate(() => document.fullscreenElement !== null), {
             timeout: TIMEOUTS.ui,

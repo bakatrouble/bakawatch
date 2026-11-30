@@ -13,8 +13,10 @@ confirming. The typed value is emitted so the // caller sends exactly what the u
         Dialog as UiDialog,
     } from '@/components/ui/dialog';
     import { Input as UiInput } from '@/components/ui/input';
+    import { useErrorToast } from '../../composables/useErrorToast';
 
     const props = defineProps<{ slug: string; busy: boolean; serverError?: string }>();
+    useErrorToast(() => props.serverError ?? '', 'Delete room');
 
     const emit = defineEmits<{
         (e: 'close'): void;
@@ -56,9 +58,7 @@ confirming. The typed value is emitted so the // caller sends exactly what the u
                 aria-label="confirm slug"
                 data-testid="room-delete-slug"
             />
-            <p v-if="props.serverError" class="form-error">
-                {{ props.serverError }}
-            </p>
+
             <dialog-footer>
                 <ui-button type="button" variant="secondary" @click="emit('close')">
                     Cancel
