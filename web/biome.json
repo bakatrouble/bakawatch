@@ -4,14 +4,11 @@
             "**",
             "!dist",
             "!node_modules",
-            "!app/api/ws-types",
-            "!app/api/generated",
-            "!app/realtime/generated",
-            "!app/components/ui",
-            "!app/style.css",
+            "!packages/api/src/ws-types",
+            "!packages/api/src/generated",
+            "!packages/api/src/realtime/generated",
             "!auto-imports.d.ts",
-            "!components.d.ts",
-            "!assets"
+            "!components.d.ts"
         ]
     },
     "formatter": {
@@ -38,7 +35,15 @@
             "preset": "recommended",
             "a11y": {
                 "useKeyWithClickEvents": "off",
-                "useValidAnchor": "off"
+                "useValidAnchor": "off",
+                "noStaticElementInteractions": "off"
+            },
+            "style": {
+                "useVueMultiWordComponentNames": "off",
+                "useVueNextTickPromise": "off"
+            },
+            "suspicious": {
+                "useScopedStyles": "off"
             }
         }
     },
@@ -54,7 +59,7 @@
             }
         },
         {
-            "includes": ["app/pages/**/*.vue"],
+            "includes": ["packages/*/src/pages/**/*.vue"],
             "linter": {
                 "rules": {
                     "style": {
@@ -68,7 +73,7 @@
         "experimentalFullSupportEnabled": true,
         "formatter": {
             "enabled": true,
-            "indentScriptAndStyle": true,
+            "indentScriptAndStyle": false,
             "whitespaceSensitivity": "ignore"
         }
     }

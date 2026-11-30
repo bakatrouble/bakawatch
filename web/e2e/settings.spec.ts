@@ -88,7 +88,7 @@ test('a display name change and a slug rename reach the owner', async ({ page, b
         'room-settings-join-role-select',
         'room-settings-join-role-option-cohost',
     );
-    // eslint-disable-next-line no-restricted-syntax -- the option label is the chosen value
+    // oxlint-disable-next-line e2e/no-content-assertions -- the option label is the chosen value
     await expect(settings.getByTestId('room-settings-join-role-select')).toContainText('Co-host');
 
     await viewer.close();

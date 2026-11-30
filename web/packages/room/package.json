@@ -1,0 +1,26 @@
+{
+    "name": "@bakawatch/room",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./*": "./src/*"
+    },
+    "dependencies": {
+        "@lucide/vue": "^1.83.0",
+        "@vueuse/core": "^15.0.0",
+        "pinia": "4.1.0",
+        "qrcode.vue": "3.11.0",
+        "vitest": "^5.1.0",
+        "vue": "3.5.45",
+        "vue-router": "5.5.1",
+        "vue-sonner": "^2.0.9",
+        "@bakawatch/api": "workspace:*",
+        "@bakawatch/common": "workspace:*",
+        "@bakawatch/core": "workspace:*",
+        "@bakawatch/player": "workspace:*",
+        "@bakawatch/playlist": "workspace:*",
+        "@bakawatch/shared": "workspace:*",
+        "@bakawatch/ui": "workspace:*"
+    }
+}

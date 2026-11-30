@@ -1,0 +1,38 @@
+<script setup lang="ts">
+import { cn } from '@bakawatch/shared/lib/utils.ts';
+import { reactiveOmit } from '@vueuse/core';
+import type { ScrollAreaScrollbarProps } from 'reka-ui';
+import { ScrollAreaScrollbar, ScrollAreaThumb } from 'reka-ui';
+import type { HTMLAttributes } from 'vue';
+
+const props = withDefaults(
+    defineProps<ScrollAreaScrollbarProps & { class?: HTMLAttributes['class'] }>(),
+    {
+        orientation: 'vertical',
+    },
+);
+
+const delegatedProps = reactiveOmit(props, 'class');
+</script>
+
+<template>
+    <scroll-area-scrollbar
+        data-uipkge
+        data-slot="scroll-area-scrollbar"
+        v-bind="delegatedProps"
+        :class="
+            cn(
+                'flex touch-none p-px transition-colors select-none',
+                orientation === 'vertical' && 'h-full w-2.5 border-l border-l-transparent',
+                orientation === 'horizontal' && 'h-2.5 flex-col border-t border-t-transparent',
+                props.class,
+            )
+        "
+    >
+        <scroll-area-thumb
+            data-uipkge
+            data-slot="scroll-area-thumb"
+            class="relative flex-1 rounded-full bg-border"
+        />
+    </scroll-area-scrollbar>
+</template>

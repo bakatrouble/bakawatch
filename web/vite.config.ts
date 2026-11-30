@@ -83,7 +83,7 @@ export default defineConfig(({ command }) => {
         ],
         resolve: {
             alias: {
-                '@': new URL('./app', import.meta.url).pathname,
+                '@': new URL('./packages/app/src', import.meta.url).pathname,
             },
         },
     };

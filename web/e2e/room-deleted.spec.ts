@@ -86,7 +86,7 @@ test('a deleted room is not recreated by a reconnect, and each viewer surface sa
     await expect(page).toHaveURL(/\/$/, { timeout: TIMEOUTS.ui });
 
     for (const { surface, viewerPage } of watched) {
-        // eslint-disable-next-line no-restricted-syntax -- server-defined room state text; the only signal
+        // oxlint-disable-next-line e2e/no-content-assertions -- server-defined room state text; the only signal
         await expect(
             viewerPage.getByTestId('room-error-message'),
             `${surface} page shows the deletion`,
@@ -132,7 +132,7 @@ test('a deleted room stays deleted when its URL is reopened', async ({ page, bro
         const viewerPage = await viewer.newPage();
         const watch = await watchSocket(viewerPage);
         await viewerPage.goto(`/room/${roomId}/${surface}`);
-        // eslint-disable-next-line no-restricted-syntax -- server-defined room state text; the only signal
+        // oxlint-disable-next-line e2e/no-content-assertions -- server-defined room state text; the only signal
         await expect(
             viewerPage.getByTestId('room-error-message'),
             `${surface} page says the room does not exist`,

@@ -122,7 +122,7 @@ test('a URL the resolver rejects ends in error with a retry action', async ({ pa
     // deterministic and does not depend on network or extractor behavior.
     await addMedia(page, MEDIA.unsupported);
     const row = await expectErrorRow(page, 0);
-    // eslint-disable-next-line no-restricted-syntax -- server-defined failure reason
+    // oxlint-disable-next-line e2e/no-content-assertions -- server-defined failure reason
     await expect(row).toContainText('MPEG-TS');
 
     const retry = page.waitForResponse(
@@ -174,9 +174,9 @@ test('the logs tab records the playlist actions', async ({ page }) => {
 
     await page.getByTestId('room-sidebar-tab-logs').click();
     const log = page.getByTestId('action-log');
-    // eslint-disable-next-line no-restricted-syntax -- the action-log entry is the behaviour under test
+    // oxlint-disable-next-line e2e/no-content-assertions -- the action-log entry is the behaviour under test
     await expect(log).toContainText('Media added', { timeout: TIMEOUTS.ui });
-    // eslint-disable-next-line no-restricted-syntax -- the action-log entry is the behaviour under test
+    // oxlint-disable-next-line e2e/no-content-assertions -- the action-log entry is the behaviour under test
     await expect(log).toContainText('Item removed');
 });
 

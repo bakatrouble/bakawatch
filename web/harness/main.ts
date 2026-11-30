@@ -1,5 +1,5 @@
 import { createApp } from 'vue';
-import '../app/style.css';
+import '@bakawatch/ui/style.css';
 import SkinHarness from './SkinHarness.vue';
 
 createApp(SkinHarness).mount('#app');

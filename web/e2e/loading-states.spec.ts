@@ -1,5 +1,5 @@
 // Loading states: skeletons hold the place of the content while the room, the
-// session and the owned-rooms list load, and no bare "Loading…" text is drawn.
+// session and the owned-rooms list load, and no bare "Loading..." text is drawn.
 // Responses are held with Playwright routes and released by the test.
 import { expect, test } from '@playwright/test';
 import { TIMEOUTS } from './support/config';

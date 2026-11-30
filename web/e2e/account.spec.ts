@@ -66,7 +66,7 @@ test('account deletion is refused while the account still owns rooms', async ({ 
 
     // The refusal is only shown as the server's message: wait for it, since
     // nothing else on the dialog changes when the deletion is refused.
-    // eslint-disable-next-line no-restricted-syntax -- server-defined refusal message
+    // oxlint-disable-next-line e2e/no-content-assertions -- server-defined refusal message
     await expect(confirm.getByTestId('account-delete-error')).toContainText(
         'Delete or transfer your rooms first',
         { timeout: TIMEOUTS.ui },

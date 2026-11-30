@@ -50,7 +50,7 @@ test('an admin sees users and rooms, disables a user, changes a role and deletes
     const adminRole = page.getByTestId(`admin-role-${victim.username}`);
     await adminRole.click();
     await page.getByTestId('admin-role-option-admin').click();
-    // eslint-disable-next-line no-restricted-syntax -- the selected role name is the state under test
+    // oxlint-disable-next-line e2e/no-content-assertions -- the selected role name is the state under test
     await expect(adminRole).toContainText('admin', { timeout: TIMEOUTS.ui });
 
     // Deleting the room from the admin list removes it. Other tests own rooms

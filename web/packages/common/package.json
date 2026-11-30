@@ -1,0 +1,21 @@
+{
+    "name": "@bakawatch/common",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./*": "./src/*"
+    },
+    "dependencies": {
+        "@lucide/vue": "^1.83.0",
+        "@pinia/colada": "1.4.9",
+        "pinia": "4.1.0",
+        "vitest": "^5.1.0",
+        "vue": "3.5.45",
+        "vue-router": "5.5.1",
+        "@bakawatch/api": "workspace:*",
+        "@bakawatch/core": "workspace:*",
+        "@bakawatch/shared": "workspace:*",
+        "@bakawatch/ui": "workspace:*"
+    }
+}

@@ -27,7 +27,7 @@ test('the media author appears in the header once media is added', async ({ page
     await addMedia(page, MEDIA.short);
     await expectReady(page, 0);
 
-    // eslint-disable-next-line no-restricted-syntax -- the author is the routed data
+    // oxlint-disable-next-line e2e/no-content-assertions -- the author is the routed data
     await expect(page.getByTestId('room-header-author')).toHaveText('Test Channel', {
         timeout: TIMEOUTS.ui,
     });

@@ -1,19 +1,19 @@
 <script setup lang="ts">
-    import '@videojs/html/video/player';
-    import '@videojs/html/video/skin';
-    import VideoJsPlayer from '../app/components/player/video/VideoJsPlayer.vue';
+import '@videojs/html/video/player';
+import '@videojs/html/video/skin';
+import VideoJsPlayer from '../app/components/player/video/VideoJsPlayer.vue';
 
-    // Frame measured on the room page: a 1px #1a1a1a border around the player; the
-    // 390 frame has a further 1px #262626 inner edge. Coordinates are page pixels.
-    const params = new URLSearchParams(window.location.search);
-    const narrow = params.get('vp') === '390';
-    const outer = narrow ? { l: 12, t: 92, w: 351, h: 700 } : { l: 16, t: 68, w: 884, h: 608 };
-    const inner = narrow ? { w: 349, h: 698 } : { w: 882, h: 606 };
-    const src = params.get('src') ?? 'https://drop.bakatrouble.me/out.mp4';
+// Frame measured on the room page: a 1px #1a1a1a border around the player; the
+// 390 frame has a further 1px #262626 inner edge. Coordinates are page pixels.
+const params = new URLSearchParams(window.location.search);
+const narrow = params.get('vp') === '390';
+const outer = narrow ? { l: 12, t: 92, w: 351, h: 700 } : { l: 16, t: 68, w: 884, h: 608 };
+const inner = narrow ? { w: 349, h: 698 } : { w: 882, h: 606 };
+const src = params.get('src') ?? 'https://drop.bakatrouble.me/out.mp4';
 
-    // Stock Video.js skin (packaged video-skin) for comparison, stacked below the rebuilt frame.
-    const stockTop = outer.t + outer.h + 40;
-    const stockHtml = `<video-player class="block h-full w-full"><video-skin class="block h-full w-full"><video src="${src}" playsinline preload="auto" class="block h-full w-full object-contain"></video></video-skin></video-player>`;
+// Stock Video.js skin (packaged video-skin) for comparison, stacked below the rebuilt frame.
+const stockTop = outer.t + outer.h + 40;
+const stockHtml = `<video-player class="block h-full w-full"><video-skin class="block h-full w-full"><video src="${src}" playsinline preload="auto" class="block h-full w-full object-contain"></video></video-skin></video-player>`;
 </script>
 
 <template>

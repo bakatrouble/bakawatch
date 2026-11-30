@@ -20,7 +20,7 @@ test('a room:error is exactly one toast and no inline copy', async ({ page }) =>
             payload: { code: 'rate_limited', retryAfterMs: 1500 },
         }),
     );
-    // eslint-disable-next-line no-restricted-syntax -- server-defined rate-limit message
+    // oxlint-disable-next-line e2e/no-content-assertions -- server-defined rate-limit message
     const toast = page.getByText('Too many actions; slow down a moment. Try again in 2s.', {
         exact: true,
     });
@@ -84,7 +84,7 @@ test('a room toast shows while an element is fullscreen', async ({ page }) => {
             payload: { code: 'rate_limited', retryAfterMs: 1500 },
         }),
     );
-    // eslint-disable-next-line no-restricted-syntax -- server-defined rate-limit message
+    // oxlint-disable-next-line e2e/no-content-assertions -- server-defined rate-limit message
     const toast = page.getByText('Too many actions; slow down a moment. Try again in 2s.', {
         exact: true,
     });

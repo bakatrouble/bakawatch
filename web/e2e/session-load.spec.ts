@@ -32,8 +32,8 @@ test('a failed session load shows a retry on the room, player, embed and control
             page.getByRole('alert'),
             `${surface || 'room'} page shows the failure`,
         ).toBeVisible({ timeout: TIMEOUTS.ui });
-        // eslint-disable-next-line no-restricted-syntax -- the loading copy is the only stuck-loading signal
-        await expect(page.getByText('Connecting to room…')).toHaveCount(0);
+        // oxlint-disable-next-line e2e/no-content-assertions -- the loading copy is the only stuck-loading signal
+        await expect(page.getByText('Connecting to room...')).toHaveCount(0);
     }
 
     failing = false;

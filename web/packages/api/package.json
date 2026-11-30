@@ -1,0 +1,14 @@
+{
+    "name": "@bakawatch/api",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./*": "./src/*"
+    },
+    "dependencies": {
+        "@pinia/colada": "1.4.9",
+        "vitest": "^5.1.0",
+        "@bakawatch/shared": "workspace:*"
+    }
+}

@@ -8,7 +8,7 @@ test('a private-network URL is refused under the add form and the URL is kept', 
     await createRandomRoom(page);
     await addMedia(page, BLOCKED_URL);
     // The refusal is a toast now, not text under the form.
-    // eslint-disable-next-line no-restricted-syntax -- the refusal copy is server-defined
+    // oxlint-disable-next-line e2e/no-content-assertions -- the refusal copy is server-defined
     await expect(page.getByText('not allowed on this server')).toBeVisible({
         timeout: TIMEOUTS.ui,
     });

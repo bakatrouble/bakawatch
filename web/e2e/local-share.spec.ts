@@ -66,9 +66,9 @@ test('a guest playing a shared local file sees no Unauthorized toast', async ({
     await togglePlayback(page);
     await expectPlaying(guest);
     // Server-defined error: must never appear on either page.
-    // eslint-disable-next-line no-restricted-syntax -- server-defined error that must never appear
+    // oxlint-disable-next-line e2e/no-content-assertions -- server-defined error that must never appear
     await expect(guest.getByText('Unauthorized.')).toHaveCount(0);
-    // eslint-disable-next-line no-restricted-syntax -- server-defined error that must never appear
+    // oxlint-disable-next-line e2e/no-content-assertions -- server-defined error that must never appear
     await expect(page.getByText('Unauthorized.')).toHaveCount(0);
     await guestContext.close();
 });

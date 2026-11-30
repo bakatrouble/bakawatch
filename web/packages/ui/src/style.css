@@ -1,0 +1,453 @@
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap');
+
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@source "./components/ui";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+    --font-sans: 'Geist Variable', sans-serif;
+    --font-heading: var(--font-sans);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+/* Player skin tokens: every custom skin colour lives here and is
+   used through named classes (bg-skin-surface, border-skin-edge, ...). */
+@theme {
+    --color-skin-surface: #ffffff1a;
+    --color-skin-surface-hover: #ffffff1a;
+    --color-skin-surface-focus: #ffffff1a;
+    --color-skin-kbd: #ffffff26;
+    --color-skin-scrim: rgb(0, 0, 0, 0.35);
+    --color-skin-scrim-soft: rgb(0, 0, 0, 0.25);
+    --color-skin-edge: #0000001a;
+    --color-skin-shadow: #00000026;
+    --color-skin-shadow-strong: #00000059;
+    --color-skin-ring: #ffffff0d;
+    --color-skin-divider-highlight: #ffffff13;
+    --color-skin-hover-solid: #d9d9d9;
+    --color-skin-icon-shadow: rgb(0 0 0 / 0.15);
+    --color-skin-scrim-gradient-1: oklch(from #000 l c h / 0.6);
+    --color-skin-scrim-gradient-2: oklch(from #000 l c h / 0.507);
+    --color-skin-scrim-gradient-3: oklch(from #000 l c h / 0.3);
+    --color-skin-scrim-gradient-4: oklch(from #000 l c h / 0.093);
+    --color-skin-scrim-gradient-top-1: oklch(from #000 l c h / 0.55);
+    --color-skin-scrim-gradient-top-2: oklch(from #000 l c h / 0.4647);
+    --color-skin-scrim-gradient-top-3: oklch(from #000 l c h / 0.275);
+    --color-skin-scrim-gradient-top-4: oklch(from #000 l c h / 0.0853);
+
+    --shadow-skin-surface:
+        0 0 0 1px var(--color-skin-edge), 0 1px 3px 0 var(--color-skin-shadow),
+        0 1px 2px -1px var(--color-skin-shadow);
+    --shadow-skin-popover:
+        0 0 0 1px var(--color-skin-edge), 0 1px 3px 0 var(--color-skin-shadow),
+        0 1px 2px -1px var(--color-skin-shadow), inset 0 1px 0 0 var(--color-skin-surface),
+        inset 0 0 0 1px var(--color-skin-ring);
+    --shadow-skin-knob:
+        0 0 0 1px var(--color-skin-edge), 0 1px 3px 0 var(--color-skin-shadow-strong),
+        0 1px 2px -1px var(--color-skin-shadow-strong);
+    --shadow-skin-divider: 0 1px 0 0 var(--color-skin-divider-highlight);
+
+    --drop-shadow-skin-icon: 0 1px 0 var(--color-skin-icon-shadow);
+    --drop-shadow-skin-spinner: 0 1px 0 var(--color-skin-shadow);
+
+    --text-shadow-skin-bar: 0 1px 0 var(--color-skin-shadow);
+}
+
+:root {
+    /* Frosted floating surfaces (menus, dialogs, panels, cards, player bar):
+       one tint, one blur, used by the frosted utility. */
+    --frost-surface: oklch(1 0 0 / 10%);
+    --frost-blur: 24px;
+
+    /* Native UI (scrollbars, form controls, dialogs) is dark, matching the
+       app; the same signal lives in index.html for tools that read meta. */
+    color-scheme: dark;
+    --background: oklch(0.165 0.028 276);
+    --foreground: oklch(0.93 0.012 270);
+    --card: oklch(0.21 0.035 276);
+    --card-foreground: oklch(0.93 0.012 270);
+    --popover: oklch(0.2 0.035 276);
+    --popover-foreground: oklch(0.93 0.012 270);
+    --primary: oklch(0.73 0.13 58);
+    --primary-foreground: oklch(0.18 0.03 40);
+    --secondary: oklch(0.26 0.04 276);
+    --secondary-foreground: oklch(0.93 0.012 270);
+    --muted: oklch(0.25 0.03 276);
+    --muted-foreground: oklch(0.8 0.025 270);
+    --accent: oklch(0.3 0.07 45);
+    --accent-foreground: oklch(0.93 0.012 270);
+    --destructive: oklch(0.637 0.237 25.331);
+    /* Danger is the vivid red above; the orange accent stays muted so the
+       two never read as the same colour. Nuxt UI's own tokens follow them. */
+    --ui-primary: var(--primary);
+    --ui-error: var(--destructive);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 14%);
+    --ring: oklch(0.72 0.13 58);
+    --chart-1: oklch(0.73 0.13 58);
+    --chart-2: oklch(0.65 0.09 200);
+    --chart-3: oklch(0.55 0.07 280);
+    --chart-4: oklch(0.45 0.05 270);
+    --chart-5: oklch(0.35 0.04 270);
+    --radius: 0.625rem;
+    --sidebar: oklch(0.19 0.03 276);
+    --sidebar-foreground: oklch(0.93 0.012 270);
+    --sidebar-primary: oklch(0.73 0.13 58);
+    --sidebar-primary-foreground: oklch(0.18 0.03 40);
+    --sidebar-accent: oklch(0.28 0.06 45);
+    --sidebar-accent-foreground: oklch(0.93 0.012 270);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.72 0.13 58);
+}
+
+.dark {
+    --background: oklch(0.165 0.028 276);
+    --foreground: oklch(0.93 0.012 270);
+    --card: oklch(0.21 0.035 276);
+    --card-foreground: oklch(0.93 0.012 270);
+    --popover: oklch(0.2 0.035 276);
+    --popover-foreground: oklch(0.93 0.012 270);
+    --primary: oklch(0.73 0.13 58);
+    --primary-foreground: oklch(0.18 0.03 40);
+    --secondary: oklch(0.26 0.04 276);
+    --secondary-foreground: oklch(0.93 0.012 270);
+    --muted: oklch(0.25 0.03 276);
+    --muted-foreground: oklch(0.8 0.025 270);
+    --accent: oklch(0.3 0.07 45);
+    --accent-foreground: oklch(0.93 0.012 270);
+    --destructive: oklch(0.637 0.237 25.331);
+    /* Danger is the vivid red above; the orange accent stays muted so the
+       two never read as the same colour. Nuxt UI's own tokens follow them. */
+    --ui-primary: var(--primary);
+    --ui-error: var(--destructive);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 14%);
+    --ring: oklch(0.72 0.13 58);
+    --chart-1: oklch(0.73 0.13 58);
+    --chart-2: oklch(0.65 0.09 200);
+    --chart-3: oklch(0.55 0.07 280);
+    --chart-4: oklch(0.45 0.05 270);
+    --chart-5: oklch(0.35 0.04 270);
+    --sidebar: oklch(0.19 0.03 276);
+    --sidebar-foreground: oklch(0.93 0.012 270);
+    --sidebar-primary: oklch(0.73 0.13 58);
+    --sidebar-primary-foreground: oklch(0.18 0.03 40);
+    --sidebar-accent: oklch(0.28 0.06 45);
+    --sidebar-accent-foreground: oklch(0.93 0.012 270);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.72 0.13 58);
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    body {
+        @apply bg-background text-foreground;
+        @apply font-sans;
+    }
+}
+
+/* The native cue drawing is hidden; the Vue overlay
+   (SkinSubtitles.vue) renders active cues instead. Every property that hides
+   text is set, since browsers differ in which ::cue properties they apply
+   (MDN permitted list). activeCues keep firing. Safari draws cues in its
+   text-track display. */
+video::cue,
+hlsjs-video::cue {
+    visibility: hidden;
+    opacity: 0;
+    color: transparent;
+    background: transparent;
+    text-shadow: none;
+    outline: none;
+}
+
+::-webkit-media-text-track-display {
+    visibility: hidden;
+}
+
+/* Global light palette: add the `light` class to any element to switch its subtree to light values
+   (the subtitle style modal and its popovers use it now). The utilities
+   read these variables directly (@theme inline), so redefining them on the element is enough. */
+.light {
+    color-scheme: light;
+    --background: oklch(0.98 0.005 80);
+    --foreground: oklch(0.2 0.02 276);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.2 0.02 276);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.2 0.02 276);
+    --primary: oklch(0.68 0.13 58);
+    --primary-foreground: oklch(0.99 0 0);
+    --secondary: oklch(0.94 0.01 276);
+    --secondary-foreground: oklch(0.25 0.03 276);
+    --muted: oklch(0.95 0.01 276);
+    --muted-foreground: oklch(0.5 0.02 270);
+    --accent: oklch(0.95 0.03 52);
+    --accent-foreground: oklch(0.2 0.02 276);
+    --destructive: oklch(0.577 0.245 27);
+    --ui-primary: var(--primary);
+    --ui-error: var(--destructive);
+    --border: oklch(0 0 0 / 12%);
+    --input: oklch(0 0 0 / 14%);
+    --ring: oklch(0.68 0.13 58);
+    /* Nuxt UI's own tokens (its dark values are white text); the light scope sets its light ones. */
+    --ui-bg: #fff;
+    --ui-bg-inverted: var(--ui-color-neutral-900);
+    --ui-bg-elevated: var(--ui-color-neutral-100);
+    --ui-bg-accented: var(--ui-color-neutral-200);
+    --ui-bg-muted: var(--ui-color-neutral-50);
+    --ui-border: var(--color-skin-edge);
+    --ui-border-accented: var(--color-skin-edge);
+    --ui-border-muted: var(--color-skin-edge);
+    --ui-border-inverted: var(--ui-color-neutral-900);
+    --ui-text: #fff;
+    --ui-text-toned: #fff;
+    --ui-text-muted: #fff;
+    --ui-text-dimmed: #fff;
+    --ui-text-highlighted: #fff;
+    --ui-text-inverted: #fff;
+}
+
+/* Shared app shell: near-black base, a warm amber glow top right, a cooler
+   rose glow bottom left, and a dot pattern instead of grid lines. */
+@utility app-shell {
+    background-color: var(--background);
+    background-image:
+        radial-gradient(900px 480px at 88% -8%, oklch(0.5 0.15 48 / 20%), transparent 70%),
+        radial-gradient(720px 460px at 4% 108%, oklch(0.42 0.12 15 / 15%), transparent 72%),
+        radial-gradient(oklch(1 0 0 / 7%) 1px, transparent 1.2px);
+    background-size:
+        auto,
+        auto,
+        22px 22px;
+}
+
+/* Class groups repeated across templates, extracted so each stays defined
+   once. Bodies use the canonical utility forms; the computed styles are the
+   same as the groups they replace. */
+@utility skin-ctrl-btn {
+    @apply grid size-9 shrink-0 touch-manipulation place-items-center rounded-full border-0 p-0 outline-2 outline-transparent -outline-offset-2 transition-[background-color,color,outline-offset,scale] duration-150 ease-out select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white active:scale-97;
+}
+
+@utility skin-btn-icon {
+    @apply col-start-1 row-start-1 block size-4.5 drop-shadow-skin-icon transition-[opacity,scale] duration-150;
+}
+
+@utility skin-play-icon {
+    @apply col-start-1 row-start-1 block drop-shadow-skin-icon transition-[opacity,scale] duration-150 ease-out;
+}
+
+@utility skin-menu-item {
+    /* w-full: a button does not stretch to its container, so rows need it to fill the menu. */
+    @apply flex w-full items-center justify-between gap-1.5 rounded-[8px] px-2 py-1.5 leading-5 text-start whitespace-nowrap tabular-nums outline-2 outline-transparent -outline-offset-2 transition-[background-color,color] duration-150 hover:bg-skin-surface-hover focus:bg-skin-surface-focus focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white;
+}
+
+/* Settings menus, one layout for every view: a column whose fixed head (back row,
+   search) sits above a list that alone scrolls. The head is inset by the scrollbar's
+   width (--skin-menu-scrollbar, measured by usePopupSize), so head and rows share
+   one right edge whether or not the list overflows. */
+@utility skin-menu-column {
+    @apply flex min-h-0 flex-auto flex-col;
+}
+
+@utility skin-menu-head {
+    @apply flex-none;
+    margin-right: var(--skin-menu-scrollbar, 0px);
+}
+
+@utility skin-menu-scroll {
+    @apply min-h-0 flex-auto overflow-y-auto;
+}
+
+@utility skin-menu-icon {
+    @apply block shrink-0 drop-shadow-skin-icon;
+}
+
+@utility skin-menu-hint {
+    @apply max-w-24 truncate opacity-65;
+}
+
+@utility skin-menu-tail {
+    @apply ml-auto inline-flex items-center gap-1 pl-2;
+}
+
+@utility skin-anchor {
+    @apply relative inline-flex;
+}
+
+/* A tooltip that does not take the pointer. Reka positions the content inside a popper wrapper that
+   has no class of its own; the rule below makes that wrapper pass pointer events through too. */
+@utility tooltip-passthrough {
+    pointer-events: none;
+}
+
+[data-reka-popper-content-wrapper]:has(> .tooltip-passthrough) {
+    pointer-events: none;
+}
+
+/* The subtitle cue box and its lines: the overlay (SkinSubtitles) and the style preview use them. */
+@utility skin-subtitles-box {
+    @apply max-w-[80%] rounded-lg px-3 py-1 leading-snug text-shadow-skin-bar;
+}
+
+@utility skin-subtitles-line {
+    @apply m-0;
+}
+
+@utility skin-surface {
+    @apply shadow-skin-surface backdrop-blur-lg backdrop-saturate-125;
+}
+
+/* Selector hooks with no styles of their own. Each absorbs one declaration
+   from its element (removed there) so the utility is non-empty; styles are
+   unchanged. video-skin is the fullscreen-zoom anchor, the
+   video-controls-* hooks are hidden/shown by ancestor selectors. */
+@utility video-skin {
+    @apply block;
+}
+
+@utility video-controls-time-slider {
+    @apply relative;
+}
+
+/* The thumb sits under the rail overlays in DOM order (track, buffered, segments), so it
+   needs its own layer to stay visible on top of them. */
+.skin-time-slider-root [role='slider'] {
+    z-index: 10;
+}
+
+/* The buffered overlay follows the range in DOM order, so the played range needs its own layer
+   to stay visible over the buffered part. */
+.skin-time-slider-root [data-slot='slider-range'] {
+    z-index: 2;
+}
+
+/* The vertical slider places its thumb at left: 0, so a thumb wider than the track sits
+   to one side. Centre it on the track. */
+.skin-volume-slider [role='slider'] {
+    left: 50% !important;
+    translate: -50% 0;
+}
+
+/* The shared track is bg-muted, which disappears on the frosted popup and on the player. */
+.skin-volume-slider [data-slot='slider-track'] {
+    background-color: color-mix(in oklab, var(--foreground) 15%, transparent);
+}
+
+.skin-time-slider-root [data-slot='slider-track'] {
+    background-color: color-mix(in oklab, var(--foreground) 15%, transparent);
+}
+
+@utility skin-volume-track {
+    @apply relative h-full w-1 rounded-full;
+}
+
+@utility skin-slider-track {
+    @apply relative h-1 w-full rounded-full;
+}
+
+@utility skin-menu-root {
+    @apply flex flex-col gap-0.5 transition-[opacity,translate] duration-250 ease-out;
+}
+
+@utility skin-submenu {
+    @apply flex flex-col gap-0.5 transition-[opacity,translate] duration-250 ease-out;
+}
+
+@utility video-controls {
+    @apply xl:[.video-skin:fullscreen_&]:zoom-[1.25] 2xl:[.video-skin:fullscreen_&]:zoom-[1.5] min-[1920px]:[.video-skin:fullscreen_&]:zoom-[1.75];
+}
+
+@utility video-controls-current-time-value {
+    @apply tabular-nums;
+}
+
+@utility video-controls-remaining-time-value {
+    @apply tabular-nums;
+}
+
+@utility input-tint {
+    @apply rounded-xl border-border bg-black/40;
+}
+
+@utility frosted {
+    background-color: var(--frost-surface);
+    backdrop-filter: blur(var(--frost-blur));
+}
+
+@utility panel-card {
+    @apply rounded-2xl border border-border frosted p-6 shadow-lg;
+}
+
+@utility form-note {
+    @apply mt-4 text-center text-sm text-muted-foreground;
+}
+
+@utility form-error {
+    @apply mt-2 text-sm text-red-400;
+}
+
+@utility link-inline {
+    @apply underline underline-offset-4 hover:text-foreground;
+}
+
+@utility meta-muted {
+    @apply shrink-0 text-xs text-muted-foreground;
+}
+
+@utility field-label {
+    @apply flex flex-col gap-1.5 text-sm font-medium;
+}
+
+@utility field-stack {
+    @apply flex flex-col gap-1.5;
+}
+
+@utility row-2 {
+    @apply flex items-center gap-2;
+}
+
+@utility row-3 {
+    @apply flex items-center gap-3;
+}

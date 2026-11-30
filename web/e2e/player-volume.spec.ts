@@ -83,7 +83,7 @@ test('volume and mute are saved per device and applied after a reload and to the
     await addMedia(page, MEDIA.short);
     await expectReady(page, 1);
     await playlistRows(page).nth(0).getByTestId('playlist-row-skip').click();
-    // eslint-disable-next-line no-restricted-syntax -- the media path identifies which item plays
+    // oxlint-disable-next-line e2e/no-content-assertions -- the media path identifies which item plays
     await expect(playlistRows(page).nth(0)).toContainText('cors/short.webm', {
         timeout: TIMEOUTS.ui,
     });

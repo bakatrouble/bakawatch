@@ -8,11 +8,11 @@ export default defineConfig({
     },
     test: {
         environment: 'node',
-        include: ['app/**/*.test.ts'],
+        include: ['packages/*/tests/**/*.test.ts'],
     },
     resolve: {
         alias: {
-            '@': new URL('./app', import.meta.url).pathname,
+            '@': new URL('./packages/app/src', import.meta.url).pathname,
         },
     },
 });

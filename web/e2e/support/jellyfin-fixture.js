@@ -258,7 +258,7 @@ function serveVideo(res, url, rest, mediaDir) {
     json(res, 404, { error: 'not found' });
 }
 
-/** Route one `/jellyfin/…` request. `host` is the fixture's own `host:port`. */
+/** Route one `/jellyfin/...` request. `host` is the fixture's own `host:port`. */
 export function handleJellyfin(req, res, pathname, mediaDir, host) {
     const url = new URL(req.url ?? '/', `http://${host}`);
     if (url.searchParams.get('ApiKey') !== JELLYFIN_KEY) {

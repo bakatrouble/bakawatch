@@ -1,0 +1,21 @@
+{
+    "name": "@bakawatch/playlist",
+    "version": "0.0.0",
+    "private": true,
+    "type": "module",
+    "exports": {
+        "./*": "./src/*"
+    },
+    "dependencies": {
+        "@lucide/vue": "^1.83.0",
+        "@vueuse/core": "^15.0.0",
+        "vitest": "^5.1.0",
+        "vue": "3.5.45",
+        "@bakawatch/api": "workspace:*",
+        "@bakawatch/common": "workspace:*",
+        "@bakawatch/core": "workspace:*",
+        "@bakawatch/player": "workspace:*",
+        "@bakawatch/shared": "workspace:*",
+        "@bakawatch/ui": "workspace:*"
+    }
+}

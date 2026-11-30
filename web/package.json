@@ -3,15 +3,15 @@
     "private": true,
     "version": "0.0.0",
     "type": "module",
-    "packageManager": "pnpm@12.21.0",
+    "packageManager": "bun@1.4.5",
     "scripts": {
         "dev": "vite",
         "build": "vue-tsc --noEmit && vite build",
         "build:vite": "vite build",
-        "format": "biome format --write .",
-        "format:check": "biome format .",
-        "lint": "biome lint . && eslint .",
-        "check": "biome ci . && eslint .",
+        "format": "oxfmt --ignore-path .oxfmtignore .",
+        "format:check": "oxfmt --check --ignore-path .oxfmtignore .",
+        "lint": "biome lint . && oxlint . && oxlint-tailwindcss-vue",
+        "check": "oxfmt --check --ignore-path .oxfmtignore . && biome lint . && oxlint . && oxlint-tailwindcss-vue",
         "gen:api": "openapi-ts -i ../src/docs/openapi.yaml -o app/api/generated -p @hey-api/client-fetch",
         "gen:ws-client": "asyncapi generate fromTemplate ../src/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o app/realtime/generated --force-write",
         "test": "vitest run",
@@ -24,9 +24,6 @@
         "@opentelemetry/core": "^3.1.1",
         "@opentelemetry/exporter-logs-otlp-http": "^0.301.2",
         "@opentelemetry/exporter-trace-otlp-http": "^0.301.2",
-        "@opentelemetry/instrumentation": "^0.301.2",
-        "@opentelemetry/instrumentation-document-load": "^0.70.1",
-        "@opentelemetry/instrumentation-fetch": "^0.301.2",
         "@opentelemetry/resources": "^3.1.1",
         "@opentelemetry/sdk-logs": "^3.1.1",
         "@opentelemetry/sdk-trace-web": "^2.12.0",
@@ -54,21 +51,21 @@
     },
     "devDependencies": {
         "@asyncapi/cli": "^6.3.1",
+        "@bakawatch/ui": "workspace:*",
         "@biomejs/biome": "2.6.8",
-        "@eslint/js": "10.0.1",
         "@hey-api/openapi-ts": "0.99.0",
         "@playwright/test": "1.65.0",
         "@tailwindcss/vite": "4.3.5",
         "@vitejs/plugin-vue": "6.0.11",
         "asyncapi-websocket-ts-client-template": "^0.1.0",
-        "eslint": "10.15.0",
-        "eslint-plugin-tailwindcss": "4.4.0",
-        "eslint-plugin-vue": "10.12.1",
+        "oxfmt": "0.81.0",
+        "oxlint": "1.96.0",
+        "oxlint-plugin-vize": "0.818.0",
+        "oxlint-tailwindcss": "1.17.2",
+        "oxlint-tailwindcss-vue": "0.4.0",
         "typescript": "npm:typescript-native-bridge@6.0.3-bridge.19.tsgo.7.0.2",
-        "typescript-eslint": "8.73.0",
         "vite": "8.3.8",
         "vitest": "^5.1.0",
-        "vue-eslint-parser": "10.4.2",
         "vue-tsc": "3.3.14"
     },
     "devEngines": {
@@ -77,5 +74,20 @@
             "version": "latest",
             "onFail": "download"
         }
-    }
+    },
+    "trustedDependencies": [
+        "@asyncapi/cli",
+        "@hyperjump/json-pointer",
+        "@hyperjump/json-schema",
+        "@hyperjump/json-schema-core",
+        "@hyperjump/pact",
+        "@scarf/scarf",
+        "core-js",
+        "esbuild",
+        "vue-demi",
+        "yarn"
+    ],
+    "workspaces": [
+        "packages/*"
+    ]
 }

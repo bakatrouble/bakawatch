@@ -4,16 +4,16 @@
     "typescript": true,
     "tailwind": {
         "config": "",
-        "css": "app/style.css",
+        "css": "packages/ui/src/style.css",
         "baseColor": "neutral",
         "cssVariables": true
     },
     "aliases": {
-        "components": "@/components",
+        "components": "@bakawatch/ui/components",
         "composables": "@/composables",
-        "utils": "@/lib/utils",
-        "ui": "@/components/ui",
-        "lib": "@/lib"
+        "utils": "@bakawatch/shared/lib/utils",
+        "ui": "@bakawatch/ui/components",
+        "lib": "@bakawatch/shared/lib"
     },
     "iconLibrary": "lucide"
 }
