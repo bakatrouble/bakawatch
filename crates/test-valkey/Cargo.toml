@@ -1,0 +1,16 @@
+[package]
+name = "bakawatch-test-valkey"
+version = "0.1.0"
+license = "GPL-3.0-only"
+edition = "2024"
+description = "Test-only: one Valkey container per test process, stopped at exit."
+
+[dependencies]
+testcontainers = { workspace = true, features = ["blocking", "watchdog"] }
+ctor = { workspace = true, features = ["dtor"] }
+
+# Own lint table on purpose: the `dtor` macro in `ctor` expands to
+# `#[allow(unsafe_code)]`, which the workspace `forbid` rejects. This crate is
+# test-only and never linked into release builds.
+[lints.rust]
+unsafe_code = "allow"

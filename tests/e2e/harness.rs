@@ -61,7 +61,7 @@ pub fn unique_tag() -> String {
 ///
 /// # Panics
 ///
-/// When `VALKEY_TEST_URL` is unset or Valkey is unreachable.
+/// When no Valkey is reachable: neither `VALKEY_TEST_URL` nor Docker works.
 pub async fn spawn(allow_anonymous: bool) -> E2e {
     let url = bakawatch_store::test_helpers::valkey_test_url();
     // Fresh store for this server, so parallel scenarios never share keys.

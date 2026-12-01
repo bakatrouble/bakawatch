@@ -86,7 +86,9 @@ proxy the HTTP clients read.
 
 Not part of the layered config, and therefore unchanged: `WEB_DEV_URL` (read
 by the debug-build SPA bundle), `THUMBNAIL_CACHE_DIR` (thumbnail disk cache),
-and the test-only `VALKEY_TEST_URL` / `BAKAWATCH_TEST_POSTGRES_URL`.
+and the test-only `VALKEY_TEST_URL` / `BAKAWATCH_TEST_POSTGRES_URL`. Without
+`VALKEY_TEST_URL` the live-Valkey tests start a Valkey container through
+Docker (`crates/test-valkey`).
 
 ## TOML file
 

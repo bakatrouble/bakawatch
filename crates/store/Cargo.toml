@@ -24,6 +24,9 @@ tokio.workspace = true
 rslock.workspace = true
 tracing.workspace = true
 url.workspace = true
+# Test-only: the Valkey URL for the live-Valkey helpers (see the
+# `test-helpers` feature below). Not linked into release builds.
+bakawatch-test-valkey = { workspace = true, optional = true }
 
 [dev-dependencies]
 tempfile.workspace = true
@@ -35,7 +38,7 @@ bakawatch-store = { path = ".", features = ["test-helpers"] }
 # Test helpers and doubles behind a `test-helpers` feature, so
 # release builds never contain them (`test_helpers` is gated on it).
 [features]
-test-helpers = []
+test-helpers = ["dep:bakawatch-test-valkey"]
 
 # Mirrors the root and domain crates' lint policy.
 # `unsafe_code` is forbidden everywhere, and the panicking/debug helpers

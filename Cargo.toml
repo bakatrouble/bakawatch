@@ -5,7 +5,7 @@ license = "GPL-3.0-only"
 edition = "2024"
 
 [workspace]
-members = [".", "crates/schema", "crates/store", "crates/media", "crates/realtime", "crates/ws", "crates/api", "crates/auth", "crates/telemetry", "crates/ratelimit", "crates/egress"]
+members = [".", "crates/schema", "crates/store", "crates/media", "crates/realtime", "crates/ws", "crates/api", "crates/auth", "crates/telemetry", "crates/ratelimit", "crates/egress", "crates/test-valkey"]
 
 # Every dependency is declared once here. Members reference an entry with
 # `name.workspace = true`. A member may add features next to `workspace = true`,
@@ -22,6 +22,7 @@ bakawatch-api = { version = "0.1.0", path = "crates/api" }
 bakawatch-auth = { version = "0.1.0", path = "crates/auth" }
 bakawatch-telemetry = { version = "0.1.0", path = "crates/telemetry" }
 bakawatch-ratelimit = { version = "0.1.0", path = "crates/ratelimit" }
+bakawatch-test-valkey = { version = "0.1.0", path = "crates/test-valkey" }
 # Third-party crates.
 axum = { version = "=0.8.9", features = ["ws"] }
 problemdetails = { version = "0.7.0", features = ["axum"] }
@@ -77,6 +78,8 @@ petname = { version = "=3.2.0", default-features = false, features = ["default-w
 oas-forge = "=0.2.1"
 serde-saphyr = { version = "=2.0.0", default-features = false, features = ["deserialize"] }
 tempfile = "3"
+testcontainers = "=0.28.0"
+ctor = "=0.8.0"
 tower = { version = "0.5.3", features = ["util"] }
 tokio-tungstenite = "=0.29.0"
 hmac = "=0.13.0"

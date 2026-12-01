@@ -9,9 +9,9 @@
 //! Test-only by convention (like `#[cfg(test)]` code): panics carry the
 //! operator hint, so `expect` is allowed in this module.
 //!
-//! Integration tests run against a live Valkey at `VALKEY_TEST_URL` (the
-//! `mise run test` runs `scripts/test-suite.py`, which starts a local kevy for
-//! it). Use
+//! Integration tests run against a live Valkey. [`valkey_test_url`] returns
+//! `VALKEY_TEST_URL` when it is set; otherwise it starts one Valkey container
+//! per test process (testcontainers, needs Docker) and returns its URL. Use
 //! [`live_valkey`] to get a store with an empty keyspace and a lock that
 //! serializes tests on that database. SQL helpers build on
 //! [`SqlStore`](crate::sql::SqlStore): in-memory SQLite per test
@@ -24,13 +24,11 @@ use std::time::Duration;
 use crate::sql::SqlStore;
 use crate::valkey::{DEFAULT_OP_TIMEOUT_MS, Store};
 
-/// Valkey URL for tests, from `VALKEY_TEST_URL` (e.g.
-/// `redis://127.0.0.1:6399`). Panics with a hint when unset; live-Valkey
-/// tests call this instead of reading the environment themselves.
+/// Valkey URL for tests: `VALKEY_TEST_URL` when set, otherwise the process's
+/// test container (see `bakawatch-test-valkey`). Panics when neither works.
 #[must_use]
 pub fn valkey_test_url() -> String {
-    std::env::var("VALKEY_TEST_URL")
-        .expect("VALKEY_TEST_URL must be set (e.g. redis://127.0.0.1:6399)")
+    bakawatch_test_valkey::valkey_test_url()
 }
 
 /// Connect to the Valkey at `url` with the default per-operation bound.
