@@ -85,7 +85,11 @@ WORKDIR /app
 # The server reads BAKAWATCH_GIT_SHA at runtime (GET /api/version) and the OCI
 # label carries it for registries and tooling.
 ARG GIT_SHA=""
-LABEL org.opencontainers.image.revision="${GIT_SHA}"
+# Version of this image, from the crate version: `--build-arg VERSION=<Cargo.toml version>`.
+ARG VERSION=""
+LABEL org.opencontainers.image.revision="${GIT_SHA}" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.source="https://github.com/bakatrouble/bakawatch"
 ENV PORT=3000 \
     SPA_DIST_DIR=/app/web/dist \
     BAKAWATCH_GIT_SHA=${GIT_SHA}
