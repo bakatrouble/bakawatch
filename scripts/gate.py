@@ -8,7 +8,7 @@
     mise run gate
 
 Steps: cargo check, the test suite (scripts/test-suite.py), fmt, clippy with
-default and no-default features, cargo deny (advisories, licenses, sources,
+default features, cargo deny (advisories, licenses, sources,
 bans), cargo machete, the layout check, the task-id check (no SYNC-nnn), the generated-docs comparison against
 HEAD, then the web checks (vp fmt, vp lint, tsrs typecheck, vitest) and the Playwright
 suite (scripts/web-e2e.py).
@@ -207,21 +207,6 @@ def main() -> int:
         timeout=TIMEOUT,
     ):
         failed.append("clippy")
-    if step(
-        "clippy_nodef",
-        "cargo",
-        [
-            "clippy",
-            "--all-targets",
-            "--workspace",
-            "--no-default-features",
-            "--",
-            "-D",
-            "warnings",
-        ],
-        timeout=TIMEOUT,
-    ):
-        failed.append("clippy_nodef")
 
     if step("deny", "cargo", ["deny", "check"], timeout=TIMEOUT):
         failed.append("deny")

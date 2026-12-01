@@ -119,7 +119,7 @@ export default defineConfig({
         'unicorn/prefer-global-this': 'off',
         'eslint/sort-imports': 'off',
         // Names with a leading underscore are kept: class fields and Vite globals.
-        'eslint/no-underscore-dangle': ['warn', { allow: ['__TEST_IDS__', '__APP_GIT_SHA__'] }],
+        'eslint/no-underscore-dangle': ['warn', { allow: ['__TEST_IDS__'] }],
         'tailwindcss/no-unknown-classes': 'off',
         'vue/require-default-prop': 'off',
         'eslint/max-params': 'off',

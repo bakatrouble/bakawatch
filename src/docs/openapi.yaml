@@ -1718,6 +1718,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ReadyResponse"
+  /api/version:
+    get:
+      summary: Build revision.
+      operationId: version
+      tags:
+      - Health
+      security: []
+      responses:
+        "200":
+          description: Git revision of the running build
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VersionResponse"
   "/api/media/proxy/{token}":
     get:
       summary: Fetch media bytes through a one-time proxy token.
@@ -3732,6 +3746,17 @@ components:
       - up
       - down
       description: Valkey reachability as the health and readiness answers report it.
+    VersionResponse:
+      type: object
+      properties:
+        revision:
+          type: string
+          description: >-
+            Git revision of the running build, from the `BAKAWATCH_GIT_SHA` environment
+            variable; `unknown` when it is unset.
+      required:
+      - revision
+      description: "`GET /api/version` response body: the git revision the server runs."
     ViewerMediaPreference:
       type: object
       properties:

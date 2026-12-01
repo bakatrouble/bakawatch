@@ -4,7 +4,6 @@ import tailwindcss from '@tailwindcss/vite';
 import vize from '@vizejs/vite-plugin';
 import { type Plugin, defineConfig } from 'vite-plus';
 
-import { gitRevision } from './git-revision.ts';
 import fmtConfig from './oxfmt.config.ts';
 import lintConfig from './oxlint.config.ts';
 
@@ -42,7 +41,6 @@ export default defineConfig(({ command }) => {
     const keepTestIds = command !== 'build' || process.env.KEEP_TEST_IDS === '1';
     return {
         define: {
-            __APP_GIT_SHA__: JSON.stringify(gitRevision()),
             __TEST_IDS__: JSON.stringify(keepTestIds),
         },
         fmt: fmtConfig,

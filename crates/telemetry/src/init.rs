@@ -89,7 +89,7 @@ impl TelemetryConfig {
             .with_attributes(vec![
                 KeyValue::new("service.name", service.to_owned()),
                 KeyValue::new("service.version", env!("CARGO_PKG_VERSION")),
-                KeyValue::new("vcs.ref.head.revision", env!("BAKAWATCH_GIT_SHA")),
+                KeyValue::new("vcs.ref.head.revision", git_revision()),
             ])
             .build();
 
@@ -141,4 +141,14 @@ impl TelemetryConfig {
             logger_provider,
         })
     }
+}
+
+/// Git revision of the running build: `BAKAWATCH_GIT_SHA` from the environment
+/// (set by the container image), or `unknown` when it is unset or empty.
+fn git_revision() -> String {
+    std::env::var("BAKAWATCH_GIT_SHA")
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "unknown".to_owned())
 }

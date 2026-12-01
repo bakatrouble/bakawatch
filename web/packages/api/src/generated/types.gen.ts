@@ -576,7 +576,7 @@ export type MediaStream = {
      */
     height?: number | null;
     /**
-     * Display label (`Auto`, `720p`, …).
+     * Display label (`Auto`, `720p`, ...).
      */
     label: string;
     /**
@@ -1506,7 +1506,7 @@ export type TextTrack = {
      */
     kind: TrackKind;
     /**
-     * Container format (`vtt`, `srt`, …). Wire name `type`.
+     * Container format (`vtt`, `srt`, ...). Wire name `type`.
      */
     type: string;
     /**
@@ -1534,6 +1534,16 @@ export type UnlinkResponse = {
  * Valkey reachability as the health and readiness answers report it.
  */
 export type ValkeyStatus = 'up' | 'down';
+
+/**
+ * `GET /api/version` response body: the git revision the server runs.
+ */
+export type VersionResponse = {
+    /**
+     * Git revision of the running build, from the `BAKAWATCH_GIT_SHA` environment variable; `unknown` when it is unset.
+     */
+    revision: string;
+};
 
 /**
  * One viewer's choice for one playlist item: rendition (`streamId`), caption track (`textTrackId`, `null` disables captions explicitly) and audio track (`audioTrackId`).
@@ -1797,7 +1807,7 @@ export type TextTrackWritable = {
      */
     kind: TrackKind;
     /**
-     * Container format (`vtt`, `srt`, …). Wire name `type`.
+     * Container format (`vtt`, `srt`, ...). Wire name `type`.
      */
     type: string;
     /**
@@ -3213,6 +3223,22 @@ export type ReadyResponses = {
 };
 
 export type ReadyResponse2 = ReadyResponses[keyof ReadyResponses];
+
+export type VersionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/version';
+};
+
+export type VersionResponses = {
+    /**
+     * Git revision of the running build
+     */
+    200: VersionResponse;
+};
+
+export type VersionResponse2 = VersionResponses[keyof VersionResponses];
 
 export type ProxyHandlerGetApiMediaProxyTokenData = {
     body?: never;

@@ -62,7 +62,7 @@ yt-dlp = { git = "https://github.com/bakatrouble/yt-dlp", branch = "bakasync/pro
 m3u8-rs = "=6.0.1"
 easy-ffprobe = { git = "https://github.com/bakatrouble/ffprobe-rs", branch = "working-copy", default-features = false, features = ["format", "streams", "async"] }
 rust-embed = "8.14.0"
-axum-vite-spa-bundle = "1.2.0"
+axum-vite-spa-bundle = { version = "1.3.0", default-features = false }
 flate2 = "=1.1.11"
 tracing-opentelemetry = "0.34.0"
 opentelemetry = "0.33.1"
@@ -107,8 +107,19 @@ tower_governor.workspace = true
 tower-sessions.workspace = true
 time.workspace = true
 base64.workspace = true
-rust-embed.workspace = true
+rust-embed = { workspace = true, optional = true }
 axum-vite-spa-bundle.workspace = true
+
+# Exactly one of these selects where release builds read the web bundle from.
+# Debug builds proxy to the Vite dev server either way. The crate rejects
+# enabling both or neither.
+[features]
+default = ["embed"]
+# Web bundle embedded in the binary (rust-embed). A frontend change rebuilds Rust.
+embed = ["dep:rust-embed", "axum-vite-spa-bundle/embed"]
+# Web bundle read from SPA_DIST_DIR (default web/dist) at runtime. The binary does
+# not embed the frontend, so a frontend change does not rebuild Rust.
+dir = ["axum-vite-spa-bundle/dir"]
 
 [build-dependencies]
 oas-forge.workspace = true

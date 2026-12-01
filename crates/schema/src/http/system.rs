@@ -144,6 +144,15 @@ pub struct ReadyResponse {
     pub valkey: ValkeyStatus,
 }
 
+/// `GET /api/version` response body: the git revision the server runs.
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct VersionResponse {
+    /// Git revision of the running build, from the `BAKAWATCH_GIT_SHA`
+    /// environment variable; `unknown` when it is unset.
+    pub revision: String,
+}
+
 /// Valkey reachability as the health and readiness answers report it.
 /// @openapi
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

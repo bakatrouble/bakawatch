@@ -1,10 +1,12 @@
 # syntax=docker/dockerfile:1
 #
-# bakawatch single-image deploy: Rust API (web/dist embedded in the binary,
-# gzipped at build time) + yt-dlp binary.
+# bakawatch single-image deploy: Rust API plus the web bundle served from disk
+# (`dir` feature). The binary does not embed the frontend, so a frontend change
+# rebuilds only the web stage and the final copy. The Rust stage never sees
+# web/ and stays cached.
 # Base images pinned by digest (human-readable tag kept in comments).
 #   rust:alpine             -> sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d3498869409
-#   oven/bun:1.4.5-alpine   -> sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b (musl; web-build ONLY, see below)
+#   oven/bun:1.4.5-alpine   -> sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b (musl; web-build ONLY)
 #   alpine:3.24.4           -> sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 # Compose pins valkey/valkey:9.1-alpine -> sha256:bf09d58e96d6b4524a15396b65b242bbe18beebbcc15a04d8ee75ddac62fae0b
 # No UDP ports anywhere; only TCP 3000 is exposed.
@@ -12,7 +14,7 @@
 # ---- web build ----
 # bun 1.4.5, pinned by web/package.json `packageManager` and web/bun.lock.
 # oven/bun:1.4.5-alpine (musl). The tsrs typecheck (`bun run typecheck`) runs on
-# its @tsrs/linux-*-musl binary. The final runtime stage below is also Alpine.
+# its @tsrs/linux-*-musl binary.
 FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS web-build
 WORKDIR /build/web
 COPY web/package.json web/bun.lock ./
@@ -29,42 +31,36 @@ COPY web/packages/playlist/package.json ./packages/playlist/
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile
 COPY web/ ./
-# Git revision for the footer (web/git-revision.ts); .git is not in the build
-# context, so the caller passes `--build-arg GIT_SHA=$(git rev-parse HEAD)`.
-ARG GIT_SHA=""
-ENV GIT_SHA=${GIT_SHA}
 RUN bun run build
+# Precompressed siblings for gzip clients, written here because the Rust build
+# no longer sees dist/. Same rule as the root build.rs used: the text types
+# listed below, and a `.gz` only when it is smaller than the original.
+RUN find dist -type f \( -name '*.js' -o -name '*.css' -o -name '*.html' -o -name '*.json' -o -name '*.svg' -o -name '*.map' -o -name '*.txt' \) \
+    | while read -r file; do \
+        gzip -9 -c "$file" > "$file.gz"; \
+        if [ "$(stat -c %s "$file.gz")" -ge "$(stat -c %s "$file")" ]; then rm "$file.gz"; fi; \
+      done
 
 # ---- rust build ----
 # The workspace has member crates under crates/, a root build.rs that reads
-# their sources, and integration fixtures under tests/, so the build context
-# is the real layout. Dependency reuse comes from BuildKit cache mounts rather
-# than a stub layer: the registry, the git dependency db (the easy-ffprobe
-# fork is a git dependency), and /build/target persist across builds.
-# web/dist comes from the web-build stage: build.rs gzips its compressible
-# files in place, then the release binary embeds the folder, originals and
-# .gz siblings alike (rust-embed reads it at compile time). Nothing from
-# web/dist is copied into the final image; the binary is the only artifact.
+# their sources, and integration fixtures under tests/. No web/ files are copied:
+# with the `dir` feature the binary reads web/dist at runtime, so nothing here
+# depends on the frontend. Dependency reuse comes from BuildKit cache mounts
+# (the registry, the git dependency db, and /build/target).
 # No openssl anywhere: current deps need no TLS in Rust (reqwest uses rustls).
 FROM rust:alpine@sha256:2cccd8b212b37dad15a555589c1b6787da4ab913fe24d8a9b2d99d3498869409 AS rust-build
-# mold (Alpine package) links the release binary instead of GNU ld. Measured with one
-# root-crate recompile: release step 56.3 s with mold vs 58.8 s with GNU ld. Codegen
-# dominates the step; the link is a small share.
+# mold (Alpine package) links the release binary instead of GNU ld.
 RUN apk add --no-cache musl-dev mold
 ENV RUSTFLAGS="-C link-arg=-fuse-ld=mold"
-# Git revision for telemetry (crates/telemetry/build.rs); .git is not in the
-# build context, so the caller passes `--build-arg GIT_SHA=$(git rev-parse HEAD)`.
-ARG GIT_SHA=""
 WORKDIR /build
 COPY Cargo.toml Cargo.lock build.rs ./
 COPY crates/ ./crates/
 COPY src/ ./src/
 COPY tests/ ./tests/
-COPY --from=web-build /build/web/dist ./web/dist
 RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
     --mount=type=cache,target=/usr/local/cargo/git,sharing=locked \
     --mount=type=cache,target=/build/target,sharing=locked \
-    cargo build --release --locked \
+    cargo build --release --locked --no-default-features --features dir \
     && cp target/release/bakawatch /tmp/bakawatch
 
 # ---- final ----
@@ -75,27 +71,25 @@ ARG YTDLP_VERSION=2026.10.26
 # ffmpeg (ships ffprobe): server-side thumbnails and the duration
 # probe.
 RUN apk add --no-cache ca-certificates nodejs tini ffmpeg
-# Pinned yt-dlp standalone musl binary, verified against the release SHA2-256SUMS.
-# Build fails on checksum mismatch.
-RUN set -eu; \
-    arch="$(uname -m)"; \
-    case "$arch" in \
-      x86_64) asset=yt-dlp_musllinux ;; \
-      aarch64) asset=yt-dlp_musllinux_aarch64 ;; \
-      *) echo "unsupported arch: $arch" >&2; exit 1 ;; \
-    esac; \
-    base="https://github.com/yt-dlp/yt-dlp/releases/download/${YTDLP_VERSION}"; \
-    wget -O "/tmp/${asset}" "${base}/${asset}"; \
-    wget -O /tmp/SHA2-256SUMS "${base}/SHA2-256SUMS"; \
-    (cd /tmp && awk -v a="$asset" '$2==a' SHA2-256SUMS | sha256sum -c -); \
-    install -m 0755 "/tmp/${asset}" /usr/local/bin/yt-dlp; \
-    rm -f "/tmp/${asset}" /tmp/SHA2-256SUMS; \
-    /usr/local/bin/yt-dlp --version
+# Pinned yt-dlp standalone musl binary, checksum-verified (scripts/install-yt-dlp.sh).
+COPY scripts/install-yt-dlp.sh /tmp/install-yt-dlp.sh
+RUN sh /tmp/install-yt-dlp.sh "${YTDLP_VERSION}" && rm -f /tmp/install-yt-dlp.sh
 COPY --from=rust-build /tmp/bakawatch /usr/local/bin/bakawatch
-RUN adduser -D -u 10001 -g 10001 bakawatch
+# The web bundle the server reads per request (SPA_DIST_DIR), with its .gz siblings.
+COPY --from=web-build /build/web/dist /app/web/dist
+RUN adduser -D -u 10001 -g 10001 bakawatch \
+    && mkdir -p /app/data \
+    && chown 10001:10001 /app/data
 WORKDIR /app
+# Git revision of this image, from `--build-arg GIT_SHA=$(git rev-parse HEAD)`.
+# The server reads BAKAWATCH_GIT_SHA at runtime (GET /api/version) and the OCI
+# label carries it for registries and tooling.
+ARG GIT_SHA=""
+LABEL org.opencontainers.image.revision="${GIT_SHA}"
+ENV PORT=3000 \
+    SPA_DIST_DIR=/app/web/dist \
+    BAKAWATCH_GIT_SHA=${GIT_SHA}
 USER 10001
-ENV PORT=3000
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/api/health | grep -q '"ok":true'

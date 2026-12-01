@@ -29,6 +29,7 @@ use bakawatch_schema::http::HealthYtDlp;
 use bakawatch_schema::http::RateLimitSnapshot;
 use bakawatch_schema::http::ReadyResponse;
 use bakawatch_schema::http::ValkeyStatus;
+use bakawatch_schema::http::VersionResponse;
 use bakawatch_schema::http::system::YtDlpMetrics;
 use serde_json::Value;
 use std::future::Future;
@@ -227,11 +228,34 @@ pub async fn ready(State(state): State<HealthState>) -> (StatusCode, Json<ReadyR
     (status, Json(body))
 }
 
-/// Router serving `GET /api/health` and `GET /api/ready`. Merge with the
-/// other routers.
+/// Git revision of the running build: `BAKAWATCH_GIT_SHA` from the environment
+/// (set by the container image), or `unknown` when it is unset or empty.
+fn revision() -> String {
+    std::env::var("BAKAWATCH_GIT_SHA")
+        .ok()
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| "unknown".to_owned())
+}
+
+/// Build revision.
+/// @route GET /api/version
+/// @tag Health
+/// @scope http
+/// @security none
+/// @return 200: $VersionResponse "Git revision of the running build"
+pub async fn version() -> Json<VersionResponse> {
+    Json(VersionResponse {
+        revision: revision(),
+    })
+}
+
+/// Router serving `GET /api/health`, `GET /api/ready` and `GET /api/version`.
+/// Merge with the other routers.
 pub fn router(state: HealthState) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/ready", get(ready))
+        .route("/version", get(version))
         .with_state(state)
 }

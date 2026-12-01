@@ -120,11 +120,17 @@ const COMPRESSIBLE_EXTENSIONS: &[&str] = &["js", "css", "html", "json", "svg", "
 /// bundle (it proxies the Vite dev server instead), and `web/dist` only
 /// exists once the separate web build has run, so both skip this step.
 fn gzip_web_dist(root: &Path) {
-    println!("cargo:rerun-if-changed=web/dist");
+    let dist = root.join("web/dist");
+    // A missing folder (the `dir` image builds without it) reruns the script on
+    // every build, so watch this build script instead.
+    if dist.is_dir() {
+        println!("cargo:rerun-if-changed=web/dist");
+    } else {
+        println!("cargo:rerun-if-changed=build.rs");
+    }
     if std::env::var("PROFILE").as_deref() != Ok("release") {
         return;
     }
-    let dist = root.join("web/dist");
     if !dist.is_dir() {
         return;
     }

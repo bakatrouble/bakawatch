@@ -124,6 +124,7 @@ pub(crate) fn committed() -> serde_json::Value {
 pub(crate) const EXPECTED_PATHS: &[&str] = &[
     "/api/health",
     "/api/ready",
+    "/api/version",
     "/api/media/check",
     "/api/media/proxy/{token}",
     "/api/media/local",
@@ -183,6 +184,7 @@ pub(crate) const EXPECTED_SCHEMAS: &[&str] = &[
     "LimitRejections",
     "YtDlpMetrics",
     "ReadyResponse",
+    "VersionResponse",
     "ValkeyStatus",
     "LoginMethod",
     "MyRoomRow",

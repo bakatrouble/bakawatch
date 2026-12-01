@@ -1,9 +1,15 @@
 <script setup lang="ts">
-import { APP_REVISION, APP_REVISION_SHORT } from '@bakawatch/shared/build-info.ts';
+import { computed } from 'vue';
+
+import { useBuildRevision } from '../composables/useBuildRevision';
+
+const revision = useBuildRevision();
+// The footer shows seven characters, git's default short revision.
+const short = computed(() => revision.value.slice(0, 7));
 </script>
 
 <template>
-    <span class="build-revision" :title="`build ${APP_REVISION}`">{{ APP_REVISION_SHORT }}</span>
+    <span class="build-revision" :title="`build ${revision}`">{{ short }}</span>
 </template>
 
 <style scoped>
