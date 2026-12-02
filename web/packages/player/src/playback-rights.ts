@@ -22,6 +22,24 @@ export function usePlaybackRights(): ComputedRef<boolean> {
     );
 }
 
+// A viewer's start control, offered only while the browser refused the room's autoplay:
+// `available` says the prompt is due, and `start` resumes the room's current playback
+// (never an unsynced play). Provided by the room player.
+export interface ViewerStart {
+    available: ComputedRef<boolean>;
+    start: () => void;
+}
+
+const VIEWER_START: InjectionKey<ViewerStart> = Symbol('viewerStart');
+
+export function provideViewerStart(viewerStart: ViewerStart): void {
+    provide(VIEWER_START, viewerStart);
+}
+
+export function useViewerStart(): ViewerStart | null {
+    return inject(VIEWER_START, null);
+}
+
 export function providePlaybackRateSender(send: RateSender): void {
     provide(PLAYBACK_RATE_SENDER, send);
 }

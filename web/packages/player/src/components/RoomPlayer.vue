@@ -7,6 +7,7 @@ import { type CaptionSelection, DEFAULT_CAPTION_SELECTION } from '../caption-sel
 import type { ChapterMark } from '../chapters';
 import { usePlayerVolume } from '../composables/usePlayerVolume';
 import type { CaptionChoice, StreamChoice } from '../media-choices';
+import { provideViewerStart } from '../playback-rights';
 import { installMediaDebugLog } from '../playerLog';
 import type { SponsorMark } from '../sponsorblock';
 import type { RemotePointerView } from '../stores/room-pointers';
@@ -121,6 +122,13 @@ const {
     volume,
 });
 
+// The skin's centre button is a viewer's start control only while autoplay is refused;
+// it resumes the room's playback, the same as the prompt.
+provideViewerStart({
+    available: computed(() => autoplayBlocked.value && youtubeVideoId.value === null),
+    start: resumeFromPrompt,
+});
+
 // The active child: the IFrame player when chosen, else the Video.js one.
 const activePlayer = computed<RoomPlayerApi | null>(() => {
     if (youtubeVideoId.value !== null) {
@@ -213,15 +221,6 @@ defineExpose({ applyActions, getLocalState, getMediaElement, getPresenceState })
         <p v-if="remoteSeekerProp" class="room-player-remote">
             {{ remoteSeekerProp }}
         </p>
-        <button
-            v-if="autoplayBlocked && youtubeVideoId === null"
-            type="button"
-            class="absolute inset-0 m-auto size-fit rounded-md bg-black/70 px-6 py-3 text-base text-white"
-            data-testid="click-to-play-prompt"
-            @click="resumeFromPrompt"
-        >
-            Click to play
-        </button>
     </div>
 </template>
 
@@ -234,11 +233,5 @@ defineExpose({ applyActions, getLocalState, getMediaElement, getPresenceState })
 
 .room-player-remote {
     @apply absolute top-2 left-2 rounded bg-black/70 px-2 py-1 text-xs text-white;
-}
-
-/* An error dialog (the skin's) owns the box: the click-to-play prompt would
-   sit on top of it, so the prompt yields while the dialog is up. */
-.room-player-box:has([role='alertdialog']) [data-testid='click-to-play-prompt'] {
-    display: none;
 }
 </style>

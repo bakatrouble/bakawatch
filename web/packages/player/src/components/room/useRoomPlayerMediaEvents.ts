@@ -183,7 +183,7 @@ function createStatusHandlers(context: MediaEventContext) {
 
     // Reached only after the source's own retry gave up (see useVideoSource).
     function onMediaError(): void {
-        // The click-to-play prompt answers an autoplay refusal only. Over an
+        // The viewer start control answers an autoplay refusal only. Over an
         // error dialog it would sit on top of the dialog, and a click cannot
         // fix a failed load, so the prompt is dropped here.
         context.autoplayBlocked.value = false;
@@ -235,7 +235,7 @@ function createEndHandlers(context: MediaEventContext) {
         emit('presence-change');
     }
 
-    // The browser refused autoplay even muted: show the click-to-play prompt
+    // The browser refused autoplay even muted: show the viewer start control
     // and nudge presence so the room shows the paused state.
     function onAutoplayBlocked(): void {
         playerLog('local', 'autoplay-blocked', mediaSnapshot(sync.mediaElement()));

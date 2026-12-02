@@ -51,7 +51,7 @@ function attempts(page: Page): Promise<number> {
     );
 }
 
-test('shows the click-to-play prompt when no autoplay signal exists and play is refused', async ({
+test('shows the viewer start control when no autoplay signal exists and play is refused', async ({
     page,
     browser,
 }) => {
@@ -63,13 +63,13 @@ test('shows the click-to-play prompt when no autoplay signal exists and play is 
 
     await ownerStartsPlayback(page);
 
-    await expect(viewerPage.getByTestId('click-to-play-prompt')).toBeVisible({
+    await expect(viewerPage.getByTestId('viewer-start')).toBeVisible({
         timeout: TIMEOUTS.playback,
     });
     await viewer.close();
 });
 
-test('skips the click-to-play prompt when the permission reports autoplay granted', async ({
+test('skips the viewer start control when the permission reports autoplay granted', async ({
     page,
     browser,
 }) => {
@@ -85,6 +85,6 @@ test('skips the click-to-play prompt when the permission reports autoplay grante
     await expect
         .poll(() => attempts(viewerPage), { timeout: TIMEOUTS.playback })
         .toBeGreaterThanOrEqual(3);
-    await expect(viewerPage.getByTestId('click-to-play-prompt')).toHaveCount(0);
+    await expect(viewerPage.getByTestId('viewer-start')).toBeHidden();
     await viewer.close();
 });

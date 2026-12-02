@@ -60,7 +60,7 @@ test('an expired link waits for the server: no error dialog on the viewer', asyn
     await viewer.context().close();
 });
 
-test('a real load failure shows the error dialog, with no prompt over it', async ({
+test('a real load failure shows the error dialog, with no start control over it', async ({
     page,
     browser,
 }) => {
@@ -71,6 +71,6 @@ test('a real load failure shows the error dialog, with no prompt over it', async
     await togglePlayback(page);
 
     await expect(viewer.getByRole('alertdialog')).toBeVisible();
-    await expect(viewer.getByTestId('click-to-play-prompt')).toHaveCount(0);
+    await expect(viewer.getByTestId('viewer-start')).toBeHidden();
     await viewer.context().close();
 });

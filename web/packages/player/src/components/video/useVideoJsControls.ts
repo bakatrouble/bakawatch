@@ -4,7 +4,7 @@
 // forwards the same media API) is read through `getMedia`, so mount/dispose in the
 // component stay the single owner. Autoplay refusals are retried muted; only
 // a refusal that survives the muted retry reports through
-// `notifyAutoplayBlocked`, so the room can show a click-to-play prompt.
+// `notifyAutoplayBlocked`, so the room can show a viewer start control.
 import { markAutomaticMute } from '../../automatic-mute';
 import { readAutoplaySignal } from '../../autoplay-signal';
 

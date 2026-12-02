@@ -5,7 +5,7 @@ import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { type VideoPlayerStore, selectPlayback } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
-import { usePlaybackRights } from '../../playback-rights';
+import { usePlaybackRights, useViewerStart } from '../../playback-rights';
 import SkinIcon from './SkinIcon';
 import SkinTooltip from './SkinTooltip.vue';
 import { findPlayerStore, togglePausedAction } from './usePlayerSkin';
@@ -22,6 +22,12 @@ const emit = defineEmits<(e: 'activate') => void>();
 const rootRef = ref<HTMLSpanElement | null>(null);
 // v-show, not v-if: the store lookup needs the button element to stay mounted.
 const canControl = usePlaybackRights();
+const viewerStart = useViewerStart();
+// The bar button is for those who may change the room's playback. The centre button is
+// also a viewer's start control, shown only while the browser refused the room's autoplay.
+const shown = computed(
+    () => canControl.value || (centerProp && viewerStart?.available.value === true),
+);
 let store: VideoPlayerStore | null = null;
 const paused = ref(true);
 const ended = ref(false);
@@ -52,7 +58,11 @@ function refresh(): void {
 }
 
 function onClick(): void {
-    togglePausedAction(store);
+    if (!canControl.value && viewerStart !== null) {
+        viewerStart.start();
+    } else {
+        togglePausedAction(store);
+    }
     emit('activate');
 }
 
@@ -79,10 +89,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <span ref="rootRef" v-show="canControl" class="group skin-anchor">
+    <span ref="rootRef" v-show="shown" class="group skin-anchor">
         <ui-button
             type="button"
             :aria-label="ended ? 'Replay' : paused ? 'Play' : 'Pause'"
+            :data-testid="centerProp && !canControl ? 'viewer-start' : undefined"
             :variant="center ? 'default' : 'ghost'"
             :size="center ? 'default' : 'icon'"
             class="skin-play-button relative shrink-0 touch-manipulation rounded-full [&_svg]:size-full!"

@@ -6,6 +6,7 @@ import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { type VideoPlayerStore, selectPlayback } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
+import { useViewerStart } from '../../playback-rights';
 import SkinIcon from './SkinIcon';
 import SkinPlayButton from './SkinPlayButton.vue';
 import { SEEK_STEP, findPlayerStore, seekByAction } from './usePlayerSkin';
@@ -38,7 +39,11 @@ function refresh(): void {
 
 // The big play button is shown only until the first playback starts; afterwards the centre
 // carries no white button (pause and resume are shown by the translucent notification).
-const showPlay = computed(() => !started.value || coarseProp);
+// A viewer whose autoplay the browser refused gets the big button as its start control.
+const viewerStart = useViewerStart();
+const showPlay = computed(
+    () => !started.value || coarseProp || viewerStart?.available.value === true,
+);
 
 // Centre cluster shows while the play button is wanted and the video is not buffering.
 const centerShown = computed(() => showPlay.value && !buffering.value);
