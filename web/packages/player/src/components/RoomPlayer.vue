@@ -216,7 +216,7 @@ defineExpose({ applyActions, getLocalState, getMediaElement, getPresenceState })
         <button
             v-if="autoplayBlocked && youtubeVideoId === null"
             type="button"
-            class="absolute inset-0 m-auto size-fit rounded bg-black/70 px-4 py-2 text-sm text-white"
+            class="absolute inset-0 m-auto size-fit rounded-md bg-black/70 px-6 py-3 text-base text-white"
             data-testid="click-to-play-prompt"
             @click="resumeFromPrompt"
         >
@@ -234,5 +234,11 @@ defineExpose({ applyActions, getLocalState, getMediaElement, getPresenceState })
 
 .room-player-remote {
     @apply absolute top-2 left-2 rounded bg-black/70 px-2 py-1 text-xs text-white;
+}
+
+/* An error dialog (the skin's) owns the box: the click-to-play prompt would
+   sit on top of it, so the prompt yields while the dialog is up. */
+.room-player-box:has([role='alertdialog']) [data-testid='click-to-play-prompt'] {
+    display: none;
 }
 </style>

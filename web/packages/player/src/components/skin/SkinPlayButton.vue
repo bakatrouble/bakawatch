@@ -28,7 +28,14 @@ const ended = ref(false);
 const started = ref(false);
 let unsubscribe: (() => void) | null = null;
 
-const iconSize = computed(() => (centerProp && !compactProp ? 'size-6.75' : 'size-4.5'));
+// The centre button is a fixed circle with the icon inside it, so the icon keeps a
+// ring of padding; the bar button fills its own (small) box.
+const iconSize = computed(() => {
+    if (!centerProp) {
+        return 'size-4.5';
+    }
+    return compactProp ? 'size-4.5' : 'size-6.75';
+});
 
 function refresh(): void {
     if (!store) {
@@ -79,7 +86,7 @@ onBeforeUnmount(() => {
             :variant="center ? 'default' : 'ghost'"
             :size="center ? 'default' : 'icon'"
             class="skin-play-button relative shrink-0 touch-manipulation rounded-full [&_svg]:size-full!"
-            :class="center ? ['h-auto rounded-full', compact ? 'p-3' : 'p-4'] : ''"
+            :class="center ? ['p-0', compact ? 'size-12' : 'size-16'] : ''"
             @click="onClick"
         >
             <skin-icon

@@ -135,7 +135,7 @@ onBeforeUnmount(() => {
         </div>
         <div
             v-if="errorMessage !== ''"
-            class="absolute inset-0 grid place-items-center p-6"
+            class="absolute inset-0 z-20 grid place-items-center p-6"
             role="alertdialog"
             aria-modal="true"
             :aria-label="errorTitle"
