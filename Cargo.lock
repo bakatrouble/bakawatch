@@ -633,7 +633,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-api"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "axum",
  "axum-reverse-proxy",
@@ -660,7 +660,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-auth"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "argon2",
  "async-trait",
@@ -688,7 +688,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-egress"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "base64 0.23.1",
  "bytes",
@@ -705,7 +705,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-media"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "axum",
  "bakawatch-egress",
@@ -731,7 +731,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-ratelimit"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "axum",
  "bakawatch-schema",
@@ -747,7 +747,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-realtime"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "argon2",
  "bakawatch-egress",
@@ -775,7 +775,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-schema"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "criterion",
  "num-traits",
@@ -790,7 +790,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-store"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "async-trait",
  "bakawatch-schema",
@@ -818,7 +818,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-telemetry"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "axum",
  "criterion",
@@ -835,7 +835,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-test-valkey"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "ctor",
  "testcontainers",
@@ -843,7 +843,7 @@ dependencies = [
 
 [[package]]
 name = "bakawatch-ws"
-version = "0.1.0"
+version = "0.0.0"
 dependencies = [
  "axum",
  "bakawatch-auth",

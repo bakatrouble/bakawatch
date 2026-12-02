@@ -12,17 +12,17 @@ members = [".", "crates/schema", "crates/store", "crates/media", "crates/realtim
 # but may not change the version or default-features.
 [workspace.dependencies]
 # First-party crates (path dependencies).
-bakawatch-schema = { version = "0.1.0", path = "crates/schema" }
-bakawatch-store = { version = "0.1.0", path = "crates/store" }
-bakawatch-egress = { version = "0.1.0", path = "crates/egress" }
-bakawatch-media = { version = "0.1.0", path = "crates/media" }
-bakawatch-ws = { version = "0.1.0", path = "crates/ws" }
-bakawatch-realtime = { version = "0.1.0", path = "crates/realtime" }
-bakawatch-api = { version = "0.1.0", path = "crates/api" }
-bakawatch-auth = { version = "0.1.0", path = "crates/auth" }
-bakawatch-telemetry = { version = "0.1.0", path = "crates/telemetry" }
-bakawatch-ratelimit = { version = "0.1.0", path = "crates/ratelimit" }
-bakawatch-test-valkey = { version = "0.1.0", path = "crates/test-valkey" }
+bakawatch-schema = { version = "0.0.0", path = "crates/schema" }
+bakawatch-store = { version = "0.0.0", path = "crates/store" }
+bakawatch-egress = { version = "0.0.0", path = "crates/egress" }
+bakawatch-media = { version = "0.0.0", path = "crates/media" }
+bakawatch-ws = { version = "0.0.0", path = "crates/ws" }
+bakawatch-realtime = { version = "0.0.0", path = "crates/realtime" }
+bakawatch-api = { version = "0.0.0", path = "crates/api" }
+bakawatch-auth = { version = "0.0.0", path = "crates/auth" }
+bakawatch-telemetry = { version = "0.0.0", path = "crates/telemetry" }
+bakawatch-ratelimit = { version = "0.0.0", path = "crates/ratelimit" }
+bakawatch-test-valkey = { version = "0.0.0", path = "crates/test-valkey" }
 # Third-party crates.
 axum = { version = "=0.8.9", features = ["ws"] }
 problemdetails = { version = "0.7.0", features = ["axum"] }

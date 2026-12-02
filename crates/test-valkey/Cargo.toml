@@ -1,6 +1,6 @@
 [package]
 name = "bakawatch-test-valkey"
-version = "0.1.0"
+version = "0.0.0"
 license = "GPL-3.0-only"
 edition = "2024"
 description = "Test-only: one Valkey container per test process, stopped at exit."
