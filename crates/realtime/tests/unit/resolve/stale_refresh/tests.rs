@@ -18,6 +18,8 @@ use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_schema::ws::ServerMessage;
 
 use bakawatch_realtime::hub::fanout::Fanout;
+use bakawatch_schema::shared::FanoutEvent;
+use tokio::sync::broadcast;
 
 use bakawatch_egress::guard::AllowList;
 use bakawatch_egress::guard::DnsLookup;
@@ -53,6 +55,7 @@ struct FakeResolve {
     calls: Arc<AtomicU64>,
     fresh_playable: String,
     fresh_track_id: String,
+    fail: bool,
 }
 
 #[allow(
@@ -66,6 +69,11 @@ impl StaleResolve for FakeResolve {
         _name: Option<String>,
     ) -> Result<ResolvedMedia, ResolveFailure> {
         self.calls.fetch_add(1, Ordering::SeqCst);
+        if self.fail {
+            return Err(ResolveFailure::MetadataFailed(
+                "expired upstream".to_owned(),
+            ));
+        }
         Ok(ResolvedMedia {
             sponsor_segments: Vec::new(),
             chapters: Vec::new(),
@@ -137,6 +145,10 @@ async fn seeded_rooms(store: &Store) {
 }
 
 async fn fixture(store: Store) -> Fixture {
+    fixture_with(store, false).await
+}
+
+async fn fixture_with(store: Store, fail: bool) -> Fixture {
     seeded_rooms(&store).await;
     let fanout = Fanout::new(16);
     let clock = Arc::new(AtomicU64::new(1_700_000_000_000));
@@ -154,6 +166,7 @@ async fn fixture(store: Store) -> Fixture {
             calls: calls.clone(),
             fresh_playable: "https://cdn.example/fresh.mp4".to_owned(),
             fresh_track_id: "fresh-1".to_owned(),
+            fail,
         },
     });
     Fixture {
@@ -180,6 +193,31 @@ async fn saved_playable(store: &Store) -> String {
         .clone()
 }
 
+/// Returns the first room snapshot where item `i1` has the given ingest status.
+async fn snapshot_with_status(
+    rx: &mut broadcast::Receiver<FanoutEvent>,
+    status: &str,
+) -> FanoutEvent {
+    loop {
+        let event = timeout(Duration::from_secs(5), rx.recv())
+            .await
+            .expect("snapshot fanned out")
+            .expect("fanout live");
+        let ServerMessage::RoomSnapshot(snapshot) = &event.value else {
+            continue;
+        };
+        if snapshot
+            .payload
+            .state
+            .playlist
+            .iter()
+            .any(|item| item.id == "i1" && item.ingest_status == status)
+        {
+            return event;
+        }
+    }
+}
+
 #[tokio::test]
 async fn stale_payload_triggers_one_refresh_and_playable_changes() {
     let tokens = bakawatch_store::test_helpers::live_store().await;
@@ -188,11 +226,7 @@ async fn stale_payload_triggers_one_refresh_and_playable_changes() {
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
         .await;
-    let event = timeout(Duration::from_secs(5), rx.recv())
-        .await
-        .expect("snapshot fanned out")
-        .expect("fanout live")
-        .value;
+    let event = snapshot_with_status(&mut rx, "ready").await.value;
     assert_eq!(f.calls.load(Ordering::SeqCst), 1, "exactly one re-resolve");
     let playable = saved_playable(&f.store).await;
     assert_ne!(playable, "/api/media/proxy/old-token");
@@ -215,10 +249,7 @@ async fn refresh_replaces_the_items_tracks_not_only_its_playable_url() {
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
         .await;
-    timeout(Duration::from_secs(5), rx.recv())
-        .await
-        .expect("snapshot fanned out")
-        .expect("fanout live");
+    snapshot_with_status(&mut rx, "ready").await;
     let saved = f
         .store
         .live
@@ -242,10 +273,7 @@ async fn second_stale_within_cooldown_starts_no_second_refresh() {
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
         .await;
-    timeout(Duration::from_secs(5), rx.recv())
-        .await
-        .expect("first snapshot")
-        .expect("fanout live");
+    snapshot_with_status(&mut rx, "ready").await;
     assert_eq!(f.calls.load(Ordering::SeqCst), 1);
 
     // 59 s later: still inside the 60 s cooldown, no second refresh.
@@ -266,10 +294,7 @@ async fn second_stale_within_cooldown_starts_no_second_refresh() {
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
         .await;
-    timeout(Duration::from_secs(5), rx.recv())
-        .await
-        .expect("second snapshot")
-        .expect("fanout live");
+    snapshot_with_status(&mut rx, "ready").await;
     assert_eq!(f.calls.load(Ordering::SeqCst), 2);
 }
 
@@ -303,10 +328,7 @@ async fn refreshed_token_is_served() {
     f.hook
         .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
         .await;
-    timeout(Duration::from_secs(5), rx.recv())
-        .await
-        .expect("snapshot fanned out")
-        .expect("fanout live");
+    snapshot_with_status(&mut rx, "ready").await;
     let playable = saved_playable(&f.store).await;
     let token = playable
         .strip_prefix(bakawatch_store::repos::tokens::PROXY_PATH_PREFIX)
@@ -322,4 +344,37 @@ async fn refreshed_token_is_served() {
     assert_eq!(payload.url, "https://cdn.example/fresh.mp4");
     assert_eq!(payload.room_id.as_deref(), Some("r1"));
     assert_eq!(payload.media_id.as_deref(), Some("i1"));
+}
+
+#[tokio::test]
+async fn failed_refresh_marks_the_item_error_with_the_reason() {
+    let tokens = bakawatch_store::test_helpers::live_store().await;
+    let f = fixture_with(tokens, true).await;
+    let mut rx = f.fanout.subscribe();
+    f.hook
+        .on_stale_upstream(&stale_payload(Some("r1"), Some("i1")))
+        .await;
+    // The room shows the refresh while it runs, then the failure.
+    snapshot_with_status(&mut rx, "refreshing").await;
+    snapshot_with_status(&mut rx, "error").await;
+    let saved = f
+        .store
+        .live
+        .get_state("r1")
+        .await
+        .expect("read")
+        .expect("room saved");
+    let item = saved
+        .playlist
+        .iter()
+        .find(|item| item.id == "i1")
+        .expect("item kept");
+    assert_eq!(item.ingest_status, "error");
+    assert!(
+        item.ingest_error
+            .as_deref()
+            .is_some_and(|reason| reason.contains("expired upstream")),
+        "reason kept: {:?}",
+        item.ingest_error
+    );
 }

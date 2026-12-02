@@ -1,5 +1,7 @@
 use crate::dispatch::snapshot::build_snapshot_message;
-use crate::playlist::cmd::{PlaylistCmdError, PlaylistCtx, apply_resolved};
+use crate::playlist::cmd::{
+    PlaylistCmdError, PlaylistCtx, apply_refresh_started, apply_resolve_error, apply_resolved,
+};
 use crate::resolve::mint::{MintTarget, mint_resolved};
 use crate::room::store::{RoomStateUpdateError, room_state_update};
 use bakawatch_egress::guard::DnsLookup;
@@ -71,15 +73,27 @@ where
         let Some(source) = source_target(&state, &room_id, &item_id) else {
             return;
         };
-        let Some(media) = self.resolve_source(&room_id, &item_id, &source).await else {
+        // The room shows `refreshing` until the commit or a failure replaces it.
+        if !self.mark_refreshing(&room_id, &item_id, &source).await {
             return;
+        }
+        let media = match self.resolve_source(&room_id, &item_id, &source).await {
+            Ok(media) => media,
+            Err(reason) => {
+                self.mark_failed(&room_id, &item_id, &reason).await;
+                return;
+            }
         };
         let now_ms = self.target.clock.now_ms();
         // Every upstream URL of the fresh resolve is minted (playable, streams,
         // caption and audio tracks, thumbnail), so no stale token survives the
         // refresh.
-        let Some(minted) = self.mint_media(&room_id, &item_id, media, now_ms).await else {
-            return;
+        let minted = match self.mint_media(&room_id, &item_id, media, now_ms).await {
+            Ok(minted) => minted,
+            Err(reason) => {
+                self.mark_failed(&room_id, &item_id, &reason).await;
+                return;
+            }
         };
         let Some(state) = self
             .commit(&room_id, &item_id, &source, &minted, now_ms)
@@ -88,9 +102,73 @@ where
             return;
         };
         tracing::info!(room = %room_id, item = %item_id, "stale refresh: playable URL refreshed");
+        self.publish_snapshot(&room_id, &state);
+    }
+
+    /// Mark the item `refreshing` and publish it. False when the item is gone
+    /// or its source changed, so there is nothing to refresh.
+    async fn mark_refreshing(&self, room_id: &str, item_id: &str, source: &SourceTarget) -> bool {
+        let result = room_state_update(&self.target.store, room_id, |state: &mut RoomState| {
+            let Some(item) = state.playlist.iter().find(|item| item.id == item_id) else {
+                return Err(CommitRefusal::Gone);
+            };
+            if item.source_url != source.url {
+                return Err(CommitRefusal::SourceChanged);
+            }
+            apply_refresh_started(state, item_id).map_err(CommitRefusal::Apply)
+        })
+        .await;
+        match result {
+            Ok((saved, ())) => {
+                self.publish_snapshot(room_id, &saved);
+                true
+            }
+            Err(RoomStateUpdateError::Mutate(CommitRefusal::Apply(err))) => {
+                apply_failed(room_id, item_id, &err);
+                false
+            }
+            Err(RoomStateUpdateError::Mutate(_)) => {
+                item_event(
+                    room_id,
+                    item_id,
+                    "stale refresh: item changed before refresh",
+                );
+                false
+            }
+            Err(RoomStateUpdateError::NotFound) => {
+                room_gone(room_id, "stale refresh: room gone before refresh");
+                false
+            }
+            Err(err) => {
+                save_failed(room_id, item_id, &err);
+                false
+            }
+        }
+    }
+
+    /// Mark the item `error` with `reason`, so the room shows why its link
+    /// could not be refreshed. The last URL stays until a refresh replaces it.
+    async fn mark_failed(&self, room_id: &str, item_id: &str, reason: &str) {
+        let ctx = PlaylistCtx {
+            actor_id: None,
+            now_ms: i64::try_from(self.target.clock.now_ms()).unwrap_or(i64::MAX),
+            playlist_limit: self.target.playlist_limit,
+            action_log_limit: self.target.action_log_limit,
+        };
+        let result = room_state_update(&self.target.store, room_id, |state: &mut RoomState| {
+            apply_resolve_error(state, item_id, reason, &ctx)
+        })
+        .await;
+        match result {
+            Ok((saved, ())) => self.publish_snapshot(room_id, &saved),
+            Err(err) => save_failed(room_id, item_id, &err),
+        }
+    }
+
+    fn publish_snapshot(&self, room_id: &str, state: &RoomState) {
         self.target.fanout.publish(FanoutEvent::room(
-            &room_id,
-            build_snapshot_message(&state, self.target.youtube_iframe_default),
+            room_id,
+            build_snapshot_message(state, self.target.youtube_iframe_default),
         ));
     }
 
@@ -103,35 +181,35 @@ where
         }
     }
 
-    /// Re-resolve the item's source URL; `None` when the resolve failed.
+    /// Re-resolve the item's source URL; the error text is the reason shown in the room.
     async fn resolve_source(
         &self,
         room_id: &str,
         item_id: &str,
         source: &SourceTarget,
-    ) -> Option<ResolvedMedia> {
+    ) -> Result<ResolvedMedia, String> {
         match self
             .target
             .resolve
             .resolve(source.url.clone(), source.name.clone())
             .await
         {
-            Ok(media) => Some(media),
+            Ok(media) => Ok(media),
             Err(err) => {
                 tracing::warn!(room = %room_id, item = %item_id, %err, "stale refresh: re-resolve failed");
-                None
+                Err(format!("link refresh failed: {err}"))
             }
         }
     }
 
-    /// Mint every URL of the fresh resolve; `None` when the mint failed.
+    /// Mint every URL of the fresh resolve; the error text is the reason shown in the room.
     async fn mint_media(
         &self,
         room_id: &str,
         item_id: &str,
         media: ResolvedMedia,
         now_ms: u64,
-    ) -> Option<ResolvedMedia> {
+    ) -> Result<ResolvedMedia, String> {
         let target = &self.target;
         let mint_target = MintTarget {
             room_id: room_id.to_owned(),
@@ -140,10 +218,10 @@ where
             now_ms,
         };
         match mint_resolved(&target.store, &target.dns, media, &mint_target).await {
-            Ok(minted) => Some(minted),
+            Ok(minted) => Ok(minted),
             Err(err) => {
                 tracing::warn!(room = %room_id, item = %item_id, error = %err, "stale refresh: mint failed");
-                None
+                Err(format!("link refresh failed: {err}"))
             }
         }
     }
@@ -192,6 +270,8 @@ where
             }
             Err(RoomStateUpdateError::Mutate(CommitRefusal::Apply(err))) => {
                 apply_failed(room_id, item_id, &err);
+                self.mark_failed(room_id, item_id, "link refresh: the new link was refused")
+                    .await;
                 None
             }
             Err(RoomStateUpdateError::NotFound) => {

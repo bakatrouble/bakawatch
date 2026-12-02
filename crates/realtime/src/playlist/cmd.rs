@@ -207,6 +207,14 @@ pub fn apply_resolved(
     Ok(())
 }
 
+/// Mark a ready item `refreshing` while the server re-resolves its expired
+/// link. Playable as before: only the status shows in the room.
+pub fn apply_refresh_started(state: &mut RoomState, item_id: &str) -> Result<(), PlaylistCmdError> {
+    let item = find(state, item_id)?;
+    "refreshing".clone_into(&mut item.ingest_status);
+    Ok(())
+}
+
 /// Mark an item `error` with the resolver message.
 pub fn apply_resolve_error(
     state: &mut RoomState,
