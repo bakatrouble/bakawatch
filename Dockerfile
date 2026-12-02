@@ -66,11 +66,11 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
 # ---- final ----
 FROM alpine:3.24.4@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 ARG YTDLP_VERSION=2026.10.26
-# nodejs (apk provides v24 LTS, checked 24.22.3): yt-dlp JS runtime for YouTube
-# (old app passes --js-runtimes node); tini as PID 1; ca-certificates for TLS;
-# ffmpeg (ships ffprobe): server-side thumbnails and the duration
-# probe.
-RUN apk add --no-cache ca-certificates nodejs tini ffmpeg
+# deno (apk provides 2.7.4, checked 2.7.4-r2): yt-dlp JS runtime for YouTube;
+# yt-dlp enables deno by default, so no --js-runtimes flag is needed. tini as
+# PID 1; ca-certificates for TLS; ffmpeg (ships ffprobe): server-side
+# thumbnails and the duration probe.
+RUN apk add --no-cache ca-certificates deno tini ffmpeg
 # Pinned yt-dlp standalone musl binary, checksum-verified (scripts/install-yt-dlp.sh).
 COPY scripts/install-yt-dlp.sh /tmp/install-yt-dlp.sh
 RUN sh /tmp/install-yt-dlp.sh "${YTDLP_VERSION}" && rm -f /tmp/install-yt-dlp.sh
