@@ -8,6 +8,7 @@ use bakawatch_schema::room::RoomState;
 use bakawatch_schema::shared::FanoutEvent;
 use bakawatch_store::repos::live::RoomStoreError;
 use bakawatch_store::repos::tokens::{ProxyPayload, StaleRefreshHook};
+use tracing::Instrument;
 
 use super::{StaleClock, StaleRefresh, StaleResolve};
 
@@ -20,18 +21,36 @@ where
     async fn on_stale_upstream(&self, payload: &ProxyPayload) {
         let (Some(room_id), Some(item_id)) = (payload.room_id.clone(), payload.media_id.clone())
         else {
-            tracing::debug!("stale proxy payload without room/item ids: no refresh");
+            tracing::warn!("stale proxy payload without room/item ids: no refresh");
             return;
         };
         let now = self.target.clock.now_ms();
         if self.in_cooldown(&room_id, &item_id, now) {
             return;
         }
-        // Spawned: the 409 returns while the resolver runs.
+        self.spawn_refresh(room_id, item_id);
+    }
+}
+
+impl<D, V, C> StaleRefresh<D, V, C>
+where
+    D: DnsLookup + Clone + Send + Sync + 'static,
+    V: StaleResolve + Clone + 'static,
+    C: StaleClock + Clone + 'static,
+{
+    /// Run [`Self::refresh`] in the background, under its own span so the
+    /// refresh is its own trace, searchable by `room` and `item`. The 409 does
+    /// not wait for it.
+    fn spawn_refresh(&self, room_id: String, item_id: String) {
+        let span = tracing::info_span!("stale_refresh", room = %room_id, item = %item_id);
+        tracing::info!(parent: &span, "stale refresh: queued");
         let this = self.clone();
-        tokio::spawn(async move {
-            this.refresh(room_id, item_id).await;
-        });
+        tokio::spawn(
+            async move {
+                this.refresh(room_id, item_id).await;
+            }
+            .instrument(span),
+        );
     }
 }
 
@@ -221,7 +240,7 @@ fn source_target(state: &RoomState, room_id: &str, item_id: &str) -> Option<Sour
 
 /// Log a room absent from the store and yield `None`.
 fn room_gone(room_id: &str, message: &'static str) -> Option<RoomState> {
-    tracing::debug!(room = %room_id, "{}", message);
+    tracing::warn!(room = %room_id, "{}", message);
     None
 }
 
@@ -233,7 +252,7 @@ fn load_failed(room_id: &str, err: &RoomStoreError, message: &'static str) -> Op
 
 /// Log a playlist-item event of the refresh (gone, changed, no source URL).
 fn item_event(room_id: &str, item_id: &str, message: &'static str) {
-    tracing::debug!(room = %room_id, item = %item_id, "{}", message);
+    tracing::info!(room = %room_id, item = %item_id, "{}", message);
 }
 
 /// Log a refused `apply_resolved`.
