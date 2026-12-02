@@ -108,7 +108,6 @@ const {
     onCanplay,
     onLoadstart,
     onMediaError,
-    onMediaResolving,
     onEnded,
     onAutoplayBlocked,
     resumeFromPrompt,
@@ -202,7 +201,6 @@ defineExpose({ applyActions, getLocalState, getMediaElement, getPresenceState })
             @canplay="onCanplay"
             @loadstart="onLoadstart"
             @error="onMediaError"
-            @resolving="onMediaResolving"
             @ended="onEnded"
             @autoplay-blocked="onAutoplayBlocked"
             @stream-change="$emit('stream-change', $event)"

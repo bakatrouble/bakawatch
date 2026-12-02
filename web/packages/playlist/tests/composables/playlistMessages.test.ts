@@ -51,6 +51,20 @@ describe('describePlaylistRow', () => {
         expect(view.statusKind).toBe('resolving');
     });
 
+    it('shows a refreshing item as refreshing and still playable', () => {
+        const view = describePlaylistRow({
+            ingestError: null,
+            ingestStatus: 'refreshing',
+            name: 'Clip',
+            playableUrl: '/api/media/proxy/tok',
+            sourceUrl: 'https://example.com/v.mp4',
+        });
+        expect(view.statusKind).toBe('refreshing');
+        expect(view.statusText).toBe('Refreshing link...');
+        expect(view.showThumbnail).toBe(true);
+        expect(view.showDuration).toBe(true);
+    });
+
     it('prefers the title once metadata arrives', () => {
         const view = describePlaylistRow({
             ingestError: null,

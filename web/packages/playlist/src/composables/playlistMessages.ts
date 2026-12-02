@@ -255,7 +255,7 @@ export function snapshotDisplayNames(frame: WireMessage): Map<string, string> {
 // hidden until the item is ready. Pure: the panel renders from this.
 export interface PlaylistRowView {
     label: string;
-    statusKind: 'ready' | 'resolving' | 'error' | 'unknown';
+    statusKind: 'ready' | 'resolving' | 'refreshing' | 'error' | 'unknown';
     statusText: string;
     showThumbnail: boolean;
     showDuration: boolean;
@@ -281,13 +281,14 @@ export function describePlaylistRow(item: PlaylistRowInput | null | undefined): 
     const label =
         nonBlank(item?.name) ?? nonBlank(item?.sourceUrl) ?? nonBlank(item?.playableUrl) ?? '';
     const status = nonBlank(item?.ingestStatus) ?? '';
-    if (status === 'ready') {
+    // A refreshing item stays playable: the server re-resolves its expired link.
+    if (status === 'ready' || status === 'refreshing') {
         return {
             label,
             showDuration: true,
             showThumbnail: true,
-            statusKind: 'ready',
-            statusText: 'ready',
+            statusKind: status,
+            statusText: status === 'ready' ? 'ready' : 'Refreshing link...',
         };
     }
     if (status === 'resolving') {

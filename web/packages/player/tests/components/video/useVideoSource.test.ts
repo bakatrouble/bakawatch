@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 
 import type { PlayableMedia } from '../../../src/components/video/useVideoJsControls';
-import { RESOLVING_TIMEOUT_MS, useVideoSource } from '../../../src/components/video/useVideoSource';
+import { useVideoSource } from '../../../src/components/video/useVideoSource';
 
 const PAGE = 'http://127.0.0.1:4321';
 
@@ -145,65 +145,74 @@ describe('useVideoSource', () => {
         expect(source.crossOrigin.value).toBe(false);
     });
 
-    it('reports a proxy 409 as resolving, not as an error', async () => {
+    it('waits on a proxy 409 without an error: the server re-resolves and reports it', async () => {
         const onError = vi.fn();
-        const onResolving = vi.fn();
         const source = useVideoSource({
             fetchImpl: statusFetch(409),
             media: () => fakeMedia(),
             mimeType: () => null,
             onError,
-            onResolving,
             pageOrigin: PAGE,
             src: () => '/api/media/proxy/tok',
             useHls: () => false,
         });
         source.onMediaError();
         await settle();
-        expect(onResolving).toHaveBeenCalledTimes(1);
         expect(onError).not.toHaveBeenCalled();
     });
 
     it('reports any other proxy failure as an error', async () => {
         const onError = vi.fn();
-        const onResolving = vi.fn();
         const source = useVideoSource({
             fetchImpl: statusFetch(502),
             media: () => fakeMedia(),
             mimeType: () => null,
             onError,
-            onResolving,
             pageOrigin: PAGE,
             src: () => '/api/media/proxy/tok',
             useHls: () => false,
         });
         source.onMediaError();
         await settle();
-        expect(onResolving).not.toHaveBeenCalled();
         expect(onError).toHaveBeenCalledTimes(1);
     });
 
-    it('gives up on a resolve that never delivers a new source', async () => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-        try {
-            const onError = vi.fn();
-            const source = useVideoSource({
-                fetchImpl: statusFetch(409),
-                media: () => fakeMedia(),
-                mimeType: () => null,
-                onError,
-                onResolving: () => undefined,
-                pageOrigin: PAGE,
-                src: () => '/api/media/proxy/tok',
-                useHls: () => false,
-            });
-            source.onMediaError();
-            await settle();
-            expect(onError).not.toHaveBeenCalled();
-            vi.advanceTimersByTime(RESOLVING_TIMEOUT_MS);
-            expect(onError).toHaveBeenCalledTimes(1);
-        } finally {
-            vi.useRealTimers();
-        }
+    it('waits on an hls failure whose response was a proxy 409', () => {
+        const onError = vi.fn();
+        const source = useVideoSource({
+            fetchImpl: statusFetch(200),
+            media: () => fakeMedia(),
+            mimeType: () => null,
+            onError,
+            pageOrigin: PAGE,
+            src: () => '/api/media/proxy/master',
+            useHls: () => true,
+        });
+        const failure = new ErrorEvent('error', {
+            error: { data: { response: { code: 409 } } },
+            message: 'level load failed',
+        });
+        source.onMediaError(failure);
+        expect(onError).not.toHaveBeenCalled();
+    });
+
+    it('reports an hls failure that is not a proxy 409 as an error', async () => {
+        const onError = vi.fn();
+        const source = useVideoSource({
+            fetchImpl: statusFetch(200),
+            media: () => fakeMedia(),
+            mimeType: () => null,
+            onError,
+            pageOrigin: PAGE,
+            src: () => '/api/media/proxy/master',
+            useHls: () => true,
+        });
+        const failure = new ErrorEvent('error', {
+            error: { data: { response: { code: 500 } } },
+            message: 'level load failed',
+        });
+        source.onMediaError(failure);
+        await settle();
+        expect(onError).toHaveBeenCalledTimes(1);
     });
 });

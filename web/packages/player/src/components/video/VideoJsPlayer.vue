@@ -87,7 +87,6 @@ type PlayerEvent =
     | 'timeupdate'
     | 'ended'
     | 'error'
-    | 'resolving'
     | 'autoplay-blocked';
 
 const emit = defineEmits<{
@@ -280,7 +279,6 @@ const { isHlsMedia, crossOrigin, applySource, onMediaError, cancel } = useVideoS
     media: () => mediaRef.value,
     mimeType: () => props.mimeType,
     onError: () => emit('error'),
-    onResolving: () => emit('resolving'),
     src: () => props.src,
     useHls: () => props.useHls,
 });

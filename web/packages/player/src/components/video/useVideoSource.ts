@@ -15,9 +15,6 @@ export interface HlsJsMedia extends PlayableMedia {
     source: { src: string; type?: string } | null;
 }
 
-/** How long a proxy source may wait for its re-resolved link before it is an error. */
-export const RESOLVING_TIMEOUT_MS = 30_000;
-
 const PROXY_PREFIX = '/api/media/proxy/';
 
 interface VideoSourceOptions {
@@ -31,8 +28,6 @@ interface VideoSourceOptions {
     media: () => PlayableMedia | null;
     /** A source that truly failed (not just the CORS attempt). */
     onError: () => void;
-    /** A proxy source whose upstream link expired: the server is re-resolving it. */
-    onResolving?: () => void;
     /** Origin to compare sources against; the page's by default. */
     pageOrigin?: string;
     /** Fetch used for the proxy status probe; the global fetch by default. */
@@ -48,9 +43,6 @@ interface VideoSourceState {
     /** The resolved playback engine. */
     isHlsMedia: Ref<boolean>;
     pageOrigin: string;
-    /** The proxy source whose re-resolve is awaited, and the bound on that wait. */
-    resolvingSrc: string | null;
-    resolvingTimer: ReturnType<typeof setTimeout> | null;
     /** Latest request wins: a slow HEAD for an old source never overwrites a newer one. */
     sourceSeq: number;
 }
@@ -64,8 +56,6 @@ function createState(options: VideoSourceOptions): VideoSourceState {
         fetchStatus: options.fetchImpl ?? fetch,
         isHlsMedia: ref(options.useHls()),
         pageOrigin: options.pageOrigin ?? window.location.origin,
-        resolvingSrc: null,
-        resolvingTimer: null,
         sourceSeq: 0,
     };
 }
@@ -78,16 +68,7 @@ function wantsCrossOrigin(
     return src !== corsRejectedFor && isCrossOriginSource(src, pageOrigin);
 }
 
-function clearResolving(state: VideoSourceState): void {
-    state.resolvingSrc = null;
-    if (state.resolvingTimer !== null) {
-        clearTimeout(state.resolvingTimer);
-        state.resolvingTimer = null;
-    }
-}
-
-// One-byte GET of a proxy source. An expired upstream link answers 409,
-// and that answer starts the server-side re-resolve. The body is dropped unread.
+// One-byte GET of a proxy source. The body is dropped unread.
 async function proxyStatus(state: VideoSourceState, src: string): Promise<number | null> {
     try {
         const response = await state.fetchStatus(src, { headers: { Range: 'bytes=0-0' } });
@@ -98,41 +79,32 @@ async function proxyStatus(state: VideoSourceState, src: string): Promise<number
     }
 }
 
-function scheduleResolvingTimeout(
-    options: VideoSourceOptions,
-    state: VideoSourceState,
-    src: string,
-): void {
-    state.resolvingTimer = setTimeout(() => {
-        state.resolvingTimer = null;
-        if (state.resolvingSrc === src) {
-            state.resolvingSrc = null;
-            options.onError();
-        }
-    }, RESOLVING_TIMEOUT_MS);
-}
-
-// A failed proxy source: a 409 means the item's link expired and the server
-// is re-resolving it, so the viewer sees "resolving" until the new source
-// arrives (applySource clears it). Any other answer is a real failure. The
-// wait is bounded by RESOLVING_TIMEOUT_MS.
+// A failed proxy source. A 409 means the item's upstream link expired. The
+// server re-resolves it and reports the refresh in the room (the item's
+// ingest status); the refreshed link arrives as a new source, so this viewer
+// only waits. Any other answer is a real failure.
 async function onProxyError(
     options: VideoSourceOptions,
     state: VideoSourceState,
     src: string,
 ): Promise<void> {
     const status = await proxyStatus(state, src);
-    if (src !== options.src()) {
+    if (src !== options.src() || status === 409) {
         return;
     }
-    if (status !== 409 || options.onResolving === undefined) {
-        options.onError();
-        return;
+    options.onError();
+}
+
+// hls.js reports a fatal load failure as an ErrorEvent whose `error.data` holds
+// the failed response. Its status is the answer for the request that failed,
+// which can be a variant playlist rather than the source URL the probe checks.
+function failedResponseStatus(event: Event | undefined): number | null {
+    if (!(event instanceof ErrorEvent)) {
+        return null;
     }
-    clearResolving(state);
-    state.resolvingSrc = src;
-    options.onResolving();
-    scheduleResolvingTimeout(options, state, src);
+    const failure = event.error as { data?: { response?: { code?: unknown } } } | null;
+    const code = failure?.data?.response?.code;
+    return typeof code === 'number' ? code : null;
 }
 
 // Switch the engine ref, then wait a tick so the media element is re-rendered
@@ -215,9 +187,6 @@ function applySource(options: VideoSourceOptions, state: VideoSourceState): void
     if (src === '') {
         return;
     }
-    if (src !== state.resolvingSrc) {
-        clearResolving(state);
-    }
     const seq = ++state.sourceSeq;
     void loadSource(options, state, { seq, src });
 }
@@ -237,8 +206,12 @@ function retryWithoutCors(options: VideoSourceOptions, state: VideoSourceState, 
 
 // A load refused in CORS mode (a host without CORS headers) is retried
 // without the attribute; the glow stays off for that source.
-function onMediaError(options: VideoSourceOptions, state: VideoSourceState): void {
+function onMediaError(options: VideoSourceOptions, state: VideoSourceState, event?: Event): void {
     const src = options.src();
+    // An expired link: the server refreshes it and the room shows that status.
+    if (src.startsWith(PROXY_PREFIX) && failedResponseStatus(event) === 409) {
+        return;
+    }
     if (state.crossOrigin.value && state.corsRejectedFor !== src) {
         retryWithoutCors(options, state, src);
         return;
@@ -253,7 +226,6 @@ function onMediaError(options: VideoSourceOptions, state: VideoSourceState): voi
 // Drop any in-flight load (the media element is going away).
 function cancelLoad(state: VideoSourceState): void {
     state.sourceSeq += 1;
-    clearResolving(state);
 }
 
 export function useVideoSource(options: VideoSourceOptions) {
@@ -263,6 +235,6 @@ export function useVideoSource(options: VideoSourceOptions) {
         cancel: () => cancelLoad(state),
         crossOrigin: state.crossOrigin,
         isHlsMedia: state.isHlsMedia,
-        onMediaError: () => onMediaError(options, state),
+        onMediaError: (event?: Event) => onMediaError(options, state, event),
     };
 }

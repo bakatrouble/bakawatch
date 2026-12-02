@@ -2,7 +2,6 @@
 // room's local-* / presence emits, using the echo guard, seek lockout and
 // buffering state kept by useRoomPlayerSync.
 
-import { useRoomToast } from '@bakawatch/shared/composables/useRoomToast.ts';
 import { reportUiError } from '@bakawatch/shared/telemetry/ui-error.ts';
 import { type Ref, watch } from 'vue';
 
@@ -12,8 +11,6 @@ import { dismissPlayerError } from '../skin/usePlayerSkin';
 import type { VideoJsPlayerApi } from '../video/VideoJsPlayer.vue';
 import type { RoomPlayerEmits } from './room-player-types';
 import type { RoomPlayerSync } from './useRoomPlayerSync';
-
-const RESOLVING_TOAST_ID = 'room-resolving';
 
 interface RoomPlayerMediaEventsOptions {
     sync: RoomPlayerSync;
@@ -34,7 +31,6 @@ interface MediaEventContext {
     emit: RoomPlayerEmits;
     options: RoomPlayerMediaEventsOptions;
     sync: RoomPlayerSync;
-    toasts: ReturnType<typeof useRoomToast>;
     volume: { apply: () => void };
 }
 
@@ -48,16 +44,11 @@ function sourceAttached(sync: RoomPlayerSync): boolean {
     return media === null || media.currentSrc !== '';
 }
 
-function clearResolving(toasts: ReturnType<typeof useRoomToast>): void {
-    toasts.clearProgress(RESOLVING_TOAST_ID);
-}
-
 // Playback is running again on an element without an error: drop the
 // presence error and the engine's error dialog left by an earlier failed
 // load (a transient start error that recovered must not stay on screen).
 function clearRecoveredError(context: MediaEventContext): void {
-    const { sync, toasts } = context;
-    clearResolving(toasts);
+    const { sync } = context;
     const media = sync.mediaElement();
     if (!media || media.error !== null) {
         return;
@@ -158,7 +149,7 @@ function createPlaybackHandlers(context: MediaEventContext) {
 }
 
 function createStatusHandlers(context: MediaEventContext) {
-    const { emit, options, sync, toasts, volume } = context;
+    const { emit, options, sync, volume } = context;
 
     function onPlaying(): void {
         if (sync.isBuffering()) {
@@ -187,26 +178,11 @@ function createStatusHandlers(context: MediaEventContext) {
         sync.logTransition('loading-start', sync.readTimeSec());
         sync.setBuffering(true);
         sync.setMediaError(null);
-        clearResolving(toasts);
         volume.apply();
-    }
-
-    // The item's link expired and the server is re-resolving it. Not a playback
-    // error: the viewer sees a "Resolving" toast, the engine's error dialog is
-    // dismissed, and nothing is reported to the room. The toast clears when the
-    // new source loads, or when the wait ends in an error.
-    function onMediaResolving(): void {
-        sync.setMediaError(null);
-        dismissPlayerError(sync.mediaElement());
-        toasts.progress(RESOLVING_TOAST_ID, {
-            description: 'The link for this item expired. Getting a fresh one.',
-            title: 'Resolving...',
-        });
     }
 
     // Reached only after the source's own retry gave up (see useVideoSource).
     function onMediaError(): void {
-        clearResolving(toasts);
         // The click-to-play prompt answers an autoplay refusal only. Over an
         // error dialog it would sit on top of the dialog, and a click cannot
         // fix a failed load, so the prompt is dropped here.
@@ -222,7 +198,7 @@ function createStatusHandlers(context: MediaEventContext) {
         emit('presence-change');
     }
 
-    return { onCanplay, onLoadstart, onMediaError, onMediaResolving, onPlaying };
+    return { onCanplay, onLoadstart, onMediaError, onPlaying };
 }
 
 function endedPosition(context: MediaEventContext, media: HTMLVideoElement | null): number {
@@ -263,6 +239,11 @@ function createEndHandlers(context: MediaEventContext) {
     // and nudge presence so the room shows the paused state.
     function onAutoplayBlocked(): void {
         playerLog('local', 'autoplay-blocked', mediaSnapshot(sync.mediaElement()));
+        // An error dialog is up: a click cannot fix a failed load, and the
+        // prompt would sit over the dialog.
+        if (sync.getMediaError() !== null) {
+            return;
+        }
         autoplayBlocked.value = true;
         emit('presence-change');
     }
@@ -296,7 +277,6 @@ export function useRoomPlayerMediaEvents(options: RoomPlayerMediaEventsOptions) 
         emit,
         options,
         sync,
-        toasts: useRoomToast(),
         volume,
     };
 

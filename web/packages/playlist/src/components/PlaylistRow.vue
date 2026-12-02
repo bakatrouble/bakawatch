@@ -182,7 +182,10 @@ function positionText(): string {
                 class="playlist-row-status flex items-center gap-1 text-xs text-muted-foreground"
             >
                 <loader-circle
-                    v-if="describePlaylistRow(itemProp).statusKind === 'resolving'"
+                    v-if="
+                        describePlaylistRow(itemProp).statusKind === 'resolving' ||
+                        describePlaylistRow(itemProp).statusKind === 'refreshing'
+                    "
                     class="size-3.5 animate-spin"
                     aria-hidden="true"
                 />
