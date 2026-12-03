@@ -248,3 +248,21 @@ fn every_track_url_carries_the_key_and_no_other_secret() {
         assert!(bakawatch_media::model::carries_api_key(&url), "{url}");
     }
 }
+
+#[test]
+fn tracks_sharing_a_label_get_distinct_labels() {
+    let tracks = (server())
+        .source_tracks(
+            ITEM,
+            SOURCE,
+            &streams(&json!([
+                {"Type": "Subtitle", "Index": 1, "Language": "eng", "Title": "full", "Codec": "srt", "IsDefault": false},
+                {"Type": "Subtitle", "Index": 2, "Language": "jpn", "Title": "full", "Codec": "srt", "IsDefault": false},
+                {"Type": "Subtitle", "Index": 3, "Language": "rus", "Title": "full", "Codec": "ass", "IsDefault": false}
+            ])),
+            &[],
+        )
+        .expect("tracks");
+    let labels: Vec<&str> = tracks.text.iter().map(|t| t.label.as_str()).collect();
+    assert_eq!(labels, ["full", "full #2", "full #3"]);
+}

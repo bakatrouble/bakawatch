@@ -40,6 +40,15 @@ function findMedia(): HTMLVideoElement | null {
     return (host?.querySelector('video, hlsjs-video') as HTMLVideoElement | null) ?? null;
 }
 
+// JASSUB needs a real HTMLVideoElement (requestVideoFrameCallback). <hlsjs-video> is a
+// wrapper whose <video> lives in its shadow root.
+function videoElementOf(el: HTMLVideoElement): HTMLVideoElement {
+    if (el instanceof HTMLVideoElement) {
+        return el;
+    }
+    return el.shadowRoot?.querySelector('video') ?? el;
+}
+
 async function stopRenderer(): Promise<void> {
     generation += 1;
     const current = renderer;
@@ -64,7 +73,7 @@ async function attach(el: HTMLVideoElement, token: number): Promise<void> {
     if (token !== generation || media !== el) {
         return;
     }
-    renderer = createAssRenderer(el, track.src, track.fonts);
+    renderer = createAssRenderer(videoElementOf(el), track.src, track.fonts);
     rendererKey = wantedKey.value;
 }
 

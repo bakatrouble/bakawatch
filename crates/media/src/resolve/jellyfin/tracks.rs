@@ -281,6 +281,20 @@ impl JellyfinServer {
                 needs_mint: true,
             });
         }
+        unique_labels(&mut out);
         Ok((out, unavailable))
+    }
+}
+
+/// The player picks a track by its label, so two tracks must never share one:
+/// the second and later duplicates get ` #n` (the first keeps its name).
+fn unique_labels(tracks: &mut [TextTrack]) {
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for track in tracks {
+        let count = seen.entry(track.label.clone()).or_insert(0);
+        *count += 1;
+        if *count > 1 {
+            track.label = format!("{} #{count}", track.label);
+        }
     }
 }
