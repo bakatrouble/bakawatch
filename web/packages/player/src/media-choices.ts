@@ -20,6 +20,10 @@ export interface CaptionChoice {
     label: string;
     language: string | null;
     kind: string;
+    /** Served format: `vtt` (native cues), or `ass` / `ssa` (rendered by the overlay). */
+    format: string;
+    /** Fonts a styled track is drawn with (proxied URLs); empty for WebVTT. */
+    fonts: string[];
     isDefault: boolean;
     src: string;
 }
@@ -121,6 +125,13 @@ function parseStreams(raw: unknown): StreamChoice[] {
     return streams;
 }
 
+// Non-empty string entries of a list; anything else is skipped.
+function asStrings(raw: unknown): string[] {
+    return Array.isArray(raw)
+        ? raw.filter((entry): entry is string => typeof entry === 'string' && entry !== '')
+        : [];
+}
+
 function parseCaptions(raw: unknown): CaptionChoice[] {
     if (!Array.isArray(raw)) {
         return [];
@@ -131,6 +142,8 @@ function parseCaptions(raw: unknown): CaptionChoice[] {
         const id = item ? asId(item.id) : null;
         if (item && id) {
             captions.push({
+                fonts: asStrings(item.fonts),
+                format: asString(item.type) ?? 'vtt',
                 id,
                 isDefault: item.isDefault === true,
                 kind: asString(item.kind) ?? 'subtitles',

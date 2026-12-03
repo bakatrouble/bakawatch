@@ -20,6 +20,7 @@ fn caption_track(id: &str, src: &str, lang: &str) -> TextTrack {
         kind: TrackKind::Captions,
         track_type: "vtt".to_owned(),
         is_default: false,
+        fonts: Vec::new(),
         needs_mint: true,
     }
 }

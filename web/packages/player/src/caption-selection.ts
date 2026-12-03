@@ -19,6 +19,11 @@ export type CaptionPick = { kind: 'off' } | { kind: 'on' } | { kind: 'track'; la
 export const DEFAULT_CAPTION_SELECTION: CaptionSelection = { kind: 'default' };
 export const CAPTIONS_OFF_SELECTION: CaptionSelection = { kind: 'off' };
 
+// Styled subtitle formats: the overlay renders them, the native engine cannot.
+export function isAssFormat(format: string): boolean {
+    return format === 'ass' || format === 'ssa';
+}
+
 function defaultCaptionTrack(tracks: readonly CaptionChoice[]): CaptionChoice | null {
     return tracks.find((track) => track.isDefault) ?? tracks[0] ?? null;
 }
@@ -79,6 +84,19 @@ export function captionLabelForSelection(
         return tracks.find((track) => track.id === selection.id)?.label ?? null;
     }
     return defaultCaptionTrack(tracks)?.label ?? null;
+}
+
+// The styled (ASS/SSA) track the selection shows, which the overlay renders;
+// null when captions are off or the selection names a WebVTT track.
+export function assCaptionForSelection(
+    selection: CaptionSelection,
+    tracks: readonly CaptionChoice[],
+): CaptionChoice | null {
+    const label = captionLabelForSelection(selection, tracks);
+    if (label === null) {
+        return null;
+    }
+    return tracks.find((track) => isAssFormat(track.format) && track.label === label) ?? null;
 }
 
 // The language a user's track pick records: the BCP-47 tag, or the label

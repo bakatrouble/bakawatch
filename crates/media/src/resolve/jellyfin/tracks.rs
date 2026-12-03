@@ -8,9 +8,11 @@
 //!   a synthetic master, needs audio-only renditions Jellyfin was not
 //!   verified to serve for video items; option (b) reuses the verified
 //!   master shape, see the card's spike note.)
-//! * text subtitles (srt, subrip, ass, ssa, vtt, webvtt) become `textTracks`
-//!   as Jellyfin's WebVTT conversion. ASS styling is lost in that conversion.
-//!   External subtitle files are streams too and take the same path.
+//! * text subtitles (srt, subrip, ass, ssa, vtt, webvtt) become `textTracks`.
+//!   Every format but ASS/SSA is served as Jellyfin's WebVTT conversion. ASS
+//!   and SSA are served raw (`Stream.ass` / `Stream.ssa`) so the player can
+//!   render their styling; their track `type` is the format. External
+//!   subtitle files are streams too and take the same path.
 //! * image subtitles (PGS, VobSub, DVB, ...) are not burned in. Their labels
 //!   are returned as unavailable.
 //!
@@ -50,6 +52,31 @@ pub struct MediaStreamDto {
     is_default: bool,
 }
 
+/// One `MediaSources[].MediaAttachments` entry: the embedded files of a source
+/// (fonts for styled subtitles, among others).
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct MediaAttachmentDto {
+    #[serde(default)]
+    index: Option<i64>,
+    #[serde(default)]
+    file_name: Option<String>,
+    #[serde(default)]
+    mime_type: Option<String>,
+}
+
+/// Font extensions libass loads; other attachments are not fonts for it.
+const FONT_EXTENSIONS: &[&str] = &[".ttf", ".otf", ".woff", ".woff2"];
+
+impl MediaAttachmentDto {
+    /// A font: a font MIME type, or a font file name with a loadable extension.
+    fn is_font(&self) -> bool {
+        let mime = self.mime_type.as_deref().unwrap_or_default().to_lowercase();
+        let name = self.file_name.as_deref().unwrap_or_default().to_lowercase();
+        mime.contains("font") || FONT_EXTENSIONS.iter().any(|ext| name.ends_with(ext))
+    }
+}
+
 /// The audio and subtitle lists of one media source.
 #[derive(Debug, Default, PartialEq)]
 pub struct SourceTracks {
@@ -59,6 +86,15 @@ pub struct SourceTracks {
     pub text: Vec<TextTrack>,
     /// Labels of subtitles that cannot be served as text.
     pub unavailable: Vec<String>,
+}
+
+/// The audio stream the player starts on: the first audio track it lists
+/// (flagged default, else the first stream). `None` without an audio stream.
+#[must_use]
+pub fn default_audio_index(streams: &[MediaStreamDto]) -> Option<i64> {
+    default_first(of_kind(streams, "Audio"))
+        .first()
+        .and_then(|stream| stream.index)
 }
 
 /// Streams of one Jellyfin `Type` that have an index.
@@ -90,6 +126,16 @@ fn is_text_codec(codec: Option<&str>) -> bool {
             .iter()
             .any(|known| codec.eq_ignore_ascii_case(known))
     })
+}
+
+/// The format a text subtitle is served in: the styled ASS/SSA codecs stay
+/// raw, every other text codec is Jellyfin's WebVTT conversion.
+fn served_format(codec: Option<&str>) -> &'static str {
+    match codec {
+        Some(codec) if codec.eq_ignore_ascii_case("ass") => "ass",
+        Some(codec) if codec.eq_ignore_ascii_case("ssa") => "ssa",
+        _ => "vtt",
+    }
 }
 
 impl MediaStreamDto {
@@ -126,9 +172,11 @@ impl JellyfinServer {
         item_id: &str,
         source_id: &str,
         streams: &[MediaStreamDto],
+        attachments: &[MediaAttachmentDto],
     ) -> Result<SourceTracks, ResolveFailure> {
         let audio = self.audio_tracks(item_id, source_id, streams)?;
-        let (text, unavailable) = self.text_tracks(item_id, source_id, streams)?;
+        let fonts = self.font_urls(item_id, source_id, attachments)?;
+        let (text, unavailable) = self.text_tracks(item_id, source_id, streams, &fonts)?;
         Ok(SourceTracks {
             audio,
             text,
@@ -163,11 +211,33 @@ impl JellyfinServer {
         Ok(out)
     }
 
+    /// Keyed attachment URLs of the source's fonts, in Jellyfin order.
+    fn font_urls(
+        &self,
+        item_id: &str,
+        source_id: &str,
+        attachments: &[MediaAttachmentDto],
+    ) -> Result<Vec<String>, ResolveFailure> {
+        let mut out = Vec::new();
+        for attachment in attachments {
+            let Some(index) = attachment.index.filter(|_| attachment.is_font()) else {
+                continue;
+            };
+            let url = self.keyed_url(
+                &format!("Videos/{item_id}/{source_id}/Attachments/{index}"),
+                &[],
+            )?;
+            out.push(url.to_string());
+        }
+        Ok(out)
+    }
+
     fn text_tracks(
         &self,
         item_id: &str,
         source_id: &str,
         streams: &[MediaStreamDto],
+        fonts: &[String],
     ) -> Result<(Vec<TextTrack>, Vec<String>), ResolveFailure> {
         let (text, image): (Vec<&MediaStreamDto>, Vec<&MediaStreamDto>) =
             of_kind(streams, "Subtitle")
@@ -183,8 +253,9 @@ impl JellyfinServer {
                 continue;
             };
             let language = stream.language();
+            let format = served_format(stream.codec.as_deref());
             let src = self.keyed_url(
-                &format!("Videos/{item_id}/{source_id}/Subtitles/{index}/Stream.vtt"),
+                &format!("Videos/{item_id}/{source_id}/Subtitles/{index}/Stream.{format}"),
                 &[],
             )?;
             out.push(TextTrack {
@@ -197,10 +268,16 @@ impl JellyfinServer {
                 label: stream.label("Subtitles"),
                 language,
                 kind: TrackKind::Subtitles,
-                track_type: "vtt".to_owned(),
+                track_type: format.to_owned(),
                 // Only a stream Jellyfin flags as default is selected by default;
                 // an unflagged subtitle never turns on by itself.
                 is_default: stream.is_default,
+                // The source's fonts, for styled tracks only.
+                fonts: if format == "vtt" {
+                    Vec::new()
+                } else {
+                    fonts.to_vec()
+                },
                 needs_mint: true,
             });
         }

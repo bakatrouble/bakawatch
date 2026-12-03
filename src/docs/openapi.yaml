@@ -3711,6 +3711,13 @@ components:
         isDefault:
           type: boolean
           description: True for the original-language track (else the first track).
+        fonts:
+          type: array
+          items:
+            type: string
+          description: >-
+            Fonts a styled (ASS/SSA) track is drawn with, as minted proxy URLs, the
+            source's own fonts first. Empty for WebVTT and when none exist.
         needsMint:
           type: boolean
           writeOnly: true

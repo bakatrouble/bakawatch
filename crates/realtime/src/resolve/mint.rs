@@ -137,6 +137,7 @@ where
 {
     let mut out = Vec::with_capacity(tracks.len());
     for mut track in tracks {
+        track.fonts = mint_font_srcs(store, dns, target, &track.fonts).await;
         if !must_mint(&track.src) {
             out.push(track);
             continue;
@@ -150,6 +151,31 @@ where
             Err(e) => {
                 tracing::warn!(error = %e, "caption track mint failed; dropping track");
             }
+        }
+    }
+    out
+}
+
+/// Mint a styled track's font URLs; a font that fails to mint is dropped
+/// (the track still draws, in the default font), never sent raw.
+async fn mint_font_srcs<D>(
+    store: &Store,
+    dns: &D,
+    target: &MintTarget<'_>,
+    fonts: &[String],
+) -> Vec<String>
+where
+    D: DnsLookup,
+{
+    let mut out = Vec::with_capacity(fonts.len());
+    for font in fonts {
+        if !must_mint(font) {
+            out.push(font.clone());
+            continue;
+        }
+        match mint_track_src(store, dns, target, font).await {
+            Ok(src) => out.push(src),
+            Err(e) => tracing::warn!(error = %e, "font mint failed; dropping font"),
         }
     }
     out

@@ -94,6 +94,7 @@ impl StaleResolve for FakeResolve {
                 kind: TrackKind::Subtitles,
                 track_type: "vtt".to_owned(),
                 is_default: true,
+                fonts: Vec::new(),
                 needs_mint: false,
             }],
             audio_tracks: Vec::new(),

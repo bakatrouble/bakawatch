@@ -1,0 +1,111 @@
+<script setup lang="ts">
+// Styled subtitle overlay: draws the viewer's chosen ASS/SSA track over the video. WebVTT
+// tracks stay on the native cue path (SkinSubtitles); this renders nothing for them.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
+import type { AssRenderer } from '../../ass-renderer';
+import { type CaptionSelection, assCaptionForSelection } from '../../caption-selection';
+import type { CaptionChoice } from '../../media-choices';
+
+const { captions, caption } = defineProps<{
+    captions: CaptionChoice[];
+    caption: CaptionSelection;
+}>();
+
+const rootRef = ref<HTMLElement | null>(null);
+const wanted = computed(() => assCaptionForSelection(caption, captions));
+// The track and its fonts: a change to either rebuilds the engine.
+const wantedKey = computed(() => {
+    const track = wanted.value;
+    return track ? JSON.stringify([track.src, track.fonts]) : null;
+});
+
+let renderer: AssRenderer | null = null;
+let media: HTMLVideoElement | null = null;
+let rendererKey: string | null = null;
+// Bumped on every change so a slow engine load never attaches to a stale video or track.
+let generation = 0;
+let observer: MutationObserver | null = null;
+
+function isSameOriginUrl(src: string): boolean {
+    try {
+        return new URL(src, window.location.href).origin === window.location.origin;
+    } catch {
+        return false;
+    }
+}
+
+function findMedia(): HTMLVideoElement | null {
+    const host = rootRef.value?.closest('video-player');
+    return (host?.querySelector('video, hlsjs-video') as HTMLVideoElement | null) ?? null;
+}
+
+async function stopRenderer(): Promise<void> {
+    generation += 1;
+    const current = renderer;
+    renderer = null;
+    rendererKey = null;
+    if (current !== null) {
+        try {
+            await current.destroy();
+        } catch {
+            // Engine already torn down.
+        }
+    }
+}
+
+async function attach(el: HTMLVideoElement, token: number): Promise<void> {
+    const track = wanted.value;
+    if (track === null || !isSameOriginUrl(track.src)) {
+        return;
+    }
+    // Loaded on first use only, so the WASM engine never ships with other pages.
+    const { createAssRenderer } = await import('../../ass-renderer');
+    if (token !== generation || media !== el) {
+        return;
+    }
+    renderer = createAssRenderer(el, track.src, track.fonts);
+    rendererKey = wantedKey.value;
+}
+
+// Brings the overlay in line with the selection and the current media element: nothing
+// while captions are off or a WebVTT track is chosen; otherwise one engine per (video, track).
+async function sync(): Promise<void> {
+    const el = findMedia();
+    if (el === media && wantedKey.value === rendererKey) {
+        return;
+    }
+    media = el;
+    await stopRenderer();
+    if (wanted.value !== null && el !== null) {
+        await attach(el, generation);
+    }
+}
+
+watch(wantedKey, () => void sync());
+
+onMounted(() => {
+    void sync();
+    // The engine swaps its video element on source changes; re-check when it does.
+    const host = rootRef.value?.closest('video-player');
+    if (host && typeof MutationObserver !== 'undefined') {
+        observer = new MutationObserver(() => void sync());
+        try {
+            observer.observe(host, { childList: true, subtree: true });
+        } catch {
+            observer = null;
+        }
+    }
+});
+
+onBeforeUnmount(() => {
+    observer?.disconnect();
+    observer = null;
+    void stopRenderer();
+    media = null;
+});
+</script>
+
+<template>
+    <div ref="rootRef" class="hidden" aria-hidden="true" />
+</template>

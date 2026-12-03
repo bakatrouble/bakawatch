@@ -54,6 +54,10 @@ pub struct TextTrack {
     pub track_type: String,
     /// True for the original-language track (else the first track).
     pub is_default: bool,
+    /// Fonts a styled (ASS/SSA) track is drawn with, as minted proxy URLs,
+    /// the source's own fonts first. Empty for WebVTT and when none exist.
+    #[serde(default)]
+    pub fonts: Vec<String>,
     /// True while `src` is unminted. Skipped on the wire (server-internal
     /// mint flag, never sent to clients).
     #[serde(skip_serializing)]

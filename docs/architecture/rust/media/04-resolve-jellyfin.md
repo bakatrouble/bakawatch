@@ -85,9 +85,14 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
    as a playlist, not a single item")`; anything else →
    `MetadataFailed("unsupported Jellyfin item type: {other}")`.
 3. `media_source_id` = first media source's id, else the item id.
-4. `playable_master_url(server, item_id, media_source_id, audio)`.
+4. Video items: `video_master_url(..., default_audio_index(streams))`, so the
+   playing audio is the first track the player lists (never Jellyfin's own
+   default pick). Audio items: `audio_master_url`.
 5. Tracks via `tracks::source_tracks` (empty `SourceTracks::default()` for
-   audio items).
+   audio items). Attachments are fonts for styled tracks: ASS/SSA tracks carry
+   `fonts` = keyed `Videos/{item}/{source}/Attachments/{index}` URLs of the
+   font attachments (`MediaAttachments` with a font MIME type or a
+   `.ttf`/`.otf`/`.woff`/`.woff2` name); the mint step proxies them.
 6. Thumbnail: keyed `Items/{id}/Images/Primary` when the item has a `Primary`
    image tag, else `None`.
 7. Builds `ResolvedMedia`: `source_url` = key-free item page, `playable_url` =
@@ -107,7 +112,7 @@ non-success status). No message carries the key.
 | --- | --- | --- | --- | --- |
 | `fetch_item` | `pub(super) async (server, item_id) -> Result<ItemDto, ResolveFailure>` | `get_json("Items", [("ids", id), ("Fields", ITEM_FIELDS)])`, first item; empty → not-found | HTTP GET | as `get_json` |
 | `get_json` | `pub(super) async <T: DeserializeOwned>(server, path, pairs) -> Result<T, ResolveFailure>` | Builds the egress buffered client, `keyed_url`, sends GET; maps 404 → not found, 401/403 → "Jellyfin rejected the configured API key", other non-success → "Jellyfin answered HTTP {code}", body parse failure → "unexpected response from Jellyfin" | HTTP GET through the egress | `MetadataFailed`, `SourceUnreachable` |
-| `playable_master_url` (private) | `(server, item_id, media_source_id, audio) -> Result<Url, ResolveFailure>` | Audio items: `Audio/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `AudioCodec=aac`, `SegmentContainer=ts`, `MaxStreamingBitrate`. Video: delegates to `video_master_url` with no audio index | none | URL build failure (`MetadataFailed`) |
+| `audio_master_url` (private) | `(server, item_id, media_source_id) -> Result<Url, ResolveFailure>` | Audio items: `Audio/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `AudioCodec=aac`, `SegmentContainer=ts`, `MaxStreamingBitrate`. Video items use `video_master_url` directly | none | URL build failure (`MetadataFailed`) |
 | `video_master_url` | `pub(super) (server, item_id, media_source_id, audio_index: Option<i64>) -> Result<Url, ResolveFailure>` | `Videos/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `VideoCodec=h264`, `AudioCodec=aac`, `SegmentContainer=ts`, `MaxStreamingBitrate`, and `AudioStreamIndex` when an index is given | none | as above |
 | `play_session_id` (private) | `(parts: &[&str]) -> String` | SHA-256 over each part plus a NUL separator, first 16 bytes as 32 lowercase hex chars. Deterministic: a manifest re-fetch reuses the transcode job; a different choice gets a new job (Jellyfin keys the job on the session) | none | none |
 | `keyed_url` | `pub(super) (server, path, pairs) -> Result<Url, ResolveFailure>` | `{base}/{path}?{pairs...}&ApiKey={key}`; the key is always the last pair | none | `MetadataFailed("invalid Jellyfin base URL")` |
@@ -119,7 +124,7 @@ non-success status). No message carries the key.
 | Item | Shape | Purpose |
 | --- | --- | --- |
 | `MAX_LABEL_CHARS` (private) | `64` | |
-| `TEXT_CODECS` (private) | `srt, subrip, ass, ssa, vtt, webvtt` | Codecs Jellyfin serves as WebVTT |
+| `TEXT_CODECS` (private) | `srt, subrip, ass, ssa, vtt, webvtt` | Text codecs; `served_format` (private) keeps `ass`/`ssa` raw and maps every other one to `vtt` |
 | `MediaStreamDto` | `Type`→`kind`, `index`, `language`, `title`, `display_title`, `codec`, `is_default` | One `MediaStreams` entry |
 | `SourceTracks` | `{ audio: Vec<AudioTrack>, text: Vec<TextTrack>, unavailable: Vec<String> }` | Lists for one media source |
 
@@ -127,7 +132,7 @@ non-success status). No message carries the key.
 | --- | --- | --- | --- |
 | `source_tracks` | `(server, item_id, source_id, streams) -> Result<SourceTracks, ResolveFailure>` | `audio_tracks` + `text_tracks` | URL build failure |
 | `audio_tracks` (private) | same inputs → `Result<Vec<AudioTrack>, _>` | Streams of type `Audio` with an index, default first; each `src = video_master_url(..., Some(index))` with `AudioStreamIndex`, `id = index`, label, BCP-47 language, `is_default = position == 0`, `auto_dubbed: false` | URL build |
-| `text_tracks` (private) | → `Result<(Vec<TextTrack>, Vec<String>), _>` | Subtitle streams split into text and image codecs. Image labels become `unavailable`. Text tracks: `src` = `Videos/{item}/{source}/Subtitles/{index}/Stream.vtt` (keyed), `id = "{lang}-{position+1}"` (`track` when none), `track_type "vtt"`, `kind Subtitles`, `is_default` only when the stream is flagged default, `needs_mint: true` | URL build |
+| `text_tracks` (private) | → `Result<(Vec<TextTrack>, Vec<String>), _>` | Subtitle streams split into text and image codecs. Image labels become `unavailable`. Text tracks: `src` = `Videos/{item}/{source}/Subtitles/{index}/Stream.{format}` (keyed; format `vtt`, `ass` or `ssa`), `id = "{lang}-{position+1}"` (`track` when none), `track_type` = format, `kind Subtitles`, `is_default` only when the stream is flagged default, `needs_mint: true` | URL build |
 | `of_kind` (private) | `(streams, kind) -> Vec<&MediaStreamDto>` | Case-insensitive type match, index required | none |
 | `default_first` (private) | `(Vec<&MediaStreamDto>) -> Vec<&MediaStreamDto>` | Moves the flagged default to the front (first stream when none is flagged) | none |
 | `is_text_codec` (private) | `(Option<&str>) -> bool` | In `TEXT_CODECS` | none |

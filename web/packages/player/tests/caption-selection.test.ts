@@ -24,7 +24,16 @@ function track({
     label: string;
     language: string | null;
 }): CaptionChoice {
-    return { id, isDefault, kind: 'subtitles', label, language, src: '/api/media/vtt' };
+    return {
+        fonts: [],
+        format: 'vtt',
+        id,
+        isDefault,
+        kind: 'subtitles',
+        label,
+        language,
+        src: '/api/media/vtt',
+    };
 }
 
 const TRACKS = [

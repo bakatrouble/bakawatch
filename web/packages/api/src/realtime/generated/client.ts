@@ -412,6 +412,8 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           type: string;
           /** True for the original-language track (else the first track). */
           isDefault: boolean;
+          /** Fonts a styled (ASS/SSA) track is drawn with, as minted proxy URLs, the source's own fonts first. Empty for WebVTT and when none exist. */
+          fonts?: string[];
           /** True while `src` is unminted. Skipped on the wire (server-internal mint flag, never sent to clients). */
           needsMint?: boolean;
         })[];
@@ -839,6 +841,8 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           type: string;
           /** True for the original-language track (else the first track). */
           isDefault: boolean;
+          /** Fonts a styled (ASS/SSA) track is drawn with, as minted proxy URLs, the source's own fonts first. Empty for WebVTT and when none exist. */
+          fonts?: string[];
           /** True while `src` is unminted. Skipped on the wire (server-internal mint flag, never sent to clients). */
           needsMint?: boolean;
         })[];

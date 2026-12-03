@@ -132,6 +132,7 @@ pub fn build_text_tracks(
                 },
                 track_type: track.extension.as_str().to_owned(),
                 is_default: index == 0,
+                fonts: Vec::new(),
                 needs_mint: true,
             }
         })

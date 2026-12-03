@@ -1513,6 +1513,10 @@ export type TextTrack = {
      * True for the original-language track (else the first track).
      */
     isDefault: boolean;
+    /**
+     * Fonts a styled (ASS/SSA) track is drawn with, as minted proxy URLs, the source's own fonts first. Empty for WebVTT and when none exist.
+     */
+    fonts?: Array<string>;
 };
 
 /**
@@ -1814,6 +1818,10 @@ export type TextTrackWritable = {
      * True for the original-language track (else the first track).
      */
     isDefault: boolean;
+    /**
+     * Fonts a styled (ASS/SSA) track is drawn with, as minted proxy URLs, the source's own fonts first. Empty for WebVTT and when none exist.
+     */
+    fonts?: Array<string>;
     /**
      * True while `src` is unminted. Skipped on the wire (server-internal mint flag, never sent to clients).
      */

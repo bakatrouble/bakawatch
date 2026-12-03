@@ -14,12 +14,14 @@ import {
     type CaptionSelection,
     DEFAULT_CAPTION_SELECTION,
     captionLabelForSelection,
+    isAssFormat,
 } from '../../caption-selection';
 import type { ChapterMark } from '../../chapters';
 import type { CaptionChoice, StreamChoice } from '../../media-choices';
 import type { SponsorMark } from '../../sponsorblock';
 import { heightForStreamId } from '../../videojs-choices';
 import CustomVideoSkin from '../skin/VideoSkin.vue';
+import AssSubtitles from './AssSubtitles.vue';
 import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls';
 import { useVideoSource } from './useVideoSource';
 
@@ -123,8 +125,11 @@ function isSameOriginUrl(src: string): boolean {
     }
 }
 
+// Styled (ASS/SSA) tracks are drawn by the overlay, never as native cues.
 const playableCaptions = computed(() =>
-    props.captions.filter((track) => track.src !== '' && isSameOriginUrl(track.src)),
+    props.captions.filter(
+        (track) => track.src !== '' && !isAssFormat(track.format) && isSameOriginUrl(track.src),
+    ),
 );
 
 function wantedCaptionLabel(): string | null {
@@ -417,6 +422,7 @@ defineExpose({
                     />
                 </component>
             </custom-video-skin>
+            <ass-subtitles :captions="props.captions" :caption="props.caption" />
         </video-player>
     </div>
 </template>

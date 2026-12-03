@@ -118,6 +118,7 @@ async fn jellyfin_tracks_store_only_minted_sources() {
             kind: TrackKind::Subtitles,
             track_type: "vtt".to_owned(),
             is_default: true,
+            fonts: Vec::new(),
             needs_mint: true,
         }],
         unavailable_text_tracks: vec!["Signs (PGS)".to_owned()],

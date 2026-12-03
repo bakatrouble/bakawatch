@@ -16,7 +16,7 @@ use sha2::{Digest, Sha256};
 use url::Url;
 
 use super::JellyfinLink;
-use super::tracks::{MediaStreamDto, SourceTracks};
+use super::tracks::{MediaAttachmentDto, MediaStreamDto, SourceTracks, default_audio_index};
 use crate::config::JellyfinServer;
 use crate::model::{ResolveFailure, ResolvedMedia};
 use crate::upstream::upstream_buffered_client;
@@ -75,6 +75,8 @@ struct MediaSourceDto {
     id: String,
     #[serde(default)]
     media_streams: Vec<MediaStreamDto>,
+    #[serde(default)]
+    media_attachments: Vec<MediaAttachmentDto>,
 }
 
 /// `GET <base>/<path>?<pairs...>&ApiKey=<key>`, decoded as JSON. Status and
@@ -212,25 +214,21 @@ impl JellyfinServer {
 
     /// The item's default playable master: `Videos/{id}/master.m3u8` (or
     /// `Audio/{id}/master.m3u8` for audio items), with the transcode params.
-    fn playable_master_url(
+    fn audio_master_url(
         &self,
         item_id: &str,
         media_source_id: &str,
-        audio: bool,
     ) -> Result<Url, ResolveFailure> {
-        if audio {
-            let bitrate = MAX_STREAMING_BITRATE.to_string();
-            let session = play_session_id(&["audio", item_id, media_source_id]);
-            let pairs = [
-                ("MediaSourceId", media_source_id),
-                ("PlaySessionId", session.as_str()),
-                ("AudioCodec", "aac"),
-                ("SegmentContainer", "ts"),
-                ("MaxStreamingBitrate", bitrate.as_str()),
-            ];
-            return self.keyed_url(&format!("Audio/{item_id}/master.m3u8"), &pairs);
-        }
-        self.video_master_url(item_id, media_source_id, None)
+        let bitrate = MAX_STREAMING_BITRATE.to_string();
+        let session = play_session_id(&["audio", item_id, media_source_id]);
+        let pairs = [
+            ("MediaSourceId", media_source_id),
+            ("PlaySessionId", session.as_str()),
+            ("AudioCodec", "aac"),
+            ("SegmentContainer", "ts"),
+            ("MaxStreamingBitrate", bitrate.as_str()),
+        ];
+        self.keyed_url(&format!("Audio/{item_id}/master.m3u8"), &pairs)
     }
 }
 
@@ -283,15 +281,25 @@ impl JellyfinLink<'_> {
         let source = item.media_sources.first();
         let media_source_id =
             source.map_or_else(|| self.item_id.clone(), |source| source.id.clone());
-        let master = self
-            .server
-            .playable_master_url(&self.item_id, &media_source_id, audio)?;
-        let tracks = if audio {
-            SourceTracks::default()
+        let streams = source.map_or(&[][..], |source| source.media_streams.as_slice());
+        let attachments = source.map_or(&[][..], |source| source.media_attachments.as_slice());
+        let (master, tracks) = if audio {
+            let master = self
+                .server
+                .audio_master_url(&self.item_id, &media_source_id)?;
+            (master, SourceTracks::default())
         } else {
-            let streams = source.map_or(&[][..], |source| source.media_streams.as_slice());
-            self.server
-                .source_tracks(&self.item_id, &media_source_id, streams)?
+            // The item plays the audio track the player lists first, so the audio
+            // heard is the one the viewer sees checked (not Jellyfin's own pick).
+            let master = self.server.video_master_url(
+                &self.item_id,
+                &media_source_id,
+                default_audio_index(streams),
+            )?;
+            let tracks =
+                self.server
+                    .source_tracks(&self.item_id, &media_source_id, streams, attachments)?;
+            (master, tracks)
         };
         let thumbnail_url = if item.image_tags.contains_key("Primary") {
             Some(

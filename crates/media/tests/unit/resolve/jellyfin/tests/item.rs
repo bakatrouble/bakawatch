@@ -48,14 +48,18 @@ async fn item_tracks_come_from_the_first_media_source() {
         .map(|t| (t.id.as_str(), t.is_default))
         .collect();
     assert_eq!(audio, [("2", true), ("1", false)]);
+    // The item plays the track the player shows first, not Jellyfin's own pick.
+    let playing = Url::parse(&media.playable_url).expect("playable master");
+    assert_eq!(param(&playing, "AudioStreamIndex").as_deref(), Some("2"));
     let first = media.audio_tracks[0].src.as_deref().expect("audio src");
     let url = Url::parse(first).expect("audio master");
     assert_eq!(param(&url, "AudioStreamIndex").as_deref(), Some("2"));
     assert_eq!(param(&url, "MediaSourceId").as_deref(), Some("src1"));
     assert_eq!(param(&url, "ApiKey").as_deref(), Some(KEY));
 
-    // Each audio choice gets its own session; the base master
-    // (default audio) gets another, and each one is stable across resolves.
+    // Each audio choice gets its own session. The playing master is the
+    // first track's own master (same session, same transcode job), and each
+    // session is stable across resolves.
     let session_of = |src: &str| {
         let url = Url::parse(src).expect("track url");
         param(&url, "PlaySessionId").expect("PlaySessionId")
@@ -65,7 +69,7 @@ async fn item_tracks_come_from_the_first_media_source() {
     let base = session_of(&media.playable_url);
     assert_session_id_shape(&picked);
     assert_ne!(picked, other, "different audio index, different session");
-    assert_ne!(picked, base, "explicit pick differs from default audio");
+    assert_eq!(picked, base, "the playing master is the first track's job");
     let again = (link(&server, TRACKS))
         .resolve_link()
         .await
