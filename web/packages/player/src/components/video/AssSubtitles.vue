@@ -42,11 +42,11 @@ function findMedia(): HTMLVideoElement | null {
 
 // JASSUB needs a real HTMLVideoElement (requestVideoFrameCallback). <hlsjs-video> is a
 // wrapper whose <video> lives in its shadow root.
-function videoElementOf(el: HTMLVideoElement): HTMLVideoElement {
+function videoElementOf(el: Element): HTMLVideoElement {
     if (el instanceof HTMLVideoElement) {
         return el;
     }
-    return el.shadowRoot?.querySelector('video') ?? el;
+    return el.shadowRoot?.querySelector('video') ?? (el as HTMLVideoElement);
 }
 
 async function stopRenderer(): Promise<void> {
