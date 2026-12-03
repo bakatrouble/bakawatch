@@ -10,6 +10,7 @@ import '@videojs/html/video/player';
 import { type VideoPlayerStore, selectQuality, selectTextTrack } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { provideCaptionMenu } from '../../caption-format';
 import {
     type CaptionSelection,
     DEFAULT_CAPTION_SELECTION,
@@ -124,6 +125,9 @@ function isSameOriginUrl(src: string): boolean {
         return false;
     }
 }
+
+// The track menu lists the styled tracks and tags each caption with its format.
+provideCaptionMenu(() => ({ selection: props.caption, tracks: props.captions }));
 
 // Styled (ASS/SSA) tracks are drawn by the overlay, never as native cues.
 const playableCaptions = computed(() =>

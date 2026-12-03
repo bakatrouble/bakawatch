@@ -89,10 +89,13 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
    playing audio is the first track the player lists (never Jellyfin's own
    default pick). Audio items: `audio_master_url`.
 5. Tracks via `tracks::source_tracks` (empty `SourceTracks::default()` for
-   audio items). Attachments are fonts for styled tracks: ASS/SSA tracks carry
-   `fonts` = keyed `Videos/{item}/{source}/Attachments/{index}` URLs of the
-   font attachments (`MediaAttachments` with a font MIME type or a
-   `.ttf`/`.otf`/`.woff`/`.woff2` name); the mint step proxies them.
+   audio items). Styled (ASS/SSA) tracks then get fonts in `fonts.rs`: each
+   track's own file is fetched and its `Style` `Fontname`s and `\fn` overrides
+   are collected; only the candidates with a matching family (item font
+   attachments, then the server's fallback fonts from `FallbackFont/Fonts`) are
+   copied into the static font cache (`crates/media/src/fonts.rs`) and listed
+   as `/api/fonts/{key}`. Best-effort: a failed fetch drops that font only.
+   Fonts are never minted: the cache key is `sha256(upstream URL)`.
 6. Thumbnail: keyed `Items/{id}/Images/Primary` when the item has a `Primary`
    image tag, else `None`.
 7. Builds `ResolvedMedia`: `source_url` = key-free item page, `playable_url` =

@@ -15,7 +15,7 @@ use crate::routes::account::{self as account, me};
 use crate::routes::admin::{self, rooms as admin_rooms};
 use crate::routes::auth::{self as auth, oidc};
 use crate::routes::local::{self as local, range as local_range};
-use crate::routes::media::{check as media_check, proxy, thumbnails};
+use crate::routes::media::{check as media_check, fonts, proxy, thumbnails};
 use crate::routes::rooms::{self as rooms, create as room_create, my_rooms, playlist};
 use crate::routes::transport::problem::problem_for_status;
 use crate::routes::transport::{health, origin_guard};
@@ -124,6 +124,7 @@ impl ApiConfig {
             .merge(docs)
             .merge(proxy)
             .merge(thumbnails::router())
+            .merge(fonts::router())
             .merge(local::router());
         if let Some(handle) = ytdlp {
             let check = media_check::production_router_with_metrics(

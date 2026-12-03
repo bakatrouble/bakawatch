@@ -22,6 +22,7 @@ serde_json.workspace = true
 http.workspace = true
 tower_governor.workspace = true
 tower.workspace = true
+tower-http.workspace = true
 tower-sessions.workspace = true
 time.workspace = true
 axum-reverse-proxy.workspace = true

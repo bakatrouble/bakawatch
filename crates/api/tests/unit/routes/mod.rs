@@ -1,3 +1,4 @@
+mod fonts;
 mod http_problem;
 mod local;
 mod media_check;

@@ -43,6 +43,7 @@ pub mod config;
 pub mod duration;
 pub mod ffmpeg;
 pub mod ffprobe;
+pub mod fonts;
 pub mod local;
 pub mod model;
 pub mod proxy;

@@ -10,6 +10,7 @@
 
 mod client;
 pub mod collection;
+pub mod fonts;
 
 pub mod language;
 

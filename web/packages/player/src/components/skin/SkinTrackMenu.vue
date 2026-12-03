@@ -12,6 +12,9 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { chooseSwitchableAudio, useSwitchableAudio } from '../../audio-choices';
 import { splitMenuEntries, useAutoDubbedAudioLabels } from '../../auto-tracks';
 import { requestCaptionPick, useUnavailableCaptions } from '../../caption-choices';
+import type { CaptionMenuState } from '../../caption-format';
+import { formatToneClass, formatsByLabel, useCaptionMenu } from '../../caption-format';
+import { assCaptionForSelection, isAssFormat } from '../../caption-selection';
 import { filterTracks } from '../../track-filter';
 import { findPlayerStore } from './usePlayerSkin';
 
@@ -24,6 +27,8 @@ interface MenuEntry {
     // Listed but not selectable (image subtitles the player cannot show).
     disabled: boolean;
     note: string | null;
+    // A styled (ASS/SSA) track: drawn by the overlay, picked through the room.
+    styled?: boolean;
 }
 
 const UNAVAILABLE_NOTE = 'image subtitles not supported';
@@ -41,6 +46,12 @@ const showAuto = ref(false);
 const autoLabels = useAutoDubbedAudioLabels();
 const switchable = useSwitchableAudio();
 const unavailable = useUnavailableCaptions();
+const captionMenu = useCaptionMenu();
+const formats = computed(() => formatsByLabel(captionMenu.value.tracks));
+// The source format of a caption row (none for Off, unavailable or audio rows).
+function formatOf(entry: MenuEntry): string | null {
+    return entry.kind === null ? null : (formats.value.get(entry.label) ?? null);
+}
 const entries = ref<MenuEntry[]>([]);
 const selectedId = ref('');
 let unsubscribe: (() => void) | null = null;
@@ -102,13 +113,18 @@ function captionBadge(
     return kind === 'captions' ? 'CC' : 'SUB';
 }
 
-function readTextEntries(playerStore: VideoPlayerStore): { list: MenuEntry[]; selected: string } {
+function readTextEntries(
+    playerStore: VideoPlayerStore,
+    menu: CaptionMenuState,
+): { list: MenuEntry[]; selected: string } {
     const text = selectTextTrack(playerStore.state);
     const tracks = (text?.textTrackList ?? []).filter(
         (track) => track.kind === 'captions' || track.kind === 'subtitles',
     );
+    // Styled tracks have no engine track; the room's list supplies their rows.
+    const styled = menu.tracks.filter((track) => isAssFormat(track.format));
     const counts = new Map<string, number>();
-    for (const track of tracks) {
+    for (const track of [...tracks, ...styled]) {
         counts.set(track.label, (counts.get(track.label) ?? 0) + 1);
     }
     const list: MenuEntry[] = [
@@ -130,6 +146,16 @@ function readTextEntries(playerStore: VideoPlayerStore): { list: MenuEntry[]; se
             language: track.language ?? null,
             note: null,
         })),
+        ...styled.map((track) => ({
+            badge: captionBadge(counts, track.label, track.kind),
+            disabled: false,
+            id: track.id,
+            kind: track.kind,
+            label: track.label,
+            language: track.language ?? null,
+            note: null,
+            styled: true,
+        })),
         ...unavailable.published.value.map((label, position) => ({
             badge: null,
             disabled: true,
@@ -141,7 +167,8 @@ function readTextEntries(playerStore: VideoPlayerStore): { list: MenuEntry[]; se
         })),
     ];
     const showing = tracks.find((track) => track.mode === 'showing');
-    return { list, selected: showing?.id ?? OFF_ID };
+    const styledShown = assCaptionForSelection(menu.selection, menu.tracks);
+    return { list, selected: styledShown?.id ?? showing?.id ?? OFF_ID };
 }
 
 function readEntries(): { list: MenuEntry[]; selected: string } {
@@ -153,7 +180,9 @@ function readEntries(): { list: MenuEntry[]; selected: string } {
         if (switchableList) {
             return switchableList;
         }
-        return kindProp === 'audio' ? readAudioEntries(store) : readTextEntries(store);
+        return kindProp === 'audio'
+            ? readAudioEntries(store)
+            : readTextEntries(store, captionMenu.value);
     } catch {
         return { list: [], selected: '' };
     }
@@ -187,6 +216,10 @@ function select(entry: MenuEntry): void {
             chooseSwitchableAudio(entry.id);
         } else if (kindProp === 'audio') {
             selectAudioTrack(store.state)?.selectAudioTrack(entry.id);
+        } else if (entry.styled === true) {
+            // The engine has no track for it: clear the engine's choice and let the room pick by label.
+            selectTextTrack(store.state)?.selectSubtitlesTrack(null);
+            requestCaptionPick({ kind: 'track', label: entry.label });
         } else {
             selectTextTrack(store.state)?.selectSubtitlesTrack(
                 entry.id === OFF_ID ? null : entry.id,
@@ -252,7 +285,9 @@ function onListKeyDown(event: KeyboardEvent): void {
 
 // A new item or a stored audio choice changes the switchable list without
 // a store update, so the menu re-reads on those too.
-watch([switchable.published, switchable.selectedId, unavailable.published], () => refresh());
+watch([switchable.published, switchable.selectedId, unavailable.published, captionMenu], () =>
+    refresh(),
+);
 
 onMounted(() => {
     store = findPlayerStore(rootRef.value);
@@ -312,6 +347,17 @@ onBeforeUnmount(() => {
                     >
                         <span class="flex min-w-0 items-baseline gap-1">
                             <span class="overflow-hidden text-ellipsis">{{ entry.label }}</span>
+                            <span v-if="entry.language" class="text-[10px] uppercase opacity-60">{{
+                                entry.language
+                            }}</span>
+                            <span
+                                v-if="formatOf(entry)"
+                                :class="[
+                                    'rounded border px-1 text-[10px] leading-4',
+                                    formatToneClass(formatOf(entry) ?? ''),
+                                ]"
+                                >{{ (formatOf(entry) ?? '').toUpperCase() }}</span
+                            >
                             <sup v-if="entry.badge" class="text-[10px] opacity-65">
                                 {{ entry.badge }}
                             </sup>
@@ -362,6 +408,17 @@ onBeforeUnmount(() => {
                     >
                         <span class="flex min-w-0 items-baseline gap-1">
                             <span class="overflow-hidden text-ellipsis">{{ entry.label }}</span>
+                            <span v-if="entry.language" class="text-[10px] uppercase opacity-60">{{
+                                entry.language
+                            }}</span>
+                            <span
+                                v-if="formatOf(entry)"
+                                :class="[
+                                    'rounded border px-1 text-[10px] leading-4',
+                                    formatToneClass(formatOf(entry) ?? ''),
+                                ]"
+                                >{{ (formatOf(entry) ?? '').toUpperCase() }}</span
+                            >
                             <sup v-if="entry.badge" class="text-[10px] opacity-65">
                                 {{ entry.badge }}
                             </sup>

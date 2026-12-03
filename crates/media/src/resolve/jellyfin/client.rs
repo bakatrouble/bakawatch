@@ -296,9 +296,17 @@ impl JellyfinLink<'_> {
                 &media_source_id,
                 default_audio_index(streams),
             )?;
-            let tracks =
-                self.server
-                    .source_tracks(&self.item_id, &media_source_id, streams, attachments)?;
+            let mut tracks = self
+                .server
+                .source_tracks(&self.item_id, &media_source_id, streams)?;
+            super::fonts::attach_styled_fonts(
+                self.server,
+                &self.item_id,
+                &media_source_id,
+                attachments,
+                &mut tracks.text,
+            )
+            .await;
             (master, tracks)
         };
         let thumbnail_url = if item.image_tags.contains_key("Primary") {

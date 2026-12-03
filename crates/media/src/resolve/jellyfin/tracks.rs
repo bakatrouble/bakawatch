@@ -70,10 +70,23 @@ const FONT_EXTENSIONS: &[&str] = &[".ttf", ".otf", ".woff", ".woff2"];
 
 impl MediaAttachmentDto {
     /// A font: a font MIME type, or a font file name with a loadable extension.
-    fn is_font(&self) -> bool {
+    #[must_use]
+    pub fn is_font(&self) -> bool {
         let mime = self.mime_type.as_deref().unwrap_or_default().to_lowercase();
-        let name = self.file_name.as_deref().unwrap_or_default().to_lowercase();
+        let name = self.file_name().unwrap_or_default().to_lowercase();
         mime.contains("font") || FONT_EXTENSIONS.iter().any(|ext| name.ends_with(ext))
+    }
+
+    /// Attachment index (the path segment Jellyfin serves it under).
+    #[must_use]
+    pub fn index(&self) -> Option<i64> {
+        self.index
+    }
+
+    /// The attachment's file name, when Jellyfin reports one.
+    #[must_use]
+    pub fn file_name(&self) -> Option<&str> {
+        self.file_name.as_deref()
     }
 }
 
@@ -138,6 +151,21 @@ fn served_format(codec: Option<&str>) -> &'static str {
     }
 }
 
+/// The subtitle's own format, as the menu labels it: `srt`, `vtt`, `ass`, `ssa`.
+/// Jellyfin serves SRT as WebVTT, so this is the source format, not the served one.
+fn source_format(codec: Option<&str>) -> &'static str {
+    match codec {
+        Some(codec) if codec.eq_ignore_ascii_case("ass") => "ass",
+        Some(codec) if codec.eq_ignore_ascii_case("ssa") => "ssa",
+        Some(codec)
+            if codec.eq_ignore_ascii_case("vtt") || codec.eq_ignore_ascii_case("webvtt") =>
+        {
+            "vtt"
+        }
+        _ => "srt",
+    }
+}
+
 impl MediaStreamDto {
     fn language(&self) -> Option<String> {
         self.language.as_deref().and_then(bcp47)
@@ -172,11 +200,9 @@ impl JellyfinServer {
         item_id: &str,
         source_id: &str,
         streams: &[MediaStreamDto],
-        attachments: &[MediaAttachmentDto],
     ) -> Result<SourceTracks, ResolveFailure> {
         let audio = self.audio_tracks(item_id, source_id, streams)?;
-        let fonts = self.font_urls(item_id, source_id, attachments)?;
-        let (text, unavailable) = self.text_tracks(item_id, source_id, streams, &fonts)?;
+        let (text, unavailable) = self.text_tracks(item_id, source_id, streams)?;
         Ok(SourceTracks {
             audio,
             text,
@@ -211,33 +237,11 @@ impl JellyfinServer {
         Ok(out)
     }
 
-    /// Keyed attachment URLs of the source's fonts, in Jellyfin order.
-    fn font_urls(
-        &self,
-        item_id: &str,
-        source_id: &str,
-        attachments: &[MediaAttachmentDto],
-    ) -> Result<Vec<String>, ResolveFailure> {
-        let mut out = Vec::new();
-        for attachment in attachments {
-            let Some(index) = attachment.index.filter(|_| attachment.is_font()) else {
-                continue;
-            };
-            let url = self.keyed_url(
-                &format!("Videos/{item_id}/{source_id}/Attachments/{index}"),
-                &[],
-            )?;
-            out.push(url.to_string());
-        }
-        Ok(out)
-    }
-
     fn text_tracks(
         &self,
         item_id: &str,
         source_id: &str,
         streams: &[MediaStreamDto],
-        fonts: &[String],
     ) -> Result<(Vec<TextTrack>, Vec<String>), ResolveFailure> {
         let (text, image): (Vec<&MediaStreamDto>, Vec<&MediaStreamDto>) =
             of_kind(streams, "Subtitle")
@@ -268,16 +272,12 @@ impl JellyfinServer {
                 label: stream.label("Subtitles"),
                 language,
                 kind: TrackKind::Subtitles,
-                track_type: format.to_owned(),
+                track_type: source_format(stream.codec.as_deref()).to_owned(),
                 // Only a stream Jellyfin flags as default is selected by default;
                 // an unflagged subtitle never turns on by itself.
                 is_default: stream.is_default,
-                // The source's fonts, for styled tracks only.
-                fonts: if format == "vtt" {
-                    Vec::new()
-                } else {
-                    fonts.to_vec()
-                },
+                // Set by the font step (styled tracks only).
+                fonts: Vec::new(),
                 needs_mint: true,
             });
         }
