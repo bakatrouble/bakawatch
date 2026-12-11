@@ -209,6 +209,25 @@ test('a URL the resolver rejects ends in error with a retry action', async ({ pa
     expect((await retry).ok()).toBe(true);
 });
 
+test('a ready row offers refetch, which sends it back through the resolver', async ({ page }) => {
+    await seedQueue(page);
+
+    const rows = playlistRows(page);
+    await expect(rows.nth(0).getByTestId('playlist-row-refetch')).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+    await expect(rows.nth(1).getByTestId('playlist-row-refetch')).toBeVisible({
+        timeout: TIMEOUTS.ui,
+    });
+
+    const retry = page.waitForResponse(
+        (response) => response.url().includes('/retry') && response.request().method() === 'POST',
+    );
+    await rows.nth(0).getByTestId('playlist-row-refetch').click();
+    expect((await retry).ok()).toBe(true);
+    await expectReady(page, 0);
+});
+
 test('remove and skip act on the queue without disturbing the playing item', async ({ page }) => {
     await seedQueue(page);
 

@@ -162,11 +162,15 @@ Template branches:
 | Row state | Controls |
 | --- | --- |
 | `ingestStatus === 'error'` | Retry (`controller.retryItem`) and Remove (`controller.removeItem`) |
-| index 0 (current) | Skip (`advanceItem(id,'skip')`, disabled when no next item) + "More advance options" dropdown (re-add) |
-| any other row, not errored | Remove |
+| `ingestStatus === 'ready'` with a source URL, index 0 | Refetch (`controller.retryItem`) + Skip (`advanceItem(id,'skip')`, disabled when no next item) + "More advance options" dropdown (re-add) |
+| `ingestStatus === 'ready'` with a source URL, other rows | Refetch + Remove |
+| resolving, refreshing, unknown, index 0 | Skip + "More advance options" dropdown |
+| resolving, refreshing, unknown, other rows | Remove |
 
 Remove is `DELETE /api/rooms/{id}/playlist/items/{itemId}`; retry is
-`POST .../items/{itemId}/retry`; skip is WS `playlist:advance
+`POST .../items/{itemId}/retry`; refetch reuses that same endpoint to send a
+ready item back to `resolving` so the resolver runs again on its source (local
+rows have no source URL and no refetch); skip is WS `playlist:advance
 {itemId, reason:'skip'}`; all go through the controller, whose failures raise
 the page's room-error toast (the add form uses the inline `addError` instead).
 

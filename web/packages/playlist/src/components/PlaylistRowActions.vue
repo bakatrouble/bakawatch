@@ -1,6 +1,7 @@
 <!-- The owner/co-host action group of one playlist row, drawn inline in the row's
 URL line beside the media link. The current row (index 0) gets skip plus the
-advance dropdown; other rows get remove. An errored row gets retry and remove. -->
+advance dropdown; other rows get remove. An errored row gets retry and remove;
+a ready row gets refetch, which re-runs the resolver on its source. -->
 <script setup lang="ts">
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
@@ -9,7 +10,8 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@bakawatch/ui/components/dropdown-menu/index.ts';
-import { Ellipsis, RotateCcw, SkipForward, Trash2 } from '@lucide/vue';
+import { Ellipsis, RefreshCw, RotateCcw, SkipForward, Trash2 } from '@lucide/vue';
+import { computed } from 'vue';
 
 import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist';
 
@@ -24,6 +26,9 @@ const {
     count: number;
     controller: PlaylistController;
 }>();
+
+// Re-resolving needs a source URL: local-file rows have none.
+const canRefetch = computed(() => itemProp.ingestStatus === 'ready' && itemProp.sourceUrl !== '');
 
 function reAddMenuItems() {
     return [
@@ -77,6 +82,34 @@ async function reAddAndAdvance(): Promise<void> {
                 <trash2 class="size-3.5" aria-hidden="true" />
             </ui-button>
         </template>
+        <template v-else>
+            <ui-button
+                v-if="canRefetch"
+                class="size-6 text-muted-foreground hover:text-foreground"
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="refetch"
+                title="Refetch media"
+                data-testid="playlist-row-refetch"
+                @click="void controller.retryItem(itemProp.id)"
+            >
+                <refresh-cw class="size-3.5" aria-hidden="true" />
+            </ui-button>
+            <ui-button
+                v-if="indexProp !== 0"
+                class="size-6 text-muted-foreground hover:text-destructive"
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label="remove"
+                title="Remove"
+                data-testid="playlist-row-remove"
+                @click="void controller.removeItem(itemProp.id)"
+            >
+                <trash2 class="size-3.5" aria-hidden="true" />
+            </ui-button>
+        </template>
         <div v-if="indexProp === 0" class="flex items-center">
             <ui-button
                 class="size-6 rounded-r-none"
@@ -118,18 +151,5 @@ async function reAddAndAdvance(): Promise<void> {
                 </dropdown-menu-content>
             </dropdown-menu>
         </div>
-        <ui-button
-            v-else-if="itemProp.ingestStatus !== 'error'"
-            class="size-6 text-muted-foreground hover:text-destructive"
-            type="button"
-            variant="ghost"
-            size="icon-xs"
-            aria-label="remove"
-            title="Remove"
-            data-testid="playlist-row-remove"
-            @click="void controller.removeItem(itemProp.id)"
-        >
-            <trash2 class="size-3.5" aria-hidden="true" />
-        </ui-button>
     </div>
 </template>
