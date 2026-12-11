@@ -65,7 +65,7 @@ key always comes from configuration.
 
 | Item | Value / Shape | Purpose |
 | --- | --- | --- |
-| `MAX_STREAMING_BITRATE` | `u64 = 120_000_000` | Bitrate ceiling on master requests |
+| `MAX_STREAMING_BITRATE` | `u64 = 120_000_000` | Video bitrate ceiling on master requests; Jellyfin caps it to its own quality target, and without it the transcode drops to ~240p |
 | `TICKS_PER_SECOND` (private) | `i64 = 10_000_000` | Jellyfin `RunTimeTicks` are 100 ns units |
 | `ITEM_NOT_FOUND` (private) | `"Jellyfin item not found (it may have been removed)"` | Fixed failure text |
 | `ITEM_FIELDS` (private) | `"MediaSources,MediaStreams"` | Fields requested so tracks are present |
@@ -116,7 +116,7 @@ non-success status). No message carries the key.
 | `fetch_item` | `pub(super) async (server, item_id) -> Result<ItemDto, ResolveFailure>` | `get_json("Items", [("ids", id), ("Fields", ITEM_FIELDS)])`, first item; empty → not-found | HTTP GET | as `get_json` |
 | `get_json` | `pub(super) async <T: DeserializeOwned>(server, path, pairs) -> Result<T, ResolveFailure>` | Builds the egress buffered client, `keyed_url`, sends GET; maps 404 → not found, 401/403 → "Jellyfin rejected the configured API key", other non-success → "Jellyfin answered HTTP {code}", body parse failure → "unexpected response from Jellyfin" | HTTP GET through the egress | `MetadataFailed`, `SourceUnreachable` |
 | `audio_master_url` (private) | `(server, item_id, media_source_id) -> Result<Url, ResolveFailure>` | Audio items: `Audio/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `AudioCodec=aac`, `SegmentContainer=ts`, `MaxStreamingBitrate`. Video items use `video_master_url` directly | none | URL build failure (`MetadataFailed`) |
-| `video_master_url` | `pub(super) (server, item_id, media_source_id, audio_index: Option<i64>) -> Result<Url, ResolveFailure>` | `Videos/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `VideoCodec=h264`, `AudioCodec=aac`, `SegmentContainer=ts`, `MaxStreamingBitrate`, and `AudioStreamIndex` when an index is given | none | as above |
+| `video_master_url` | `pub(super) (server, item_id, media_source_id, audio_index: Option<i64>) -> Result<Url, ResolveFailure>` | `Videos/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `VideoCodec=h264`, `AudioCodec=aac`, `SegmentContainer=ts`, `VideoBitRate`, and `AudioStreamIndex` when an index is given. The session id covers the audio pick and the bitrate, because Jellyfin reuses a running transcode job for the same id | none | as above |
 | `play_session_id` (private) | `(parts: &[&str]) -> String` | SHA-256 over each part plus a NUL separator, first 16 bytes as 32 lowercase hex chars. Deterministic: a manifest re-fetch reuses the transcode job; a different choice gets a new job (Jellyfin keys the job on the session) | none | none |
 | `keyed_url` | `pub(super) (server, path, pairs) -> Result<Url, ResolveFailure>` | `{base}/{path}?{pairs...}&ApiKey={key}`; the key is always the last pair | none | `MetadataFailed("invalid Jellyfin base URL")` |
 | `display_title` (private) | `(&ItemDto) -> String` | `Series SxxEyy – Name` for an episode with a non-blank series name and both numbers; else the item name | none | none |

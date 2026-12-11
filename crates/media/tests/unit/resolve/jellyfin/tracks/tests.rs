@@ -77,6 +77,21 @@ fn each_audio_track_names_its_own_master_with_audio_stream_index() {
 }
 
 #[test]
+fn master_urls_ask_for_the_source_bitrate() {
+    let tracks = (server())
+        .source_tracks(ITEM, SOURCE, &sample())
+        .expect("tracks");
+    for track in &tracks.audio {
+        let src = track.src.clone().unwrap_or_default();
+        assert!(src.contains("VideoBitRate="), "{src}");
+        assert!(
+            !src.contains("MaxStreamingBitrate"),
+            "Jellyfin 12.4 ignores MaxStreamingBitrate here and drops to 240p: {src}"
+        );
+    }
+}
+
+#[test]
 fn each_audio_choice_has_its_own_stable_play_session() {
     let session_of = |src: &str| {
         let url = url::Url::parse(src).expect("track url");

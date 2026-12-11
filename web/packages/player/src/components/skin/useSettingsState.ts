@@ -11,19 +11,28 @@ import {
 import { computed, ref, watch } from 'vue';
 
 import { useSwitchableAudio } from '../../audio-choices';
+import { type CaptionMenuState, useCaptionMenu } from '../../caption-format';
+import { assCaptionForSelection, isAssFormat } from '../../caption-selection';
 
 type SettingsValues = ReturnType<typeof createSettingsValues>;
 
 export function useSettingsState() {
     const switchable = useSwitchableAudio();
+    const captionMenu = useCaptionMenu();
     const values = createSettingsValues();
-    // The store the menu last read; the audio list also follows the published
-    // switchable renditions, which can change without a store update.
+    // The store the menu last read; the audio and caption rows also follow
+    // lists that can change without a store update: the published switchable
+    // renditions and the room's caption list (which owns the styled tracks).
     let lastStore: VideoPlayerStore | null = null;
 
     watch([switchable.published, switchable.selectedId], () =>
         refreshAudio(lastStore, values, switchable),
     );
+    watch(captionMenu, () => {
+        if (lastStore) {
+            refreshCaptions(lastStore, values, captionMenu.value);
+        }
+    });
 
     function refresh(store: VideoPlayerStore | null): void {
         if (!store) {
@@ -32,7 +41,7 @@ export function useSettingsState() {
         lastStore = store;
         refreshQuality(store, values);
         refreshAudio(store, values, switchable);
-        refreshCaptions(store, values);
+        refreshCaptions(store, values, captionMenu.value);
         refreshSpeed(store, values);
     }
 
@@ -134,15 +143,23 @@ function renditionLabel(rendition: { height?: number | null; id?: string | null 
     return rendition.height && rendition.height > 0 ? `${rendition.height}p` : (rendition.id ?? '');
 }
 
-function refreshCaptions(store: VideoPlayerStore, values: SettingsValues): void {
+function refreshCaptions(
+    store: VideoPlayerStore,
+    values: SettingsValues,
+    menu: CaptionMenuState,
+): void {
     try {
         const text = selectTextTrack(store.state);
         const tracks = (text?.textTrackList ?? []).filter(
             (track) => track.kind === 'captions' || track.kind === 'subtitles',
         );
-        values.hasCaptions.value = tracks.length > 0;
+        // Styled tracks draw in the overlay and have no engine track; the row
+        // exists whenever the room lists something the menu can show.
+        const styled = menu.tracks.filter((track) => isAssFormat(track.format));
+        values.hasCaptions.value = tracks.length + styled.length > 0;
+        const styledShown = assCaptionForSelection(menu.selection, menu.tracks);
         const showing = tracks.find((track) => track.mode === 'showing');
-        values.captionsHint.value = showing?.label ?? 'Off';
+        values.captionsHint.value = styledShown?.label ?? showing?.label ?? 'Off';
     } catch {
         values.hasCaptions.value = false;
     }

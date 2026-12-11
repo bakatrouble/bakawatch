@@ -24,7 +24,10 @@ use bakawatch_schema::room::MediaStream;
 use bakawatch_schema::room::SourceKind;
 use bakawatch_schema::shared::PlaybackMode;
 
-/// Bitrate ceiling sent with the master playlist request.
+/// Bitrate ceiling sent with the video master playlist request. Jellyfin caps
+/// the transcode to its own quality target for the source, so this only says
+/// "the best quality the source allows": without a video bitrate the endpoint
+/// falls back to a ~240p transcoding profile.
 pub const MAX_STREAMING_BITRATE: u64 = 120_000_000;
 
 /// Jellyfin reports `RunTimeTicks` in 100 ns units.
@@ -169,8 +172,9 @@ impl JellyfinServer {
     /// default audio.
     ///
     /// Each choice carries its own `PlaySessionId`. Jellyfin keys its transcode
-    /// job on the session, not on `AudioStreamIndex` alone, so without one a
-    /// different audio pick reuses the job of the first.
+    /// job on the session, not on the request parameters, so the session covers
+    /// the audio pick and the transcode profile: a different pick, or a changed
+    /// bitrate ceiling, must not reuse the running job.
     pub(super) fn video_master_url(
         &self,
         item_id: &str,
@@ -184,6 +188,7 @@ impl JellyfinServer {
             item_id,
             media_source_id,
             index.as_deref().unwrap_or("default"),
+            bitrate.as_str(),
         ]);
         let mut pairs = vec![
             ("MediaSourceId", media_source_id),
@@ -191,7 +196,9 @@ impl JellyfinServer {
             ("VideoCodec", "h264"),
             ("AudioCodec", "aac"),
             ("SegmentContainer", "ts"),
-            ("MaxStreamingBitrate", bitrate.as_str()),
+            // Jellyfin 12.4 honours `VideoBitRate` here and ignores
+            // `MaxStreamingBitrate`, whose absence caps the transcode at 240p.
+            ("VideoBitRate", bitrate.as_str()),
         ];
         if let Some(index) = index.as_deref() {
             pairs.push(("AudioStreamIndex", index));
