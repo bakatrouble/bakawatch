@@ -100,15 +100,9 @@ const HIDDEN_BELOW =
                             : '',
                         lt240 && !lt200 ? 'pr-3.5' : '',
                         lt384 ? '[&_.video-controls-remaining-time-value]:hidden' : '',
-                        lt384 ? '[&_.skin-chapter-title]:hidden' : '',
                     ]"
                 >
                     <skin-time-display part="current" />
-                    <skin-time-display
-                        v-if="chapters.length > 1"
-                        part="chapter"
-                        :chapters="chapters"
-                    />
                     <skin-time-slider
                         v-show="!lt200"
                         class="min-w-0"

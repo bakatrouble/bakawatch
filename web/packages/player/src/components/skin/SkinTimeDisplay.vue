@@ -1,17 +1,14 @@
 // Time displays: current time value plus the remaining/duration toggle // button. Formatting
-mirrors the packaged time element. The 'chapter' part shows the title of the chapter playing;
-clicking it seeks to the chapter start.
+mirrors the packaged time element.
 <script setup lang="ts">
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { type VideoPlayerStore, selectBuffer, selectTime } from '@videojs/html';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 
-import { type ChapterMark, chapterIndexAt, chapterLabel } from '../../chapters';
-import { findPlayerStore, formatTime, seekToAction } from './usePlayerSkin';
+import { findPlayerStore, formatTime } from './usePlayerSkin';
 
-const { chapters: chaptersProp = [] } = defineProps<{
-    part: 'current' | 'remaining' | 'chapter';
-    chapters?: ChapterMark[];
+defineProps<{
+    part: 'current' | 'remaining';
 }>();
 // Wraps the part so the store lookup has an element to start from; `contents` keeps the
 // part's own box as the flex item of the caller.
@@ -22,21 +19,6 @@ const duration = ref(0);
 const rangeEnd = ref(0);
 const showDuration = ref(false);
 let unsubscribe: (() => void) | null = null;
-
-const currentChapter = computed<{ label: string; startSec: number } | null>(() => {
-    const index = chapterIndexAt(chaptersProp, currentTime.value);
-    const chapter = chaptersProp[index];
-    return chapter === undefined
-        ? null
-        : { label: chapterLabel(chapter, index), startSec: chapter.startSec };
-});
-
-function seekChapter(): void {
-    const chapter = currentChapter.value;
-    if (chapter !== null) {
-        seekToAction(store, chapter.startSec);
-    }
-}
 
 function rangeEndFor(playerStore: VideoPlayerStore, time: ReturnType<typeof selectTime>): number {
     if (Number.isFinite(time?.duration) && (time?.duration ?? 0) > 0) {
@@ -97,18 +79,6 @@ onBeforeUnmount(() => {
         <span v-if="part === 'current'" class="text-sm video-controls-current-time-value">
             {{ formatTime(currentTime, duration) }}
         </span>
-        <ui-button
-            v-else-if="part === 'chapter'"
-            type="button"
-            variant="ghost"
-            size="sm"
-            class="skin-chapter-title max-w-48 min-w-0 truncate rounded-full px-2 text-start"
-            :class="currentChapter === null ? 'hidden' : ''"
-            :title="currentChapter?.label ?? ''"
-            @click="seekChapter"
-        >
-            {{ currentChapter?.label ?? '' }}
-        </ui-button>
         <ui-button
             v-else
             type="button"

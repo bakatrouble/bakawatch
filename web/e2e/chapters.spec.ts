@@ -86,22 +86,19 @@ async function hoverMiddleChapter(page: Page, seekbar: Locator, box: Box): Promi
 
 async function clickMiddleChapter(page: Page, slider: Locator, box: Box): Promise<void> {
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
-    const title = page.locator('.skin-chapter-title');
-    await expect(title).toHaveText(CHAPTERS[1].title);
-    await title.click();
     await expect
         .poll(async () => Number(await slider.getAttribute('aria-valuenow')), {
             timeout: TIMEOUTS.ui,
         })
-        .toBeLessThanOrEqual(CHAPTERS[1].startMs / 1000 + 1);
-    await expect(title).toHaveText(CHAPTERS[1].title);
+        .toBeGreaterThanOrEqual(CHAPTERS[1].startMs / 1000 - 1);
 }
 
-test('hovering the seekbar names the chapter under the pointer, and its title seeks back', async ({
+test('hovering the seekbar names the chapter under the pointer, and a click seeks into it', async ({
     page,
 }) => {
     const { seekbar, slider } = await openChapterRoom(page);
-    await expect(page.locator('.skin-chapter-title')).toHaveText(CHAPTERS[0].title);
+    // The chapter title is not in the control bar: the seekbar carries it.
+    await expect(page.locator('.skin-chapter-title')).toHaveCount(0);
 
     // Hovering the middle of the rail (about 7.5 s of a 15 s clip) names that chapter.
     const box = await seekbar.boundingBox();
@@ -111,7 +108,6 @@ test('hovering the seekbar names the chapter under the pointer, and its title se
     }
     await hoverMiddleChapter(page, seekbar, box);
 
-    // A click on the rail seeks into the middle chapter; its title is then the
-    // current one, and clicking the title jumps back to that chapter's start.
+    // A click on the rail seeks into the middle chapter.
     await clickMiddleChapter(page, slider, box);
 });
