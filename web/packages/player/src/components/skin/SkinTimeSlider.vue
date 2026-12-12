@@ -196,8 +196,13 @@ onBeforeUnmount(() => {
                 :key="segment.index"
                 class="skin-time-slider-segment pointer-events-none absolute inset-y-0 z-3 rounded-full transition-transform duration-100 ease-out"
                 :class="{
-                    'skin-time-slider-hovered scale-y-1.6 bg-foreground/10':
+                    'skin-time-slider-hovered bg-foreground/10':
                         segmented && segment.index === hoveredSegment,
+                    // The divider on either side of the hovered segment takes its height too.
+                    'scale-y-1.6':
+                        segmented &&
+                        hoveredSegment >= 0 &&
+                        (segment.index === hoveredSegment || segment.index === hoveredSegment + 1),
                     'border-l-2 border-background': segment.index > 0,
                 }"
                 :style="segmentStyle(segment)"
