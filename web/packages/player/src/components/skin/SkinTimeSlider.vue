@@ -73,15 +73,18 @@ const dividerMask = computed(() => {
     if (!segmented.value || width <= 0) {
         return 'none';
     }
+    // A boundary at 0:00 is no divider: only the chapters that start after the beginning cut.
     const cuts = segments.value
         .slice(1)
+        .filter((segment) => segment.startSec > 0)
         .map((segment) => {
             const x = (segment.startPct / 100) * width + segment.gapStartPx;
             // The 12 x 24 hourglass scaled to the rail: 6 px wide, RAIL_PX tall.
             return `<path transform="translate(${x - 3} 0) scale(0.5 ${RAIL_PX / 24})" d="M0 0 L12 0 Q4 12 12 24 L0 24 Q8 12 0 0 Z"/>`;
         })
         .join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${RAIL_PX}"><rect width="${width}" height="${RAIL_PX}" fill="#fff"/><g fill="#000">${cuts}</g></svg>`;
+    // Mid grey: the cuts are half-opaque (luminance 0.5 in the mask), not holes.
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${RAIL_PX}"><rect width="${width}" height="${RAIL_PX}" fill="#fff"/><g fill="#808080">${cuts}</g></svg>`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 });
 const sponsorBars = computed(() =>
