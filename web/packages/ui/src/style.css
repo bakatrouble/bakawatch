@@ -379,14 +379,17 @@ hlsjs-video::cue {
     background-color: color-mix(in oklab, var(--foreground) 15%, transparent);
 }
 
-/* Chapter dividers are cut-outs: the slider sets --skin-divider-mask (black at each boundary),
-   so the rail, the played range and the buffered overlay show the panel through them. */
+/* Chapter dividers are cut-outs: the slider sets --skin-divider-mask (black at each boundary,
+   in pixels from the rail's left edge), so the rail, the played range and the buffered overlay
+   show the panel through them. Each is masked from its own left edge, at the rail's size. */
 .skin-time-slider-root [data-slot='slider-track'],
 .skin-time-slider-root [data-slot='slider-range'],
 .skin-time-slider-root .skin-time-slider-buffered {
     mask-image: var(--skin-divider-mask, none);
     mask-mode: luminance;
-    mask-size: 100% 100%;
+    mask-position: 0 0;
+    mask-repeat: no-repeat;
+    mask-size: var(--skin-rail-width, 100%) 100%;
 }
 
 @utility skin-volume-track {

@@ -62,24 +62,26 @@ const hoveredSegment = computed(() =>
         : -1,
 );
 // The chapter dividers are cut-outs of the rail, not paint: a luminance mask over the track,
-// range and buffered overlay, black at each boundary (the hourglass shape), so the panel shows
-// through there. The mask is in pixels of the rail, so it follows the rail's size.
+// the played range and the buffered overlay, black at each boundary, so the panel shows through
+// there. The mask is in pixels from the rail's left edge, one rail height tall (RAIL_PX), so the
+// played range (which starts at the same edge) takes the same cut as the full track.
+const RAIL_PX = 6;
 const railSize = useElementSize(rootRef);
+const railWidth = computed(() => `${railSize.width.value}px`);
 const dividerMask = computed(() => {
     const width = railSize.width.value;
-    const height = railSize.height.value;
-    if (!segmented.value || width <= 0 || height <= 0) {
+    if (!segmented.value || width <= 0) {
         return 'none';
     }
     const cuts = segments.value
         .slice(1)
         .map((segment) => {
             const x = (segment.startPct / 100) * width + segment.gapStartPx;
-            // The 12 x 24 hourglass scaled to 6 x 10 px, centred on the rail.
-            return `<path transform="translate(${x - 3} ${height / 2 - 5}) scale(0.5 0.4167)" d="M0 0 L12 0 Q4 12 12 24 L0 24 Q8 12 0 0 Z"/>`;
+            // The 12 x 24 hourglass scaled to the rail: 6 px wide, RAIL_PX tall.
+            return `<path transform="translate(${x - 3} 0) scale(0.5 ${RAIL_PX / 24})" d="M0 0 L12 0 Q4 12 12 24 L0 24 Q8 12 0 0 Z"/>`;
         })
         .join('');
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/><g fill="#000">${cuts}</g></svg>`;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${RAIL_PX}"><rect width="${width}" height="${RAIL_PX}" fill="#fff"/><g fill="#000">${cuts}</g></svg>`;
     return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
 });
 const sponsorBars = computed(() =>
@@ -194,7 +196,7 @@ onBeforeUnmount(() => {
         ref="rootRef"
         data-testid="skin-seek-slider"
         class="skin-time-slider-root video-controls-time-slider flex h-8 min-w-0 flex-1 touch-pan-y items-center select-none"
-        :style="{ '--skin-divider-mask': dividerMask }"
+        :style="{ '--skin-divider-mask': dividerMask, '--skin-rail-width': railWidth }"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
