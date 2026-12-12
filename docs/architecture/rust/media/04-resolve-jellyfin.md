@@ -8,6 +8,8 @@ Files: `crates/media/src/resolve/jellyfin/mod.rs`, `client.rs`, `tracks.rs`,
 | `mod.rs` | link shapes, `classify`, `normalize_pasted`, `valid_item_id` | `url`, `crate::config::JellyfinServer`, `client`, `collection` |
 | `client.rs` | item fetch, master URL builder, session ids, DTOs | `reqwest`, `serde`, `sha2`, `url`, `tracks`, `mod` (`JellyfinLink`, `item_page_url`), `crate::config::JellyfinServer`, `crate::model`, `crate::upstream::upstream_buffered_client`, `bakawatch_schema::shared::PlaybackMode` |
 | `tracks.rs` | `MediaStreamDto`, `SourceTracks`, audio/text track construction | `serde`, `client` (`keyed_url`, `video_master_url`), `language::bcp47`, `crate::config::JellyfinServer`, `crate::model` |
+| `renditions.rs` | video qualities: the source plus the 720/480/360 ladder, one stream each | `client` (`MAX_STREAMING_BITRATE`, `video_master_url`), `crate::config::JellyfinServer`, `crate::model::ResolveFailure`, `bakawatch_schema::room::MediaStream` |
+| `item_chapters.rs` | `Chapters[]` to chapter spans (each ends at the next start, the last at the runtime) | `serde`, `resolve::chapters` (`normalize_chapters`), `bakawatch_schema::room::PlaylistChapter` |
 | `collection.rs` | episode listing and preview entries | `serde`, `std::collections::HashMap`, `client` (`ItemDto`, `TICKS_PER_SECOND`, `fetch_item`, `get_json`, `keyed_url`), `mod` (`JellyfinLink`, `item_page_url`, `valid_item_id`), `crate::config::JellyfinServer`, `crate::model::ResolveFailure` |
 | `language.rs` | ISO 639 → BCP-47 mapping | `rust_iso639` (`from_code_2b`, `from_code_2t`, `from_code_3`, `LanguageCode`) |
 
@@ -68,9 +70,9 @@ key always comes from configuration.
 | `MAX_STREAMING_BITRATE` | `u64 = 120_000_000` | Video bitrate ceiling on master requests; Jellyfin caps it to its own quality target, and without it the transcode drops to ~240p |
 | `TICKS_PER_SECOND` (private) | `i64 = 10_000_000` | Jellyfin `RunTimeTicks` are 100 ns units |
 | `ITEM_NOT_FOUND` (private) | `"Jellyfin item not found (it may have been removed)"` | Fixed failure text |
-| `ITEM_FIELDS` (private) | `"MediaSources,MediaStreams"` | Fields requested so tracks are present |
+| `ITEM_FIELDS` (private) | `"MediaSources,MediaStreams,Chapters"` | Fields requested so tracks and chapters are present |
 | `ItemsPage` (private) | `{ items: Vec<ItemDto> }`, `PascalCase` | `GET /Items?ids=...` answer |
-| `ItemDto` | `Type`→`kind`, `name`, `series_id`, `series_name`, `parent_index_number`, `index_number`, `run_time_ticks`, `media_sources`, `image_tags: HashMap<String,String>` | Subset the resolver reads |
+| `ItemDto` | `Type`→`kind`, `name`, `series_id`, `series_name`, `parent_index_number`, `index_number`, `run_time_ticks`, `media_sources`, `chapters: Vec<ChapterDto>`, `image_tags: HashMap<String,String>` | Subset the resolver reads |
 | `MediaSourceDto` (private) | `{ id, media_streams: Vec<MediaStreamDto> }` | One `MediaSources` entry |
 
 ### `resolve_link`
@@ -85,9 +87,12 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
    as a playlist, not a single item")`; anything else →
    `MetadataFailed("unsupported Jellyfin item type: {other}")`.
 3. `media_source_id` = first media source's id, else the item id.
-4. Video items: `video_master_url(..., default_audio_index(streams))`, so the
-   playing audio is the first track the player lists (never Jellyfin's own
-   default pick). Audio items: `audio_master_url`.
+4. Video items: `video_master_url(..., default_audio_index(streams), SOURCE)`,
+   so the playing audio is the first track the player lists (never Jellyfin's
+   own default pick), and one stream per quality from `renditions::video_streams`
+   (source height from the video stream's `Height`). Lower qualities add
+   `MaxHeight` and a lower `VideoBitRate` with their own `PlaySessionId`; they
+   carry the key until the mint step. Audio items: `audio_master_url`.
 5. Tracks via `tracks::source_tracks` (empty `SourceTracks::default()` for
    audio items). Styled (ASS/SSA) tracks then get fonts in `fonts.rs`: each
    track's own file is fetched and its `Style` `Fontname`s and `\fn` overrides
@@ -100,9 +105,11 @@ pub async fn resolve_link(link: &JellyfinLink<'_>) -> Result<ResolvedMedia, Reso
    image tag, else `None`.
 7. Builds `ResolvedMedia`: `source_url` = key-free item page, `playable_url` =
    master URL (with key), title from `display_title`, duration from ticks,
-   `PlaybackMode::Relay`, `SourceKind::Direct`, one stream `id="default"`,
-   label `"Transcoded"`, `adaptive: true`, tracks, `is_live: false`, no
-   chapters, no sponsor segments.
+   `PlaybackMode::Relay`, `SourceKind::Direct`, streams (see 4; the source
+   stream is `id="default"`, label `"{height}p"` or `"Transcoded"` when the
+   height is unknown), `adaptive: true`, tracks, `is_live: false`, chapters from
+   `item_chapters` (`Chapters[]` spans, see `item_chapters.rs`), no sponsor
+   segments.
 
 Side effects: one `GET` to the Jellyfin server (through the egress buffered
 client). Errors: `MetadataFailed` (not found, key rejected, unsupported type,
@@ -116,7 +123,7 @@ non-success status). No message carries the key.
 | `fetch_item` | `pub(super) async (server, item_id) -> Result<ItemDto, ResolveFailure>` | `get_json("Items", [("ids", id), ("Fields", ITEM_FIELDS)])`, first item; empty → not-found | HTTP GET | as `get_json` |
 | `get_json` | `pub(super) async <T: DeserializeOwned>(server, path, pairs) -> Result<T, ResolveFailure>` | Builds the egress buffered client, `keyed_url`, sends GET; maps 404 → not found, 401/403 → "Jellyfin rejected the configured API key", other non-success → "Jellyfin answered HTTP {code}", body parse failure → "unexpected response from Jellyfin" | HTTP GET through the egress | `MetadataFailed`, `SourceUnreachable` |
 | `audio_master_url` (private) | `(server, item_id, media_source_id) -> Result<Url, ResolveFailure>` | Audio items: `Audio/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `AudioCodec=aac`, `SegmentContainer=ts`, `MaxStreamingBitrate`. Video items use `video_master_url` directly | none | URL build failure (`MetadataFailed`) |
-| `video_master_url` | `pub(super) (server, item_id, media_source_id, audio_index: Option<i64>) -> Result<Url, ResolveFailure>` | `Videos/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `VideoCodec=h264`, `AudioCodec=aac`, `SegmentContainer=ts`, `VideoBitRate`, and `AudioStreamIndex` when an index is given. The session id covers the audio pick and the bitrate, because Jellyfin reuses a running transcode job for the same id | none | as above |
+| `video_master_url` | `pub(super) (server, item_id, media_source_id, audio_index: Option<i64>, rendition: Rendition) -> Result<Url, ResolveFailure>` | `Videos/{id}/master.m3u8` with `MediaSourceId`, `PlaySessionId`, `VideoCodec=h264`, `AudioCodec=aac`, `SegmentContainer=ts`, `VideoBitRate`, `AudioStreamIndex` when an index is given, and `MaxHeight` for a lower rendition. The session id covers the audio pick, the bitrate and the height cap, because Jellyfin reuses a running transcode job for the same id | none | as above |
 | `play_session_id` (private) | `(parts: &[&str]) -> String` | SHA-256 over each part plus a NUL separator, first 16 bytes as 32 lowercase hex chars. Deterministic: a manifest re-fetch reuses the transcode job; a different choice gets a new job (Jellyfin keys the job on the session) | none | none |
 | `keyed_url` | `pub(super) (server, path, pairs) -> Result<Url, ResolveFailure>` | `{base}/{path}?{pairs...}&ApiKey={key}`; the key is always the last pair | none | `MetadataFailed("invalid Jellyfin base URL")` |
 | `display_title` (private) | `(&ItemDto) -> String` | `Series SxxEyy – Name` for an episode with a non-blank series name and both numbers; else the item name | none | none |

@@ -31,7 +31,7 @@ use bakawatch_media::model::{
 use bakawatch_media::proxy::mint::{
     mint_or_reuse, mint_synthetic_playlist, rewrite_paired_master_body,
 };
-use bakawatch_schema::room::{AudioTrack, TextTrack};
+use bakawatch_schema::room::{AudioTrack, MediaStream, TextTrack};
 use bakawatch_schema::shared::PlaybackMode;
 use bakawatch_store::Store;
 use bakawatch_store::repos::leases::ReclaimDecision;
@@ -219,9 +219,10 @@ where
 
 /// Mint every upstream URL of a resolved item before it is stored: the
 /// playable URL (and the stream copies that carry the same upstream URL),
-/// the thumbnail, and the YouTube caption tracks. A playable mint failure
-/// fails the item; the thumbnail and caption mints are best-effort and drop
-/// on failure, so no raw upstream URL takes their place.
+/// the other streams that carry an API key (Jellyfin qualities), the
+/// thumbnail, the caption tracks and the audio tracks. A playable mint failure
+/// fails the item; the other mints are best-effort and drop on failure, so no
+/// raw upstream URL takes their place.
 ///
 /// # Errors
 ///
@@ -238,6 +239,7 @@ where
     let playable = mint_playable_url(store, dns, &media, target).await?;
     let mut minted = media;
     apply_minted_playable(&mut minted, &playable);
+    minted.streams = mint_stream_sources(store, dns, minted.streams, target).await;
     if let Some(raw) = minted.thumbnail_url.take() {
         minted.thumbnail_url = mint_thumbnail(store, dns, &raw, target).await;
     }
@@ -256,6 +258,35 @@ fn apply_minted_playable(media: &mut ResolvedMedia, playable: &str) {
             playable.clone_into(&mut stream.src);
         }
     }
+}
+
+/// Mint each stream source that carries an API key (a Jellyfin quality)
+/// through media proxy, as the audio tracks are. A stream whose mint fails is
+/// dropped, never kept with its raw URL.
+async fn mint_stream_sources<D>(
+    store: &Store,
+    dns: &D,
+    streams: Vec<MediaStream>,
+    target: &MintTarget<'_>,
+) -> Vec<MediaStream>
+where
+    D: DnsLookup,
+{
+    let mut out = Vec::with_capacity(streams.len());
+    for mut stream in streams {
+        if !carries_api_key(&stream.src) {
+            out.push(stream);
+            continue;
+        }
+        match mint_track_src(store, dns, target, &stream.src).await {
+            Ok(src) => {
+                stream.src = src;
+                out.push(stream);
+            }
+            Err(e) => tracing::warn!(error = %e, "stream mint failed; dropping quality"),
+        }
+    }
+    out
 }
 
 /// Mint a resolved thumbnail image through media proxy. `None` on failure: the item

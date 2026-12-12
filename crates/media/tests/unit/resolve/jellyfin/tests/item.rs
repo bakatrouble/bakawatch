@@ -145,3 +145,87 @@ async fn audio_item_master_carries_a_stable_play_session() {
         "same item and source, same session"
     );
 }
+
+#[tokio::test]
+async fn video_item_offers_the_source_then_lower_qualities() {
+    let base = serve().await;
+    let server = jf(&base, KEY);
+    let media = (link(&server, QUALITY))
+        .resolve_link()
+        .await
+        .expect("resolves");
+    let ids: Vec<(&str, Option<u32>, &str)> = media
+        .streams
+        .iter()
+        .map(|s| (s.id.as_str(), s.height, s.label.as_str()))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            ("default", Some(1080), "1080p"),
+            ("h720", Some(720), "720p"),
+            ("h480", Some(480), "480p"),
+            ("h360", Some(360), "360p"),
+        ]
+    );
+    assert_eq!(media.default_stream_id.as_deref(), Some("default"));
+    assert_eq!(media.streams[0].src, media.playable_url);
+
+    // Each lower quality is the same master with its own cap, bitrate and session,
+    // and every one keeps the server key so the mint step can replace it.
+    let source = Url::parse(&media.playable_url).expect("source master");
+    assert_eq!(param(&source, "MaxHeight"), None);
+    let mut sessions = vec![param(&source, "PlaySessionId").expect("session")];
+    for stream in &media.streams[1..] {
+        let url = Url::parse(&stream.src).expect("rendition master");
+        assert_eq!(url.path(), format!("/Videos/{QUALITY}/master.m3u8"));
+        assert_eq!(param(&url, "ApiKey").as_deref(), Some(KEY));
+        let height = stream.height.expect("height").to_string();
+        assert_eq!(param(&url, "MaxHeight").as_deref(), Some(height.as_str()));
+        assert_eq!(param(&url, "AudioStreamIndex").as_deref(), Some("1"));
+        let session = param(&url, "PlaySessionId").expect("session");
+        assert!(!sessions.contains(&session), "each quality has its own job");
+        sessions.push(session);
+    }
+    assert_eq!(
+        param(
+            &Url::parse(&media.streams[1].src).expect("720"),
+            "VideoBitRate"
+        )
+        .as_deref(),
+        Some("6000000")
+    );
+}
+
+#[tokio::test]
+async fn item_chapters_span_to_the_next_start_and_the_runtime() {
+    let base = serve().await;
+    let server = jf(&base, KEY);
+    let media = (link(&server, QUALITY))
+        .resolve_link()
+        .await
+        .expect("resolves");
+    let spans: Vec<(u64, u64, &str)> = media
+        .chapters
+        .iter()
+        .map(|c| (c.start_ms, c.end_ms, c.title.as_str()))
+        .collect();
+    assert_eq!(
+        spans,
+        [
+            (0, 300_000, "Intro"),
+            (300_000, 900_000, "Main"),
+            (900_000, 1_200_000, "Credits"),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn item_without_a_video_height_offers_one_quality() {
+    let base = serve().await;
+    let server = jf(&base, KEY);
+    let media = (link(&server, EP)).resolve_link().await.expect("resolves");
+    assert_eq!(media.streams.len(), 1);
+    assert_eq!(media.streams[0].height, None);
+    assert!(media.chapters.is_empty());
+}

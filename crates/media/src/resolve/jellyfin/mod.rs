@@ -11,6 +11,8 @@
 mod client;
 pub mod collection;
 pub mod fonts;
+mod item_chapters;
+mod renditions;
 
 pub mod language;
 

@@ -16,7 +16,11 @@ use sha2::{Digest, Sha256};
 use url::Url;
 
 use super::JellyfinLink;
-use super::tracks::{MediaAttachmentDto, MediaStreamDto, SourceTracks, default_audio_index};
+use super::item_chapters::{ChapterDto, item_chapters};
+use super::renditions::{self, Rendition, SOURCE};
+use super::tracks::{
+    MediaAttachmentDto, MediaStreamDto, SourceTracks, default_audio_index, video_height,
+};
 use crate::config::JellyfinServer;
 use crate::model::{ResolveFailure, ResolvedMedia};
 use crate::upstream::upstream_buffered_client;
@@ -36,8 +40,8 @@ pub(super) const TICKS_PER_SECOND: i64 = 10_000_000;
 /// Failure text for an item Jellyfin does not know (404 or an empty list).
 const ITEM_NOT_FOUND: &str = "Jellyfin item not found (it may have been removed)";
 
-/// `Fields` for the item query: sources and their streams for tracks.
-const ITEM_FIELDS: &str = "MediaSources,MediaStreams";
+/// `Fields` for the item query: sources and their streams for tracks, and chapters.
+const ITEM_FIELDS: &str = "MediaSources,MediaStreams,Chapters";
 
 /// `GET /Items?ids=...` answer: the matching items.
 #[derive(Debug, Deserialize)]
@@ -67,6 +71,8 @@ pub(super) struct ItemDto {
     run_time_ticks: Option<i64>,
     #[serde(default)]
     media_sources: Vec<MediaSourceDto>,
+    #[serde(default)]
+    pub(super) chapters: Vec<ChapterDto>,
     #[serde(default)]
     image_tags: HashMap<String, String>,
 }
@@ -180,16 +186,22 @@ impl JellyfinServer {
         item_id: &str,
         media_source_id: &str,
         audio_index: Option<i64>,
+        rendition: Rendition,
     ) -> Result<Url, ResolveFailure> {
-        let bitrate = MAX_STREAMING_BITRATE.to_string();
+        let bitrate = rendition.bitrate.to_string();
         let index = audio_index.map(|index| index.to_string());
-        let session = play_session_id(&[
+        let height = rendition.max_height.map(|height| height.to_string());
+        let mut parts = vec![
             "video",
             item_id,
             media_source_id,
             index.as_deref().unwrap_or("default"),
             bitrate.as_str(),
-        ]);
+        ];
+        if let Some(height) = height.as_deref() {
+            parts.push(height);
+        }
+        let session = play_session_id(&parts);
         let mut pairs = vec![
             ("MediaSourceId", media_source_id),
             ("PlaySessionId", session.as_str()),
@@ -202,6 +214,9 @@ impl JellyfinServer {
         ];
         if let Some(index) = index.as_deref() {
             pairs.push(("AudioStreamIndex", index));
+        }
+        if let Some(height) = height.as_deref() {
+            pairs.push(("MaxHeight", height));
         }
         self.keyed_url(&format!("Videos/{item_id}/master.m3u8"), &pairs)
     }
@@ -290,18 +305,32 @@ impl JellyfinLink<'_> {
             source.map_or_else(|| self.item_id.clone(), |source| source.id.clone());
         let streams = source.map_or(&[][..], |source| source.media_streams.as_slice());
         let attachments = source.map_or(&[][..], |source| source.media_attachments.as_slice());
-        let (master, tracks) = if audio {
+        let (master, tracks, media_streams) = if audio {
             let master = self
                 .server
                 .audio_master_url(&self.item_id, &media_source_id)?;
-            (master, SourceTracks::default())
+            let only = MediaStream {
+                id: "default".to_owned(),
+                src: master.to_string(),
+                height: None,
+                label: "Transcoded".to_owned(),
+                codecs: None,
+                adaptive: true,
+            };
+            (master, SourceTracks::default(), vec![only])
         } else {
             // The item plays the audio track the player lists first, so the audio
             // heard is the one the viewer sees checked (not Jellyfin's own pick).
-            let master = self.server.video_master_url(
+            let index = default_audio_index(streams);
+            let master =
+                self.server
+                    .video_master_url(&self.item_id, &media_source_id, index, SOURCE)?;
+            let video = renditions::video_streams(
+                self.server,
                 &self.item_id,
                 &media_source_id,
-                default_audio_index(streams),
+                index,
+                video_height(streams),
             )?;
             let mut tracks = self
                 .server
@@ -314,8 +343,12 @@ impl JellyfinLink<'_> {
                 &mut tracks.text,
             )
             .await;
-            (master, tracks)
+            (master, tracks, video)
         };
+        let duration_secs = item
+            .run_time_ticks
+            .filter(|ticks| *ticks > 0)
+            .and_then(|ticks| u64::try_from(ticks / TICKS_PER_SECOND).ok());
         let thumbnail_url = if item.image_tags.contains_key("Primary") {
             Some(
                 self.server
@@ -324,26 +357,15 @@ impl JellyfinLink<'_> {
         } else {
             None
         };
-        let master_text = master.to_string();
         Ok(ResolvedMedia {
             source_url: self.server.item_page_url(&self.item_id),
-            playable_url: master_text.clone(),
+            playable_url: master.to_string(),
             title: item.display_title(),
             author: None,
-            duration_secs: item
-                .run_time_ticks
-                .filter(|ticks| *ticks > 0)
-                .and_then(|ticks| u64::try_from(ticks / TICKS_PER_SECOND).ok()),
+            duration_secs,
             playback_mode: PlaybackMode::Relay,
             source_kind: SourceKind::Direct,
-            streams: vec![MediaStream {
-                id: "default".to_owned(),
-                src: master_text,
-                height: None,
-                label: "Transcoded".to_owned(),
-                codecs: None,
-                adaptive: true,
-            }],
+            streams: media_streams,
             default_stream_id: Some("default".to_owned()),
             text_tracks: tracks.text,
             audio_tracks: tracks.audio,
@@ -351,7 +373,7 @@ impl JellyfinLink<'_> {
             paired_hls: None,
             thumbnail_url: thumbnail_url.map(|url| url.to_string()),
             unavailable_text_tracks: tracks.unavailable,
-            chapters: Vec::new(),
+            chapters: item_chapters(&item.chapters, duration_secs),
             sponsor_segments: Vec::new(),
         })
     }

@@ -22,6 +22,7 @@
 use serde::Deserialize;
 
 use super::language::bcp47;
+use super::renditions::SOURCE;
 use crate::config::JellyfinServer;
 use crate::model::ResolveFailure;
 use bakawatch_schema::room::{AudioTrack, TextTrack, TrackKind};
@@ -48,6 +49,8 @@ pub struct MediaStreamDto {
     display_title: Option<String>,
     #[serde(default)]
     codec: Option<String>,
+    #[serde(default)]
+    height: Option<i64>,
     #[serde(default)]
     is_default: bool,
 }
@@ -108,6 +111,17 @@ pub fn default_audio_index(streams: &[MediaStreamDto]) -> Option<i64> {
     default_first(of_kind(streams, "Audio"))
         .first()
         .and_then(|stream| stream.index)
+}
+
+/// The source's frame height: the first video stream's `Height`, when reported.
+#[must_use]
+pub fn video_height(streams: &[MediaStreamDto]) -> Option<u32> {
+    streams
+        .iter()
+        .find(|stream| stream.kind.eq_ignore_ascii_case("Video"))
+        .and_then(|stream| stream.height)
+        .and_then(|height| u32::try_from(height).ok())
+        .filter(|height| *height > 0)
 }
 
 /// Streams of one Jellyfin `Type` that have an index.
@@ -224,7 +238,7 @@ impl JellyfinServer {
             let Some(index) = stream.index else {
                 continue;
             };
-            let src = self.video_master_url(item_id, source_id, Some(index))?;
+            let src = self.video_master_url(item_id, source_id, Some(index), SOURCE)?;
             out.push(AudioTrack {
                 id: index.to_string(),
                 label: stream.label("Audio"),

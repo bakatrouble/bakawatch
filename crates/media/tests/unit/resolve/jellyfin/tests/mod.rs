@@ -24,6 +24,7 @@ const BOOK: &str = "22222222222222222222222222222222";
 const MISSING: &str = "33333333333333333333333333333333";
 const TRACKS: &str = "44444444444444444444444444444444";
 const SONG: &str = "55555555555555555555555555555555";
+const QUALITY: &str = "66666666666666666666666666666666";
 
 fn jf(base: &str, key: &str) -> JellyfinServer {
     JellyfinServer {
@@ -57,6 +58,19 @@ async fn item(Query(query): Query<HashMap<String, String>>) -> Response {
                 {"Type": "Subtitle", "Index": 3, "Language": "eng", "Codec": "srt", "IsDefault": true},
                 {"Type": "Subtitle", "Index": 4, "Language": "eng", "Codec": "hdmv_pgs_subtitle"}
             ]}],
+            "ImageTags": {}
+        }),
+        QUALITY => json!({
+            "Id": QUALITY, "Type": "Movie", "Name": "Quality", "RunTimeTicks": 12_000_000_000i64,
+            "MediaSources": [{"Id": "q1", "MediaStreams": [
+                {"Type": "Video", "Index": 0, "Codec": "h264", "Height": 1080},
+                {"Type": "Audio", "Index": 1, "Language": "eng", "Codec": "aac", "IsDefault": true}
+            ]}],
+            "Chapters": [
+                {"StartPositionTicks": 0, "Name": "Intro"},
+                {"StartPositionTicks": 3_000_000_000i64, "Name": "Main"},
+                {"StartPositionTicks": 9_000_000_000i64, "Name": "Credits"}
+            ],
             "ImageTags": {}
         }),
         SONG => json!({

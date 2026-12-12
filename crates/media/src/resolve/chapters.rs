@@ -11,9 +11,35 @@ use std::time::Duration;
 use bakawatch_schema::room::PlaylistChapter;
 use yt_dlp::model::chapter::Chapter;
 
-/// Chapter spans for an item, or an empty list when fewer than two survive.
+/// One chapter before normalisation: start and end in seconds on the item timeline.
+#[derive(Debug, Clone, PartialEq)]
+pub struct RawChapter {
+    /// Chapter start (seconds).
+    pub start_secs: f64,
+    /// Chapter end (seconds); a span that does not end after its start is dropped.
+    pub end_secs: f64,
+    /// Chapter title; empty when the source has none.
+    pub title: String,
+}
+
+/// Chapter spans for an extractor's chapters, or an empty list when fewer than two survive.
 #[must_use]
 pub fn build_chapters(raw: &[Chapter], duration_secs: Option<u64>) -> Vec<PlaylistChapter> {
+    let raw: Vec<RawChapter> = raw
+        .iter()
+        .map(|chapter| RawChapter {
+            start_secs: chapter.start_time,
+            end_secs: chapter.end_time,
+            title: chapter.title.clone().unwrap_or_default(),
+        })
+        .collect();
+    normalize_chapters(&raw, duration_secs)
+}
+
+/// Chapter spans from raw seconds-based chapters: malformed spans dropped, the rest sorted,
+/// clamped to the duration and made contiguous; empty when fewer than two survive.
+#[must_use]
+pub fn normalize_chapters(raw: &[RawChapter], duration_secs: Option<u64>) -> Vec<PlaylistChapter> {
     let limit_ms = duration_secs.and_then(|secs| secs.checked_mul(1000));
     let mut spans: Vec<PlaylistChapter> = raw
         .iter()
@@ -36,9 +62,9 @@ pub fn build_chapters(raw: &[Chapter], duration_secs: Option<u64>) -> Vec<Playli
 
 /// One extractor chapter as a millisecond span, or `None` when it is
 /// malformed (non-finite, negative, empty, or starting past the duration).
-fn span(chapter: &Chapter, limit_ms: Option<u64>) -> Option<PlaylistChapter> {
-    let start_ms = seconds_to_ms(chapter.start_time)?;
-    let mut end_ms = seconds_to_ms(chapter.end_time)?;
+fn span(chapter: &RawChapter, limit_ms: Option<u64>) -> Option<PlaylistChapter> {
+    let start_ms = seconds_to_ms(chapter.start_secs)?;
+    let mut end_ms = seconds_to_ms(chapter.end_secs)?;
     if let Some(limit) = limit_ms {
         if start_ms >= limit {
             return None;
@@ -51,12 +77,7 @@ fn span(chapter: &Chapter, limit_ms: Option<u64>) -> Option<PlaylistChapter> {
     Some(PlaylistChapter {
         start_ms,
         end_ms,
-        title: chapter
-            .title
-            .as_deref()
-            .unwrap_or_default()
-            .trim()
-            .to_owned(),
+        title: chapter.title.trim().to_owned(),
     })
 }
 
