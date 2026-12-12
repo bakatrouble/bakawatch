@@ -34,7 +34,7 @@ function languageBase(tag: string): string {
 
 // BCP-47 tags match exactly or on the base subtag (`en` ≈ `en-US`), the same
 // leniency the resolver uses for language comparisons.
-function sameLanguage(left: string, right: string): boolean {
+export function sameLanguage(left: string, right: string): boolean {
     const a = left.trim().toLowerCase();
     const b = right.trim().toLowerCase();
     return a !== '' && b !== '' && (a === b || languageBase(a) === languageBase(b));
@@ -53,10 +53,13 @@ function matchesPreferredLanguage(track: CaptionChoice, preferred: string): bool
 // The device-level state for an item without a per-item choice: off stays
 // off; on takes the preferred language, then the item's default track, then
 // the first track. No stored state keeps today's behaviour (no choice yet).
+// `index` is the viewer's place among the tracks of their language (see
+// languageOrdinal): with several in that language, the same one comes back.
 export function captionSelectionForDevice(
     enabled: 'on' | 'off' | null,
     language: string | null,
     tracks: readonly CaptionChoice[],
+    index: number | null = null,
 ): CaptionSelection {
     if (enabled === 'off') {
         return CAPTIONS_OFF_SELECTION;
@@ -64,12 +67,21 @@ export function captionSelectionForDevice(
     if (enabled !== 'on') {
         return DEFAULT_CAPTION_SELECTION;
     }
-    const preferred =
+    const matches =
         language !== null
-            ? (tracks.find((track) => matchesPreferredLanguage(track, language)) ?? null)
-            : null;
+            ? tracks.filter((track) => matchesPreferredLanguage(track, language))
+            : [];
+    const preferred = matches[index ?? 0] ?? matches[0] ?? null;
     const track = preferred ?? defaultCaptionTrack(tracks);
     return track === null ? DEFAULT_CAPTION_SELECTION : { id: track.id, kind: 'track' };
+}
+
+/** The track's place among the tracks of its language (0 first), or -1 when it is not listed. */
+export function languageOrdinal(track: CaptionChoice, tracks: readonly CaptionChoice[]): number {
+    const language = captionLanguageForTrack(track);
+    return tracks
+        .filter((entry) => matchesPreferredLanguage(entry, language))
+        .findIndex((entry) => entry.id === track.id);
 }
 
 // The engine label a selection shows, or null when captions are off.

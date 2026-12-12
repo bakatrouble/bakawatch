@@ -6,7 +6,7 @@
 import { useEventListener, useMutationObserver, useResizeObserver } from '@vueuse/core';
 import { type Ref, watch } from 'vue';
 
-import { fitInsidePlayer } from './fitInsidePlayer';
+import { fitInsidePlayer, layoutZoom } from './fitInsidePlayer';
 
 const SIZE_MS = 250;
 // The width every page of the popup is laid out at: the popup's content width.
@@ -18,17 +18,19 @@ interface Size {
 }
 
 // Right-align the popup with the control bar's content edge: its `right` is the gap
-// between the anchor's right edge and that edge, so the width can change freely.
+// between the anchor's right edge and that edge, so the width can change freely. The gap
+// is measured in visual pixels and written in layout pixels (divided by the CSS zoom).
 function alignToBar(pop: HTMLElement): void {
     const bar = pop.closest<HTMLElement>('.skin-control-bar-pill');
     const anchor = pop.offsetParent as HTMLElement | null;
     if (!bar || !anchor) {
         return;
     }
-    const padRight = parseFloat(getComputedStyle(bar).paddingRight) || 0;
+    const zoom = layoutZoom(pop);
+    const padRight = (parseFloat(getComputedStyle(bar).paddingRight) || 0) * zoom;
     const edge = bar.getBoundingClientRect().right - padRight;
     pop.style.left = 'auto';
-    pop.style.right = `${anchor.getBoundingClientRect().right - edge}px`;
+    pop.style.right = `${(anchor.getBoundingClientRect().right - edge) / zoom}px`;
 }
 
 function setInnerWidth(pop: HTMLElement, size: Size): void {

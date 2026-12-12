@@ -7,10 +7,21 @@
 // part is `-50%` of the element's own width, which the browser resolves every frame, so the
 // element stays centred while its width animates (auto-animate on the settings popover). Only
 // the edge shift is written from here, and `transform` stays free for other animations.
+//
+// Rects are visual pixels; style offsets are layout pixels. In fullscreen the controls are
+// zoomed (CSS `zoom` on .video-controls), so the overshoot is converted by the zoom factor.
 const BOUNDARY_PAD = 12;
 
-function layoutLeft(el: HTMLElement, anchorRect: DOMRect, base: number): number {
-    return anchorRect.left + el.offsetLeft + base;
+/** The CSS zoom in effect at `el`: the product of its own and its ancestors' zoom. */
+export function layoutZoom(el: HTMLElement): number {
+    let zoom = 1;
+    for (let node: HTMLElement | null = el; node; node = node.parentElement) {
+        const value = parseFloat(getComputedStyle(node).zoom);
+        if (Number.isFinite(value) && value > 0) {
+            zoom *= value;
+        }
+    }
+    return zoom;
 }
 
 function overflowShift(left: number, width: number, boundsRect: DOMRect): number {
@@ -34,11 +45,12 @@ export function fitInsidePlayer(el: HTMLElement, centred: boolean): void {
     if (!bounds || !anchor) {
         return;
     }
-    const width = el.offsetWidth;
+    // Measure the untransformed box: clear the shift set on the last pass first.
+    el.style.translate = '';
+    const box = el.getBoundingClientRect();
     const boundsRect = bounds.getBoundingClientRect();
-    // Untransformed left edge of the element: anchor position plus the layout offset.
-    const base = centred ? -width / 2 : 0;
-    const left = layoutLeft(el, anchor.getBoundingClientRect(), base);
-    const shift = overflowShift(left, width, boundsRect);
-    applyTranslate(el, shift, centred);
+    // A centred element is pulled left by half its own width.
+    const left = centred ? box.left - box.width / 2 : box.left;
+    const shift = overflowShift(left, box.width, boundsRect);
+    applyTranslate(el, shift / layoutZoom(el), centred);
 }

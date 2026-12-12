@@ -286,6 +286,8 @@ default instead of throwing.
 | `AMBIENT_LIGHT_KEY` | `bakawatch.ambientLight` | `true` (`DEFAULT_AMBIENT_LIGHT`) | `parseAmbientLight(stored)` | Only `'off'` turns it off. |
 | `SUBTITLES_ENABLED_KEY` | `bakawatch.subtitlesEnabled` | `null` | `parseSubtitleEnabled(stored)` | `'on'`/`'off'`; anything else → `null` ("no choice yet"). |
 | `SUBTITLE_LANGUAGE_KEY` | `bakawatch.subtitleLanguage` | `null` | `parseSubtitleLanguage(stored)` | Trimmed; empty or longer than 64 chars → `null`. |
+| `SUBTITLE_INDEX_KEY` | `bakawatch.subtitleIndex` | `null` | integer parse | Place of the last picked track among the tracks of its language; a non-negative integer, else `null`. With several tracks in that language, the same place is restored on the next item. |
+| `AUDIO_LANGUAGE_KEY` | `bakawatch.audioLanguage` | `null` | `parseSubtitleLanguage(stored)` | Language of the last audio rendition picked; the next item with that language plays its rendition. |
 | `POINTER_ACTIVATION_KEY` | `bakawatch.pointerActivation` | `'right'` (`DEFAULT_POINTER_ACTIVATION`) | `parsePointerActivation(stored)` | `'middle'`/`'key'` read as themselves; else `'right'`. |
 | `POINTER_KEY_KEY` | `bakawatch.pointerKey` | `'KeyP'` (`DEFAULT_POINTER_KEY`) | `parsePointerKey(stored)` | Trimmed; empty or longer than 32 chars → `'KeyP'`. |
 | `POINTER_SHARING_KEY` | `bakawatch.pointerSharing` | `true` | `parsePointerSharing(stored)` | Only `'off'` disables sharing. |

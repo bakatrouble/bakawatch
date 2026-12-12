@@ -115,10 +115,21 @@ function createPlayerPrefs() {
     return { ambientLight, playerMuted, playerVolume };
 }
 
-function createSubtitlePrefs() {
+// A language is trimmed and capped at 64 characters; an empty or too long one reads as null.
+function languagePref(key: string) {
+    return devicePref<string | null>(key, null, {
+        read: (raw) => {
+            const value = raw?.trim() ?? '';
+            return value === '' || value.length > 64 ? null : value;
+        },
+        write: (value) => value ?? '',
+    });
+}
+
+function createTrackPrefs() {
     // Subtitles: on/off by choice (null = no choice yet) and the preferred
-    // language of the last track the viewer picked. A language is trimmed and
-    // capped at 64 characters; an empty or too long one reads as null.
+    // language of the last track the viewer picked. Audio: the language of the
+    // last audio rendition picked, carried to the next item that has one.
     const subtitlesEnabled = devicePref<SubtitleEnabled | null>(
         'bakawatch.subtitlesEnabled',
         null,
@@ -127,15 +138,18 @@ function createSubtitlePrefs() {
             write: (value) => value ?? '',
         },
     );
-    const subtitleLanguage = devicePref<string | null>('bakawatch.subtitleLanguage', null, {
+    const subtitleLanguage = languagePref('bakawatch.subtitleLanguage');
+    // The picked track's place among the tracks of its language; null when unknown.
+    const subtitleIndex = devicePref<number | null>('bakawatch.subtitleIndex', null, {
         read: (raw) => {
-            const value = raw?.trim() ?? '';
-            return value === '' || value.length > 64 ? null : value;
+            const value = Number(raw);
+            return raw !== null && Number.isInteger(value) && value >= 0 ? value : null;
         },
-        write: (value) => value ?? '',
+        write: (value) => (value === null ? '' : String(value)),
     });
+    const audioLanguage = languagePref('bakawatch.audioLanguage');
 
-    return { subtitleLanguage, subtitlesEnabled };
+    return { audioLanguage, subtitleIndex, subtitleLanguage, subtitlesEnabled };
 }
 
 function createPointerPrefs() {
@@ -167,11 +181,12 @@ function createPointerPrefs() {
 export const useDevicePrefsStore = defineStore('devicePrefs', () => {
     const { mobileRoomLayout, sidebarWidth } = createLayoutPrefs();
     const { ambientLight, playerMuted, playerVolume } = createPlayerPrefs();
-    const { subtitleLanguage, subtitlesEnabled } = createSubtitlePrefs();
+    const { audioLanguage, subtitleIndex, subtitleLanguage, subtitlesEnabled } = createTrackPrefs();
     const { pointerActivation, pointerKey, pointerSharing } = createPointerPrefs();
 
     return {
         ambientLight,
+        audioLanguage,
         mobileRoomLayout,
         playerMuted,
         playerVolume,
@@ -179,6 +194,7 @@ export const useDevicePrefsStore = defineStore('devicePrefs', () => {
         pointerKey,
         pointerSharing,
         sidebarWidth,
+        subtitleIndex,
         subtitleLanguage,
         subtitlesEnabled,
     };

@@ -209,6 +209,130 @@ describe('useViewerMediaPreferences audio choice', () => {
     });
 });
 
+// Mounts with a current item the test can move, as the room page does.
+function mountMovable(socket: RoomSocket, item: { id: string }) {
+    const scope = effectScope();
+    scopes.push(scope);
+    return scope.run(() =>
+        useViewerMediaPreferences({
+            canSend: () => true,
+            getItemId: () => item.id,
+            getPlayer: () => null,
+            getRoomId: () => 'room-1',
+            getSelfUid: () => 'me',
+            socket,
+        }),
+    ) as ReturnType<typeof useViewerMediaPreferences>;
+}
+
+function twoItemSnapshot(first: unknown, second: unknown): WireMessage {
+    return {
+        participants: [{ preferences: {}, userId: 'me' }],
+        playlist: [first, second],
+        type: 'room:snapshot',
+    } as WireMessage;
+}
+
+describe('useViewerMediaPreferences audio language carry-over', () => {
+    beforeEach(() => {
+        stubStorage();
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('applies the last picked audio language to the next item that has one', () => {
+        const { socket, fire } = fakeSocket();
+        const item = { id: ITEM };
+        const api = mountMovable(socket, item);
+        fire(snapshot(JELLY));
+        api.chooseAudio('1');
+        expect(useDevicePrefsStore().audioLanguage).toBe('ja');
+
+        const nextAudio = [
+            {
+                autoDubbed: false,
+                id: 'n-en',
+                isDefault: true,
+                label: 'English',
+                language: 'en',
+                src: null,
+            },
+            {
+                autoDubbed: false,
+                id: 'n-ja',
+                isDefault: false,
+                label: 'Japanese',
+                language: 'ja-JP',
+                src: '/api/media/proxy/nja',
+            },
+        ];
+        item.id = 'item-2';
+        fire(
+            twoItemSnapshot(
+                { audioTracks: JELLY, id: ITEM, mediaStreams: [], textTracks: [] },
+                { audioTracks: nextAudio, id: 'item-2', mediaStreams: [], textTracks: [] },
+            ),
+        );
+        expect(api.audioId.value).toBe('n-ja');
+        expect(api.preferredAudioSrc.value).toBe('/api/media/proxy/nja');
+    });
+
+    it('restores the same subtitle track by index among several in the language', () => {
+        const { socket, fire } = fakeSocket();
+        const item = { id: ITEM };
+        const api = mountMovable(socket, item);
+        const english = [
+            {
+                id: 'en-a',
+                isDefault: true,
+                kind: 'subtitles',
+                label: 'English',
+                language: 'en',
+                src: '/api/media/proxy/ena',
+            },
+            {
+                id: 'en-b',
+                isDefault: false,
+                kind: 'subtitles',
+                label: 'English (SDH)',
+                language: 'en',
+                src: '/api/media/proxy/enb',
+            },
+        ];
+        fire(captionSnapshot(english));
+        api.chooseCaption({ kind: 'track', label: 'English (SDH)' });
+        expect(useDevicePrefsStore().subtitleIndex).toBe(1);
+
+        const nextEnglish = [
+            {
+                id: 'x-a',
+                isDefault: true,
+                kind: 'subtitles',
+                label: 'English',
+                language: 'en',
+                src: '/api/media/proxy/xa',
+            },
+            {
+                id: 'x-b',
+                isDefault: false,
+                kind: 'subtitles',
+                label: 'English (SDH)',
+                language: 'en',
+                src: '/api/media/proxy/xb',
+            },
+        ];
+        item.id = 'item-2';
+        fire(
+            twoItemSnapshot(
+                { audioTracks: [], id: ITEM, mediaStreams: [], textTracks: english },
+                { audioTracks: [], id: 'item-2', mediaStreams: [], textTracks: nextEnglish },
+            ),
+        );
+        expect(api.captionSelection.value).toEqual({ id: 'x-b', kind: 'track' });
+    });
+});
+
 function offPickFixture() {
     const prefs = useDevicePrefsStore();
     prefs.subtitlesEnabled = 'on';

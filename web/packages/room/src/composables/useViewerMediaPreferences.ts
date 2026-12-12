@@ -27,6 +27,7 @@ import {
     captionLabelForSelection,
     captionLanguageForTrack,
     captionSelectionForDevice,
+    languageOrdinal,
 } from '@bakawatch/player/caption-selection.ts';
 import type { RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
 import { loadMediaChoice, saveMediaChoice } from '@bakawatch/player/media-choice-storage.ts';
@@ -41,7 +42,9 @@ import {
 import { unwrapPayload } from '@bakawatch/playlist/composables/usePlaylist.ts';
 import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 import { logPreferenceSend } from '@bakawatch/shared/telemetry/events.ts';
-import { type Ref, computed, onUnmounted, ref, watch } from 'vue';
+import { type Ref, onUnmounted, ref, watch } from 'vue';
+
+import { mergePreference, preferredSources, resolveSelection } from './viewerMediaSelection';
 
 interface ViewerMediaPreferencesOptions {
     socket: RoomSocket;
@@ -79,21 +82,6 @@ interface RestoreInput {
     server: StoredMediaPreference | null;
 }
 
-// Each field: the server's value when it holds one, else the saved one.
-function mergePreference(
-    server: StoredMediaPreference | null,
-    saved: StoredMediaPreference | null,
-): StoredMediaPreference | null {
-    if (server === null && saved === null) {
-        return null;
-    }
-    return {
-        audioTrackId: server?.audioTrackId ?? saved?.audioTrackId ?? null,
-        streamId: server?.streamId ?? saved?.streamId ?? null,
-        textTrackId: server?.textTrackId ?? saved?.textTrackId ?? null,
-    };
-}
-
 function createState(options: ViewerMediaPreferencesOptions): ViewerMediaState {
     return {
         audioId: ref<string | null>(null),
@@ -107,31 +95,6 @@ function createState(options: ViewerMediaPreferencesOptions): ViewerMediaState {
         streamId: ref<string | null>(null),
         streams: ref<StreamChoice[]>([]),
     };
-}
-
-// A chosen non-default stream with its own src plays that src through the
-// existing src binding; null keeps the room-default source untouched.
-function preferredSources(state: ViewerMediaState) {
-    const preferredSrc = computed<string | null>(() => {
-        if (state.streamId.value === null) {
-            return null;
-        }
-        const choice = state.streams.value.find((stream) => stream.id === state.streamId.value);
-        return choice && choice.src !== '' ? choice.src : null;
-    });
-    // A chosen audio rendition with its own source (Jellyfin: a per-track
-    // master) plays that source, the labeled default included: a deliberate
-    // pick never falls back to the item's base source, whose audio Jellyfin
-    // picks on its own. It takes precedence over the stream choice, since
-    // each such source already carries its audio.
-    const preferredAudioSrc = computed<string | null>(() => {
-        if (state.audioId.value === null) {
-            return null;
-        }
-        const choice = state.audios.value.find((audio) => audio.id === state.audioId.value);
-        return choice && choice.src !== null ? choice.src : null;
-    });
-    return { preferredAudioSrc, preferredSrc };
 }
 
 function sendPreferences(
@@ -213,6 +176,7 @@ function chooseAudio(state: ViewerMediaState, id: string): void {
         return;
     }
     state.audioId.value = id;
+    state.devicePrefs.audioLanguage = choice.language;
     sendPreferences(state, itemId, { audioTrackId: id });
     persistChoice(state, itemId);
     publishAudio(state);
@@ -225,6 +189,8 @@ function trackSelection(state: ViewerMediaState, label: string): CaptionSelectio
     }
     state.devicePrefs.subtitlesEnabled = 'on';
     state.devicePrefs.subtitleLanguage = captionLanguageForTrack(track);
+    const ordinal = languageOrdinal(track, state.captions.value);
+    state.devicePrefs.subtitleIndex = ordinal < 0 ? null : ordinal;
     return { id: track.id, kind: 'track' };
 }
 
@@ -245,6 +211,7 @@ function selectionForPick(state: ViewerMediaState, pick: CaptionPick): CaptionSe
         'on',
         state.devicePrefs.subtitleLanguage,
         state.captions.value,
+        state.devicePrefs.subtitleIndex,
     );
 }
 
@@ -298,23 +265,18 @@ function applyChoices(state: ViewerMediaState, choices: ItemMediaChoices | null)
 }
 
 function applyResolvedSelection(state: ViewerMediaState, pref: StoredMediaPreference | null): void {
-    state.streamId.value =
-        pref?.streamId && state.streams.value.some((stream) => stream.id === pref.streamId)
-            ? pref.streamId
-            : null;
-    const storedTrack = pref?.textTrackId ?? null;
-    state.captionSelection.value =
-        storedTrack !== null && state.captions.value.some((track) => track.id === storedTrack)
-            ? { id: storedTrack, kind: 'track' }
-            : captionSelectionForDevice(
-                  state.devicePrefs.subtitlesEnabled,
-                  state.devicePrefs.subtitleLanguage,
-                  state.captions.value,
-              );
-    state.audioId.value =
-        pref?.audioTrackId && state.audios.value.some((audio) => audio.id === pref.audioTrackId)
-            ? pref.audioTrackId
-            : null;
+    const selection = resolveSelection(
+        pref,
+        {
+            audios: state.audios.value,
+            captions: state.captions.value,
+            streams: state.streams.value,
+        },
+        state.devicePrefs,
+    );
+    state.streamId.value = selection.streamId;
+    state.captionSelection.value = selection.captionSelection;
+    state.audioId.value = selection.audioId;
 }
 
 function mergedPreference(
