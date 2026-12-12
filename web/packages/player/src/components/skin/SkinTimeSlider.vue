@@ -3,6 +3,7 @@ Pointer and keyboard input seek through the // player store; ARIA mirrors the pa
 <script setup lang="ts">
 import { UiSlider } from '@bakawatch/ui/components/slider/index.ts';
 import { type VideoPlayerStore, selectBuffer, selectTime } from '@videojs/html';
+import { useElementSize } from '@vueuse/core';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
 import {
@@ -60,12 +61,27 @@ const hoveredSegment = computed(() =>
         ? segmentIndexAt(segments.value, pointerPercent.value * 100)
         : -1,
 );
-// One divider per boundary between segments: the left edge of every segment but the first.
-const dividers = computed(() =>
-    segments.value.flatMap((segment) =>
-        segment.index > 0 ? [{ index: segment.index, left: segmentStyle(segment).left }] : [],
-    ),
-);
+// The chapter dividers are cut-outs of the rail, not paint: a luminance mask over the track,
+// range and buffered overlay, black at each boundary (the hourglass shape), so the panel shows
+// through there. The mask is in pixels of the rail, so it follows the rail's size.
+const railSize = useElementSize(rootRef);
+const dividerMask = computed(() => {
+    const width = railSize.width.value;
+    const height = railSize.height.value;
+    if (!segmented.value || width <= 0 || height <= 0) {
+        return 'none';
+    }
+    const cuts = segments.value
+        .slice(1)
+        .map((segment) => {
+            const x = (segment.startPct / 100) * width + segment.gapStartPx;
+            // The 12 x 24 hourglass scaled to 6 x 10 px, centred on the rail.
+            return `<path transform="translate(${x - 3} ${height / 2 - 5}) scale(0.5 0.4167)" d="M0 0 L12 0 Q4 12 12 24 L0 24 Q8 12 0 0 Z"/>`;
+        })
+        .join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="${width}" height="${height}" fill="#fff"/><g fill="#000">${cuts}</g></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+});
 const sponsorBars = computed(() =>
     sponsorMarksProp.flatMap((mark) => {
         const style = sponsorMarkStyle(mark, duration.value);
@@ -178,6 +194,7 @@ onBeforeUnmount(() => {
         ref="rootRef"
         data-testid="skin-seek-slider"
         class="skin-time-slider-root video-controls-time-slider flex h-8 min-w-0 flex-1 touch-pan-y items-center select-none"
+        :style="{ '--skin-divider-mask': dividerMask }"
         @pointerdown="onPointerDown"
         @pointermove="onPointerMove"
         @pointerup="onPointerUp"
@@ -208,21 +225,6 @@ onBeforeUnmount(() => {
                 "
                 :style="segmentStyle(segment)"
             />
-            <span
-                v-for="divider in dividers"
-                :key="`divider-${divider.index}`"
-                class="skin-time-slider-divider pointer-events-none absolute inset-y-0 z-3"
-                :style="{ left: divider.left }"
-            >
-                <svg
-                    class="absolute top-1/2 left-0 h-2.5 w-1.5 -translate-1/2 fill-background"
-                    viewBox="0 0 12 24"
-                    preserveAspectRatio="none"
-                    aria-hidden="true"
-                >
-                    <path d="M0 0 L12 0 Q4 12 12 24 L0 24 Q8 12 0 0 Z" />
-                </svg>
-            </span>
             <span
                 class="skin-time-slider-buffered pointer-events-none absolute inset-y-0 left-0 rounded-full bg-foreground/30"
                 :style="{ width: `${bufferedPercent}%` }"
