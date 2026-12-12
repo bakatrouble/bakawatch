@@ -15,16 +15,20 @@ export interface AssRenderer {
     destroy: () => Promise<void>;
 }
 
-// With the player debug log on (`bakawatch.debugPlayer` = "1"), JASSUB's own frame stats
-// are logged for each frame that is late or dropped, with the media time it was drawn at.
-// That is where a flicker shows: a dropped or late frame is one the overlay did not keep up
-// with, so its stamp can be matched against the flicker's stamp.
+// A frame more than one video frame late (about 42 ms at 23.976 fps) is one the overlay
+// visibly lagged behind. Smaller delays are the steady offset between the frame callback and
+// presentation, and every frame has one, so they are not logged.
+const LATE_FRAME_MS = 42;
+
+// With the player debug log on (`bakawatch.debugPlayer` = "1"), JASSUB's frame stats are
+// logged for each frame that was dropped or more than a frame late, with its media time.
+// A flicker is matched against these stamps.
 function logLateFrames(debug: NonNullable<InstanceType<typeof JASSUB>['debug']>): void {
     let dropped = 0;
     debug.onsubtitleFrameCallback = (_now, stats) => {
         const droppedNow = stats.droppedFrames - dropped;
         dropped = stats.droppedFrames;
-        if (stats.frameDelay > 0 || droppedNow > 0) {
+        if (stats.frameDelay > LATE_FRAME_MS || droppedNow > 0) {
             playerLog('ass', 'late-frame', {
                 dropped: droppedNow,
                 droppedTotal: stats.droppedFrames,
