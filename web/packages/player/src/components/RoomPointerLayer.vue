@@ -3,8 +3,8 @@ import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 // Shared pointer over the player box: other viewers' markers on
 // the picture rect, and this viewer's own hold. Mounted as the box's child,
 // so the box is the parent element and receives the pointer events.
-import { useElementSize } from '@vueuse/core';
-import { computed, ref, watch } from 'vue';
+import { useElementSize, useEventListener } from '@vueuse/core';
+import { computed, onMounted, ref, watch } from 'vue';
 
 import { useCursorPointer } from '../composables/useCursorPointer';
 import { fromNormalized, pictureRect } from '../cursor-point';
@@ -75,41 +75,61 @@ const localMarker = computed(() =>
     local.value === null ? null : fromNormalized(local.value, picture.value),
 );
 
-// The box is the parent: resolved once the layer is in the DOM.
+// Only the fullscreen element is shown in fullscreen, and the room box is not inside it.
+// The layer then moves into the fullscreen element (Teleport below), so the markers and
+// the pointer events stay on screen. An iframe cannot hold children (YouTube), so it is
+// excluded: the layer stays where it is and draws nothing there anyway.
+const inFullscreen = ref(false);
+function syncFullscreen(): void {
+    const element = document.fullscreenElement;
+    const room = rootRef.value?.closest('.room-player-box') ?? null;
+    inFullscreen.value =
+        element !== null &&
+        !(element instanceof HTMLIFrameElement) &&
+        room !== null &&
+        room.contains(element);
+}
+useEventListener(document, 'fullscreenchange', syncFullscreen);
+onMounted(syncFullscreen);
+
+// The box is the parent of the layer where it is drawn: resolved again whenever the layer
+// moves (fullscreen enter or exit), once the DOM has moved it.
 watch(
-    rootRef,
-    (el) => {
+    [rootRef, inFullscreen],
+    ([el]) => {
         box.value = el?.parentElement ?? null;
     },
-    { immediate: true },
+    { immediate: true, flush: 'post' },
 );
 </script>
 
 <template>
-    <div ref="rootRef" class="pointer-layer" aria-hidden="true">
-        <template v-if="nativeProp">
-            <div
-                v-for="marker in markers"
-                :key="marker.userId"
-                class="pointer-marker"
-                :style="{
-                    left: `${marker.left}px`,
-                    top: `${marker.top}px`,
-                    opacity: marker.opacity,
-                }"
-            >
-                <span class="pointer-dot" />
-                <span class="pointer-name">{{ marker.name }}</span>
-            </div>
-            <div
-                v-if="localMarker !== null"
-                class="pointer-marker"
-                :style="{ left: `${localMarker.left}px`, top: `${localMarker.top}px` }"
-            >
-                <span class="pointer-dot pointer-dot-local" />
-            </div>
-        </template>
-    </div>
+    <teleport to=":fullscreen" :disabled="!inFullscreen">
+        <div ref="rootRef" class="pointer-layer" aria-hidden="true">
+            <template v-if="nativeProp">
+                <div
+                    v-for="marker in markers"
+                    :key="marker.userId"
+                    class="pointer-marker"
+                    :style="{
+                        left: `${marker.left}px`,
+                        top: `${marker.top}px`,
+                        opacity: marker.opacity,
+                    }"
+                >
+                    <span class="pointer-dot" />
+                    <span class="pointer-name">{{ marker.name }}</span>
+                </div>
+                <div
+                    v-if="localMarker !== null"
+                    class="pointer-marker"
+                    :style="{ left: `${localMarker.left}px`, top: `${localMarker.top}px` }"
+                >
+                    <span class="pointer-dot pointer-dot-local" />
+                </div>
+            </template>
+        </div>
+    </teleport>
 </template>
 
 <style scoped>
@@ -135,8 +155,8 @@ watch(
     @apply rounded bg-black/70 px-1.5 py-0.5 text-xs whitespace-nowrap text-white;
 }
 
-:global(.room-player-box.cursor-hidden),
-:global(.room-player-box.cursor-hidden *) {
+:global(.cursor-hidden),
+:global(.cursor-hidden *) {
     cursor: none;
 }
 </style>

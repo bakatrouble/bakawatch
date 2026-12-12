@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AssRenderer } from '../../ass-renderer';
 import { type CaptionSelection, assCaptionForSelection } from '../../caption-selection';
 import type { CaptionChoice } from '../../media-choices';
+import { playerLog } from '../../playerLog';
 
 const { captions, caption } = defineProps<{
     captions: CaptionChoice[];
@@ -23,6 +24,8 @@ const wantedKey = computed(() => {
 let renderer: AssRenderer | null = null;
 let media: HTMLVideoElement | null = null;
 let rendererKey: string | null = null;
+let rendererFonts = 0;
+let attachCount = 0;
 // Bumped on every change so a slow engine load never attaches to a stale video or track.
 let generation = 0;
 let observer: MutationObserver | null = null;
@@ -55,6 +58,7 @@ async function stopRenderer(): Promise<void> {
     renderer = null;
     rendererKey = null;
     if (current !== null) {
+        playerLog('ass', 'detach', { fonts: rendererFonts });
         try {
             await current.destroy();
         } catch {
@@ -75,6 +79,9 @@ async function attach(el: HTMLVideoElement, token: number): Promise<void> {
     }
     renderer = createAssRenderer(videoElementOf(el), track.src, track.fonts);
     rendererKey = wantedKey.value;
+    rendererFonts = track.fonts.length;
+    // A rebuilt engine clears its canvas: each attach is a possible flicker source.
+    playerLog('ass', 'attach', { fonts: rendererFonts, rebuild: attachCount++ > 0 });
 }
 
 // Brings the overlay in line with the selection and the current media element: nothing
