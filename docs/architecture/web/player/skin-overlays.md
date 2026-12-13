@@ -112,7 +112,7 @@ Track selection does not happen here: it flows through the store
 the item). Settings → "Second subtitles" lists the captions except the primary one (`SkinTrackMenu`
 with `secondary`). A WebVTT second track is set to `mode = 'hidden'` by `SkinSubtitles`
 (`applySecondary()`): the browser draws nothing for it, its cues are read from `activeCues` and
-drawn in a box above the primary box, or below it when the style's `secondaryPosition` is `bottom` (dialog's Second track toggle). A styled (ASS/SSA) second track gets its own `AssSubtitles`
+drawn in a box at the top of the player viewport when the style's `secondaryPosition` is `top` (its own layer), or in the bottom stack under the primary box when it is `bottom` (dialog's Second track toggle). A styled (ASS/SSA) second track gets its own `AssSubtitles`
 engine (`track` prop) on the same video, so it is positioned by its own styles.
 
 ### Furigana (Furifont)
