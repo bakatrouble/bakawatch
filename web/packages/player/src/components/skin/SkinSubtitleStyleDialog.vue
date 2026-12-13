@@ -50,6 +50,11 @@ const FONTS = [
     { label: 'Serif', value: 'serif' },
     { label: 'Mono', value: 'mono' },
 ];
+const FURIGANA = [
+    { label: 'Off', value: 'off' },
+    { label: 'Hiragana', value: 'hiragana' },
+    { label: 'Romaji', value: 'romaji' },
+];
 const ALIGNS = [
     { label: 'Left', value: 'left' },
     { label: 'Centre', value: 'center' },
@@ -68,6 +73,15 @@ const font = computed({
     get: () => subtitleStyle.value.font,
     set: (value: string) => {
         subtitleStyle.value.font = value as SubtitleFont;
+    },
+});
+const furigana = computed({
+    get: () => subtitleStyle.value.furigana,
+    set: (value: string) => {
+        // The toggle group emits '' when the active item is pressed again: keep the mode.
+        if (value === 'off' || value === 'hiragana' || value === 'romaji') {
+            subtitleStyle.value.furigana = value;
+        }
     },
 });
 const align = computed({
@@ -92,12 +106,44 @@ const previewStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
             <div class="flex flex-col gap-5">
                 <div class="flex min-h-16 items-center justify-center rounded-md bg-muted p-3">
                     <div class="skin-subtitles-box" :style="previewStyle">
-                        <p class="skin-subtitles-line">Sample subtitle text</p>
-                        <p class="skin-subtitles-line">on a second line</p>
+                        <p class="skin-subtitles-line">
+                            {{
+                                furigana === 'off'
+                                    ? 'Sample subtitle text'
+                                    : '今日は日本語を勉強します'
+                            }}
+                        </p>
+                        <p class="skin-subtitles-line">
+                            {{ furigana === 'off' ? 'on a second line' : '来ない道を一人で歩く' }}
+                        </p>
                     </div>
                 </div>
 
                 <div class="flex flex-col gap-2">
+                    <span class="text-sm font-medium">Furigana</span>
+                    <toggle-group
+                        v-model="furigana"
+                        type="single"
+                        variant="outline"
+                        size="sm"
+                        aria-label="Furigana"
+                    >
+                        <toggle-group-item
+                            v-for="option in FURIGANA"
+                            :key="option.value"
+                            :value="option.value"
+                            class="flex-1"
+                        >
+                            {{ option.label }}
+                        </toggle-group-item>
+                    </toggle-group>
+                    <span v-if="furigana !== 'off'" class="text-xs text-muted-foreground">
+                        Furifont Sans, with okurigana readings. The font choice applies with
+                        furigana off.
+                    </span>
+                </div>
+
+                <div v-if="furigana === 'off'" class="flex flex-col gap-2">
                     <span class="text-sm font-medium">Font</span>
                     <toggle-group
                         v-model="font"

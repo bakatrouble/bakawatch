@@ -4,11 +4,15 @@
 // the replacement box.
 import { type CSSProperties, ref, watch } from 'vue';
 
+import { type FuriganaMode, FURIFONT_FAMILY } from './furigana';
+
 export type SubtitleFont = 'sans' | 'serif' | 'mono';
 export type SubtitleAlign = 'left' | 'center' | 'right';
 
 interface SubtitleStyle {
     font: SubtitleFont;
+    /** Furigana drawn by Furifont (Sans only); the font choice applies with it off. */
+    furigana: FuriganaMode;
     /** 50 to 200 in steps of 10; 100 matches the default cue size. */
     sizePercent: number;
     /** Hex #rrggbb or #rrggbbaa text colour. */
@@ -26,10 +30,12 @@ const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
     background: '#000000bf',
     color: '#ffffff',
     font: 'sans',
+    furigana: 'off',
     sizePercent: 100,
 };
 
 const FONTS = new Set<SubtitleFont>(['sans', 'serif', 'mono']);
+const FURIGANA_MODES = new Set<FuriganaMode>(['off', 'hiragana', 'romaji']);
 const ALIGNS = new Set<SubtitleAlign>(['left', 'center', 'right']);
 
 function isHexColor(value: unknown): value is string {
@@ -75,7 +81,10 @@ function parseSubtitleStyle(raw: unknown): SubtitleStyle {
     const align = ALIGNS.has(input.align as SubtitleAlign)
         ? (input.align as SubtitleAlign)
         : DEFAULT_SUBTITLE_STYLE.align;
-    return { align, background, color, font, sizePercent };
+    const furigana = FURIGANA_MODES.has(input.furigana as FuriganaMode)
+        ? (input.furigana as FuriganaMode)
+        : DEFAULT_SUBTITLE_STYLE.furigana;
+    return { align, background, color, font, furigana, sizePercent };
 }
 
 function serializeSubtitleStyle(style: SubtitleStyle): string {
@@ -84,6 +93,7 @@ function serializeSubtitleStyle(style: SubtitleStyle): string {
         background: style.background,
         color: style.color,
         font: style.font,
+        furigana: style.furigana,
         sizePercent: style.sizePercent,
     });
 }
@@ -163,10 +173,14 @@ function hexToAlpha(hex: string): number {
 export function subtitleOverlayStyle(style: SubtitleStyle): CSSProperties {
     const [red, green, blue] = hexToRgb(style.background);
     const alpha = hexToAlpha(style.background);
+    const family =
+        style.furigana === 'off'
+            ? FONT_STACKS[style.font]
+            : `"${FURIFONT_FAMILY[style.furigana]}", ${FONT_STACKS.sans}`;
     return {
         backgroundColor: `rgba(${red}, ${green}, ${blue}, ${alpha})`,
         color: style.color,
-        fontFamily: FONT_STACKS[style.font],
+        fontFamily: family,
         fontSize: `calc(1.125rem * ${style.sizePercent / 100})`,
         textAlign: style.align,
     };

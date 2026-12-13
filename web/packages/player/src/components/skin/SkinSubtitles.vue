@@ -6,6 +6,7 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { ensureFurigana, furiganaPieces, okuriganaReader } from '../../furigana';
 import { secondaryCaptionLabel } from '../../second-caption';
 import { subtitleOverlayStyle, subtitleStyle } from '../../subtitle-style';
 import { type KaraokeWord, karaokeLines, timedPieces } from '../../vtt-words';
@@ -258,6 +259,13 @@ onMounted(() => {
 
 watch(secondaryCaptionLabel, applySecondary);
 
+// Furifont loads when furigana is first turned on; the reader and the face are then reused.
+watch(
+    () => subtitleStyle.value.furigana,
+    (mode) => void ensureFurigana(mode),
+    { immediate: true },
+);
+
 onBeforeUnmount(() => {
     try {
         observer?.disconnect();
@@ -285,7 +293,16 @@ onBeforeUnmount(() => {
                         :key="wordAt"
                         :class="word.future ? 'opacity-40' : ''"
                     >
-                        {{ word.text }}
+                        <span
+                            v-for="(piece, pieceAt) in furiganaPieces(word.text, okuriganaReader)"
+                            :key="pieceAt"
+                            :style="
+                                piece.salt > 0
+                                    ? { fontFeatureSettings: `'salt' ${piece.salt}` }
+                                    : undefined
+                            "
+                            >{{ piece.text }}</span
+                        >
                     </span>
                 </p>
             </div>
@@ -296,7 +313,16 @@ onBeforeUnmount(() => {
                         :key="wordAt"
                         :class="word.future ? 'opacity-40' : ''"
                     >
-                        {{ word.text }}
+                        <span
+                            v-for="(piece, pieceAt) in furiganaPieces(word.text, okuriganaReader)"
+                            :key="pieceAt"
+                            :style="
+                                piece.salt > 0
+                                    ? { fontFeatureSettings: `'salt' ${piece.salt}` }
+                                    : undefined
+                            "
+                            >{{ piece.text }}</span
+                        >
                     </span>
                 </p>
             </div>

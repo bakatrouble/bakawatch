@@ -141,6 +141,7 @@
         "@bakawatch/api": "workspace:*",
         "@bakawatch/shared": "workspace:*",
         "@bakawatch/ui": "workspace:*",
+        "@furifont/helper-web": "0.7.0",
         "@lucide/vue": "^1.83.0",
         "@videojs/html": "10.5.0",
         "@vueuse/core": "^15.0.0",
@@ -654,6 +655,10 @@
     "@floating-ui/utils": ["@floating-ui/utils@0.2.12", "", {}, "sha512-HpCo8tmWzLVad5s2d19EhAz5zqrrQ6s69qd6moPMQvkOuSwDT1YgRfWSVuc4ennqrgv3OHppiOGMQ7oC13yIww=="],
 
     "@floating-ui/vue": ["@floating-ui/vue@2.0.1", "", { "dependencies": { "@floating-ui/dom": "1.8.0", "@floating-ui/utils": "0.2.12" }, "peerDependencies": { "vue": ">=3.3.0" } }, "sha512-043dyEKD9TDSfz080YH2vobubgg+NIo/9Fw4RAl7sEMpD8Am1DNrrSTl/GpMBjyGHoD/FbJY2QLawY+HSQsEIA=="],
+
+    "@furifont/core": ["@furifont/core@0.7.0", "", { "dependencies": { "valibot": "^1.5.0" } }, "sha512-9G56Z6TU660ju8zBuk5sPYdSOIwMp7y6D+b/dOpVp2VX+DZs6gBPMI7ZB9dRe8Qg0/PGDzw8dwuixMvMIAyQKg=="],
+
+    "@furifont/helper-web": ["@furifont/helper-web@0.7.0", "", { "dependencies": { "@furifont/core": "0.7.0" } }, "sha512-WhygFGrDHgCyUQU6MIphCLIqQhdVOMsmaY4OIOiUKO/L1VKZ/x5kDNS+hZ467iXlqVxySlZ6ZWPmUnwCARUNAw=="],
 
     "@gar/promise-retry": ["@gar/promise-retry@1.0.3", "", {}, "sha512-GmzA9ckNokPypTg10pgpeHNQe7ph+iIKKmhKu3Ob9ANkswreCx7R3cKmY781K8QK3AqVL3xVh9A42JvIAbkkSA=="],
 

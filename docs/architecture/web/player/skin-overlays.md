@@ -115,6 +115,15 @@ with `secondary`). A WebVTT second track is set to `mode = 'hidden'` by `SkinSub
 drawn in a box above the primary box. A styled (ASS/SSA) second track gets its own `AssSubtitles`
 engine (`track` prop) on the same video, so it is positioned by its own styles.
 
+### Furigana (Furifont)
+
+The style dialog's Furigana toggle (Off, Hiragana, Romaji) sets `subtitleStyle.furigana`. When
+it is on, the overlay uses Furifont Sans (the VF face of the `furifont` release, fetched from
+furifont.antfu.me on first use, `furigana.ts`), and `@furifont/helper-web`'s okurigana reader
+splits each word into plain and `salt` pieces, so okurigana readings always show. The font
+choice applies with furigana off. Karaoke words are read one by one, so a kanji run split across
+two timed words can lose its okurigana reading.
+
 ## `SkinSubtitleStyleDialog.vue`
 
 Dialog that edits the shared subtitle style live; the style is persisted to

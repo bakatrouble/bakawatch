@@ -10,6 +10,7 @@ const DEFAULTS = {
     background: '#000000bf',
     color: '#ffffff',
     font: 'sans',
+    furigana: 'off',
     sizePercent: 100,
 } as const;
 
@@ -133,10 +134,30 @@ describe('loading the stored style', () => {
             background: '#112233',
             color: '#fedcba',
             font: 'mono',
+            furigana: 'romaji',
             sizePercent: 150,
         };
         const { mod } = await loadModule(JSON.stringify(valid));
         expect(mod.subtitleStyle.value).toEqual(valid);
+    });
+
+    it('rejects unknown furigana modes and falls back to off', async () => {
+        const { mod } = await loadModule(JSON.stringify({ furigana: 'katakana' }));
+        expect(mod.subtitleStyle.value.furigana).toBe('off');
+    });
+
+    it('draws Furifont Sans with furigana on, and the font choice with it off', async () => {
+        const { mod } = await loadModule();
+        const style = mod.subtitleStyle.value;
+        expect(mod.subtitleOverlayStyle({ ...style, furigana: 'hiragana' }).fontFamily).toContain(
+            '"Furifont Sans VF"',
+        );
+        expect(mod.subtitleOverlayStyle({ ...style, furigana: 'romaji' }).fontFamily).toContain(
+            '"Furifont Sans Romaji VF"',
+        );
+        expect(
+            mod.subtitleOverlayStyle({ ...style, font: 'serif', furigana: 'off' }).fontFamily,
+        ).not.toContain('Furifont');
     });
 });
 
@@ -155,6 +176,7 @@ describe('saving the style', () => {
             background: '#a1b2c380',
             color: '#101010',
             font: 'serif',
+            furigana: 'off',
             sizePercent: 80,
         };
         await flush();
