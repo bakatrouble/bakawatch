@@ -7,7 +7,7 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { ensureFurigana, furiganaPieces, okuriganaReader } from '../../furigana';
-import { secondaryCaptionLabel } from '../../second-caption';
+import { captionsHidden, secondaryCaptionLabel } from '../../second-caption';
 import { subtitleOverlayStyle, subtitleStyle } from '../../subtitle-style';
 import { type KaraokeWord, karaokeLines, timedPieces } from '../../vtt-words';
 
@@ -74,7 +74,7 @@ function visibleCueLines(mediaEl: HTMLMediaElement, now: number): KaraokeWord[][
 // Lines of the second track's active cues (none while it is not hidden-and-loaded).
 function secondaryCueLines(now: number): KaraokeWord[][] {
     const track = secondaryTrack;
-    if (track === null || track.mode !== 'hidden' || !track.activeCues) {
+    if (captionsHidden.value || track === null || track.mode !== 'hidden' || !track.activeCues) {
         return [];
     }
     const next: KaraokeWord[][] = [];
@@ -258,6 +258,8 @@ onMounted(() => {
 });
 
 watch(secondaryCaptionLabel, applySecondary);
+// The captions toggle hides or shows the second track at once; a paused video fires no cue.
+watch(captionsHidden, refresh);
 
 // Furifont loads when furigana is first turned on; the reader and the face are then reused.
 watch(

@@ -7,6 +7,7 @@
 import { ref } from 'vue';
 
 import type { CaptionPick } from './caption-selection';
+import { captionsHidden } from './second-caption';
 
 let picker: ((pick: CaptionPick) => void) | null = null;
 
@@ -16,6 +17,8 @@ export function registerCaptionPicker(next: ((pick: CaptionPick) => void) | null
 }
 
 export function requestCaptionPick(pick: CaptionPick): void {
+    // Off hides the second track with the primary; on or a track pick brings captions back.
+    captionsHidden.value = pick.kind === 'off';
     picker?.(pick);
 }
 

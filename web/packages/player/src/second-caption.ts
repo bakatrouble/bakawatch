@@ -6,6 +6,10 @@ import { ref } from 'vue';
 
 export const secondaryCaptionLabel = ref<string | null>(null);
 
+// The captions toggle (button, hotkey) and the off pick hide the second track too; a track pick
+// shows captions again. Session-level, like the label.
+export const captionsHidden = ref(false);
+
 export function setSecondaryCaptionLabel(label: string | null): void {
     secondaryCaptionLabel.value = label;
 }

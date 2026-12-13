@@ -12,6 +12,7 @@ import {
 } from '@videojs/html';
 
 import type { RateSender } from '../../playback-rights';
+import { captionsHidden } from '../../second-caption';
 
 export type PlayerHost = HTMLElement & { readonly store: VideoPlayerStore };
 
@@ -189,6 +190,7 @@ export function toggleSubtitlesAction(store: VideoPlayerStore | null): void {
     if (!store) {
         return;
     }
+    captionsHidden.value = !captionsHidden.value;
     try {
         selectTextTrack(store.state)?.toggleSubtitles();
     } catch {

@@ -21,7 +21,7 @@ import {
 } from '../../caption-selection';
 import type { ChapterMark } from '../../chapters';
 import type { CaptionChoice, StreamChoice } from '../../media-choices';
-import { secondaryCaptionFor } from '../../second-caption';
+import { captionsHidden, secondaryCaptionFor } from '../../second-caption';
 import type { SponsorMark } from '../../sponsorblock';
 import { heightForStreamId } from '../../videojs-choices';
 import CustomVideoSkin from '../skin/VideoSkin.vue';
@@ -147,10 +147,12 @@ function wantedCaptionLabel(): string | null {
 // (secondary-caption) unless it repeats the primary one.
 const primaryAssTrack = computed(() => assCaptionForSelection(props.caption, props.captions));
 const secondaryAssTrack = computed(() =>
-    assCaptionForLabel(
-        secondaryCaptionFor(captionLabelForSelection(props.caption, props.captions)),
-        props.captions,
-    ),
+    captionsHidden.value
+        ? null
+        : assCaptionForLabel(
+              secondaryCaptionFor(captionLabelForSelection(props.caption, props.captions)),
+              props.captions,
+          ),
 );
 
 function streamIdForHeight(height: number | null | undefined): string | null {
