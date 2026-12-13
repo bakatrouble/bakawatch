@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
     >
         <!-- The second box comes first in the DOM: column order puts it on top, reversed below. -->
         <div
-            class="flex items-center gap-1"
+            class="flex w-full items-center gap-1"
             :class="subtitleStyle.secondaryPosition === 'bottom' ? 'flex-col-reverse' : 'flex-col'"
         >
             <div v-if="secondLines.length > 0" class="skin-subtitles-box" :style="overlayStyle">
