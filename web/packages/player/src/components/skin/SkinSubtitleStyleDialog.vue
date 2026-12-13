@@ -168,6 +168,7 @@ const previewStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
                             v-for="option in POSITIONS"
                             :key="option.value"
                             :value="option.value"
+                            :data-testid="`subtitle-second-${option.value}`"
                             class="flex-1"
                         >
                             {{ option.label }}

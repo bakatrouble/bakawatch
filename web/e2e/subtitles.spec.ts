@@ -244,3 +244,60 @@ test('a second subtitle track is kept hidden beside the primary one, and Off cle
         .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
         .toEqual(['Spanish']);
 });
+
+/** Vertical centres of the subtitle boxes on screen, in DOM order. */
+// The vertical position is the behaviour under test (Top stacks above the primary, Bottom below).
+function boxCentres(page: Page): Promise<number[]> {
+    return page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.skin-subtitles-box')].map((box) => {
+            // eslint-disable-next-line no-restricted-properties -- where the boxes sit is what the setting changes
+            const rect = box.getBoundingClientRect();
+            return rect.top + rect.height / 2;
+        }),
+    );
+}
+
+async function setSecondPosition(page: Page, label: 'Top' | 'Bottom'): Promise<void> {
+    // Open the menu on its root list: a menu left on a submenu is closed and reopened.
+    const trigger = page.getByTestId('skin-settings-trigger');
+    if ((await trigger.getAttribute('aria-expanded')) === 'true') {
+        await trigger.click();
+    }
+    await trigger.click();
+    await page.getByTestId('settings-row-subtitle-style').click();
+    await page.getByTestId(`subtitle-second-${label.toLowerCase()}`).click();
+    await page.keyboard.press('Escape');
+}
+
+test('the second track sits above the primary at Top and below it at Bottom', async ({ page }) => {
+    await createRandomRoom(page);
+    await addEpisodes(page, [PILOT, SECOND]);
+    await expectDefaultCaption(page);
+    await startAndPause(page);
+    await chooseSpanishCaptions(page);
+    await pickSecondTrack(page, 'English');
+    await expect.poll(() => boxCentres(page), { timeout: TIMEOUTS.playback }).toHaveLength(2);
+
+    await setSecondPosition(page, 'Top');
+    // DOM order is secondary first, primary second: at Top the first box is the higher one.
+    await expect
+        .poll(
+            async () => {
+                const [second, primary] = await boxCentres(page);
+                return (second ?? 0) < (primary ?? 0);
+            },
+            { timeout: TIMEOUTS.ui },
+        )
+        .toBe(true);
+
+    await setSecondPosition(page, 'Bottom');
+    await expect
+        .poll(
+            async () => {
+                const [second, primary] = await boxCentres(page);
+                return (second ?? 0) > (primary ?? 0);
+            },
+            { timeout: TIMEOUTS.ui },
+        )
+        .toBe(true);
+});

@@ -355,6 +355,7 @@ onBeforeUnmount(() => {
                             data-menu-item
                             role="menuitem"
                             class="w-full justify-between font-normal focus:bg-accent focus:text-accent-foreground"
+                            data-testid="settings-row-subtitle-style"
                             @click="openSubtitleStyle"
                         >
                             <case-sensitive class="size-4" />

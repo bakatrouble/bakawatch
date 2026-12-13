@@ -30,6 +30,15 @@ let secondaryTrack: TextTrack | null = null;
 
 const overlayStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
 
+// With no primary box (an ASS primary is drawn by its own canvas, or captions are off), a second
+// track set to Top is pinned to the top of the frame, the other end from the bottom stack.
+const pinnedToTop = computed(
+    () =>
+        subtitleStyle.value.secondaryPosition === 'top' &&
+        lines.value.length === 0 &&
+        secondLines.value.length > 0,
+);
+
 // Plain text of a cue without its raw payload (no WebVTT text): the DOM's cue HTML.
 function cueFallback(cue: TextTrackCue): string {
     try {
@@ -284,7 +293,7 @@ onBeforeUnmount(() => {
     <div
         ref="rootRef"
         class="skin-subtitles-layer"
-        :class="visibleProp ? 'bottom-[4.75rem]' : 'bottom-4'"
+        :class="pinnedToTop ? 'top-4' : visibleProp ? 'bottom-[4.75rem]' : 'bottom-4'"
         aria-hidden="true"
     >
         <!-- The second box comes first in the DOM: column order puts it on top, reversed below. -->
