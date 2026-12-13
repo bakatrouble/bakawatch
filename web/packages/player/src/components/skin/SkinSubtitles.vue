@@ -30,13 +30,13 @@ let secondaryTrack: TextTrack | null = null;
 
 const overlayStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
 
-// With no primary box (an ASS primary is drawn by its own canvas, or captions are off), a second
-// track set to Top is pinned to the top of the frame, the other end from the bottom stack.
-const pinnedToTop = computed(
-    () =>
-        subtitleStyle.value.secondaryPosition === 'top' &&
-        lines.value.length === 0 &&
-        secondLines.value.length > 0,
+// A second track set to Top sits at the top of the player's viewport; Bottom stacks it below
+// the primary box in the bottom layer.
+const topSecond = computed(
+    () => subtitleStyle.value.secondaryPosition === 'top' && secondLines.value.length > 0,
+);
+const bottomStacks = computed(() =>
+    topSecond.value ? [lines.value] : [lines.value, secondLines.value],
 );
 
 // Plain text of a cue without its raw payload (no WebVTT text): the DOM's cue HTML.
@@ -290,56 +290,67 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
+    <!-- Top: the second track sits at the top of the player's viewport, apart from the bottom stack. -->
+    <div v-if="topSecond" class="skin-subtitles-layer top-4" aria-hidden="true">
+        <div class="flex w-full justify-center">
+            <div v-for="(stack, at) in [secondLines]" :key="at">
+                <div v-if="stack.length > 0" class="skin-subtitles-box" :style="overlayStyle">
+                    <p v-for="(line, at) in stack" :key="at" class="skin-subtitles-line">
+                        <span
+                            v-for="(word, wordAt) in line"
+                            :key="wordAt"
+                            :class="word.future ? 'opacity-40' : ''"
+                        >
+                            <span
+                                v-for="(piece, pieceAt) in furiganaPieces(
+                                    word.text,
+                                    okuriganaReader,
+                                )"
+                                :key="pieceAt"
+                                :style="
+                                    piece.salt > 0
+                                        ? { fontFeatureSettings: `'salt' ${piece.salt}` }
+                                        : undefined
+                                "
+                                >{{ piece.text }}</span
+                            >
+                        </span>
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
     <div
         ref="rootRef"
         class="skin-subtitles-layer"
-        :class="pinnedToTop ? 'top-4' : visibleProp ? 'bottom-[4.75rem]' : 'bottom-4'"
+        :class="visibleProp ? 'bottom-[4.75rem]' : 'bottom-4'"
         aria-hidden="true"
     >
-        <!-- The second box comes first in the DOM: column order puts it on top, reversed below. -->
-        <div
-            class="flex w-full items-center gap-1"
-            :class="subtitleStyle.secondaryPosition === 'bottom' ? 'flex-col-reverse' : 'flex-col'"
-        >
-            <div v-if="secondLines.length > 0" class="skin-subtitles-box" :style="overlayStyle">
-                <p v-for="(line, at) in secondLines" :key="at" class="skin-subtitles-line">
-                    <span
-                        v-for="(word, wordAt) in line"
-                        :key="wordAt"
-                        :class="word.future ? 'opacity-40' : ''"
-                    >
+        <div class="flex w-full flex-col items-center gap-1">
+            <div v-for="(stack, at) in bottomStacks" :key="at" class="contents">
+                <div v-if="stack.length > 0" class="skin-subtitles-box" :style="overlayStyle">
+                    <p v-for="(line, at) in stack" :key="at" class="skin-subtitles-line">
                         <span
-                            v-for="(piece, pieceAt) in furiganaPieces(word.text, okuriganaReader)"
-                            :key="pieceAt"
-                            :style="
-                                piece.salt > 0
-                                    ? { fontFeatureSettings: `'salt' ${piece.salt}` }
-                                    : undefined
-                            "
-                            >{{ piece.text }}</span
+                            v-for="(word, wordAt) in line"
+                            :key="wordAt"
+                            :class="word.future ? 'opacity-40' : ''"
                         >
-                    </span>
-                </p>
-            </div>
-            <div v-if="lines.length > 0" class="skin-subtitles-box" :style="overlayStyle">
-                <p v-for="(line, at) in lines" :key="at" class="skin-subtitles-line">
-                    <span
-                        v-for="(word, wordAt) in line"
-                        :key="wordAt"
-                        :class="word.future ? 'opacity-40' : ''"
-                    >
-                        <span
-                            v-for="(piece, pieceAt) in furiganaPieces(word.text, okuriganaReader)"
-                            :key="pieceAt"
-                            :style="
-                                piece.salt > 0
-                                    ? { fontFeatureSettings: `'salt' ${piece.salt}` }
-                                    : undefined
-                            "
-                            >{{ piece.text }}</span
-                        >
-                    </span>
-                </p>
+                            <span
+                                v-for="(piece, pieceAt) in furiganaPieces(
+                                    word.text,
+                                    okuriganaReader,
+                                )"
+                                :key="pieceAt"
+                                :style="
+                                    piece.salt > 0
+                                        ? { fontFeatureSettings: `'salt' ${piece.salt}` }
+                                        : undefined
+                                "
+                                >{{ piece.text }}</span
+                            >
+                        </span>
+                    </p>
+                </div>
             </div>
         </div>
     </div>

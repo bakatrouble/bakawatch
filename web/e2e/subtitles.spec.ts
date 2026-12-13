@@ -245,15 +245,30 @@ test('a second subtitle track is kept hidden beside the primary one, and Off cle
         .toEqual(['Spanish']);
 });
 
-/** Vertical centres of the subtitle boxes on screen, in DOM order. */
-// The vertical position is the behaviour under test (Top stacks above the primary, Bottom below).
-function boxCentres(page: Page): Promise<number[]> {
-    return page.evaluate(() =>
-        [...document.querySelectorAll<HTMLElement>('.skin-subtitles-box')].map((box) => {
+/** The media element's box on screen, and the centre of the subtitle box showing `text`. */
+// Where the boxes sit is the behaviour under test (the setting moves them), so the layout is read.
+// eslint-disable-next-line no-restricted-properties -- where the boxes sit is what the setting changes
+function boxPositions(page: Page, texts: readonly string[]): Promise<number[] | null> {
+    return page.evaluate(
+        ([selector, wanted]) => {
             // eslint-disable-next-line no-restricted-properties -- where the boxes sit is what the setting changes
-            const rect = box.getBoundingClientRect();
-            return rect.top + rect.height / 2;
-        }),
+            const video = document.querySelector(selector)?.getBoundingClientRect();
+            if (!video) {
+                return null;
+            }
+            return wanted.map((text) => {
+                const box = [...document.querySelectorAll<HTMLElement>('.skin-subtitles-box')].find(
+                    (el) => el.textContent?.includes(text),
+                );
+                if (!box) {
+                    return -1;
+                }
+                // eslint-disable-next-line no-restricted-properties -- where the boxes sit is what the setting changes
+                const rect = box.getBoundingClientRect();
+                return (rect.top + rect.height / 2 - video.top) / video.height;
+            });
+        },
+        [MEDIA_SELECTOR, texts] as const,
     );
 }
 
@@ -269,22 +284,27 @@ async function setSecondPosition(page: Page, label: 'Top' | 'Bottom'): Promise<v
     await page.keyboard.press('Escape');
 }
 
-test('the second track sits above the primary at Top and below it at Bottom', async ({ page }) => {
+// Fixture cues: 'Hello' is the English track (the second one here), 'Hola' the Spanish primary.
+test('Top is the top of the player and Bottom stacks under the primary', async ({ page }) => {
     await createRandomRoom(page);
     await addEpisodes(page, [PILOT, SECOND]);
     await expectDefaultCaption(page);
     await startAndPause(page);
     await chooseSpanishCaptions(page);
     await pickSecondTrack(page, 'English');
-    await expect.poll(() => boxCentres(page), { timeout: TIMEOUTS.playback }).toHaveLength(2);
+    const positions = () => boxPositions(page, ['Hello', 'Hola']);
 
     await setSecondPosition(page, 'Top');
-    // DOM order is secondary first, primary second: at Top the first box is the higher one.
     await expect
         .poll(
             async () => {
-                const [second, primary] = await boxCentres(page);
-                return (second ?? 0) < (primary ?? 0);
+                const [second, primary] = (await positions()) ?? [];
+                return (
+                    second !== undefined &&
+                    primary !== undefined &&
+                    second < 0.3 &&
+                    primary > second
+                );
             },
             { timeout: TIMEOUTS.ui },
         )
@@ -294,8 +314,8 @@ test('the second track sits above the primary at Top and below it at Bottom', as
     await expect
         .poll(
             async () => {
-                const [second, primary] = await boxCentres(page);
-                return (second ?? 0) > (primary ?? 0);
+                const [second, primary] = (await positions()) ?? [];
+                return second !== undefined && primary !== undefined && second > primary;
             },
             { timeout: TIMEOUTS.ui },
         )
