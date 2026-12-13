@@ -4,7 +4,7 @@ import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 // the picture rect, and this viewer's own hold. Mounted as the box's child,
 // so the box is the parent element and receives the pointer events.
 import { useElementSize, useEventListener } from '@vueuse/core';
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onScopeDispose, ref, watch } from 'vue';
 
 import { useCursorPointer } from '../composables/useCursorPointer';
 import { fromNormalized, pictureRect } from '../cursor-point';
@@ -34,25 +34,57 @@ function positionedMarker(pointer: RemotePointerView, rect: ReturnType<typeof pi
     return { ...pointer, ...fromNormalized(pointer, rect) };
 }
 
-function refreshVideoSize(): void {
-    const media = box.value?.querySelector('video');
-    if (media) {
-        video.value = { height: media.videoHeight, width: media.videoWidth };
+// The picture is the decoded video, so its size is read from the <video> that draws it. HLS
+// renders an <hlsjs-video> wrapper whose <video> lives in its shadow root, and media events
+// do not cross that boundary: the listeners go on the inner element itself.
+let watchedVideo: HTMLVideoElement | null = null;
+
+function innerVideoOf(host: Element): HTMLVideoElement | null {
+    if (host instanceof HTMLVideoElement) {
+        return host;
     }
+    return host.shadowRoot?.querySelector('video') ?? null;
 }
 
-// Media events do not bubble; a capturing listener on the box still sees them.
+function refreshVideoSize(): void {
+    video.value = watchedVideo
+        ? { height: watchedVideo.videoHeight, width: watchedVideo.videoWidth }
+        : { height: 0, width: 0 };
+}
+
+function attachVideo(): void {
+    const host = box.value?.querySelector('video, hlsjs-video') ?? null;
+    const next = host === null ? null : innerVideoOf(host);
+    if (next !== watchedVideo) {
+        watchedVideo?.removeEventListener('loadedmetadata', refreshVideoSize);
+        watchedVideo?.removeEventListener('resize', refreshVideoSize);
+        watchedVideo = next;
+        watchedVideo?.addEventListener('loadedmetadata', refreshVideoSize);
+        watchedVideo?.addEventListener('resize', refreshVideoSize);
+    }
+    refreshVideoSize();
+}
+
+// The media element is swapped on source changes; find it again when the box's children change.
+let mutations: MutationObserver | null = null;
 watch(
     box,
-    (el, previous) => {
-        for (const name of ['loadedmetadata', 'resize']) {
-            previous?.removeEventListener(name, refreshVideoSize, true);
-            el?.addEventListener(name, refreshVideoSize, true);
+    (el) => {
+        mutations?.disconnect();
+        mutations = null;
+        if (el !== null && typeof MutationObserver !== 'undefined') {
+            mutations = new MutationObserver(attachVideo);
+            mutations.observe(el, { childList: true, subtree: true });
         }
-        refreshVideoSize();
+        attachVideo();
     },
     { immediate: true },
 );
+onScopeDispose(() => {
+    mutations?.disconnect();
+    watchedVideo?.removeEventListener('loadedmetadata', refreshVideoSize);
+    watchedVideo?.removeEventListener('resize', refreshVideoSize);
+});
 
 const { local } = useCursorPointer({
     activation: computed(() => devicePrefs.pointerActivation),
