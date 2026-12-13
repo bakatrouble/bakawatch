@@ -1,20 +1,19 @@
 <script setup lang="ts">
-// Styled subtitle overlay: draws the viewer's chosen ASS/SSA track over the video. WebVTT
-// tracks stay on the native cue path (SkinSubtitles); this renders nothing for them.
+// Styled subtitle overlay: draws one ASS/SSA track over the video (the primary or the second
+// track, given as `track`). WebVTT tracks stay on the native cue path (SkinSubtitles); a null
+// track renders nothing.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import type { AssRenderer } from '../../ass-renderer';
-import { type CaptionSelection, assCaptionForSelection } from '../../caption-selection';
 import type { CaptionChoice } from '../../media-choices';
 import { playerLog } from '../../playerLog';
 
-const { captions, caption } = defineProps<{
-    captions: CaptionChoice[];
-    caption: CaptionSelection;
+const { track: trackProp = null } = defineProps<{
+    track?: CaptionChoice | null;
 }>();
 
 const rootRef = ref<HTMLElement | null>(null);
-const wanted = computed(() => assCaptionForSelection(caption, captions));
+const wanted = computed(() => trackProp);
 // The track and its fonts: a change to either rebuilds the engine.
 const wantedKey = computed(() => {
     const track = wanted.value;

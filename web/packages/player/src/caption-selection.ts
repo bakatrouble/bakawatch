@@ -104,7 +104,14 @@ export function assCaptionForSelection(
     selection: CaptionSelection,
     tracks: readonly CaptionChoice[],
 ): CaptionChoice | null {
-    const label = captionLabelForSelection(selection, tracks);
+    return assCaptionForLabel(captionLabelForSelection(selection, tracks), tracks);
+}
+
+// The styled track with this label, or null (no label, or a WebVTT track).
+export function assCaptionForLabel(
+    label: string | null,
+    tracks: readonly CaptionChoice[],
+): CaptionChoice | null {
     if (label === null) {
         return null;
     }

@@ -106,6 +106,15 @@ Track selection does not happen here: it flows through the store
 (`selectTextTrack`/`toggleSubtitles`) and, for YouTube, through the adapter's
 `textTracks` list. This component only mirrors what is showing.
 
+### Second subtitle track
+
+`second-caption.ts` holds the viewer's second track as a label (session-level, not stored with
+the item). Settings → "Second subtitles" lists the captions except the primary one (`SkinTrackMenu`
+with `secondary`). A WebVTT second track is set to `mode = 'hidden'` by `SkinSubtitles`
+(`applySecondary()`): the browser draws nothing for it, its cues are read from `activeCues` and
+drawn in a box above the primary box. A styled (ASS/SSA) second track gets its own `AssSubtitles`
+engine (`track` prop) on the same video, so it is positioned by its own styles.
+
 ## `SkinSubtitleStyleDialog.vue`
 
 Dialog that edits the shared subtitle style live; the style is persisted to

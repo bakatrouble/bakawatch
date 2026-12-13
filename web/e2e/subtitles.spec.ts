@@ -195,3 +195,52 @@ test('the next item starts with the subtitle language the viewer chose', async (
         .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
         .toEqual(['Spanish']);
 });
+
+/** The track's text-track mode on the media element (undefined when it has no such track). */
+function trackMode(page: Page, label: string): Promise<string | undefined> {
+    return page.evaluate(
+        ([selector, wanted]) =>
+            [...(document.querySelector<HTMLMediaElement>(selector)?.textTracks ?? [])].find(
+                (track) => track.label === wanted,
+            )?.mode,
+        [MEDIA_SELECTOR, label] as const,
+    );
+}
+
+async function pickSecondTrack(page: Page, label: string): Promise<void> {
+    // Open the menu on its root list: a menu left on a submenu is closed and reopened.
+    const trigger = page.getByTestId('skin-settings-trigger');
+    if ((await trigger.getAttribute('aria-expanded')) === 'true') {
+        await trigger.click();
+    }
+    await trigger.click();
+    await page.getByTestId('settings-row-second').click();
+    await page.getByTestId(`skin-track-option-${label}`).click();
+}
+
+test('a second subtitle track is kept hidden beside the primary one, and Off clears it', async ({
+    page,
+}) => {
+    await createRandomRoom(page);
+    await addEpisodes(page, [PILOT, SECOND]);
+    await expectDefaultCaption(page);
+    await startAndPause(page);
+    await chooseSpanishCaptions(page);
+
+    await pickSecondTrack(page, 'English');
+    await expect
+        .poll(() => trackMode(page, 'English'), { timeout: TIMEOUTS.playback })
+        .toBe('hidden');
+    // The primary track keeps showing; the second one never shows natively.
+    await expect
+        .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
+        .toEqual(['Spanish']);
+
+    await pickSecondTrack(page, 'Off');
+    await expect
+        .poll(() => trackMode(page, 'English'), { timeout: TIMEOUTS.playback })
+        .toBe('disabled');
+    await expect
+        .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
+        .toEqual(['Spanish']);
+});

@@ -14,11 +14,14 @@ import { provideCaptionMenu } from '../../caption-format';
 import {
     type CaptionSelection,
     DEFAULT_CAPTION_SELECTION,
+    assCaptionForLabel,
+    assCaptionForSelection,
     captionLabelForSelection,
     isAssFormat,
 } from '../../caption-selection';
 import type { ChapterMark } from '../../chapters';
 import type { CaptionChoice, StreamChoice } from '../../media-choices';
+import { secondaryCaptionFor } from '../../second-caption';
 import type { SponsorMark } from '../../sponsorblock';
 import { heightForStreamId } from '../../videojs-choices';
 import CustomVideoSkin from '../skin/VideoSkin.vue';
@@ -139,6 +142,16 @@ const playableCaptions = computed(() =>
 function wantedCaptionLabel(): string | null {
     return captionLabelForSelection(props.caption, props.captions);
 }
+
+// The styled tracks the two overlays draw: the primary choice, and the second track
+// (secondary-caption) unless it repeats the primary one.
+const primaryAssTrack = computed(() => assCaptionForSelection(props.caption, props.captions));
+const secondaryAssTrack = computed(() =>
+    assCaptionForLabel(
+        secondaryCaptionFor(captionLabelForSelection(props.caption, props.captions)),
+        props.captions,
+    ),
+);
 
 function streamIdForHeight(height: number | null | undefined): string | null {
     if (height === null || height === undefined) {
@@ -426,7 +439,8 @@ defineExpose({
                     />
                 </component>
             </custom-video-skin>
-            <ass-subtitles :captions="props.captions" :caption="props.caption" />
+            <ass-subtitles :track="primaryAssTrack" />
+            <ass-subtitles :track="secondaryAssTrack" />
         </video-player>
     </div>
 </template>

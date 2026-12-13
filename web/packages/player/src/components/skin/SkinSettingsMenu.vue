@@ -17,6 +17,7 @@ import { type VideoPlayerStore, selectQuality } from '@videojs/html';
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { usePlaybackRateSender, usePlaybackRights } from '../../playback-rights';
+import { secondaryCaptionLabel } from '../../second-caption';
 import { settingsMenuLayoutClasses } from './settingsMenuLayout';
 import SkinRadioList from './SkinRadioList.vue';
 import SkinTooltip from './SkinTooltip.vue';
@@ -34,7 +35,7 @@ const open = ref(false);
 // Speed is a synced setting: viewers without playback rights do not see its row.
 const canControl = usePlaybackRights();
 const sendRate = usePlaybackRateSender();
-const submenu = ref<'' | 'quality' | 'audio' | 'speed' | 'captions'>('');
+const submenu = ref<'' | SubName>('');
 // Page changes slide in the direction of travel: forward (into a submenu) moves left,
 // back moves right. Each view fades as it slides.
 const viewDirection = ref<'forward' | 'back'>('forward');
@@ -62,7 +63,7 @@ let unsubscribe: (() => void) | null = null;
 usePopupSize(menuRef);
 
 // The submenu rows, in menu order. A row is listed only when its view has content.
-type SubName = 'quality' | 'audio' | 'speed' | 'captions';
+type SubName = 'quality' | 'audio' | 'speed' | 'captions' | 'second';
 interface SubRow {
     hint: string;
     icon: Component;
@@ -102,6 +103,13 @@ const allRows = computed(() => [
         name: 'captions',
         show: hasCaptions.value,
     }),
+    subRow({
+        hint: secondaryCaptionLabel.value ?? 'Off',
+        icon: Captions,
+        label: 'Second subtitles',
+        name: 'second',
+        show: hasCaptions.value,
+    }),
 ]);
 const rootRows = computed(() => allRows.value.filter((row) => row.show));
 const subTitle = computed(() => allRows.value.find((row) => row.name === submenu.value)?.label);
@@ -139,7 +147,7 @@ function openSubtitleStyle(): void {
 }
 
 // Opening a submenu selects nothing: focus stays on the row that was clicked.
-function openSub(name: 'quality' | 'audio' | 'speed' | 'captions'): void {
+function openSub(name: SubName): void {
     viewDirection.value = 'forward';
     submenu.value = name;
 }
@@ -392,6 +400,11 @@ onBeforeUnmount(() => {
                         </div>
                         <skin-track-menu v-else-if="submenu === 'audio'" kind="audio" />
                         <skin-track-menu v-else-if="submenu === 'captions'" kind="captions" />
+                        <skin-track-menu
+                            v-else-if="submenu === 'second'"
+                            kind="captions"
+                            secondary
+                        />
                     </div>
                 </transition>
             </div>

@@ -15,6 +15,11 @@ import { requestCaptionPick, useUnavailableCaptions } from '../../caption-choice
 import type { CaptionMenuState } from '../../caption-format';
 import { formatToneClass, formatsByLabel, useCaptionMenu } from '../../caption-format';
 import { assCaptionForSelection, isAssFormat } from '../../caption-selection';
+import {
+    secondaryCaptionLabel,
+    secondaryMenuView,
+    setSecondaryCaptionLabel,
+} from '../../second-caption';
 import { filterTracks } from '../../track-filter';
 import { findPlayerStore } from './usePlayerSkin';
 
@@ -34,8 +39,11 @@ interface MenuEntry {
 const UNAVAILABLE_NOTE = 'image subtitles not supported';
 const NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
-const { kind: kindProp } = defineProps<{
+// `secondary`: the captions list picks the second subtitle track (drawn on top) instead of the
+// primary one; it never reaches the engine or the room.
+const { kind: kindProp, secondary = false } = defineProps<{
     kind: 'audio' | 'captions';
+    secondary?: boolean;
 }>();
 
 const OFF_ID = 'off';
@@ -168,6 +176,9 @@ function readTextEntries(
     ];
     const showing = tracks.find((track) => track.mode === 'showing');
     const styledShown = assCaptionForSelection(menu.selection, menu.tracks);
+    if (secondary) {
+        return secondaryMenuView(list, OFF_ID, styledShown?.label ?? showing?.label ?? null);
+    }
     return { list, selected: styledShown?.id ?? showing?.id ?? OFF_ID };
 }
 
@@ -212,7 +223,9 @@ function select(entry: MenuEntry): void {
         return;
     }
     try {
-        if (kindProp === 'audio' && switchable.published.value.length > 0) {
+        if (secondary) {
+            setSecondaryCaptionLabel(entry.id === OFF_ID ? null : entry.label);
+        } else if (kindProp === 'audio' && switchable.published.value.length > 0) {
             chooseSwitchableAudio(entry.id);
         } else if (kindProp === 'audio') {
             selectAudioTrack(store.state)?.selectAudioTrack(entry.id);
@@ -285,8 +298,15 @@ function onListKeyDown(event: KeyboardEvent): void {
 
 // A new item or a stored audio choice changes the switchable list without
 // a store update, so the menu re-reads on those too.
-watch([switchable.published, switchable.selectedId, unavailable.published, captionMenu], () =>
-    refresh(),
+watch(
+    [
+        switchable.published,
+        switchable.selectedId,
+        unavailable.published,
+        captionMenu,
+        secondaryCaptionLabel,
+    ],
+    () => refresh(),
 );
 
 onMounted(() => {

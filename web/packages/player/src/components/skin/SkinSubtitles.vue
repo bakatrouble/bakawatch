@@ -4,8 +4,9 @@ tag has not been reached yet are greyed out (karaoke reveal). The native drawing
 (video::cue in style.css and the shadow-root copy below); track selection still flows through // the
 player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { secondaryCaptionLabel } from '../../second-caption';
 import { subtitleOverlayStyle, subtitleStyle } from '../../subtitle-style';
 import { type KaraokeWord, karaokeLines, timedPieces } from '../../vtt-words';
 
@@ -15,11 +16,16 @@ const { visible: visibleProp = true } = defineProps<{
 }>();
 
 const rootRef = ref<HTMLDivElement | null>(null);
+// The primary track's lines and the second track's lines (drawn above the primary box).
 const lines = ref<KaraokeWord[][]>([]);
+const secondLines = ref<KaraokeWord[][]>([]);
 let lastKey = '';
 let media: HTMLMediaElement | null = null;
 let boundTracks: TextTrack[] = [];
 let observer: MutationObserver | null = null;
+// The second track: a WebVTT track kept 'hidden', so the browser draws nothing for it and its
+// cues are read here. Null when none is picked or the item has no such track.
+let secondaryTrack: TextTrack | null = null;
 
 const overlayStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
 
@@ -64,18 +70,66 @@ function visibleCueLines(mediaEl: HTMLMediaElement, now: number): KaraokeWord[][
     return next;
 }
 
+// Lines of the second track's active cues (none while it is not hidden-and-loaded).
+function secondaryCueLines(now: number): KaraokeWord[][] {
+    const track = secondaryTrack;
+    if (track === null || track.mode !== 'hidden' || !track.activeCues) {
+        return [];
+    }
+    const next: KaraokeWord[][] = [];
+    for (const cue of track.activeCues) {
+        next.push(...cueLines(cue, now));
+    }
+    return next;
+}
+
+function clearLines(): void {
+    lines.value = [];
+    secondLines.value = [];
+    lastKey = '';
+}
+
 function refresh(): void {
     if (!media || typeof media.textTracks === 'undefined') {
-        lines.value = [];
-        lastKey = '';
+        clearLines();
         return;
     }
-    const next = visibleCueLines(media, media.currentTime);
-    const key = JSON.stringify(next);
+    const primary = visibleCueLines(media, media.currentTime);
+    const second = secondaryCueLines(media.currentTime);
+    const key = JSON.stringify([primary, second]);
     if (key !== lastKey) {
         lastKey = key;
-        lines.value = next;
+        lines.value = primary;
+        secondLines.value = second;
     }
+}
+
+function findTrackByLabel(tracks: TextTrackList, label: string): TextTrack | null {
+    for (const track of tracks) {
+        if (isSubtitleTrack(track) && track.label === label) {
+            return track;
+        }
+    }
+    return null;
+}
+
+// Brings the second track in line with the picked label. A track the primary choice shows
+// stays 'showing' (its cues are already drawn by the primary box). The previous second track
+// goes back to 'disabled' so it stops loading cues.
+function applySecondary(): void {
+    const label = secondaryCaptionLabel.value;
+    const next =
+        label === null || !media || typeof media.textTracks === 'undefined'
+            ? null
+            : findTrackByLabel(media.textTracks, label);
+    if (secondaryTrack !== null && secondaryTrack !== next && secondaryTrack.mode === 'hidden') {
+        secondaryTrack.mode = 'disabled';
+    }
+    secondaryTrack = next;
+    if (next !== null && next.mode === 'disabled') {
+        next.mode = 'hidden';
+    }
+    refresh();
 }
 
 function unbind(): void {
@@ -124,8 +178,7 @@ function attachMediaListeners(mediaEl: HTMLMediaElement): void {
 function rebind(): void {
     unbind();
     if (!media || typeof media.textTracks === 'undefined') {
-        lines.value = [];
-        lastKey = '';
+        clearLines();
         return;
     }
     for (const track of media.textTracks) {
@@ -134,7 +187,7 @@ function rebind(): void {
         }
     }
     attachMediaListeners(media);
-    refresh();
+    applySecondary();
 }
 
 // Document styles do not reach an open shadow root, and <hlsjs-video> draws its cues inside
@@ -203,6 +256,8 @@ onMounted(() => {
     }
 });
 
+watch(secondaryCaptionLabel, applySecondary);
+
 onBeforeUnmount(() => {
     try {
         observer?.disconnect();
@@ -222,16 +277,29 @@ onBeforeUnmount(() => {
         :class="visibleProp ? 'bottom-[4.75rem]' : 'bottom-4'"
         aria-hidden="true"
     >
-        <div v-if="lines.length > 0" class="skin-subtitles-box" :style="overlayStyle">
-            <p v-for="(line, at) in lines" :key="at" class="skin-subtitles-line">
-                <span
-                    v-for="(word, wordAt) in line"
-                    :key="wordAt"
-                    :class="word.future ? 'opacity-40' : ''"
-                >
-                    {{ word.text }}
-                </span>
-            </p>
+        <div class="flex flex-col items-center gap-1">
+            <div v-if="secondLines.length > 0" class="skin-subtitles-box" :style="overlayStyle">
+                <p v-for="(line, at) in secondLines" :key="at" class="skin-subtitles-line">
+                    <span
+                        v-for="(word, wordAt) in line"
+                        :key="wordAt"
+                        :class="word.future ? 'opacity-40' : ''"
+                    >
+                        {{ word.text }}
+                    </span>
+                </p>
+            </div>
+            <div v-if="lines.length > 0" class="skin-subtitles-box" :style="overlayStyle">
+                <p v-for="(line, at) in lines" :key="at" class="skin-subtitles-line">
+                    <span
+                        v-for="(word, wordAt) in line"
+                        :key="wordAt"
+                        :class="word.future ? 'opacity-40' : ''"
+                    >
+                        {{ word.text }}
+                    </span>
+                </p>
+            </div>
         </div>
     </div>
 </template>
