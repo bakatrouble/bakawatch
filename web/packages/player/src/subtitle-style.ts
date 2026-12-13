@@ -8,11 +8,15 @@ import { type FuriganaMode, FURIFONT_FAMILY } from './furigana';
 
 export type SubtitleFont = 'sans' | 'serif' | 'mono';
 export type SubtitleAlign = 'left' | 'center' | 'right';
+/** Where the second track's lines sit against the primary box. */
+export type SecondaryPosition = 'top' | 'bottom';
 
 interface SubtitleStyle {
     font: SubtitleFont;
     /** Furigana drawn by Furifont (Sans only); the font choice applies with it off. */
     furigana: FuriganaMode;
+    /** Above or below the primary box (WebVTT second track; ASS places itself). */
+    secondaryPosition: SecondaryPosition;
     /** 50 to 200 in steps of 10; 100 matches the default cue size. */
     sizePercent: number;
     /** Hex #rrggbb or #rrggbbaa text colour. */
@@ -31,10 +35,12 @@ const DEFAULT_SUBTITLE_STYLE: SubtitleStyle = {
     color: '#ffffff',
     font: 'sans',
     furigana: 'off',
+    secondaryPosition: 'top',
     sizePercent: 100,
 };
 
 const FONTS = new Set<SubtitleFont>(['sans', 'serif', 'mono']);
+const POSITIONS = new Set<SecondaryPosition>(['top', 'bottom']);
 const FURIGANA_MODES = new Set<FuriganaMode>(['off', 'hiragana', 'romaji']);
 const ALIGNS = new Set<SubtitleAlign>(['left', 'center', 'right']);
 
@@ -84,7 +90,18 @@ function parseSubtitleStyle(raw: unknown): SubtitleStyle {
     const furigana = FURIGANA_MODES.has(input.furigana as FuriganaMode)
         ? (input.furigana as FuriganaMode)
         : DEFAULT_SUBTITLE_STYLE.furigana;
-    return { align, background, color, font, furigana, sizePercent };
+    const secondaryPosition = POSITIONS.has(input.secondaryPosition as SecondaryPosition)
+        ? (input.secondaryPosition as SecondaryPosition)
+        : DEFAULT_SUBTITLE_STYLE.secondaryPosition;
+    return {
+        align,
+        background,
+        color,
+        font,
+        furigana,
+        secondaryPosition,
+        sizePercent,
+    };
 }
 
 function serializeSubtitleStyle(style: SubtitleStyle): string {
@@ -94,6 +111,7 @@ function serializeSubtitleStyle(style: SubtitleStyle): string {
         color: style.color,
         font: style.font,
         furigana: style.furigana,
+        secondaryPosition: style.secondaryPosition,
         sizePercent: style.sizePercent,
     });
 }

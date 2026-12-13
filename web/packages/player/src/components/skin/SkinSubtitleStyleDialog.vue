@@ -55,6 +55,10 @@ const FURIGANA = [
     { label: 'Hiragana', value: 'hiragana' },
     { label: 'Romaji', value: 'romaji' },
 ];
+const POSITIONS = [
+    { label: 'Top', value: 'top' },
+    { label: 'Bottom', value: 'bottom' },
+];
 const ALIGNS = [
     { label: 'Left', value: 'left' },
     { label: 'Centre', value: 'center' },
@@ -81,6 +85,14 @@ const furigana = computed({
         // The toggle group emits '' when the active item is pressed again: keep the mode.
         if (value === 'off' || value === 'hiragana' || value === 'romaji') {
             subtitleStyle.value.furigana = value;
+        }
+    },
+});
+const secondaryPosition = computed({
+    get: () => subtitleStyle.value.secondaryPosition,
+    set: (value: string) => {
+        if (value === 'top' || value === 'bottom') {
+            subtitleStyle.value.secondaryPosition = value;
         }
     },
 });
@@ -141,6 +153,26 @@ const previewStyle = computed(() => subtitleOverlayStyle(subtitleStyle.value));
                         Furifont Sans, with okurigana readings. The font choice applies with
                         furigana off.
                     </span>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <span class="text-sm font-medium">Second track</span>
+                    <toggle-group
+                        v-model="secondaryPosition"
+                        type="single"
+                        variant="outline"
+                        size="sm"
+                        aria-label="Second track position"
+                    >
+                        <toggle-group-item
+                            v-for="option in POSITIONS"
+                            :key="option.value"
+                            :value="option.value"
+                            class="flex-1"
+                        >
+                            {{ option.label }}
+                        </toggle-group-item>
+                    </toggle-group>
                 </div>
 
                 <div v-if="furigana === 'off'" class="flex flex-col gap-2">

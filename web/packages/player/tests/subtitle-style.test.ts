@@ -11,6 +11,7 @@ const DEFAULTS = {
     color: '#ffffff',
     font: 'sans',
     furigana: 'off',
+    secondaryPosition: 'top',
     sizePercent: 100,
 } as const;
 
@@ -135,10 +136,16 @@ describe('loading the stored style', () => {
             color: '#fedcba',
             font: 'mono',
             furigana: 'romaji',
+            secondaryPosition: 'bottom',
             sizePercent: 150,
         };
         const { mod } = await loadModule(JSON.stringify(valid));
         expect(mod.subtitleStyle.value).toEqual(valid);
+    });
+
+    it('rejects an unknown second-track position and falls back to top', async () => {
+        const { mod } = await loadModule(JSON.stringify({ secondaryPosition: 'left' }));
+        expect(mod.subtitleStyle.value.secondaryPosition).toBe('top');
     });
 
     it('rejects unknown furigana modes and falls back to off', async () => {
@@ -177,6 +184,7 @@ describe('saving the style', () => {
             color: '#101010',
             font: 'serif',
             furigana: 'off',
+            secondaryPosition: 'bottom',
             sizePercent: 80,
         };
         await flush();

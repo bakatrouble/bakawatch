@@ -285,7 +285,11 @@ onBeforeUnmount(() => {
         :class="visibleProp ? 'bottom-[4.75rem]' : 'bottom-4'"
         aria-hidden="true"
     >
-        <div class="flex flex-col items-center gap-1">
+        <!-- The second box comes first in the DOM: column order puts it on top, reversed below. -->
+        <div
+            class="flex items-center gap-1"
+            :class="subtitleStyle.secondaryPosition === 'bottom' ? 'flex-col-reverse' : 'flex-col'"
+        >
             <div v-if="secondLines.length > 0" class="skin-subtitles-box" :style="overlayStyle">
                 <p v-for="(line, at) in secondLines" :key="at" class="skin-subtitles-line">
                     <span
