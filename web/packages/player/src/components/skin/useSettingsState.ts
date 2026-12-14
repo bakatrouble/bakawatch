@@ -13,12 +13,14 @@ import { computed, ref, watch } from 'vue';
 import { useSwitchableAudio } from '../../audio-choices';
 import { type CaptionMenuState, useCaptionMenu } from '../../caption-format';
 import { assCaptionForSelection, isAssFormat } from '../../caption-selection';
+import { type QualityMenuState, useQualityMenu } from '../../quality-menu';
 
 type SettingsValues = ReturnType<typeof createSettingsValues>;
 
 export function useSettingsState() {
     const switchable = useSwitchableAudio();
     const captionMenu = useCaptionMenu();
+    const qualityMenu = useQualityMenu();
     const values = createSettingsValues();
     // The store the menu last read; the audio and caption rows also follow
     // lists that can change without a store update: the published switchable
@@ -33,13 +35,18 @@ export function useSettingsState() {
             refreshCaptions(lastStore, values, captionMenu.value);
         }
     });
+    watch(qualityMenu, () => {
+        if (lastStore) {
+            refreshQuality(lastStore, values, qualityMenu.value);
+        }
+    });
 
     function refresh(store: VideoPlayerStore | null): void {
         if (!store) {
             return;
         }
         lastStore = store;
-        refreshQuality(store, values);
+        refreshQuality(store, values, qualityMenu.value);
         refreshAudio(store, values, switchable);
         refreshCaptions(store, values, captionMenu.value);
         refreshSpeed(store, values);
@@ -49,6 +56,9 @@ export function useSettingsState() {
 
     return {
         ...values,
+        // A quality pick from the stream list (ladder): reported as a stream
+        // change; 'auto' clears the pick and loads the item source.
+        applyStreamQuality: (id: string) => qualityMenu.value.pick(id === 'auto' ? null : id),
         qualityItems,
         refresh,
         speedItems,
@@ -64,6 +74,7 @@ function createSettingsValues() {
         hasAudio: ref(false),
         hasCaptions: ref(false),
         hasQuality: ref(false),
+        qualityFromStreams: ref(false),
         qualityHint: ref('Auto'),
         qualityOptions: ref<{ id: string; label: string }[]>([]),
         qualityValue: ref('auto'),
@@ -117,7 +128,26 @@ function refreshAudio(
     values.audioHint.value = (selected ?? switchableList[0])?.label ?? '';
 }
 
-function refreshQuality(store: VideoPlayerStore, values: SettingsValues): void {
+function refreshQuality(
+    store: VideoPlayerStore,
+    values: SettingsValues,
+    menu: QualityMenuState,
+): void {
+    // A per-quality ladder: the loaded master holds one rendition, so the
+    // menu lists the streams themselves and picks load their own source.
+    if (menu.separate && menu.streams.length > 0) {
+        const chosen = menu.streams.find((stream) => stream.id === menu.streamId) ?? null;
+        values.qualityFromStreams.value = true;
+        values.hasQuality.value = true;
+        values.qualityValue.value = chosen?.id ?? 'auto';
+        values.qualityHint.value = chosen ? streamLabel(chosen) : 'Auto';
+        values.qualityOptions.value = [
+            { id: 'auto', label: 'Auto' },
+            ...menu.streams.map((stream) => ({ id: stream.id, label: streamLabel(stream) })),
+        ];
+        return;
+    }
+    values.qualityFromStreams.value = false;
     try {
         const quality = selectQuality(store.state);
         const list = quality?.videoRenditionList ?? [];
@@ -136,6 +166,11 @@ function refreshQuality(store: VideoPlayerStore, values: SettingsValues): void {
     } catch {
         values.hasQuality.value = false;
     }
+}
+
+// Menu label of one stream: its height, else its server label.
+function streamLabel(stream: { height: number | null; label: string }): string {
+    return stream.height !== null && stream.height > 0 ? `${stream.height}p` : stream.label;
 }
 
 // Menu label of one rendition: its height, else its id.

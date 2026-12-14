@@ -21,9 +21,10 @@ import {
 } from '../../caption-selection';
 import type { ChapterMark } from '../../chapters';
 import type { CaptionChoice, StreamChoice } from '../../media-choices';
+import { provideQualityMenu } from '../../quality-menu';
 import { captionsHidden, secondaryCaptionFor } from '../../second-caption';
 import type { SponsorMark } from '../../sponsorblock';
-import { heightForStreamId } from '../../videojs-choices';
+import { heightForStreamId, separateStreamSources, srcForStreamId } from '../../videojs-choices';
 import CustomVideoSkin from '../skin/VideoSkin.vue';
 import AssSubtitles from './AssSubtitles.vue';
 import { type PlayableMedia, useVideoJsControls } from './useVideoJsControls';
@@ -132,6 +133,18 @@ function isSameOriginUrl(src: string): boolean {
 // The track menu lists the styled tracks and tags each caption with its format.
 provideCaptionMenu(() => ({ selection: props.caption, tracks: props.captions }));
 
+// A per-quality ladder (each stream its own master): the chosen stream's src
+// is the loaded source and the menu lists the streams. Otherwise the item
+// source loads and the chosen height pins a rendition inside its master.
+const separateStreams = computed(() => separateStreamSources(props.streams));
+const effectiveSrc = computed(() => srcForStreamId(props.streams, props.streamId, props.src));
+provideQualityMenu(() => ({
+    pick: (id) => emit('stream-change', id),
+    separate: separateStreams.value,
+    streamId: props.streamId,
+    streams: props.streams,
+}));
+
 // Styled (ASS/SSA) tracks are drawn by the overlay, never as native cues.
 const playableCaptions = computed(() =>
     props.captions.filter(
@@ -211,6 +224,11 @@ function pinWantedRendition(quality: QualityState): void {
 }
 
 function syncQuality(): void {
+    // A ladder loads the chosen stream directly; its single rendition must
+    // not be adopted back over the pick.
+    if (separateStreams.value) {
+        return;
+    }
     const player = playerRef.value;
     if (!player || !isHlsMedia.value) {
         return;
@@ -303,7 +321,7 @@ const { isHlsMedia, crossOrigin, applySource, onMediaError, cancel } = useVideoS
     media: () => mediaRef.value,
     mimeType: () => props.mimeType,
     onError: () => emit('error'),
-    src: () => props.src,
+    src: () => effectiveSrc.value,
     useHls: () => props.useHls,
 });
 
@@ -355,10 +373,7 @@ watch(mediaRef, (media) => {
     }
 });
 
-watch(
-    () => props.src,
-    () => applySource(),
-);
+watch(effectiveSrc, () => applySource());
 
 watch(
     () => props.useHls,

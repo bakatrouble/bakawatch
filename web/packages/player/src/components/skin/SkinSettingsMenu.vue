@@ -48,6 +48,8 @@ const menuRef = ref<HTMLDivElement | null>(null);
 const {
     qualityValue,
     qualityHint,
+    qualityFromStreams,
+    applyStreamQuality,
     hasQuality,
     hasAudio,
     audioHint,
@@ -158,6 +160,10 @@ function goBack(): void {
 }
 
 function applyQuality(id: string): void {
+    if (qualityFromStreams.value) {
+        applyStreamQuality(id);
+        return;
+    }
     if (!store) {
         return;
     }
