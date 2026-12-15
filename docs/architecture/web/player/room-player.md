@@ -182,13 +182,15 @@ Draws the shared pointer (`cursor:point`) over the player box.
 
 Mechanics:
 
-1. `rootRef` resolves its `parentElement` into `box` (the `.room-player-box`).
+1. `rootRef` resolves its `parentElement` into `box` (the `.room-player-box`, or the
+   skin root while fullscreen, item 8).
 2. `useElementSize(box)` gives the stage size; `video` holds `videoWidth`/`videoHeight`
-   read from `box.querySelector('video')`.
+   read from the media element in the box (`video`, or the `<video>` inside the
+   `hlsjs-video` shadow root under HLS), re-found on box mutations.
 3. `picture = pictureRect(width, height, video.width, video.height)` — the letterboxed
    picture rect. All coordinates are relative to this rect, not the box.
-4. `loadedmetadata` and `resize` are attached in the capture phase on the box (media
-   events do not bubble) and refresh the video size.
+4. `loadedmetadata` and `resize` are attached on that inner media element itself (media
+   events do not cross the shadow boundary) and refresh the video size.
 5. `useCursorPointer` is enabled only when `props.native && devicePrefs.pointerSharing`;
    it calls back through `emit('cursor-point', active, x, y)`.
 6. `watch(local)` toggles the `cursor-hidden` class on the box, which a `:global` rule
@@ -199,6 +201,16 @@ Mechanics:
 Template: markers with `left`/`top` in px and `opacity` from the store view; the local
 marker has no name label and uses `pointer-dot-local`. The layer is
 `pointer-events-none absolute inset-0 z-1`, so it never steals clicks from the skin.
+The dot sits on the point: the marker row is centred vertically (`translate: 0 -50%`)
+and the dot alone horizontally (`translate: -50% 0`), so the name label beside the dot
+never shifts it.
+8. Fullscreen: only the fullscreen element (the skin root) is shown, so the layer
+   teleports into it — `fullscreenTarget` holds `document.fullscreenElement` itself
+   (gated: non-iframe, inside the room box), passed as the Teleport target with
+   `disabled` while null. A string `':fullscreen'` target would not work: Vue resolves
+   it at mount, when nothing is fullscreen, and toggling `disabled` alone reuses that
+   null target. `box` follows the layer's parent, so size and listeners use the skin
+   root while fullscreen.
 
 ## `room/room-player-types.ts`
 

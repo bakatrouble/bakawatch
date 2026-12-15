@@ -110,16 +110,21 @@ const localMarker = computed(() =>
 // Only the fullscreen element is shown in fullscreen, and the room box is not inside it.
 // The layer then moves into the fullscreen element (Teleport below), so the markers and
 // the pointer events stay on screen. An iframe cannot hold children (YouTube), so it is
-// excluded: the layer stays where it is and draws nothing there anyway.
-const inFullscreen = ref(false);
+// excluded: the layer stays where it is and draws nothing there anyway. The target is the
+// fullscreen element itself, not the ':fullscreen' selector: Vue resolves a string target
+// at mount (when nothing is fullscreen) and only re-resolves when the `to` value changes,
+// so toggling `disabled` alone would move the layer to the null target cached at mount.
+const fullscreenTarget = ref<Element | null>(null);
 function syncFullscreen(): void {
     const element = document.fullscreenElement;
     const room = rootRef.value?.closest('.room-player-box') ?? null;
-    inFullscreen.value =
+    fullscreenTarget.value =
         element !== null &&
         !(element instanceof HTMLIFrameElement) &&
         room !== null &&
-        room.contains(element);
+        room.contains(element)
+            ? element
+            : null;
 }
 useEventListener(document, 'fullscreenchange', syncFullscreen);
 onMounted(syncFullscreen);
@@ -127,7 +132,7 @@ onMounted(syncFullscreen);
 // The box is the parent of the layer where it is drawn: resolved again whenever the layer
 // moves (fullscreen enter or exit), once the DOM has moved it.
 watch(
-    [rootRef, inFullscreen],
+    [rootRef, fullscreenTarget],
     ([el]) => {
         box.value = el?.parentElement ?? null;
     },
@@ -136,7 +141,7 @@ watch(
 </script>
 
 <template>
-    <teleport to=":fullscreen" :disabled="!inFullscreen">
+    <teleport :to="fullscreenTarget ?? undefined" :disabled="fullscreenTarget === null">
         <div ref="rootRef" class="pointer-layer" aria-hidden="true">
             <template v-if="nativeProp">
                 <div
@@ -171,12 +176,17 @@ watch(
     @apply pointer-events-none absolute inset-0 z-1 overflow-hidden;
 }
 
+/* The marker sits at the point by its dot, not by its whole width: the row is centred
+   vertically on the point, and the dot alone is centred horizontally, so the name label
+   beside it never shifts the dot off the point. */
 .pointer-marker {
-    @apply absolute flex -translate-x-1/2 -translate-y-1/2 items-center gap-1 transition-opacity duration-150;
+    @apply absolute flex items-center gap-1 transition-opacity duration-150;
+    translate: 0 -50%;
 }
 
 .pointer-dot {
-    @apply block size-3 rounded-full border-2 border-white bg-primary shadow;
+    @apply block size-3 shrink-0 rounded-full border-2 border-white bg-primary shadow;
+    translate: -50% 0;
 }
 
 .pointer-dot-local {

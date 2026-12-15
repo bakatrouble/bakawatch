@@ -131,9 +131,9 @@ async function expectSharingOnSendsAgain(page: Page, frames: string[]): Promise<
         .toContain('"active":false');
 }
 
-async function setupRoomWithViewer(page: Page, browser: Browser) {
+async function setupRoomWithViewer(page: Page, browser: Browser, media: string = MEDIA.long) {
     const roomId = await createRandomRoom(page);
-    await addMedia(page, MEDIA.long);
+    await addMedia(page, media);
     await expectReady(page, 0);
     await expectMedia(page);
 
@@ -142,6 +142,113 @@ async function setupRoomWithViewer(page: Page, browser: Browser) {
     await joinRoom(viewerPage, roomId);
     await expectMedia(viewerPage);
     return { viewer, viewerPage };
+}
+
+/** Centre of the first element matching `selector`, or null when absent. */
+// Where the dot sits is the behaviour under test, so the layout is read.
+async function dotCentre(page: Page, selector: string): Promise<{ x: number; y: number } | null> {
+    return page.evaluate((sel) => {
+        const el = document.querySelector(sel);
+        if (el === null) {
+            return null;
+        }
+        // eslint-disable-next-line no-restricted-properties -- where the dot sits is what is tested
+        const rect = el.getBoundingClientRect();
+        return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    }, selector);
+}
+
+/**
+ * Page coordinates of the picture fraction (`fx`, `fy`) on this page: the
+ * letterboxed picture inside the media element (piercing the hlsjs-video
+ * shadow root), computed from the element box and its intrinsic size.
+ */
+async function picturePoint(page: Page, fx: number, fy: number): Promise<{ x: number; y: number }> {
+    return page.evaluate(
+        ([fractionX, fractionY]) => {
+            const host = document.querySelector(
+                '.room-player-box video, .room-player-box hlsjs-video',
+            );
+            const video =
+                host instanceof HTMLVideoElement
+                    ? host
+                    : (host?.shadowRoot?.querySelector('video') ?? null);
+            if (video === null || video.videoWidth <= 0) {
+                throw new Error('no media element with a picture');
+            }
+            // eslint-disable-next-line no-restricted-properties -- where the dot sits is what is tested
+            const box = video.getBoundingClientRect();
+            const scale = Math.min(box.width / video.videoWidth, box.height / video.videoHeight);
+            const width = video.videoWidth * scale;
+            const height = video.videoHeight * scale;
+            return {
+                x: box.left + (box.width - width) / 2 + fractionX * width,
+                y: box.top + (box.height - height) / 2 + fractionY * height,
+            };
+        },
+        [fx, fy] as const,
+    );
+}
+
+/** The dot for `selector` settles within 2 px of `target` (page coordinates). */
+async function expectDotNear(
+    page: Page,
+    selector: string,
+    target: { x: number; y: number },
+): Promise<void> {
+    await expect
+        .poll(
+            async () => {
+                const centre = await dotCentre(page, selector);
+                return (
+                    centre !== null &&
+                    Math.abs(centre.x - target.x) <= 2 &&
+                    Math.abs(centre.y - target.y) <= 2
+                );
+            },
+            { timeout: TIMEOUTS.ui },
+        )
+        .toBe(true);
+}
+
+/** Move the held pointer to a picture fraction and check both dots sit on it. */
+async function probeAt(page: Page, viewerPage: Page, fx: number): Promise<void> {
+    const target = await picturePoint(page, fx, 0.5);
+    await page.mouse.move(target.x, target.y);
+    await expectDotNear(page, '.pointer-dot-local', target);
+    await expectDotNear(
+        viewerPage,
+        '.pointer-marker .pointer-dot',
+        await picturePoint(viewerPage, fx, 0.5),
+    );
+}
+
+/** Fullscreen the skin root, as its own fullscreen button does (needs a click first). */
+async function enterSkinFullscreen(page: Page): Promise<void> {
+    await page.locator('.room-layout').click({ position: { x: 1, y: 1 } });
+    const changed = page.evaluate(
+        () =>
+            new Promise<void>((resolve) =>
+                document.addEventListener('fullscreenchange', () => resolve(), { once: true }),
+            ),
+    );
+    await page.evaluate(() =>
+        document.querySelector<HTMLElement>('.video-skin-root')?.requestFullscreen(),
+    );
+    await changed;
+    // The pointer layer moves inside the fullscreen element, the only thing shown.
+    await expect
+        .poll(
+            () =>
+                page.evaluate(
+                    () =>
+                        document.fullscreenElement?.contains(
+                            document.querySelector('.pointer-layer'),
+                        ) ?? false,
+                ),
+            { timeout: TIMEOUTS.ui },
+        )
+        .toBe(true);
 }
 
 test('a held right button shows the named marker to another viewer, and release removes it', async ({
@@ -195,5 +302,47 @@ test('with sharing off nothing is sent, and turning it back on sends again', asy
 
     await expectSharingOffSendsNothing(page, frames);
     await expectSharingOnSendsAgain(page, frames);
+    await viewer.close();
+});
+
+/** Hold the pointer and probe two fractions, windowed and pillarboxed. */
+async function probeWindowed(page: Page, viewerPage: Page): Promise<void> {
+    const start = await picturePoint(page, 0.75, 0.5);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down({ button: 'right' });
+    await expectLocalMarker(page, 1);
+    await probeAt(page, viewerPage, 0.75);
+    await probeAt(page, viewerPage, 0.25);
+
+    // A wider stage than the picture: the mapping must follow the picture rect.
+    await page.setViewportSize({ height: 650, width: 1700 });
+    await page.waitForTimeout(500);
+    await probeAt(page, viewerPage, 0.75);
+    await page.setViewportSize({ height: 720, width: 1280 });
+    await page.waitForTimeout(500);
+    await page.mouse.up({ button: 'right' });
+    await expectLocalMarker(page, 0);
+}
+
+/** Hold the pointer and probe two fractions while the owner is fullscreen. */
+async function probeFullscreen(page: Page, viewerPage: Page): Promise<void> {
+    await enterSkinFullscreen(page);
+    const start = await picturePoint(page, 0.75, 0.5);
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down({ button: 'right' });
+    await probeAt(page, viewerPage, 0.75);
+    await probeAt(page, viewerPage, 0.25);
+    await page.mouse.up({ button: 'right' });
+    await page.evaluate(() => document.exitFullscreen().catch(() => undefined));
+}
+
+test('the marker dot sits on the pointed spot, windowed, pillarboxed and fullscreen', async ({
+    page,
+    browser,
+}) => {
+    // The 21:9 clip letterboxes in the stage; an ultrawide viewport pillarboxes it.
+    const { viewer, viewerPage } = await setupRoomWithViewer(page, browser, MEDIA.wide);
+    await probeWindowed(page, viewerPage);
+    await probeFullscreen(page, viewerPage);
     await viewer.close();
 });
