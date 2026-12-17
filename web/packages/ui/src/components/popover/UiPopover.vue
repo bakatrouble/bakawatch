@@ -1,5 +1,6 @@
 <script setup lang="ts">
 defineOptions({ name: 'UiPopover' });
+import { type StorageLike, useStorage } from '@vueuse/core';
 import {
     type PopoverRootEmits,
     type PopoverRootProps,
@@ -10,6 +11,8 @@ import { computed, onMounted, provide, ref, toRef, useId, watch } from 'vue';
 
 import { POPOVER_INJECTION_KEY, type PopoverCloseBehavior } from './context';
 
+const NO_STORAGE: StorageLike = { getItem: () => null, removeItem: () => {}, setItem: () => {} };
+
 const props = withDefaults(
     defineProps<
         PopoverRootProps & {
@@ -18,7 +21,9 @@ const props = withDefaults(
         }
     >(),
     {
+        // Vue casts an absent Boolean prop to false; an explicit undefined keeps the popover uncontrolled.
         closeBehavior: 'auto',
+        open: undefined,
         persist: false,
     },
 );
@@ -40,31 +45,31 @@ const storageKey = computed(() => {
     return props.persist;
 });
 
+// Persistence is chosen once, at setup: without a key, or without localStorage, the flag goes to a
+// store that keeps nothing.
+const storage: StorageLike =
+    props.persist === false || typeof localStorage === 'undefined' ? NO_STORAGE : localStorage;
+const storedOpen = useStorage(() => storageKey.value ?? '', false, storage, {
+    listenToStorageChanges: false,
+    writeDefaults: false,
+});
+
 const localOpen = ref<boolean>(props.defaultOpen ?? false);
 
 onMounted(() => {
-    if (!storageKey.value || typeof localStorage === 'undefined') {
+    if (!storedOpen.value) {
         return;
     }
-    if (localStorage.getItem(storageKey.value) === '1') {
-        localOpen.value = true;
-        if (props.open === undefined) {
-            emits('update:open', true);
-        }
+    localOpen.value = true;
+    if (props.open === undefined) {
+        emits('update:open', true);
     }
 });
 
 watch(
     () => (props.open === undefined ? localOpen.value : props.open),
     (isOpen) => {
-        if (!storageKey.value || typeof localStorage === 'undefined') {
-            return;
-        }
-        if (isOpen) {
-            localStorage.setItem(storageKey.value, '1');
-        } else {
-            localStorage.removeItem(storageKey.value);
-        }
+        storedOpen.value = isOpen;
     },
 );
 
