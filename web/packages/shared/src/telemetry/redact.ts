@@ -7,8 +7,7 @@
  * - URL query strings (stripped from fetch URLs and free text)
  * - request/response bodies (never read)
  * - cookies (never read)
- * - localStorage values, including `bakawatch.anon.uid` and
- *   `bakawatch.anon.secret` (never read)
+ * - localStorage values (never read)
  * - values keyed `password`, `secret`, `token`, `joinPassword`, `userSecret`
  */
 

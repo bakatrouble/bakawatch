@@ -70,8 +70,8 @@ account dialog and replaces the URL with the previous page.
    - `fetchMe()`;
    - `room.value = {id, slug: id, ...}` (`id` is the route's room id; the room
      already exists, created over REST before this page opened);
-   - anonymous session: `ensureAnonymousIdentity()` (localStorage
-     `bakawatch.anon.uid` / `.secret`) → `socket.connect({roomId, userId,
+   - anonymous session: `ensureAnonymousIdentity()` (in-memory pair for this
+     page load) → `socket.connect({roomId, userId,
      userSecret, sessionKind:'room'})`;
    - logged-in session: `socket.connect({roomId, username:
      displayName || username || 'Member', sessionKind:'room'})`.

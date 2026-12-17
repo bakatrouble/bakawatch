@@ -43,19 +43,30 @@ One `RoomSocket` instance is created per room page (the room page calls
 
 | Name | Value | Use |
 | --- | --- | --- |
-| `ANON_UID_KEY` | `'bakawatch.anon.uid'` | localStorage key for the anonymous user id. |
-| `ANON_SECRET_KEY` | `'bakawatch.anon.secret'` | localStorage key for the anonymous secret. |
 | `RECONNECT_BASE_MS` | `500` | Backoff base. |
 | `RECONNECT_MAX_MS` | `10_000` | Backoff ceiling. |
 | `KNOWN_SERVER_TYPES` | 14 strings | Runtime copy of `ServerMessageType`, typed as `readonly ServerMessageType[]` so a renamed wire type fails the build. Contents: `room:snapshot`, `room:control`, `room:deleted`, `room:renamed`, `room:kicked`, `room:join:rejected`, `room:admission:changed`, `session:capabilities`, `session:clock`, `presence:batch`, `room:error`, `playlist:preview:result`, `local-media:read`, `local-media:ready`. |
 
 ### Identity helpers
 
+The pair lives in `web/packages/api/src/realtime/anonymous-identity.ts` and is
+re-exported from `ws.ts`. It is held in module memory for one page load and is
+never written to browser storage (no localStorage, no sessionStorage).
+
 | Symbol | Purpose | Inputs | Output | Side effects |
 | --- | --- | --- | --- | --- |
-| `ensureAnonymousIdentity()` | Return the browser's anonymous identity, creating and storing it on first use. | — | `{ uid: string; secret: string }` | Reads `window.localStorage` (`bakawatch.anon.uid`, `bakawatch.anon.secret`); writes both when either is missing or empty. `uid` comes from `crypto.randomUUID()`, `secret` from `randomSecret()`. |
-| `readAnonymousIdentity()` | Read the stored pair without creating one. Used by REST rooms/playlist/room calls when the socket never joined anonymously (logged-in callers have no pair and use the session cookie). | — | `{ uid, secret } \| null` | Reads localStorage only. |
+| `ensureAnonymousIdentity()` | Return this page load's anonymous identity, creating it on first use. | — | `{ uid: string; secret: string }` (a copy) | Module state only. `uid` comes from `crypto.randomUUID()`, `secret` from `randomSecret()`. |
+| `readAnonymousIdentity()` | Read the pair without creating one. Used by REST rooms/playlist calls when the socket never joined anonymously (logged-in callers have no pair and use the session cookie). | — | `{ uid, secret } \| null` (a copy) | Module state only. |
 | `randomSecret()` (internal) | 24 random bytes → base64url without padding. | — | `string` | `crypto.getRandomValues`. |
+
+Tradeoff (why memory only): the secret is the ownership proof. The server
+stores only an argon2 hash of it per room (`store_join.rs`), and an anonymous
+room is owned by its `userId` (`create.rs`). A reload mints a new pair, so an
+anonymous owner loses control of rooms created in the previous page load.
+Owned anonymous rooms are not reachable from a reloaded page. Copies handed to
+Player/Control tabs travel only in the URL hash, which the page strips on read.
+Restoring persistence safely needs a server-set httpOnly cookie carrying the
+identity, which is not implemented.
 | `backoffDelayMs(attempt)` (internal) | Exponential backoff with jitter: `min(10_000, 500 * 2**attempt) * (0.8 + Math.random() * 0.4)`. | `attempt: number` (0-based) | `number` (ms, fractional) | `Math.random()`. |
 
 The identity pair travels **inside** the `room:join` body and inside REST bodies

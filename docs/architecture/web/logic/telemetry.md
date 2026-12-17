@@ -124,8 +124,7 @@ Internal patterns: `URL_QUERY_PATTERN`
 `/(https?:\/\/[^\s?"'#]+)#[^\s"'\\]*/g`.
 
 The module header lists what the pipeline never records: URL query strings,
-request/response bodies, cookies, localStorage values (including
-`bakawatch.anon.uid` / `bakawatch.anon.secret`), and values under keys matching
+request/response bodies, cookies, localStorage values, and values under keys matching
 `password`, `secret`, `token`, `joinPassword`, `userSecret` (via
 `isSensitiveKey`).
 

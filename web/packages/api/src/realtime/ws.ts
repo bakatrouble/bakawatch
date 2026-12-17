@@ -39,8 +39,6 @@ export type MessageHandler = (message: WireMessage) => void;
 
 type Unsubscribe = () => void;
 
-const ANON_UID_KEY = 'bakawatch.anon.uid';
-const ANON_SECRET_KEY = 'bakawatch.anon.secret';
 const RECONNECT_BASE_MS = 500;
 const RECONNECT_MAX_MS = 10_000;
 
@@ -61,38 +59,7 @@ const KNOWN_SERVER_TYPES: readonly ServerMessageType[] = [
     'local-media:read',
 ];
 
-function randomSecret(): string {
-    const bytes = new Uint8Array(24);
-    crypto.getRandomValues(bytes);
-    let binary = '';
-    for (const byte of bytes) {
-        binary += String.fromCharCode(byte);
-    }
-    return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-// Anonymous identity: a userId + userSecret pair kept in
-// localStorage (session-cookie users never send this pair).
-export function ensureAnonymousIdentity(): { uid: string; secret: string } {
-    let uid = window.localStorage.getItem(ANON_UID_KEY);
-    let secret = window.localStorage.getItem(ANON_SECRET_KEY);
-    if (!uid || !secret) {
-        uid = uid && uid.length > 0 ? uid : crypto.randomUUID();
-        secret = secret && secret.length > 0 ? secret : randomSecret();
-        window.localStorage.setItem(ANON_UID_KEY, uid);
-        window.localStorage.setItem(ANON_SECRET_KEY, secret);
-    }
-    return { secret, uid };
-}
-
-// Read the stored anonymous pair without creating one (null when the socket
-// never joined anonymously). REST playlist calls attach it the same way
-// room:join does; logged-in callers have no pair and use the session cookie.
-export function readAnonymousIdentity(): { uid: string; secret: string } | null {
-    const uid = window.localStorage.getItem(ANON_UID_KEY);
-    const secret = window.localStorage.getItem(ANON_SECRET_KEY);
-    return uid && secret ? { secret, uid } : null;
-}
+export { ensureAnonymousIdentity, readAnonymousIdentity } from './anonymous-identity';
 
 function backoffDelayMs(attempt: number): number {
     return (

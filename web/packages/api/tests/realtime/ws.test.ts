@@ -308,3 +308,56 @@ describe('RoomSocket rejoin', () => {
         expect(rooms).toEqual(['room-a']);
     });
 });
+
+describe('anonymous identity', () => {
+    // The pair lives in module memory, so a fresh module instance is a fresh page load.
+    async function pageLoad(): Promise<typeof import('../../src/realtime/ws')> {
+        vi.resetModules();
+        return import('../../src/realtime/ws');
+    }
+
+    beforeEach(() => {
+        vi.stubGlobal('window', globalThis);
+    });
+
+    it('keeps the pair out of browser storage', async () => {
+        const storage = {
+            clear: vi.fn(),
+            getItem: vi.fn((): string | null => null),
+            key: vi.fn((): string | null => null),
+            length: 0,
+            removeItem: vi.fn(),
+            setItem: vi.fn(),
+        };
+        vi.stubGlobal('localStorage', storage);
+        const ws = await pageLoad();
+        ws.ensureAnonymousIdentity();
+        ws.readAnonymousIdentity();
+        expect(storage.setItem).not.toHaveBeenCalled();
+        expect(storage.getItem).not.toHaveBeenCalled();
+    });
+
+    it('reads null before any identity is made, then the same pair on every call', async () => {
+        const ws = await pageLoad();
+        expect(ws.readAnonymousIdentity()).toBeNull();
+        const made = ws.ensureAnonymousIdentity();
+        expect(made.uid).not.toBe('');
+        expect(made.secret.length).toBeGreaterThanOrEqual(32);
+        expect(ws.ensureAnonymousIdentity()).toEqual(made);
+        expect(ws.readAnonymousIdentity()).toEqual(made);
+    });
+
+    it('hands out copies, so a caller cannot change the stored pair', async () => {
+        const ws = await pageLoad();
+        const made = ws.ensureAnonymousIdentity();
+        made.secret = 'tampered';
+        expect(ws.readAnonymousIdentity()?.secret).not.toBe('tampered');
+    });
+
+    it('a new page load mints a new identity (the documented tradeoff)', async () => {
+        const first = (await pageLoad()).ensureAnonymousIdentity();
+        const second = (await pageLoad()).ensureAnonymousIdentity();
+        expect(second.uid).not.toBe(first.uid);
+        expect(second.secret).not.toBe(first.secret);
+    });
+});

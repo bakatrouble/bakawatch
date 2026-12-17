@@ -213,7 +213,7 @@ File: `web/app/composables/useLocalShare.ts`.
 |-------|------|------|--------------|
 | Device prefs | `web/app/stores/device-prefs.ts` | `bakawatch.mobileRoomLayout`, `bakawatch.playerVolume`, `bakawatch.playerMuted`, `bakawatch.ambientLight`, `bakawatch.subtitlesEnabled`, `bakawatch.subtitleLanguage`, `bakawatch.pointerActivation`, `bakawatch.pointerKey`, `bakawatch.pointerSharing` | `useLocalStorage` with `flush: 'sync'`, `listenToStorageChanges: false`, `writeDefaults: false` |
 | Subtitle style | `web/app/player/subtitle-style.ts` | `SUBTITLE_STYLE_KEY` | deep `watch` on the shared `ref`, saves on every change |
-| Anonymous identity | `web/app/realtime/ws.ts` | `bakawatch.anon.uid`, `bakawatch.anon.secret` | created once on first anonymous join |
+| Anonymous identity | `web/app/realtime/anonymous-identity.ts` | none (module memory; lost on reload) | created once per page load on first anonymous join |
 
 Facts:
 
