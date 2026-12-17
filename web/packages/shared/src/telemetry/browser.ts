@@ -172,15 +172,16 @@ function emitErrorLog(kind: string, name: string, safeBody: string): void {
 function reportError(kind: string, error: unknown): void {
     const { name, message, stack } = errorParts(error);
     const safeBody = redactText(`${name}: ${message}`);
+    // Telemetry must never break the app: a failure is logged, not thrown.
     try {
         recordErrorSpan({ kind, message, name, safeBody, stack });
-    } catch {
-        // Telemetry must never break the app.
+    } catch (telemetryError) {
+        console.error('telemetry: could not record the error span', telemetryError);
     }
     try {
         emitErrorLog(kind, name, safeBody);
-    } catch {
-        // Telemetry must never break the app.
+    } catch (telemetryError) {
+        console.error('telemetry: could not emit the error log', telemetryError);
     }
 }
 
@@ -290,7 +291,8 @@ export function initBrowserTelemetry(): void {
         startTracing(resource);
         startLogging(resource);
         installInstrumentations();
-    } catch {
-        // Telemetry must never break the app.
+    } catch (error) {
+        // Telemetry must never break the app: a failure is logged, not thrown.
+        console.error('telemetry: browser telemetry did not start', error);
     }
 }
