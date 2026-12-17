@@ -418,8 +418,11 @@ unchanged.
 {slug}` (see `05-settings-and-moderation.md`) publishes `room:renamed
 {roomId, payload:{roomId, nextRoomId}}` on the **old** slug's channel, then
 the snapshot on the new one. `useRoomConnection.onSocketRenamed` reads
-`nextRoomId` → `socket.rejoin(next)` (re-sends `room:join` for the new slug)
-and `adoptRoomId(next)` (`router.replace`). The old slug is dead.
+`nextRoomId` and calls `useRoomRename`'s `moveTo(next)`, the same move the
+REST answer takes: `beforeMove` sets `joinedId`, the room shell and the store's
+room id, then `socket.rejoin(next)` (re-sends `room:join` for the new slug)
+and `router.replace` to the new id. The player, embed and control pages run
+the same composable with their own route name. The old slug is dead.
 
 ```mermaid
 sequenceDiagram
@@ -437,7 +440,7 @@ sequenceDiagram
     RT->>F: room:renamed (old slug)
     F-->>RS: room:renamed
     RS->>WS: room:join nextRoomId
-    RS->>RS: router.replace(/room/next)
+    RS->>RS: moveTo: joinedId, store id, rejoin(next), router.replace(/room/next)
 ```
 
 ---

@@ -300,6 +300,12 @@ function createRoomActions(input: {
         resetViewerState();
     }
 
+    // The room moved to a new slug on the same instance: its state stays and
+    // only the id it is filed under follows, so ensureRoom does not reset it.
+    function renameRoom(roomId: string): void {
+        state.activeRoomId.value = roomId;
+    }
+
     function setFallbackItems(items: PlaylistSnapshotItem[]): void {
         state.fallbackItems.value = items;
     }
@@ -316,6 +322,7 @@ function createRoomActions(input: {
         applyToPlayer,
         ensureRoom,
         onPlayerReady,
+        renameRoom,
         resetRoom,
         setFallbackItems,
         setSelfUid,

@@ -78,12 +78,9 @@ const getAnonymousPair = (): AnonymousRoomPair | null => {
 const security = useRoomSecurity(socket, {
     getAnonymousPair,
     getRoomId: () => roomId.value,
-    // The rename answer carries the new room id; move the URL
-    // with it the way the snapshot fan-out did for the WS path.
-    onRoomRenamed: (nextId) => {
-        room.value = room.value === null ? room.value : { ...room.value, id: nextId, slug: nextId };
-        void router.replace({ name: 'room', params: { id: nextId } });
-    },
+    // The rename answer carries the new room id; the same move the
+    // room:renamed frame makes for the other clients.
+    onRoomRenamed: (nextId) => connection.renameTo(nextId),
 });
 // Room messages are toasts only; nothing sits above the player. The
 // socket's own room:error is toasted once, here; a room that no longer

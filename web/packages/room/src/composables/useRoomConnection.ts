@@ -20,7 +20,9 @@ import { useRoomToast } from '@bakawatch/shared/composables/useRoomToast.ts';
 import { type ComputedRef, type Ref, computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { RouteLocationNormalizedLoaded, Router } from 'vue-router';
 
+import { useRoomStore } from '../stores/room';
 import { useConnectionToast } from './useConnectionToast';
+import { useRoomRename } from './useRoomRename';
 
 // S2C frames the room feed owns, handed in by the page.
 interface RoomFeedHandlers {
@@ -73,6 +75,7 @@ interface RoomContext {
     router: Router;
     socket: RoomSocket;
     state: RoomState;
+    store: ReturnType<typeof useRoomStore>;
     toasts: ReturnType<typeof useRoomToast>;
 }
 
@@ -151,16 +154,16 @@ function handleSnapshot(context: RoomContext, message: WireMessage): void {
     }
 }
 
-// The room moved to a new slug (sent on the old slug's channel): join
-// the new one and move the URL. The owner's own PATCH answer may have
-// moved already; the re-join is harmless then.
-function onSocketRenamed(context: RoomContext, message: WireMessage): void {
-    const next = unwrapPayload(message).nextRoomId;
-    if (typeof next !== 'string' || next === '') {
-        return;
+// A slug rename (the socket's room:renamed or the owner's own PATCH answer)
+// moves this page's room state to the new id before the socket and the URL
+// follow (useRoomRename). The instance is the same, so the room's state stays:
+// the store keeps it, and the id watch below sees the id already joined.
+function adoptRenamedRoom(context: RoomContext, next: string): void {
+    context.joinedId = next;
+    if (context.state.room.value !== null) {
+        context.state.room.value = { ...context.state.room.value, id: next, slug: next };
     }
-    context.socket.rejoin(next);
-    adoptRoomId(context, next);
+    context.store.renameRoom(next);
 }
 
 function applyCapabilitiesRole(
@@ -285,7 +288,6 @@ function registerSocketHandlers(
     socket.on('session:capabilities', (message) => onCapabilities(context, message));
     socket.on('session:clock', bindings.feed.onClock);
     socket.on('room:deleted', () => void handleRoomDeleted(context));
-    socket.on('room:renamed', (message) => onSocketRenamed(context, message));
     socket.on('room:kicked', () => void handleRoomKicked(context));
     socket.on('room:join:rejected', (message) => onJoinRejected(context, message));
 }
@@ -322,18 +324,34 @@ export function useRoomConnection(options: RoomConnectionOptions) {
         router,
         socket,
         state: createRoomState(route, session),
+        store: useRoomStore(),
         toasts: useRoomToast(),
     };
+    // The socket-side rename (room:renamed) and the REST rename answer share
+    // one move: joinedId, the room shell and the store follow, then the socket
+    // re-joins and the URL moves.
+    const rename = useRoomRename({
+        beforeMove: (next) => adoptRenamedRoom(context, next),
+        routeName: 'room',
+        router,
+        socket,
+    });
 
     // The route moved to another room while this page stays mounted (My rooms,
-    // a link). The page's own rename and slug upgrade already moved the socket
-    // and set joinedId, so only a different id gets here.
-    watch(context.state.roomId, (next) => switchRoom(context, next));
+    // a link). A rename moved joinedId first (adoptRenamedRoom), so only a
+    // different id resets the room.
+    watch(context.state.roomId, (next) => {
+        if (next === context.joinedId) {
+            return;
+        }
+        switchRoom(context, next);
+    });
 
     return {
         ...context.state,
         bind: (next: RoomConnectionBindings) => bindRoom(context, next),
         handleRoomDeleted: () => handleRoomDeleted(context),
+        renameTo: rename.moveTo,
         retrySession: () => connectRoom(context),
         sessionFailed: sessionLoad.failed,
     };

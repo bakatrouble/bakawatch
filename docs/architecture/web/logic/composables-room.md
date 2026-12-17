@@ -43,6 +43,21 @@ sequenceDiagram
     Conn->>Sock: close()
 ```
 
+## `useRoomRename.ts`
+
+Purpose: the slug rename move every room surface shares. Registers the
+`room:renamed` frame on the page's socket and returns `moveTo(nextId)`.
+
+- Frame: `nextRoomId` is read through `unwrapPayload`. A missing or empty id
+  is logged with `console.error` and moves nothing.
+- Move: `beforeMove(nextId)` (the page's own room state; only the room page
+  passes one), then `socket.rejoin(nextId)`, then `router.replace` to
+  `{ name: routeName, params: { id: nextId }, query }`. A refused navigation
+  is logged with `console.error`.
+- Used by `Room.vue` (through `useRoomConnection`, which also keeps
+  `joinedId` and the store's room id) and by `Player.vue`, `Embed.vue` and
+  `Control.vue` (route names `player`, `embed`, `control`; no `beforeMove`).
+
 ## `useRoomConnection.ts`
 
 Purpose: the socket lifecycle and status, the route-derived room id, the
@@ -72,6 +87,7 @@ viewer's role and identity, and the S2C frames the page's features do not own
 | `canMutate` | `ComputedRef<boolean>` | Owner or co-host. |
 | `canSettings` | `ComputedRef<boolean>` | `room !== null && (canMutate \|\| session.role === 'admin')`. |
 | `canDelete` | `ComputedRef<boolean>` | `room !== null && (isOwner \|\| session.role === 'admin')`. |
+| `renameTo` | `(nextId: string) => void` | The REST rename answer's move (`useRoomRename.moveTo`); see below. |
 
 ### Methods
 

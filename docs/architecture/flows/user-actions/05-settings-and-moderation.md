@@ -103,8 +103,8 @@ the slug (`normalize_custom_slug`) and requires the target to be free.
 
 **Frontend chain.** `setSlug(next)` trims and no-ops when empty or unchanged;
 `sendPatch({slug})`. On success, if `response.roomId !== roomId`, calls
-`onRoomRenamed` (wired in `Room.vue`) which updates `room.id/slug` and
-`router.replace({name:'room', params:{id: nextId}})`.
+`onRoomRenamed` (wired in `Room.vue`) → `connection.renameTo(nextId)`, the same
+move the socket's `room:renamed` takes (see "Other members" below).
 
 **Backend chain.** `patch_settings` detects `slug` and calls `rename`:
 
@@ -121,12 +121,18 @@ the slug (`normalize_custom_slug`) and requires the target to be free.
 
 **Resulting UI.**
 
-- Actor: URL and header move immediately (response + router replace). The
-  socket also receives `room:renamed` and re-joins the new slug (harmless if
-  already there).
-- Other members: `room:renamed` → `socket.rejoin(next)` + URL replace; the
-  old slug stops delivering room events. Their next snapshot/capabilities
-  confirm the new room.
+- Actor: URL and header move immediately (response + the rename move). The
+  socket also receives `room:renamed` and gets the same move (harmless: the
+  id is already joined).
+- Every surface (room, player, embed, control) moves the same way
+  (`web/packages/room/src/composables/useRoomRename.ts`): `beforeMove` sets the
+  page's own id, then `socket.rejoin(next)` and `router.replace` to the same
+  route name with the new id. The room page's `beforeMove` also keeps its
+  store state: the instance is unchanged across a rename, so the store only
+  re-files its room id (`renameRoom`), and the id watch in
+  `useRoomConnection` skips the id it already joined (no second reset).
+- Other members: the old slug stops delivering room events. Their next
+  snapshot/capabilities confirm the new room.
 - The room becomes permanent; My rooms lists it under `Permanent Rooms` after
   the rename.
 
@@ -155,7 +161,7 @@ sequenceDiagram
     C->>C: rejoin(next) + router.replace
     RT->>F: snapshot + admission (new channel)
     API-->>SC: 200 snapshot payload
-    SC->>SC: onRoomRenamed -> router.replace
+    SC->>SC: onRoomRenamed -> renameTo (joinedId, store id, rejoin, router.replace)
 ```
 
 ---
