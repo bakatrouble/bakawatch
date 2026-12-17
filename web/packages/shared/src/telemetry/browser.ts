@@ -9,9 +9,9 @@
  * - Instrumentations: document load, fetch (same-origin `/api/` only).
  *   WebSocket frames are intentionally not instrumented in this change.
  * - Enabled only in production builds or when `VITE_OTEL=1`.
-+ * - Log verbosity: `VITE_OTEL_LEVEL=debug` enables debug-level event logs
-+ *   (sync decisions, seek-preview transitions, presence/ preference cadence);
-+ *   the default (`info` or unset) ships info and above only.
+ * - Log verbosity: `VITE_OTEL_LEVEL=debug` enables debug-level event logs
+ *   (sync decisions, seek-preview transitions, presence/ preference cadence);
+ *   the default (`info` or unset) ships info and above only.
  * - A 404 from the proxy (telemetry off on the server) disables exporting
  *   silently: no console spam, no retries.
  */
