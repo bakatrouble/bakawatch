@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import type { AssRenderer } from '../../ass-renderer';
 import type { CaptionChoice } from '../../media-choices';
+import { mediaElementIn } from '../../media-element';
 import { playerLog } from '../../playerLog';
 import { serialized } from '../../sync-queue';
 
@@ -32,8 +33,7 @@ let generation = 0;
 let observer: MutationObserver | null = null;
 
 function findMedia(): HTMLVideoElement | null {
-    const host = rootRef.value?.closest('video-player');
-    return (host?.querySelector('video, hlsjs-video') as HTMLVideoElement | null) ?? null;
+    return mediaElementIn(rootRef.value) as HTMLVideoElement | null;
 }
 
 // JASSUB needs a real HTMLVideoElement (requestVideoFrameCallback). <hlsjs-video> is a

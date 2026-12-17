@@ -8,6 +8,7 @@ import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { ensureFurigana } from '../../furigana';
+import { mediaElementIn } from '../../media-element';
 import { captionsHidden, secondaryCaptionLabel } from '../../second-caption';
 import { subtitleOverlayStyle, subtitleStyle } from '../../subtitle-style';
 import { type KaraokeWord, karaokeLines, timedPieces } from '../../vtt-words';
@@ -252,8 +253,7 @@ function hideShadowCues(el: Element): void {
 }
 
 function findMedia(): void {
-    const host = rootRef.value?.closest('video-player');
-    const next = (host?.querySelector('video, hlsjs-video') as Element | null) ?? null;
+    const next = mediaElementIn(rootRef.value);
     if (next !== null) {
         hideShadowCues(next);
     }
