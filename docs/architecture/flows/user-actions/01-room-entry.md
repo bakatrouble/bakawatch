@@ -161,7 +161,7 @@ sequenceDiagram
 
 **Resulting UI, actor.** `useRoomConnection.handleSnapshot` sets
 `snapshotSeen`, calls `useJoinPassword.onSnapshotSeen` (clears the prompt),
-then `useRoomFeed.onSnapshot` → `web/app/stores/room.ts:onSnapshot`, which stores the
+then `useRoomFeed.onSnapshot` → `web/app/stores/room-snapshot.ts:onSnapshot`, which stores the
 playlist (`state.playlist`), the action log (newest first), participants,
 `youtubeIframe`, `displayName`, SponsorBlock settings, and resets the control
 clock. `session:capabilities` sets `role`, `canMutate`, `canSettings`,

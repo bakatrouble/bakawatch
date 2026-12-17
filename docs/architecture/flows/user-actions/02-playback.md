@@ -92,7 +92,7 @@ generation, revision).
 
 **Resulting UI.**
 
-- Actor: `web/app/stores/room.ts:onControl` drops stale frames (`isStaleControl`),
+- Actor: `web/app/stores/room-control.ts:onControl` drops stale frames (`isStaleControl`),
   stores the playback block, then `applyToPlayer` → `decideSyncAction` →
   `applyActions`. Because the local element already changed, the decision is
   usually empty; the echo guard prevents a second send.
@@ -215,7 +215,7 @@ action log once per completed scrub).
   in-progress seeks; the action log gets one entry when the scrub ends.
 - Others: `room:control` moves the anchor; each client's
   `decideSyncAction` seeks when the drift crosses the RTT-based threshold.
-  The preview text appears over the player: `web/app/stores/room.ts:onControl` →
+  The preview text appears over the player: `web/app/stores/room-control.ts:onControl` →
   `isRemoteSeekActive` → `showSeekPreview`; it clears on an explicit
   `active:false` or 5 s after the last update.
 - A remote seek applied by another client sets `remoteSeekPending`, so the

@@ -66,7 +66,7 @@ them.
 
 **Resulting UI.**
 
-- Others: `web/app/stores/room.ts:onPresence` stores the entries; `useRoomFeed`
+- Others: `web/app/stores/room-control.ts:onPresence` stores the entries; `useRoomFeed`
   exposes `presenceUsers` (built by `stores/room-presence.ts:
   buildPresenceUsers`, merging the snapshot's participant names/roles).
   `RoomPresence.vue` shows the count and one row per viewer. A row whose last

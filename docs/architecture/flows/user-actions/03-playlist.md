@@ -13,7 +13,7 @@ never switches playback (the socket has no select message; only
 
 State source of truth: the server fans out `room:snapshot` after every
 mutation; the frontend ignores HTTP answer bodies and re-renders from the
-snapshot (`web/app/composables/usePlaylist.ts`, `web/app/stores/room.ts:onSnapshot`).
+snapshot (`web/app/composables/usePlaylist.ts`, `web/app/stores/room-snapshot.ts:onSnapshot`).
 Because of that, the actor's own optimistic state is limited to the drag
 reorder preview.
 

@@ -4,7 +4,10 @@ Source files (`web/app/stores/`):
 
 | File | Store id | Role |
 | --- | --- | --- |
-| `room.ts` | `room` | Client room state: snapshot, playback, presence, capabilities, sponsor state |
+| `room.ts` | `room` | Store factory: getters and actions (`ensureRoom`, `renameRoom`, `applyToPlayer`), wires the frame handlers below |
+| `room-state.ts` | — | The room's reactive state and mutable `RoomClock` (`createRoomState`, `RoomState`) |
+| `room-snapshot.ts` | — | `room:snapshot` handler (`createSnapshotEvents`): join reply or late-frame drop, snapshot fields, slug-upgrade id |
+| `room-control.ts` | — | `room:control`, `presence:batch` and `session:capabilities` handlers (`createControlEvents`): stale drop, playback apply, seek preview, viewer capability |
 | `room-presence.ts` | — | Pure functions: participant parsing, Users-strip view models |
 | `room-local-source.ts` | — | Pure functions: viewer capability and local-file source URL |
 | `room-pointers.ts` | — | Composable: other viewers' shared pointers with TTL fade |
@@ -37,6 +40,9 @@ flowchart TB
     accountDlg["stores/account-dialog.ts"]
     settingsDlg["stores/settings-dialog.ts"]
 
+    room --> state["room-state.ts"]
+    room --> snapshot["room-snapshot.ts"]
+    room --> control["room-control.ts"]
     room --> presence
     room --> localSrc
     room --> clock
@@ -74,8 +80,10 @@ drop the overlay. `room-pointers.ts` is a composable created by
 ## `room` store (`web/app/stores/room.ts`)
 
 `useRoomStore = defineStore('room', () => ...)` — a setup store. It is the page's
-`ClientRoomState`: the snapshot/control/presence handlers are actions here, and
-player-sync math is delegated to `web/app/player/*`.
+`ClientRoomState`. The state is built in `room-state.ts`; the snapshot, control
+and presence handlers are built in `room-snapshot.ts` and `room-control.ts` from
+the state they touch (they never import the store factory). Player-sync math is
+delegated to `web/app/player/*`.
 
 ### State (refs)
 
