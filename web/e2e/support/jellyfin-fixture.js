@@ -88,6 +88,36 @@ const JF_EPISODE_SUBTITLES = [
     },
 ];
 
+// Track-set cases for the item-transition specs: Swapped lists Spanish (default) before English,
+// Lean has English only, Mixed has Spanish and French.
+function jfSubtitle(index, language, title, isDefault) {
+    return {
+        Codec: 'vtt',
+        Index: index,
+        IsDefault: isDefault,
+        Language: language,
+        Title: title,
+        Type: 'Subtitle',
+    };
+}
+
+const JF_SWAPPED_SUBTITLES = [
+    jfSubtitle(6, 'spa', 'Spanish', true),
+    jfSubtitle(5, 'eng', 'English', false),
+];
+const JF_LEAN_SUBTITLES = [jfSubtitle(5, 'eng', 'English', true)];
+const JF_MIXED_SUBTITLES = [
+    jfSubtitle(6, 'spa', 'Spanish', true),
+    jfSubtitle(7, 'fre', 'French', false),
+];
+// Fetched by id only (the subtitle specs add them by URL); the season and series listings leave
+// them out, so the import specs keep their episode counts.
+const JF_TRACK_CASES = new Set([
+    '00000000000000000000000000001005',
+    '00000000000000000000000000001006',
+    '00000000000000000000000000001007',
+]);
+
 const JF_EPISODES = [
     jfEpisode({
         id: '00000000000000000000000000002000',
@@ -126,6 +156,30 @@ const JF_EPISODES = [
         season: 1,
         subtitles: JF_EPISODE_SUBTITLES,
         ticks: 18e9,
+    }),
+    jfEpisode({
+        id: '00000000000000000000000000001005',
+        index: 4,
+        name: 'Swapped',
+        season: 1,
+        subtitles: JF_SWAPPED_SUBTITLES,
+        ticks: 12e9,
+    }),
+    jfEpisode({
+        id: '00000000000000000000000000001006',
+        index: 5,
+        name: 'Lean',
+        season: 1,
+        subtitles: JF_LEAN_SUBTITLES,
+        ticks: 12e9,
+    }),
+    jfEpisode({
+        id: '00000000000000000000000000001007',
+        index: 6,
+        name: 'Mixed',
+        season: 1,
+        subtitles: JF_MIXED_SUBTITLES,
+        ticks: 12e9,
     }),
 ];
 
@@ -234,10 +288,30 @@ function writeJellyfinSegment(target, tone) {
     );
 }
 
-/** WebVTT body of one subtitle stream: English for the default index, Spanish otherwise. */
+// Cues per subtitle stream index. Index 5 has a boundary at 2 s ("Alpha" then "Beta") for the
+// cue-timing spec; the others are one cue over 0-5 s.
+const JF_CUES = {
+    2: [[0, 5, 'Hello']],
+    3: [[0, 5, 'Hola']],
+    5: [
+        [0, 2, 'Alpha'],
+        [2, 5, 'Beta'],
+    ],
+    6: [[0, 5, 'Uno']],
+    7: [[0, 5, 'Bonjour']],
+};
+
+/** WebVTT body of one subtitle stream; an index without a cue table gets one "Hola" cue. */
 function jfWebVtt(index) {
-    const text = index === 2 ? 'Hello' : 'Hola';
-    return `WEBVTT\n\n00:00:00.000 --> 00:00:05.000\n${text}\n`;
+    const cues = JF_CUES[index] ?? [[0, 5, 'Hola']];
+    const body = cues.map(
+        ([start, end, text]) => `${jfStamp(start)} --> ${jfStamp(end)}\n${text}\n`,
+    );
+    return `WEBVTT\n\n${body.join('\n')}`;
+}
+
+function jfStamp(seconds) {
+    return `00:00:${String(seconds).padStart(2, '0')}.000`;
 }
 
 function writePlaylist(res, body) {
@@ -369,7 +443,9 @@ function serveEpisodes({ path, res, url }) {
     }
     const season = url.searchParams.get('SeasonId');
     const items = JF_EPISODES.filter(
-        (item) => season === null || JF_SEASONS[season]?.number === item.ParentIndexNumber,
+        (item) =>
+            !JF_TRACK_CASES.has(item.Id) &&
+            (season === null || JF_SEASONS[season]?.number === item.ParentIndexNumber),
     ).map((item) => withoutSubtitles(item));
     json(res, 200, { Items: items, TotalRecordCount: items.length });
     return true;
