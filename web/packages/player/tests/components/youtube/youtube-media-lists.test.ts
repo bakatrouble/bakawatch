@@ -157,3 +157,16 @@ describe('YoutubeCaptionTrackList', () => {
         expect(events).toEqual([]);
     });
 });
+
+describe('YoutubeVideoRenditionList indices', () => {
+    it('reads each rendition by index, and drops an index the list no longer has', () => {
+        const list = new YoutubeVideoRenditionList(() => {});
+        list.replace(LEVELS, 'hd720');
+        expect((list as unknown as Record<number, { id: string }>)[0]?.id).toBe('hd1080');
+        expect((list as unknown as Record<number, { id: string }>)[1]?.id).toBe('hd720');
+
+        list.replace([LEVELS[0]!], 'hd1080');
+        expect(list.length).toBe(1);
+        expect((list as unknown as Record<number, unknown>)[1]).toBeUndefined();
+    });
+});

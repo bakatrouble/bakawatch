@@ -19,17 +19,14 @@ interface YoutubeRendition {
 }
 
 // Mirrors `items` onto the list object's numeric keys (`list[0]`, `list[1]`, ...), which the
-// track-list API reads. The typed view of the list is the one cast the mirror needs.
+// track-list API reads. Object.assign copies the array's indices; stale ones are removed first.
 function mirrorIndices<T>(list: object, items: readonly T[]): void {
-    const record = list as Record<number, T>;
     for (const key of Object.keys(list)) {
         if (/^\d+$/.test(key)) {
-            delete record[Number(key)];
+            Reflect.deleteProperty(list, key);
         }
     }
-    items.forEach((item, at) => {
-        record[at] = item;
-    });
+    Object.assign(list, items);
 }
 
 function sameMembership(prevIds: string[], nextIds: string[]): boolean {
