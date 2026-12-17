@@ -40,12 +40,6 @@ export function formatsByLabel(captions: readonly CaptionChoice[]): CaptionForma
     return formats;
 }
 
-// The menu tag for a label: upper-case format, or null when unknown.
-export function formatTag(formats: CaptionFormats, label: string): string | null {
-    const format = formats.get(label);
-    return format === undefined ? null : format.toUpperCase();
-}
-
 // Colour per source format, so the menu's tags read at a glance on the dark surface.
 const FORMAT_TONES: Record<string, string> = {
     ass: 'border-amber-400/70 text-amber-300',

@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { formatTag, formatToneClass, formatsByLabel } from '../src/caption-format';
+import { formatToneClass, formatsByLabel } from '../src/caption-format';
 import type { CaptionChoice } from '../src/media-choices';
 
 function track(label: string, format: string): CaptionChoice {
@@ -20,20 +20,20 @@ function track(label: string, format: string): CaptionChoice {
 }
 
 describe('caption format tags', () => {
-    it('maps each label to its source format, upper-cased for the tag', () => {
+    it('maps each label to its source format', () => {
         const formats = formatsByLabel([track('English', 'srt'), track('Russian', 'ass')]);
-        expect(formatTag(formats, 'English')).toBe('SRT');
-        expect(formatTag(formats, 'Russian')).toBe('ASS');
+        expect(formats.get('English')).toBe('srt');
+        expect(formats.get('Russian')).toBe('ass');
     });
 
-    it('shows no tag for an unknown label', () => {
+    it('has no format for an unknown label', () => {
         const formats = formatsByLabel([track('English', 'srt')]);
-        expect(formatTag(formats, 'Off')).toBeNull();
+        expect(formats.get('Off')).toBeUndefined();
     });
 
     it('leaves out tracks without a format', () => {
         const formats = formatsByLabel([track('English', '')]);
-        expect(formatTag(formats, 'English')).toBeNull();
+        expect(formats.has('English')).toBe(false);
     });
 
     it('colours each format, and leaves unknown ones neutral', () => {

@@ -36,6 +36,7 @@ import { loadMediaChoice, saveMediaChoice } from '@bakawatch/player/media-choice
 import {
     type AudioChoice,
     type CaptionChoice,
+    type ItemMediaChoices,
     type StoredMediaPreference,
     type StreamChoice,
     parseItemMediaChoices,
@@ -61,13 +62,6 @@ interface ViewerMediaPreferencesOptions {
     getPlayer: () => RoomPlayerApi | null;
     // Preference writes are room mutations; guests are not allowed to mutate.
     canSend: () => boolean;
-}
-
-interface ItemMediaChoices {
-    streams: StreamChoice[];
-    captions: CaptionChoice[];
-    audios: AudioChoice[];
-    unavailableCaptions: string[];
 }
 
 interface ViewerMediaState {

@@ -18,6 +18,20 @@ interface YoutubeRendition {
     active: boolean;
 }
 
+// Mirrors `items` onto the list object's numeric keys (`list[0]`, `list[1]`, ...), which the
+// track-list API reads. The typed view of the list is the one cast the mirror needs.
+function mirrorIndices<T>(list: object, items: readonly T[]): void {
+    const record = list as Record<number, T>;
+    for (const key of Object.keys(list)) {
+        if (/^\d+$/.test(key)) {
+            delete record[Number(key)];
+        }
+    }
+    items.forEach((item, at) => {
+        record[at] = item;
+    });
+}
+
 function sameMembership(prevIds: string[], nextIds: string[]): boolean {
     return prevIds.length !== nextIds.length || prevIds.some((id, at) => id !== nextIds[at]);
 }
@@ -121,15 +135,7 @@ export class YoutubeVideoRenditionList extends EventTarget {
     }
 
     private syncIndices(): void {
-        const record = this as unknown as Record<number, YoutubeRendition>;
-        for (const key of Object.keys(this)) {
-            if (/^\d+$/.test(key)) {
-                delete record[Number(key)];
-            }
-        }
-        this.items.forEach((item, at) => {
-            record[at] = item;
-        });
+        mirrorIndices(this, this.items);
     }
 }
 
@@ -235,14 +241,6 @@ export class YoutubeCaptionTrackList extends EventTarget {
     }
 
     private syncIndices(): void {
-        const record = this as unknown as Record<number, YoutubeCaptionTrack>;
-        for (const key of Object.keys(this)) {
-            if (/^\d+$/.test(key)) {
-                delete record[Number(key)];
-            }
-        }
-        this.items.forEach((item, at) => {
-            record[at] = item;
-        });
+        mirrorIndices(this, this.items);
     }
 }

@@ -48,14 +48,13 @@ export interface AudioChoice {
     streams: StreamChoice[];
 }
 
-interface ItemMediaChoices {
+export interface ItemMediaChoices {
     streams: StreamChoice[];
     captions: CaptionChoice[];
     audios: AudioChoice[];
     // Labels of subtitles the player cannot show (image subtitles such as
     // PGS, server `unavailableTextTracks`). Listed disabled, never selectable.
     unavailableCaptions: string[];
-    defaultStreamId: string | null;
 }
 
 // The viewer's stored choice for one item (`participants[self].preferences`).
@@ -76,7 +75,6 @@ export function parseItemMediaChoices(raw: unknown): ItemMediaChoices {
     const empty: ItemMediaChoices = {
         audios: [],
         captions: [],
-        defaultStreamId: null,
         streams: [],
         unavailableCaptions: [],
     };
@@ -88,7 +86,6 @@ export function parseItemMediaChoices(raw: unknown): ItemMediaChoices {
     return {
         audios: parseAudioChoices(record.audioTracks),
         captions,
-        defaultStreamId: asId(record.defaultStreamId),
         streams,
         unavailableCaptions: parseLabels(record.unavailableTextTracks),
     };
