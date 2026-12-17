@@ -201,7 +201,7 @@ on recovered playback, or on error.
 ```mermaid
 flowchart TD
     A["applySource()"] --> B{"src empty?"}
-    B -->|yes| Z["return"]
+    B -->|yes| Z["cancel(): bump sequence, return"]
     B -->|no| C["seq = ++sourceSeq"]
     C --> D["await sourceForLoaded(src, useHls, mimeType)"]
     D --> E{"seq still current?"}
