@@ -72,12 +72,13 @@ function controlsState() {
     if (!store) {
         return null;
     }
-    try {
-        return selectControls(store.state) ?? null;
-    } catch (error) {
-        console.error('VideoSkin.controlsState:', error);
-        return null;
-    }
+    return guarded(
+        'VideoSkin.controlsState:',
+        () => {
+            return selectControls(store.state) ?? null;
+        },
+        null,
+    );
 }
 
 // Hides the controls and the centre button in the same frame as the pause, with transitions

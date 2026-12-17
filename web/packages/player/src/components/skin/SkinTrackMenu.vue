@@ -128,18 +128,20 @@ function readEntries(): { list: MenuEntry[]; selected: string } {
     if (!store) {
         return { list: [], selected: '' };
     }
-    try {
-        const switchableList = readSwitchableEntries();
-        if (switchableList) {
-            return switchableList;
-        }
-        return kindProp === 'audio'
-            ? readAudioEntries(store)
-            : readTextEntries(store, captionMenu.value);
-    } catch (error) {
-        console.error('[skin-track-menu] reading the track list failed', error);
-        return { list: [], selected: '' };
-    }
+    const current = store;
+    return guarded(
+        '[skin-track-menu] reading the track list failed',
+        () => {
+            const switchableList = readSwitchableEntries();
+            if (switchableList) {
+                return switchableList;
+            }
+            return kindProp === 'audio'
+                ? readAudioEntries(current)
+                : readTextEntries(current, captionMenu.value);
+        },
+        { list: [], selected: '' },
+    );
 }
 
 function refresh(): void {

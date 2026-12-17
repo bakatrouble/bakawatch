@@ -2,6 +2,7 @@
 // localStorage so it survives a server restart, a reload or a leave. The
 // server keeps the same choice on the viewer's presence entry while they
 // are in the room; this copy restores it when the entry is gone.
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { localStorageOrNull as storage } from '@bakawatch/shared/utils/storage.ts';
 
 import type { StoredMediaPreference } from './media-choices';
@@ -13,23 +14,24 @@ function storageKey(roomId: string, itemId: string): string {
 }
 
 function parse(raw: string): StoredMediaPreference | null {
-    try {
-        const value: unknown = JSON.parse(raw);
-        if (typeof value !== 'object' || value === null) {
-            return null;
-        }
-        const record = value as Record<string, unknown>;
-        const pick = (key: string): string | null =>
-            typeof record[key] === 'string' ? (record[key] as string) : null;
-        return {
-            audioTrackId: pick('audioTrackId'),
-            streamId: pick('streamId'),
-            textTrackId: pick('textTrackId'),
-        };
-    } catch (error) {
-        console.error('media-choice-storage.parse:', error);
-        return null;
-    }
+    return guarded(
+        'media-choice-storage.parse:',
+        () => {
+            const value: unknown = JSON.parse(raw);
+            if (typeof value !== 'object' || value === null) {
+                return null;
+            }
+            const record = value as Record<string, unknown>;
+            const pick = (key: string): string | null =>
+                typeof record[key] === 'string' ? (record[key] as string) : null;
+            return {
+                audioTrackId: pick('audioTrackId'),
+                streamId: pick('streamId'),
+                textTrackId: pick('textTrackId'),
+            };
+        },
+        null,
+    );
 }
 
 /** The saved choice for one item of one room, or null when none was saved. */
@@ -44,20 +46,21 @@ const INDEX_KEY = 'bakawatch.mediaChoice.index';
 const CAP = 300;
 
 function parseOrder(raw: string): string[] | null {
-    try {
-        const value: unknown = JSON.parse(raw);
-        if (
-            Array.isArray(value) &&
-            value.every((entry) => typeof entry === 'string' && entry.startsWith(KEY_PREFIX))
-        ) {
-            return value as string[];
-        }
-        console.error('media-choice-storage.readOrder: index is not a key list; rebuilding');
-        return null;
-    } catch (error) {
-        console.error('media-choice-storage.readOrder:', error);
-        return null;
-    }
+    return guarded(
+        'media-choice-storage.readOrder:',
+        () => {
+            const value: unknown = JSON.parse(raw);
+            if (
+                Array.isArray(value) &&
+                value.every((entry) => typeof entry === 'string' && entry.startsWith(KEY_PREFIX))
+            ) {
+                return value as string[];
+            }
+            console.error('media-choice-storage.readOrder: index is not a key list; rebuilding');
+            return null;
+        },
+        null,
+    );
 }
 
 // Every prefixed choice key in storage, in storage order.
@@ -98,16 +101,18 @@ export function saveMediaChoice(
     itemId: string,
     choice: StoredMediaPreference,
 ): void {
-    try {
-        const store = storage();
-        if (store === null) {
-            return;
-        }
-        const key = storageKey(roomId, itemId);
-        store.setItem(key, JSON.stringify(choice));
-        recordSave(store, key);
-    } catch (error) {
-        console.error('media-choice-storage.saveMediaChoice:', error);
-        // Storage full or blocked: the choice still applies for this session.
-    }
+    // Storage full or blocked: the choice still applies for this session.
+    guarded(
+        'media-choice-storage.saveMediaChoice:',
+        () => {
+            const store = storage();
+            if (store === null) {
+                return;
+            }
+            const key = storageKey(roomId, itemId);
+            store.setItem(key, JSON.stringify(choice));
+            recordSave(store, key);
+        },
+        undefined,
+    );
 }

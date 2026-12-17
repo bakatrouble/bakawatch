@@ -25,15 +25,16 @@ function rangeEndFor(playerStore: VideoPlayerStore, time: ReturnType<typeof sele
     if (Number.isFinite(time?.duration) && (time?.duration ?? 0) > 0) {
         return time?.duration ?? 0;
     }
-    try {
-        const buffer = selectBuffer(playerStore.state);
-        const seekable = (buffer?.seekable ?? []) as [number, number][];
-        const last = seekable[seekable.length - 1];
-        return last && Number.isFinite(last[1]) && last[1] > 0 ? (last[1] as number) : 0;
-    } catch (error) {
-        console.error('SkinTimeDisplay.rangeEndFor:', error);
-        return 0;
-    }
+    return guarded(
+        'SkinTimeDisplay.rangeEndFor:',
+        () => {
+            const buffer = selectBuffer(playerStore.state);
+            const seekable = (buffer?.seekable ?? []) as [number, number][];
+            const last = seekable[seekable.length - 1];
+            return last && Number.isFinite(last[1]) && last[1] > 0 ? (last[1] as number) : 0;
+        },
+        0,
+    );
 }
 
 function refresh(): void {

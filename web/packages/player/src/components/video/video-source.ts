@@ -1,3 +1,4 @@
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 // Source resolution for the Video.js v10 wrapper: HLS vs progressive by
 // flag, the HEAD probe for proxied extensionless proxy URLs, and the HLS
 // MIME check that picks the hlsjs engine for manifest payloads behind
@@ -60,10 +61,11 @@ export function isCrossOriginSource(src: string, pageOrigin: string): boolean {
     if (src === '' || src.startsWith('blob:') || src.startsWith('data:')) {
         return false;
     }
-    try {
-        return new URL(src, pageOrigin).origin !== pageOrigin;
-    } catch (error) {
-        console.error('video-source.isCrossOriginSource:', error);
-        return false;
-    }
+    return guarded(
+        'video-source.isCrossOriginSource:',
+        () => {
+            return new URL(src, pageOrigin).origin !== pageOrigin;
+        },
+        false,
+    );
 }

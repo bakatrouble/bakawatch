@@ -1,3 +1,4 @@
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 // Reads the browser's own autoplay signal before the room shows its click-to-play
 // prompt. Only two sources exist and both are partial:
 // - Permissions API `autoplay` (non-standard; Chromium rejects the name, so it is
@@ -27,12 +28,13 @@ function browserEnv(): AutoplayEnv {
 }
 
 function policyAllows(env: AutoplayEnv): boolean | undefined {
-    try {
-        return env.featurePolicy?.allowsFeature('autoplay');
-    } catch (error) {
-        console.error('autoplay-signal.policyAllows:', error);
-        return undefined;
-    }
+    return guarded(
+        'autoplay-signal.policyAllows:',
+        () => {
+            return env.featurePolicy?.allowsFeature('autoplay');
+        },
+        undefined,
+    );
 }
 
 export async function readAutoplaySignal(env: AutoplayEnv = browserEnv()): Promise<AutoplaySignal> {

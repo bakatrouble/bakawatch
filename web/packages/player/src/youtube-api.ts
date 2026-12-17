@@ -5,6 +5,8 @@
 // script loader for https://www.youtube.com/iframe_api, and small readers
 // for the control bar (rates, volume, captions via getOptions/getOption/
 // setOption after onApiChange).
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
+
 import { YOUTUBE_PLAYER_STATE } from './youtube';
 
 // Subset of YT.Player used by the room player. Names match the official
@@ -92,35 +94,38 @@ export function readPlayerState(player: YTPlayer | null): number {
     if (!player) {
         return YOUTUBE_PLAYER_STATE.unstarted;
     }
-    try {
-        return player.getPlayerState();
-    } catch (error) {
-        console.error('youtube-api.readPlayerState:', error);
-        return YOUTUBE_PLAYER_STATE.unstarted;
-    }
+    return guarded(
+        'youtube-api.readPlayerState:',
+        () => {
+            return player.getPlayerState();
+        },
+        YOUTUBE_PLAYER_STATE.unstarted,
+    );
 }
 
 // Finite positive duration in seconds, or null when unknown:
 // the sync decision clamps to it and stops replaying ended clips).
 export function readDuration(player: YTPlayer | null): number | null {
-    try {
-        const raw = player?.getDuration();
-        return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null;
-    } catch (error) {
-        console.error('youtube-api.readDuration:', error);
-        return null;
-    }
+    return guarded(
+        'youtube-api.readDuration:',
+        () => {
+            const raw = player?.getDuration();
+            return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null;
+        },
+        null,
+    );
 }
 
 // The video's title as the IFrame API reports it, or null while unknown.
 export function readVideoTitle(player: YTPlayer | null): string | null {
-    try {
-        const raw = player?.getVideoData().title;
-        return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null;
-    } catch (error) {
-        console.error('youtube-api.readVideoTitle:', error);
-        return null;
-    }
+    return guarded(
+        'youtube-api.readVideoTitle:',
+        () => {
+            const raw = player?.getVideoData().title;
+            return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null;
+        },
+        null,
+    );
 }
 
 interface PlayerClock {
@@ -132,36 +137,38 @@ export function readClock(player: YTPlayer | null): PlayerClock | null {
     if (!player) {
         return null;
     }
-    try {
-        const timeSec = player.getCurrentTime();
-        const rate = player.getPlaybackRate();
-        if (!Number.isFinite(timeSec)) {
-            return null;
-        }
-        return {
-            rate: Number.isFinite(rate) && rate > 0 ? rate : 1,
-            timeSec: Math.max(0, timeSec),
-        };
-    } catch (error) {
-        console.error('youtube-api.readClock:', error);
-        return null;
-    }
+    return guarded(
+        'youtube-api.readClock:',
+        () => {
+            const timeSec = player.getCurrentTime();
+            const rate = player.getPlaybackRate();
+            if (!Number.isFinite(timeSec)) {
+                return null;
+            }
+            return {
+                rate: Number.isFinite(rate) && rate > 0 ? rate : 1,
+                timeSec: Math.max(0, timeSec),
+            };
+        },
+        null,
+    );
 }
 
 export function readVolume(player: YTPlayer | null): { volume: number; muted: boolean } | null {
     if (!player) {
         return null;
     }
-    try {
-        const volume = Math.round(player.getVolume());
-        return {
-            muted: player.isMuted(),
-            volume: Math.min(100, Math.max(0, volume)),
-        };
-    } catch (error) {
-        console.error('youtube-api.readVolume:', error);
-        return null;
-    }
+    return guarded(
+        'youtube-api.readVolume:',
+        () => {
+            const volume = Math.round(player.getVolume());
+            return {
+                muted: player.isMuted(),
+                volume: Math.min(100, Math.max(0, volume)),
+            };
+        },
+        null,
+    );
 }
 
 interface CaptionTrackInfo {
@@ -198,22 +205,23 @@ export function readCaptions(player: YTPlayer | null): CaptionSnapshot {
     if (!player) {
         return empty;
     }
-    try {
-        if (!(player.getOptions() ?? []).includes('captions')) {
-            return empty;
-        }
-        const tracks = captionTracksFrom(player.getOption('captions', 'tracklist'));
-        const current = player.getOption('captions', 'track') as {
-            languageCode?: unknown;
-        } | null;
-        return {
-            selected: typeof current?.languageCode === 'string' ? current.languageCode : null,
-            tracks,
-        };
-    } catch (error) {
-        console.error('youtube-api.readCaptions:', error);
-        return empty;
-    }
+    return guarded(
+        'youtube-api.readCaptions:',
+        () => {
+            if (!(player.getOptions() ?? []).includes('captions')) {
+                return empty;
+            }
+            const tracks = captionTracksFrom(player.getOption('captions', 'tracklist'));
+            const current = player.getOption('captions', 'track') as {
+                languageCode?: unknown;
+            } | null;
+            return {
+                selected: typeof current?.languageCode === 'string' ? current.languageCode : null,
+                tracks,
+            };
+        },
+        empty,
+    );
 }
 
 // An empty track object clears the caption track (no cc_load_policy set,
@@ -222,13 +230,14 @@ export function setCaptionTrack(player: YTPlayer | null, code: string | null): b
     if (!player) {
         return false;
     }
-    try {
-        player.setOption('captions', 'track', code === null ? {} : { languageCode: code });
-        return true;
-    } catch (error) {
-        console.error('youtube-api.setCaptionTrack:', error);
-        return false;
-    }
+    return guarded(
+        'youtube-api.setCaptionTrack:',
+        () => {
+            player.setOption('captions', 'track', code === null ? {} : { languageCode: code });
+            return true;
+        },
+        false,
+    );
 }
 
 interface QualityLevelInfo {
@@ -300,20 +309,21 @@ export function readQualityLevels(player: YTPlayer | null): QualitySnapshot {
     if (!player) {
         return empty;
     }
-    try {
-        const raw = player.getAvailableQualityLevels();
-        const levels = (Array.isArray(raw) ? raw : [])
-            .filter((id): id is string => typeof id === 'string' && id !== '')
-            .filter((id) => id !== 'auto');
-        const current = player.getPlaybackQuality();
-        return {
-            levels: sortQualityIds(levels).map((id) => ({ id, label: qualityLabelFor(id) })),
-            selected: typeof current === 'string' && current !== '' ? current : null,
-        };
-    } catch (error) {
-        console.error('youtube-api.readQualityLevels:', error);
-        return empty;
-    }
+    return guarded(
+        'youtube-api.readQualityLevels:',
+        () => {
+            const raw = player.getAvailableQualityLevels();
+            const levels = (Array.isArray(raw) ? raw : [])
+                .filter((id): id is string => typeof id === 'string' && id !== '')
+                .filter((id) => id !== 'auto');
+            const current = player.getPlaybackQuality();
+            return {
+                levels: sortQualityIds(levels).map((id) => ({ id, label: qualityLabelFor(id) })),
+                selected: typeof current === 'string' && current !== '' ? current : null,
+            };
+        },
+        empty,
+    );
 }
 
 // Pin a quality level, or `null` for automatic (`default` lets YouTube's
@@ -323,11 +333,12 @@ export function setQualityLevel(player: YTPlayer | null, id: string | null): boo
     if (!player) {
         return false;
     }
-    try {
-        player.setPlaybackQuality(id === null ? 'default' : id);
-        return true;
-    } catch (error) {
-        console.error('youtube-api.setQualityLevel:', error);
-        return false;
-    }
+    return guarded(
+        'youtube-api.setQualityLevel:',
+        () => {
+            player.setPlaybackQuality(id === null ? 'default' : id);
+            return true;
+        },
+        false,
+    );
 }

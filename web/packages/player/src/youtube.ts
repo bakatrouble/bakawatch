@@ -1,3 +1,4 @@
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 // YouTube IFrame helpers: pure URL detection/id parsing and
 // YouTube player-state → sync-event mapping. No DOM here; the component
 // owns the YT.Player instance. Numeric states match the IFrame Player API
@@ -17,12 +18,13 @@ const YOUTUBE_HOSTS = ['youtube.com', 'youtu.be', 'youtube-nocookie.com'] as con
 const ID_PATH_PREFIXES = new Set(['embed', 'shorts', 'live', 'v']);
 
 function parseUrl(raw: string): URL | null {
-    try {
-        return new URL(raw);
-    } catch (error) {
-        console.error('youtube.parseUrl:', error);
-        return null;
-    }
+    return guarded(
+        'youtube.parseUrl:',
+        () => {
+            return new URL(raw);
+        },
+        null,
+    );
 }
 
 function isYouTubeHost(host: string): boolean {

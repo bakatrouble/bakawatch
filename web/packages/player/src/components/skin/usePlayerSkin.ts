@@ -23,12 +23,7 @@ export function findPlayerStore(root: ParentNode | null): VideoPlayerStore | nul
             ? (root as Element).closest?.('video-player')
             : null
     ) as PlayerHost | null;
-    try {
-        return host?.store ?? null;
-    } catch (error) {
-        console.error('usePlayerSkin.findPlayerStore:', error);
-        return null;
-    }
+    return guarded('usePlayerSkin.findPlayerStore:', () => host?.store ?? null, null);
 }
 
 // Drop the engine's error state for the player that owns `root`. The engine
@@ -89,90 +84,100 @@ export function togglePausedAction(store: VideoPlayerStore | null): void {
     if (!store) {
         return;
     }
-    try {
-        const playback = selectPlayback(store.state);
-        if (!playback) {
-            return;
-        }
-        if ((playback.paused && !playback.autoplaying) || playback.ended) {
-            void playback.play()?.catch?.((error: unknown) => {
-                console.error('usePlayerSkin.togglePausedAction (promise):', error);
-            });
-        } else {
-            playback.pause();
-        }
-    } catch (error) {
-        console.error('usePlayerSkin.togglePausedAction:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'usePlayerSkin.togglePausedAction:',
+        () => {
+            const playback = selectPlayback(store.state);
+            if (!playback) {
+                return;
+            }
+            if ((playback.paused && !playback.autoplaying) || playback.ended) {
+                void playback.play()?.catch?.((error: unknown) => {
+                    console.error('usePlayerSkin.togglePausedAction (promise):', error);
+                });
+            } else {
+                playback.pause();
+            }
+        },
+        undefined,
+    );
 }
 
 export function toggleMutedAction(store: VideoPlayerStore | null): void {
     if (!store) {
         return;
     }
-    try {
-        const vol = selectVolume(store.state);
-        if (!vol) {
-            return;
-        }
-        vol.setMuted(!(vol.muted || vol.volume === 0));
-    } catch (error) {
-        console.error('usePlayerSkin.toggleMutedAction:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'usePlayerSkin.toggleMutedAction:',
+        () => {
+            const vol = selectVolume(store.state);
+            if (!vol) {
+                return;
+            }
+            vol.setMuted(!(vol.muted || vol.volume === 0));
+        },
+        undefined,
+    );
 }
 
 export function seekByAction(store: VideoPlayerStore | null, seconds: number): void {
     if (!store) {
         return;
     }
-    try {
-        const time = selectTime(store.state);
-        if (!time) {
-            return;
-        }
-        void time.seek(time.currentTime + seconds)?.catch?.((error: unknown) => {
-            console.error('usePlayerSkin.seekByAction (promise):', error);
-        });
-    } catch (error) {
-        console.error('usePlayerSkin.seekByAction:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'usePlayerSkin.seekByAction:',
+        () => {
+            const time = selectTime(store.state);
+            if (!time) {
+                return;
+            }
+            void time.seek(time.currentTime + seconds)?.catch?.((error: unknown) => {
+                console.error('usePlayerSkin.seekByAction (promise):', error);
+            });
+        },
+        undefined,
+    );
 }
 
 export function seekToAction(store: VideoPlayerStore | null, seconds: number): void {
     if (!store) {
         return;
     }
-    try {
-        const time = selectTime(store.state);
-        if (!time) {
-            return;
-        }
-        void time.seek(Math.max(0, seconds))?.catch?.((error: unknown) => {
-            console.error('usePlayerSkin.seekToAction (promise):', error);
-        });
-    } catch (error) {
-        console.error('usePlayerSkin.seekToAction:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'usePlayerSkin.seekToAction:',
+        () => {
+            const time = selectTime(store.state);
+            if (!time) {
+                return;
+            }
+            void time.seek(Math.max(0, seconds))?.catch?.((error: unknown) => {
+                console.error('usePlayerSkin.seekToAction (promise):', error);
+            });
+        },
+        undefined,
+    );
 }
 
 export function setVolumeAction(store: VideoPlayerStore | null, value: number): void {
     if (!store) {
         return;
     }
-    try {
-        const vol = selectVolume(store.state);
-        if (!vol) {
-            return;
-        }
-        vol.setVolume(Math.min(1, Math.max(0, value)));
-    } catch (error) {
-        console.error('usePlayerSkin.setVolumeAction:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'usePlayerSkin.setVolumeAction:',
+        () => {
+            const vol = selectVolume(store.state);
+            if (!vol) {
+                return;
+            }
+            vol.setVolume(Math.min(1, Math.max(0, value)));
+        },
+        undefined,
+    );
 }
 
 export function setPlaybackRateAction(store: VideoPlayerStore | null, rate: number): void {

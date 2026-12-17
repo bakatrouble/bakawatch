@@ -2,6 +2,7 @@
 // remote action, sync decision and playback command sent. Dev builds log by
 // default; production builds log when localStorage `bakawatch.debugPlayer` is
 // "1". Console only: nothing here reaches the telemetry exporters.
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { useEventListener } from '@vueuse/core';
 
 const MEDIA_EVENTS = [
@@ -31,12 +32,13 @@ export function playerDebugEnabled(): boolean {
     if (import.meta.env.DEV) {
         return true;
     }
-    try {
-        return window.localStorage.getItem('bakawatch.debugPlayer') === '1';
-    } catch (error) {
-        console.error('playerLog.playerDebugEnabled:', error);
-        return false;
-    }
+    return guarded(
+        'playerLog.playerDebugEnabled:',
+        () => {
+            return window.localStorage.getItem('bakawatch.debugPlayer') === '1';
+        },
+        false,
+    );
 }
 
 function stamp(): string {
