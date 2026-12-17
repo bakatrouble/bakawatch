@@ -1,6 +1,7 @@
 // Keyboard shortcuts for the player skin: play/pause, mute, seek, volume,
 // speed, captions, picture in picture and fullscreen, each announcing itself
 // and flashing the matching indicator.
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import {
     type VideoPlayerStore,
     selectPiP,
@@ -264,11 +265,11 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
             if (!store) {
                 return;
             }
-            try {
-                applyVideoPip(store, options.announce);
-            } catch (error) {
-                console.error('[skin-shortcuts] player action failed', error);
-            }
+            guarded(
+                '[skin-shortcuts] player action failed',
+                () => applyVideoPip(store, options.announce),
+                undefined,
+            );
         },
 
         seekBy: (seconds: number): void => {
@@ -321,11 +322,12 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
             if (!store || !options.canControl.value) {
                 return;
             }
-            try {
-                applySpeedStep({ announce: options.announce, flash: options.flash, store, up });
-            } catch (error) {
-                console.error('[skin-shortcuts] player action failed', error);
-            }
+            guarded(
+                '[skin-shortcuts] player action failed',
+                () =>
+                    applySpeedStep({ announce: options.announce, flash: options.flash, store, up }),
+                undefined,
+            );
         },
 
         toggleFullscreen: (): void => options.emit('toggle-fullscreen'),

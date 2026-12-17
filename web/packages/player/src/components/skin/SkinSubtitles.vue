@@ -4,6 +4,7 @@ tag has not been reached yet are greyed out (karaoke reveal). The native drawing
 (video::cue in style.css and the shadow-root copy below); track selection still flows through // the
 player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { ensureFurigana } from '../../furigana';
@@ -148,11 +149,11 @@ function applySecondary(): void {
 
 function unbind(): void {
     for (const track of boundTracks) {
-        try {
-            track.removeEventListener('cuechange', refresh);
-        } catch (error) {
-            console.error('[skin-subtitles] removing a cue listener failed', error);
-        }
+        guarded(
+            '[skin-subtitles] removing a cue listener failed',
+            () => track.removeEventListener('cuechange', refresh),
+            undefined,
+        );
     }
     boundTracks = [];
     try {
@@ -294,11 +295,11 @@ watch(
 );
 
 onBeforeUnmount(() => {
-    try {
-        observer?.disconnect();
-    } catch (error) {
-        console.error('[skin-subtitles] disconnecting the media observer failed', error);
-    }
+    guarded(
+        '[skin-subtitles] disconnecting the media observer failed',
+        () => observer?.disconnect(),
+        undefined,
+    );
     observer = null;
     unbind();
     media = null;

@@ -5,6 +5,7 @@ captions, playback rate), so there are no custom control-bar pickers. Emits the 
 RoomPlayer maps upward; stream and caption choices from props or the skin menu converge through the
 player store. */
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import '@videojs/html/media/hlsjs-video';
 import '@videojs/html/video/player';
 import { isSameOriginUrl } from '@bakawatch/shared/utils/wire.ts';
@@ -396,11 +397,8 @@ onBeforeUnmount(() => {
     ready = false;
     cancel();
     if (unsubscribe) {
-        try {
-            unsubscribe();
-        } catch (error) {
-            console.error('[video-player] store unsubscribe failed on unmount', error);
-        }
+        const stop = unsubscribe;
+        guarded('[video-player] store unsubscribe failed on unmount', () => stop(), undefined);
         unsubscribe = null;
     }
 });

@@ -3,6 +3,7 @@ in server order, filters by label and language code, keeps arrow-key navigation 
 states. Automatic tracks (caption kind 'captions', auto-dubbed audio labels) hide behind an
 "Auto-generated" nested row; search resets on view switches so each view filters its own list. -->
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { UiInput } from '@bakawatch/ui/components/input/index.ts';
 import { Check, ChevronLeft, ChevronRight } from '@lucide/vue';
@@ -266,11 +267,11 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('[skin-track-menu] store unsubscribe failed on unmount', error);
-    }
+    guarded(
+        '[skin-track-menu] store unsubscribe failed on unmount',
+        () => unsubscribe?.(),
+        undefined,
+    );
     unsubscribe = null;
 });
 </script>
