@@ -12,6 +12,7 @@ import { isSameOriginUrl } from '@bakawatch/shared/utils/wire.ts';
 import { type VideoPlayerStore, selectQuality, selectTextTrack } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { convergeCaptionSelection } from '../../caption-convergence';
 import { provideCaptionMenu } from '../../caption-format';
 import {
     type CaptionSelection,
@@ -27,6 +28,7 @@ import type { CaptionChoice, StreamChoice } from '../../media-choices';
 import { provideQualityMenu } from '../../quality-menu';
 import { captionsHidden, secondaryCaptionFor } from '../../second-caption';
 import type { SponsorMark } from '../../sponsorblock';
+import type { PlayerEvent } from '../../video-player-events';
 import { heightForStreamId, separateStreamSources, srcForStreamId } from '../../videojs-choices';
 import CustomVideoSkin from '../skin/VideoSkin.vue';
 import AssSubtitles from './AssSubtitles.vue';
@@ -82,23 +84,6 @@ const props = withDefaults(
     },
 );
 
-// Every payload-free playback signal RoomPlayer maps upward.
-type PlayerEvent =
-    | 'ready'
-    | 'play'
-    | 'pause'
-    | 'seeking'
-    | 'seeked'
-    | 'waiting'
-    | 'stalled'
-    | 'playing'
-    | 'canplay'
-    | 'loadstart'
-    | 'timeupdate'
-    | 'ended'
-    | 'error'
-    | 'autoplay-blocked';
-
 const emit = defineEmits<{
     (e: PlayerEvent): void;
     (e: 'stream-change', id: string | null): void;
@@ -109,9 +94,6 @@ const emit = defineEmits<{
 type PlayerElement = HTMLElement & { readonly store: VideoPlayerStore };
 type QualityState = NonNullable<ReturnType<typeof selectQuality>>;
 type VideoRendition = QualityState['videoRenditionList'][number];
-type CaptionState = NonNullable<ReturnType<typeof selectTextTrack>>;
-type CaptionTrackList = CaptionState['textTrackList'];
-type CaptionTrack = CaptionTrackList[number];
 
 const playerRef = ref<PlayerElement | null>(null);
 const mediaRef = ref<PlayableMedia | null>(null);
@@ -174,30 +156,6 @@ function streamIdForHeight(height: number | null | undefined): string | null {
     return props.streams.find((stream) => stream.height === height)?.id ?? null;
 }
 
-function isCaptionTrack(track: { kind: string }): boolean {
-    return track.kind === 'captions' || track.kind === 'subtitles';
-}
-
-// Engine mid-rebuild: the next store update retries, so the failure is logged
-// and the caller returns without a change.
-function readQualityState(player: PlayerElement): QualityState | undefined {
-    try {
-        return selectQuality(player.store.state);
-    } catch (error) {
-        console.error('[video-player] reading quality state failed', error);
-        return undefined;
-    }
-}
-
-function readCaptionState(player: PlayerElement): CaptionState | undefined {
-    try {
-        return selectTextTrack(player.store.state);
-    } catch (error) {
-        console.error('[video-player] reading caption state failed', error);
-        return undefined;
-    }
-}
-
 // A skin-menu pick made while our props say otherwise is adopted and
 // emitted so the room persists the preference.
 function adoptSelectedRendition(selected: VideoRendition | null): boolean {
@@ -234,7 +192,11 @@ function syncQuality(): void {
     if (!player || !isHlsMedia.value) {
         return;
     }
-    const quality = readQualityState(player);
+    const quality = guarded(
+        '[video-player] reading quality state failed',
+        () => selectQuality(player.store.state),
+        undefined,
+    );
     if (!quality || quality.videoRenditionList.length === 0) {
         return;
     }
@@ -248,67 +210,19 @@ function syncQuality(): void {
     }
 }
 
-function findShowingCaption(tracks: CaptionTrackList, managed: Set<string>): CaptionTrack | null {
-    return (
-        tracks.find(
-            (track) =>
-                isCaptionTrack(track) && track.mode === 'showing' && managed.has(track.label),
-        ) ?? null
-    );
-}
-
-function findCaptionByLabel(tracks: CaptionTrackList, label: string): CaptionTrack | null {
-    return tracks.find((track) => isCaptionTrack(track) && track.label === label) ?? null;
-}
-
-function applyCaptionSelection(
-    state: CaptionState,
-    showing: CaptionTrack | null,
-    entry: CaptionTrack | null,
-): void {
-    try {
-        if (showing !== null) {
-            // Replace the wrong managed track, or clear it when off.
-            state.selectSubtitlesTrack(entry ? entry.id : null);
-        } else if (entry) {
-            state.selectSubtitlesTrack(entry.id);
-        }
-        // Otherwise the wanted track has no entry yet; the next store
-        // update retries.
-    } catch (error) {
-        console.error('[video-player] applying caption selection failed', error);
-    }
-}
-
-// Server caption tracks render as track children; selection flips the
-// showing track through the store. The player only converges the engine
-// to the app's three-state choice (off clears the managed track, a track
-// replaces it); in-manifest tracks the server did not list are left
-// alone, and a wanted track with no engine entry yet (cross-origin
-// skipped, or cues still loading) waits for the next store update. Picks
-// from the skin are reported to the views separately (caption picks), so
-// nothing here needs to guess user intent.
-function convergeCaptions(player: PlayerElement): void {
-    const state = readCaptionState(player);
-    if (!state) {
-        return;
-    }
-    const managed = new Set(trackLabels.value.values());
-    const showing = findShowingCaption(state.textTrackList, managed);
-    const wanted = wantedCaptionLabel();
-    if (wanted === (showing?.label ?? null)) {
-        return;
-    }
-    const entry = wanted === null ? null : findCaptionByLabel(state.textTrackList, wanted);
-    applyCaptionSelection(state, showing, entry);
-}
-
 function syncCaptions(): void {
     const player = playerRef.value;
     if (!player || props.captions.length === 0) {
         return;
     }
-    convergeCaptions(player);
+    const state = guarded(
+        '[video-player] reading caption state failed',
+        () => selectTextTrack(player.store.state),
+        undefined,
+    );
+    if (state) {
+        convergeCaptionSelection(state, new Set(trackLabels.value.values()), wantedCaptionLabel());
+    }
 }
 
 function onStoreChange(): void {
