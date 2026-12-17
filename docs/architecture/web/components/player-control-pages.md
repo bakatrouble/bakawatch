@@ -25,6 +25,10 @@ All three:
   clock display.
 - Derive `canMutate = role === 'owner' || role === 'cohost'` from
   `session:capabilities`.
+- Follow a slug rename: `useRoomRename({ routeName, router, socket })` in
+  setup (`room:renamed` re-joins the new slug and replaces the route; `roomId`
+  follows the route, so sends use the new id). Routes: `player`, `embed`,
+  `control`.
 - Close the socket in `onBeforeUnmount`.
 - Track a `joinLogged` boolean so `logRoomJoin('accepted')` fires once per page
   life, on the first snapshot.

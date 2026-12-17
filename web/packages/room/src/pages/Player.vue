@@ -33,9 +33,10 @@ import {
     logSyncSkipped,
 } from '@bakawatch/shared/telemetry/events.ts';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import JoinPasswordPrompt from '../components/JoinPasswordPrompt.vue';
+import { useRoomRename } from '../composables/useRoomRename';
 import { isHlsSource } from '../stores/room-local-source';
 
 interface PlayerItem {
@@ -46,9 +47,12 @@ interface PlayerItem {
 }
 
 const route = useRoute();
+const router = useRouter();
 const { fetchMe } = useSession();
 const { failed: sessionFailed, load: loadSession } = useSessionLoad(fetchMe);
 const socket = new RoomSocket();
+// The room's slug rename moves the socket and the URL (roomId follows the route).
+useRoomRename({ routeName: 'player', router, socket });
 
 const error = ref('');
 const connected = ref(false);

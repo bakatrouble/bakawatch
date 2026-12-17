@@ -16,15 +16,19 @@ import { useRoomToast } from '@bakawatch/shared/composables/useRoomToast.ts';
 import { logRoomJoin, logSnapshotReceived } from '@bakawatch/shared/telemetry/events.ts';
 import { useIntervalFn } from '@vueuse/core';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 
 import ControlPanel from '../components/ControlPanel.vue';
 import { useConnectionToast } from '../composables/useConnectionToast';
+import { useRoomRename } from '../composables/useRoomRename';
 
 const route = useRoute();
+const router = useRouter();
 const { fetchMe } = useSession();
 const { failed: sessionFailed, load: loadSession } = useSessionLoad(fetchMe);
 const socket = new RoomSocket();
+// The room's slug rename moves the socket and the URL (roomId follows the route).
+useRoomRename({ routeName: 'control', router, socket });
 const toasts = useRoomToast();
 const connectionToast = useConnectionToast();
 
