@@ -44,7 +44,12 @@ import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 import { logPreferenceSend } from '@bakawatch/shared/telemetry/events.ts';
 import { type Ref, onUnmounted, ref, watch } from 'vue';
 
-import { mergePreference, preferredSources, resolveSelection } from './viewerMediaSelection';
+import {
+    mergePreference,
+    preferredSources,
+    resolveSelection,
+    streamsForAudio,
+} from './viewerMediaSelection';
 
 interface ViewerMediaPreferencesOptions {
     socket: RoomSocket;
@@ -343,7 +348,14 @@ function onSnapshot(state: ViewerMediaState, message: WireMessage): void {
 }
 
 function createPreferencesApi(state: ViewerMediaState) {
-    const { preferredAudioSrc, preferredSrc } = preferredSources(state);
+    // The quality list follows the chosen audio: its ladder carries that audio.
+    const playerStreams = streamsForAudio(state);
+    const { preferredAudioSrc, preferredSrc } = preferredSources({
+        audioId: state.audioId,
+        audios: state.audios,
+        streamId: state.streamId,
+        streams: playerStreams,
+    });
     return {
         audioId: state.audioId,
         audios: state.audios,
@@ -356,7 +368,7 @@ function createPreferencesApi(state: ViewerMediaState) {
         preferredAudioSrc,
         preferredSrc,
         streamId: state.streamId,
-        streams: state.streams,
+        streams: playerStreams,
     };
 }
 

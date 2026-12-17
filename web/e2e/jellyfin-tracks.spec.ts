@@ -9,6 +9,7 @@ import {
     expectReady,
     joinRoom,
     mediaState,
+    recordSocketFrames,
     togglePlayback,
 } from './support/helpers';
 
@@ -129,6 +130,100 @@ async function openCaptionsMenu(page: Page) {
     await page.getByTestId('settings-row-captions').click();
     return page.getByTestId('skin-track-menu');
 }
+
+interface WireStream {
+    id: string;
+    src: string;
+}
+
+interface WireAudio {
+    label: string;
+    streams?: WireStream[];
+}
+
+// The newest room snapshot's item media lists (`mediaStreams`, `audioTracks`).
+function latestItemMedia(frames: string[]): {
+    audioTracks: WireAudio[];
+    mediaStreams: WireStream[];
+} {
+    let found: { audioTracks: WireAudio[]; mediaStreams: WireStream[] } | null = null;
+    const visit = (value: unknown): void => {
+        if (Array.isArray(value)) {
+            value.forEach(visit);
+            return;
+        }
+        if (typeof value !== 'object' || value === null) {
+            return;
+        }
+        const record = value as Record<string, unknown>;
+        if (Array.isArray(record.audioTracks)) {
+            found = {
+                audioTracks: record.audioTracks as WireAudio[],
+                mediaStreams: (record.mediaStreams ?? []) as WireStream[],
+            };
+        }
+        Object.values(record).forEach(visit);
+    };
+    for (const frame of frames) {
+        if (frame.startsWith('<') && frame.includes('"audioTracks"')) {
+            visit(JSON.parse(frame.slice(1)));
+        }
+    }
+    return found ?? { audioTracks: [], mediaStreams: [] };
+}
+
+function streamSrc(streams: WireStream[] | undefined, id: string): string {
+    const src = streams?.find((stream) => stream.id === id)?.src;
+    if (!src) {
+        throw new Error(`no ${id} stream in the snapshot`);
+    }
+    return src;
+}
+
+async function pickQuality(page: Page, id: string): Promise<void> {
+    await page.locator('.skin-settings-menu-trigger').click();
+    await page.getByTestId('settings-row-quality').click();
+    await page.getByTestId(`skin-radio-${id}`).click();
+}
+
+test('a pinned quality plays the chosen audio track at that quality', async ({ page, browser }) => {
+    const frames = recordSocketFrames(page);
+    const requests: string[] = [];
+    page.on('request', (request) => requests.push(request.url()));
+    const { sent, viewerPage } = await startOwnedRoom(page, browser);
+    await playEverywhere(page, viewerPage);
+
+    // Pin 720p on the default (English) track: its own 720p master plays.
+    const english720 = streamSrc(latestItemMedia(frames).mediaStreams, 'h720');
+    await pickQuality(page, 'h720');
+    await expect
+        .poll(() => requests.some((url) => url.includes(english720)), {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBe(true);
+    await expectPlaying(page);
+
+    // The German pick, still at 720p, must play the German 720p master.
+    const { sentBefore, sourceBefore, viewerSourceBefore } = await captureBeforeSwitch(
+        page,
+        viewerPage,
+        sent,
+    );
+    // The menu stays open on the quality list after a pick: back to its root.
+    await page.locator('[data-menu-back]').click();
+    await page.getByTestId('settings-row-audio').click();
+    const tracks = page.getByTestId('skin-track-menu');
+    await pickGerman(tracks, page, sourceBefore);
+    const german = latestItemMedia(frames).audioTracks.find((track) => track.label === 'German');
+    const german720 = streamSrc(german?.streams, 'h720');
+    await expect
+        .poll(() => requests.some((url) => url.includes(german720)), {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBe(true);
+    await expectPlaybackSynced(page, viewerPage);
+    await expectSwitchSynced({ sent, sentBefore, viewerPage, viewerSourceBefore });
+});
 
 test('switching audio keeps the room playing; image subtitles are refused', async ({
     page,

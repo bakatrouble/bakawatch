@@ -14,15 +14,31 @@ import type {
     StoredMediaPreference,
     StreamChoice,
 } from '@bakawatch/player/media-choices.ts';
-import { type Ref, computed } from 'vue';
+import { type ComputedRef, type Ref, computed } from 'vue';
 
-// The sources the item plays for the viewer's choice. A chosen non-default
-// stream with its own src plays that src; null keeps the room-default source.
-// A chosen audio rendition with its own source (Jellyfin: a per-track master)
-// plays that source, the labeled default included: a deliberate pick never
-// falls back to the item's base source, whose audio Jellyfin picks on its own.
-// It takes precedence over the stream choice, since each such source already
-// carries its audio.
+// The streams the player offers for the viewer's audio: the chosen switchable
+// rendition's own quality ladder (each master carries that rendition's audio),
+// else the item's list. A chosen rendition with no ladder offers none, so a
+// pinned quality cannot replace its source with another rendition's.
+export function streamsForAudio(lists: {
+    audioId: Ref<string | null>;
+    audios: Ref<AudioChoice[]>;
+    streams: Ref<StreamChoice[]>;
+}): ComputedRef<StreamChoice[]> {
+    return computed(() => {
+        const chosen = lists.audios.value.find(
+            (audio) => audio.id === lists.audioId.value && audio.src !== null,
+        );
+        return chosen ? chosen.streams : lists.streams.value;
+    });
+}
+
+// The sources the item plays for the viewer's choice, against the streams
+// from streamsForAudio. A chosen stream with its own src plays that src, which
+// already carries the chosen audio; null keeps the next source. A chosen audio
+// rendition with its own source (Jellyfin: a per-track master) plays that
+// source, the labeled default included: a deliberate pick never falls back to
+// the item's base source, whose audio Jellyfin picks on its own.
 export function preferredSources(lists: {
     audioId: Ref<string | null>;
     audios: Ref<AudioChoice[]>;

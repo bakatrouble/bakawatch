@@ -100,6 +100,7 @@ async fn jellyfin_tracks_store_only_minted_sources() {
                 is_default: true,
                 auto_dubbed: false,
                 src: Some(audio_src),
+                streams: Vec::new(),
             },
             AudioTrack {
                 id: "9".to_owned(),
@@ -108,6 +109,7 @@ async fn jellyfin_tracks_store_only_minted_sources() {
                 is_default: false,
                 auto_dubbed: false,
                 src: Some(refused_src),
+                streams: Vec::new(),
             },
         ],
         text_tracks: vec![TextTrack {
@@ -156,6 +158,63 @@ async fn jellyfin_tracks_store_only_minted_sources() {
             .starts_with("/api/media/proxy/")
     );
     assert_eq!(item.unavailable_text_tracks[0], "Signs (PGS)");
+    let wire = serde_json::to_string(item).expect("item serializes");
+    assert!(!wire.contains(KEY), "key in stored item: {wire}");
+    assert!(!wire.contains("ApiKey"), "query in stored item: {wire}");
+}
+
+/// A track's own quality ladder is minted like the item's qualities: each
+/// stream keeps its place as a proxy path, and no key reaches the stored item.
+#[tokio::test]
+async fn jellyfin_track_ladders_store_only_minted_sources() {
+    let store = bakawatch_store::test_helpers::live_store().await;
+    let master =
+        format!("https://cdn.example/Videos/abc/master.m3u8?MediaSourceId=abc&ApiKey={KEY}");
+    let ladder_src = format!(
+        "https://cdn.example/Videos/abc/master.m3u8?MediaSourceId=abc&AudioStreamIndex=2&MaxHeight=720&ApiKey={KEY}"
+    );
+    let mut state = seeded_state("https://cdn.example/web/#/details?id=abc", "", "resolving");
+    let media = ResolvedMedia {
+        audio_tracks: vec![AudioTrack {
+            id: "2".to_owned(),
+            label: "German".to_owned(),
+            language: Some("de".to_owned()),
+            is_default: false,
+            auto_dubbed: false,
+            src: Some(master.clone()),
+            streams: vec![MediaStream {
+                id: "h720".to_owned(),
+                src: ladder_src,
+                height: Some(720),
+                label: "720p".to_owned(),
+                codecs: None,
+                adaptive: true,
+            }],
+        }],
+        ..relay_media(&master)
+    };
+    let allow = AllowList::empty();
+    finalize_resolve(
+        &mut state,
+        &store,
+        &FakeDns,
+        Ok(media),
+        &ctx(),
+        &target(&allow),
+    )
+    .await
+    .expect("applies");
+
+    let item = &state.playlist[0];
+    let audio = serde_json::to_value(&item.audio_tracks).expect("audio tracks");
+    let stream = &audio[0]["streams"][0];
+    assert_eq!(stream["id"], "h720");
+    assert!(
+        stream["src"]
+            .as_str()
+            .unwrap_or_default()
+            .starts_with("/api/media/proxy/")
+    );
     let wire = serde_json::to_string(item).expect("item serializes");
     assert!(!wire.contains(KEY), "key in stored item: {wire}");
     assert!(!wire.contains("ApiKey"), "query in stored item: {wire}");

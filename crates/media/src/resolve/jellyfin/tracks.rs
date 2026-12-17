@@ -239,6 +239,15 @@ impl JellyfinServer {
                 continue;
             };
             let src = self.video_master_url(item_id, source_id, Some(index), SOURCE)?;
+            // The quality ladder of this track: each quality master carries
+            // this track's audio, so a pinned quality keeps the pick.
+            let streams = super::renditions::video_streams(
+                self,
+                item_id,
+                source_id,
+                Some(index),
+                video_height(streams),
+            )?;
             out.push(AudioTrack {
                 id: index.to_string(),
                 label: stream.label("Audio"),
@@ -246,6 +255,7 @@ impl JellyfinServer {
                 is_default: position == 0,
                 auto_dubbed: false,
                 src: Some(src.to_string()),
+                streams,
             });
         }
         Ok(out)

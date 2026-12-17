@@ -42,6 +42,9 @@ export interface AudioChoice {
     autoDubbed: boolean;
     // Own playable source (server `src`), null for paired renditions.
     src: string | null;
+    // Quality ladder of this rendition (server `streams`): each quality
+    // master carries this rendition's audio. Empty when it has none.
+    streams: StreamChoice[];
 }
 
 interface ItemMediaChoices {
@@ -185,6 +188,7 @@ function parseAudioChoices(raw: unknown): AudioChoice[] {
                 label: asString(item.label) ?? id,
                 language: asString(item.language),
                 src: src !== null && src.trim() !== '' ? src : null,
+                streams: parseStreams(item.streams),
             });
         }
     }

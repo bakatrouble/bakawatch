@@ -249,3 +249,34 @@ fn tracks_sharing_a_label_get_distinct_labels() {
     let labels: Vec<&str> = tracks.text.iter().map(|t| t.label.as_str()).collect();
     assert_eq!(labels, ["full", "full #2", "full #3"]);
 }
+
+#[test]
+fn each_audio_track_carries_a_quality_ladder_on_its_own_index() {
+    let known_height = streams(&json!([
+        {"Type": "Video", "Index": 0, "Codec": "h264", "Height": 1080},
+        {"Type": "Audio", "Index": 1, "Language": "eng", "Codec": "aac", "IsDefault": true},
+        {"Type": "Audio", "Index": 2, "Language": "ger", "Codec": "aac", "IsDefault": false}
+    ]));
+    let tracks = (server())
+        .source_tracks(ITEM, SOURCE, &known_height)
+        .expect("tracks");
+    for track in &tracks.audio {
+        let ids: Vec<&str> = track.streams.iter().map(|s| s.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            ["default", "h720", "h480", "h360"],
+            "track {}",
+            track.id
+        );
+        for stream in &track.streams {
+            assert!(
+                stream
+                    .src
+                    .contains(&format!("AudioStreamIndex={}", track.id))
+            );
+            assert!(stream.src.ends_with(&format!("ApiKey={KEY}")));
+        }
+    }
+    let german_720 = &tracks.audio[1].streams[1].src;
+    assert_ne!(german_720, &tracks.audio[0].streams[1].src);
+}

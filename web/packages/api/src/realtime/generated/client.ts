@@ -431,6 +431,21 @@ export type RoomControlMessage = { readonly type: "room:control" } & {
           autoDubbed: boolean;
           /** Playable source of this track on its own (Jellyfin: the transcoded master with `AudioStreamIndex`). Unminted until the mint step replaces it; absent for yt-dlp renditions, which play through the paired master. */
           src?: (string | null);
+          /** Quality ladder of this track (Jellyfin): one stream per quality, each a master that carries this track's audio, so a pinned quality plays the chosen track. Empty when the track has no ladder of its own (yt-dlp renditions, or a source without a known height). */
+          streams?: ({
+            /** Stream id (`auto` for adaptive, yt-dlp `format_id` otherwise). */
+            id: string;
+            /** Source URL (unminted when relay is planned; the mint step replaces it). */
+            src: string;
+            /** Frame height in px; `None` for adaptive manifests. */
+            height?: (number | null);
+            /** Display label (`Auto`, `720p`, ...). */
+            label: string;
+            /** Combined `vcodec,acodec` string, when known. */
+            codecs?: (string | null);
+            /** True for HLS/DASH manifests (ABR lives in the player menu). */
+            adaptive: boolean;
+          })[];
         })[];
         /** Resolver: subtitle labels the resolver cannot serve as text. */
         unavailableTextTracks?: string[];
@@ -860,6 +875,21 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
           autoDubbed: boolean;
           /** Playable source of this track on its own (Jellyfin: the transcoded master with `AudioStreamIndex`). Unminted until the mint step replaces it; absent for yt-dlp renditions, which play through the paired master. */
           src?: (string | null);
+          /** Quality ladder of this track (Jellyfin): one stream per quality, each a master that carries this track's audio, so a pinned quality plays the chosen track. Empty when the track has no ladder of its own (yt-dlp renditions, or a source without a known height). */
+          streams?: ({
+            /** Stream id (`auto` for adaptive, yt-dlp `format_id` otherwise). */
+            id: string;
+            /** Source URL (unminted when relay is planned; the mint step replaces it). */
+            src: string;
+            /** Frame height in px; `None` for adaptive manifests. */
+            height?: (number | null);
+            /** Display label (`Auto`, `720p`, ...). */
+            label: string;
+            /** Combined `vcodec,acodec` string, when known. */
+            codecs?: (string | null);
+            /** True for HLS/DASH manifests (ABR lives in the player menu). */
+            adaptive: boolean;
+          })[];
         })[];
         /** Resolver: subtitle labels the resolver cannot serve as text. */
         unavailableTextTracks?: string[];

@@ -141,7 +141,7 @@ non-success status). No message carries the key.
 | Function | Signature | Purpose | Errors |
 | --- | --- | --- | --- |
 | `source_tracks` | `(server, item_id, source_id, streams) -> Result<SourceTracks, ResolveFailure>` | `audio_tracks` + `text_tracks` | URL build failure |
-| `audio_tracks` (private) | same inputs → `Result<Vec<AudioTrack>, _>` | Streams of type `Audio` with an index, default first; each `src = video_master_url(..., Some(index))` with `AudioStreamIndex`, `id = index`, label, BCP-47 language, `is_default = position == 0`, `auto_dubbed: false` | URL build |
+| `audio_tracks` (private) | same inputs → `Result<Vec<AudioTrack>, _>` | Streams of type `Audio` with an index, default first; each `src = video_master_url(..., Some(index))` with `AudioStreamIndex`, `id = index`, label, BCP-47 language, `is_default = position == 0`, `auto_dubbed: false`, and `streams = video_streams(..., Some(index), video_height)`, the track's own quality ladder (each master carries that index) | URL build |
 | `text_tracks` (private) | → `Result<(Vec<TextTrack>, Vec<String>), _>` | Subtitle streams split into text and image codecs. Image labels become `unavailable`. Text tracks: `src` = `Videos/{item}/{source}/Subtitles/{index}/Stream.{format}` (keyed; format `vtt`, `ass` or `ssa`), `id = "{lang}-{position+1}"` (`track` when none), `track_type` = format, `kind Subtitles`, `is_default` only when the stream is flagged default, `needs_mint: true` | URL build |
 | `of_kind` (private) | `(streams, kind) -> Vec<&MediaStreamDto>` | Case-insensitive type match, index required | none |
 | `default_first` (private) | `(Vec<&MediaStreamDto>) -> Vec<&MediaStreamDto>` | Moves the flagged default to the front (first stream when none is flagged) | none |
