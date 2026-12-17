@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { useCopiedFlag } from '@bakawatch/core/composables/useCopiedFlag.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
 import { safeUrl } from '@bakawatch/shared/utils/safeUrl.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
@@ -11,29 +10,22 @@ import {
 // Embeds popover on the sidebar tab row (icon trigger): open links for the room, and for
 // owners and co-hosts the control page as a QR code to scan on a phone.
 import { Check, Code as CodeIcon, Copy, ExternalLink } from '@lucide/vue';
+import { useClipboard } from '@vueuse/core';
 import QrCode from 'qrcode.vue';
-import { computed, ref } from 'vue';
+import { computed } from 'vue';
 
 import { controlUrlFor } from '../composables/controlUrl';
 
 const { canMutate, roomId } = defineProps<{ roomId: string; canMutate: boolean }>();
 
 const { session } = useSession();
-const { copied, set: setCopied } = useCopiedFlag();
-const copyFailed = ref(false);
+const { copied, copy } = useClipboard({ copiedDuring: 2000 });
 
 const playerUrl = computed(() => `${window.location.origin}/room/${roomId}/player`);
 const controlUrl = computed(() => controlUrlFor(roomId, session.value.status === 'logged-in'));
 
-async function copyControlUrl(): Promise<void> {
-    copyFailed.value = false;
-    try {
-        await navigator.clipboard.writeText(controlUrl.value);
-        setCopied(true);
-    } catch {
-        setCopied(false);
-        copyFailed.value = true;
-    }
+function copyControlUrl(): void {
+    void copy(controlUrl.value);
 }
 </script>
 
@@ -118,7 +110,6 @@ async function copyControlUrl(): Promise<void> {
                         <copy v-else class="size-3.5" aria-hidden="true" />
                         {{ copied ? 'Copied' : 'Copy control URL' }}
                     </ui-button>
-                    <p v-if="copyFailed" class="text-xs text-red-400">Copy failed.</p>
                 </div>
             </div>
         </popover-content>

@@ -9,9 +9,9 @@ import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 // direct items without CORS) keep the glow off. The fullscreen element is
 // the player's own skin, which sits inside this stage, so fullscreen shows
 // no glow.
-import { useMediaQuery } from '@vueuse/core';
+import { useEventListener, useIntervalFn, useMediaQuery } from '@vueuse/core';
 import { storeToRefs } from 'pinia';
-import { onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 
 import {
     AMBIENT_SAMPLE_HEIGHT,
@@ -51,7 +51,7 @@ const barsB = useTemplateRef<HTMLCanvasElement>('barsB');
 const active = ref(false);
 // Which of the two layers is in front.
 const front = ref(0);
-let timer: number | null = null;
+const poll = useIntervalFn(tick, STATE_POLL_MS, { immediate: false });
 let video: HTMLVideoElement | null = null;
 // Item plus source: a new key means a new picture, so the glow restarts.
 let sourceKey = '';
@@ -185,22 +185,13 @@ function onMediaEvent(): void {
 
 const MEDIA_EVENTS = ['seeked', 'loadedmetadata', 'emptied', 'play'] as const;
 
-function unbindVideo(element: HTMLVideoElement): void {
-    for (const name of MEDIA_EVENTS) {
-        element.removeEventListener(name, onMediaEvent);
-    }
-}
+// The listeners follow the element: useEventListener moves them when the target changes.
+const mediaTarget = shallowRef<HTMLVideoElement | null>(null);
+useEventListener(mediaTarget, [...MEDIA_EVENTS], onMediaEvent);
 
 function bind(element: HTMLVideoElement | null): void {
-    if (video !== null && video !== element) {
-        unbindVideo(video);
-    }
     video = element;
-    if (element !== null) {
-        for (const name of MEDIA_EVENTS) {
-            element.addEventListener(name, onMediaEvent);
-        }
-    }
+    mediaTarget.value = element;
 }
 
 function clearIfActive(): void {
@@ -264,19 +255,15 @@ function tick(): void {
 }
 
 function start(): void {
-    if (timer !== null) {
+    if (poll.isActive.value) {
         return;
     }
     tick();
-    timer = window.setInterval(tick, STATE_POLL_MS);
+    poll.resume();
 }
 
 function stop(): void {
-    if (timer === null) {
-        return;
-    }
-    window.clearInterval(timer);
-    timer = null;
+    poll.pause();
 }
 
 /** Inline opacity of one glow layer: the front one shows, at the layer's

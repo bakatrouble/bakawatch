@@ -5,12 +5,12 @@
 -->
 <script setup lang="ts">
 import AppHeader from '@bakawatch/common/components/AppHeader.vue';
-import { useCopiedFlag } from '@bakawatch/core/composables/useCopiedFlag.ts';
 import { originalMediaLink } from '@bakawatch/shared/utils/mediaLink.ts';
 import { headerAuthor, roomTitle } from '@bakawatch/shared/utils/roomTitle.ts';
 import { safeUrl } from '@bakawatch/shared/utils/safeUrl.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { Check, Copy, PanelRightClose, PanelRightOpen, Pause, Play } from '@lucide/vue';
+import { useClipboard } from '@vueuse/core';
 import { type ComponentPublicInstance, computed, ref } from 'vue';
 
 import { useRoomStore } from '../stores/room';
@@ -41,7 +41,7 @@ const authorName = computed(() => headerAuthor(mediaAuthor));
 // The media name links to the original page; null keeps it plain text.
 const mediaLink = computed(() => originalMediaLink(mediaSourceUrl));
 
-const { copied, set: setCopied } = useCopiedFlag();
+const { copied, copy } = useClipboard({ copiedDuring: 2000 });
 const panelToggle = ref<ComponentPublicInstance | null>(null);
 
 // The page sends focus back here when the mobile panel closes.
@@ -64,13 +64,8 @@ const playbackIcon = computed(() => {
     return paused ? Pause : Play;
 });
 
-async function copyRoomLink(): Promise<void> {
-    try {
-        await navigator.clipboard.writeText(`${window.location.origin}/room/${slugProp}`);
-        setCopied(true);
-    } catch {
-        setCopied(false);
-    }
+function copyRoomLink(): void {
+    void copy(`${window.location.origin}/room/${slugProp}`);
 }
 </script>
 

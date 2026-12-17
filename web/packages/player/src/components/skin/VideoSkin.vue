@@ -9,7 +9,7 @@ import {
     selectControls,
     selectPlayback,
 } from '@videojs/html';
-import { useEventListener, useMediaQuery, useResizeObserver } from '@vueuse/core';
+import { useEventListener, useFullscreen, useMediaQuery, useResizeObserver } from '@vueuse/core';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import type { ChapterMark } from '../../chapters';
@@ -42,7 +42,7 @@ const visible = ref(true);
 const started = ref(false);
 const menuOpen = ref(false);
 const subtitleDialogOpen = ref(false);
-const isFullscreen = ref(false);
+const { isFullscreen, toggle: toggleRootFullscreen } = useFullscreen(rootRef);
 const fullscreenSupported = ref(false);
 // Same initial value (false until mounted) as the previous matchMedia
 // read; reactive afterwards.
@@ -57,7 +57,6 @@ useResizeObserver(rootRef, (entries) => {
     }
 });
 useEventListener(rootRef, 'skin:open-subtitle-style', openSubtitleDialog);
-useEventListener(document, 'fullscreenchange', onFullscreenChange);
 
 const lt200 = computed(() => width.value < 200);
 const lt240 = computed(() => width.value < 240);
@@ -138,10 +137,6 @@ function refreshControls(): void {
 
 let storeUnsubscribe: (() => void) | null = null;
 
-function onFullscreenChange(): void {
-    isFullscreen.value = document.fullscreenElement === rootRef.value;
-}
-
 // Opened from the settings menu's "Subtitle style" row.
 function openSubtitleDialog(): void {
     menuOpen.value = false;
@@ -149,17 +144,14 @@ function openSubtitleDialog(): void {
 }
 
 async function toggleFullscreen(): Promise<void> {
-    const root = rootRef.value;
-    if (!root) {
+    if (!rootRef.value) {
         return;
     }
     try {
-        if (document.fullscreenElement === root) {
-            await document.exitFullscreen();
-        } else {
+        if (!isFullscreen.value) {
             menuOpen.value = false;
-            await root.requestFullscreen();
         }
+        await toggleRootFullscreen();
     } catch (error) {
         console.error('VideoSkin.toggleFullscreen:', error);
         // Fullscreen unavailable or denied.

@@ -5,6 +5,7 @@ volume popover behaviour. The slider is the shadcn UiSlider; its keys are taken 
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { UiSlider } from '@bakawatch/ui/components/slider/index.ts';
 import { type VideoPlayerStore, selectVolume } from '@videojs/html';
+import { useTimeoutFn } from '@vueuse/core';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 
 import SkinIcon from './SkinIcon';
@@ -17,8 +18,21 @@ const muted = ref(false);
 const popoverOpen = ref(false);
 const dragging = ref(false);
 let unsubscribe: (() => void) | null = null;
-let openTimer: number | null = null;
-let closeTimer: number | null = null;
+// Hover opens the popover after 200 ms and closes it after 100 ms; starting one cancels the other.
+const openSoon = useTimeoutFn(
+    () => {
+        popoverOpen.value = true;
+    },
+    200,
+    { immediate: false },
+);
+const closeSoon = useTimeoutFn(
+    () => {
+        popoverOpen.value = false;
+    },
+    100,
+    { immediate: false },
+);
 
 function refresh(): void {
     if (!store) {
@@ -54,31 +68,19 @@ function onVolumeChange(value: number | number[] | [number, number]): void {
 }
 
 function scheduleOpen(): void {
-    if (closeTimer !== null) {
-        window.clearTimeout(closeTimer);
-        closeTimer = null;
-    }
-    if (popoverOpen.value || openTimer !== null) {
+    closeSoon.stop();
+    if (popoverOpen.value || openSoon.isPending.value) {
         return;
     }
-    openTimer = window.setTimeout(() => {
-        popoverOpen.value = true;
-        openTimer = null;
-    }, 200);
+    openSoon.start();
 }
 
 function scheduleClose(): void {
-    if (openTimer !== null) {
-        window.clearTimeout(openTimer);
-        openTimer = null;
-    }
-    if (!popoverOpen.value || closeTimer !== null || dragging.value) {
+    openSoon.stop();
+    if (!popoverOpen.value || closeSoon.isPending.value || dragging.value) {
         return;
     }
-    closeTimer = window.setTimeout(() => {
-        popoverOpen.value = false;
-        closeTimer = null;
-    }, 100);
+    closeSoon.start();
 }
 
 // Capture phase on the slider: the arrow and Home/End keys are handled here and stop before
@@ -123,12 +125,8 @@ onBeforeUnmount(() => {
         // Already torn down.
     }
     unsubscribe = null;
-    if (openTimer !== null) {
-        window.clearTimeout(openTimer);
-    }
-    if (closeTimer !== null) {
-        window.clearTimeout(closeTimer);
-    }
+    openSoon.stop();
+    closeSoon.stop();
 });
 </script>
 

@@ -5,7 +5,8 @@
 // `active: false` so no marker is left behind. Never seeks.
 
 import type { PointerActivation } from '@bakawatch/shared/stores/device-prefs.ts';
-import { type ComputedRef, type Ref, onScopeDispose, ref, watch } from 'vue';
+import { useEventListener } from '@vueuse/core';
+import { type ComputedRef, type Ref, computed, onScopeDispose, ref, watch } from 'vue';
 
 import {
     CURSOR_POINT_HEARTBEAT_MS,
@@ -72,19 +73,11 @@ export function useCursorPointer(options: CursorPointerOptions) {
                 heartbeat = null;
             }
         },
-        detach(el: HTMLElement | null): void {
-            el?.removeEventListener('pointerdown', ctl.onPointerDown);
-            el?.removeEventListener('pointermove', ctl.onPointerMove);
-            el?.removeEventListener('pointerleave', ctl.onPointerLeave);
-            el?.removeEventListener('contextmenu', ctl.onContextMenu);
-        },
         engage(): void {
             if (held.value) {
                 return;
             }
             held.value = true;
-            window.addEventListener('pointerup', ctl.onWindowPointerUp);
-            window.addEventListener('blur', ctl.release);
             if (lastClient !== null) {
                 ctl.track(lastClient.x, lastClient.y);
             }
@@ -115,7 +108,6 @@ export function useCursorPointer(options: CursorPointerOptions) {
                 enabled.value &&
                 !isTypingTarget(event.target)
             ) {
-                window.addEventListener('keyup', ctl.onKeyUp);
                 ctl.engage();
             }
         },
@@ -167,9 +159,6 @@ export function useCursorPointer(options: CursorPointerOptions) {
             local.value = null;
             ctl.clearTimers();
             ctl.sendClear();
-            window.removeEventListener('pointerup', ctl.onWindowPointerUp);
-            window.removeEventListener('blur', ctl.release);
-            window.removeEventListener('keyup', ctl.onKeyUp);
         },
         scheduleFlush(wait: number): void {
             if (flushTimer === null) {
@@ -222,20 +211,21 @@ export function useCursorPointer(options: CursorPointerOptions) {
         },
     };
 
-    watch(
-        box,
-        (el, previous) => {
-            ctl.detach(previous ?? null);
-            el?.addEventListener('pointerdown', ctl.onPointerDown);
-            el?.addEventListener('pointermove', ctl.onPointerMove);
-            el?.addEventListener('pointerleave', ctl.onPointerLeave);
-            el?.addEventListener('contextmenu', ctl.onContextMenu);
-        },
-        { flush: 'post', immediate: true },
-    );
+    // Listeners on the box follow it when it changes; the window and document ones last as long
+    // as this composable.
+    useEventListener(box, 'pointerdown', ctl.onPointerDown);
+    useEventListener(box, 'pointermove', ctl.onPointerMove);
+    useEventListener(box, 'pointerleave', ctl.onPointerLeave);
+    useEventListener(box, 'contextmenu', ctl.onContextMenu);
+    useEventListener(window, 'keydown', ctl.onKeyDown);
+    useEventListener(document, 'visibilitychange', ctl.onVisibility);
 
-    window.addEventListener('keydown', ctl.onKeyDown);
-    document.addEventListener('visibilitychange', ctl.onVisibility);
+    // A hold listens to the window for the release: pointer up, key up and blur. The target is
+    // only set while the activation is held.
+    const holdWindow = computed(() => (held.value ? window : null));
+    useEventListener(holdWindow, 'pointerup', ctl.onWindowPointerUp);
+    useEventListener(holdWindow, 'keyup', ctl.onKeyUp);
+    useEventListener(holdWindow, 'blur', ctl.release);
 
     // Turning sharing off (or moving to the YouTube iframe) ends an active hold.
     watch(enabled, (next) => {
@@ -246,9 +236,6 @@ export function useCursorPointer(options: CursorPointerOptions) {
 
     onScopeDispose(() => {
         ctl.release();
-        ctl.detach(box.value);
-        window.removeEventListener('keydown', ctl.onKeyDown);
-        document.removeEventListener('visibilitychange', ctl.onVisibility);
     });
 
     return { held, local };

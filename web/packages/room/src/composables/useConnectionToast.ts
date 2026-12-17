@@ -4,6 +4,7 @@
 // "Reconnected" toast. Nothing stays on screen once the socket is open.
 import type { SocketStatus } from '@bakawatch/api/realtime/ws.ts';
 import { useRoomToast } from '@bakawatch/shared/composables/useRoomToast.ts';
+import { useTimeoutFn } from '@vueuse/core';
 
 const CONNECTION_TOAST_ID = 'room-connection';
 // A first connect that succeeds faster than this never speaks.
@@ -19,15 +20,19 @@ interface ConnectionToastState {
     label: string;
     connectedOnce: boolean;
     shown: boolean;
-    timer: ReturnType<typeof setTimeout> | null;
+    firstNotice: ReturnType<typeof useTimeoutFn>;
 }
 
 export function useConnectionToast(options: ConnectionToastOptions = {}) {
     const state: ConnectionToastState = {
         connectedOnce: false,
+        firstNotice: useTimeoutFn(
+            () => show(state, `Still connecting to ${state.label}.`),
+            FIRST_CONNECT_NOTICE_MS,
+            { immediate: false },
+        ),
         label: options.label ?? 'the room',
         shown: false,
-        timer: null,
         toasts: useRoomToast(),
     };
 
@@ -38,10 +43,7 @@ export function useConnectionToast(options: ConnectionToastOptions = {}) {
 }
 
 function stopTimer(state: ConnectionToastState): void {
-    if (state.timer !== null) {
-        clearTimeout(state.timer);
-        state.timer = null;
-    }
+    state.firstNotice.stop();
 }
 
 function show(state: ConnectionToastState, description: string): void {
@@ -89,9 +91,5 @@ function onOpen(state: ConnectionToastState): void {
 
 function scheduleFirstNotice(state: ConnectionToastState): void {
     // First connect: only speak when it takes long enough to notice.
-    stopTimer(state);
-    state.timer = setTimeout(() => {
-        state.timer = null;
-        show(state, `Still connecting to ${state.label}.`);
-    }, FIRST_CONNECT_NOTICE_MS);
+    state.firstNotice.start();
 }
