@@ -105,12 +105,12 @@ function dismissError(): void {
 onMounted(() => {
     store = findPlayerStore(rootRef.value);
     if (store) {
-        try {
-            unsubscribe = store.subscribe(refresh);
-        } catch (error) {
-            console.error('SkinOverlays.subscribeStore:', error);
-            unsubscribe = null;
-        }
+        const current = store;
+        unsubscribe = guarded(
+            'SkinOverlays.subscribeStore:',
+            () => current.subscribe(refresh),
+            null,
+        );
     }
     refresh();
 });

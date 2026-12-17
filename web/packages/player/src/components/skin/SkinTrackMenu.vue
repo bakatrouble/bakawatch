@@ -245,12 +245,12 @@ watch(
 onMounted(() => {
     store = findPlayerStore(rootRef.value);
     if (store) {
-        try {
-            unsubscribe = store.subscribe(refresh);
-        } catch (error) {
-            console.error('[skin-track-menu] subscribing to the store failed', error);
-            unsubscribe = null;
-        }
+        const current = store;
+        unsubscribe = guarded(
+            '[skin-track-menu] subscribing to the store failed',
+            () => current.subscribe(refresh),
+            null,
+        );
     }
     refresh();
 });

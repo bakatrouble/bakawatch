@@ -41,12 +41,12 @@ function refresh(): void {
 onMounted(() => {
     store = findPlayerStore(rootRef.value);
     if (store) {
-        try {
-            unsubscribe = store.subscribe(refresh);
-        } catch (error) {
-            console.error('SkinCaptionsButton.subscribeStore:', error);
-            unsubscribe = null;
-        }
+        const current = store;
+        unsubscribe = guarded(
+            'SkinCaptionsButton.subscribeStore:',
+            () => current.subscribe(refresh),
+            null,
+        );
     }
     refresh();
 });
