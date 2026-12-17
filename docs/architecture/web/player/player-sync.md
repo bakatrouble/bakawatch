@@ -53,12 +53,14 @@ import from `sync.ts`.
 
 `toRoomPlayback` field resolution:
 
-- Clock presence: `hasClock` when `paused` is a boolean or `positionMs`/`positionSec` is a
-  number; without any of these it returns `null` and the frame is ignored.
-- Position: `positionMs / 1000` when present, else `positionSec`, else 0; clamped to `>= 0`.
+- Clock presence (fail closed): the frame must carry a boolean `paused` AND a position
+  (`positionMs`, else `currentTimeMs`, else `positionSec`). Otherwise it returns `null` and
+  the caller ignores the frame. A frame without a play state never reads as "paused".
+  The server always sends `paused` in `playback`, so real frames are unaffected.
+- Position: `positionMs / 1000` when present, else `positionSec`; clamped to `>= 0`.
 - Rate: `playbackRate` else `rate` else 1; non-positive becomes 1.
 - `serverNowMs`: the frame's value, else `Date.now()`.
-- `paused`: the frame's boolean, else `true` (unknown reads as paused).
+- `paused`: the frame's boolean (required, see above).
 - `itemId`: string or `null`.
 
 `toSeekPreview` reads `message.seekPreview` (an object) and requires

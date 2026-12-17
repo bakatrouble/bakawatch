@@ -86,14 +86,14 @@ function asString(value: unknown): string | null {
     return typeof value === 'string' ? value : null;
 }
 
-// room:control carries the instant room clock. Returns null when the
-// frame carries no usable clock fields at all.
+// room:control carries the instant room clock: a boolean `paused` and a
+// position. Returns null unless both are present. A frame missing either
+// must not read as "paused at zero", which would pause the whole room.
 export function toRoomPlayback(message: WireMessage): RoomPlayback | null {
     const { paused } = message;
     const positionMs = asNumber(message.positionMs) ?? asNumber(message.currentTimeMs);
     const positionSec = asNumber(message.positionSec);
-    const hasClock = typeof paused === 'boolean' || positionMs !== null || positionSec !== null;
-    if (!hasClock) {
+    if (typeof paused !== 'boolean' || (positionMs === null && positionSec === null)) {
         return null;
     }
     const position = positionMs !== null ? positionMs / 1000 : (positionSec ?? 0);
@@ -101,7 +101,7 @@ export function toRoomPlayback(message: WireMessage): RoomPlayback | null {
     const serverNowMs = asNumber(message.serverNowMs) ?? Date.now();
     return {
         itemId: asString(message.itemId),
-        paused: typeof paused === 'boolean' ? paused : true,
+        paused,
         playbackRate: rate > 0 ? rate : 1,
         positionSec: Math.max(0, position),
         serverNowMs,

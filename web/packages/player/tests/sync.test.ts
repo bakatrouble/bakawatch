@@ -208,6 +208,47 @@ describe('decideSyncAction while the local player buffers', () => {
     });
 });
 
+describe('room:control clock parsing', () => {
+    it('reads a normal playback frame unchanged', () => {
+        const parsed = toRoomPlayback({
+            paused: false,
+            playbackRate: 1.5,
+            positionMs: 12_500,
+            serverNowMs: 1000,
+            type: 'room:control',
+        });
+        expect(parsed).toMatchObject({
+            paused: false,
+            playbackRate: 1.5,
+            positionSec: 12.5,
+            serverNowMs: 1000,
+        });
+    });
+
+    it('returns null for a frame without a boolean paused field', () => {
+        expect(frame({ paused: undefined })).toBeNull();
+        expect(frame({ paused: 'yes' })).toBeNull();
+        expect(frame({ paused: 0 })).toBeNull();
+    });
+
+    it('returns null for a position-only frame with no play state', () => {
+        expect(
+            toRoomPlayback({ positionMs: 7000, serverNowMs: 1, type: 'room:control' }),
+        ).toBeNull();
+    });
+
+    it('returns null for a paused frame that carries no position', () => {
+        expect(toRoomPlayback({ paused: true, serverNowMs: 1, type: 'room:control' })).toBeNull();
+    });
+
+    it('accepts positionSec when positionMs is absent', () => {
+        expect(frame({ paused: true, positionMs: undefined, positionSec: 3 })).toMatchObject({
+            paused: true,
+            positionSec: 3,
+        });
+    });
+});
+
 describe('room wait wire parsing', () => {
     it('reads the wait block and the stall notice from the flattened frame', () => {
         const parsed = toRoomPlayback({
