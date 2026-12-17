@@ -5,8 +5,7 @@
 // retried once without the attribute, playback first.
 
 import { recordMediaSpan } from '@bakawatch/shared/telemetry/media-span.ts';
-import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
-import { guarded } from '@bakawatch/shared/utils/guard.ts';
+import { guarded, guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { type Ref, nextTick, ref } from 'vue';
 
 import type { PlayableMedia } from './useVideoJsControls';
