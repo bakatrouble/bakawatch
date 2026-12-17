@@ -12,6 +12,7 @@
 import type { RoomSocket } from '@bakawatch/api/realtime/ws.ts';
 import type { PresenceSnapshot } from '@bakawatch/player/sync.ts';
 import { notePresenceSend } from '@bakawatch/shared/telemetry/events.ts';
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { useIntervalFn } from '@vueuse/core';
 
 // At least this often while joined (the heartbeat cadence).
@@ -52,16 +53,17 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
     // IDLE only when there is no player; null when a player exists but gives
     // no state (or the read failed), so the tick skips the send.
     function readState(): PresenceSnapshot | null {
-        try {
-            const player = options.getPlayer();
-            if (!player) {
-                return IDLE_PRESENCE;
-            }
-            return player.getPresenceState();
-        } catch (error) {
-            console.error('presence: reading the player state failed', error);
-            return null;
-        }
+        return guarded(
+            'presence: reading the player state failed',
+            () => {
+                const player = options.getPlayer();
+                if (!player) {
+                    return IDLE_PRESENCE;
+                }
+                return player.getPresenceState();
+            },
+            null,
+        );
     }
 
     function shouldSend(now: number, roomId: string, state: PresenceSnapshot): boolean {

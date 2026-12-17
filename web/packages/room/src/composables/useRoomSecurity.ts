@@ -20,6 +20,7 @@ import {
     parseSponsorSettings,
 } from '@bakawatch/player/sponsorblock.ts';
 import { parseRoomErrorText, unwrapPayload } from '@bakawatch/playlist/composables/usePlaylist.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { asRecord } from '@bakawatch/shared/utils/wire.ts';
 import { onUnmounted, ref } from 'vue';
 
@@ -309,18 +310,15 @@ class RoomSecurityState {
         roomId: string,
         fields: PatchFields,
     ): Promise<RoomSnapshotPayload | null> {
-        try {
-            return await patchRoomSettings(
-                roomId,
-                fields,
-                this.resolved.getAnonymousPair?.() ?? null,
-            );
-        } catch (error_) {
-            this.settingsPending.value = false;
-            this.settingsError.value =
-                error_ instanceof ApiError ? error_.message : 'Could not reach the server.';
-            return null;
-        }
+        return guardedAsync(
+            () => patchRoomSettings(roomId, fields, this.resolved.getAnonymousPair?.() ?? null),
+            (error_) => {
+                this.settingsPending.value = false;
+                this.settingsError.value =
+                    error_ instanceof ApiError ? error_.message : 'Could not reach the server.';
+                return null;
+            },
+        );
     }
 
     private finishPatch(

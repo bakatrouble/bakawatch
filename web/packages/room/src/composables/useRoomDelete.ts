@@ -4,6 +4,7 @@
 
 import { ApiError, type RoomDetail } from '@bakawatch/api/index.ts';
 import { useDeleteRoomMutation } from '@bakawatch/api/mutations.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { ref } from 'vue';
 import type { Router } from 'vue-router';
 
@@ -32,13 +33,16 @@ export function useRoomDelete(getRoom: () => RoomDetail | null, router: Router) 
     }
 
     async function performDelete(roomId: string, typed: string): Promise<void> {
-        try {
-            await deleteRoomMutation.mutateAsync({ confirm: typed, id: roomId });
-            confirmDelete.value = false;
-            await router.push('/');
-        } catch (error) {
-            deleteError.value = describeDeleteError(error);
-        }
+        await guardedAsync(
+            async () => {
+                await deleteRoomMutation.mutateAsync({ confirm: typed, id: roomId });
+                confirmDelete.value = false;
+                await router.push('/');
+            },
+            (error) => {
+                deleteError.value = describeDeleteError(error);
+            },
+        );
     }
 
     async function onConfirmDelete(typed: string): Promise<void> {
