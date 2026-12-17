@@ -329,15 +329,16 @@ All sends go through `socket.send`, whose boolean result the callers here ignore
 Presence heartbeat sender. Exports `PRESENCE_HEARTBEAT_MS = 2000`,
 `PRESENCE_DRIFT_MS = 750`, `IDLE_PRESENCE` (`{paused: true, loading: false,
 error: null, currentTimeMs: 0}`), `PresenceReporterOptions`, and
-`usePresenceReporter` returning `{ reportNow }`.
+`usePresenceReporter` returning `{ reportNow }`. `IDLE_PRESENCE` is sent only when
+there is no player; while a player exists but has no state yet nothing is sent.
 
 | Member | Behaviour |
 | --- | --- |
-| `readState()` (internal) | `getPlayer()?.getPresenceState()` or `IDLE_PRESENCE`; a throw also yields `IDLE_PRESENCE`. |
+| `readState()` (internal) | `IDLE_PRESENCE` only when `getPlayer()` returns no player; otherwise `getPresenceState()`, which may be `null` (a player with no state yet). A throw is logged with `console.error` and yields `null`. |
 | `sameError(a, b)` (internal) | Compares error strings with `null` normalised to `''`. |
 | `shouldSend(now, roomId, state)` (internal) | True when nothing was sent yet, the room changed, `paused`/`loading` flipped, the error string changed, the playhead moved ≥ 750 ms, or ≥ 2000 ms elapsed. |
 | `send(roomId, state)` (internal) | `socket.send({type: 'participant:update', roomId, paused, loading, error, currentTimeMs: Math.round(...)})`; on success records the snapshot, timestamp and room, and calls `notePresenceSend(undefined, roomId)`. |
-| `tick()` (internal) | No-op unless `isJoined()` and `canSend()` and `roomId !== ''`; then `shouldSend` → `send`. |
+| `tick()` (internal) | No-op unless `isJoined()` and `canSend()` and `roomId !== ''`; then a `null` state from `readState()` sends nothing, otherwise `shouldSend` → `send`. |
 | `reportNow()` | Public nudge for player flips; equals `tick()`. |
 | `useIntervalFn(tick, 500)` | The poll (`PRESENCE_POLL_MS`); stopped automatically on unmount by VueUse. |
 

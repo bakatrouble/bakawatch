@@ -96,7 +96,8 @@ Store: one CAS update writing `participants[user].presence.*` and
 `usePresenceReporter` polls the player every 500 ms and sends when the state
 flips (paused/loading/error), when the playhead drifts ≥ 750 ms from the last
 send, or every 2000 ms as a heartbeat; it sends `IDLE_PRESENCE`
-(`paused: true, currentTimeMs: 0`) when there is no player. It is gated on
+(`paused: true, currentTimeMs: 0`) when there is no player; a player that has no state
+yet gets no send until it reports one. It is gated on
 `isJoined()` (open + first snapshot) **and** `canSend()` (owner/co-host), so
 the web client never sends presence as a guest even though the server would
 accept it.
