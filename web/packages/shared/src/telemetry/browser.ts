@@ -38,6 +38,7 @@ import {
 } from '@opentelemetry/sdk-trace-web';
 import { useEventListener } from '@vueuse/core';
 
+import { guarded } from '../utils/guard.ts';
 import { type TelemetryLevel, isTelemetryEnabled, setTelemetryEmitter } from './gate';
 import { redactText, sanitizeAttributes, stripQuery } from './redact';
 
@@ -173,16 +174,16 @@ function reportError(kind: string, error: unknown): void {
     const { name, message, stack } = errorParts(error);
     const safeBody = redactText(`${name}: ${message}`);
     // Telemetry must never break the app: a failure is logged, not thrown.
-    try {
-        recordErrorSpan({ kind, message, name, safeBody, stack });
-    } catch (telemetryError) {
-        console.error('telemetry: could not record the error span', telemetryError);
-    }
-    try {
-        emitErrorLog(kind, name, safeBody);
-    } catch (telemetryError) {
-        console.error('telemetry: could not emit the error log', telemetryError);
-    }
+    guarded(
+        'telemetry: could not record the error span',
+        () => recordErrorSpan({ kind, message, name, safeBody, stack }),
+        undefined,
+    );
+    guarded(
+        'telemetry: could not emit the error log',
+        () => emitErrorLog(kind, name, safeBody),
+        undefined,
+    );
 }
 
 function listenForErrors(): void {
@@ -286,13 +287,15 @@ export function initBrowserTelemetry(): void {
         return;
     }
     started = true;
-    try {
-        const resource = resourceFromAttributes({ 'service.name': SERVICE_NAME });
-        startTracing(resource);
-        startLogging(resource);
-        installInstrumentations();
-    } catch (error) {
-        // Telemetry must never break the app: a failure is logged, not thrown.
-        console.error('telemetry: browser telemetry did not start', error);
-    }
+    // Telemetry must never break the app: a failure is logged, not thrown.
+    guarded(
+        'telemetry: browser telemetry did not start',
+        () => {
+            const resource = resourceFromAttributes({ 'service.name': SERVICE_NAME });
+            startTracing(resource);
+            startLogging(resource);
+            installInstrumentations();
+        },
+        undefined,
+    );
 }

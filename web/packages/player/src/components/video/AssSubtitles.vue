@@ -2,6 +2,7 @@
 // Styled subtitle overlay: draws one ASS/SSA track over the video (the primary or the second
 // track, given as `track`). WebVTT tracks stay on the native cue path (SkinSubtitles); a null
 // track renders nothing.
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { isSameOriginUrl } from '@bakawatch/shared/utils/wire.ts';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -52,12 +53,13 @@ async function stopRenderer(): Promise<void> {
     rendererKey = null;
     if (current !== null) {
         playerLog('ass', 'detach', { fonts: rendererFonts });
-        try {
-            await current.destroy();
-        } catch (error) {
-            console.error('AssSubtitles.stopRenderer:', error);
-            // Engine already torn down.
-        }
+        // Engine already torn down: the error is logged and the detach carries on.
+        await guardedAsync(
+            () => current.destroy(),
+            (error) => {
+                console.error('AssSubtitles.stopRenderer:', error);
+            },
+        );
     }
 }
 

@@ -3,6 +3,7 @@
 // slice the bytes. The socket send stays in useLocalShare.
 
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 
 import { getSharedLocalFile } from './localMediaFiles';
 import { unwrapPayload } from './usePlaylist';
@@ -82,12 +83,13 @@ export async function readFileBytes(
     from: number,
     to: number,
 ): Promise<Uint8Array | null> {
-    try {
-        return new Uint8Array(await file.slice(from, to + 1).arrayBuffer());
-    } catch (error) {
-        console.error(`[bakawatch] local share: could not read bytes ${from}-${to}`, error);
-        return null;
-    }
+    return guardedAsync(
+        async () => new Uint8Array(await file.slice(from, to + 1).arrayBuffer()),
+        (error) => {
+            console.error(`[bakawatch] local share: could not read bytes ${from}-${to}`, error);
+            return null;
+        },
+    );
 }
 
 // The server addresses a read to the media owner only; a frame for another

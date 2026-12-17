@@ -275,12 +275,11 @@ function getVolumeTarget(): PlayableMedia | null {
 onMounted(() => {
     const player = playerRef.value;
     if (player) {
-        try {
-            unsubscribe = player.store.subscribe(onStoreChange);
-        } catch (error) {
-            console.error('[video-player] subscribing to the store failed', error);
-            unsubscribe = null;
-        }
+        unsubscribe = guarded(
+            '[video-player] subscribing to the store failed',
+            () => player.store.subscribe(onStoreChange),
+            null,
+        );
     }
     applySource();
 });

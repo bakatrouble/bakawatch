@@ -5,6 +5,7 @@
 // retried once without the attribute, playback first.
 
 import { recordMediaSpan } from '@bakawatch/shared/telemetry/media-span.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { type Ref, nextTick, ref } from 'vue';
 
@@ -71,14 +72,17 @@ function wantsCrossOrigin(
 
 // One-byte GET of a proxy source. The body is dropped unread.
 async function proxyStatus(state: VideoSourceState, src: string): Promise<number | null> {
-    try {
-        const response = await state.fetchStatus(src, { headers: { Range: 'bytes=0-0' } });
-        void response.body?.cancel();
-        return response.status;
-    } catch (error) {
-        console.error('useVideoSource.proxyStatus:', error);
-        return null;
-    }
+    return guardedAsync(
+        async () => {
+            const response = await state.fetchStatus(src, { headers: { Range: 'bytes=0-0' } });
+            void response.body?.cancel();
+            return response.status;
+        },
+        (error) => {
+            console.error('useVideoSource.proxyStatus:', error);
+            return null;
+        },
+    );
 }
 
 // A failed proxy source. A 409 means the item's upstream link expired. The
