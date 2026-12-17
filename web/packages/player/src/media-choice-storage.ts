@@ -2,21 +2,14 @@
 // localStorage so it survives a server restart, a reload or a leave. The
 // server keeps the same choice on the viewer's presence entry while they
 // are in the room; this copy restores it when the entry is gone.
+import { localStorageOrNull as storage } from '@bakawatch/shared/utils/storage.ts';
+
 import type { StoredMediaPreference } from './media-choices';
 
 const KEY_PREFIX = 'bakawatch.mediaChoice:';
 
 function storageKey(roomId: string, itemId: string): string {
     return `${KEY_PREFIX}${roomId}:${itemId}`;
-}
-
-function storage(): Storage | null {
-    try {
-        return globalThis.localStorage ?? null;
-    } catch (error) {
-        console.error('media-choice-storage.storage:', error);
-        return null;
-    }
 }
 
 function parse(raw: string): StoredMediaPreference | null {

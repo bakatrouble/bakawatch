@@ -2,7 +2,10 @@
 // the Vue-rendered cue overlay (SkinSubtitles.vue). The native <track>
 // drawing is hidden globally (see style.css); this module owns the look of
 // the replacement box.
-import { type CSSProperties, ref, watch } from 'vue';
+import { hexToRgb } from '@bakawatch/shared/utils/color.ts';
+import { localStorageOrNull } from '@bakawatch/shared/utils/storage.ts';
+import { useStorage } from '@vueuse/core';
+import type { CSSProperties } from 'vue';
 
 import { type FuriganaMode, FURIFONT_FAMILY } from './furigana';
 
@@ -116,51 +119,28 @@ function serializeSubtitleStyle(style: SubtitleStyle): string {
     });
 }
 
-function storage(): Storage | null {
-    try {
-        const candidate = globalThis.localStorage;
-        if (!candidate || typeof candidate.getItem !== 'function') {
-            return null;
-        }
-        return candidate;
-    } catch (error) {
-        console.error('subtitle-style.storage:', error);
-        // Private mode or no DOM.
-        return null;
-    }
-}
-
-function loadSubtitleStyle(): SubtitleStyle {
-    try {
-        const raw = storage()?.getItem(SUBTITLE_STYLE_KEY);
-        if (!raw) {
-            return { ...DEFAULT_SUBTITLE_STYLE };
-        }
-        return parseSubtitleStyle(JSON.parse(raw) as unknown);
-    } catch (error) {
-        console.error('subtitle-style.loadSubtitleStyle:', error);
-        return { ...DEFAULT_SUBTITLE_STYLE };
-    }
-}
-
-function saveSubtitleStyle(style: SubtitleStyle): void {
-    try {
-        storage()?.setItem(SUBTITLE_STYLE_KEY, serializeSubtitleStyle(style));
-    } catch (error) {
-        console.error('subtitle-style.saveSubtitleStyle:', error);
-        // Quota or private mode: the in-memory state still applies.
-    }
-}
-
-/** Shared reactive state, persisted on every change. */
-export const subtitleStyle = ref<SubtitleStyle>(loadSubtitleStyle());
-
-watch(
-    subtitleStyle,
-    (next) => {
-        saveSubtitleStyle(next);
+// Shared reactive state, persisted on every change. A stored value that is not valid JSON
+// reads as the defaults; the other stored fields are validated by parseSubtitleStyle.
+// Cross-tab sync stays off, as it was before.
+export const subtitleStyle = useStorage<SubtitleStyle>(
+    SUBTITLE_STYLE_KEY,
+    { ...DEFAULT_SUBTITLE_STYLE },
+    localStorageOrNull() ?? undefined,
+    {
+        listenToStorageChanges: false,
+        serializer: {
+            read: (raw) => {
+                try {
+                    return parseSubtitleStyle(JSON.parse(raw) as unknown);
+                } catch (error) {
+                    console.error('subtitle-style: stored style is not JSON', error);
+                    return { ...DEFAULT_SUBTITLE_STYLE };
+                }
+            },
+            write: serializeSubtitleStyle,
+        },
+        writeDefaults: false,
     },
-    { deep: true },
 );
 
 export function resetSubtitleStyle(): void {
@@ -172,14 +152,6 @@ const FONT_STACKS: Record<SubtitleFont, string> = {
     sans: 'Inter_Variable, Inter, ui-sans-serif, system-ui, sans-serif',
     serif: 'Georgia, "Times New Roman", serif',
 };
-
-function hexToRgb(hex: string): [number, number, number] {
-    const num = Number.parseInt(hex.slice(1, 7), 16);
-    if (!Number.isFinite(num)) {
-        return [0, 0, 0];
-    }
-    return [(num >> 16) & 255, (num >> 8) & 255, num & 255];
-}
 
 /** Alpha from #rrggbbaa; 1 for #rrggbb. */
 function hexToAlpha(hex: string): number {
