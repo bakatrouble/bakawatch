@@ -128,6 +128,11 @@ async function syncCors(state: VideoSourceState, cors: boolean, seq: number): Pr
     return seq === state.sourceSeq;
 }
 
+// Drop any in-flight load (the media element is going away, or its source was cleared).
+function cancelLoad(state: VideoSourceState): void {
+    state.sourceSeq += 1;
+}
+
 function assignSource(
     options: VideoSourceOptions,
     state: VideoSourceState,
@@ -185,6 +190,9 @@ async function loadSource(
 function applySource(options: VideoSourceOptions, state: VideoSourceState): void {
     const src = options.src();
     if (src === '') {
+        // A cleared source drops any load still in flight, so its late
+        // answer cannot assign the old source back onto the element.
+        cancelLoad(state);
         return;
     }
     const seq = ++state.sourceSeq;
@@ -221,11 +229,6 @@ function onMediaError(options: VideoSourceOptions, state: VideoSourceState, even
         return;
     }
     options.onError();
-}
-
-// Drop any in-flight load (the media element is going away).
-function cancelLoad(state: VideoSourceState): void {
-    state.sourceSeq += 1;
 }
 
 export function useVideoSource(options: VideoSourceOptions) {

@@ -196,6 +196,25 @@ describe('useVideoSource', () => {
         expect(onError).not.toHaveBeenCalled();
     });
 
+    it('drops a load still in flight when the source is cleared', async () => {
+        const media = fakeMedia();
+        let src = 'http://127.0.0.1:4421/cors/long.webm';
+        const source = useVideoSource({
+            media: () => media,
+            mimeType: () => null,
+            onError: () => undefined,
+            pageOrigin: PAGE,
+            src: () => src,
+            useHls: () => false,
+        });
+        source.applySource();
+        src = '';
+        source.applySource();
+        await settle();
+        expect(media.src).toBe('');
+        expect(source.crossOrigin.value).toBe(false);
+    });
+
     it('reports an hls failure that is not a proxy 409 as an error', async () => {
         const onError = vi.fn();
         const source = useVideoSource({
