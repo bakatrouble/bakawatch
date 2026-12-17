@@ -1,9 +1,10 @@
 // Returns the URL only when it is an absolute http(s) URL, otherwise undefined.
 // Use at an `href` sink so a javascript: or other non-web scheme never reaches
 // the DOM, even when the caller's value was not validated upstream.
-function parseUrl(url: string): URL | null {
+// Parses a URL, resolved against `base` when given. Null for a string that is not a URL.
+export function parseUrl(url: string, base?: string): URL | null {
     try {
-        return new URL(url);
+        return new URL(url, base);
     } catch {
         return null;
     }

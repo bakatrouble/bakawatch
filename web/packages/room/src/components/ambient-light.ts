@@ -2,6 +2,7 @@
 // them: whether a frame may be sampled at all, whether a source's pixels can be
 // read back without tainting the canvas, and the cadence (a still under reduced
 // motion). RoomStage.vue owns the canvases, the timers and the drawing.
+import { parseUrl } from '@bakawatch/shared/utils/safeUrl.ts';
 
 /** The sampled frame the glow is made of: 16×9 is all a heavy blur needs. */
 export const AMBIENT_SAMPLE_WIDTH = 16;
@@ -67,14 +68,6 @@ export function canReadSource(
         return true;
     }
     return crossOrigin === 'anonymous' || crossOrigin === 'use-credentials';
-}
-
-function parseUrl(src: string, pageOrigin: string): URL | null {
-    try {
-        return new URL(src, pageOrigin);
-    } catch {
-        return null;
-    }
 }
 
 /** The brightest channel in a sampled frame (0 for black or empty pixels). */

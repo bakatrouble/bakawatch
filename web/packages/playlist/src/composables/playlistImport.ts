@@ -1,3 +1,5 @@
+import { parseUrl } from '@bakawatch/shared/utils/safeUrl.ts';
+
 // Playlist-import helpers: playlist-link detection plus the pure
 // checkbox selection state used by the import dialog (PlaylistImportDialog.vue).
 interface ImportableEntry {
@@ -10,14 +12,6 @@ interface ImportableEntry {
 // no host allowlist to mirror on the client. A bare video URL is added as a
 // single item; a URL carrying a `list=` query parameter (YouTube playlists
 // and anything else the server can enumerate) routes to preview instead.
-function parseUrl(raw: string): URL | null {
-    try {
-        return new URL(raw);
-    } catch {
-        return null;
-    }
-}
-
 export function isPlaylistLink(raw: string): boolean {
     const text = raw.trim();
     if (text === '') {
