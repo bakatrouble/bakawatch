@@ -2,7 +2,7 @@
 // the Vue-rendered cue overlay (SkinSubtitles.vue). The native <track>
 // drawing is hidden globally (see style.css); this module owns the look of
 // the replacement box.
-import { hexToRgb } from '@bakawatch/shared/utils/color.ts';
+import { hexToAlpha, hexToRgb } from '@bakawatch/shared/utils/color.ts';
 import { localStorageOrNull } from '@bakawatch/shared/utils/storage.ts';
 import { useStorage } from '@vueuse/core';
 import type { CSSProperties } from 'vue';
@@ -152,15 +152,6 @@ const FONT_STACKS: Record<SubtitleFont, string> = {
     sans: 'Inter_Variable, Inter, ui-sans-serif, system-ui, sans-serif',
     serif: 'Georgia, "Times New Roman", serif',
 };
-
-/** Alpha from #rrggbbaa; 1 for #rrggbb. */
-function hexToAlpha(hex: string): number {
-    if (hex.length !== 9) {
-        return 1;
-    }
-    const alpha = Number.parseInt(hex.slice(7, 9), 16);
-    return Number.isFinite(alpha) ? alpha / 255 : 1;
-}
 
 /** CSS for the cue overlay box (and the settings preview) from settings. */
 export function subtitleOverlayStyle(style: SubtitleStyle): CSSProperties {

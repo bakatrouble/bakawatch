@@ -3,7 +3,7 @@
 // selector, a hue track, and an optional opacity track. With `opacity` the value is
 // #rrggbbaa; without it, #rrggbb. The HSV and hex conversions are local, so no color library
 // is needed.
-import { hexToRgb } from '@bakawatch/shared/utils/color.ts';
+import { hexToAlpha, hexToRgb } from '@bakawatch/shared/utils/color.ts';
 import { computed, ref, watch } from 'vue';
 
 const {
@@ -24,17 +24,6 @@ interface Hsv {
     hue: number;
     saturation: number;
     value: number;
-}
-
-const HEX = /^#?(?<value>[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
-
-// Alpha from an #rrggbbaa value; 1 when the value has no alpha.
-function hexToAlpha(hex: string): number {
-    const match = HEX.exec(hex.trim());
-    if (!match || match[1].length !== 8) {
-        return 1;
-    }
-    return Number.parseInt(match[1].slice(6, 8), 16) / 255;
 }
 
 function toHex2(value: number): string {
