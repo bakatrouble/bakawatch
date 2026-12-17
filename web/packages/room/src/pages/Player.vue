@@ -26,6 +26,7 @@ import {
     toRoomPlayback,
     toRoomRole,
 } from '@bakawatch/player/sync.ts';
+import { parseSnapshotItems } from '@bakawatch/playlist/composables/playlistMessages.ts';
 import {
     logRoomJoin,
     logSnapshotReceived,
@@ -121,8 +122,8 @@ function onSnapshot(message: WireMessage): void {
     needsPassword.value = false;
     passwordInvalid.value = false;
     error.value = '';
-    const raw = message.playlist;
-    items.value = Array.isArray(raw) ? (raw as PlayerItem[]) : [];
+    // Malformed rows are dropped here, so the page never reads a field of a null row.
+    items.value = parseSnapshotItems(message);
     logSnapshotReceived(undefined, items.value.length, roomId.value);
     if (!joinLogged) {
         joinLogged = true;

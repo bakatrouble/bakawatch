@@ -5,6 +5,8 @@
 // component stay the single owner. Autoplay refusals are retried muted; only
 // a refusal that survives the muted retry reports through
 // `notifyAutoplayBlocked`, so the room can show a viewer start control.
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
+
 import { markAutomaticMute } from '../../automatic-mute';
 import { readAutoplaySignal } from '../../autoplay-signal';
 
@@ -94,14 +96,9 @@ export function useVideoJsControls(
         }
     }
 
+    // Engine calls below may fail while the media is rebuilding; the next room:control tick retries.
     function pause(): void {
-        const media = getMedia();
-        try {
-            media?.pause();
-        } catch (error) {
-            console.error('useVideoJsControls.pause:', error);
-            // Media mid-rebuild; the next room:control tick retries.
-        }
+        guarded('useVideoJsControls.pause:', () => getMedia()?.pause(), undefined);
     }
 
     function seek(targetSec: number): void {
@@ -109,12 +106,13 @@ export function useVideoJsControls(
         if (!media) {
             return;
         }
-        try {
-            media.currentTime = Math.max(0, targetSec);
-        } catch (error) {
-            console.error('useVideoJsControls.seek:', error);
-            // Media mid-rebuild; the next room:control tick retries.
-        }
+        guarded(
+            'useVideoJsControls.seek:',
+            () => {
+                media.currentTime = Math.max(0, targetSec);
+            },
+            undefined,
+        );
     }
 
     function setPlaybackRate(rate: number): void {
@@ -122,41 +120,39 @@ export function useVideoJsControls(
         if (!media || !Number.isFinite(rate) || rate <= 0) {
             return;
         }
-        try {
-            media.playbackRate = rate;
-        } catch (error) {
-            console.error('useVideoJsControls.setPlaybackRate:', error);
-            // Media mid-rebuild; the next room:control tick retries.
-        }
+        guarded(
+            'useVideoJsControls.setPlaybackRate:',
+            () => {
+                media.playbackRate = rate;
+            },
+            undefined,
+        );
     }
 
     function paused(): boolean {
-        try {
-            return getMedia()?.paused ?? true;
-        } catch (error) {
-            console.error('useVideoJsControls.paused:', error);
-            return true;
-        }
+        return guarded('useVideoJsControls.paused:', () => getMedia()?.paused ?? true, true);
     }
 
     function currentTimeSec(): number {
-        try {
-            const time = Number(getMedia()?.currentTime);
-            return Number.isFinite(time) ? time : 0;
-        } catch (error) {
-            console.error('useVideoJsControls.currentTimeSec:', error);
-            return 0;
-        }
+        return guarded(
+            'useVideoJsControls.currentTimeSec:',
+            () => {
+                const time = Number(getMedia()?.currentTime);
+                return Number.isFinite(time) ? time : 0;
+            },
+            0,
+        );
     }
 
     function playbackRateValue(): number {
-        try {
-            const rate = Number(getMedia()?.playbackRate);
-            return Number.isFinite(rate) && rate > 0 ? rate : 1;
-        } catch (error) {
-            console.error('useVideoJsControls.playbackRateValue:', error);
-            return 1;
-        }
+        return guarded(
+            'useVideoJsControls.playbackRateValue:',
+            () => {
+                const rate = Number(getMedia()?.playbackRate);
+                return Number.isFinite(rate) && rate > 0 ? rate : 1;
+            },
+            1,
+        );
     }
 
     function getMediaElement(): HTMLVideoElement | null {
@@ -167,13 +163,14 @@ export function useVideoJsControls(
         // <hlsjs-video> is an autonomous element with an open shadow root
         // wrapping the real <video>; hand that out so callers keep the
         // HTMLVideoElement contract (textTracks, error, instanceof checks).
-        try {
-            const inner = media?.shadowRoot?.querySelector('video') ?? null;
-            return inner instanceof HTMLVideoElement ? inner : null;
-        } catch (error) {
-            console.error('useVideoJsControls.getMediaElement:', error);
-            return null;
-        }
+        return guarded(
+            'useVideoJsControls.getMediaElement:',
+            () => {
+                const inner = media?.shadowRoot?.querySelector('video') ?? null;
+                return inner instanceof HTMLVideoElement ? inner : null;
+            },
+            null,
+        );
     }
 
     return {
