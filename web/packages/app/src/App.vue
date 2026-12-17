@@ -8,10 +8,10 @@ import AppHeader from '@bakawatch/common/components/AppHeader.vue';
 import { useAccountDialogStore } from '@bakawatch/common/stores/account-dialog.ts';
 import { useMyRoomsStore } from '@bakawatch/common/stores/my-rooms.ts';
 import { useSettingsDialogStore } from '@bakawatch/core/stores/settings-dialog.ts';
+import { useAnyFullscreen } from '@bakawatch/shared/composables/useAnyFullscreen.ts';
 import { Toaster } from '@bakawatch/ui/components/sonner/index.ts';
 import { TooltipProvider } from '@bakawatch/ui/components/tooltip/index.ts';
-import { useEventListener } from '@vueuse/core';
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 import { useRoute } from 'vue-router';
 
 // The room page renders its own compact top bar and footer, so the
@@ -26,12 +26,7 @@ const isBare = computed(() => route.name === 'room' || route.path.startsWith('/d
 // Toasts portal to the body, which the browser does not show while an element is
 // fullscreen. In fullscreen they portal into the fullscreen element instead (the same
 // target the subtitle style dialog uses).
-const inFullscreen = ref(false);
-function syncFullscreen(): void {
-    inFullscreen.value = document.fullscreenElement !== null;
-}
-onMounted(syncFullscreen);
-useEventListener(document, 'fullscreenchange', syncFullscreen);
+const inFullscreen = useAnyFullscreen();
 // The toaster portals to the body, or into the fullscreen element while one is open
 // (the same target the subtitle style dialog uses), since the body is not shown then.
 const toasterTarget = computed<string | HTMLElement>(() => {

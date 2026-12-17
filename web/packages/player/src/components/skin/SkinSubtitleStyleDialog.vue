@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useAnyFullscreen } from '@bakawatch/shared/composables/useAnyFullscreen.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { ColorPicker } from '@bakawatch/ui/components/color-picker/index.ts';
 import {
@@ -21,8 +22,7 @@ import { ToggleGroup, ToggleGroupItem } from '@bakawatch/ui/components/toggle-gr
 // (persisted to localStorage). It portals to the body, so its backdrop covers the whole page;
 // while the player is fullscreen it portals into the fullscreen element, the only thing shown.
 import { X } from '@lucide/vue';
-import { useEventListener } from '@vueuse/core';
-import { computed, onMounted, ref } from 'vue';
+import { computed } from 'vue';
 
 import {
     type SubtitleAlign,
@@ -35,15 +35,10 @@ import {
 const open = defineModel<boolean>('open', { required: true });
 
 // Body by default (undefined); the fullscreen element while the player is fullscreen.
-const inFullscreen = ref(false);
+const inFullscreen = useAnyFullscreen();
 const portalTo = computed<string | undefined>(() =>
     inFullscreen.value ? ':fullscreen' : undefined,
 );
-function syncFullscreen(): void {
-    inFullscreen.value = document.fullscreenElement !== null;
-}
-onMounted(syncFullscreen);
-useEventListener(document, 'fullscreenchange', syncFullscreen);
 
 const FONTS = [
     { label: 'Sans', value: 'sans' },
