@@ -20,7 +20,7 @@ import {
     useCaptionMenu,
 } from '../../caption-format';
 import { assCaptionForSelection, engineLabelOf } from '../../caption-selection';
-import { menuFocusIndex } from '../../menu-focus';
+import { isMenuNavKey, menuFocusIndex } from '../../menu-focus';
 import {
     secondaryCaptionLabel,
     secondaryMenuView,
@@ -29,8 +29,6 @@ import {
 import { filterTracks } from '../../track-filter';
 import { type MenuEntry, textMenuEntries } from '../../track-menu-entries';
 import { findPlayerStore } from './usePlayerSkin';
-
-const NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
 // `secondary`: the captions list picks the second subtitle track (drawn on top) instead of the
 // primary one; it never reaches the engine or the room.
@@ -208,7 +206,7 @@ function onSearchKeydown(event: KeyboardEvent): void {
 }
 
 function navTarget(event: KeyboardEvent): HTMLElement | null {
-    if (!NAV_KEYS.has(event.key)) {
+    if (!isMenuNavKey(event.key)) {
         return null;
     }
     const target = event.target as HTMLElement | null;
