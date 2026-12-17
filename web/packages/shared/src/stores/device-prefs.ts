@@ -39,15 +39,16 @@ interface PrefSerializer<T> {
 }
 
 // Each preference is one localStorage key. Nothing is written until the viewer
-// changes it, no other tab's change is picked up, storage errors are ignored, and
-// a write reaches storage at once. Every assignment is validated: the value goes
-// through the serializer and back, so an invalid value is held and stored as the
-// same default a corrupt stored value reads as.
+// changes it, storage errors are logged, and a write reaches storage at once.
+// Every value is validated: an assignment goes through the serializer and back,
+// and another tab's change (the storage event) is read through the same
+// serializer, so an invalid value reads as the default a corrupt stored value does.
 function devicePref<T>(key: string, fallback: T, serializer: PrefSerializer<T>): Ref<T> {
     const storage = useLocalStorage<T>(key, fallback, {
         flush: 'sync',
-        listenToStorageChanges: false,
-        onError: () => undefined,
+        onError: (error) => {
+            console.error('device-prefs: localStorage access failed', error);
+        },
         serializer: { read: serializer.read, write: serializer.write ?? String },
         writeDefaults: false,
     });

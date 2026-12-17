@@ -280,7 +280,9 @@ The timer is `window.setTimeout`; it is not cleared on scope dispose, only by
 no server field. One instance is shared by the Settings
 dialog and the room page, so a change applies without a reload. Every entry uses
 `useLocalStorage` with: custom `serializer`, `writeDefaults: false`,
-`listenToStorageChanges: false`, `flush: 'sync'`, `onError: () => undefined`.
+`listenToStorageChanges: true`, `flush: 'sync'`, and `onError` logging with
+`console.error`. Another tab's change arrives as a storage event and is read through
+the same serializer as a stored value, so it is validated the same way.
 The store never writes on mount; it writes only when a setter runs. Invalid
 stored values are read through the parse functions below and fall back to the
 default instead of throwing.

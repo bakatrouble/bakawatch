@@ -219,11 +219,11 @@ Facts:
 
 - Parsing is defensive: any corrupt or absent value falls back to a documented
   default (for example `parsePlayerVolume` → 1, `parseAmbientLight` → on).
-- No cross-tab synchronisation: `listenToStorageChanges` is false everywhere, so
-  a change in one tab does not reach another.
-- Write errors (quota, private mode) are swallowed: `onError` returns
-  `undefined`, and `saveSubtitleStyle` catches. The in-memory value still
-  applies.
+- Cross-tab sync: device prefs listen to storage events, so a change in one tab
+  reaches the others through the same validators as a stored value. The
+  sidebar-collapsed key still does not listen (its own store).
+- Write errors (quota, private mode) are logged by `onError` and
+  `saveSubtitleStyle` logs too. The in-memory value still applies.
 
 ## Local metadata probe
 

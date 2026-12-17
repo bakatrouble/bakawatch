@@ -21,11 +21,34 @@ const storage = vi.hoisted(() => {
             map.set(key, value);
         },
     };
+    // The stub is not a Storage instance, so vueuse listens for its custom
+    // 'vueuse-storage' event (the same payload a native storage event carries).
+    const listeners: ((event: unknown) => void)[] = [];
     Object.assign(globalThis, {
         document: { createElement: () => ({ style: {} }) },
-        window: { localStorage: local },
+        window: {
+            addEventListener: (type: string, listener: (event: unknown) => void) => {
+                if (type === 'vueuse-storage') {
+                    listeners.push(listener);
+                }
+            },
+            localStorage: local,
+        },
     });
-    return map;
+    // Another tab's write: the new raw value (null when removed) for one key,
+    // stored as the shared localStorage would hold it, then announced.
+    return Object.assign(map, {
+        fireFromOtherTab(key: string, newValue: string | null) {
+            if (newValue === null) {
+                map.delete(key);
+            } else {
+                map.set(key, newValue);
+            }
+            for (const listener of listeners) {
+                listener({ detail: { key, newValue, storageArea: local } });
+            }
+        },
+    });
 });
 
 // The persisted keys, as the store writes them.
@@ -292,5 +315,31 @@ describe('shared pointer preferences', () => {
 
         prefs.pointerSharing = true;
         expect(storage.get(KEYS.sharing)).toBe('on');
+    });
+});
+
+describe('device prefs store, another tab', () => {
+    it('applies a valid change made in another tab', () => {
+        const prefs = storeWith({ [KEYS.volume]: '1' });
+        storage.fireFromOtherTab(KEYS.volume, '0.4');
+        expect(prefs.playerVolume).toBe(0.4);
+    });
+
+    it('validates an out-of-range change the same way a stored value is', () => {
+        const prefs = storeWith({ [KEYS.volume]: '0.4' });
+        storage.fireFromOtherTab(KEYS.volume, '7');
+        expect(prefs.playerVolume).toBe(1);
+    });
+
+    it('reads a removed key as the default', () => {
+        const prefs = storeWith({ [KEYS.activation]: 'key' });
+        storage.fireFromOtherTab(KEYS.activation, null);
+        expect(prefs.pointerActivation).toBe('right');
+    });
+
+    it('does not write the default back when another tab removes the key', () => {
+        storeWith({ [KEYS.layout]: 'panel' });
+        storage.fireFromOtherTab(KEYS.layout, null);
+        expect(storage.has(KEYS.layout)).toBe(false);
     });
 });
