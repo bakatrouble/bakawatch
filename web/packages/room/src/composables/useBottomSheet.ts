@@ -19,6 +19,9 @@ const SHEET_CLOSE_FRACTION = 0.4;
 const SHEET_FLICK_PX_PER_MS = 0.5;
 // A drag up from the closed sheet's pill starts after this many px.
 const PILL_DRAG_PX = 8;
+// The close waits for the layout's 200 ms --sheet-drag transition; this is twice that, so a
+// close whose transition never reports its end still finishes.
+const CLOSE_FALLBACK_MS = 400;
 
 interface SheetRelease {
     /** How far the sheet is pulled down from its open position, in px. */
@@ -101,9 +104,10 @@ function createSheet(options: BottomSheetOptions) {
             return options.enabled.value && !options.collapsed.value && !state.closing;
         },
         // Animates the sheet down to its full height, then collapses it. The wait
-        // is the layout's --sheet-drag transition; it is skipped when there is
-        // nothing to animate or under reduced motion (the layout does not
-        // transition then).
+        // is the layout's --sheet-drag transition, which ends or is cancelled, or
+        // a fallback timer when neither comes (the element was hidden mid-way).
+        // It is skipped when there is nothing to animate or under reduced motion
+        // (the layout does not transition then).
         animateClose(): void {
             state.closing = true;
             state.dragging.value = false;
@@ -113,14 +117,24 @@ function createSheet(options: BottomSheetOptions) {
                 sheet.finishClose();
                 return;
             }
+            let fallback: ReturnType<typeof setTimeout> | null = null;
+            const settle = (): void => {
+                el.removeEventListener('transitionend', onEnd);
+                el.removeEventListener('transitioncancel', onEnd);
+                if (fallback !== null) {
+                    clearTimeout(fallback);
+                }
+                sheet.finishClose();
+            };
             const onEnd = (event: TransitionEvent): void => {
                 if (event.target !== el || event.propertyName !== '--sheet-drag') {
                     return;
                 }
-                el.removeEventListener('transitionend', onEnd);
-                sheet.finishClose();
+                settle();
             };
             el.addEventListener('transitionend', onEnd);
+            el.addEventListener('transitioncancel', onEnd);
+            fallback = setTimeout(settle, CLOSE_FALLBACK_MS);
             state.offset.value = target;
         },
         attach(el: HTMLElement | null): void {
