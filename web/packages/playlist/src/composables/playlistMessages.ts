@@ -184,6 +184,26 @@ export function parseRoomErrorText(message: WireMessage): string | null {
     return reason === '' ? code : `${code}: ${reason}`;
 }
 
+// room:error codes a playlist:preview request can be answered with: the
+// preview's own failures (invalid_payload, ssrf_blocked, preview_timeout,
+// resolve_failed, not_a_playlist) and the per-message limit (rate_limited).
+// room:error carries no request id, so these codes are the only attribution.
+const PREVIEW_ERROR_CODES: ReadonlySet<string> = new Set([
+    'invalid_payload',
+    'not_a_playlist',
+    'preview_timeout',
+    'rate_limited',
+    'resolve_failed',
+    'ssrf_blocked',
+]);
+
+// Whether a room:error can be the answer to a pending playlist:preview.
+export function isPreviewRoomError(message: WireMessage): boolean {
+    const frame = unwrapPayload(message);
+    const code = asString(frame.code);
+    return frame.type === 'room:error' && code !== null && PREVIEW_ERROR_CODES.has(code);
+}
+
 // Snapshot playlist rows, dropping malformed entries. The server nests the
 // playlist under `state.playlist`; accept the old flat shape too.
 export function parseSnapshotItems(frame: WireMessage): PlaylistSnapshotItem[] {

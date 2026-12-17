@@ -34,7 +34,15 @@ Room-scoped state follows the room id. `usePlaylist` clears its preview, import,
 and add feedback when the room changes, and ignores a `playlist:preview:result`
 that answers no request of its own, so a late reply cannot reopen the import
 dialog on the new room. The import and add answers of a room being left are not
-applied to the new one. `useLocalShare` clears its restore candidates and notice
+applied to the new one.
+
+A pending preview ends in two ways besides its answer. A `room:error` counts as
+the preview's answer only when its code is one a preview can produce
+(`isPreviewRoomError`: `invalid_payload`, `ssrf_blocked`, `preview_timeout`,
+`resolve_failed`, `not_a_playlist`, `rate_limited`); `room:error` has no request
+id, so other codes reach only the room page. A `reconnecting` or `closed` socket
+status (`RoomSocket.onStatus`, which the room pages do not share with
+`onStatusChange`) ends the wait with "Preview did not arrive. Try again.". `useLocalShare` clears its restore candidates and notice
 on a room change and reads the new room's persisted handles; its async reads
 check the room id again before they write.
 
@@ -114,8 +122,10 @@ Drag details come from `usePlaylistDrag`: a 4 px vertical threshold starts the
 drag, the head row (index 0) is pinned and not draggable, pointer starts on
 `button, a, input, textarea, select` are ignored, other rows slide with a 200 ms
 FLIP transition, the dragged row is clamped inside the list, and on release a
-`moveItem(id, finalIndex)` is sent only when the index changed. A new server
-order drops the optimistic order when no drag is active.
+`moveItem(id, finalIndex)` is sent only when the index changed. The optimistic
+order stays until the server snapshot shows the new order; a refused move
+(`moveItem` resolves `false`) drops it at once, so the list shows the server's
+order again. A new server order also drops it when no drag is active.
 
 ### Rendering
 

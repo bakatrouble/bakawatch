@@ -85,4 +85,28 @@ describe('item write-back senders', () => {
         playback.sendItemTitle('item-1', 'Real Title');
         expect(send).not.toHaveBeenCalled();
     });
+
+    it('sends the duration again after the socket refused the first send', () => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { send, playback } = setup();
+        send.mockReturnValueOnce(false);
+        playback.sendItemDuration('item-1', 3.2);
+        playback.sendItemDuration('item-1', 3.2);
+        expect(send).toHaveBeenCalledTimes(2);
+        expect(errors).toHaveBeenCalledWith(
+            'playlist:item:duration not sent: the socket is not open',
+            'item-1',
+        );
+        errors.mockRestore();
+    });
+
+    it('sends the title again after the socket refused the first send', () => {
+        const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { send, playback } = setup();
+        send.mockReturnValueOnce(false);
+        playback.sendItemTitle('item-1', 'Real Title');
+        playback.sendItemTitle('item-1', 'Real Title');
+        expect(send).toHaveBeenCalledTimes(2);
+        errors.mockRestore();
+    });
 });

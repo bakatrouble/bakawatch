@@ -321,7 +321,7 @@ function commitDrag<T extends { id: string }>(
     state.dragEl = null;
     document.body.style.userSelect = '';
     releaseStyles(el);
-    commitMove(state, id, finalOrder);
+    void commitMove(state, id, finalOrder);
 }
 
 function releaseStyles(el: HTMLElement | null): void {
@@ -339,16 +339,18 @@ function releaseStyles(el: HTMLElement | null): void {
     }
 }
 
-function commitMove<T extends { id: string }>(
+// The dropped order stays on screen until the server snapshot shows it; a
+// refused move drops it at once, so the list shows the server's order again.
+async function commitMove<T extends { id: string }>(
     state: DragState<T>,
     id: string,
     finalOrder: string[],
-): void {
+): Promise<void> {
     const from = state.startOrder.indexOf(id);
     const to = finalOrder.indexOf(id);
-    if (from !== -1 && to !== -1 && from !== to) {
-        void state.options.moveItem(id, to);
-    } else {
+    const moved =
+        from !== -1 && to !== -1 && from !== to ? await state.options.moveItem(id, to) : false;
+    if (!moved) {
         state.dragOrder.value = null;
     }
 }

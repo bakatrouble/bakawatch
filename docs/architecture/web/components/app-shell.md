@@ -219,11 +219,13 @@ Network: `listMyRooms()` is `GET /api/me/rooms` (plain fetch wrapper; see
 - Records `navigationStartedAt = Date.now()` (module-level, used by `afterEach`).
 - Public routes (`!to.meta.requiresAuth`) pass immediately.
 - Otherwise it reads `useSession()`; if `session.value.status !== 'logged-in'`
-  it awaits `fetchMe()`. A rejected `fetchMe()` (failed `GET /api/me`) is caught
-  and treated as logged out. Still not logged in → the login modal opens with
-  `to.fullPath` as the page to return to, and the guard redirects to `{ path: '/' }`.
-  The decision lives in `router/auth-guard.ts` (`authorizeRoute`), so the guard
-  never rejects navigation.
+  it awaits `fetchMe()`. Only a 401 from `GET /api/me` (`ApiError`
+  `not-authenticated`) means logged out: the login modal opens with `to.fullPath`
+  as the page to return to, and the guard redirects to `{ path: '/' }`. Any other
+  failed lookup (5xx, no answer) lets the session route through, and the error is
+  logged; an admin route still redirects to `/` without the modal, since the
+  unknown session has no admin role. The decision lives in `router/auth-guard.ts`
+  (`authorizeRoute`), so the guard never rejects navigation.
 - `to.meta.requiresAdmin` and `session.value.role !== 'admin'` → redirect to
   `{ path: '/' }` without the modal (not a 403 page).
 - Otherwise pass.

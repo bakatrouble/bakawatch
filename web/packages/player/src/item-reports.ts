@@ -69,22 +69,25 @@ export function titleToReport(
 // duration event on every load, so one send per item (until the item changes)
 // keeps the room from being written on each event. Holds one item at a time.
 interface OncePerItem {
-    take: (kind: 'duration' | 'title', itemId: string) => boolean;
+    // Runs `send` unless this kind was already sent for the item. The item
+    // counts as sent only when `send` returns true, so a refused send is
+    // tried again on the next event.
+    sendOnce: (kind: 'duration' | 'title', itemId: string, send: () => boolean) => boolean;
 }
 
 export function createOncePerItem(): OncePerItem {
     let activeId = '';
-    const taken = new Set<string>();
+    const sent = new Set<string>();
     return {
-        take(kind, itemId) {
+        sendOnce(kind, itemId, send) {
             if (itemId !== activeId) {
                 activeId = itemId;
-                taken.clear();
+                sent.clear();
             }
-            if (taken.has(kind)) {
+            if (sent.has(kind) || !send()) {
                 return false;
             }
-            taken.add(kind);
+            sent.add(kind);
             return true;
         },
     };

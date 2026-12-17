@@ -18,13 +18,14 @@ import {
     removePlaylistItem,
     retryPlaylistItem,
 } from '@bakawatch/api/http/playlist.ts';
-import type { RoomSocket, WireMessage } from '@bakawatch/api/realtime/ws.ts';
+import type { RoomSocket, SocketStatus, WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { ApiError } from '@bakawatch/api/types.ts';
 import { type Ref, onUnmounted, ref, watch } from 'vue';
 
 import {
     type PlaylistImportResult,
     type PlaylistPreviewState,
+    isPreviewRoomError,
     parsePlaylistPreview,
     parseRoomErrorText,
 } from './playlistMessages';
@@ -78,7 +79,8 @@ function failureText(error: unknown): string {
     return error instanceof ApiError ? error.message : 'Something went wrong.';
 }
 
-function reportFailure(state: PlaylistState, error: unknown): void {
+function reportFailure(state: PlaylistState, action: string, error: unknown): void {
+    console.error(`playlist ${action} failed`, error);
     state.notifyFailure(failureText(error));
 }
 
@@ -99,15 +101,26 @@ function onPreviewResult(state: PlaylistState, message: WireMessage): void {
     state.importError.value = '';
 }
 
-// Attribute a room:error to the in-flight preview round-trip, if any.
-// Unrelated errors still reach the room page's own subscription.
+// Attribute a room:error to the in-flight preview round-trip, if any: only a
+// code the preview can answer with (see isPreviewRoomError). Other errors still
+// reach the room page's own subscription.
 function onRoomError(state: PlaylistState, message: WireMessage): void {
-    if (!state.previewPending.value) {
+    if (!state.previewPending.value || !isPreviewRoomError(message)) {
         return;
     }
     const text = parseRoomErrorText(message) ?? 'room-error';
     state.previewError.value = text;
     state.previewPending.value = false;
+}
+
+// The preview answer rides the socket. Once the socket drops, the answer can
+// be lost for good, so a pending preview ends with a retry hint.
+function onSocketStatus(state: PlaylistState, status: SocketStatus): void {
+    if (!state.previewPending.value || (status !== 'reconnecting' && status !== 'closed')) {
+        return;
+    }
+    state.previewPending.value = false;
+    state.previewError.value = 'Preview did not arrive. Try again.';
 }
 
 // playlist:preview {url}.
@@ -240,7 +253,7 @@ async function moveItem(state: PlaylistState, itemId: string, to: number): Promi
         await movePlaylistItem(state.getRoomId(), itemId, to);
         return true;
     } catch (error) {
-        reportFailure(state, error);
+        reportFailure(state, 'move', error);
         return false;
     }
 }
@@ -254,7 +267,7 @@ async function removeItem(state: PlaylistState, itemId: string): Promise<boolean
         await removePlaylistItem(state.getRoomId(), itemId);
         return true;
     } catch (error) {
-        reportFailure(state, error);
+        reportFailure(state, 'remove', error);
         return false;
     }
 }
@@ -269,14 +282,15 @@ async function retryItem(state: PlaylistState, itemId: string): Promise<boolean>
         await retryPlaylistItem(state.getRoomId(), itemId);
         return true;
     } catch (error) {
-        reportFailure(state, error);
+        reportFailure(state, 'retry', error);
         return false;
     }
 }
 
-function dispose(offPreview: () => void, offError: () => void): void {
-    offPreview();
-    offError();
+function dispose(unsubscribers: (() => void)[]): void {
+    for (const unsubscribe of unsubscribers) {
+        unsubscribe();
+    }
 }
 
 // `notifyFailure` shows a failed row action (the room-error toast in the room
@@ -303,7 +317,8 @@ export function usePlaylist(
         onPreviewResult(state, message),
     );
     const offError = socket.on('room:error', (message) => onRoomError(state, message));
-    onUnmounted(() => dispose(offPreview, offError));
+    const offStatus = socket.onStatus((status) => onSocketStatus(state, status));
+    onUnmounted(() => dispose([offPreview, offError, offStatus]));
     // Preview, import and add feedback belong to the room they were made in.
     watch(getRoomId, () => resetRoomFeedback(state));
 

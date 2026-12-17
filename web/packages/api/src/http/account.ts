@@ -134,9 +134,12 @@ export async function getMe(): Promise<MeResponse> {
         logApiFailure('GET', '/api/me', 0, Date.now() - startedAt);
         throw networkError();
     }
-    logApiFailure('GET', '/api/me', result.response.status, Date.now() - startedAt);
+    const { status } = result.response;
+    logApiFailure('GET', '/api/me', status, Date.now() - startedAt);
+    // 401 is the one answer that means logged out; every other status is a
+    // failed lookup, and callers must not read it as a logged-out session.
     throw new ApiError(
-        'me-failed',
+        status === 401 ? 'not-authenticated' : 'me-failed',
         problemText(
             problemFrom(result.response, result.error),
             `Session lookup failed (HTTP ${result.response.status}).`,

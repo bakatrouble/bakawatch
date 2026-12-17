@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
     type ReportableItem,
@@ -93,16 +93,29 @@ describe('titleToReport', () => {
 describe('createOncePerItem', () => {
     it('lets each kind through once for an item', () => {
         const gate = createOncePerItem();
-        expect(gate.take('duration', 'item-1')).toBe(true);
-        expect(gate.take('duration', 'item-1')).toBe(false);
-        expect(gate.take('title', 'item-1')).toBe(true);
-        expect(gate.take('title', 'item-1')).toBe(false);
+        const send = vi.fn(() => true);
+        expect(gate.sendOnce('duration', 'item-1', send)).toBe(true);
+        expect(gate.sendOnce('duration', 'item-1', send)).toBe(false);
+        expect(gate.sendOnce('title', 'item-1', send)).toBe(true);
+        expect(gate.sendOnce('title', 'item-1', send)).toBe(false);
+        expect(send).toHaveBeenCalledTimes(2);
     });
 
     it('starts over when the current item changes', () => {
         const gate = createOncePerItem();
-        expect(gate.take('duration', 'item-1')).toBe(true);
-        expect(gate.take('duration', 'item-2')).toBe(true);
-        expect(gate.take('duration', 'item-1')).toBe(true);
+        const send = vi.fn(() => true);
+        expect(gate.sendOnce('duration', 'item-1', send)).toBe(true);
+        expect(gate.sendOnce('duration', 'item-2', send)).toBe(true);
+        expect(gate.sendOnce('duration', 'item-1', send)).toBe(true);
+    });
+
+    it('does not count a refused send, so the next event tries again', () => {
+        const gate = createOncePerItem();
+        const send = vi.fn(() => false);
+        expect(gate.sendOnce('duration', 'item-1', send)).toBe(false);
+        send.mockReturnValue(true);
+        expect(gate.sendOnce('duration', 'item-1', send)).toBe(true);
+        expect(gate.sendOnce('duration', 'item-1', send)).toBe(false);
+        expect(send).toHaveBeenCalledTimes(2);
     });
 });

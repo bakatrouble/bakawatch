@@ -1,3 +1,4 @@
+import { ApiError } from '@bakawatch/api/types.ts';
 import type { Session } from '@bakawatch/core/composables/useSession.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { ref } from 'vue';
@@ -33,13 +34,13 @@ describe('authorizeRoute', () => {
         expect(openLogin).not.toHaveBeenCalled();
     });
 
-    it('goes home and opens login for the page asked for, when the session load fails', async () => {
+    it('goes home and opens login for the page asked for, when /api/me answers 401', async () => {
         const openLogin = vi.fn();
         const result = await authorizeRoute(
             route('/account', { requiresAuth: true }),
             {
                 fetchMe: async () => {
-                    throw new Error('HTTP 500');
+                    throw new ApiError('not-authenticated', 'Log in first.');
                 },
                 session: ref(session({})),
             },
@@ -47,6 +48,54 @@ describe('authorizeRoute', () => {
         );
         expect(result).toEqual({ path: '/' });
         expect(openLogin).toHaveBeenCalledWith('/account');
+    });
+
+    it('lets a session route through without opening login, when /api/me answers 500', async () => {
+        const openLogin = vi.fn();
+        const result = await authorizeRoute(
+            route('/account', { requiresAuth: true }),
+            {
+                fetchMe: async () => {
+                    throw new ApiError('me-failed', 'Session lookup failed (HTTP 500).');
+                },
+                session: ref(session({})),
+            },
+            openLogin,
+        );
+        expect(result).toBe(true);
+        expect(openLogin).not.toHaveBeenCalled();
+    });
+
+    it('lets a session route through without opening login, when /api/me cannot be reached', async () => {
+        const openLogin = vi.fn();
+        const result = await authorizeRoute(
+            route('/account', { requiresAuth: true }),
+            {
+                fetchMe: async () => {
+                    throw new ApiError('network-error', 'Could not reach the server.');
+                },
+                session: ref(session({})),
+            },
+            openLogin,
+        );
+        expect(result).toBe(true);
+        expect(openLogin).not.toHaveBeenCalled();
+    });
+
+    it('keeps an admin route closed, without opening login, when /api/me fails with 500', async () => {
+        const openLogin = vi.fn();
+        const result = await authorizeRoute(
+            route('/admin', { requiresAdmin: true, requiresAuth: true }),
+            {
+                fetchMe: async () => {
+                    throw new ApiError('me-failed', 'Session lookup failed (HTTP 500).');
+                },
+                session: ref(session({})),
+            },
+            openLogin,
+        );
+        expect(result).toEqual({ path: '/' });
+        expect(openLogin).not.toHaveBeenCalled();
     });
 
     it('lets a logged-in session through', async () => {

@@ -123,13 +123,29 @@ function createSenders(context: SenderContext) {
         }
     }
 
+    // A once-per-item report counts as sent only when the socket accepted it.
+    // A refused send is logged and tried again on the player's next event.
+    function sendOnceForItem(
+        kind: 'duration' | 'title',
+        itemId: string,
+        frame: Record<string, unknown> & { type: string },
+    ): void {
+        context.onceFor.sendOnce(kind, itemId, () => {
+            const sent = context.socket.send(frame);
+            if (!sent) {
+                console.error(`${frame.type} not sent: the socket is not open`, itemId);
+            }
+            return sent;
+        });
+    }
+
     function sendItemDuration(itemId: string, secs: number): void {
         if (!context.canSend()) {
             return;
         }
         const durationSeconds = durationToReport(context.getCurrentItem(), itemId, secs);
-        if (durationSeconds !== null && context.onceFor.take('duration', itemId)) {
-            context.socket.send({
+        if (durationSeconds !== null) {
+            sendOnceForItem('duration', itemId, {
                 durationSeconds,
                 itemId,
                 roomId: context.getRoomId(),
@@ -143,8 +159,8 @@ function createSenders(context: SenderContext) {
             return;
         }
         const text = titleToReport(context.getCurrentItem(), itemId, title);
-        if (text !== null && context.onceFor.take('title', itemId)) {
-            context.socket.send({
+        if (text !== null) {
+            sendOnceForItem('title', itemId, {
                 itemId,
                 roomId: context.getRoomId(),
                 title: text,

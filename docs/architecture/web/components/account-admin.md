@@ -37,10 +37,12 @@ State (computed):
 Functions:
 
 - `onLogout(): Promise<void>` — awaits `logoutMutation.mutateAsync()`
-  (`POST /api/auth/logout`), then `fetchMe()` (`GET /api/me`) so the session
-  becomes anonymous, then `router.push('/')`. Errors are not caught; a rejected
-  logout leaves the menu open and the user logged in from the UI's point of
-  view.
+  (`POST /api/auth/logout`), then refreshes the session through
+  `refreshSessionAfterAction(fetchMe)` (`GET /api/me`), then closes and
+  `router.push('/')`. A rejected logout leaves the menu open and the user
+  logged in from the UI's point of view. A failed refresh after a logout that
+  succeeded does not show an error: it is logged with `console.error` and the
+  logout still completes.
 - `onMounted(() => void ensureKnown())` — loads the session once for pages that
   never ask for it. `ensureKnown` shares one in-flight `fetchMe` between
   callers.

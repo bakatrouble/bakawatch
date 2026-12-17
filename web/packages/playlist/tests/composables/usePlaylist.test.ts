@@ -24,6 +24,7 @@ import { usePlaylist } from '../../src/composables/usePlaylist';
 
 const socket = {
     on: (): (() => void) => () => undefined,
+    onStatus: (): (() => void) => () => undefined,
     send: (): boolean => true,
 } as unknown as RoomSocket;
 

@@ -11,6 +11,8 @@ import { UiSeparator } from '@bakawatch/ui/components/separator/index.ts';
 import * as valibot from 'valibot';
 import { ref } from 'vue';
 
+import { refreshSessionAfterAction } from '../../composables/refreshSessionAfterAction';
+
 const emit = defineEmits<{
     success: [];
     switch: [];
@@ -38,7 +40,7 @@ async function submitCredentials(output: { password: string; username: string })
     error.value = '';
     try {
         await loginMutation.mutateAsync(output);
-        await fetchMe();
+        await refreshSessionAfterAction(fetchMe);
         emit('success');
     } catch (error_) {
         error.value = error_ instanceof Error ? error_.message : 'Sign in failed.';

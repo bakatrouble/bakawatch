@@ -22,6 +22,7 @@ import { UiInput } from '@bakawatch/ui/components/input/index.ts';
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
+import { refreshSessionAfterAction } from '../../composables/refreshSessionAfterAction';
 import PasswordForm from '../auth/PasswordForm.vue';
 
 const { open: openProp } = defineProps<{ open: boolean }>();
@@ -86,7 +87,7 @@ async function onUnlink(): Promise<void> {
         // provider is the first other login method (default 'oidc').
         const provider = session.value.loginMethods.find((method) => method !== 'local') ?? 'oidc';
         await unlinkOidcMutation.mutateAsync(provider);
-        await fetchMe();
+        await refreshSessionAfterAction(fetchMe);
     } catch (error_) {
         error.value = error_ instanceof Error ? error_.message : 'Unlink failed.';
     } finally {
@@ -99,7 +100,7 @@ async function onLogout(): Promise<void> {
     error.value = '';
     try {
         await logoutMutation.mutateAsync();
-        await fetchMe();
+        await refreshSessionAfterAction(fetchMe);
         close();
         await router.push('/');
     } catch (error_) {
@@ -119,7 +120,7 @@ async function onSaveDisplayName(): Promise<void> {
         );
         displayDraft.value = saved ?? '';
         displayDone.value = saved === null ? 'Display name cleared.' : 'Display name saved.';
-        await fetchMe();
+        await refreshSessionAfterAction(fetchMe);
     } catch (error_) {
         displayError.value = error_ instanceof Error ? error_.message : 'Save failed.';
     } finally {
@@ -156,7 +157,7 @@ async function submitDelete(): Promise<void> {
     });
     confirmOpen.value = false;
     close();
-    await fetchMe();
+    await refreshSessionAfterAction(fetchMe);
     await router.push('/');
 }
 

@@ -107,6 +107,7 @@ export class RoomSocket {
     private client: BakawatchWebSocketAPIClient | null = null;
     private bridged = new Set<string>();
     private handlers = new Map<string, Set<MessageHandler>>();
+    private statusHandlers = new Set<(status: SocketStatus) => void>();
     private joinInput: RoomJoinInput | null = null;
     private reconnectTimer: number | null = null;
     private attempts = 0;
@@ -166,6 +167,15 @@ export class RoomSocket {
         }
         return () => {
             set.delete(handler);
+        };
+    }
+
+    // Status listeners beside onStatusChange, which the room pages own. Each
+    // subscriber gets every change; the returned function removes it.
+    onStatus(handler: (status: SocketStatus) => void): Unsubscribe {
+        this.statusHandlers.add(handler);
+        return () => {
+            this.statusHandlers.delete(handler);
         };
     }
 
@@ -267,6 +277,9 @@ export class RoomSocket {
     private setStatus(status: SocketStatus): void {
         this.status = status;
         this.onStatusChange?.(status);
+        for (const handler of this.statusHandlers) {
+            handler(status);
+        }
         // Reconnecting is logged with attempt/delay in scheduleReconnect; the
         // re-open in open() would only duplicate it.
         if (status !== 'reconnecting') {
