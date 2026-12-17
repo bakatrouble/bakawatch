@@ -192,14 +192,36 @@ describe('usePresenceReporter', () => {
         );
     });
 
-    it('falls back to the idle state when the player has no state yet', () => {
+    it('sends nothing while the player has no state yet, then reports it once it has one', () => {
         const { socket, send } = makeSocket();
-        const reporter = reporterFor(socket, { getPresenceState: () => null });
+        let state: PresenceSnapshot | null = null;
+        const reporter = reporterFor(socket, { getPresenceState: () => state });
+
+        reporter.reportNow();
+        expect(send).not.toHaveBeenCalled();
+
+        state = { currentTimeMs: 4000, error: null, loading: false, paused: false };
+        reporter.reportNow();
+        expect(send).toHaveBeenCalledTimes(1);
+        expect(send).toHaveBeenLastCalledWith(
+            expect.objectContaining({ currentTimeMs: 4000, paused: false }),
+        );
+    });
+
+    it('sends nothing and logs the error when reading the player state throws', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { socket, send } = makeSocket();
+        const failure = new Error('player rebuilding');
+        const reporter = reporterFor(socket, {
+            getPresenceState: () => {
+                throw failure;
+            },
+        });
 
         reporter.reportNow();
 
-        expect(send).toHaveBeenCalledWith(
-            expect.objectContaining({ currentTimeMs: 0, paused: true }),
-        );
+        expect(send).not.toHaveBeenCalled();
+        expect(consoleError).toHaveBeenCalledWith(expect.any(String), failure);
+        consoleError.mockRestore();
     });
 });

@@ -5,7 +5,9 @@
 // currentTimeMs drifts by >= 750 ms from the last sent value. Nothing is sent
 // while not joined (no snapshot yet) or while sending is not allowed. With no
 // player (a room with no media queued) the viewer reports an idle state, so
-// it still counts in the viewers strip.
+// it still counts in the viewers strip. A player that has no state yet (or
+// whose state read failed) sends nothing for that tick: an idle report there
+// would show the viewer paused until the real state arrives.
 
 import type { RoomSocket } from '@bakawatch/api/realtime/ws.ts';
 import type { PresenceSnapshot } from '@bakawatch/player/sync.ts';
@@ -47,11 +49,18 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
     let lastSentAt = 0;
     let lastRoomId: string | null = null;
 
-    function readState(): PresenceSnapshot {
+    // IDLE only when there is no player; null when a player exists but gives
+    // no state (or the read failed), so the tick skips the send.
+    function readState(): PresenceSnapshot | null {
         try {
-            return options.getPlayer()?.getPresenceState() ?? IDLE_PRESENCE;
-        } catch {
-            return IDLE_PRESENCE;
+            const player = options.getPlayer();
+            if (!player) {
+                return IDLE_PRESENCE;
+            }
+            return player.getPresenceState();
+        } catch (error) {
+            console.error('presence: reading the player state failed', error);
+            return null;
         }
     }
 
@@ -98,7 +107,7 @@ export function usePresenceReporter(options: PresenceReporterOptions) {
             return;
         }
         const state = readState();
-        if (shouldSend(Date.now(), roomId, state)) {
+        if (state !== null && shouldSend(Date.now(), roomId, state)) {
             send(roomId, state);
         }
     }
