@@ -226,23 +226,56 @@ function targetFor<T extends { id: string }>(
     return { current, desired, others };
 }
 
+// Vertical extent of a row, in the list's own coordinates.
+export interface RowSpan {
+    bottom: number;
+    top: number;
+}
+
+// How many of the other queued rows should sit before the dragged row, given its centre line.
+// A row above the dragged one stays before it until the centre rises past the row's bottom
+// edge; a row below it moves before once the centre drops past the row's top edge.
+export function countBefore(payload: {
+    centre: number;
+    current: number;
+    others: string[];
+    queued: string[];
+    spans: ReadonlyMap<string, RowSpan>;
+}): number {
+    const { centre, current, others, queued, spans } = payload;
+    return others.filter((rowId) => {
+        const span = spans.get(rowId);
+        if (span === undefined) {
+            return false;
+        }
+        const above = queued.indexOf(rowId) < current;
+        return above ? centre > span.bottom : centre > span.top;
+    }).length;
+}
+
+// The order with `id` moved so that `desired` of the other rows come before it.
+export function orderWithMove(
+    order: readonly string[],
+    id: string,
+    others: readonly string[],
+    desired: number,
+): string[] {
+    const next = order.filter((rowId) => rowId !== id);
+    const anchor = desired < others.length ? others[desired] : null;
+    const at = anchor === null ? next.length : next.indexOf(anchor);
+    next.splice(at, 0, id);
+    return next;
+}
+
 function desiredCount<T extends { id: string }>(
     state: DragState<T>,
     payload: { centre: number; current: number; others: string[]; queued: string[] },
 ): number {
-    const { centre, current, others, queued } = payload;
-    return others.filter((rowId) => {
-        const other = state.rowEls.get(rowId);
-        if (other === undefined) {
-            return false;
-        }
-        const top = other.offsetTop;
-        const bottom = top + other.offsetHeight;
-        // Above the dragged row: it stays before until the centre rises past its bottom edge.
-        // Below it: it moves before once the centre drops past its top edge.
-        const above = queued.indexOf(rowId) < current;
-        return above ? centre > bottom : centre > top;
-    }).length;
+    const spans = new Map<string, RowSpan>();
+    for (const [rowId, el] of state.rowEls) {
+        spans.set(rowId, { bottom: el.offsetTop + el.offsetHeight, top: el.offsetTop });
+    }
+    return countBefore({ ...payload, spans });
 }
 
 function reorderTo<T extends { id: string }>(
@@ -254,13 +287,8 @@ function reorderTo<T extends { id: string }>(
     for (const [rowId, el] of state.rowEls) {
         before.set(rowId, el.getBoundingClientRect().top);
     }
-    const next = (state.dragOrder.value ?? snapshotIds(state.options)).filter(
-        (rowId) => rowId !== id,
-    );
-    const anchor = desired < others.length ? others[desired] : null;
-    const at = anchor === null ? next.length : next.indexOf(anchor);
-    next.splice(at, 0, id);
-    state.dragOrder.value = next;
+    const base = state.dragOrder.value ?? snapshotIds(state.options);
+    state.dragOrder.value = orderWithMove(base, id, others, desired);
     afterReorder(state, before, id);
 }
 
@@ -324,18 +352,16 @@ function commitDrag<T extends { id: string }>(
     void commitMove(state, id, finalOrder);
 }
 
+// The row eases back to its slot, then the inline transition is cleared. A timer, not
+// transitionend: the event does not fire when the transform did not change.
 function releaseStyles(el: HTMLElement | null): void {
     if (el) {
         el.style.zIndex = '';
         el.style.transition = `transform ${SLIDE_MS}ms ease`;
         el.style.transform = '';
-        el.addEventListener(
-            'transitionend',
-            () => {
-                el.style.transition = '';
-            },
-            { once: true },
-        );
+        setTimeout(() => {
+            el.style.transition = '';
+        }, SLIDE_MS);
     }
 }
 
