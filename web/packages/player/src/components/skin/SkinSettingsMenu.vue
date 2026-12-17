@@ -143,7 +143,8 @@ function openSubtitleStyle(): void {
     open.value = false;
     try {
         skinRoot?.dispatchEvent(new CustomEvent('skin:open-subtitle-style', { bubbles: true }));
-    } catch {
+    } catch (error) {
+        console.error('SkinSettingsMenu.openSubtitleStyle:', error);
         // Skin root gone; the menu is already closed.
     }
 }
@@ -169,7 +170,8 @@ function applyQuality(id: string): void {
     }
     try {
         selectQuality(store.state)?.selectVideoRendition(id);
-    } catch {
+    } catch (error) {
+        console.error('SkinSettingsMenu.applyQuality:', error);
         // Engine mid-rebuild.
     }
 }
@@ -265,7 +267,8 @@ function attachStore(): void {
     }
     try {
         unsubscribe = store.subscribe(() => refreshState(store));
-    } catch {
+    } catch (error) {
+        console.error('SkinSettingsMenu.attachStore:', error);
         unsubscribe = null;
     }
     refreshState(store);
@@ -279,7 +282,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinSettingsMenu.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;

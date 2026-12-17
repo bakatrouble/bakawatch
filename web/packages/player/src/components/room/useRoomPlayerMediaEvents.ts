@@ -262,7 +262,8 @@ function createEndHandlers(context: MediaEventContext) {
         sync.markEcho('play');
         try {
             handle.play();
-        } catch {
+        } catch (error) {
+            console.error('useRoomPlayerMediaEvents.resumeFromPrompt:', error);
             // Media mid-rebuild; the prompt stays until the next play succeeds.
         }
     }

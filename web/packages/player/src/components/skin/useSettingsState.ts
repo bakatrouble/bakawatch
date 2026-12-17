@@ -108,7 +108,8 @@ function refreshAudioFromStore(store: VideoPlayerStore | null, values: SettingsV
         const list = audio?.audioTrackList ?? [];
         values.hasAudio.value = list.length > 1;
         values.audioHint.value = list.find((track) => track.enabled)?.label ?? list[0]?.label ?? '';
-    } catch {
+    } catch (error) {
+        console.error('useSettingsState.refreshAudioFromStore:', error);
         values.hasAudio.value = false;
     }
 }
@@ -163,7 +164,8 @@ function refreshQuality(
                 label: renditionLabel(rendition),
             })),
         ];
-    } catch {
+    } catch (error) {
+        console.error('useSettingsState.refreshQuality:', error);
         values.hasQuality.value = false;
     }
 }
@@ -195,7 +197,8 @@ function refreshCaptions(
         const styledShown = assCaptionForSelection(menu.selection, menu.tracks);
         const showing = tracks.find((track) => track.mode === 'showing');
         values.captionsHint.value = styledShown?.label ?? showing?.label ?? 'Off';
-    } catch {
+    } catch (error) {
+        console.error('useSettingsState.refreshCaptions:', error);
         values.hasCaptions.value = false;
     }
 }
@@ -208,7 +211,8 @@ function refreshSpeed(store: VideoPlayerStore, values: SettingsValues): void {
         if (rate && rate.playbackRates.length > 0) {
             values.speedOptions.value = rate.playbackRates;
         }
-    } catch {
+    } catch (error) {
+        console.error('useSettingsState.refreshSpeed:', error);
         // Engine mid-rebuild.
     }
 }

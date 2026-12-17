@@ -49,7 +49,8 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
             try {
                 player.setPlaybackRate(rate);
                 syncMedia();
-            } catch {
+            } catch (error) {
+                console.error('youtube-media-bridge.applyRoomRate:', error);
                 // Default rate stands; sync actions converge it.
             }
         }
@@ -66,7 +67,8 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
             player.cueVideoById(videoId);
             applyRoomRate();
             syncMedia();
-        } catch {
+        } catch (error) {
+            console.error('youtube-media-bridge.cueVideo:', error);
             // The next snapshot rebuilds the player.
         }
     }
@@ -100,7 +102,8 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
                     }
                 }
                 syncMedia();
-            } catch {
+            } catch (error) {
+                console.error('youtube-media-bridge.setMuted:', error);
                 // Next poll converges.
             }
         },
@@ -112,7 +115,8 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
             try {
                 player.setPlaybackRate(rate);
                 syncMedia();
-            } catch {
+            } catch (error) {
+                console.error('youtube-media-bridge.setPlaybackRate:', error);
                 // Next poll converges.
             }
         },
@@ -127,7 +131,8 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
                     player.unMute();
                 }
                 syncMedia();
-            } catch {
+            } catch (error) {
+                console.error('youtube-media-bridge.setVolume:', error);
                 // Next poll converges.
             }
         },

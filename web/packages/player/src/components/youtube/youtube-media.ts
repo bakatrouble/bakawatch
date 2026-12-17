@@ -47,7 +47,8 @@ function idFromUrl(trimmed: string): string | null {
         }
         const param = url.searchParams.get('v');
         return param !== null && param !== '' ? param : null;
-    } catch {
+    } catch (error) {
+        console.error('youtube-media.idFromUrl:', error);
         // Not a URL; the bare-id check decides.
         return null;
     }
@@ -166,7 +167,8 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         this.dispatchEvent(new Event('play'));
         try {
             this.controller?.play();
-        } catch {
+        } catch (error) {
+            console.error('youtube-media.play:', error);
             // Provider mid-rebuild; the next room:control tick retries.
         }
     }
@@ -176,7 +178,8 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         this.dispatchEvent(new Event('pause'));
         try {
             this.controller?.pause();
-        } catch {
+        } catch (error) {
+            console.error('youtube-media.pause:', error);
             // Provider mid-rebuild; the next room:control tick retries.
         }
     }
@@ -193,7 +196,8 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         this.dispatchEvent(new Event('seeking'));
         try {
             this.controller?.seek(target);
-        } catch {
+        } catch (error) {
+            console.error('youtube-media.currentTime:', error);
             // Provider mid-rebuild; the settle timeout releases the store.
         }
     }
@@ -213,7 +217,8 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         this.dispatchEvent(new Event('volumechange'));
         try {
             this.controller?.setVolume(clamped);
-        } catch {
+        } catch (error) {
+            console.error('youtube-media.volume:', error);
             // Next poll converges.
         }
     }
@@ -227,7 +232,8 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         this.dispatchEvent(new Event('volumechange'));
         try {
             this.controller?.setMuted(next);
-        } catch {
+        } catch (error) {
+            console.error('youtube-media.muted:', error);
             // Next poll converges.
         }
     }
@@ -251,7 +257,8 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         this.dispatchEvent(new Event('ratechange'));
         try {
             this.controller?.setPlaybackRate(clamped);
-        } catch {
+        } catch (error) {
+            console.error('youtube-media.playbackRate:', error);
             // Next poll converges.
         }
     }

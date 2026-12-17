@@ -43,7 +43,8 @@ function refresh(): void {
         refreshPip(store);
         refreshDocumentPip();
         refreshCast(store);
-    } catch {
+    } catch (error) {
+        console.error('SkinTopControls.refresh:', error);
         // Engine mid-rebuild.
     }
 }
@@ -76,7 +77,8 @@ function togglePip(): void {
     }
     try {
         togglePictureInPicture(store);
-    } catch {
+    } catch (error) {
+        console.error('SkinTopControls.togglePip:', error);
         // Engine mid-rebuild.
     }
 }
@@ -87,9 +89,13 @@ function togglePictureInPicture(engine: VideoPlayerStore): void {
         return;
     }
     if (pip.isPictureInPicture) {
-        void pip.exitPictureInPicture()?.catch?.(() => {});
+        void pip.exitPictureInPicture()?.catch?.((error: unknown) => {
+            console.error('SkinTopControls.togglePictureInPicture (promise):', error);
+        });
     } else {
-        void pip.requestPictureInPicture()?.catch?.(() => {});
+        void pip.requestPictureInPicture()?.catch?.((error: unknown) => {
+            console.error('SkinTopControls.togglePictureInPicture (promise):', error);
+        });
     }
 }
 
@@ -99,8 +105,11 @@ function promptCast(): void {
     }
     try {
         const remote = selectRemotePlayback(store.state);
-        void remote?.promptRemotePlayback()?.catch?.(() => {});
-    } catch {
+        void remote?.promptRemotePlayback()?.catch?.((error: unknown) => {
+            console.error('SkinTopControls.promptCast (promise):', error);
+        });
+    } catch (error) {
+        console.error('SkinTopControls.promptCast:', error);
         // Engine mid-rebuild.
     }
 }
@@ -109,13 +118,15 @@ onMounted(() => {
     store = findPlayerStore(rootRef.value);
     try {
         isChrome.value = typeof (globalThis as Record<string, unknown>).chrome !== 'undefined';
-    } catch {
+    } catch (error) {
+        console.error('SkinTopControls.detectChrome:', error);
         isChrome.value = false;
     }
     if (store) {
         try {
             unsubscribe = store.subscribe(refresh);
-        } catch {
+        } catch (error) {
+            console.error('SkinTopControls.subscribeStore:', error);
             unsubscribe = null;
         }
     }
@@ -127,7 +138,8 @@ onBeforeUnmount(() => {
     exitDocumentPip();
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinTopControls.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;

@@ -78,7 +78,8 @@ function applyPlaybackState(): void {
 function refresh(): void {
     try {
         applyPlaybackState();
-    } catch {
+    } catch (error) {
+        console.error('SkinOverlays.refresh:', error);
         // Engine mid-rebuild.
     }
 }
@@ -89,7 +90,8 @@ function dismissError(): void {
     }
     try {
         selectError(store.state)?.dismissError();
-    } catch {
+    } catch (error) {
+        console.error('SkinOverlays.dismissError:', error);
         // Engine mid-rebuild.
     }
 }
@@ -99,7 +101,8 @@ onMounted(() => {
     if (store) {
         try {
             unsubscribe = store.subscribe(refresh);
-        } catch {
+        } catch (error) {
+            console.error('SkinOverlays.subscribeStore:', error);
             unsubscribe = null;
         }
     }
@@ -109,7 +112,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinOverlays.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;

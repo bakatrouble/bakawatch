@@ -32,7 +32,8 @@ function refresh(): void {
         const playback = selectPlayback(store.state);
         started.value = playback?.started ?? false;
         buffering.value = playback?.waiting ?? false;
-    } catch {
+    } catch (error) {
+        console.error('SkinCenterControls.refresh:', error);
         // Engine mid-rebuild.
     }
 }
@@ -61,7 +62,8 @@ onMounted(() => {
     if (store) {
         try {
             unsubscribe = store.subscribe(refresh);
-        } catch {
+        } catch (error) {
+            console.error('SkinCenterControls.subscribeStore:', error);
             unsubscribe = null;
         }
     }
@@ -71,7 +73,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinCenterControls.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;

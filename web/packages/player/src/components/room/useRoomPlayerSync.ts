@@ -278,7 +278,8 @@ class RoomSync {
         });
         try {
             this.applyActionToHandle(handle, action);
-        } catch {
+        } catch (error) {
+            console.error('useRoomPlayerSync.getPresenceState:', error);
             // Provider mid-rebuild; the next room:control tick retries.
         }
     }

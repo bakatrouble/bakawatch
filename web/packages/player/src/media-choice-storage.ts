@@ -13,7 +13,8 @@ function storageKey(roomId: string, itemId: string): string {
 function storage(): Storage | null {
     try {
         return globalThis.localStorage ?? null;
-    } catch {
+    } catch (error) {
+        console.error('media-choice-storage.storage:', error);
         return null;
     }
 }
@@ -32,7 +33,8 @@ function parse(raw: string): StoredMediaPreference | null {
             streamId: pick('streamId'),
             textTrackId: pick('textTrackId'),
         };
-    } catch {
+    } catch (error) {
+        console.error('media-choice-storage.parse:', error);
         return null;
     }
 }
@@ -51,7 +53,8 @@ export function saveMediaChoice(
 ): void {
     try {
         storage()?.setItem(storageKey(roomId, itemId), JSON.stringify(choice));
-    } catch {
+    } catch (error) {
+        console.error('media-choice-storage.saveMediaChoice:', error);
         // Storage full or blocked: the choice still applies for this session.
     }
 }

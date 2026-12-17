@@ -11,6 +11,11 @@ Small cross-cutting modules: the debug console log, the browser autoplay probe, 
 Debug logging to the browser console only — nothing here reaches the telemetry exporters
 (the module comment says so explicitly).
 
+Caught errors are a separate channel and are not gated by `bakawatch.debugPlayer`: every
+`catch` under `web/packages/player/src` that swallows its error logs it with
+`console.error('<operation>:', error)`. The only exception is the telemetry emitter's own
+guards, which must not re-enter telemetry; none live under the player source.
+
 | Export | Behaviour |
 | --- | --- |
 | `MEDIA_EVENTS` (internal) | 20 event names: `loadstart`, `emptied`, `loadedmetadata`, `loadeddata`, `canplay`, `canplaythrough`, `play`, `playing`, `pause`, `waiting`, `stalled`, `seeking`, `seeked`, `ended`, `ratechange`, `durationchange`, `volumechange`, `suspend`, `abort`, `error` |

@@ -19,7 +19,8 @@ const ID_PATH_PREFIXES = new Set(['embed', 'shorts', 'live', 'v']);
 function parseUrl(raw: string): URL | null {
     try {
         return new URL(raw);
-    } catch {
+    } catch (error) {
+        console.error('youtube.parseUrl:', error);
         return null;
     }
 }

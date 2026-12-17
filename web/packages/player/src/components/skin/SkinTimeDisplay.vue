@@ -29,7 +29,8 @@ function rangeEndFor(playerStore: VideoPlayerStore, time: ReturnType<typeof sele
         const seekable = (buffer?.seekable ?? []) as [number, number][];
         const last = seekable[seekable.length - 1];
         return last && Number.isFinite(last[1]) && last[1] > 0 ? (last[1] as number) : 0;
-    } catch {
+    } catch (error) {
+        console.error('SkinTimeDisplay.rangeEndFor:', error);
         return 0;
     }
 }
@@ -43,7 +44,8 @@ function refresh(): void {
         currentTime.value = Number.isFinite(time?.currentTime) ? (time?.currentTime ?? 0) : 0;
         duration.value = Number.isFinite(time?.duration) ? (time?.duration ?? 0) : 0;
         rangeEnd.value = rangeEndFor(store, time);
-    } catch {
+    } catch (error) {
+        console.error('SkinTimeDisplay.refresh:', error);
         // Engine mid-rebuild.
     }
 }
@@ -57,7 +59,8 @@ onMounted(() => {
     if (store) {
         try {
             unsubscribe = store.subscribe(refresh);
-        } catch {
+        } catch (error) {
+            console.error('SkinTimeDisplay.subscribeStore:', error);
             unsubscribe = null;
         }
     }
@@ -67,7 +70,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinTimeDisplay.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;

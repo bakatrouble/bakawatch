@@ -24,7 +24,8 @@ export function findPlayerStore(root: ParentNode | null): VideoPlayerStore | nul
     ) as PlayerHost | null;
     try {
         return host?.store ?? null;
-    } catch {
+    } catch (error) {
+        console.error('usePlayerSkin.findPlayerStore:', error);
         return null;
     }
 }
@@ -39,7 +40,8 @@ export function dismissPlayerError(root: ParentNode | null): void {
     }
     try {
         selectError(store.state)?.dismissError();
-    } catch {
+    } catch (error) {
+        console.error('usePlayerSkin.dismissPlayerError:', error);
         // Engine mid-rebuild.
     }
 }
@@ -90,11 +92,14 @@ export function togglePausedAction(store: VideoPlayerStore | null): void {
             return;
         }
         if ((playback.paused && !playback.autoplaying) || playback.ended) {
-            void playback.play()?.catch?.(() => {});
+            void playback.play()?.catch?.((error: unknown) => {
+                console.error('usePlayerSkin.togglePausedAction (promise):', error);
+            });
         } else {
             playback.pause();
         }
-    } catch {
+    } catch (error) {
+        console.error('usePlayerSkin.togglePausedAction:', error);
         // Engine mid-rebuild.
     }
 }
@@ -109,7 +114,8 @@ export function toggleMutedAction(store: VideoPlayerStore | null): void {
             return;
         }
         vol.setMuted(!(vol.muted || vol.volume === 0));
-    } catch {
+    } catch (error) {
+        console.error('usePlayerSkin.toggleMutedAction:', error);
         // Engine mid-rebuild.
     }
 }
@@ -123,8 +129,11 @@ export function seekByAction(store: VideoPlayerStore | null, seconds: number): v
         if (!time) {
             return;
         }
-        void time.seek(time.currentTime + seconds)?.catch?.(() => {});
-    } catch {
+        void time.seek(time.currentTime + seconds)?.catch?.((error: unknown) => {
+            console.error('usePlayerSkin.seekByAction (promise):', error);
+        });
+    } catch (error) {
+        console.error('usePlayerSkin.seekByAction:', error);
         // Engine mid-rebuild.
     }
 }
@@ -138,8 +147,11 @@ export function seekToAction(store: VideoPlayerStore | null, seconds: number): v
         if (!time) {
             return;
         }
-        void time.seek(Math.max(0, seconds))?.catch?.(() => {});
-    } catch {
+        void time.seek(Math.max(0, seconds))?.catch?.((error: unknown) => {
+            console.error('usePlayerSkin.seekToAction (promise):', error);
+        });
+    } catch (error) {
+        console.error('usePlayerSkin.seekToAction:', error);
         // Engine mid-rebuild.
     }
 }
@@ -154,7 +166,8 @@ export function setVolumeAction(store: VideoPlayerStore | null, value: number): 
             return;
         }
         vol.setVolume(Math.min(1, Math.max(0, value)));
-    } catch {
+    } catch (error) {
+        console.error('usePlayerSkin.setVolumeAction:', error);
         // Engine mid-rebuild.
     }
 }
@@ -165,7 +178,8 @@ export function setPlaybackRateAction(store: VideoPlayerStore | null, rate: numb
     }
     try {
         selectPlaybackRate(store.state)?.setPlaybackRate(rate);
-    } catch {
+    } catch (error) {
+        console.error('usePlayerSkin.setPlaybackRateAction:', error);
         // Engine mid-rebuild.
     }
 }
@@ -193,7 +207,8 @@ export function toggleSubtitlesAction(store: VideoPlayerStore | null): void {
     captionsHidden.value = !captionsHidden.value;
     try {
         selectTextTrack(store.state)?.toggleSubtitles();
-    } catch {
+    } catch (error) {
+        console.error('usePlayerSkin.toggleSubtitlesAction:', error);
         // Engine mid-rebuild.
     }
 }

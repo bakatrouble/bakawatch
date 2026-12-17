@@ -28,7 +28,8 @@ function refresh(): void {
         const vol = selectVolume(store.state);
         volume.value = Number.isFinite(vol?.volume) ? (vol?.volume as number) : 1;
         muted.value = vol?.muted ?? volume.value === 0;
-    } catch {
+    } catch (error) {
+        console.error('SkinVolumeControl.refresh:', error);
         // Engine mid-rebuild.
     }
 }
@@ -106,7 +107,8 @@ onMounted(() => {
     if (store) {
         try {
             unsubscribe = store.subscribe(refresh);
-        } catch {
+        } catch (error) {
+            console.error('SkinVolumeControl.subscribeStore:', error);
             unsubscribe = null;
         }
     }
@@ -116,7 +118,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinVolumeControl.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;

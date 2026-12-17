@@ -123,7 +123,8 @@ function storage(): Storage | null {
             return null;
         }
         return candidate;
-    } catch {
+    } catch (error) {
+        console.error('subtitle-style.storage:', error);
         // Private mode or no DOM.
         return null;
     }
@@ -136,7 +137,8 @@ function loadSubtitleStyle(): SubtitleStyle {
             return { ...DEFAULT_SUBTITLE_STYLE };
         }
         return parseSubtitleStyle(JSON.parse(raw) as unknown);
-    } catch {
+    } catch (error) {
+        console.error('subtitle-style.loadSubtitleStyle:', error);
         return { ...DEFAULT_SUBTITLE_STYLE };
     }
 }
@@ -144,7 +146,8 @@ function loadSubtitleStyle(): SubtitleStyle {
 function saveSubtitleStyle(style: SubtitleStyle): void {
     try {
         storage()?.setItem(SUBTITLE_STYLE_KEY, serializeSubtitleStyle(style));
-    } catch {
+    } catch (error) {
+        console.error('subtitle-style.saveSubtitleStyle:', error);
         // Quota or private mode: the in-memory state still applies.
     }
 }

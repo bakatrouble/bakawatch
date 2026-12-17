@@ -85,7 +85,8 @@ async function enterDocumentPip(host: HTMLElement): Promise<void> {
     pending = true;
     try {
         await moveHostIntoPipWindow(host, api);
-    } catch {
+    } catch (error) {
+        console.error('documentPip.enterDocumentPip:', error);
         // The browser refused the window (no user activation, or closed); the page keeps the player.
     } finally {
         pending = false;

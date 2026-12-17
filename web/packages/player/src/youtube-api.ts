@@ -94,7 +94,8 @@ export function readPlayerState(player: YTPlayer | null): number {
     }
     try {
         return player.getPlayerState();
-    } catch {
+    } catch (error) {
+        console.error('youtube-api.readPlayerState:', error);
         return YOUTUBE_PLAYER_STATE.unstarted;
     }
 }
@@ -105,7 +106,8 @@ export function readDuration(player: YTPlayer | null): number | null {
     try {
         const raw = player?.getDuration();
         return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : null;
-    } catch {
+    } catch (error) {
+        console.error('youtube-api.readDuration:', error);
         return null;
     }
 }
@@ -115,7 +117,8 @@ export function readVideoTitle(player: YTPlayer | null): string | null {
     try {
         const raw = player?.getVideoData().title;
         return typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : null;
-    } catch {
+    } catch (error) {
+        console.error('youtube-api.readVideoTitle:', error);
         return null;
     }
 }
@@ -139,7 +142,8 @@ export function readClock(player: YTPlayer | null): PlayerClock | null {
             rate: Number.isFinite(rate) && rate > 0 ? rate : 1,
             timeSec: Math.max(0, timeSec),
         };
-    } catch {
+    } catch (error) {
+        console.error('youtube-api.readClock:', error);
         return null;
     }
 }
@@ -154,7 +158,8 @@ export function readVolume(player: YTPlayer | null): { volume: number; muted: bo
             muted: player.isMuted(),
             volume: Math.min(100, Math.max(0, volume)),
         };
-    } catch {
+    } catch (error) {
+        console.error('youtube-api.readVolume:', error);
         return null;
     }
 }
@@ -205,7 +210,8 @@ export function readCaptions(player: YTPlayer | null): CaptionSnapshot {
             selected: typeof current?.languageCode === 'string' ? current.languageCode : null,
             tracks,
         };
-    } catch {
+    } catch (error) {
+        console.error('youtube-api.readCaptions:', error);
         return empty;
     }
 }
@@ -219,7 +225,8 @@ export function setCaptionTrack(player: YTPlayer | null, code: string | null): b
     try {
         player.setOption('captions', 'track', code === null ? {} : { languageCode: code });
         return true;
-    } catch {
+    } catch (error) {
+        console.error('youtube-api.setCaptionTrack:', error);
         return false;
     }
 }
@@ -303,7 +310,8 @@ export function readQualityLevels(player: YTPlayer | null): QualitySnapshot {
             levels: sortQualityIds(levels).map((id) => ({ id, label: qualityLabelFor(id) })),
             selected: typeof current === 'string' && current !== '' ? current : null,
         };
-    } catch {
+    } catch (error) {
+        console.error('youtube-api.readQualityLevels:', error);
         return empty;
     }
 }
@@ -318,7 +326,8 @@ export function setQualityLevel(player: YTPlayer | null, id: string | null): boo
     try {
         player.setPlaybackQuality(id === null ? 'default' : id);
         return true;
-    } catch {
+    } catch (error) {
+        console.error('youtube-api.setQualityLevel:', error);
         return false;
     }
 }

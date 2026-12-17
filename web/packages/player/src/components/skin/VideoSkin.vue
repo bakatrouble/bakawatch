@@ -74,7 +74,8 @@ function controlsState() {
     }
     try {
         return selectControls(store.state) ?? null;
-    } catch {
+    } catch (error) {
+        console.error('VideoSkin.controlsState:', error);
         return null;
     }
 }
@@ -125,7 +126,8 @@ function refreshStarted(): void {
     }
     try {
         started.value = selectPlayback(store.state)?.started ?? false;
-    } catch {
+    } catch (error) {
+        console.error('VideoSkin.refreshStarted:', error);
         // Engine mid-rebuild.
     }
 }
@@ -158,7 +160,8 @@ async function toggleFullscreen(): Promise<void> {
             menuOpen.value = false;
             await root.requestFullscreen();
         }
-    } catch {
+    } catch (error) {
+        console.error('VideoSkin.toggleFullscreen:', error);
         // Fullscreen unavailable or denied.
     }
 }
@@ -169,7 +172,8 @@ function subscribeStore(store: VideoPlayerStore): void {
             refreshStarted();
             refreshControls();
         });
-    } catch {
+    } catch (error) {
+        console.error('VideoSkin.subscribeStore:', error);
         storeUnsubscribe = null;
     }
 }
@@ -180,7 +184,8 @@ function detectFullscreenSupport(): void {
             document.fullscreenEnabled ||
             (document as Document & { webkitFullscreenEnabled?: boolean })
                 .webkitFullscreenEnabled === true;
-    } catch {
+    } catch (error) {
+        console.error('VideoSkin.detectFullscreenSupport:', error);
         fullscreenSupported.value = false;
     }
 }
@@ -210,7 +215,8 @@ onBeforeUnmount(() => {
     releaseLock = null;
     try {
         storeUnsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('VideoSkin.unsubscribeStore:', error);
         // Already torn down.
     }
     storeUnsubscribe = null;

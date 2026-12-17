@@ -49,7 +49,8 @@ function loadReader(): Promise<void> {
         .then((reader) => {
             okuriganaReader.value = reader;
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+            console.error('furigana.loadReader (promise):', error);
             // Plain text is the fallback; the reader stays unset.
         });
     return readerLoad;

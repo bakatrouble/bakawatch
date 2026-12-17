@@ -126,7 +126,8 @@ function readState(): void {
         duration.value = Number.isFinite(time?.duration) ? (time?.duration ?? 0) : 0;
         const buffer = selectBuffer(store.state);
         bufferedEnd.value = maxBufferedEnd((buffer?.buffered ?? []) as [number, number][]);
-    } catch {
+    } catch (error) {
+        console.error('SkinTimeSlider.readState:', error);
         // Engine mid-rebuild.
     }
 }
@@ -177,7 +178,8 @@ onMounted(() => {
     if (store) {
         try {
             unsubscribe = store.subscribe(readState);
-        } catch {
+        } catch (error) {
+            console.error('SkinTimeSlider.subscribeStore:', error);
             unsubscribe = null;
         }
     }
@@ -187,7 +189,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinTimeSlider.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;

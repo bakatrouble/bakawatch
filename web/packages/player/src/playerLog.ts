@@ -33,7 +33,8 @@ export function playerDebugEnabled(): boolean {
     }
     try {
         return window.localStorage.getItem('bakawatch.debugPlayer') === '1';
-    } catch {
+    } catch (error) {
+        console.error('playerLog.playerDebugEnabled:', error);
         return false;
     }
 }

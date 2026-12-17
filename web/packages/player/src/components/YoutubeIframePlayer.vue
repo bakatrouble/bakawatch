@@ -207,7 +207,8 @@ function seekPlayerTo(target: number): boolean {
     }
     try {
         player.seekTo(target, true);
-    } catch {
+    } catch (error) {
+        console.error('YoutubeIframePlayer.seekPlayerTo:', error);
         return false;
     }
     return true;
@@ -239,7 +240,8 @@ function setPlaying(want: boolean): void {
         } else {
             player?.pauseVideo();
         }
-    } catch {
+    } catch (error) {
+        console.error('YoutubeIframePlayer.setPlaying:', error);
         // Provider mid-rebuild; the next room:control tick retries.
     }
 }
@@ -272,7 +274,8 @@ function applyActions(actions: SyncAction[]): void {
     for (const action of actions) {
         try {
             applyAction(action);
-        } catch {
+        } catch (error) {
+            console.error('YoutubeIframePlayer.applyActions:', error);
             // Provider mid-rebuild; the next room:control tick retries.
         }
     }
@@ -398,7 +401,8 @@ onMounted(() => {
                 videoId,
             });
         })
-        .catch(() => {
+        .catch((error: unknown) => {
+            console.error('YoutubeIframePlayer.loadApi (promise):', error);
             mediaError = 'youtube api failed to load';
             emit('presence-change');
             syncMedia();
@@ -410,7 +414,8 @@ onUnmounted(() => {
     disposeSeekPreview();
     try {
         player?.destroy();
-    } catch {
+    } catch (error) {
+        console.error('YoutubeIframePlayer.destroy:', error);
         // Already gone.
     }
     player = null;

@@ -29,7 +29,8 @@ function browserEnv(): AutoplayEnv {
 function policyAllows(env: AutoplayEnv): boolean | undefined {
     try {
         return env.featurePolicy?.allowsFeature('autoplay');
-    } catch {
+    } catch (error) {
+        console.error('autoplay-signal.policyAllows:', error);
         return undefined;
     }
 }
@@ -53,7 +54,8 @@ async function permissionSignal(env: AutoplayEnv): Promise<AutoplaySignal> {
         if (status?.state === 'denied') {
             return 'blocked';
         }
-    } catch {
+    } catch (error) {
+        console.error('autoplay-signal.permissionSignal:', error);
         // Not a permission name this browser knows: no signal.
     }
     return 'unknown';

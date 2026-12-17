@@ -32,7 +32,8 @@ let observer: MutationObserver | null = null;
 function isSameOriginUrl(src: string): boolean {
     try {
         return new URL(src, window.location.href).origin === window.location.origin;
-    } catch {
+    } catch (error) {
+        console.error('AssSubtitles.isSameOriginUrl:', error);
         return false;
     }
 }
@@ -60,7 +61,8 @@ async function stopRenderer(): Promise<void> {
         playerLog('ass', 'detach', { fonts: rendererFonts });
         try {
             await current.destroy();
-        } catch {
+        } catch (error) {
+            console.error('AssSubtitles.stopRenderer:', error);
             // Engine already torn down.
         }
     }
@@ -107,7 +109,8 @@ onMounted(() => {
         observer = new MutationObserver(() => void sync());
         try {
             observer.observe(host, { childList: true, subtree: true });
-        } catch {
+        } catch (error) {
+            console.error('AssSubtitles.observeHost:', error);
             observer = null;
         }
     }

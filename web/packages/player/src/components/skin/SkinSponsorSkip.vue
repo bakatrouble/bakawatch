@@ -35,7 +35,8 @@ function readState(): void {
     try {
         const time = selectTime(store.state)?.currentTime;
         currentTime.value = Number.isFinite(time) ? (time ?? 0) : 0;
-    } catch {
+    } catch (error) {
+        console.error('SkinSponsorSkip.readState:', error);
         // Engine mid-rebuild.
     }
 }
@@ -52,7 +53,8 @@ onMounted(() => {
     if (store) {
         try {
             unsubscribe = store.subscribe(readState);
-        } catch {
+        } catch (error) {
+            console.error('SkinSponsorSkip.subscribeStore:', error);
             unsubscribe = null;
         }
     }
@@ -62,7 +64,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinSponsorSkip.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;

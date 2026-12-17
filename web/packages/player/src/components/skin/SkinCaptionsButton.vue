@@ -27,7 +27,8 @@ function refresh(): void {
         );
         available.value = tracks.length > 0;
         active.value = text?.subtitlesShowing ?? tracks.some((track) => track.mode === 'showing');
-    } catch {
+    } catch (error) {
+        console.error('SkinCaptionsButton.refresh:', error);
         // Engine mid-rebuild.
     }
 }
@@ -37,7 +38,8 @@ onMounted(() => {
     if (store) {
         try {
             unsubscribe = store.subscribe(refresh);
-        } catch {
+        } catch (error) {
+            console.error('SkinCaptionsButton.subscribeStore:', error);
             unsubscribe = null;
         }
     }
@@ -47,7 +49,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinCaptionsButton.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;

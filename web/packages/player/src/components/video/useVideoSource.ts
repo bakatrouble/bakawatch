@@ -74,7 +74,8 @@ async function proxyStatus(state: VideoSourceState, src: string): Promise<number
         const response = await state.fetchStatus(src, { headers: { Range: 'bytes=0-0' } });
         void response.body?.cancel();
         return response.status;
-    } catch {
+    } catch (error) {
+        console.error('useVideoSource.proxyStatus:', error);
         return null;
     }
 }
@@ -148,7 +149,8 @@ function assignSource(
         } else {
             (media as HTMLVideoElement).src = source.src;
         }
-    } catch {
+    } catch (error) {
+        console.error('useVideoSource.assignSource:', error);
         // Media mid-rebuild; the next snapshot retries.
     }
 }

@@ -38,10 +38,12 @@ export function useVideoJsControls(
             }
             const media = getMedia();
             try {
-                media?.play().catch(() => {
+                media?.play().catch((error: unknown) => {
+                    console.error('useVideoJsControls.reportRefused (promise):', error);
                     // Still refused: no prompt; the clock re-check retries.
                 });
-            } catch {
+            } catch (error) {
+                console.error('useVideoJsControls.reportRefused:', error);
                 // Media mid-rebuild; the next room:control tick retries.
             }
         });
@@ -74,12 +76,14 @@ export function useVideoJsControls(
                                 }
                             });
                         }
-                    } catch {
+                    } catch (error) {
+                        console.error('useVideoJsControls.play:', error);
                         reportRefused();
                     }
                 });
             }
-        } catch {
+        } catch (error) {
+            console.error('useVideoJsControls.play:', error);
             // Media mid-rebuild; the next room:control tick retries.
         }
     }
@@ -88,7 +92,8 @@ export function useVideoJsControls(
         const media = getMedia();
         try {
             media?.pause();
-        } catch {
+        } catch (error) {
+            console.error('useVideoJsControls.pause:', error);
             // Media mid-rebuild; the next room:control tick retries.
         }
     }
@@ -100,7 +105,8 @@ export function useVideoJsControls(
         }
         try {
             media.currentTime = Math.max(0, targetSec);
-        } catch {
+        } catch (error) {
+            console.error('useVideoJsControls.seek:', error);
             // Media mid-rebuild; the next room:control tick retries.
         }
     }
@@ -112,7 +118,8 @@ export function useVideoJsControls(
         }
         try {
             media.playbackRate = rate;
-        } catch {
+        } catch (error) {
+            console.error('useVideoJsControls.setPlaybackRate:', error);
             // Media mid-rebuild; the next room:control tick retries.
         }
     }
@@ -120,7 +127,8 @@ export function useVideoJsControls(
     function paused(): boolean {
         try {
             return getMedia()?.paused ?? true;
-        } catch {
+        } catch (error) {
+            console.error('useVideoJsControls.paused:', error);
             return true;
         }
     }
@@ -129,7 +137,8 @@ export function useVideoJsControls(
         try {
             const time = Number(getMedia()?.currentTime);
             return Number.isFinite(time) ? time : 0;
-        } catch {
+        } catch (error) {
+            console.error('useVideoJsControls.currentTimeSec:', error);
             return 0;
         }
     }
@@ -138,7 +147,8 @@ export function useVideoJsControls(
         try {
             const rate = Number(getMedia()?.playbackRate);
             return Number.isFinite(rate) && rate > 0 ? rate : 1;
-        } catch {
+        } catch (error) {
+            console.error('useVideoJsControls.playbackRateValue:', error);
             return 1;
         }
     }
@@ -154,7 +164,8 @@ export function useVideoJsControls(
         try {
             const inner = media?.shadowRoot?.querySelector('video') ?? null;
             return inner instanceof HTMLVideoElement ? inner : null;
-        } catch {
+        } catch (error) {
+            console.error('useVideoJsControls.getMediaElement:', error);
             return null;
         }
     }

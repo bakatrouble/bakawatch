@@ -29,7 +29,8 @@ async function proxyContentType(src: string): Promise<string | null> {
             type === 'application/vnd.apple.mpegurl' ||
             type === 'application/x-mpegurl';
         return playable ? type : null;
-    } catch {
+    } catch (error) {
+        console.error('video-source.proxyContentType:', error);
         return null;
     }
 }
@@ -61,7 +62,8 @@ export function isCrossOriginSource(src: string, pageOrigin: string): boolean {
     }
     try {
         return new URL(src, pageOrigin).origin !== pageOrigin;
-    } catch {
+    } catch (error) {
+        console.error('video-source.isCrossOriginSource:', error);
         return false;
     }
 }

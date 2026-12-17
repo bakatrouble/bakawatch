@@ -52,7 +52,8 @@ function refresh(): void {
         paused.value = playback?.paused ?? true;
         ended.value = playback?.ended ?? false;
         started.value = playback?.started ?? false;
-    } catch {
+    } catch (error) {
+        console.error('SkinPlayButton.refresh:', error);
         // Engine mid-rebuild.
     }
 }
@@ -71,7 +72,8 @@ onMounted(() => {
     if (store) {
         try {
             unsubscribe = store.subscribe(refresh);
-        } catch {
+        } catch (error) {
+            console.error('SkinPlayButton.subscribeStore:', error);
             unsubscribe = null;
         }
     }
@@ -81,7 +83,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
+    } catch (error) {
+        console.error('SkinPlayButton.unsubscribeStore:', error);
         // Already torn down.
     }
     unsubscribe = null;
