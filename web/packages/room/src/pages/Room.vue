@@ -32,6 +32,7 @@ import RoomSidebarBody from '../components/RoomSidebarBody.vue';
 import RoomSidebarHead from '../components/RoomSidebarHead.vue';
 import RoomSidebarResizer from '../components/RoomSidebarResizer.vue';
 import RoomSkeleton from '../components/RoomSkeleton.vue';
+import { anonymousPairFor, roomItemsAsSnapshot } from '../composables/room-page-helpers';
 import { useBufferingWaitToast } from '../composables/useBufferingWaitToast';
 import { useLocalSourceRetry } from '../composables/useLocalSourceRetry';
 import { useParticipantModeration } from '../composables/useParticipantModeration';
@@ -65,16 +66,8 @@ const localShare = useLocalShare(
 );
 // Anonymous callers prove identity with the browser-kept pair, the same
 // identity the socket join uses; logged-in users send nothing.
-const getAnonymousPair = (): AnonymousRoomPair | null => {
-    if (session.value.status !== 'anonymous' || selfUid.value === null) {
-        return null;
-    }
-    const identity = ensureAnonymousIdentity();
-    if (identity.uid !== selfUid.value) {
-        return null;
-    }
-    return { userId: identity.uid, userSecret: identity.secret };
-};
+const getAnonymousPair = (): AnonymousRoomPair | null =>
+    anonymousPairFor(session.value.status, selfUid.value, ensureAnonymousIdentity);
 const security = useRoomSecurity(socket, {
     getAnonymousPair,
     getRoomId: () => roomId.value,
@@ -128,21 +121,7 @@ const { confirmDelete, deleteBusy, deleteError, openDeleteDialog, onConfirmDelet
 const feed = useRoomFeed(
     getPlayer,
     () => selfUid.value,
-    (): PlaylistSnapshotItem[] =>
-        (room.value?.items ?? []).map((item) => ({
-            author: null,
-            chapters: [],
-            id: item.id,
-            ingestError: null,
-            ingestStatus: 'ready',
-            isLive: item.isLive,
-            mimeType: null,
-            name: item.name,
-            playableUrl: '',
-            sourceUrl: '',
-            sponsorSegments: [],
-            thumbnailUrl: null,
-        })),
+    (): PlaylistSnapshotItem[] => roomItemsAsSnapshot(room.value?.items ?? []),
     () => roomId.value,
 );
 
