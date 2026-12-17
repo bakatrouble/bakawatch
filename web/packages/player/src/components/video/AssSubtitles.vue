@@ -8,6 +8,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { AssRenderer } from '../../ass-renderer';
 import type { CaptionChoice } from '../../media-choices';
 import { playerLog } from '../../playerLog';
+import { serialized } from '../../sync-queue';
 
 const { track: trackProp = null } = defineProps<{
     track?: CaptionChoice | null;
@@ -70,16 +71,20 @@ async function attach(el: HTMLVideoElement, token: number): Promise<void> {
     if (token !== generation || media !== el) {
         return;
     }
-    renderer = createAssRenderer(videoElementOf(el), track.src, track.fonts);
+    // Fonts are fetched by the engine, so only same-origin URLs are passed on, as for the track.
+    const fonts = track.fonts.filter((url) => isSameOriginUrl(url));
+    renderer = createAssRenderer(videoElementOf(el), track.src, fonts);
     rendererKey = wantedKey.value;
-    rendererFonts = track.fonts.length;
+    rendererFonts = fonts.length;
     // A rebuilt engine clears its canvas: each attach is a possible flicker source.
     playerLog('ass', 'attach', { fonts: rendererFonts, rebuild: attachCount++ > 0 });
 }
 
 // Brings the overlay in line with the selection and the current media element: nothing
 // while captions are off or a WebVTT track is chosen; otherwise one engine per (video, track).
-async function sync(): Promise<void> {
+// One pass at a time: a second pass in the same tick waits for the first, so it never starts
+// a second engine on the same video.
+async function syncOnce(): Promise<void> {
     const el = findMedia();
     if (el === media && wantedKey.value === rendererKey) {
         return;
@@ -90,6 +95,8 @@ async function sync(): Promise<void> {
         await attach(el, generation);
     }
 }
+
+const sync = serialized(syncOnce, (error) => console.error('AssSubtitles.sync:', error));
 
 watch(wantedKey, () => void sync());
 
