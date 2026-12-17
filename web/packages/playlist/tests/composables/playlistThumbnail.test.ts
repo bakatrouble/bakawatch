@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { thumbnailForItem } from '../../src/composables/playlistDrag';
+import { thumbnailForItem } from '../../src/composables/playlistThumbnail';
 
 describe('thumbnailForItem', () => {
     it('prefers the server thumbnail when the item has one', () => {

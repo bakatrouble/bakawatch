@@ -8,8 +8,8 @@ import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { Check, Copy, Film, LoaderCircle } from '@lucide/vue';
 import { ref } from 'vue';
 
-import { thumbnailForItem } from '../composables/playlistDrag';
 import { describePlaylistRow } from '../composables/playlistMessages';
+import { thumbnailForItem } from '../composables/playlistThumbnail';
 import type { PlaylistController, PlaylistSnapshotItem } from '../composables/usePlaylist';
 import PlaylistRowActions from './PlaylistRowActions.vue';
 

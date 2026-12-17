@@ -1,37 +1,13 @@
-// Playlist rows: YouTube thumbnails, the pinned current item, and pointer-driven
+// Playlist rows: the pinned current item and pointer-driven
 // reorder. The dragged row follows the pointer on a vertical rail; the other rows
 // slide (FLIP) to make space. On release one REST move request
 // (`POST .../items/{itemId}/move`) is sent, computed
 // from the order at drag start and the final order.
 
-import { extractYouTubeVideoId } from '@bakawatch/player/youtube.ts';
 import { useEventListener } from '@vueuse/core';
 import { type ComputedRef, type Ref, computed, nextTick, ref, watch } from 'vue';
 
-// YouTube thumbnails come from the video id; other sources get no thumbnail.
-function thumbnailFor(sourceUrl: string | null | undefined): string | null {
-    const id = sourceUrl ? extractYouTubeVideoId(sourceUrl) : null;
-    return id === null ? null : `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
-}
-
-// One playlist row's thumbnail: the server frame wins when the item has
-// one, YouTube falls back to the video-id image, anything else gets the
-// placeholder (null).
-interface ThumbnailItem {
-    thumbnailUrl?: string | null;
-    sourceUrl?: string | null;
-}
-
-export function thumbnailForItem(item: ThumbnailItem | null | undefined): string | null {
-    const server =
-        typeof item?.thumbnailUrl === 'string' && item.thumbnailUrl.trim() !== ''
-            ? item.thumbnailUrl
-            : null;
-    if (server !== null) {
-        return server;
-    }
-    return thumbnailFor(item?.sourceUrl);
-}
+import { type RowSpan, countBefore, orderWithMove } from './playlistOrder';
 
 interface PlaylistRow<T> {
     item: T;
@@ -224,47 +200,6 @@ function targetFor<T extends { id: string }>(
     const others = queued.filter((rowId) => rowId !== id);
     const desired = desiredCount(state, { centre, current, others, queued });
     return { current, desired, others };
-}
-
-// Vertical extent of a row, in the list's own coordinates.
-export interface RowSpan {
-    bottom: number;
-    top: number;
-}
-
-// How many of the other queued rows should sit before the dragged row, given its centre line.
-// A row above the dragged one stays before it until the centre rises past the row's bottom
-// edge; a row below it moves before once the centre drops past the row's top edge.
-export function countBefore(payload: {
-    centre: number;
-    current: number;
-    others: string[];
-    queued: string[];
-    spans: ReadonlyMap<string, RowSpan>;
-}): number {
-    const { centre, current, others, queued, spans } = payload;
-    return others.filter((rowId) => {
-        const span = spans.get(rowId);
-        if (span === undefined) {
-            return false;
-        }
-        const above = queued.indexOf(rowId) < current;
-        return above ? centre > span.bottom : centre > span.top;
-    }).length;
-}
-
-// The order with `id` moved so that `desired` of the other rows come before it.
-export function orderWithMove(
-    order: readonly string[],
-    id: string,
-    others: readonly string[],
-    desired: number,
-): string[] {
-    const next = order.filter((rowId) => rowId !== id);
-    const anchor = desired < others.length ? others[desired] : null;
-    const at = anchor === null ? next.length : next.indexOf(anchor);
-    next.splice(at, 0, id);
-    return next;
 }
 
 function desiredCount<T extends { id: string }>(

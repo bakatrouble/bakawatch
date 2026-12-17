@@ -2,7 +2,7 @@
 // the first row (the current item) is pinned above the others.
 import { describe, expect, it } from 'vitest';
 
-import { countBefore, orderWithMove } from '../src/composables/playlistDrag';
+import { countBefore, orderWithMove } from '../src/composables/playlistOrder';
 
 const ORDER = ['A', 'B', 'C', 'D'];
 const SPANS = new Map([
