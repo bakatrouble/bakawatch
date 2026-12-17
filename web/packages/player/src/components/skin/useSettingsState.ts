@@ -104,13 +104,19 @@ function refreshAudioFromStore(store: VideoPlayerStore | null, values: SettingsV
         values.hasAudio.value = false;
         return;
     }
-    try {
-        const audio = selectAudioTrack(store.state);
-        const list = audio?.audioTrackList ?? [];
-        values.hasAudio.value = list.length > 1;
-        values.audioHint.value = list.find((track) => track.enabled)?.label ?? list[0]?.label ?? '';
-    } catch (error) {
-        console.error('useSettingsState.refreshAudioFromStore:', error);
+    const read = guarded(
+        'useSettingsState.refreshAudioFromStore:',
+        () => {
+            const audio = selectAudioTrack(store.state);
+            const list = audio?.audioTrackList ?? [];
+            values.hasAudio.value = list.length > 1;
+            values.audioHint.value =
+                list.find((track) => track.enabled)?.label ?? list[0]?.label ?? '';
+            return true;
+        },
+        false,
+    );
+    if (!read) {
         values.hasAudio.value = false;
     }
 }
@@ -150,23 +156,29 @@ function refreshQuality(
         return;
     }
     values.qualityFromStreams.value = false;
-    try {
-        const quality = selectQuality(store.state);
-        const list = quality?.videoRenditionList ?? [];
-        values.hasQuality.value = list.length > 0;
-        const selected = list.find((rendition) => rendition.selected) ?? null;
-        const shown = selected ?? quality?.activeVideoRendition ?? null;
-        values.qualityValue.value = selected?.id ?? 'auto';
-        values.qualityHint.value = shown?.height && shown.height > 0 ? `${shown.height}p` : 'Auto';
-        values.qualityOptions.value = [
-            { id: 'auto', label: 'Auto' },
-            ...list.map((rendition) => ({
-                id: rendition.id,
-                label: renditionLabel(rendition),
-            })),
-        ];
-    } catch (error) {
-        console.error('useSettingsState.refreshQuality:', error);
+    const read = guarded(
+        'useSettingsState.refreshQuality:',
+        () => {
+            const quality = selectQuality(store.state);
+            const list = quality?.videoRenditionList ?? [];
+            values.hasQuality.value = list.length > 0;
+            const selected = list.find((rendition) => rendition.selected) ?? null;
+            const shown = selected ?? quality?.activeVideoRendition ?? null;
+            values.qualityValue.value = selected?.id ?? 'auto';
+            values.qualityHint.value =
+                shown?.height && shown.height > 0 ? `${shown.height}p` : 'Auto';
+            values.qualityOptions.value = [
+                { id: 'auto', label: 'Auto' },
+                ...list.map((rendition) => ({
+                    id: rendition.id,
+                    label: renditionLabel(rendition),
+                })),
+            ];
+            return true;
+        },
+        false,
+    );
+    if (!read) {
         values.hasQuality.value = false;
     }
 }
@@ -186,20 +198,25 @@ function refreshCaptions(
     values: SettingsValues,
     menu: CaptionMenuState,
 ): void {
-    try {
-        const text = selectTextTrack(store.state);
-        const tracks = (text?.textTrackList ?? []).filter(
-            (track) => track.kind === 'captions' || track.kind === 'subtitles',
-        );
-        // Styled tracks draw in the overlay and have no engine track; the row
-        // exists whenever the room lists something the menu can show.
-        const styled = menu.tracks.filter((track) => isAssFormat(track.format));
-        values.hasCaptions.value = tracks.length + styled.length > 0;
-        const styledShown = assCaptionForSelection(menu.selection, menu.tracks);
-        const showing = tracks.find((track) => track.mode === 'showing');
-        values.captionsHint.value = styledShown?.label ?? showing?.label ?? 'Off';
-    } catch (error) {
-        console.error('useSettingsState.refreshCaptions:', error);
+    const read = guarded(
+        'useSettingsState.refreshCaptions:',
+        () => {
+            const text = selectTextTrack(store.state);
+            const tracks = (text?.textTrackList ?? []).filter(
+                (track) => track.kind === 'captions' || track.kind === 'subtitles',
+            );
+            // Styled tracks draw in the overlay and have no engine track; the row
+            // exists whenever the room lists something the menu can show.
+            const styled = menu.tracks.filter((track) => isAssFormat(track.format));
+            values.hasCaptions.value = tracks.length + styled.length > 0;
+            const styledShown = assCaptionForSelection(menu.selection, menu.tracks);
+            const showing = tracks.find((track) => track.mode === 'showing');
+            values.captionsHint.value = styledShown?.label ?? showing?.label ?? 'Off';
+            return true;
+        },
+        false,
+    );
+    if (!read) {
         values.hasCaptions.value = false;
     }
 }

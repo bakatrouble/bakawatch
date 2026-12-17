@@ -126,19 +126,18 @@ function promptCast(): void {
 
 onMounted(() => {
     store = findPlayerStore(rootRef.value);
-    try {
-        isChrome.value = typeof (globalThis as Record<string, unknown>).chrome !== 'undefined';
-    } catch (error) {
-        console.error('SkinTopControls.detectChrome:', error);
-        isChrome.value = false;
-    }
+    isChrome.value = guarded(
+        'SkinTopControls.detectChrome:',
+        () => typeof (globalThis as Record<string, unknown>).chrome !== 'undefined',
+        false,
+    );
     if (store) {
-        try {
-            unsubscribe = store.subscribe(refresh);
-        } catch (error) {
-            console.error('SkinTopControls.subscribeStore:', error);
-            unsubscribe = null;
-        }
+        const current = store;
+        unsubscribe = guarded(
+            'SkinTopControls.subscribeStore:',
+            () => current.subscribe(refresh),
+            null,
+        );
     }
     refresh();
 });

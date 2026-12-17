@@ -231,12 +231,12 @@ function attachStore(): void {
     if (!store) {
         return;
     }
-    try {
-        unsubscribe = store.subscribe(() => refreshState(store));
-    } catch (error) {
-        console.error('SkinSettingsMenu.attachStore:', error);
-        unsubscribe = null;
-    }
+    const current = store;
+    unsubscribe = guarded(
+        'SkinSettingsMenu.attachStore:',
+        () => current.subscribe(() => refreshState(current)),
+        null,
+    );
     refreshState(store);
 }
 

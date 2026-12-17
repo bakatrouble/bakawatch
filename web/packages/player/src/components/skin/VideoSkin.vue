@@ -3,7 +3,7 @@ video-player element owns the store; this div is // the layout container (media-
 queries are driven by a // ResizeObserver into breakpoint flags). The default slot carries the media
 // element from VideoJsPlayer.
 <script setup lang="ts">
-import { guarded } from '@bakawatch/shared/utils/guard.ts';
+import { guarded, guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import {
     ContainerElement,
     type VideoPlayerStore,
@@ -151,39 +151,41 @@ async function toggleFullscreen(): Promise<void> {
     if (!rootRef.value) {
         return;
     }
-    try {
-        if (!isFullscreen.value) {
-            menuOpen.value = false;
-        }
-        await toggleRootFullscreen();
-    } catch (error) {
-        console.error('VideoSkin.toggleFullscreen:', error);
-        // Fullscreen unavailable or denied.
-    }
+    // Fullscreen unavailable or denied: the error is logged and the skin stays as it is.
+    await guardedAsync(
+        async () => {
+            if (!isFullscreen.value) {
+                menuOpen.value = false;
+            }
+            await toggleRootFullscreen();
+        },
+        (error) => {
+            console.error('VideoSkin.toggleFullscreen:', error);
+        },
+    );
 }
 
 function subscribeStore(store: VideoPlayerStore): void {
-    try {
-        storeUnsubscribe = store.subscribe(() => {
-            refreshStarted();
-            refreshControls();
-        });
-    } catch (error) {
-        console.error('VideoSkin.subscribeStore:', error);
-        storeUnsubscribe = null;
-    }
+    storeUnsubscribe = guarded(
+        'VideoSkin.subscribeStore:',
+        () =>
+            store.subscribe(() => {
+                refreshStarted();
+                refreshControls();
+            }),
+        null,
+    );
 }
 
 function detectFullscreenSupport(): void {
-    try {
-        fullscreenSupported.value =
+    fullscreenSupported.value = guarded(
+        'VideoSkin.detectFullscreenSupport:',
+        () =>
             document.fullscreenEnabled ||
             (document as Document & { webkitFullscreenEnabled?: boolean })
-                .webkitFullscreenEnabled === true;
-    } catch (error) {
-        console.error('VideoSkin.detectFullscreenSupport:', error);
-        fullscreenSupported.value = false;
-    }
+                .webkitFullscreenEnabled === true,
+        false,
+    );
 }
 
 function syncInitialState(): void {
