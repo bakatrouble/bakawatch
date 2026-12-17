@@ -219,7 +219,7 @@ Returns `{ doTogglePaused, doSeekStep, doToggleFullscreen, onKeyDown }`.
 | `doSeekStep(seconds)` | `seekByAction(store, seconds)`; announces the target time (computed before the seek settles) | yes | `announce`, `flash` (kind `seek`, icon `chevron`) |
 | `doVolumeStep(delta)` | `setVolumeAction` with the clamped sum | no | `announce`, `flash` (kind `volume`) |
 | `doSpeedStep(up)` | Picks the next/previous entry of the sorted `playbackRates`; no-op at the ends | yes | `setPlaybackRateAction`, `announce`, `flash` (kind `status`) |
-| `doSeekPercent(percent)` | `seekToAction(percent/100 * duration)` when the duration is known | no | `announce` only (no flash) |
+| `doSeekPercent(percent)` | `seekToAction(percent/100 * duration)` when the duration is known | yes | `announce` only (no flash) |
 | `doToggleFullscreen()` | `emit('toggle-fullscreen')` | no | emit |
 | `doTogglePip()` | `selectPiP`, `requestPictureInPicture`/`exitPictureInPicture`, announces | no | PiP API call, `announce` |
 | `isEditable(target)` | True for `INPUT`, `TEXTAREA`, `SELECT`, `contentEditable`, or a target inside `[role="dialog"]`, `[role="slider"]`, `[role="radiogroup"]` | – | none |

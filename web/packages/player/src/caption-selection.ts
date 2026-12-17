@@ -12,8 +12,9 @@ export type CaptionSelection =
     | { kind: 'off' }
     | { kind: 'track'; id: string };
 
-// What a control-bar pick asks for. Tracks are named by label because the
-// engine only knows labels; the composable maps it to the app's track id.
+// What a control-bar pick asks for. Tracks are named by their engine label
+// (see engineLabels): the engine only knows labels, so that label must be
+// unique per track, and the composable maps it back to the app's track id.
 export type CaptionPick = { kind: 'off' } | { kind: 'on' } | { kind: 'track'; label: string };
 
 export const DEFAULT_CAPTION_SELECTION: CaptionSelection = { kind: 'default' };
@@ -84,6 +85,54 @@ export function languageOrdinal(track: CaptionChoice, tracks: readonly CaptionCh
         .findIndex((entry) => entry.id === track.id);
 }
 
+// The label the engine knows each track by, keyed by track id. The engine
+// (and the skin's track rows) identify a track only by label, so two tracks
+// with one label would be indistinguishable. The server names tracks by
+// language or language name, and yt-dlp can name two codes alike, so the
+// second and later duplicates get ` #n` (n counts from 2), the same rule the
+// Jellyfin list applies. Labels are unique across all tracks of the item,
+// styled ones included, and a suffix never reuses another track's label.
+export function engineLabels(tracks: readonly CaptionChoice[]): Map<string, string> {
+    const reserved = new Set(tracks.map((track) => track.label));
+    const assigned = new Set<string>();
+    const seen = new Map<string, number>();
+    const labels = new Map<string, string>();
+    for (const { id, label } of tracks) {
+        const count = (seen.get(label) ?? 0) + 1;
+        seen.set(label, count);
+        const unique =
+            count > 1
+                ? suffixedLabel(label, count, (name) => reserved.has(name) || assigned.has(name))
+                : label;
+        assigned.add(unique);
+        labels.set(id, unique);
+    }
+    return labels;
+}
+
+// `label #n` for the first n from `from` that `taken` does not refuse.
+function suffixedLabel(label: string, from: number, taken: (name: string) => boolean): string {
+    let number = from;
+    while (taken(`${label} #${number}`)) {
+        number += 1;
+    }
+    return `${label} #${number}`;
+}
+
+// The engine label of one track of the item (its own label when unlisted).
+export function engineLabelOf(track: CaptionChoice, tracks: readonly CaptionChoice[]): string {
+    return engineLabels(tracks).get(track.id) ?? track.label;
+}
+
+// The track the engine label names, or null when no track of the item has it.
+export function trackForEngineLabel(
+    label: string,
+    tracks: readonly CaptionChoice[],
+): CaptionChoice | null {
+    const labels = engineLabels(tracks);
+    return tracks.find((track) => labels.get(track.id) === label) ?? null;
+}
+
 // The engine label a selection shows, or null when captions are off.
 export function captionLabelForSelection(
     selection: CaptionSelection,
@@ -93,9 +142,11 @@ export function captionLabelForSelection(
         return null;
     }
     if (selection.kind === 'track') {
-        return tracks.find((track) => track.id === selection.id)?.label ?? null;
+        const track = tracks.find((entry) => entry.id === selection.id);
+        return track ? engineLabelOf(track, tracks) : null;
     }
-    return defaultCaptionTrack(tracks)?.label ?? null;
+    const fallback = defaultCaptionTrack(tracks);
+    return fallback ? engineLabelOf(fallback, tracks) : null;
 }
 
 // The styled (ASS/SSA) track the selection shows, which the overlay renders;
@@ -107,7 +158,7 @@ export function assCaptionForSelection(
     return assCaptionForLabel(captionLabelForSelection(selection, tracks), tracks);
 }
 
-// The styled track with this label, or null (no label, or a WebVTT track).
+// The styled track with this engine label, or null (no label, or a WebVTT track).
 export function assCaptionForLabel(
     label: string | null,
     tracks: readonly CaptionChoice[],
@@ -115,7 +166,8 @@ export function assCaptionForLabel(
     if (label === null) {
         return null;
     }
-    return tracks.find((track) => isAssFormat(track.format) && track.label === label) ?? null;
+    const track = trackForEngineLabel(label, tracks);
+    return track !== null && isAssFormat(track.format) ? track : null;
 }
 
 // The language a user's track pick records: the BCP-47 tag, or the label

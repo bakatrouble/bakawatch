@@ -24,6 +24,9 @@ let lastKey = '';
 let media: HTMLMediaElement | null = null;
 let boundTracks: TextTrack[] = [];
 let observer: MutationObserver | null = null;
+// The text track list events that change which tracks the element carries: 'change' for mode
+// flips, addtrack/removetrack for tracks added or dropped (see attachMediaListeners).
+const TRACK_LIST_EVENTS = ['change', 'addtrack', 'removetrack'] as const;
 // The second track: a WebVTT track kept 'hidden', so the browser draws nothing for it and its
 // cues are read here. Null when none is picked or the item has no such track.
 let secondaryTrack: TextTrack | null = null;
@@ -47,8 +50,8 @@ function cueFallback(cue: TextTrackCue): string {
             holder.append((cue as VTTCue).getCueAsHTML());
             return holder.textContent ?? '';
         }
-    } catch {
-        // No cue HTML; show nothing for this cue.
+    } catch (error) {
+        console.error('[skin-subtitles] reading cue HTML failed; cue shows empty', error);
     }
     return '';
 }
@@ -146,20 +149,23 @@ function unbind(): void {
     for (const track of boundTracks) {
         try {
             track.removeEventListener('cuechange', refresh);
-        } catch {
-            // Already torn down.
+        } catch (error) {
+            console.error('[skin-subtitles] removing a cue listener failed', error);
         }
     }
     boundTracks = [];
     try {
         media?.removeEventListener('timeupdate', refresh);
-    } catch {
-        // Already torn down.
+        media?.removeEventListener('loadedmetadata', rebind);
+    } catch (error) {
+        console.error('[skin-subtitles] removing media listeners failed', error);
     }
     try {
-        media?.textTracks?.removeEventListener('change', rebind);
-    } catch {
-        // Already torn down.
+        for (const type of TRACK_LIST_EVENTS) {
+            media?.textTracks?.removeEventListener(type, rebind);
+        }
+    } catch (error) {
+        console.error('[skin-subtitles] removing text track listeners failed', error);
     }
 }
 
@@ -167,21 +173,26 @@ function bindTrack(track: TextTrack): void {
     try {
         track.addEventListener('cuechange', refresh);
         boundTracks.push(track);
-    } catch {
-        // Track does not support events.
+    } catch (error) {
+        console.error('[skin-subtitles] adding a cue listener failed', error);
     }
 }
 
 function attachMediaListeners(mediaEl: HTMLMediaElement): void {
     try {
         mediaEl.addEventListener('timeupdate', refresh);
-    } catch {
-        // Element does not support events.
+        // A new source on the same element brings its own tracks: the second track is
+        // looked up again then (a <track> added to an element fires no 'change').
+        mediaEl.addEventListener('loadedmetadata', rebind);
+    } catch (error) {
+        console.error('[skin-subtitles] adding media listeners failed', error);
     }
     try {
-        mediaEl.textTracks.addEventListener('change', rebind);
-    } catch {
-        // List does not support events.
+        for (const type of TRACK_LIST_EVENTS) {
+            mediaEl.textTracks.addEventListener(type, rebind);
+        }
+    } catch (error) {
+        console.error('[skin-subtitles] adding text track listeners failed', error);
     }
 }
 
@@ -260,7 +271,11 @@ onMounted(() => {
         observer = new MutationObserver(() => findMedia());
         try {
             observer.observe(host, { childList: true, subtree: true });
-        } catch {
+        } catch (error) {
+            console.error(
+                '[skin-subtitles] observing the player for a new media element failed',
+                error,
+            );
             observer = null;
         }
     }
@@ -280,8 +295,8 @@ watch(
 onBeforeUnmount(() => {
     try {
         observer?.disconnect();
-    } catch {
-        // Already torn down.
+    } catch (error) {
+        console.error('[skin-subtitles] disconnecting the media observer failed', error);
     }
     observer = null;
     unbind();

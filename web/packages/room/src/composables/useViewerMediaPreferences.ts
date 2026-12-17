@@ -27,7 +27,9 @@ import {
     captionLabelForSelection,
     captionLanguageForTrack,
     captionSelectionForDevice,
+    engineLabels,
     languageOrdinal,
+    trackForEngineLabel,
 } from '@bakawatch/player/caption-selection.ts';
 import type { RoomPlayerApi } from '@bakawatch/player/components/RoomPlayer.vue';
 import { loadMediaChoice, saveMediaChoice } from '@bakawatch/player/media-choice-storage.ts';
@@ -187,8 +189,9 @@ function chooseAudio(state: ViewerMediaState, id: string): void {
     publishAudio(state);
 }
 
+// `label` is the engine label the menu shows (unique per track, see engineLabels).
 function trackSelection(state: ViewerMediaState, label: string): CaptionSelection | null {
-    const track = state.captions.value.find((entry) => entry.label === label) ?? null;
+    const track = trackForEngineLabel(label, state.captions.value);
     if (!track) {
         return null;
     }
@@ -255,7 +258,7 @@ function applyCaptionToPlayer(state: ViewerMediaState): void {
         return;
     }
     const wanted = captionLabelForSelection(state.captionSelection.value, state.captions.value);
-    const managed = new Set(state.captions.value.map((track) => track.label));
+    const managed = new Set(engineLabels(state.captions.value).values());
     for (const track of media.textTracks) {
         if (track instanceof TextTrack && managed.has(track.label)) {
             track.mode = wanted !== null && track.label === wanted ? 'showing' : 'disabled';

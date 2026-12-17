@@ -153,11 +153,15 @@ function applyVideoPip(store: VideoPlayerStore, announce: (message: string) => v
     }
     if (pip.isPictureInPicture) {
         announce('Exit picture in picture');
-        void pip.exitPictureInPicture()?.catch?.(() => {});
+        void pip.exitPictureInPicture()?.catch?.((error: unknown) => {
+            console.error('[skin-shortcuts] exiting picture in picture failed', error);
+        });
         return;
     }
     announce('Picture in picture');
-    void pip.requestPictureInPicture()?.catch?.(() => {});
+    void pip.requestPictureInPicture()?.catch?.((error: unknown) => {
+        console.error('[skin-shortcuts] requesting picture in picture failed', error);
+    });
 }
 
 function applyTransportKey(actions: ShortcutActions, key: string): boolean {
@@ -247,8 +251,8 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
                     label: willMute ? 'Muted' : 'Volume',
                     value: willMute ? '' : `${Math.round((vol?.volume ?? 1) * 100)}`,
                 });
-            } catch {
-                // Engine mid-rebuild.
+            } catch (error) {
+                console.error('[skin-shortcuts] player action failed', error);
             }
         },
 
@@ -262,8 +266,8 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
             }
             try {
                 applyVideoPip(store, options.announce);
-            } catch {
-                // Engine mid-rebuild.
+            } catch (error) {
+                console.error('[skin-shortcuts] player action failed', error);
             }
         },
 
@@ -277,8 +281,8 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
                 const time = selectTime(store.state);
                 const target = (time?.currentTime ?? 0) + seconds;
                 options.announce(`Seeked to ${formatTime(target, time?.duration ?? 0)}`);
-            } catch {
-                // Engine mid-rebuild.
+            } catch (error) {
+                console.error('[skin-shortcuts] player action failed', error);
             }
             options.flash({
                 icon: 'chevron',
@@ -294,7 +298,8 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
 
         seekPercent: (percent: number): void => {
             const store = options.store();
-            if (!store) {
+            // Guests cannot seek: the digit and Home/End keys are no-ops for them, as seekBy is.
+            if (!store || !options.canControl.value) {
                 return;
             }
             try {
@@ -306,8 +311,8 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
                         `Seeked to ${formatTime((percent / 100) * duration, duration)}`,
                     );
                 }
-            } catch {
-                // Engine mid-rebuild.
+            } catch (error) {
+                console.error('[skin-shortcuts] player action failed', error);
             }
         },
 
@@ -318,8 +323,8 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
             }
             try {
                 applySpeedStep({ announce: options.announce, flash: options.flash, store, up });
-            } catch {
-                // Engine mid-rebuild.
+            } catch (error) {
+                console.error('[skin-shortcuts] player action failed', error);
             }
         },
 
@@ -336,8 +341,8 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
                 togglePausedAction(store);
                 options.announce(willPlay ? 'Playing' : 'Paused');
                 reportPause(options, willPlay);
-            } catch {
-                // Engine mid-rebuild.
+            } catch (error) {
+                console.error('[skin-shortcuts] player action failed', error);
             }
         },
 
@@ -368,8 +373,8 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
                     label: 'Volume',
                     value: `${Math.round(next * 100)}`,
                 });
-            } catch {
-                // Engine mid-rebuild.
+            } catch (error) {
+                console.error('[skin-shortcuts] player action failed', error);
             }
         },
     };

@@ -17,6 +17,7 @@ import {
     assCaptionForLabel,
     assCaptionForSelection,
     captionLabelForSelection,
+    engineLabels,
     isAssFormat,
 } from '../../caption-selection';
 import type { ChapterMark } from '../../chapters';
@@ -125,7 +126,8 @@ let appliedHeight: number | null = null;
 function isSameOriginUrl(src: string): boolean {
     try {
         return new URL(src, window.location.href).origin === window.location.origin;
-    } catch {
+    } catch (error) {
+        console.error('[video-player] caption track URL did not parse; skipped', error);
         return false;
     }
 }
@@ -151,6 +153,10 @@ const playableCaptions = computed(() =>
         (track) => track.src !== '' && !isAssFormat(track.format) && isSameOriginUrl(track.src),
     ),
 );
+
+// The engine label of each caption track (unique across the item, so the
+// <track> label and every label lookup below name one track each).
+const trackLabels = computed(() => engineLabels(props.captions));
 
 function wantedCaptionLabel(): string | null {
     return captionLabelForSelection(props.caption, props.captions);
@@ -179,11 +185,13 @@ function isCaptionTrack(track: { kind: string }): boolean {
     return track.kind === 'captions' || track.kind === 'subtitles';
 }
 
+// Engine mid-rebuild: the next store update retries, so the failure is logged
+// and the caller returns without a change.
 function readQualityState(player: PlayerElement): QualityState | undefined {
     try {
         return selectQuality(player.store.state);
-    } catch {
-        // Engine mid-rebuild; the next store update retries.
+    } catch (error) {
+        console.error('[video-player] reading quality state failed', error);
         return undefined;
     }
 }
@@ -191,8 +199,8 @@ function readQualityState(player: PlayerElement): QualityState | undefined {
 function readCaptionState(player: PlayerElement): CaptionState | undefined {
     try {
         return selectTextTrack(player.store.state);
-    } catch {
-        // Engine mid-rebuild; the next store update retries.
+    } catch (error) {
+        console.error('[video-player] reading caption state failed', error);
         return undefined;
     }
 }
@@ -242,8 +250,8 @@ function syncQuality(): void {
         if (!adoptSelectedRendition(selected)) {
             pinWantedRendition(quality);
         }
-    } catch {
-        // Engine mid-rebuild; the next store update retries.
+    } catch (error) {
+        console.error('[video-player] syncing quality failed', error);
     }
 }
 
@@ -274,8 +282,8 @@ function applyCaptionSelection(
         }
         // Otherwise the wanted track has no entry yet; the next store
         // update retries.
-    } catch {
-        // Engine mid-rebuild; the next store update retries.
+    } catch (error) {
+        console.error('[video-player] applying caption selection failed', error);
     }
 }
 
@@ -292,7 +300,7 @@ function convergeCaptions(player: PlayerElement): void {
     if (!state) {
         return;
     }
-    const managed = new Set(props.captions.map((track) => track.label));
+    const managed = new Set(trackLabels.value.values());
     const showing = findShowingCaption(state.textTrackList, managed);
     const wanted = wantedCaptionLabel();
     if (wanted === (showing?.label ?? null)) {
@@ -360,7 +368,8 @@ onMounted(() => {
     if (player) {
         try {
             unsubscribe = player.store.subscribe(onStoreChange);
-        } catch {
+        } catch (error) {
+            console.error('[video-player] subscribing to the store failed', error);
             unsubscribe = null;
         }
     }
@@ -397,8 +406,8 @@ onBeforeUnmount(() => {
     if (unsubscribe) {
         try {
             unsubscribe();
-        } catch {
-            // Already torn down.
+        } catch (error) {
+            console.error('[video-player] store unsubscribe failed on unmount', error);
         }
         unsubscribe = null;
     }
@@ -450,7 +459,7 @@ defineExpose({
                         v-for="track in playableCaptions"
                         :key="track.id"
                         :kind="track.kind === 'captions' ? 'captions' : 'subtitles'"
-                        :label="track.label"
+                        :label="trackLabels.get(track.id) ?? track.label"
                         :srclang="track.language ?? undefined"
                         :src="track.src"
                     />

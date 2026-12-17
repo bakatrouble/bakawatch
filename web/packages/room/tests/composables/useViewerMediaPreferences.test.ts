@@ -8,8 +8,10 @@ import { useSwitchableAudio } from '@bakawatch/player/audio-choices.ts';
 import {
     CAPTIONS_OFF_SELECTION,
     DEFAULT_CAPTION_SELECTION,
+    captionLabelForSelection,
 } from '@bakawatch/player/caption-selection.ts';
 import { loadMediaChoice, saveMediaChoice } from '@bakawatch/player/media-choice-storage.ts';
+import { parseItemMediaChoices } from '@bakawatch/player/media-choices.ts';
 import { useDevicePrefsStore } from '@bakawatch/shared/stores/device-prefs.ts';
 import { createPinia, setActivePinia } from 'pinia';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -451,6 +453,44 @@ describe('useViewerMediaPreferences subtitle choice', () => {
         expect(sent).toEqual([]);
         expect(api.captionSelection.value).toEqual(DEFAULT_CAPTION_SELECTION);
         expect(useDevicePrefsStore().subtitlesEnabled).toBeNull();
+    });
+
+    it('picks the second of two same-labelled tracks by the label the menu shows for it', () => {
+        // Two tracks both named "English": the menu's row for the second one carries the
+        // engine label it is given, and the pick must select that track, not the first.
+        const twins = [
+            {
+                id: 'en-1',
+                isDefault: true,
+                kind: 'subtitles',
+                label: 'English',
+                language: 'en',
+                src: '/api/media/proxy/en1',
+            },
+            {
+                id: 'en-2',
+                isDefault: false,
+                kind: 'subtitles',
+                label: 'English',
+                language: 'en-GB',
+                src: '/api/media/proxy/en2',
+            },
+        ];
+        const { socket, sent, fire } = fakeSocket();
+        const api = mount(socket);
+        fire(captionSnapshot(twins));
+        const shownLabel = captionLabelForSelection(
+            { id: 'en-2', kind: 'track' },
+            parseItemMediaChoices({ textTracks: twins }).captions,
+        );
+        api.chooseCaption({ kind: 'track', label: shownLabel ?? '' });
+        expect(api.captionSelection.value).toEqual({ id: 'en-2', kind: 'track' });
+        expect(sent).toContainEqual({
+            itemId: ITEM,
+            roomId: 'room-1',
+            textTrackId: 'en-2',
+            type: 'viewer:media:preferences',
+        });
     });
 });
 

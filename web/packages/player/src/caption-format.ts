@@ -4,7 +4,7 @@
 // its source format (srt, vtt, ass, ssa).
 import { type ComputedRef, type InjectionKey, computed, inject, provide } from 'vue';
 
-import type { CaptionSelection } from './caption-selection';
+import { type CaptionSelection, engineLabels } from './caption-selection';
 import type { CaptionChoice } from './media-choices';
 
 export interface CaptionMenuState {
@@ -27,12 +27,14 @@ export function useCaptionMenu(): ComputedRef<CaptionMenuState> {
     );
 }
 
-// The format of each track by label; a track without a known format is left out.
+// The format of each track by its engine label (see engineLabels); a track
+// without a known format is left out.
 export function formatsByLabel(captions: readonly CaptionChoice[]): CaptionFormats {
     const formats = new Map<string, string>();
+    const labels = engineLabels(captions);
     for (const track of captions) {
         if (track.format !== '') {
-            formats.set(track.label, track.format);
+            formats.set(labels.get(track.id) ?? track.label, track.format);
         }
     }
     return formats;

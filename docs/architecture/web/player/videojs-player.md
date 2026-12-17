@@ -26,7 +26,7 @@ import '@videojs/html/video/player';
 | `useHls` | `boolean` | required | Extension-based HLS flag from the page |
 | `playbackRate` | `number` | required | Applied on `loadedmetadata` and on prop change |
 | `streams` | `StreamChoice[]` | `[]` | Height lookup for quality pinning |
-| `captions` | `CaptionChoice[]` | `[]` | Rendered as `<track>` children and matched by label |
+| `captions` | `CaptionChoice[]` | `[]` | Rendered as `<track>` children, labelled with their engine label (`engineLabels`, unique per item) and matched by it |
 | `streamId` | `string \| null` | `null` | Chosen stream, `null` = auto/ABR |
 | `caption` | `CaptionSelection` | `{ kind: 'default' }` | Three-state subtitle selection |
 | `mimeType` | `string \| null` | `null` | Explicit MIME for extensionless local sources |
@@ -82,7 +82,7 @@ targets the wrapper, while `getMediaElement` hands out the inner element for
 | --- | --- | --- |
 | `isSameOriginUrl(src)` | Parses against `window.location.href` and compares origins | none |
 | `playableCaptions` (computed) | Drops tracks with empty `src` or a cross-origin `src` | none |
-| `wantedCaptionLabel()` | `captionLabelForSelection(props.caption, props.captions)` | none |
+| `wantedCaptionLabel()` | `captionLabelForSelection(props.caption, props.captions)`: the engine label of the wanted track | none |
 | `streamIdForHeight(height)` | Inverse of `heightForStreamId` over `props.streams` | none |
 | `syncQuality()` | Converge the engine rendition to `props.streamId`, or adopt a skin pick | `quality.selectVideoRendition(...)`, `emit('stream-change')` |
 | `syncCaptions()` | Converge the showing managed caption track to `props.caption` | `text.selectSubtitlesTrack(...)` |
@@ -117,7 +117,8 @@ the store notifies, this component sees a selected rendition it did not pin, and
 `stream-change` with the matching stream id so the page persists the preference. `auto`
 releases the pin so ABR decides again.
 
-`syncCaptions()` only manages tracks whose labels are in `props.captions`; in-manifest
+`syncCaptions()` only manages tracks whose engine labels are in `props.captions` (the managed
+set is `engineLabels(props.captions)`, so a same-named pair is never confused); in-manifest
 tracks the server did not list are left alone. A wanted track with no engine entry yet
 (cross-origin skipped, or cues still loading) waits for the next store update.
 

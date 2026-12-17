@@ -6,6 +6,7 @@ import type { CaptionChoice } from '../src/media-choices';
 import {
     captionsHidden,
     secondaryCaptionFor,
+    secondaryMenuView,
     setSecondaryCaptionLabel,
 } from '../src/second-caption';
 
@@ -35,6 +36,18 @@ describe('the second track across items with different track sets', () => {
         expect(assCaptionForLabel(secondaryCaptionFor(primary), none)).toBeNull();
         // A pick that repeats the primary is not drawn twice.
         expect(secondaryCaptionFor('Spanish (ASS)')).toBeNull();
+        setSecondaryCaptionLabel(null);
+    });
+});
+
+describe('the second track menu', () => {
+    it('selects the picked track, not an unavailable row that shares its label', () => {
+        setSecondaryCaptionLabel('English #2');
+        const rows = [
+            { disabled: true, id: 'unavailable-0', label: 'English #2' },
+            { disabled: false, id: 'en-2', label: 'English #2' },
+        ];
+        expect(secondaryMenuView(rows, 'off', 'English').selected).toBe('en-2');
         setSecondaryCaptionLabel(null);
     });
 });

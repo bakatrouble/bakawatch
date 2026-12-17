@@ -67,11 +67,15 @@ export type CaptionPick = { kind: 'off' } | { kind: 'on' } | { kind: 'track'; la
 | `sameLanguage(left, right)` (internal) | Case-insensitive equality, also on the base subtag (`en` ≈ `en-US`) |
 | `matchesPreferredLanguage(track, preferred)` (internal) | By language when the track has one, else by label |
 | `captionSelectionForDevice(enabled, language, tracks)` | `off` → off; `null`/other → default; `on` → preferred-language track, else the item default, else the first track, else default |
-| `captionLabelForSelection(selection, tracks)` | Label of the chosen track, the default track's label for `default`, `null` for `off` |
+| `engineLabels(tracks)` | Engine label per track id: the server label, and the second and later tracks sharing a label get ` #n` (counted from 2, never reusing a label another track carries) |
+| `engineLabelOf(track, tracks)` / `trackForEngineLabel(label, tracks)` | One track's engine label; the track an engine label names (or `null`) |
+| `captionLabelForSelection(selection, tracks)` | Engine label of the chosen track, the default track's for `default`, `null` for `off` |
 | `captionLanguageForTrack(track)` | The BCP-47 tag, or the label when the track has no language |
 
-`CaptionPick` names tracks by **label**, because the player engine only knows labels; the
-preferences composable maps a label back to the app's track id.
+`CaptionPick` names tracks by **engine label**, because the player engine only knows labels.
+Engine labels are unique per item (`engineLabels`), so a label names one track: two tracks
+both called "English" are shown and picked as "English" and "English #2". The preferences
+composable maps the label back with `trackForEngineLabel`.
 
 Consumers: `RoomPlayer.vue` (prop default), `VideoJsPlayer.vue`
 (`wantedCaptionLabel`), `useViewerMediaPreferences`, `RoomPlayerArea.vue`.

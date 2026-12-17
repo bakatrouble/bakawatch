@@ -14,7 +14,13 @@ import { splitMenuEntries, useAutoDubbedAudioLabels } from '../../auto-tracks';
 import { requestCaptionPick, useUnavailableCaptions } from '../../caption-choices';
 import type { CaptionMenuState } from '../../caption-format';
 import { formatToneClass, formatsByLabel, useCaptionMenu } from '../../caption-format';
-import { assCaptionForSelection, isAssFormat } from '../../caption-selection';
+import {
+    assCaptionForSelection,
+    engineLabelOf,
+    isAssFormat,
+    trackForEngineLabel,
+} from '../../caption-selection';
+import type { CaptionChoice } from '../../media-choices';
 import {
     secondaryCaptionLabel,
     secondaryMenuView,
@@ -121,6 +127,11 @@ function captionBadge(
     return kind === 'captions' ? 'CC' : 'SUB';
 }
 
+// The name the server gave a row's engine label (the label itself when unlisted).
+function serverNameOf(engineLabel: string, captions: readonly CaptionChoice[]): string {
+    return trackForEngineLabel(engineLabel, captions)?.label ?? engineLabel;
+}
+
 function readTextEntries(
     playerStore: VideoPlayerStore,
     menu: CaptionMenuState,
@@ -131,9 +142,16 @@ function readTextEntries(
     );
     // Styled tracks have no engine track; the room's list supplies their rows.
     const styled = menu.tracks.filter((track) => isAssFormat(track.format));
+    // Rows carry unique engine labels, so the CC/SUB badge counts the names the
+    // server gave: it still tags tracks the server named alike.
     const counts = new Map<string, number>();
-    for (const track of [...tracks, ...styled]) {
-        counts.set(track.label, (counts.get(track.label) ?? 0) + 1);
+    const rowLabels = [
+        ...tracks.map((track) => track.label),
+        ...styled.map((track) => engineLabelOf(track, menu.tracks)),
+    ];
+    for (const label of rowLabels) {
+        const name = serverNameOf(label, menu.tracks);
+        counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     const list: MenuEntry[] = [
         {
@@ -146,7 +164,7 @@ function readTextEntries(
             note: null,
         },
         ...tracks.map((track) => ({
-            badge: captionBadge(counts, track.label, track.kind),
+            badge: captionBadge(counts, serverNameOf(track.label, menu.tracks), track.kind),
             disabled: false,
             id: track.id,
             kind: track.kind,
@@ -159,7 +177,7 @@ function readTextEntries(
             disabled: false,
             id: track.id,
             kind: track.kind,
-            label: track.label,
+            label: engineLabelOf(track, menu.tracks),
             language: track.language ?? null,
             note: null,
             styled: true,
@@ -177,7 +195,8 @@ function readTextEntries(
     const showing = tracks.find((track) => track.mode === 'showing');
     const styledShown = assCaptionForSelection(menu.selection, menu.tracks);
     if (secondary) {
-        return secondaryMenuView(list, OFF_ID, styledShown?.label ?? showing?.label ?? null);
+        const primary = styledShown ? engineLabelOf(styledShown, menu.tracks) : showing?.label;
+        return secondaryMenuView(list, OFF_ID, primary ?? null);
     }
     return { list, selected: styledShown?.id ?? showing?.id ?? OFF_ID };
 }
@@ -194,7 +213,8 @@ function readEntries(): { list: MenuEntry[]; selected: string } {
         return kindProp === 'audio'
             ? readAudioEntries(store)
             : readTextEntries(store, captionMenu.value);
-    } catch {
+    } catch (error) {
+        console.error('[skin-track-menu] reading the track list failed', error);
         return { list: [], selected: '' };
     }
 }
@@ -241,8 +261,8 @@ function select(entry: MenuEntry): void {
                 entry.id === OFF_ID ? { kind: 'off' } : { kind: 'track', label: entry.label },
             );
         }
-    } catch {
-        // Engine mid-rebuild; the next store update retries.
+    } catch (error) {
+        console.error('[skin-track-menu] applying the track pick failed', error);
     }
     void refresh();
 }
@@ -314,7 +334,8 @@ onMounted(() => {
     if (store) {
         try {
             unsubscribe = store.subscribe(refresh);
-        } catch {
+        } catch (error) {
+            console.error('[skin-track-menu] subscribing to the store failed', error);
             unsubscribe = null;
         }
     }
@@ -324,8 +345,8 @@ onMounted(() => {
 onBeforeUnmount(() => {
     try {
         unsubscribe?.();
-    } catch {
-        // Already torn down.
+    } catch (error) {
+        console.error('[skin-track-menu] store unsubscribe failed on unmount', error);
     }
     unsubscribe = null;
 });

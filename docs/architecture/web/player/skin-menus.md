@@ -136,8 +136,9 @@ Searchable list of audio or caption tracks, used inside the settings submenus.
 | audio, native | store `audioTrackList` with label fallback `language ?? 'Audio'` | the `enabled` track id |
 | captions | an `Off` row, then every `captions`/`subtitles` track, then one disabled row per unavailable label | the `showing` track id, else `off` |
 
-Caption rows get a badge when two tracks share a label: `CC` for `kind === 'captions'`,
-`SUB` otherwise. Unavailable (image) subtitles get ids `unavailable-<n>`, `disabled: true`
+Caption rows are named by their engine label (`engineLabels`: unique per item, so a second
+track named alike reads `English #2`). A row gets a badge when two tracks share the server's
+name: `CC` for `kind === 'captions'`, `SUB` otherwise. Unavailable (image) subtitles get ids `unavailable-<n>`, `disabled: true`
 and the note; they are visible but never selectable. Any throw returns an empty list.
 
 ### Functions
@@ -146,7 +147,7 @@ and the note; they are visible but never selectable. Any throw returns an empty 
 | --- | --- |
 | `refresh()` | `readEntries()` into `entries`/`selectedId`; closes the auto view when it became empty |
 | `openAuto()` / `goBack()` | Enter/leave the "Auto-generated" view, resetting the query |
-| `select(entry)` | Disabled → ignore. Audio with switchable renditions → `chooseSwitchableAudio(id)`. Native audio → `selectAudioTrack(id)`. Captions → `selectSubtitlesTrack(null \| id)` then `requestCaptionPick({kind:'off'} \| {kind:'track', label})`. Then `void refresh()` |
+| `select(entry)` | Disabled → ignore. Audio with switchable renditions → `chooseSwitchableAudio(id)`. Native audio → `selectAudioTrack(id)`. Captions → `selectSubtitlesTrack(null \| id)` then `requestCaptionPick({kind:'off'} \| {kind:'track', label: engine label})`. Then `void refresh()` |
 | `itemElements()` | `[data-menu-item]` elements under the root |
 | `onSearchKeydown` | ArrowDown focuses the first item; `Escape` clears a non-empty query |
 | `onListKeyDown` | ArrowUp/Down with wrap, Home/End; only when the event target itself carries `data-menu-item` |

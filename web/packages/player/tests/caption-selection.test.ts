@@ -10,6 +10,7 @@ import {
     captionLabelForSelection,
     captionLanguageForTrack,
     captionSelectionForDevice,
+    trackForEngineLabel,
 } from '../src/caption-selection';
 import type { CaptionChoice } from '../src/media-choices';
 
@@ -106,6 +107,43 @@ describe('captionLabelForSelection', () => {
         expect(captionLabelForSelection({ id: 'es-2', kind: 'track' }, TRACKS)).toBe('Spanish');
         // A stale id has no engine track to show.
         expect(captionLabelForSelection({ id: 'gone', kind: 'track' }, TRACKS)).toBeNull();
+    });
+});
+
+describe('duplicate caption labels', () => {
+    // Two tracks named alike (yt-dlp names two language codes the same way):
+    // the engine keys tracks by label, so each must still get its own label.
+    const DUPLICATES = [
+        track({ id: 'en-1', isDefault: true, label: 'English', language: 'en' }),
+        track({ id: 'en-2', label: 'English', language: 'en-GB' }),
+        track({ id: 'ass-3', label: 'English', language: 'en' }),
+    ];
+
+    it('gives every track a distinct engine label, the first keeping its own', () => {
+        const labels = DUPLICATES.map((entry) =>
+            captionLabelForSelection({ id: entry.id, kind: 'track' }, DUPLICATES),
+        );
+        expect(labels).toEqual(['English', 'English #2', 'English #3']);
+    });
+
+    it('resolves a control-bar pick to the track the viewer picked', () => {
+        const pickedSecond = captionLabelForSelection({ id: 'en-2', kind: 'track' }, DUPLICATES);
+        expect(pickedSecond).not.toBeNull();
+        expect(trackForEngineLabel(pickedSecond ?? '', DUPLICATES)?.id).toBe('en-2');
+        expect(trackForEngineLabel('English', DUPLICATES)?.id).toBe('en-1');
+    });
+
+    it('does not reuse a label another track already carries', () => {
+        const tricky = [
+            track({ id: 'a', label: 'English', language: 'en' }),
+            track({ id: 'b', label: 'English #2', language: 'en-US' }),
+            track({ id: 'c', label: 'English', language: 'en-GB' }),
+        ];
+        const labels = tricky.map((entry) =>
+            captionLabelForSelection({ id: entry.id, kind: 'track' }, tricky),
+        );
+        expect(new Set(labels).size).toBe(3);
+        expect(labels[1]).toBe('English #2');
     });
 });
 

@@ -69,8 +69,8 @@ re-draws the active cues so karaoke timing tags can dim words that are not reach
 | `cueFallback(cue)` | Text from `getCueAsHTML()` when available (no VTT payload), else `''` |
 | `cueLines(cue, now)` | Uses `VTTCue.text` when it is a string (`timedPieces(payload, cue.startTime)`), else the fallback as one piece; returns `karaokeLines(source, now)` |
 | `refresh()` | Walks `media.textTracks`, keeps `captions`/`subtitles` tracks with `mode === 'showing'`, collects `activeCues`, re-renders only when the JSON key changed |
-| `unbind()` | Removes `cuechange` from every bound track, `timeupdate` from the media, `change` from the track list |
-| `rebind()` | Unbinds, then binds `cuechange` on each caption/subtitle track, `timeupdate` on the media, `change` on `media.textTracks`, and refreshes |
+| `unbind()` | Removes `cuechange` from every bound track, `timeupdate` and `loadedmetadata` from the media, `change`/`addtrack`/`removetrack` from the track list |
+| `rebind()` | Unbinds, then binds `cuechange` on each caption/subtitle track, `timeupdate` and `loadedmetadata` on the media, `change`/`addtrack`/`removetrack` on `media.textTracks`, re-finds the second track, and refreshes. `loadedmetadata` and `addtrack` cover a new item on the same element: a `<track>` added to it fires no `change` |
 | `hideShadowCues(el)` | Adds `CUE_RULE` to `el.shadowRoot.adoptedStyleSheets` (created once) |
 | `findMedia()` | Resolves `closest('video-player')` → `querySelector('video, hlsjs-video')`; hides shadow cues; rebinds when the element changed |
 
@@ -108,8 +108,8 @@ Track selection does not happen here: it flows through the store
 
 ### Second subtitle track
 
-`second-caption.ts` holds the viewer's second track as a label (session-level, not stored with
-the item). Settings → "Second subtitles" lists the captions except the primary one (`SkinTrackMenu`
+`second-caption.ts` holds the viewer's second track as an engine label (session-level, not stored
+with the item; unique per item, see `engineLabels`). Settings → "Second subtitles" lists the captions except the primary one (`SkinTrackMenu`
 with `secondary`). A WebVTT second track is set to `mode = 'hidden'` by `SkinSubtitles`
 (`applySecondary()`): the browser draws nothing for it, its cues are read from `activeCues` and
 drawn in a box at the top of the player viewport when the style's `secondaryPosition` is `top` (its own layer), or in the bottom stack under the primary box when it is `bottom` (dialog's Second track toggle). A styled (ASS/SSA) second track gets its own `AssSubtitles`
