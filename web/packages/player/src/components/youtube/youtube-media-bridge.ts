@@ -4,6 +4,8 @@
 // provider→adapter push (syncMedia) and the room-rate pin. The room sync
 // itself (local-* emits, suppressUntil, applyActions) stays in
 // YoutubeIframePlayer; this file only translates between the two.
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
+
 import { type YTPlayer, setCaptionTrack, setQualityLevel } from '../../youtube-api';
 import type { YoutubeMediaController, YoutubeMediaElement } from './youtube-media';
 import { type YoutubeMediaError, snapshotFromPlayer } from './youtube-media-state';
@@ -46,13 +48,15 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
         const player = deps.getPlayer();
         const rate = deps.getPlaybackRate();
         if (player && Number.isFinite(rate) && rate > 0) {
-            try {
-                player.setPlaybackRate(rate);
-                syncMedia();
-            } catch (error) {
-                console.error('youtube-media-bridge.applyRoomRate:', error);
-                // Default rate stands; sync actions converge it.
-            }
+            // Default rate stands; sync actions converge it.
+            guarded(
+                'youtube-media-bridge.applyRoomRate:',
+                () => {
+                    player.setPlaybackRate(rate);
+                    syncMedia();
+                },
+                undefined,
+            );
         }
     }
 
@@ -62,15 +66,17 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
             return;
         }
         deps.markRemoteAction();
-        try {
-            deps.clearMediaError();
-            player.cueVideoById(videoId);
-            applyRoomRate();
-            syncMedia();
-        } catch (error) {
-            console.error('youtube-media-bridge.cueVideo:', error);
-            // The next snapshot rebuilds the player.
-        }
+        // The next snapshot rebuilds the player.
+        guarded(
+            'youtube-media-bridge.cueVideo:',
+            () => {
+                deps.clearMediaError();
+                player.cueVideoById(videoId);
+                applyRoomRate();
+                syncMedia();
+            },
+            undefined,
+        );
     }
 
     const controller: YoutubeMediaController = {
@@ -93,48 +99,54 @@ export function createYoutubeMediaBridge(deps: YoutubeMediaBridgeDeps): YoutubeM
             if (!player) {
                 return;
             }
-            try {
-                if (player.isMuted() !== muted) {
-                    if (muted) {
-                        player.mute();
-                    } else {
-                        player.unMute();
+            // Next poll converges.
+            guarded(
+                'youtube-media-bridge.setMuted:',
+                () => {
+                    if (player.isMuted() !== muted) {
+                        if (muted) {
+                            player.mute();
+                        } else {
+                            player.unMute();
+                        }
                     }
-                }
-                syncMedia();
-            } catch (error) {
-                console.error('youtube-media-bridge.setMuted:', error);
-                // Next poll converges.
-            }
+                    syncMedia();
+                },
+                undefined,
+            );
         },
         setPlaybackRate: (rate: number) => {
             const player = deps.getPlayer();
             if (!player) {
                 return;
             }
-            try {
-                player.setPlaybackRate(rate);
-                syncMedia();
-            } catch (error) {
-                console.error('youtube-media-bridge.setPlaybackRate:', error);
-                // Next poll converges.
-            }
+            // Next poll converges.
+            guarded(
+                'youtube-media-bridge.setPlaybackRate:',
+                () => {
+                    player.setPlaybackRate(rate);
+                    syncMedia();
+                },
+                undefined,
+            );
         },
         setVolume: (value01: number) => {
             const player = deps.getPlayer();
             if (!player) {
                 return;
             }
-            try {
-                player.setVolume(Math.round(value01 * 100));
-                if (value01 > 0 && player.isMuted()) {
-                    player.unMute();
-                }
-                syncMedia();
-            } catch (error) {
-                console.error('youtube-media-bridge.setVolume:', error);
-                // Next poll converges.
-            }
+            // Next poll converges.
+            guarded(
+                'youtube-media-bridge.setVolume:',
+                () => {
+                    player.setVolume(Math.round(value01 * 100));
+                    if (value01 > 0 && player.isMuted()) {
+                        player.unMute();
+                    }
+                    syncMedia();
+                },
+                undefined,
+            );
         },
     };
 

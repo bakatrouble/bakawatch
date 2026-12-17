@@ -159,23 +159,25 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
             if (!store) {
                 return;
             }
-            try {
-                const vol = selectVolume(store.state);
-                const willMute = !(vol?.muted || vol?.volume === 0);
-                toggleMutedAction(store);
-                options.announce(
-                    willMute ? 'Muted' : `Volume ${Math.round((vol?.volume ?? 1) * 100)}`,
-                );
-                options.flash({
-                    icon: `volume-${options.volumeLevel(vol?.volume ?? 1, willMute)}`,
-                    key: 0,
-                    kind: 'volume',
-                    label: willMute ? 'Muted' : 'Volume',
-                    value: willMute ? '' : `${Math.round((vol?.volume ?? 1) * 100)}`,
-                });
-            } catch (error) {
-                console.error('[skin-shortcuts] player action failed', error);
-            }
+            guarded(
+                '[skin-shortcuts] player action failed',
+                () => {
+                    const vol = selectVolume(store.state);
+                    const willMute = !(vol?.muted || vol?.volume === 0);
+                    toggleMutedAction(store);
+                    options.announce(
+                        willMute ? 'Muted' : `Volume ${Math.round((vol?.volume ?? 1) * 100)}`,
+                    );
+                    options.flash({
+                        icon: `volume-${options.volumeLevel(vol?.volume ?? 1, willMute)}`,
+                        key: 0,
+                        kind: 'volume',
+                        label: willMute ? 'Muted' : 'Volume',
+                        value: willMute ? '' : `${Math.round((vol?.volume ?? 1) * 100)}`,
+                    });
+                },
+                undefined,
+            );
         },
 
         pip: (): void => {
@@ -199,13 +201,15 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
                 return;
             }
             seekByAction(store, seconds);
-            try {
-                const time = selectTime(store.state);
-                const target = (time?.currentTime ?? 0) + seconds;
-                options.announce(`Seeked to ${formatTime(target, time?.duration ?? 0)}`);
-            } catch (error) {
-                console.error('[skin-shortcuts] player action failed', error);
-            }
+            guarded(
+                '[skin-shortcuts] player action failed',
+                () => {
+                    const time = selectTime(store.state);
+                    const target = (time?.currentTime ?? 0) + seconds;
+                    options.announce(`Seeked to ${formatTime(target, time?.duration ?? 0)}`);
+                },
+                undefined,
+            );
             options.flash({
                 icon: 'chevron',
                 key: 0,
@@ -224,18 +228,20 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
             if (!store || !options.canControl.value) {
                 return;
             }
-            try {
-                const time = selectTime(store.state);
-                const duration = time?.duration ?? 0;
-                if (duration > 0) {
-                    seekToAction(store, (percent / 100) * duration);
-                    options.announce(
-                        `Seeked to ${formatTime((percent / 100) * duration, duration)}`,
-                    );
-                }
-            } catch (error) {
-                console.error('[skin-shortcuts] player action failed', error);
-            }
+            guarded(
+                '[skin-shortcuts] player action failed',
+                () => {
+                    const time = selectTime(store.state);
+                    const duration = time?.duration ?? 0;
+                    if (duration > 0) {
+                        seekToAction(store, (percent / 100) * duration);
+                        options.announce(
+                            `Seeked to ${formatTime((percent / 100) * duration, duration)}`,
+                        );
+                    }
+                },
+                undefined,
+            );
         },
 
         speed: (up: boolean): void => {
@@ -258,15 +264,18 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
             if (!store || !options.canControl.value) {
                 return;
             }
-            try {
-                const playback = selectPlayback(store.state);
-                const willPlay = (playback?.paused && !playback?.autoplaying) || playback?.ended;
-                togglePausedAction(store);
-                options.announce(willPlay ? 'Playing' : 'Paused');
-                reportPause(options, willPlay);
-            } catch (error) {
-                console.error('[skin-shortcuts] player action failed', error);
-            }
+            guarded(
+                '[skin-shortcuts] player action failed',
+                () => {
+                    const playback = selectPlayback(store.state);
+                    const willPlay =
+                        (playback?.paused && !playback?.autoplaying) || playback?.ended;
+                    togglePausedAction(store);
+                    options.announce(willPlay ? 'Playing' : 'Paused');
+                    reportPause(options, willPlay);
+                },
+                undefined,
+            );
         },
 
         toggleSubtitles: (): void => {
@@ -284,21 +293,23 @@ export function useSkinShortcuts(options: SkinShortcutOptions) {
             if (!store) {
                 return;
             }
-            try {
-                const vol = selectVolume(store.state);
-                const next = Math.min(1, Math.max(0, (vol?.volume ?? 1) + delta));
-                setVolumeAction(store, next);
-                options.announce(`Volume ${Math.round(next * 100)}`);
-                options.flash({
-                    icon: `volume-${options.volumeLevel(next, false)}`,
-                    key: 0,
-                    kind: 'volume',
-                    label: 'Volume',
-                    value: `${Math.round(next * 100)}`,
-                });
-            } catch (error) {
-                console.error('[skin-shortcuts] player action failed', error);
-            }
+            guarded(
+                '[skin-shortcuts] player action failed',
+                () => {
+                    const vol = selectVolume(store.state);
+                    const next = Math.min(1, Math.max(0, (vol?.volume ?? 1) + delta));
+                    setVolumeAction(store, next);
+                    options.announce(`Volume ${Math.round(next * 100)}`);
+                    options.flash({
+                        icon: `volume-${options.volumeLevel(next, false)}`,
+                        key: 0,
+                        kind: 'volume',
+                        label: 'Volume',
+                        value: `${Math.round(next * 100)}`,
+                    });
+                },
+                undefined,
+            );
         },
     };
 

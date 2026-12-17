@@ -201,13 +201,15 @@ function syncQuality(): void {
         return;
     }
     const selected = quality.videoRenditionList.find((rendition) => rendition.selected) ?? null;
-    try {
-        if (!adoptSelectedRendition(selected)) {
-            pinWantedRendition(quality);
-        }
-    } catch (error) {
-        console.error('[video-player] syncing quality failed', error);
-    }
+    guarded(
+        '[video-player] syncing quality failed',
+        () => {
+            if (!adoptSelectedRendition(selected)) {
+                pinWantedRendition(quality);
+            }
+        },
+        undefined,
+    );
 }
 
 function syncCaptions(): void {

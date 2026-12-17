@@ -1,6 +1,7 @@
 // Poster image, buffering spinner, error dialog and title. Visibility // mirrors the packaged
 overlays; the spinner uses the shared spin animation.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
     UiCard,
@@ -76,24 +77,29 @@ function applyPlaybackState(): void {
 }
 
 function refresh(): void {
-    try {
-        applyPlaybackState();
-    } catch (error) {
-        console.error('SkinOverlays.refresh:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'SkinOverlays.refresh:',
+        () => {
+            applyPlaybackState();
+        },
+        undefined,
+    );
 }
 
 function dismissError(): void {
     if (!store) {
         return;
     }
-    try {
-        selectError(store.state)?.dismissError();
-    } catch (error) {
-        console.error('SkinOverlays.dismissError:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinOverlays.dismissError:',
+        () => {
+            selectError(current.state)?.dismissError();
+        },
+        undefined,
+    );
 }
 
 onMounted(() => {
@@ -110,12 +116,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinOverlays.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'SkinOverlays.unsubscribeStore:',
+        () => {
+            unsubscribe?.();
+        },
+        undefined,
+    );
     unsubscribe = null;
 });
 </script>

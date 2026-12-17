@@ -2,6 +2,7 @@
 volume popover behaviour. The slider is the shadcn UiSlider; its keys are taken here (0.05 a step)
 // so the window shortcuts do not also change the volume.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { UiSlider } from '@bakawatch/ui/components/slider/index.ts';
 import { type VideoPlayerStore, selectVolume } from '@videojs/html';
@@ -38,14 +39,17 @@ function refresh(): void {
     if (!store) {
         return;
     }
-    try {
-        const vol = selectVolume(store.state);
-        volume.value = Number.isFinite(vol?.volume) ? (vol?.volume as number) : 1;
-        muted.value = vol?.muted ?? volume.value === 0;
-    } catch (error) {
-        console.error('SkinVolumeControl.refresh:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinVolumeControl.refresh:',
+        () => {
+            const vol = selectVolume(current.state);
+            volume.value = Number.isFinite(vol?.volume) ? (vol?.volume as number) : 1;
+            muted.value = vol?.muted ?? volume.value === 0;
+        },
+        undefined,
+    );
 }
 
 function level(): 'off' | 'low' | 'high' {
@@ -118,12 +122,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinVolumeControl.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'SkinVolumeControl.unsubscribeStore:',
+        () => {
+            unsubscribe?.();
+        },
+        undefined,
+    );
     unsubscribe = null;
     openSoon.stop();
     closeSoon.stop();

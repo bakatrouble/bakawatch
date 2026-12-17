@@ -1,6 +1,7 @@
 // Shared player-skin helpers: store lookup, time formatting and
 // the action wrappers the Vue controls call. Each control subscribes to the
 // video-player store itself.
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import {
     type VideoPlayerStore,
     selectError,
@@ -38,12 +39,14 @@ export function dismissPlayerError(root: ParentNode | null): void {
     if (!store) {
         return;
     }
-    try {
-        selectError(store.state)?.dismissError();
-    } catch (error) {
-        console.error('usePlayerSkin.dismissPlayerError:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'usePlayerSkin.dismissPlayerError:',
+        () => {
+            selectError(store.state)?.dismissError();
+        },
+        undefined,
+    );
 }
 
 function pad2(value: number): string {
@@ -176,12 +179,14 @@ export function setPlaybackRateAction(store: VideoPlayerStore | null, rate: numb
     if (!store) {
         return;
     }
-    try {
-        selectPlaybackRate(store.state)?.setPlaybackRate(rate);
-    } catch (error) {
-        console.error('usePlayerSkin.setPlaybackRateAction:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'usePlayerSkin.setPlaybackRateAction:',
+        () => {
+            selectPlaybackRate(store.state)?.setPlaybackRate(rate);
+        },
+        undefined,
+    );
 }
 
 // The Speed row. A permitted viewer's pick is applied locally at once and sent
@@ -205,10 +210,12 @@ export function toggleSubtitlesAction(store: VideoPlayerStore | null): void {
         return;
     }
     captionsHidden.value = !captionsHidden.value;
-    try {
-        selectTextTrack(store.state)?.toggleSubtitles();
-    } catch (error) {
-        console.error('usePlayerSkin.toggleSubtitlesAction:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'usePlayerSkin.toggleSubtitlesAction:',
+        () => {
+            selectTextTrack(store.state)?.toggleSubtitles();
+        },
+        undefined,
+    );
 }

@@ -1,6 +1,7 @@
 // Top controls: cast, PiP and fullscreen buttons. Availability // hides or disables each button,
 mirroring the packaged buttons.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { type VideoPlayerStore, selectPiP, selectRemotePlayback } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -39,14 +40,17 @@ function refresh(): void {
     if (!store) {
         return;
     }
-    try {
-        refreshPip(store);
-        refreshDocumentPip();
-        refreshCast(store);
-    } catch (error) {
-        console.error('SkinTopControls.refresh:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinTopControls.refresh:',
+        () => {
+            refreshPip(current);
+            refreshDocumentPip();
+            refreshCast(current);
+        },
+        undefined,
+    );
 }
 
 function refreshPip(engine: VideoPlayerStore): void {
@@ -75,12 +79,15 @@ function togglePip(): void {
     if (!store) {
         return;
     }
-    try {
-        togglePictureInPicture(store);
-    } catch (error) {
-        console.error('SkinTopControls.togglePip:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinTopControls.togglePip:',
+        () => {
+            togglePictureInPicture(current);
+        },
+        undefined,
+    );
 }
 
 function togglePictureInPicture(engine: VideoPlayerStore): void {
@@ -103,15 +110,18 @@ function promptCast(): void {
     if (!store) {
         return;
     }
-    try {
-        const remote = selectRemotePlayback(store.state);
-        void remote?.promptRemotePlayback()?.catch?.((error: unknown) => {
-            console.error('SkinTopControls.promptCast (promise):', error);
-        });
-    } catch (error) {
-        console.error('SkinTopControls.promptCast:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinTopControls.promptCast:',
+        () => {
+            const remote = selectRemotePlayback(current.state);
+            void remote?.promptRemotePlayback()?.catch?.((error: unknown) => {
+                console.error('SkinTopControls.promptCast (promise):', error);
+            });
+        },
+        undefined,
+    );
 }
 
 onMounted(() => {
@@ -136,12 +146,14 @@ onMounted(() => {
 onBeforeUnmount(() => {
     // Move the player back into the page before Vue removes it.
     exitDocumentPip();
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinTopControls.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'SkinTopControls.unsubscribeStore:',
+        () => {
+            unsubscribe?.();
+        },
+        undefined,
+    );
     unsubscribe = null;
 });
 </script>

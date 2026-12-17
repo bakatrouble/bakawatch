@@ -39,15 +39,17 @@ export function useVideoJsControls(
                 return;
             }
             const media = getMedia();
-            try {
-                media?.play().catch((error: unknown) => {
-                    console.error('useVideoJsControls.reportRefused (promise):', error);
-                    // Still refused: no prompt; the clock re-check retries.
-                });
-            } catch (error) {
-                console.error('useVideoJsControls.reportRefused:', error);
-                // Media mid-rebuild; the next room:control tick retries.
-            }
+            // Media mid-rebuild; the next room:control tick retries.
+            guarded(
+                'useVideoJsControls.reportRefused:',
+                () => {
+                    media?.play().catch((error: unknown) => {
+                        console.error('useVideoJsControls.reportRefused (promise):', error);
+                        // Still refused: no prompt; the clock re-check retries.
+                    });
+                },
+                undefined,
+            );
         });
     }
 

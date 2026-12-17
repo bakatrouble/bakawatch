@@ -2,6 +2,7 @@
 may control playback can jump to its end. // The jump is a normal seek, so the room follows it like
 any other seek.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { type VideoPlayerStore, selectTime } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -32,13 +33,16 @@ function readState(): void {
     if (!store) {
         return;
     }
-    try {
-        const time = selectTime(store.state)?.currentTime;
-        currentTime.value = Number.isFinite(time) ? (time ?? 0) : 0;
-    } catch (error) {
-        console.error('SkinSponsorSkip.readState:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinSponsorSkip.readState:',
+        () => {
+            const time = selectTime(current.state)?.currentTime;
+            currentTime.value = Number.isFinite(time) ? (time ?? 0) : 0;
+        },
+        undefined,
+    );
 }
 
 function onSkip(): void {
@@ -62,12 +66,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinSponsorSkip.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'SkinSponsorSkip.unsubscribeStore:',
+        () => {
+            unsubscribe?.();
+        },
+        undefined,
+    );
     unsubscribe = null;
 });
 </script>

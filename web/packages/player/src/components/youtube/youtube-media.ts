@@ -5,6 +5,7 @@
 // muted, playbackRate, readyState, error, videoRenditions, textTracks) and
 // forwards store writes through YoutubeMediaController. Events follow the
 // diff in youtube-media-state so the skin sees a native-like element.
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { MediaAttachMixin as mediaAttachMixin } from '@videojs/html';
 
 import { YoutubeCaptionTrackList, YoutubeVideoRenditionList } from './youtube-media-lists';
@@ -165,23 +166,27 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         this.pausedValue = false;
         this.endedValue = false;
         this.dispatchEvent(new Event('play'));
-        try {
-            this.controller?.play();
-        } catch (error) {
-            console.error('youtube-media.play:', error);
-            // Provider mid-rebuild; the next room:control tick retries.
-        }
+        // Provider mid-rebuild; the next room:control tick retries.
+        guarded(
+            'youtube-media.play:',
+            () => {
+                this.controller?.play();
+            },
+            undefined,
+        );
     }
 
     pause(): void {
         this.pausedValue = true;
         this.dispatchEvent(new Event('pause'));
-        try {
-            this.controller?.pause();
-        } catch (error) {
-            console.error('youtube-media.pause:', error);
-            // Provider mid-rebuild; the next room:control tick retries.
-        }
+        // Provider mid-rebuild; the next room:control tick retries.
+        guarded(
+            'youtube-media.pause:',
+            () => {
+                this.controller?.pause();
+            },
+            undefined,
+        );
     }
 
     // -- time -------------------------------------------------------------
@@ -194,12 +199,14 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         this.seekTargetValue = target;
         this.seekStartedAtValue = Date.now();
         this.dispatchEvent(new Event('seeking'));
-        try {
-            this.controller?.seek(target);
-        } catch (error) {
-            console.error('youtube-media.currentTime:', error);
-            // Provider mid-rebuild; the settle timeout releases the store.
-        }
+        // Provider mid-rebuild; the settle timeout releases the store.
+        guarded(
+            'youtube-media.currentTime:',
+            () => {
+                this.controller?.seek(target);
+            },
+            undefined,
+        );
     }
 
     get duration(): number {
@@ -215,12 +222,14 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         const clamped = Math.min(1, Math.max(0, next));
         this.volumeValue = clamped;
         this.dispatchEvent(new Event('volumechange'));
-        try {
-            this.controller?.setVolume(clamped);
-        } catch (error) {
-            console.error('youtube-media.volume:', error);
-            // Next poll converges.
-        }
+        // Next poll converges.
+        guarded(
+            'youtube-media.volume:',
+            () => {
+                this.controller?.setVolume(clamped);
+            },
+            undefined,
+        );
     }
 
     get muted(): boolean {
@@ -230,12 +239,14 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
     set muted(next: boolean) {
         this.mutedValue = next;
         this.dispatchEvent(new Event('volumechange'));
-        try {
-            this.controller?.setMuted(next);
-        } catch (error) {
-            console.error('youtube-media.muted:', error);
-            // Next poll converges.
-        }
+        // Next poll converges.
+        guarded(
+            'youtube-media.muted:',
+            () => {
+                this.controller?.setMuted(next);
+            },
+            undefined,
+        );
     }
 
     get defaultMuted(): boolean {
@@ -255,12 +266,14 @@ export class YoutubeMediaElement extends mediaAttachMixin(HTMLElement) {
         const clamped = clampPlaybackRate(next);
         this.playbackRateValue = clamped;
         this.dispatchEvent(new Event('ratechange'));
-        try {
-            this.controller?.setPlaybackRate(clamped);
-        } catch (error) {
-            console.error('youtube-media.playbackRate:', error);
-            // Next poll converges.
-        }
+        // Next poll converges.
+        guarded(
+            'youtube-media.playbackRate:',
+            () => {
+                this.controller?.setPlaybackRate(clamped);
+            },
+            undefined,
+        );
     }
 
     get defaultPlaybackRate(): number {

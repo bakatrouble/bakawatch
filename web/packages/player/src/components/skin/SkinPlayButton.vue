@@ -1,6 +1,7 @@
 // Bar play/pause button (and the big center variant): rest/play/pause // icons with the packaged
 state visibility, drawn with the shadcn UiButton.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { type VideoPlayerStore, selectPlayback } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -47,15 +48,18 @@ function refresh(): void {
     if (!store) {
         return;
     }
-    try {
-        const playback = selectPlayback(store.state);
-        paused.value = playback?.paused ?? true;
-        ended.value = playback?.ended ?? false;
-        started.value = playback?.started ?? false;
-    } catch (error) {
-        console.error('SkinPlayButton.refresh:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinPlayButton.refresh:',
+        () => {
+            const playback = selectPlayback(current.state);
+            paused.value = playback?.paused ?? true;
+            ended.value = playback?.ended ?? false;
+            started.value = playback?.started ?? false;
+        },
+        undefined,
+    );
 }
 
 function onClick(): void {
@@ -81,12 +85,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinPlayButton.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'SkinPlayButton.unsubscribeStore:',
+        () => {
+            unsubscribe?.();
+        },
+        undefined,
+    );
     unsubscribe = null;
 });
 </script>

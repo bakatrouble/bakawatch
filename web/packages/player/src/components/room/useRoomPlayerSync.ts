@@ -8,6 +8,7 @@ import {
     logPlayerTransition,
 } from '@bakawatch/shared/telemetry/events.ts';
 import { recordMediaSpan } from '@bakawatch/shared/telemetry/media-span.ts';
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { onUnmounted } from 'vue';
 
 import { mediaSnapshot, playerLog } from '../../playerLog';
@@ -276,12 +277,14 @@ class RoomSync {
             lockoutMs: REMOTE_SEEK_LOCKOUT_MS,
             ...mediaSnapshot(mediaElementOf(handle)),
         });
-        try {
-            this.applyActionToHandle(handle, action);
-        } catch (error) {
-            console.error('useRoomPlayerSync.getPresenceState:', error);
-            // Provider mid-rebuild; the next room:control tick retries.
-        }
+        // Provider mid-rebuild; the next room:control tick retries.
+        guarded(
+            'useRoomPlayerSync.getPresenceState:',
+            () => {
+                this.applyActionToHandle(handle, action);
+            },
+            undefined,
+        );
     }
 
     private applyActionToHandle(handle: VideoJsPlayerApi, action: SyncAction): void {

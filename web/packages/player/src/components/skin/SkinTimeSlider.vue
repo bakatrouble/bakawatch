@@ -1,6 +1,7 @@
 // Time slider: rail, buffered range, fill, thumb, hover preview bubble // with the pointer time.
 Pointer and keyboard input seek through the // player store; ARIA mirrors the packaged slider.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiSlider } from '@bakawatch/ui/components/slider/index.ts';
 import { type VideoPlayerStore, selectBuffer, selectTime } from '@videojs/html';
 import { useElementSize } from '@vueuse/core';
@@ -120,16 +121,19 @@ function readState(): void {
     if (!store) {
         return;
     }
-    try {
-        const time = selectTime(store.state);
-        currentTime.value = Number.isFinite(time?.currentTime) ? (time?.currentTime ?? 0) : 0;
-        duration.value = Number.isFinite(time?.duration) ? (time?.duration ?? 0) : 0;
-        const buffer = selectBuffer(store.state);
-        bufferedEnd.value = maxBufferedEnd((buffer?.buffered ?? []) as [number, number][]);
-    } catch (error) {
-        console.error('SkinTimeSlider.readState:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinTimeSlider.readState:',
+        () => {
+            const time = selectTime(current.state);
+            currentTime.value = Number.isFinite(time?.currentTime) ? (time?.currentTime ?? 0) : 0;
+            duration.value = Number.isFinite(time?.duration) ? (time?.duration ?? 0) : 0;
+            const buffer = selectBuffer(current.state);
+            bufferedEnd.value = maxBufferedEnd((buffer?.buffered ?? []) as [number, number][]);
+        },
+        undefined,
+    );
 }
 
 function percentFromEvent(event: PointerEvent | MouseEvent): number {
@@ -187,12 +191,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinTimeSlider.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'SkinTimeSlider.unsubscribeStore:',
+        () => {
+            unsubscribe?.();
+        },
+        undefined,
+    );
     unsubscribe = null;
 });
 </script>

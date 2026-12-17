@@ -263,12 +263,14 @@ function applyActions(actions: SyncAction[]): void {
     }
     suppressUntil = Date.now() + REMOTE_SEEK_LOCKOUT_MS;
     for (const action of actions) {
-        try {
-            applyAction(action);
-        } catch (error) {
-            console.error('YoutubeIframePlayer.applyActions:', error);
-            // Provider mid-rebuild; the next room:control tick retries.
-        }
+        // Provider mid-rebuild; the next room:control tick retries.
+        guarded(
+            'YoutubeIframePlayer.applyActions:',
+            () => {
+                applyAction(action);
+            },
+            undefined,
+        );
     }
 }
 
@@ -367,12 +369,14 @@ onMounted(() => {
 onUnmounted(() => {
     pausePoll();
     disposeSeekPreview();
-    try {
-        player?.destroy();
-    } catch (error) {
-        console.error('YoutubeIframePlayer.destroy:', error);
-        // Already gone.
-    }
+    // Already gone.
+    guarded(
+        'YoutubeIframePlayer.destroy:',
+        () => {
+            player?.destroy();
+        },
+        undefined,
+    );
     player = null;
 });
 

@@ -5,6 +5,7 @@
 // retried once without the attribute, playback first.
 
 import { recordMediaSpan } from '@bakawatch/shared/telemetry/media-span.ts';
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { type Ref, nextTick, ref } from 'vue';
 
 import type { PlayableMedia } from './useVideoJsControls';
@@ -143,16 +144,18 @@ function assignSource(
     if (!media) {
         return;
     }
-    try {
-        if (state.isHlsMedia.value) {
-            (media as HlsJsMedia).source = { src: source.src, type: source.type };
-        } else {
-            (media as HTMLVideoElement).src = source.src;
-        }
-    } catch (error) {
-        console.error('useVideoSource.assignSource:', error);
-        // Media mid-rebuild; the next snapshot retries.
-    }
+    // Media mid-rebuild; the next snapshot retries.
+    guarded(
+        'useVideoSource.assignSource:',
+        () => {
+            if (state.isHlsMedia.value) {
+                (media as HlsJsMedia).source = { src: source.src, type: source.type };
+            } else {
+                (media as HTMLVideoElement).src = source.src;
+            }
+        },
+        undefined,
+    );
 }
 
 async function applyLoadedSource(

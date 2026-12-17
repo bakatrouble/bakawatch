@@ -2,6 +2,7 @@
 playback starts); on coarse pointers the seek // buttons join it once started. Mirrors the packaged
 visibility rules.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { type VideoPlayerStore, selectPlayback } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -28,14 +29,17 @@ function refresh(): void {
     if (!store) {
         return;
     }
-    try {
-        const playback = selectPlayback(store.state);
-        started.value = playback?.started ?? false;
-        buffering.value = playback?.waiting ?? false;
-    } catch (error) {
-        console.error('SkinCenterControls.refresh:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinCenterControls.refresh:',
+        () => {
+            const playback = selectPlayback(current.state);
+            started.value = playback?.started ?? false;
+            buffering.value = playback?.waiting ?? false;
+        },
+        undefined,
+    );
 }
 
 // The big play button is shown only until the first playback starts; afterwards the centre
@@ -71,12 +75,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinCenterControls.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'SkinCenterControls.unsubscribeStore:',
+        () => {
+            unsubscribe?.();
+        },
+        undefined,
+    );
     unsubscribe = null;
 });
 </script>

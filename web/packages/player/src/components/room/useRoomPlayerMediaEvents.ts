@@ -3,6 +3,7 @@
 // buffering state kept by useRoomPlayerSync.
 
 import { reportUiError } from '@bakawatch/shared/telemetry/ui-error.ts';
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { type Ref, watch } from 'vue';
 
 import { mediaSnapshot, playerLog } from '../../playerLog';
@@ -260,12 +261,14 @@ function createEndHandlers(context: MediaEventContext) {
         // The saved volume and mute, not a forced unmute: a mute the viewer chose stays.
         context.volume.apply();
         sync.markEcho('play');
-        try {
-            handle.play();
-        } catch (error) {
-            console.error('useRoomPlayerMediaEvents.resumeFromPrompt:', error);
-            // Media mid-rebuild; the prompt stays until the next play succeeds.
-        }
+        // Media mid-rebuild; the prompt stays until the next play succeeds.
+        guarded(
+            'useRoomPlayerMediaEvents.resumeFromPrompt:',
+            () => {
+                handle.play();
+            },
+            undefined,
+        );
     }
 
     return { onAutoplayBlocked, onEnded, resumeFromPrompt };

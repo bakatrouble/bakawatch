@@ -165,28 +165,31 @@ function select(entry: MenuEntry): void {
     if (!store || entry.disabled) {
         return;
     }
-    try {
-        if (secondary) {
-            setSecondaryCaptionLabel(entry.id === OFF_ID ? null : entry.label);
-        } else if (kindProp === 'audio' && switchable.published.value.length > 0) {
-            chooseSwitchableAudio(entry.id);
-        } else if (kindProp === 'audio') {
-            selectAudioTrack(store.state)?.selectAudioTrack(entry.id);
-        } else if (entry.styled === true) {
-            // The engine has no track for it: clear the engine's choice and let the room pick by label.
-            selectTextTrack(store.state)?.selectSubtitlesTrack(null);
-            requestCaptionPick({ kind: 'track', label: entry.label });
-        } else {
-            selectTextTrack(store.state)?.selectSubtitlesTrack(
-                entry.id === OFF_ID ? null : entry.id,
-            );
-            requestCaptionPick(
-                entry.id === OFF_ID ? { kind: 'off' } : { kind: 'track', label: entry.label },
-            );
-        }
-    } catch (error) {
-        console.error('[skin-track-menu] applying the track pick failed', error);
-    }
+    const current = store;
+    guarded(
+        '[skin-track-menu] applying the track pick failed',
+        () => {
+            if (secondary) {
+                setSecondaryCaptionLabel(entry.id === OFF_ID ? null : entry.label);
+            } else if (kindProp === 'audio' && switchable.published.value.length > 0) {
+                chooseSwitchableAudio(entry.id);
+            } else if (kindProp === 'audio') {
+                selectAudioTrack(current.state)?.selectAudioTrack(entry.id);
+            } else if (entry.styled === true) {
+                // The engine has no track for it: clear the engine's choice and let the room pick by label.
+                selectTextTrack(current.state)?.selectSubtitlesTrack(null);
+                requestCaptionPick({ kind: 'track', label: entry.label });
+            } else {
+                selectTextTrack(current.state)?.selectSubtitlesTrack(
+                    entry.id === OFF_ID ? null : entry.id,
+                );
+                requestCaptionPick(
+                    entry.id === OFF_ID ? { kind: 'off' } : { kind: 'track', label: entry.label },
+                );
+            }
+        },
+        undefined,
+    );
     void refresh();
 }
 

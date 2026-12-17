@@ -1,6 +1,7 @@
 // Store-derived state for the settings menu: quality, audio, captions and speed. The menu
 // component owns open and submenu state; this file reads the player store and keeps the
 // labels and option lists in sync.
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import {
     type VideoPlayerStore,
     selectAudioTrack,
@@ -204,15 +205,17 @@ function refreshCaptions(
 }
 
 function refreshSpeed(store: VideoPlayerStore, values: SettingsValues): void {
-    try {
-        const rate = selectPlaybackRate(store.state);
-        values.speedValue.value = rate?.playbackRate ?? 1;
-        values.speedHint.value = `${values.speedValue.value}×`;
-        if (rate && rate.playbackRates.length > 0) {
-            values.speedOptions.value = rate.playbackRates;
-        }
-    } catch (error) {
-        console.error('useSettingsState.refreshSpeed:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'useSettingsState.refreshSpeed:',
+        () => {
+            const rate = selectPlaybackRate(store.state);
+            values.speedValue.value = rate?.playbackRate ?? 1;
+            values.speedHint.value = `${values.speedValue.value}×`;
+            if (rate && rate.playbackRates.length > 0) {
+                values.speedOptions.value = rate.playbackRates;
+            }
+        },
+        undefined,
+    );
 }

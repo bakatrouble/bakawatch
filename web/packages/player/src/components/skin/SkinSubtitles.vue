@@ -157,46 +157,56 @@ function unbind(): void {
         );
     }
     boundTracks = [];
-    try {
-        media?.removeEventListener('timeupdate', refresh);
-        media?.removeEventListener('loadedmetadata', rebind);
-    } catch (error) {
-        console.error('[skin-subtitles] removing media listeners failed', error);
-    }
-    try {
-        for (const type of TRACK_LIST_EVENTS) {
-            media?.textTracks?.removeEventListener(type, rebind);
-        }
-    } catch (error) {
-        console.error('[skin-subtitles] removing text track listeners failed', error);
-    }
+    guarded(
+        '[skin-subtitles] removing media listeners failed',
+        () => {
+            media?.removeEventListener('timeupdate', refresh);
+            media?.removeEventListener('loadedmetadata', rebind);
+        },
+        undefined,
+    );
+    guarded(
+        '[skin-subtitles] removing text track listeners failed',
+        () => {
+            for (const type of TRACK_LIST_EVENTS) {
+                media?.textTracks?.removeEventListener(type, rebind);
+            }
+        },
+        undefined,
+    );
 }
 
 function bindTrack(track: TextTrack): void {
-    try {
-        track.addEventListener('cuechange', refresh);
-        boundTracks.push(track);
-    } catch (error) {
-        console.error('[skin-subtitles] adding a cue listener failed', error);
-    }
+    guarded(
+        '[skin-subtitles] adding a cue listener failed',
+        () => {
+            track.addEventListener('cuechange', refresh);
+            boundTracks.push(track);
+        },
+        undefined,
+    );
 }
 
 function attachMediaListeners(mediaEl: HTMLMediaElement): void {
-    try {
-        mediaEl.addEventListener('timeupdate', refresh);
-        // A new source on the same element brings its own tracks: the second track is
-        // looked up again then (a <track> added to an element fires no 'change').
-        mediaEl.addEventListener('loadedmetadata', rebind);
-    } catch (error) {
-        console.error('[skin-subtitles] adding media listeners failed', error);
-    }
-    try {
-        for (const type of TRACK_LIST_EVENTS) {
-            mediaEl.textTracks.addEventListener(type, rebind);
-        }
-    } catch (error) {
-        console.error('[skin-subtitles] adding text track listeners failed', error);
-    }
+    guarded(
+        '[skin-subtitles] adding media listeners failed',
+        () => {
+            mediaEl.addEventListener('timeupdate', refresh);
+            // A new source on the same element brings its own tracks: the second track is
+            // looked up again then (a <track> added to an element fires no 'change').
+            mediaEl.addEventListener('loadedmetadata', rebind);
+        },
+        undefined,
+    );
+    guarded(
+        '[skin-subtitles] adding text track listeners failed',
+        () => {
+            for (const type of TRACK_LIST_EVENTS) {
+                mediaEl.textTracks.addEventListener(type, rebind);
+            }
+        },
+        undefined,
+    );
 }
 
 function rebind(): void {

@@ -1,6 +1,7 @@
 // Captions toggle button. Hidden when the store has no caption tracks, // mirroring the packaged
 captions button availability.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { type VideoPlayerStore, selectTextTrack } from '@videojs/html';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
@@ -20,17 +21,21 @@ function refresh(): void {
     if (!store) {
         return;
     }
-    try {
-        const text = selectTextTrack(store.state);
-        const tracks = (text?.textTrackList ?? []).filter(
-            (track) => track.kind === 'captions' || track.kind === 'subtitles',
-        );
-        available.value = tracks.length > 0;
-        active.value = text?.subtitlesShowing ?? tracks.some((track) => track.mode === 'showing');
-    } catch (error) {
-        console.error('SkinCaptionsButton.refresh:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinCaptionsButton.refresh:',
+        () => {
+            const text = selectTextTrack(current.state);
+            const tracks = (text?.textTrackList ?? []).filter(
+                (track) => track.kind === 'captions' || track.kind === 'subtitles',
+            );
+            available.value = tracks.length > 0;
+            active.value =
+                text?.subtitlesShowing ?? tracks.some((track) => track.mode === 'showing');
+        },
+        undefined,
+    );
 }
 
 onMounted(() => {
@@ -47,12 +52,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinCaptionsButton.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'SkinCaptionsButton.unsubscribeStore:',
+        () => {
+            unsubscribe?.();
+        },
+        undefined,
+    );
     unsubscribe = null;
 });
 

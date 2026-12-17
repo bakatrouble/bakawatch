@@ -1,6 +1,7 @@
 // Time displays: current time value plus the remaining/duration toggle // button. Formatting
 mirrors the packaged time element.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { type VideoPlayerStore, selectBuffer, selectTime } from '@videojs/html';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
@@ -39,15 +40,18 @@ function refresh(): void {
     if (!store) {
         return;
     }
-    try {
-        const time = selectTime(store.state);
-        currentTime.value = Number.isFinite(time?.currentTime) ? (time?.currentTime ?? 0) : 0;
-        duration.value = Number.isFinite(time?.duration) ? (time?.duration ?? 0) : 0;
-        rangeEnd.value = rangeEndFor(store, time);
-    } catch (error) {
-        console.error('SkinTimeDisplay.refresh:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    const current = store;
+    guarded(
+        'SkinTimeDisplay.refresh:',
+        () => {
+            const time = selectTime(current.state);
+            currentTime.value = Number.isFinite(time?.currentTime) ? (time?.currentTime ?? 0) : 0;
+            duration.value = Number.isFinite(time?.duration) ? (time?.duration ?? 0) : 0;
+            rangeEnd.value = rangeEndFor(current, time);
+        },
+        undefined,
+    );
 }
 
 function toggle(): void {
@@ -68,12 +72,14 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinTimeDisplay.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'SkinTimeDisplay.unsubscribeStore:',
+        () => {
+            unsubscribe?.();
+        },
+        undefined,
+    );
     unsubscribe = null;
 });
 </script>

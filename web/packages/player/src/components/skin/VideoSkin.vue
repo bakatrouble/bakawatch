@@ -3,6 +3,7 @@ video-player element owns the store; this div is // the layout container (media-
 queries are driven by a // ResizeObserver into breakpoint flags). The default slot carries the media
 // element from VideoJsPlayer.
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import {
     ContainerElement,
     type VideoPlayerStore,
@@ -123,12 +124,14 @@ function refreshStarted(): void {
     if (!store) {
         return;
     }
-    try {
-        started.value = selectPlayback(store.state)?.started ?? false;
-    } catch (error) {
-        console.error('VideoSkin.refreshStarted:', error);
-        // Engine mid-rebuild.
-    }
+    // Engine mid-rebuild.
+    guarded(
+        'VideoSkin.refreshStarted:',
+        () => {
+            started.value = selectPlayback(store.state)?.started ?? false;
+        },
+        undefined,
+    );
 }
 
 function refreshControls(): void {
@@ -205,12 +208,14 @@ onMounted(() => {
 onBeforeUnmount(() => {
     releaseLock?.();
     releaseLock = null;
-    try {
-        storeUnsubscribe?.();
-    } catch (error) {
-        console.error('VideoSkin.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down.
+    guarded(
+        'VideoSkin.unsubscribeStore:',
+        () => {
+            storeUnsubscribe?.();
+        },
+        undefined,
+    );
     storeUnsubscribe = null;
 });
 
