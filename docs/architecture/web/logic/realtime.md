@@ -116,6 +116,14 @@ answers with a fresh `room:snapshot`). No-op when no `joinInput` exists. It does
 **not** change the URL; the caller does that. A join is never a create: the
 renamed slug is live, so the join joins it.
 
+A rejoin under a different id also **retires** the room it left: its id joins
+`leftRoomIds`. Frames still in flight for that id can arrive on this socket
+before or after the new room's snapshot (the server fans presence out late), so
+`dispatch` drops every frame whose `roomId` is in `leftRoomIds` (presence,
+control, capabilities, playlist answers, a late `room:snapshot`). Rejoining an id
+removes it from the set; `connect()` clears the set. A rejoin under the same id
+retires nothing.
+
 ### Fields
 
 | Field | Type | Meaning |

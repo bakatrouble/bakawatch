@@ -11,7 +11,7 @@
 import { addPlaylistLocal } from '@bakawatch/api/http/playlist.ts';
 import type { RoomSocket, WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { ApiError } from '@bakawatch/api/types.ts';
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 import {
     type FsFileHandle,
@@ -365,8 +365,9 @@ export function useLocalShare(
         // read itself). Records with a usable handle become re-grant candidates;
         // records whose handle is gone surface a missing-handle notice.
         refreshRestore: async (): Promise<void> => {
-            const records = await loadPersistedRecords(getRoomId());
-            if (records === null) {
+            const roomId = getRoomId();
+            const records = await loadPersistedRecords(roomId);
+            if (records === null || getRoomId() !== roomId) {
                 return;
             }
             const missing = records.filter((record) => !record.handle).length;
@@ -397,13 +398,20 @@ export function useLocalShare(
         },
 
         regrantAll: async (): Promise<void> => {
-            const records = await loadPersistedRecords(getRoomId());
+            const roomId = getRoomId();
+            const records = await loadPersistedRecords(roomId);
+            if (getRoomId() !== roomId) {
+                return;
+            }
             if (records === null) {
                 restoreNotice.value = 'Could not read the saved file handles.';
                 return;
             }
             const byId = new Map(records.map((record) => [record.localMediaId, record]));
             const outcome = await regrantCandidates(restoreCandidates.value, byId);
+            if (getRoomId() !== roomId) {
+                return;
+            }
             restoreCandidates.value = outcome.remaining;
             restoreNotice.value = pendingAccessNotice(outcome.remaining.length, outcome.failed);
         },
@@ -488,6 +496,13 @@ export function useLocalShare(
         ops.dispose(offRead);
     });
     onMounted(() => {
+        void ops.refreshRestore();
+    });
+    // Restore candidates are per room: drop the list of the room being left
+    // and read the one the page moved to.
+    watch(getRoomId, () => {
+        restoreCandidates.value = [];
+        restoreNotice.value = '';
         void ops.refreshRestore();
     });
 

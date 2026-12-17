@@ -30,6 +30,14 @@ flowchart LR
 The panel never renders from REST answers: every mutation's visible effect comes
 from the next `room:snapshot`, delivered as the `items` prop.
 
+Room-scoped state follows the room id. `usePlaylist` clears its preview, import,
+and add feedback when the room changes, and ignores a `playlist:preview:result`
+that answers no request of its own, so a late reply cannot reopen the import
+dialog on the new room. The import and add answers of a room being left are not
+applied to the new one. `useLocalShare` clears its restore candidates and notice
+on a room change and reads the new room's persisted handles; its async reads
+check the room id again before they write.
+
 ## `PlaylistPanel.vue`
 
 Purpose: the room playlist — add form (mutating roles only), local-share
@@ -43,6 +51,7 @@ Props:
 | `canMutate` | `boolean` | owner/co-host: shows the forms and row actions |
 | `controller` | `PlaylistController` | `usePlaylist` instance owned by the page |
 | `share` | `LocalShareController \| null` (optional) | `useLocalShare` instance or null |
+| `loading` | `boolean` (optional) | the room's first snapshot is pending: the empty list shows loading rows, not "No items yet." |
 
 Emits: none ("snapshot fan-out refreshes the list, so the panel emits no change
 events", per the comment). Exposes: nothing.

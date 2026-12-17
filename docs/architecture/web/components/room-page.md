@@ -246,6 +246,14 @@ Notes:
 
 - `connected` is `socket.status === 'open'`; `snapshotSeen` is set by the first
   `room:snapshot`. Senders that need a joined viewer check both.
+- A room switch (the route id changes while the page stays mounted, for example
+  from My rooms) is a rejoin: `useRoomConnection` resets `snapshotSeen`, empties
+  the room shell, and calls `socket.rejoin(next)`, which retires the old id (see
+  [realtime.md](../logic/realtime.md)). The store resets the room's content, presence,
+  and viewer state in the same flush (`ensureRoom`). Until the new snapshot arrives,
+  `RoomSidebarBody` passes `loading` (`!snapshotSeen`) to the playlist and
+  `viewersLoading` (`!snapshotSeen || !presenceLoaded`) to the viewers strip, so no
+  empty-room copy flashes for a room that has not answered yet.
 - A join refused as `room_not_found` shows the not-found state (toast "This room does
   not exist.", leave to `/`). Any other rejected join that is not a password error
   becomes a toast ("Cannot join this room") and the page stays as it is.

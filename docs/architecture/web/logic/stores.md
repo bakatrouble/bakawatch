@@ -85,7 +85,7 @@ player-sync math is delegated to `web/app/player/*`.
 | `snapshotItems` | `PlaylistSnapshotItem[] \| null` | Playlist from the latest snapshot (`null` until one arrives). |
 | `actionLogEntries` | `ActionLogEntry[]` | Action log from the latest snapshot, newest first. |
 | `playback` | `RoomPlayback \| null` | Shared playback anchor from the latest applied `room:control`. |
-| `presenceEntries` | `PresenceEntry[]` | Raw batch entries. |
+| `presenceEntries` | `PresenceEntry[] \| null` | Raw batch entries; `null` until the room's first `presence:batch` (reset to `null` on a room change). |
 | `participantInfo` | `ParticipantInfo` (`Map<userId, {name, role}>`) | Names/roles from the snapshot. |
 | `seekPreview`, `seekPreviewText`, `clearSeekPreview`, `showSeekPreview` | from `useSeekPreview()` | Another viewer's live scrub overlay and its 5 s timer. |
 | `seekerNames` | `Map<string, string>` | Display names keyed by user id (snapshot). |
@@ -112,7 +112,8 @@ Two non-reactive locals live in the store closure:
 | `currentName` | Label for the current item. | `currentItem.name`, else `fallbackItems[0].name`, else `'Nothing queued'`. |
 | `advanceOnEndedId` | Item id to advance after end-of-media, or `null`. | `null` before a snapshot; otherwise `advanceTargetForEnded(items, currentItem?.id ?? '')`. |
 | `currentSrc` | Player source URL. | `''` when no item/URL; `playableUrl ?? sourceUrl` through `buildLocalSource(playable, viewerCapability)`; `''` when that returns `null`. |
-| `presenceUsers` | Users-strip cards. | `buildPresenceUsers(presenceEntries, participantInfo, selfUid)`. |
+| `presenceUsers` | Users-strip cards. | `buildPresenceUsers(presenceEntries ?? [], participantInfo, selfUid)`. |
+| `presenceLoaded` | `boolean` | `presenceEntries !== null`: this room's first presence batch has arrived. |
 | `isHls` | Whether `currentSrc` looks like HLS. | `/\.m3u8(?:[?#]\|$)/i`. |
 | `roomRate` | Playback rate. | `playback?.playbackRate ?? 1`. |
 | `sponsorMarks` | Overlay marks for the current item. | `visibleSponsorMarks(currentItem?.sponsorSegments ?? [], sponsorSettings)`. |

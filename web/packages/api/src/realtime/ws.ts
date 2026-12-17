@@ -115,11 +115,16 @@ export class RoomSocket {
     // Set by a room:deleted frame. The room is gone, so no reconnect may send
     // room:join again (the rejoin would be refused as room_not_found anyway).
     private roomGone = false;
+    // Rooms this socket left by a rejoin. Their frames can still arrive after
+    // the new room's snapshot (the server fans presence out late), so they are
+    // dropped for as long as the socket stays on another room.
+    private leftRoomIds = new Set<string>();
 
     connect(join: RoomJoinInput): void {
         this.closed = false;
         this.joinRejected = false;
         this.roomGone = false;
+        this.leftRoomIds.clear();
         this.joinInput = { ...join };
         this.open();
     }
@@ -249,6 +254,10 @@ export class RoomSocket {
         if (!this.joinInput) {
             return;
         }
+        if (this.joinInput.roomId !== roomId) {
+            this.leftRoomIds.add(this.joinInput.roomId);
+            this.leftRoomIds.delete(roomId);
+        }
         this.joinInput = { ...this.joinInput, roomId };
         if (this.client?.isOpen) {
             this.sendJoin(this.joinInput);
@@ -349,6 +358,9 @@ export class RoomSocket {
     }
 
     private dispatch(message: ServerMessage | WireMessage): void {
+        if (this.isLeftRoomFrame(message)) {
+            return;
+        }
         if (message.type === 'room:deleted') {
             // The server closes member sockets after this frame; the close
             // must not start a reconnect (the room is gone).
@@ -373,6 +385,12 @@ export class RoomSocket {
         this.handlers.get('*')?.forEach((handler) => {
             handler(message as WireMessage);
         });
+    }
+
+    // True for a frame of a room this socket left (see leftRoomIds).
+    private isLeftRoomFrame(message: ServerMessage | WireMessage): boolean {
+        const { roomId } = message as WireMessage;
+        return typeof roomId === 'string' && this.leftRoomIds.has(roomId);
     }
 
     private clearReconnectTimer(): void {

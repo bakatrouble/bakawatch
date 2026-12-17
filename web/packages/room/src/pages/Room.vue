@@ -159,6 +159,7 @@ const {
     roomRate,
     playback,
     youtubeIframe,
+    presenceLoaded,
     presenceUsers,
     seekPreviewText,
     remotePointers,
@@ -357,6 +358,8 @@ defineExpose({ handleRoomDeleted: connection.handleRoomDeleted });
                                 :users="presenceUsers"
                                 :viewer-role="role"
                                 :moderation="moderation"
+                                :loading="!snapshotSeen"
+                                :viewers-loading="!snapshotSeen || !presenceLoaded"
                             />
                         </div>
                     </aside>

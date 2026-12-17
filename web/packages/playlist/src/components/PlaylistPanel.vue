@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import LoadingRows from '@bakawatch/common/components/LoadingRows.vue';
 import { useErrorToast } from '@bakawatch/core/composables/useErrorToast.ts';
 import { UiBadge } from '@bakawatch/ui/components/badge/index.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
@@ -32,6 +33,8 @@ const {
     canMutate: boolean;
     controller: PlaylistController;
     share?: LocalShareController | null;
+    // The room's first snapshot is still on its way: no empty-room copy yet.
+    loading?: boolean;
 }>();
 
 const { rows, dragId, canDrag, bindRow, onPointerDown } = usePlaylistDrag<PlaylistSnapshotItem>({
@@ -196,6 +199,7 @@ function onRegrant(): void {
                         @pointerdown="onPointerDown($event, item.id, index)"
                     />
                 </ul>
+                <loading-rows v-else-if="loading" label="Loading playlist" :rows="3" class="p-4" />
                 <p v-else class="p-4 text-sm text-muted-foreground">
                     {{
                         items.length === 0

@@ -1,9 +1,10 @@
 // Viewers at the bottom of the room sidebar: the total count, then one row per viewer. // A viewer
-the clicker may moderate opens a menu (owner only: role and kick); everyone else's row is read-only.
-Data comes from the room feed's presenceUsers.
+the clicker may moderate opens a menu (owner only: role and kick); everyone else's // row is
+read-only. Data comes from the room feed's presenceUsers.
 <script setup lang="ts">
 import type { ParticipantRole } from '@bakawatch/api/http/rooms.ts';
 import type { RoomRole } from '@bakawatch/api/realtime/wire-types.ts';
+import LoadingRows from '@bakawatch/common/components/LoadingRows.vue';
 import { serverNowEstimateMs } from '@bakawatch/player/server-clock.ts';
 import {
     DropdownMenu,
@@ -23,7 +24,12 @@ import RoomPresenceRow from './RoomPresenceRow.vue';
 
 const ROLE_OPTIONS: ParticipantRole[] = ['owner', 'cohost', 'guest'];
 
-const { viewerRole } = defineProps<{ users: PresenceUser[]; viewerRole: RoomRole | null }>();
+const { viewerRole } = defineProps<{
+    users: PresenceUser[];
+    viewerRole: RoomRole | null;
+    // The room's first snapshot has not arrived yet: show loading, not "0 viewers".
+    loading?: boolean;
+}>();
 const emit = defineEmits<{
     setRole: [userId: string, role: ParticipantRole];
     kick: [userId: string];
@@ -68,6 +74,7 @@ function onRoleChecked(user: PresenceUser, role: ParticipantRole, checked: boole
 <template>
     <section class="room-presence" aria-label="Viewers" data-testid="room-viewers">
         <p
+            v-if="!loading"
             class="room-presence-total"
             :aria-label="`${users.length} viewers`"
             data-testid="room-presence-total"
@@ -129,6 +136,7 @@ function onRoleChecked(user: PresenceUser, role: ParticipantRole, checked: boole
                 </div>
             </li>
         </ul>
+        <loading-rows v-else-if="loading" label="Loading viewers" :rows="2" row-class="h-6" />
         <p v-else class="text-sm text-muted-foreground">No viewers yet.</p>
     </section>
 </template>

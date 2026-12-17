@@ -27,6 +27,11 @@ const { panelTab } = defineProps<{
     users: PresenceUser[];
     viewerRole: RoomRole | null;
     moderation: ReturnType<typeof useParticipantModeration>;
+    // The room's first snapshot has not arrived yet: the playlist shows its
+    // loading state, not the empty-room copy.
+    loading: boolean;
+    // No presence batch for this room yet: the viewers strip shows loading.
+    viewersLoading: boolean;
 }>();
 
 // Tab order decides the slide direction: a later tab slides in from the right.
@@ -61,6 +66,7 @@ watch(
                     :can-mutate="canMutate"
                     :controller="playlist"
                     :share="share"
+                    :loading="loading"
                 />
                 <room-action-log v-else class="min-h-0 flex-1" embedded />
             </div>
@@ -69,6 +75,7 @@ watch(
     <room-presence
         v-if="!sheetMode || panelTab === 'watchers'"
         :users="users"
+        :loading="viewersLoading"
         :viewer-role="viewerRole"
         @set-role="moderation.setRole"
         @kick="moderation.kick"

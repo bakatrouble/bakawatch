@@ -20,7 +20,7 @@ import {
 } from '@bakawatch/api/http/playlist.ts';
 import type { RoomSocket, WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { ApiError } from '@bakawatch/api/types.ts';
-import { type Ref, onUnmounted, ref } from 'vue';
+import { type Ref, onUnmounted, ref, watch } from 'vue';
 
 import {
     type PlaylistImportResult,
@@ -83,6 +83,11 @@ function reportFailure(state: PlaylistState, error: unknown): void {
 }
 
 function onPreviewResult(state: PlaylistState, message: WireMessage): void {
+    // Only an answer to a preview this controller asked for: a late reply
+    // after the room changed (or after a dismiss) must not reopen the dialog.
+    if (!state.previewPending.value) {
+        return;
+    }
     const parsed = parsePlaylistPreview(message);
     if (!parsed) {
         return;
@@ -144,15 +149,21 @@ async function runImport(
     previewId: string,
     entryIds: string[],
 ): Promise<boolean> {
+    const roomId = state.getRoomId();
     state.importError.value = '';
     state.importPending.value = true;
     try {
-        const response = await importPlaylist(state.getRoomId(), previewId, entryIds);
-        applyImportOutcome(state, response.outcome);
+        const response = await importPlaylist(roomId, previewId, entryIds);
+        // The answer of a room this page has left must not show on the new one.
+        if (state.getRoomId() === roomId) {
+            applyImportOutcome(state, response.outcome);
+        }
         return true;
     } catch (error) {
-        state.importError.value = error instanceof ApiError ? error.message : 'Import failed.';
-        state.importPending.value = false;
+        if (state.getRoomId() === roomId) {
+            state.importError.value = error instanceof ApiError ? error.message : 'Import failed.';
+            state.importPending.value = false;
+        }
         return false;
     }
 }
@@ -178,6 +189,12 @@ function clearPreview(state: PlaylistState): void {
     state.importError.value = '';
 }
 
+// The room changed: nothing from the room being left stays on screen.
+function resetRoomFeedback(state: PlaylistState): void {
+    clearPreview(state);
+    state.addError.value = '';
+}
+
 // POST /api/rooms/{id}/playlist/items {url} — single-URL add,
 // owner/co-host only. The snapshot fan-out renders the new row. A
 // series or season link answers playlist-preview-required: it opens the
@@ -186,12 +203,13 @@ async function addUrl(state: PlaylistState, url: string): Promise<boolean> {
     if (url.trim() === '') {
         return false;
     }
+    const roomId = state.getRoomId();
     state.addError.value = '';
     try {
-        await addPlaylistUrl(state.getRoomId(), url.trim());
+        await addPlaylistUrl(roomId, url.trim());
         return true;
     } catch (error) {
-        return handleAddError(state, url, error);
+        return state.getRoomId() === roomId ? handleAddError(state, url, error) : false;
     }
 }
 
@@ -286,6 +304,8 @@ export function usePlaylist(
     );
     const offError = socket.on('room:error', (message) => onRoomError(state, message));
     onUnmounted(() => dispose(offPreview, offError));
+    // Preview, import and add feedback belong to the room they were made in.
+    watch(getRoomId, () => resetRoomFeedback(state));
 
     return {
         addError: state.addError,

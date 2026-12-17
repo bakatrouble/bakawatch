@@ -221,3 +221,90 @@ describe('RoomSocket reconnect', () => {
         });
     });
 });
+
+// A frame as the bridged client delivers it: the room id on the envelope and
+// in the payload.
+function serverFrame(type: string, roomId: string) {
+    return { payload: { roomId }, roomId, type };
+}
+
+// A rejoin under another room: frames still in flight for the room left
+// reach the socket before the new room's snapshot, and must not reach the page.
+describe('RoomSocket rejoin', () => {
+    let socket: RoomSocket | null = null;
+
+    beforeAll(() => {
+        vi.stubGlobal('window', globalThis);
+    });
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        mock.created.length = 0;
+        mock.sent.length = 0;
+        socket = null;
+    });
+
+    afterEach(() => {
+        socket?.close();
+        vi.useRealTimers();
+    });
+
+    async function joined(roomId: string): Promise<RoomSocket> {
+        socket = new RoomSocket();
+        socket.connect({ roomId, sessionKind: 'room' });
+        await flush();
+        return socket;
+    }
+
+    it('drops the frames of the room it left', async () => {
+        const live = await joined('room-a');
+        const rooms: string[] = [];
+        live.on('presence:batch', (message) => rooms.push(String(message.roomId)));
+
+        live.rejoin('room-b');
+        const [client] = mock.created;
+        client?.emit('presence:batch', serverFrame('presence:batch', 'room-a'));
+        client?.emit('presence:batch', serverFrame('presence:batch', 'room-b'));
+
+        expect(rooms).toEqual(['room-b']);
+    });
+
+    it('drops a late snapshot of the room it left and takes the new room snapshot', async () => {
+        const live = await joined('room-a');
+        const snapshots: string[] = [];
+        live.on('room:snapshot', (message) => snapshots.push(String(message.roomId)));
+
+        live.rejoin('room-b');
+        const [client] = mock.created;
+        client?.emit('room:snapshot', serverFrame('room:snapshot', 'room-a'));
+        client?.emit('room:snapshot', serverFrame('room:snapshot', 'room-b'));
+
+        expect(snapshots).toEqual(['room-b']);
+    });
+
+    it('drops a late frame of the room it left, after the new room snapshot', async () => {
+        const live = await joined('room-a');
+        const rooms: string[] = [];
+        live.on('presence:batch', (message) => rooms.push(String(message.roomId)));
+
+        live.rejoin('room-b');
+        const [client] = mock.created;
+        client?.emit('room:snapshot', serverFrame('room:snapshot', 'room-b'));
+        client?.emit('presence:batch', serverFrame('presence:batch', 'room-a'));
+        client?.emit('presence:batch', serverFrame('presence:batch', 'room-b'));
+
+        expect(rooms).toEqual(['room-b']);
+    });
+
+    it('a rejoin under the same room id drops nothing', async () => {
+        const live = await joined('room-a');
+        const rooms: string[] = [];
+        live.on('presence:batch', (message) => rooms.push(String(message.roomId)));
+
+        live.rejoin('room-a');
+        const [client] = mock.created;
+        client?.emit('presence:batch', serverFrame('presence:batch', 'room-a'));
+
+        expect(rooms).toEqual(['room-a']);
+    });
+});

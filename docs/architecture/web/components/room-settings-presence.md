@@ -169,7 +169,9 @@ the next snapshot; the switch and selects render from `settings`.
 Purpose: the viewers section at the bottom of the sidebar (or the Watchers tab
 in the sheet): total count, one row per viewer, moderation menu where allowed.
 
-Props: `users: PresenceUser[]`, `viewerRole: RoomRole | null`. Emits:
+Props: `users: PresenceUser[]`, `viewerRole: RoomRole | null`, `loading?: boolean`
+(the room's first presence batch is pending: the count is hidden and loading rows
+show in place of the list; `RoomSidebarBody` passes `viewersLoading`). Emits:
 `setRole(userId, role: ParticipantRole)`, `kick(userId)`. Exposes: nothing.
 
 Children: `DropdownMenu`, `RoomPresenceRow`, `UsersIcon`.
@@ -199,7 +201,8 @@ Template: section `aria-label="Viewers"`, count with `aria-label="N viewers"`,
 a list of rows; a row with menu items is a `<button>` (`aria-label="Actions for
 <name>"`, hover background) wrapping `RoomPresenceRow` inside a dropdown that
 opens upward (`side: 'top'`, `align: 'start'`); otherwise a plain div. "No
-viewers yet." when empty.
+viewers yet." only once the room's presence batch has arrived and it is empty;
+while `loading` the count is hidden and two loading rows show.
 
 Moderation semantics (`presence-view.ts`): no actions on your own row, none for
 guests; the owner may change role of guests/co-hosts and kick anyone but the

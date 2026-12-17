@@ -133,7 +133,8 @@ function createRoomState() {
         fallbackItems = ref<PlaylistSnapshotItem[]>([]),
         participantInfo = ref<ParticipantInfo>(new Map()),
         playback = ref<RoomPlayback | null>(null),
-        presenceEntries = ref<PresenceEntry[]>([]),
+        // Null until this room's first presence batch: "no batch yet" is not "no viewers".
+        presenceEntries = ref<PresenceEntry[] | null>(null),
         seekerNames = ref(new Map<string, string>()),
         selfUid = ref<string | null>(null),
         snapshotItems = ref<PlaylistSnapshotItem[] | null>(null),
@@ -208,9 +209,10 @@ function createRoomGetters(state: RoomState) {
         return typeof built === 'string' ? built : '';
     });
 
+    const presenceLoaded = computed(() => state.presenceEntries.value !== null);
     const presenceUsers = computed(() =>
         buildPresenceUsers(
-            state.presenceEntries.value,
+            state.presenceEntries.value ?? [],
             state.participantInfo.value,
             state.selfUid.value,
         ),
@@ -232,6 +234,7 @@ function createRoomGetters(state: RoomState) {
         currentSrc,
         isHls,
         panelItems,
+        presenceLoaded,
         presenceUsers,
         roomRate,
         sponsorMarks,
@@ -280,7 +283,7 @@ function createRoomActions(input: {
     }
 
     function resetViewerState(): void {
-        state.presenceEntries.value = [];
+        state.presenceEntries.value = null;
         state.participantInfo.value = new Map();
         seek.clearSeekPreview();
         state.seekerNames.value = new Map();
