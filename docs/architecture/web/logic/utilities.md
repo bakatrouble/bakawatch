@@ -57,6 +57,10 @@ them; there is no millisecond arithmetic on these fields.
 | `formatInstantLocal(text)` | The local date and time (the join-password stamp). | Locale date-time, or the text as received. |
 | `formatInstantClock(text)` | `HH:MM:SS` in the local timezone (action-log rows). | Clock, or the text as received. |
 
+An unparseable text is logged with `console.error` by `parseInstant`; the format
+helpers then show the text as received. Dates use `Intl` with numeric
+day/month/year (and hour, 2-digit minute and second for date-time), not luxon.
+
 ## `constants.ts`
 
 | Symbol | Value | Purpose |

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
     formatInstantClock,
@@ -10,17 +10,23 @@ import {
 // 2023-11-14T22:13:20.123Z in the test runner's local timezone.
 const INSTANT = '2023-11-14T22:13:20.123Z';
 
+afterEach(() => {
+    vi.restoreAllMocks();
+});
+
 describe('parseInstant', () => {
     it('parses the RFC 3339 form the server sends', () => {
-        expect(parseInstant(INSTANT)?.toUTC().toISO()).toBe(INSTANT);
-        expect(parseInstant('2023-11-14T22:13:20Z')?.toUTC().toISO()).toBe(
+        expect(parseInstant(INSTANT)?.toISOString()).toBe(INSTANT);
+        expect(parseInstant('2023-11-14T22:13:20Z')?.toISOString()).toBe(
             '2023-11-14T22:13:20.000Z',
         );
     });
 
-    it('rejects text that is not an instant', () => {
+    it('rejects text that is not an instant and logs it', () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         expect(parseInstant('')).toBeNull();
         expect(parseInstant('nope')).toBeNull();
+        expect(error).toHaveBeenCalledTimes(2);
     });
 });
 
@@ -38,9 +44,11 @@ describe('the display helpers', () => {
         );
     });
 
-    it('show unparseable text as received', () => {
+    it('show unparseable text as received, and log it', () => {
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         expect(formatInstantDate('nope')).toBe('nope');
         expect(formatInstantLocal('nope')).toBe('nope');
         expect(formatInstantClock('nope')).toBe('nope');
+        expect(error).toHaveBeenCalledTimes(3);
     });
 });
