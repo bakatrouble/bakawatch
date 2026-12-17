@@ -20,6 +20,7 @@ import {
     useCaptionMenu,
 } from '../../caption-format';
 import { assCaptionForSelection, engineLabelOf } from '../../caption-selection';
+import { menuFocusIndex } from '../../menu-focus';
 import {
     secondaryCaptionLabel,
     secondaryMenuView,
@@ -214,16 +215,6 @@ function navTarget(event: KeyboardEvent): HTMLElement | null {
     return target?.hasAttribute('data-menu-item') ? target : null;
 }
 
-function stepWithinList(items: HTMLElement[], key: string, at: number): void {
-    const step = key === 'ArrowDown' ? 1 : -1;
-    items[(at + step + items.length) % items.length]?.focus();
-}
-
-function focusEdge(items: HTMLElement[], key: string): void {
-    const edge = key === 'Home' ? items[0] : items[items.length - 1];
-    edge?.focus();
-}
-
 function onListKeyDown(event: KeyboardEvent): void {
     const target = navTarget(event);
     if (!target) {
@@ -232,12 +223,7 @@ function onListKeyDown(event: KeyboardEvent): void {
     event.preventDefault();
     event.stopPropagation();
     const items = itemElements();
-    const at = items.indexOf(target);
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-        stepWithinList(items, event.key, at);
-    } else {
-        focusEdge(items, event.key);
-    }
+    items[menuFocusIndex(event.key, items.indexOf(target), items.length)]?.focus();
 }
 
 // A new item or a stored audio choice changes the switchable list without
