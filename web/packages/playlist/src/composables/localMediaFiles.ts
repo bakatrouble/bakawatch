@@ -47,15 +47,29 @@ export interface PersistedHandleRecord {
 }
 
 const IDB_NAME = 'bakawatch-local-media';
+// v2 adds the roomId index; the v1 store and its records carry over unchanged.
+const IDB_VERSION = 2;
 const IDB_STORE = 'handles';
+const IDB_ROOM_INDEX = 'roomId';
 
 function openHandlesDb(): Promise<IDBDatabase> {
     return new Promise((resolve, reject) => {
-        const open = indexedDB.open(IDB_NAME, 1);
+        const open = indexedDB.open(IDB_NAME, IDB_VERSION);
         open.addEventListener('upgradeneeded', () => {
-            if (!open.result.objectStoreNames.contains(IDB_STORE)) {
-                open.result.createObjectStore(IDB_STORE, { keyPath: 'localMediaId' });
+            const tx = open.transaction;
+            if (tx === null) {
+                console.error('localMediaFiles: handle store upgrade ran without a transaction');
+                return;
             }
+            const store = tx.db.objectStoreNames.contains(IDB_STORE)
+                ? tx.objectStore(IDB_STORE)
+                : tx.db.createObjectStore(IDB_STORE, { keyPath: 'localMediaId' });
+            if (!store.indexNames.contains(IDB_ROOM_INDEX)) {
+                store.createIndex(IDB_ROOM_INDEX, 'roomId');
+            }
+        });
+        open.addEventListener('blocked', () => {
+            console.warn('localMediaFiles: handle store upgrade is blocked by another tab');
         });
         open.addEventListener('success', () => resolve(open.result));
         open.addEventListener('error', () => reject(open.error ?? new Error('idb open failed')));
@@ -81,18 +95,20 @@ export async function persistHandleBestEffort(
         } finally {
             db.close();
         }
-    } catch {
+    } catch (error) {
         // Persistence is a bonus; the in-memory File still serves viewers.
+        console.error('localMediaFiles: could not persist the file handle', error);
     }
 }
 
-// All persisted handle records for one room (reload-restore flow). Records
-// whose handle is missing (earlier writes, evicted blobs) come back with a
-// null handle so the caller can show a notice instead of failing.
+// The persisted handle records of one room (reload-restore flow), read
+// through the roomId index. Records whose handle is missing (earlier writes,
+// evicted blobs) come back with a null handle so the caller can show a notice
+// instead of failing.
 export async function listPersistedHandles(roomId: string): Promise<PersistedHandleRecord[]> {
     const db = await openHandlesDb();
     try {
-        const rows: unknown = await readHandleRows(db);
+        const rows: unknown = await readRoomRows(db, roomId);
         if (!Array.isArray(rows)) {
             return [];
         }
@@ -102,10 +118,10 @@ export async function listPersistedHandles(roomId: string): Promise<PersistedHan
     }
 }
 
-function readHandleRows(db: IDBDatabase): Promise<unknown> {
+function readRoomRows(db: IDBDatabase, roomId: string): Promise<unknown> {
     return new Promise((resolve, reject) => {
         const tx = db.transaction(IDB_STORE, 'readonly');
-        const request = tx.objectStore(IDB_STORE).getAll();
+        const request = tx.objectStore(IDB_STORE).index(IDB_ROOM_INDEX).getAll(roomId);
         request.addEventListener('success', () => resolve(request.result));
         request.addEventListener('error', () =>
             reject(request.error ?? new Error('idb read failed')),
@@ -113,6 +129,7 @@ function readHandleRows(db: IDBDatabase): Promise<unknown> {
     });
 }
 
+// Shape-checks the rows the index returned; the roomId test stays as a guard.
 function recordsOf(rows: unknown[], roomId: string): PersistedHandleRecord[] {
     const records: PersistedHandleRecord[] = [];
     for (const row of rows) {
@@ -154,7 +171,8 @@ export async function queryHandlePermission(handle: FsFileHandle): Promise<Permi
             return null;
         }
         return await handle.queryPermission({ mode: 'read' });
-    } catch {
+    } catch (error) {
+        console.error('localMediaFiles: queryPermission failed', error);
         return null;
     }
 }
@@ -169,7 +187,8 @@ export async function requestHandlePermission(
             return null;
         }
         return await handle.requestPermission({ mode: 'read' });
-    } catch {
+    } catch (error) {
+        console.error('localMediaFiles: requestPermission failed', error);
         return null;
     }
 }
@@ -240,7 +259,10 @@ function probeLocalMedia(file: File): Promise<ProbedMedia> {
                         : null,
             });
         });
-        video.addEventListener('error', () => done({ durationSeconds: null, height: null }));
+        video.addEventListener('error', () => {
+            console.error('localMediaFiles: metadata probe failed', video.error);
+            done({ durationSeconds: null, height: null });
+        });
         video.src = url;
     });
 }
@@ -313,7 +335,13 @@ async function pickWithFilePicker(
             })),
         );
         return picked.length > 0 ? picked : null;
-    } catch {
+    } catch (error) {
+        // Cancelling the picker rejects with AbortError: not a failure.
+        const log =
+            error instanceof DOMException && error.name === 'AbortError'
+                ? console.info
+                : console.error;
+        log('localMediaFiles: file picker did not return files', error);
         return null;
     }
 }
