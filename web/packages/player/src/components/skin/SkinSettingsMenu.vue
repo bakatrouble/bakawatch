@@ -15,6 +15,7 @@ import {
     SlidersHorizontal,
 } from '@lucide/vue';
 import { type VideoPlayerStore, selectQuality } from '@videojs/html';
+import { onClickOutside } from '@vueuse/core';
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import { isMenuNavKey, menuFocusIndex } from '../../menu-focus';
@@ -217,15 +218,8 @@ function itemsIn(selector: string): HTMLElement[] {
     return [...(menuRef.value?.querySelectorAll<HTMLElement>(selector) ?? [])];
 }
 
-function onDocumentPointerDown(event: PointerEvent): void {
-    if (!open.value) {
-        return;
-    }
-    const target = event.target as Node | null;
-    if (target && !rootRef.value?.contains(target)) {
-        closeMenu();
-    }
-}
+// A click outside the menu closes it.
+onClickOutside(rootRef, closeMenu);
 
 // The player's store is set when its custom element upgrades, which can be after this skin
 // mounts; attach as soon as it exists (on mount, and again whenever the menu opens).
@@ -248,14 +242,12 @@ function attachStore(): void {
 
 onMounted(() => {
     attachStore();
-    document.addEventListener('pointerdown', onDocumentPointerDown);
 });
 
 onBeforeUnmount(() => {
     // Already torn down when this throws.
     guarded('SkinSettingsMenu.unsubscribeStore:', () => unsubscribe?.(), undefined);
     unsubscribe = null;
-    document.removeEventListener('pointerdown', onDocumentPointerDown);
 });
 </script>
 
