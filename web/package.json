@@ -12,7 +12,7 @@
         "lint": "vp lint && oxlint-tailwindcss-vue",
         "check": "vp fmt --check && vp lint && oxlint-tailwindcss-vue && bun run typecheck",
         "gen:api": "openapi-ts -i ../src/docs/openapi.yaml -o packages/api/src/generated -p @hey-api/client-fetch",
-        "gen:ws-client": "asyncapi generate fromTemplate ../src/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o app/realtime/generated --force-write",
+        "gen:ws-client": "asyncapi generate fromTemplate ../src/docs/asyncapi.yaml asyncapi-websocket-ts-client-template@0.1.0 -o packages/api/src/realtime/generated --force-write",
         "test": "vp test run",
         "test:e2e": "playwright test",
         "typecheck": "tsrs --runExternalCode --noEmit -p tsconfig.tsrs.json"
