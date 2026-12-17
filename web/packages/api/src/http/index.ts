@@ -27,6 +27,7 @@ export {
     retryPlaylistItem,
 } from './playlist';
 export { PROBLEM_TYPE, problemFrom, problemText } from './problem';
-export type { MyRoomRow } from './rooms';
-export { createRoom, deleteRoom, listMyRooms } from './rooms';
+export type { MyRoomRow } from './my-rooms';
+export { listMyRooms } from './my-rooms';
+export { createRoom, deleteRoom } from './rooms';
 export { API_BASE, networkError } from './shared';

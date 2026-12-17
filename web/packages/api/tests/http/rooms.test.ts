@@ -133,7 +133,7 @@ describe('createRoom', () => {
 
 describe('listMyRooms', () => {
     it('accepts the RFC 3339 createdAt and drops a numeric one', async () => {
-        const { listMyRooms } = await import('../../src/http/rooms');
+        const { listMyRooms } = await import('../../src/http/my-rooms');
         const payload = { rooms: [row('2023-11-14T22:13:20.123Z'), row(1_700_000_000_123)] };
         const response = Response.json(payload, { status: 200 });
         const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(response);

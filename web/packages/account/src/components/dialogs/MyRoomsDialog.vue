@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MyRoomRow } from '@bakawatch/api/http/rooms.ts';
+import type { MyRoomRow } from '@bakawatch/api/http/my-rooms.ts';
 import { currentlyPlaying, partitionRooms } from '@bakawatch/api/utils/myRooms.ts';
 import LoadingRows from '@bakawatch/common/components/LoadingRows.vue';
 import { useMyRoomsStore } from '@bakawatch/common/stores/my-rooms.ts';

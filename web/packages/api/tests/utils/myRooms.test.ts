@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { MyRoomRow } from '../../src/http/rooms';
+import type { MyRoomRow } from '../../src/http/my-rooms';
 import { currentlyPlaying, partitionRooms } from '../../src/utils/myRooms';
 
 function row(roomId: string, permanent: boolean, name: string | null): MyRoomRow {

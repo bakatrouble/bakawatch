@@ -1,7 +1,7 @@
 // My rooms card helpers: split rows into the Permanent and
 // Temporary sections (order preserved) and read the 'Currently playing'
 // label from the row's current item.
-import type { MyRoomRow } from '../http/rooms';
+import type { MyRoomRow } from '../http/my-rooms';
 
 interface PartitionedRooms {
     permanent: MyRoomRow[];
