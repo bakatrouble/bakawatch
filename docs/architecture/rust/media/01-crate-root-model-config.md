@@ -63,7 +63,7 @@ builders that need the extractor live in `resolve/`.
 | --- | --- | --- |
 | `MediaStream` | `id`, `src`, `height: Option<u32>`, `label`, `codecs: Option<String>`, `adaptive: bool` | One selectable stream; `id` is `auto` for adaptive or the yt-dlp `format_id`; `src` is unminted when a relay is planned |
 | `TextTrack` | `id`, `src`, `label`, `language`, `kind: TrackKind`, `track_type` (`#[serde(rename = "type")]`), `is_default`, `needs_mint` (skipped on the wire) | One playlist text track. `needs_mint` is server-internal and never serialised |
-| `AudioTrack` | `id`, `label`, `language`, `is_default`, `auto_dubbed`, `src: Option<String>` (skipped when `None`) | One audio rendition; `src` is set only for Jellyfin (a transcoded master with `AudioStreamIndex`); yt-dlp renditions play through the paired master |
+| `AudioTrack` | `id`, `label`, `language`, `is_default`, `auto_dubbed`, `src: Option<String>` (skipped when `None`), `streams: Vec<MediaStream>` (skipped when empty) | One audio rendition; `src` is set only for Jellyfin (a transcoded master with `AudioStreamIndex`); `streams` is that rendition's own quality ladder (Jellyfin); yt-dlp renditions play through the paired master |
 | `PairedVideo` | `id`, `src`, `height`, `width: Option<u32>`, `bandwidth: u64`, `codec` | One H.264 video-only HLS rung |
 | `PairedAudio` | `id`, `src`, `codec`, `language`, `label` | One shared AAC audio-only rendition |
 | `PairedHls` | `videos: Vec<PairedVideo>`, `audios: Vec<PairedAudio>`, `master_playlist: String` | Ladder + audio renditions + generated master text |

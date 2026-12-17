@@ -19,13 +19,15 @@ modules here are the data shapes and the module-level hand-offs it uses.
 | --- | --- |
 | `StreamChoice` | `id`, `label`, `src`, `height: number \| null`, `adaptive` |
 | `CaptionChoice` | `id`, `label`, `language: string \| null`, `kind`, `isDefault`, `src` |
-| `AudioChoice` | `id`, `label`, `language: string \| null`, `isDefault`, `autoDubbed`, `src: string \| null` |
+| `AudioChoice` | `id`, `label`, `language: string \| null`, `isDefault`, `autoDubbed`, `src: string \| null`, `streams: StreamChoice[]` |
 | `ItemMediaChoices` | `streams`, `captions`, `audios`, `unavailableCaptions: string[]`, `defaultStreamId: string \| null` |
 | `StoredMediaPreference` | `streamId`, `textTrackId`, `audioTrackId` (each `string \| null`) |
 
 `AudioChoice.src` is `null` for paired yt-dlp renditions (switched in place through the
 HLS master) and a minted per-track master URL for Jellyfin renditions (swapping the
-source). `unavailableCaptions` holds labels of image subtitles (PGS, VobSub, DVB).
+source). `AudioChoice.streams` is that rendition's own quality ladder (Jellyfin: one
+master per quality carrying its audio); empty for paired renditions. `unavailableCaptions`
+holds labels of image subtitles (PGS, VobSub, DVB).
 
 ### Parsers
 

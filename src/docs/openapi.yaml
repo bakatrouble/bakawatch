@@ -2107,6 +2107,11 @@ components:
           - string
           - "null"
           description: "Playable source of this track on its own (Jellyfin: the transcoded master with `AudioStreamIndex`). Unminted until the mint step replaces it; absent for yt-dlp renditions, which play through the paired master."
+        streams:
+          type: array
+          items:
+            $ref: "#/components/schemas/MediaStream"
+          description: "Quality ladder of this track (Jellyfin): one stream per quality, each a master that carries this track's audio, so a pinned quality plays the chosen track. Empty when the track has no ladder of its own (yt-dlp renditions, or a source without a known height)."
       required:
       - id
       - label

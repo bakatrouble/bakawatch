@@ -32,6 +32,7 @@ describe('parseItemMediaChoices audio autoDubbed', () => {
                 label: 'English',
                 language: 'en',
                 src: null,
+                streams: [],
             },
         ]);
     });
@@ -60,6 +61,32 @@ describe('parseItemMediaChoices audio autoDubbed', () => {
             ]),
         );
         expect(parsed.audios.map((audio) => audio.src)).toEqual(['/api/media/proxy/t1', null]);
+    });
+
+    it('keeps a rendition own quality ladder, empty when it has none', () => {
+        const parsed = parseItemMediaChoices(
+            extras([
+                {
+                    id: '2',
+                    label: 'German',
+                    src: '/api/media/proxy/de',
+                    streams: [
+                        {
+                            adaptive: true,
+                            height: 720,
+                            id: 'h720',
+                            label: '720p',
+                            src: '/api/media/proxy/de720',
+                        },
+                    ],
+                },
+                { id: '1', label: 'English', src: '/api/media/proxy/en' },
+            ]),
+        );
+        expect(parsed.audios.map((audio) => audio.streams.map((stream) => stream.src))).toEqual([
+            ['/api/media/proxy/de720'],
+            [],
+        ]);
     });
 });
 

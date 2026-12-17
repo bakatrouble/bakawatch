@@ -223,4 +223,6 @@ Web: `useViewerMediaPreferences` parses each item's `mediaStreams`,
 `textTracks`, `audioTracks` from `room:snapshot`, reads the viewer's own stored
 preferences from `participants[self]`, and sends on change
 (`chooseStream`, `chooseCaption`, `chooseAudio`), gated on `canSend()`. The
-chosen non-default stream surfaces as `preferredSrc` for the player.
+chosen non-default stream surfaces as `preferredSrc` for the player. The stream
+list is the chosen audio track's own ladder (`audioTracks[].streams`) when that
+track has one, else the item's `mediaStreams`.

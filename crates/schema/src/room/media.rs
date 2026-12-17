@@ -86,4 +86,10 @@ pub struct AudioTrack {
     /// paired master.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub src: Option<String>,
+    /// Quality ladder of this track (Jellyfin): one stream per quality, each
+    /// a master that carries this track's audio, so a pinned quality plays
+    /// the chosen track. Empty when the track has no ladder of its own
+    /// (yt-dlp renditions, or a source without a known height).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub streams: Vec<MediaStream>,
 }

@@ -220,6 +220,10 @@ export type AudioTrack = {
      * Playable source of this track on its own (Jellyfin: the transcoded master with `AudioStreamIndex`). Unminted until the mint step replaces it; absent for yt-dlp renditions, which play through the paired master.
      */
     src?: string | null;
+    /**
+     * Quality ladder of this track (Jellyfin): one stream per quality, each a master that carries this track's audio, so a pinned quality plays the chosen track. Empty when the track has no ladder of its own (yt-dlp renditions, or a source without a known height).
+     */
+    streams?: Array<MediaStream>;
 };
 
 /**

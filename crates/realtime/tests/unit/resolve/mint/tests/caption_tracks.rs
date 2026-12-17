@@ -171,6 +171,7 @@ fn audio_track(
         is_default,
         auto_dubbed,
         src: None,
+        streams: Vec::new(),
     }
 }
 

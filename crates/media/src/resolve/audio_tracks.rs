@@ -80,6 +80,7 @@ pub fn build_audio_tracks(formats: &[FormatInfo], video_language: Option<&str>) 
             is_default: index == 0,
             auto_dubbed: format.is_dubbed_auto(),
             src: None,
+            streams: Vec::new(),
         })
         .collect()
 }

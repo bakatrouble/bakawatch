@@ -196,10 +196,11 @@ const {
     getSelfUid: () => selfUid.value,
     socket,
 });
-// A switchable audio source (Jellyfin per-track master) wins over the
-// stream choice; a viewer's position follows the room's shared sync after
-// the swap, the same as after a fresh load.
-const playerSrc = computed(() => preferredAudioSrc.value ?? preferredSrc.value ?? currentSrc.value);
+// The pinned stream of the chosen audio (its own quality master) wins, then the
+// audio's own source (Jellyfin per-track master), then the item source. Both
+// carry the chosen audio. A viewer's position follows the room's shared sync
+// after the swap, the same as after a fresh load.
+const playerSrc = computed(() => preferredSrc.value ?? preferredAudioSrc.value ?? currentSrc.value);
 // A 403 on the local source remints the viewer capability once
 // per source load; the rotated token rebuilds the URL for the retry.
 useLocalSourceRetry(

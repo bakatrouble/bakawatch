@@ -32,7 +32,8 @@ const JF_SEASONS = {
 const JF_MOVIE = '00000000000000000000000000005000';
 const JF_SOURCE = '00000000000000000000000000005001';
 const JF_MOVIE_STREAMS = [
-    { Codec: 'h264', Index: 0, Type: 'Video' },
+    // The frame height gives the server a quality ladder (720p, 480p, 360p below it).
+    { Codec: 'h264', Height: 1080, Index: 0, Type: 'Video' },
     {
         Codec: 'aac',
         DisplayTitle: 'English',

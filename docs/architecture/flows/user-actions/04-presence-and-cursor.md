@@ -195,7 +195,9 @@ changes only that viewer's YouTube quality; the iframe player emits no
    `{type:'viewer:media:preferences', roomId, itemId, streamId}`.
 2. `preferredSrc` becomes the chosen stream's own `src` when it has one, so
    `Room.vue` feeds the player a different source; otherwise the choice only
-   alters the HLS rendition pin.
+   alters the HLS rendition pin. The stream list is the chosen audio's own
+   ladder when a Jellyfin rendition is chosen (`streamsForAudio`), so the
+   pinned quality is that audio's master.
 3. Device prefs are not involved for streams.
 
 **Wire.** `viewer:media:preferences {itemId, streamId?, textTrackId?,
@@ -270,9 +272,12 @@ the switchable renditions published by `useViewerMediaPreferences`
 **Frontend chain.** `chooseAudio(id)` finds the choice; only choices with
 their own `src` are accepted; stores `audioId`, sends
 `{type:'viewer:media:preferences', roomId, itemId, audioTrackId:id}`, then
-publishes the new selection to the skin. `preferredAudioSrc` (the per-track
-master URL) wins over any stream choice in `Room.vue`'s `playerSrc`, and the
-player syncs back to the room position after the source swap.
+publishes the new selection to the skin. The quality list follows the chosen
+rendition: its `streams` (the ladder of that track's own masters) replace the
+item's list, so a pinned quality keeps the audio. `Room.vue`'s `playerSrc` takes
+the pinned stream of the chosen audio first, then `preferredAudioSrc` (the
+per-track master URL), then the item source; each carries the chosen audio.
+The player syncs back to the room position after the source swap.
 
 **Backend chain.** Same message and store as actions 3/4
 (`audioTrackId` key). No fan-out.

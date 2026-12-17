@@ -170,6 +170,7 @@ where
 {
     let mut out = Vec::with_capacity(tracks.len());
     for mut track in tracks {
+        track.streams = mint_stream_sources(store, dns, track.streams, target).await;
         let Some(raw) = track.src.clone() else {
             out.push(track);
             continue;
