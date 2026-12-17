@@ -285,6 +285,48 @@ async function setSecondPosition(page: Page, label: 'Top' | 'Bottom'): Promise<v
 }
 
 // Fixture cues: 'Hello' is the English track (the second one here), 'Hola' the Spanish primary.
+/** Text of every subtitle box the overlays currently draw. */
+function drawnSubtitleText(page: Page): Promise<string[]> {
+    return page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('.skin-subtitles-box')].map(
+            (el) => el.textContent ?? '',
+        ),
+    );
+}
+
+test('the second subtitle track carries over to the next item', async ({ page }) => {
+    await createRandomRoom(page);
+    await addEpisodes(page, [PILOT, SECOND]);
+    await expectDefaultCaption(page);
+    await startAndPause(page);
+    await chooseSpanishCaptions(page);
+    await pickSecondTrack(page, 'English');
+    await expect
+        .poll(() => trackMode(page, 'English'), { timeout: TIMEOUTS.playback })
+        .toBe('hidden');
+
+    await page.getByTestId('playlist-row-skip').click();
+    await expect
+        .poll(async () => (await playlistRows(page).first().textContent()) ?? '', {
+            timeout: TIMEOUTS.ui,
+        })
+        .toContain(`id=${SECOND}`);
+    await expect.poll(() => trackCount(page), { timeout: TIMEOUTS.playback }).toBeGreaterThan(0);
+    // The primary keeps its carried-over language; the second track is the same pick on the new item.
+    await expect
+        .poll(() => showingTracks(page), { timeout: TIMEOUTS.playback })
+        .toEqual(['Spanish']);
+    await expect
+        .poll(() => trackMode(page, 'English'), { timeout: TIMEOUTS.playback })
+        .toBe('hidden');
+    // Rendered, not only stored: the English cue ('Hello') is drawn above the Spanish one.
+    await expect
+        .poll(async () => (await drawnSubtitleText(page)).some((text) => text.includes('Hello')), {
+            timeout: TIMEOUTS.playback,
+        })
+        .toBe(true);
+});
+
 test('Top is the top of the player and Bottom stacks under the primary', async ({ page }) => {
     await createRandomRoom(page);
     await addEpisodes(page, [PILOT, SECOND]);
