@@ -6,10 +6,11 @@ player store (usePlayerSkin.selectTextTrack), this component only mirrors.
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
-import { ensureFurigana, furiganaPieces, okuriganaReader } from '../../furigana';
+import { ensureFurigana } from '../../furigana';
 import { captionsHidden, secondaryCaptionLabel } from '../../second-caption';
 import { subtitleOverlayStyle, subtitleStyle } from '../../subtitle-style';
 import { type KaraokeWord, karaokeLines, timedPieces } from '../../vtt-words';
+import SkinSubtitleBox from './SkinSubtitleBox.vue';
 
 const { visible: visibleProp = true } = defineProps<{
     /** False while the controls are auto-hidden. */
@@ -308,31 +309,7 @@ onBeforeUnmount(() => {
     <!-- Top: the second track sits at the top of the player's viewport, apart from the bottom stack. -->
     <div v-if="topSecond" class="skin-subtitles-layer top-4" aria-hidden="true">
         <div class="flex w-full justify-center">
-            <div v-for="(stack, at) in [secondLines]" :key="at">
-                <div v-if="stack.length > 0" class="skin-subtitles-box" :style="overlayStyle">
-                    <p v-for="(line, at) in stack" :key="at" class="skin-subtitles-line">
-                        <span
-                            v-for="(word, wordAt) in line"
-                            :key="wordAt"
-                            :class="word.future ? 'opacity-40' : ''"
-                        >
-                            <span
-                                v-for="(piece, pieceAt) in furiganaPieces(
-                                    word.text,
-                                    okuriganaReader,
-                                )"
-                                :key="pieceAt"
-                                :style="
-                                    piece.salt > 0
-                                        ? { fontFeatureSettings: `'salt' ${piece.salt}` }
-                                        : undefined
-                                "
-                                >{{ piece.text }}</span
-                            >
-                        </span>
-                    </p>
-                </div>
-            </div>
+            <skin-subtitle-box :lines="secondLines" :style="overlayStyle" />
         </div>
     </div>
     <div
@@ -342,31 +319,12 @@ onBeforeUnmount(() => {
         aria-hidden="true"
     >
         <div class="flex w-full flex-col items-center gap-1">
-            <div v-for="(stack, at) in bottomStacks" :key="at" class="contents">
-                <div v-if="stack.length > 0" class="skin-subtitles-box" :style="overlayStyle">
-                    <p v-for="(line, at) in stack" :key="at" class="skin-subtitles-line">
-                        <span
-                            v-for="(word, wordAt) in line"
-                            :key="wordAt"
-                            :class="word.future ? 'opacity-40' : ''"
-                        >
-                            <span
-                                v-for="(piece, pieceAt) in furiganaPieces(
-                                    word.text,
-                                    okuriganaReader,
-                                )"
-                                :key="pieceAt"
-                                :style="
-                                    piece.salt > 0
-                                        ? { fontFeatureSettings: `'salt' ${piece.salt}` }
-                                        : undefined
-                                "
-                                >{{ piece.text }}</span
-                            >
-                        </span>
-                    </p>
-                </div>
-            </div>
+            <skin-subtitle-box
+                v-for="(stack, at) in bottomStacks"
+                :key="at"
+                :lines="stack"
+                :style="overlayStyle"
+            />
         </div>
     </div>
 </template>

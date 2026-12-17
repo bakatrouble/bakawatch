@@ -12,37 +12,22 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { chooseSwitchableAudio, useSwitchableAudio } from '../../audio-choices';
 import { splitMenuEntries, useAutoDubbedAudioLabels } from '../../auto-tracks';
 import { requestCaptionPick, useUnavailableCaptions } from '../../caption-choices';
-import type { CaptionMenuState } from '../../caption-format';
-import { formatToneClass, formatsByLabel, useCaptionMenu } from '../../caption-format';
 import {
-    assCaptionForSelection,
-    engineLabelOf,
-    isAssFormat,
-    trackForEngineLabel,
-} from '../../caption-selection';
-import type { CaptionChoice } from '../../media-choices';
+    type CaptionMenuState,
+    formatToneClass,
+    formatsByLabel,
+    useCaptionMenu,
+} from '../../caption-format';
+import { assCaptionForSelection, engineLabelOf } from '../../caption-selection';
 import {
     secondaryCaptionLabel,
     secondaryMenuView,
     setSecondaryCaptionLabel,
 } from '../../second-caption';
 import { filterTracks } from '../../track-filter';
+import { type MenuEntry, textMenuEntries } from '../../track-menu-entries';
 import { findPlayerStore } from './usePlayerSkin';
 
-interface MenuEntry {
-    id: string;
-    label: string;
-    language: string | null;
-    badge: string | null;
-    kind: string | null;
-    // Listed but not selectable (image subtitles the player cannot show).
-    disabled: boolean;
-    note: string | null;
-    // A styled (ASS/SSA) track: drawn by the overlay, picked through the room.
-    styled?: boolean;
-}
-
-const UNAVAILABLE_NOTE = 'image subtitles not supported';
 const NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
 // `secondary`: the captions list picks the second subtitle track (drawn on top) instead of the
@@ -116,22 +101,6 @@ function readAudioEntries(playerStore: VideoPlayerStore): { list: MenuEntry[]; s
     return { list, selected: selected?.id ?? '' };
 }
 
-function captionBadge(
-    counts: Map<string, number>,
-    label: string,
-    kind: string | null,
-): string | null {
-    if ((counts.get(label) ?? 0) <= 1) {
-        return null;
-    }
-    return kind === 'captions' ? 'CC' : 'SUB';
-}
-
-// The name the server gave a row's engine label (the label itself when unlisted).
-function serverNameOf(engineLabel: string, captions: readonly CaptionChoice[]): string {
-    return trackForEngineLabel(engineLabel, captions)?.label ?? engineLabel;
-}
-
 function readTextEntries(
     playerStore: VideoPlayerStore,
     menu: CaptionMenuState,
@@ -140,58 +109,12 @@ function readTextEntries(
     const tracks = (text?.textTrackList ?? []).filter(
         (track) => track.kind === 'captions' || track.kind === 'subtitles',
     );
-    // Styled tracks have no engine track; the room's list supplies their rows.
-    const styled = menu.tracks.filter((track) => isAssFormat(track.format));
-    // Rows carry unique engine labels, so the CC/SUB badge counts the names the
-    // server gave: it still tags tracks the server named alike.
-    const counts = new Map<string, number>();
-    const rowLabels = [
-        ...tracks.map((track) => track.label),
-        ...styled.map((track) => engineLabelOf(track, menu.tracks)),
-    ];
-    for (const label of rowLabels) {
-        const name = serverNameOf(label, menu.tracks);
-        counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    const list: MenuEntry[] = [
-        {
-            badge: null,
-            disabled: false,
-            id: OFF_ID,
-            kind: null,
-            label: 'Off',
-            language: null,
-            note: null,
-        },
-        ...tracks.map((track) => ({
-            badge: captionBadge(counts, serverNameOf(track.label, menu.tracks), track.kind),
-            disabled: false,
-            id: track.id,
-            kind: track.kind,
-            label: track.label,
-            language: track.language ?? null,
-            note: null,
-        })),
-        ...styled.map((track) => ({
-            badge: captionBadge(counts, track.label, track.kind),
-            disabled: false,
-            id: track.id,
-            kind: track.kind,
-            label: engineLabelOf(track, menu.tracks),
-            language: track.language ?? null,
-            note: null,
-            styled: true,
-        })),
-        ...unavailable.published.value.map((label, position) => ({
-            badge: null,
-            disabled: true,
-            id: `unavailable-${position}`,
-            kind: null,
-            label,
-            language: null,
-            note: UNAVAILABLE_NOTE,
-        })),
-    ];
+    const list = textMenuEntries({
+        menu,
+        offId: OFF_ID,
+        tracks,
+        unavailable: unavailable.published.value,
+    });
     const showing = tracks.find((track) => track.mode === 'showing');
     const styledShown = assCaptionForSelection(menu.selection, menu.tracks);
     if (secondary) {
