@@ -59,6 +59,7 @@ export function useVideoJsControls(
             if (result && typeof result.catch === 'function') {
                 result.catch((error: unknown) => {
                     if (!isNotAllowed(error)) {
+                        console.error('useVideoJsControls.play (promise):', error);
                         return;
                     }
                     // Muted autoplay is allowed by browsers; a refusal that
@@ -73,11 +74,16 @@ export function useVideoJsControls(
                             retry.catch((retryError: unknown) => {
                                 if (isNotAllowed(retryError)) {
                                     reportRefused();
+                                    return;
                                 }
+                                console.error(
+                                    'useVideoJsControls.play retry (promise):',
+                                    retryError,
+                                );
                             });
                         }
-                    } catch (error) {
-                        console.error('useVideoJsControls.play:', error);
+                    } catch (retryStartError) {
+                        console.error('useVideoJsControls.play retry:', retryStartError);
                         reportRefused();
                     }
                 });

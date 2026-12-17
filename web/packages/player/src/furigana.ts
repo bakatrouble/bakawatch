@@ -37,7 +37,10 @@ function loadFace(mode: Exclude<FuriganaMode, 'off'>): Promise<boolean> {
     let pending = faces.get(mode);
     if (pending === undefined) {
         pending = loadFurifont({ family: FURIFONT_FAMILY[mode], url: FACE_URL[mode] }).catch(
-            () => false,
+            (error: unknown) => {
+                console.error('furigana.loadFace (promise):', error);
+                return false;
+            },
         );
         faces.set(mode, pending);
     }
