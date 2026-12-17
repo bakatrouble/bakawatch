@@ -1,6 +1,7 @@
 <!-- Settings button + menu (quality, audio, speed, captions rows with hints, sliding submenus with
 radio groups). Search + empty states for audio and captions lists are kept via SkinTrackMenu. -->
 <script setup lang="ts">
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { UiSeparator } from '@bakawatch/ui/components/separator/index.ts';
 import {
@@ -16,6 +17,7 @@ import {
 import { type VideoPlayerStore, selectQuality } from '@videojs/html';
 import { type Component, computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
+import { isMenuNavKey, menuFocusIndex } from '../../menu-focus';
 import { usePlaybackRateSender, usePlaybackRights } from '../../playback-rights';
 import { secondaryCaptionLabel } from '../../second-caption';
 import { settingsMenuLayoutClasses } from './settingsMenuLayout';
@@ -73,45 +75,42 @@ interface SubRow {
     name: SubName;
     show: boolean;
 }
-function subRow(row: SubRow): SubRow {
-    return row;
-}
-const allRows = computed(() => [
-    subRow({
+const allRows = computed((): SubRow[] => [
+    {
         hint: qualityHint.value,
         icon: SlidersHorizontal,
         label: 'Quality',
         name: 'quality',
         show: hasQuality.value,
-    }),
-    subRow({
+    },
+    {
         hint: audioHint.value,
         icon: Mic,
         label: 'Audio',
         name: 'audio',
         show: hasAudio.value,
-    }),
-    subRow({
+    },
+    {
         hint: speedHint.value,
         icon: Gauge,
         label: 'Speed',
         name: 'speed',
         show: canControl.value,
-    }),
-    subRow({
+    },
+    {
         hint: captionsHint.value,
         icon: Captions,
         label: 'Captions',
         name: 'captions',
         show: hasCaptions.value,
-    }),
-    subRow({
+    },
+    {
         hint: secondaryCaptionLabel.value ?? 'Off',
         icon: Captions,
         label: 'Second subtitles',
         name: 'second',
         show: hasCaptions.value,
-    }),
+    },
 ]);
 const rootRows = computed(() => allRows.value.filter((row) => row.show));
 const subTitle = computed(() => allRows.value.find((row) => row.name === submenu.value)?.label);
@@ -141,12 +140,13 @@ function closeMenu(): void {
 function openSubtitleStyle(): void {
     const skinRoot = rootRef.value?.closest('.video-skin-root');
     open.value = false;
-    try {
-        skinRoot?.dispatchEvent(new CustomEvent('skin:open-subtitle-style', { bubbles: true }));
-    } catch (error) {
-        console.error('SkinSettingsMenu.openSubtitleStyle:', error);
-        // Skin root gone; the menu is already closed.
-    }
+    // A skin root that is gone leaves the menu closed, which is already the case.
+    guarded(
+        'SkinSettingsMenu.openSubtitleStyle:',
+        () =>
+            skinRoot?.dispatchEvent(new CustomEvent('skin:open-subtitle-style', { bubbles: true })),
+        undefined,
+    );
 }
 
 // Opening a submenu selects nothing: focus stays on the row that was clicked.
@@ -165,15 +165,16 @@ function applyQuality(id: string): void {
         applyStreamQuality(id);
         return;
     }
-    if (!store) {
+    const current = store;
+    if (!current) {
         return;
     }
-    try {
-        selectQuality(store.state)?.selectVideoRendition(id);
-    } catch (error) {
-        console.error('SkinSettingsMenu.applyQuality:', error);
-        // Engine mid-rebuild.
-    }
+    // The engine is mid-rebuild when this throws; the next pick retries.
+    guarded(
+        'SkinSettingsMenu.applyQuality:',
+        () => selectQuality(current.state)?.selectVideoRendition(id),
+        undefined,
+    );
 }
 
 function selectSpeed(rate: number): void {
@@ -187,42 +188,20 @@ function onRootKeyDown(event: KeyboardEvent): void {
     }
 }
 
-function targetIndex(event: KeyboardEvent, list: HTMLElement[]): number {
+function handleFocusKey(event: KeyboardEvent, list: HTMLElement[]): boolean {
+    if (!isMenuNavKey(event.key)) {
+        return false;
+    }
+    event.preventDefault();
+    event.stopPropagation();
     const target = event.target as HTMLElement | null;
-    return target ? list.indexOf(target) : -1;
-}
-
-function handleArrowKey(event: KeyboardEvent, list: HTMLElement[], at: number): boolean {
-    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
-        return false;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    if (list.length > 0) {
-        const step = event.key === 'ArrowDown' ? 1 : -1;
-        list[(at + step + list.length) % list.length]?.focus();
-    }
-    return true;
-}
-
-function handleEdgeKey(event: KeyboardEvent, list: HTMLElement[]): boolean {
-    if (event.key !== 'Home' && event.key !== 'End') {
-        return false;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    const edge = event.key === 'Home' ? list[0] : list[list.length - 1];
-    edge?.focus();
+    const at = target ? list.indexOf(target) : -1;
+    list[menuFocusIndex(event.key, at, list.length)]?.focus();
     return true;
 }
 
 function onListKeyDown(event: KeyboardEvent, items: () => HTMLElement[]): void {
-    const list = items();
-    const at = targetIndex(event, list);
-    if (handleArrowKey(event, list, at)) {
-        return;
-    }
-    if (handleEdgeKey(event, list)) {
+    if (handleFocusKey(event, items())) {
         return;
     }
     if (event.key === 'Escape') {
@@ -231,18 +210,11 @@ function onListKeyDown(event: KeyboardEvent, items: () => HTMLElement[]): void {
     }
 }
 
-function rootItems(): HTMLElement[] {
-    return [
-        ...(menuRef.value?.querySelectorAll<HTMLElement>('.skin-menu-root [data-menu-item]') ?? []),
-    ];
-}
+const ROOT_ITEMS = '.skin-menu-root [data-menu-item]';
+const SUB_ITEMS = '[aria-label="Settings submenu"] [data-menu-item]';
 
-function subItems(): HTMLElement[] {
-    return [
-        ...(menuRef.value?.querySelectorAll<HTMLElement>(
-            '[aria-label="Settings submenu"] [data-menu-item]',
-        ) ?? []),
-    ];
+function itemsIn(selector: string): HTMLElement[] {
+    return [...(menuRef.value?.querySelectorAll<HTMLElement>(selector) ?? [])];
 }
 
 function onDocumentPointerDown(event: PointerEvent): void {
@@ -280,12 +252,8 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    try {
-        unsubscribe?.();
-    } catch (error) {
-        console.error('SkinSettingsMenu.unsubscribeStore:', error);
-        // Already torn down.
-    }
+    // Already torn down when this throws.
+    guarded('SkinSettingsMenu.unsubscribeStore:', () => unsubscribe?.(), undefined);
     unsubscribe = null;
     document.removeEventListener('pointerdown', onDocumentPointerDown);
 });
@@ -337,7 +305,7 @@ onBeforeUnmount(() => {
                         role="menu"
                         aria-label="Settings options"
                         class="skin-menu-root skin-menu-scroll"
-                        @keydown="onListKeyDown($event, rootItems)"
+                        @keydown="onListKeyDown($event, () => itemsIn(ROOT_ITEMS))"
                     >
                         <ui-button
                             v-for="row in rootRows"
@@ -378,7 +346,7 @@ onBeforeUnmount(() => {
                         role="menu"
                         aria-label="Settings submenu"
                         class="skin-menu-column"
-                        @keydown="onListKeyDown($event, subItems)"
+                        @keydown="onListKeyDown($event, () => itemsIn(SUB_ITEMS))"
                     >
                         <div class="skin-menu-head">
                             <ui-button
@@ -423,26 +391,4 @@ onBeforeUnmount(() => {
     </span>
 </template>
 
-<style scoped>
-@reference "@bakawatch/ui/style.css";
-
-/* Pages keep the popup's content width (usePopupSize) and sit on its right edge, so the
-       popup box grows over them during a size transition without a reflow. */
-.skin-settings-menu-popover {
-    @apply absolute right-0 bottom-[calc(100%+12px)] flex max-h-56 min-w-44 flex-col overflow-hidden;
-}
-
-.skin-settings-menu-popover > * {
-    width: var(--skin-menu-inner-width, auto);
-    align-self: flex-end;
-}
-
-/* Compact (player under 360 px): narrower popover and tighter, smaller rows. */
-.skin-settings-menu-compact.skin-settings-menu-popover {
-    @apply min-w-36;
-}
-
-.skin-settings-menu-compact :deep([data-menu-item]) {
-    @apply gap-1 px-1.5 py-1 text-xs;
-}
-</style>
+<style scoped src="./SkinSettingsMenu.css"></style>

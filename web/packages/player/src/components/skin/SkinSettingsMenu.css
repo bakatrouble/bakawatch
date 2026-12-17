@@ -1,0 +1,21 @@
+@reference "@bakawatch/ui/style.css";
+
+/* Pages keep the popup's content width (usePopupSize) and sit on its right edge, so the
+       popup box grows over them during a size transition without a reflow. */
+.skin-settings-menu-popover {
+    @apply absolute right-0 bottom-[calc(100%+12px)] flex max-h-56 min-w-44 flex-col overflow-hidden;
+}
+
+.skin-settings-menu-popover > * {
+    width: var(--skin-menu-inner-width, auto);
+    align-self: flex-end;
+}
+
+/* Compact (player under 360 px): narrower popover and tighter, smaller rows. */
+.skin-settings-menu-compact.skin-settings-menu-popover {
+    @apply min-w-36;
+}
+
+.skin-settings-menu-compact :deep([data-menu-item]) {
+    @apply gap-1 px-1.5 py-1 text-xs;
+}

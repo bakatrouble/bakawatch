@@ -1,7 +1,17 @@
 // The focus index for menu navigation keys: arrows step and wrap, Home and End jump to the ends.
 import { describe, expect, it } from 'vitest';
 
-import { menuFocusIndex } from '../src/menu-focus';
+import { isMenuNavKey, menuFocusIndex } from '../src/menu-focus';
+
+describe('isMenuNavKey', () => {
+    it('is true for the four list keys only', () => {
+        for (const key of ['ArrowDown', 'ArrowUp', 'Home', 'End']) {
+            expect(isMenuNavKey(key)).toBe(true);
+        }
+        expect(isMenuNavKey('Escape')).toBe(false);
+        expect(isMenuNavKey('a')).toBe(false);
+    });
+});
 
 describe('menuFocusIndex', () => {
     it('steps down one item and wraps from the last to the first', () => {

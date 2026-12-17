@@ -2,6 +2,13 @@
 // at the ends), the first with Home, the last with End. Pure, so the wrap rules are tested
 // without a DOM.
 
+const MENU_NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
+
+/** The keys that move the focus through a menu list. */
+export function isMenuNavKey(key: string): boolean {
+    return MENU_NAV_KEYS.has(key);
+}
+
 /**
  * The index to focus. `at` is the focused item's index (-1 when it is not in the list); `count`
  * is the number of items. Returns -1 for an empty list.
