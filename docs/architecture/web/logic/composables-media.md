@@ -19,7 +19,9 @@ Source files in `web/packages/app/src/composables/`:
   saved in localStorage per room item (`player/media-choice-storage.ts`, key
   `bakawatch.mediaChoice:<roomId>:<itemId>`). When the snapshot has no server record for the
   item (after a server restart, or once the viewer's presence entry was dropped on leave), the
-  saved choice applies and is sent back to the server.
+  saved choice applies and is sent back to the server. At most 300 choices are kept: the key
+  `bakawatch.mediaChoice.index` lists them oldest first, and a save past the cap removes the
+  oldest. A missing or corrupt index is rebuilt from the prefixed keys in storage.
 - `usePlayerVolume.ts` — device volume/mute persistence.
 - `useCopiedFlag.ts` — self-resetting "copied" flag.
 
@@ -94,14 +96,17 @@ Internals: `PickerWindow` / `pickerOf(window_)` cast; `pickViaInput` returns
 | Symbol | Purpose |
 | --- | --- |
 | `PersistedHandleRecord` | `{localMediaId, roomId, filename, mimeType, sizeBytes, handle: FsFileHandle \| null}`. |
-| `persistHandleBestEffort(handle, record)` | Opens `bakawatch-local-media` (store `handles`, key path `localMediaId`, created on upgrade), `put`s `{...record, handle}`, closes the DB. Every failure is swallowed: persistence is a bonus. |
-| `listPersistedHandles(roomId)` | `getAll()`, filters to this `roomId`, coerces missing fields (`filename` `'Local media'`, `mimeType` `''`, `sizeBytes` `0`), keeps `handle` only when it is an object (else `null` so the caller can show a missing-handle notice). Rejects when the DB cannot be opened or read. |
+| `persistHandleBestEffort(handle, record)` | Opens `bakawatch-local-media` (store `handles`, key path `localMediaId`, `roomId` index), `put`s `{...record, handle}`, closes the DB. A failure is logged with `console.error` and does not block sharing: persistence is a bonus. |
+| `listPersistedHandles(roomId)` | `index('roomId').getAll(roomId)` (no full-store scan), then shape-checks each row and coerces missing fields (`filename` `'Local media'`, `mimeType` `''`, `sizeBytes` `0`), keeps `handle` only when it is an object (else `null` so the caller can show a missing-handle notice). Rejects when the DB cannot be opened or read. |
 | `queryHandlePermission(handle)` | `queryPermission({mode: 'read'})`; `null` when the handle has no permission API or the call throws (treated as already usable). |
 | `requestHandlePermission(handle)` | `requestPermission({mode: 'read'})`; must run in a user gesture; same `null` rules. |
 
 Database constants (internal): `IDB_NAME = 'bakawatch-local-media'`,
-`IDB_STORE = 'handles'`. `openHandlesDb()` wraps `indexedDB.open(name, 1)` with
-the store creation in `onupgradeneeded`.
+`IDB_VERSION = 2`, `IDB_STORE = 'handles'`, `IDB_ROOM_INDEX = 'roomId'`.
+`openHandlesDb()` opens version 2. `onupgradeneeded` creates the store when it is
+missing (version 1 had no index, so existing records carry over) and adds the
+`roomId` index when absent. Records are never deleted: no leave or unshare hook
+removes a room's handles, so the store grows with every persisted share.
 
 ## `useLocalShare.ts`
 
