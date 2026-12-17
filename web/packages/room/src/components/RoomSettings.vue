@@ -19,11 +19,8 @@ import { UiTabs, TabsContent, TabsList, TabsTrigger } from '@bakawatch/ui/compon
 import { Check, KeyRound, Trash2, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 
-import type {
-    DefaultJoinRole,
-    RoomSecurityController,
-    YoutubeIframeOverride,
-} from '../composables/useRoomSecurity';
+import type { DefaultJoinRole, RoomSecurityController } from '../composables/useRoomSecurity';
+import { toYoutubeDraft, youtubeOverride } from './room-settings-draft';
 import RoomSponsorBlockSettings from './RoomSponsorBlockSettings.vue';
 import SettingsSeparator from './SettingsSeparator.vue';
 
@@ -91,16 +88,6 @@ watch(
     },
 );
 
-function toYoutubeDraft(override: YoutubeIframeOverride): 'on' | 'off' | 'default' {
-    if (override === true) {
-        return 'on';
-    }
-    if (override === false) {
-        return 'off';
-    }
-    return 'default';
-}
-
 const roleItems = [
     { label: 'Guest', value: 'guest' },
     { label: 'Co-host', value: 'cohost' },
@@ -135,16 +122,6 @@ async function onRoleSelect(value: unknown): Promise<void> {
         roleDraft.value = value;
         await controller.setDefaultRole(value);
     }
-}
-
-function youtubeOverride(value: 'on' | 'off' | 'default'): boolean | null {
-    if (value === 'on') {
-        return true;
-    }
-    if (value === 'off') {
-        return false;
-    }
-    return null;
 }
 
 async function onYoutubeSelect(value: unknown): Promise<void> {
