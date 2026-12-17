@@ -3,6 +3,8 @@
 // again into the provider registry; one that needs a user gesture stays a
 // candidate; one that cannot be reused is counted as missing.
 
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
+
 import {
     type FsFileHandle,
     type PersistedHandleRecord,
@@ -30,15 +32,16 @@ type RegrantResult = 'kept' | 'linked' | 'missing';
 export async function loadPersistedRecords(
     roomId: string,
 ): Promise<PersistedHandleRecord[] | null> {
-    try {
-        return await listPersistedHandles(roomId);
-    } catch (error) {
-        console.error(
-            `[bakawatch] local share: could not read the saved handles of ${roomId}`,
-            error,
-        );
-        return null;
-    }
+    return guardedAsync(
+        () => listPersistedHandles(roomId),
+        (error) => {
+            console.error(
+                `[bakawatch] local share: could not read the saved handles of ${roomId}`,
+                error,
+            );
+            return null;
+        },
+    );
 }
 
 async function handleAccessState(handle: FsFileHandle): Promise<PermissionState | null> {
@@ -53,16 +56,19 @@ async function linkCandidateFile(
     candidate: RestoreCandidate,
     handle: FsFileHandle,
 ): Promise<boolean> {
-    try {
-        registerSharedFile(candidate.localMediaId, await handle.getFile());
-    } catch (error) {
-        console.error(
-            `[bakawatch] local share: could not re-open the saved file ${candidate.localMediaId}`,
-            error,
-        );
-        return false;
-    }
-    return true;
+    return guardedAsync(
+        async () => {
+            registerSharedFile(candidate.localMediaId, await handle.getFile());
+            return true;
+        },
+        (error) => {
+            console.error(
+                `[bakawatch] local share: could not re-open the saved file ${candidate.localMediaId}`,
+                error,
+            );
+            return false;
+        },
+    );
 }
 
 async function regrantCandidate(

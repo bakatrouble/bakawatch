@@ -58,44 +58,46 @@ export function useVideoJsControls(
         if (!media) {
             return;
         }
-        try {
-            const result = media.play();
-            if (result && typeof result.catch === 'function') {
-                result.catch((error: unknown) => {
-                    if (!isNotAllowed(error)) {
-                        console.error('useVideoJsControls.play (promise):', error);
-                        return;
-                    }
-                    // Muted autoplay is allowed by browsers; a refusal that
-                    // survives the muted retry leaves the element paused.
-                    if (!media.muted) {
-                        markAutomaticMute(media);
-                    }
-                    media.muted = true;
-                    try {
-                        const retry = media.play();
-                        if (retry && typeof retry.catch === 'function') {
-                            retry.catch((retryError: unknown) => {
-                                if (isNotAllowed(retryError)) {
-                                    reportRefused();
-                                    return;
-                                }
-                                console.error(
-                                    'useVideoJsControls.play retry (promise):',
-                                    retryError,
-                                );
-                            });
+        // Media mid-rebuild; the next room:control tick retries.
+        guarded(
+            'useVideoJsControls.play:',
+            () => {
+                const result = media.play();
+                if (result && typeof result.catch === 'function') {
+                    result.catch((error: unknown) => {
+                        if (!isNotAllowed(error)) {
+                            console.error('useVideoJsControls.play (promise):', error);
+                            return;
                         }
-                    } catch (retryStartError) {
-                        console.error('useVideoJsControls.play retry:', retryStartError);
-                        reportRefused();
-                    }
-                });
-            }
-        } catch (error) {
-            console.error('useVideoJsControls.play:', error);
-            // Media mid-rebuild; the next room:control tick retries.
-        }
+                        // Muted autoplay is allowed by browsers; a refusal that
+                        // survives the muted retry leaves the element paused.
+                        if (!media.muted) {
+                            markAutomaticMute(media);
+                        }
+                        media.muted = true;
+                        try {
+                            const retry = media.play();
+                            if (retry && typeof retry.catch === 'function') {
+                                retry.catch((retryError: unknown) => {
+                                    if (isNotAllowed(retryError)) {
+                                        reportRefused();
+                                        return;
+                                    }
+                                    console.error(
+                                        'useVideoJsControls.play retry (promise):',
+                                        retryError,
+                                    );
+                                });
+                            }
+                        } catch (retryStartError) {
+                            console.error('useVideoJsControls.play retry:', retryStartError);
+                            reportRefused();
+                        }
+                    });
+                }
+            },
+            undefined,
+        );
     }
 
     // Engine calls below may fail while the media is rebuilding; the next room:control tick retries.

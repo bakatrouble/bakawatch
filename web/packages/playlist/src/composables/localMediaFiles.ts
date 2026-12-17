@@ -1,3 +1,4 @@
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 // Shared local-media file helpers (task local-media): the in-memory
 // provider registry, the shareable-mime gate, the metadata probe (duration
 // + height), the FSA picker (single + multi) with an <input> fallback, the
@@ -166,15 +167,13 @@ function persistedRecordOf(row: unknown, roomId: string): PersistedHandleRecord 
 // Read permission state without a user gesture; null when the handle has
 // no permission API (plain fallback or a browser without the permission API).
 export async function queryHandlePermission(handle: FsFileHandle): Promise<PermissionState | null> {
-    try {
-        if (!handle.queryPermission) {
+    return guardedAsync(
+        async () => (handle.queryPermission ? handle.queryPermission({ mode: 'read' }) : null),
+        (error) => {
+            console.error('localMediaFiles: queryPermission failed', error);
             return null;
-        }
-        return await handle.queryPermission({ mode: 'read' });
-    } catch (error) {
-        console.error('localMediaFiles: queryPermission failed', error);
-        return null;
-    }
+        },
+    );
 }
 
 // Request read permission: must run on a user gesture. Null when the
@@ -182,15 +181,13 @@ export async function queryHandlePermission(handle: FsFileHandle): Promise<Permi
 export async function requestHandlePermission(
     handle: FsFileHandle,
 ): Promise<PermissionState | null> {
-    try {
-        if (!handle.requestPermission) {
+    return guardedAsync(
+        async () => (handle.requestPermission ? handle.requestPermission({ mode: 'read' }) : null),
+        (error) => {
+            console.error('localMediaFiles: requestPermission failed', error);
             return null;
-        }
-        return await handle.requestPermission({ mode: 'read' });
-    } catch (error) {
-        console.error('localMediaFiles: requestPermission failed', error);
-        return null;
-    }
+        },
+    );
 }
 
 const EXTENSION_MIME: Record<string, string> = {

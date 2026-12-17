@@ -20,6 +20,7 @@ import {
 } from '@bakawatch/api/http/playlist.ts';
 import type { RoomSocket, SocketStatus, WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { ApiError } from '@bakawatch/api/types.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { type Ref, onUnmounted, ref, watch } from 'vue';
 
 import {
@@ -218,12 +219,13 @@ async function addUrl(state: PlaylistState, url: string): Promise<boolean> {
     }
     const roomId = state.getRoomId();
     state.addError.value = '';
-    try {
-        await addPlaylistUrl(roomId, url.trim());
-        return true;
-    } catch (error) {
-        return state.getRoomId() === roomId ? handleAddError(state, url, error) : false;
-    }
+    return guardedAsync(
+        async () => {
+            await addPlaylistUrl(roomId, url.trim());
+            return true;
+        },
+        (error) => (state.getRoomId() === roomId ? handleAddError(state, url, error) : false),
+    );
 }
 
 function handleAddError(state: PlaylistState, url: string, error: unknown): boolean {
@@ -249,13 +251,16 @@ async function moveItem(state: PlaylistState, itemId: string, to: number): Promi
     if (itemId === '' || !Number.isInteger(to) || to < 0) {
         return false;
     }
-    try {
-        await movePlaylistItem(state.getRoomId(), itemId, to);
-        return true;
-    } catch (error) {
-        reportFailure(state, 'move', error);
-        return false;
-    }
+    return guardedAsync(
+        async () => {
+            await movePlaylistItem(state.getRoomId(), itemId, to);
+            return true;
+        },
+        (error) => {
+            reportFailure(state, 'move', error);
+            return false;
+        },
+    );
 }
 
 // DELETE /api/rooms/{id}/playlist/items/{itemId}.
@@ -263,13 +268,16 @@ async function removeItem(state: PlaylistState, itemId: string): Promise<boolean
     if (itemId === '') {
         return false;
     }
-    try {
-        await removePlaylistItem(state.getRoomId(), itemId);
-        return true;
-    } catch (error) {
-        reportFailure(state, 'remove', error);
-        return false;
-    }
+    return guardedAsync(
+        async () => {
+            await removePlaylistItem(state.getRoomId(), itemId);
+            return true;
+        },
+        (error) => {
+            reportFailure(state, 'remove', error);
+            return false;
+        },
+    );
 }
 
 // POST /api/rooms/{id}/playlist/items/{itemId}/retry — back to resolving
@@ -278,13 +286,16 @@ async function retryItem(state: PlaylistState, itemId: string): Promise<boolean>
     if (itemId === '') {
         return false;
     }
-    try {
-        await retryPlaylistItem(state.getRoomId(), itemId);
-        return true;
-    } catch (error) {
-        reportFailure(state, 'retry', error);
-        return false;
-    }
+    return guardedAsync(
+        async () => {
+            await retryPlaylistItem(state.getRoomId(), itemId);
+            return true;
+        },
+        (error) => {
+            reportFailure(state, 'retry', error);
+            return false;
+        },
+    );
 }
 
 function dispose(unsubscribers: (() => void)[]): void {

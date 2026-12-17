@@ -9,3 +9,16 @@ export function guarded<T>(label: string, fn: () => T, fallback: T): T {
         return fallback;
     }
 }
+
+// The async form: awaits `fn`; when it rejects, the result is `onError(error)`. For calls that
+// report failures through their return value, so the caller does not repeat the try/catch.
+export async function guardedAsync<T>(
+    fn: () => Promise<T>,
+    onError: (error: unknown) => T,
+): Promise<T> {
+    try {
+        return await fn();
+    } catch (error) {
+        return onError(error);
+    }
+}
