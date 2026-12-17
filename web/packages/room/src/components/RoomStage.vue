@@ -369,37 +369,4 @@ onBeforeUnmount(() => {
     </div>
 </template>
 
-<style scoped>
-@reference "@bakawatch/ui/style.css";
-
-.room-stage-frame {
-    @apply relative flex min-h-0 min-w-0 flex-1 flex-col;
-}
-
-/* Both glows are a blurred, saturated upscale of the sampled 16×9 frame. */
-.room-ambient {
-    @apply pointer-events-none absolute;
-    filter: blur(2.25rem) saturate(1.3);
-}
-
-/* The ring: it starts outside the stage so it bleeds onto the page while the
-       stage itself (opaque, above it) stays clean for the bars glow. */
-.room-ambient-outer {
-    inset: -1.75rem;
-    z-index: 0;
-}
-
-/* Inside the stage, behind the video: only the letterbox bars show it, faded
-       near the picture so the bars stay dark next to the video's edges. */
-.room-ambient-bars {
-    @apply inset-0;
-    z-index: 0;
-    mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, transparent 55%, black 100%);
-}
-
-.room-ambient-layer {
-    @apply absolute inset-0 size-full;
-    transition-property: opacity;
-    transition-timing-function: ease-out;
-}
-</style>
+<style scoped src="./RoomStage.css"></style>
