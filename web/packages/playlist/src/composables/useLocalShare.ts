@@ -3,8 +3,9 @@
 // hidden video element, queues it through the REST add:local route, answers the server's
 // local-media:read range requests with local-media:chunk (binary frame
 // first, JSON base64 fallback), then sends local-media:ready. The FSA handle
-// persist and the reload-restore flow live in localMediaFiles plus the
-// restore section below. The room page owns one instance and passes it to
+// persist and the reload-restore flow live in localMediaFiles plus
+// localShareRestore; the read serving in localShareServe and the notice text
+// in localShareNotices. The room page owns one instance and passes it to
 // LocalShareButton; every inbound read is routed through the page's
 // RoomSocket subscription here.
 
@@ -14,21 +15,29 @@ import { ApiError } from '@bakawatch/api/types.ts';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 import {
-    type FsFileHandle,
-    type PersistedHandleRecord,
     type PickedLocalFile,
     forgetSharedFile,
     getSharedLocalFile,
-    listPersistedHandles,
     persistHandleBestEffort,
     pickLocalMediaFile,
     probeLocalDurationSeconds,
-    queryHandlePermission,
     registerSharedFile,
-    requestHandlePermission,
     resolveShareableMimeType,
 } from './localMediaFiles';
-import { unwrapPayload } from './usePlaylist';
+import { pendingAccessNotice, refreshAccessNotice } from './localShareNotices';
+import {
+    type RestoreCandidate,
+    loadPersistedRecords,
+    regrantCandidates,
+} from './localShareRestore';
+import {
+    type ReadPlan,
+    type ReadResolution,
+    bytesToBase64,
+    encodeChunkFrame,
+    readFileBytes,
+    resolveRead,
+} from './localShareServe';
 
 export type { PickedLocalFile } from './localMediaFiles';
 export {
@@ -39,230 +48,16 @@ export {
     resolveShareableMimeType,
 } from './localMediaFiles';
 
-// binary fast path: u32 BE id-len || requestId UTF-8 || raw bytes.
-// Errors have no binary form (JSON {requestId, error} instead).
-function encodeChunkFrame(
-    requestId: string,
-    bytes: Uint8Array<ArrayBufferLike>,
-): Uint8Array<ArrayBuffer> {
-    const id = new TextEncoder().encode(requestId);
-    const frame = new Uint8Array(4 + id.length + bytes.length);
-    new DataView(frame.buffer).setUint32(0, id.length);
-    frame.set(id, 4);
-    frame.set(bytes, 4 + id.length);
-    return frame;
-}
-
-function bytesToBase64(bytes: Uint8Array): string {
-    let binary = '';
-    const CHUNK = 0x80_00;
-    for (let offset = 0; offset < bytes.length; offset += CHUNK) {
-        binary += String.fromCharCode(...bytes.subarray(offset, offset + CHUNK));
-    }
-    return btoa(binary);
-}
-
 interface LocalShareResult {
     ok: boolean;
     localMediaId: string | null;
     error: string | null;
 }
 
-interface RestoreCandidate {
-    localMediaId: string;
-    filename: string;
-}
-
-type OwnReadFrame = WireMessage & { requestId: string; localMediaId: string };
-
-interface ReadPlan {
-    requestId: string;
-    localMediaId: string;
-    file: File;
-    from: number;
-    to: number;
-}
-
-type ReadResolution =
-    | { kind: 'ignore' }
-    | { error: string; kind: 'error'; requestId: string }
-    | { kind: 'chunk'; plan: ReadPlan };
-
-type RegrantResult = 'kept' | 'linked' | 'missing';
-
-interface RegrantOutcome {
-    failed: number;
-    remaining: RestoreCandidate[];
-}
-
 type SharePreparation = { mimeType: string; ok: true } | { error: string; ok: false };
 
 function makeShareFailure(error: string): LocalShareResult {
     return { error, localMediaId: null, ok: false };
-}
-
-function missingHandleNotice(count: number): string {
-    return `${count} saved file handle(s) are missing; those files must be shared again.`;
-}
-
-function refreshAccessNotice(candidateCount: number, missingCount: number): string {
-    if (candidateCount > 0) {
-        return (
-            `${candidateCount} local file(s) need access re-granted after reload ` +
-            `before this browser can serve them again.`
-        );
-    }
-    if (missingCount > 0) {
-        return missingHandleNotice(missingCount);
-    }
-    return '';
-}
-
-function pendingAccessNotice(remainingCount: number, failedCount: number): string {
-    if (remainingCount > 0) {
-        return (
-            `${remainingCount} local file(s) still need access re-granted ` +
-            `before this browser can serve them again.`
-        );
-    }
-    if (failedCount > 0) {
-        return missingHandleNotice(failedCount);
-    }
-    return '';
-}
-
-async function loadPersistedRecords(roomId: string): Promise<PersistedHandleRecord[] | null> {
-    try {
-        return await listPersistedHandles(roomId);
-    } catch {
-        return null;
-    }
-}
-
-async function handleAccessState(handle: FsFileHandle): Promise<PermissionState | null> {
-    const current = await queryHandlePermission(handle);
-    if (current === 'granted') {
-        return current;
-    }
-    return requestHandlePermission(handle);
-}
-
-// One re-grant candidate: 'kept' means the handle still needs a gesture,
-// 'missing' means it cannot be reused, 'linked' means the File is registered.
-async function regrantCandidate(
-    candidate: RestoreCandidate,
-    byId: Map<string, PersistedHandleRecord>,
-): Promise<RegrantResult> {
-    const record = byId.get(candidate.localMediaId);
-    const handle: FsFileHandle | null = record?.handle ?? null;
-    if (!handle) {
-        return 'missing';
-    }
-    const state = await handleAccessState(handle);
-    // Handles without a permission API (null) are already usable.
-    if (state !== 'granted' && state !== null) {
-        return 'kept';
-    }
-    if (!(await linkCandidateFile(candidate, handle))) {
-        return 'missing';
-    }
-    return 'linked';
-}
-
-async function linkCandidateFile(
-    candidate: RestoreCandidate,
-    handle: FsFileHandle,
-): Promise<boolean> {
-    try {
-        registerSharedFile(candidate.localMediaId, await handle.getFile());
-    } catch {
-        return false;
-    }
-    return true;
-}
-
-async function regrantCandidates(
-    candidates: RestoreCandidate[],
-    byId: Map<string, PersistedHandleRecord>,
-): Promise<RegrantOutcome> {
-    const remaining: RestoreCandidate[] = [];
-    let failed = 0;
-    for (const candidate of candidates) {
-        // oxlint-disable-next-line no-await-in-loop
-        const result = await regrantCandidate(candidate, byId);
-        if (result === 'kept') {
-            remaining.push(candidate);
-        } else if (result === 'missing') {
-            failed += 1;
-        }
-    }
-    return { failed, remaining };
-}
-
-function isOwnReadFrame(frame: WireMessage, selfUid: string | null): frame is OwnReadFrame {
-    return (
-        frame.type === 'local-media:read' &&
-        selfUid !== null &&
-        frame.targetUserId === selfUid &&
-        typeof frame.requestId === 'string' &&
-        frame.requestId.length > 0 &&
-        typeof frame.localMediaId === 'string' &&
-        frame.localMediaId.length > 0
-    );
-}
-
-function readRange(
-    start: unknown,
-    end: unknown,
-    size: number,
-): { from: number; to: number } | null {
-    if (
-        typeof start !== 'number' ||
-        typeof end !== 'number' ||
-        !Number.isFinite(start) ||
-        !Number.isFinite(end) ||
-        start < 0 ||
-        end < start ||
-        start >= size
-    ) {
-        return null;
-    }
-    return { from: Math.floor(start), to: Math.min(Math.floor(end), size - 1) };
-}
-
-async function readFileBytes(file: File, from: number, to: number): Promise<Uint8Array | null> {
-    try {
-        return new Uint8Array(await file.slice(from, to + 1).arrayBuffer());
-    } catch {
-        return null;
-    }
-}
-
-// The server addresses a read to the media owner only; a frame for another
-// user is not ours to answer and resolves to 'ignore'.
-function resolveRead(message: WireMessage, selfUid: string | null): ReadResolution {
-    const frame = unwrapPayload(message);
-    if (!isOwnReadFrame(frame, selfUid)) {
-        return { kind: 'ignore' };
-    }
-    const file = getSharedLocalFile(frame.localMediaId);
-    if (!file) {
-        return { error: 'provider_unavailable', kind: 'error', requestId: frame.requestId };
-    }
-    const range = readRange(frame.start, frame.end, file.size);
-    if (!range) {
-        return { error: 'invalid_range', kind: 'error', requestId: frame.requestId };
-    }
-    return {
-        kind: 'chunk',
-        plan: {
-            file,
-            from: range.from,
-            localMediaId: frame.localMediaId,
-            requestId: frame.requestId,
-            to: range.to,
-        },
-    };
 }
 
 function prepareShare(file: File): SharePreparation {
@@ -355,6 +150,7 @@ export function useLocalShare(
                     ...(duration !== null ? { durationSeconds: duration } : {}),
                 });
             } catch (error) {
+                console.error(`[bakawatch] local share: could not queue ${localMediaId}`, error);
                 forgetSharedFile(localMediaId);
                 return error instanceof ApiError ? error.message : 'Could not queue the file.';
             }

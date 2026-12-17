@@ -6,7 +6,14 @@ Source files in `web/packages/app/src/composables/`:
   gate, metadata probe, FSA picker + `<input>` fallback, IndexedDB
   handle persistence, permission helpers.
 - `useLocalShare.ts` — single-file provider: holds the `File`, queues it over
-  REST, answers `local-media:read`, reload restore.
+  REST, subscribes `local-media:read`, owns the share state refs. Its public
+  surface (`pickAndShare`, `regrantAccess`, restore refs, `dispose`) is
+  unchanged by the split below.
+- `localShareServe.ts` — read answering: `resolveRead` (own-frame and range
+  checks), the chunk slice `readFileBytes`, binary chunk frame and base64.
+- `localShareRestore.ts` — reload restore: `loadPersistedRecords`, the
+  permission query and re-grant of each candidate (`regrantCandidates`).
+- `localShareNotices.ts` — the restore and re-grant notice strings.
 - `useLocalSourceRetry.ts` — 403 recovery for local range URLs.
 - `useViewerMediaPreferences.ts` — per-viewer stream/caption/audio choices. Each choice is also
   saved in localStorage per room item (`player/media-choice-storage.ts`, key
