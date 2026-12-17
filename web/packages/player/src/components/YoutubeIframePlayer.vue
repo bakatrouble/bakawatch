@@ -8,6 +8,7 @@ bar moved into the skin.
 <script setup lang="ts">
 import '@videojs/html/video/player';
 import { type PlayerTransition, logPlayerTransition } from '@bakawatch/shared/telemetry/events.ts';
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { useIntervalFn } from '@vueuse/core';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 
@@ -27,9 +28,14 @@ import {
     loadYouTubeApi,
     readClock,
     readDuration,
-    readPlayerState,
     readVideoTitle,
 } from '../youtube-api';
+import {
+    localPlaybackOf,
+    presenceOf,
+    youtubeErrorMessage,
+    youtubePlayerVars,
+} from '../youtube-player-state';
 import CustomVideoSkin from './skin/VideoSkin.vue';
 import type { YoutubeMediaElement } from './youtube/youtube-media';
 import { createYoutubeMediaBridge } from './youtube/youtube-media-bridge';
@@ -98,10 +104,6 @@ const {
     dispose: disposeSeekPreview,
 } = useSeekPreview((active, target) => emit('seek-preview', active, target));
 
-function toMediaError(): YoutubeMediaError | null {
-    return mediaError === null ? null : { code: 0, message: mediaError };
-}
-
 // Store writes arrive through the adapter controller (bridge); room sync
 // stays here.
 const { controller, syncMedia, cueVideo, applyRoomRate } = createYoutubeMediaBridge({
@@ -110,7 +112,8 @@ const { controller, syncMedia, cueVideo, applyRoomRate } = createYoutubeMediaBri
     },
     commitSeek: (targetSec: number) => onSeekCommit(targetSec),
     getMedia: () => mediaRef.value,
-    getMediaError: () => toMediaError(),
+    getMediaError: (): YoutubeMediaError | null =>
+        mediaError === null ? null : { code: 0, message: mediaError },
     getPlaybackRate: () => playbackRate,
     getPlayer: () => player,
     getVideoId: () => videoId,
@@ -200,13 +203,14 @@ function seekPlayerTo(target: number): boolean {
     if (!player) {
         return false;
     }
-    try {
-        player.seekTo(target, true);
-    } catch (error) {
-        console.error('YoutubeIframePlayer.seekPlayerTo:', error);
-        return false;
-    }
-    return true;
+    return guarded(
+        'YoutubeIframePlayer.seekPlayerTo:',
+        () => {
+            player?.seekTo(target, true);
+            return true;
+        },
+        false,
+    );
 }
 
 function finishSeek(): void {
@@ -228,27 +232,20 @@ function onSeekCommit(targetSec: number): void {
     finishSeek();
 }
 
+// A provider mid-rebuild throws; the next room:control tick retries.
 function setPlaying(want: boolean): void {
-    try {
-        if (want) {
-            player?.playVideo();
-        } else {
-            player?.pauseVideo();
-        }
-    } catch (error) {
-        console.error('YoutubeIframePlayer.setPlaying:', error);
-        // Provider mid-rebuild; the next room:control tick retries.
-    }
-}
-
-function markEcho(action: SyncAction): void {
-    if (action.kind === 'play' || action.kind === 'pause') {
-        echoes.mark(action.kind);
-    }
+    guarded(
+        'YoutubeIframePlayer.setPlaying:',
+        () => (want ? player?.playVideo() : player?.pauseVideo()),
+        undefined,
+    );
 }
 
 function applyAction(action: SyncAction): void {
-    markEcho(action);
+    // The play or pause applied here is not echoed back to the room.
+    if (action.kind === 'play' || action.kind === 'pause') {
+        echoes.mark(action.kind);
+    }
     if (action.kind === 'play') {
         player?.playVideo();
     } else if (action.kind === 'pause') {
@@ -276,36 +273,11 @@ function applyActions(actions: SyncAction[]): void {
 }
 
 function getLocalState(): LocalPlayback | null {
-    const clock = readClock(player);
-    if (!clock) {
-        return null;
-    }
-    const state = readPlayerState(player);
-    return {
-        buffering,
-        currentTimeSec: clock.timeSec,
-        durationSec: readDuration(player),
-        ended: state === YOUTUBE_PLAYER_STATE.ended,
-        paused: state !== YOUTUBE_PLAYER_STATE.playing,
-        playbackRate: clock.rate,
-    };
+    return localPlaybackOf(player, buffering);
 }
 
 function getPresenceState(): PresenceSnapshot | null {
-    const clock = readClock(player);
-    if (!clock) {
-        return null;
-    }
-    return {
-        currentTimeMs: Math.max(0, Math.round(clock.timeSec * 1000)),
-        error: mediaError,
-        loading: buffering,
-        paused: readPlayerState(player) !== YOUTUBE_PLAYER_STATE.playing,
-    };
-}
-
-function getMediaElement(): HTMLVideoElement | null {
-    return null;
+    return presenceOf(player, buffering, mediaError);
 }
 
 // The scrub ends: report the final position once, if the scrub moved it.
@@ -356,10 +328,7 @@ onMounted(() => {
                     onApiChange: () => syncMedia(),
                     onError: (event) => {
                         buffering = false;
-                        mediaError =
-                            typeof event.data === 'number'
-                                ? `youtube error ${event.data}`
-                                : 'youtube error';
+                        mediaError = youtubeErrorMessage(event.data);
                         logTransition('error', currentSec.value, 0);
                         emit('item-error', mediaError);
                         emit('presence-change');
@@ -383,15 +352,7 @@ onMounted(() => {
                     },
                     onStateChange: (event) => onStateChange(event.data),
                 },
-                // Chromeless (controls=0; the skin covers the standard features);
-                // modestbranding is deprecated (no effect, left unset); origin is the
-                // documented anti-hijack measure; rel=0 keeps endscreens on-channel.
-                playerVars: {
-                    controls: 0,
-                    origin: window.location.origin,
-                    playsinline: 1,
-                    rel: 0,
-                },
+                playerVars: youtubePlayerVars(window.location.origin),
                 videoId,
             });
         })
@@ -415,7 +376,8 @@ onUnmounted(() => {
     player = null;
 });
 
-defineExpose({ applyActions, getLocalState, getMediaElement, getPresenceState });
+// The provider has no <video>: the room reads the iframe through the state getters instead.
+defineExpose({ applyActions, getLocalState, getMediaElement: () => null, getPresenceState });
 </script>
 
 <template>
@@ -432,14 +394,4 @@ defineExpose({ applyActions, getLocalState, getMediaElement, getPresenceState })
     </div>
 </template>
 
-<style scoped>
-@reference "@bakawatch/ui/style.css";
-
-.youtube-iframe-box {
-    @apply relative size-full min-h-0 overflow-hidden bg-black;
-}
-
-.youtube-iframe-remote {
-    @apply pointer-events-none absolute bottom-20 left-2 w-fit rounded bg-black/70 px-2 py-1 text-xs text-white;
-}
-</style>
+<style scoped src="./YoutubeIframePlayer.css"></style>

@@ -1,0 +1,9 @@
+@reference "@bakawatch/ui/style.css";
+
+.youtube-iframe-box {
+    @apply relative size-full min-h-0 overflow-hidden bg-black;
+}
+
+.youtube-iframe-remote {
+    @apply pointer-events-none absolute bottom-20 left-2 w-fit rounded bg-black/70 px-2 py-1 text-xs text-white;
+}
