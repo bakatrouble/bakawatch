@@ -2,6 +2,7 @@
 // Users-strip view models. Pure functions so the room store stays lean.
 import type { PresenceEntry } from '@bakawatch/api/realtime/wire-types.ts';
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
+import { asRecord } from '@bakawatch/shared/utils/wire.ts';
 
 // One presence card for the Users strip: display name and role come from
 // the snapshot participants, position/state from the presence batch.
@@ -31,10 +32,6 @@ export function formatMs(ms: number): string {
     return `${minutes}:${seconds.toString().padStart(2, '0')}`;
 }
 
-function asStringRecord(value: unknown): Record<string, unknown> | null {
-    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
-}
-
 function asParticipantString(value: unknown): string | null {
     return typeof value === 'string' && value !== '' ? value : null;
 }
@@ -44,11 +41,11 @@ function asParticipantString(value: unknown): string | null {
 function participantEntries(frame: WireMessage): [string, unknown][] {
     const raw = frame.participants;
     if (!Array.isArray(raw)) {
-        const map = asStringRecord(raw);
+        const map = asRecord(raw);
         return map ? Object.entries(map) : [];
     }
     return raw.flatMap((participant) => {
-        const record = asStringRecord(participant);
+        const record = asRecord(participant);
         const userId = record ? asParticipantString(record.userId) : null;
         return userId ? [[userId, participant] as [string, unknown]] : [];
     });
@@ -57,7 +54,7 @@ function participantEntries(frame: WireMessage): [string, unknown][] {
 export function readParticipants(frame: WireMessage): ParticipantInfo {
     const info: ParticipantInfo = new Map();
     for (const [userId, entry] of participantEntries(frame)) {
-        const record = asStringRecord(entry);
+        const record = asRecord(entry);
         const username = record ? asParticipantString(record.username) : null;
         const role = record ? asParticipantString(record.role) : null;
         if (username) {
@@ -80,7 +77,7 @@ type BatchEntry = PresenceEntry & {
 };
 
 function presenceRecord(entry: PresenceEntry): Record<string, unknown> {
-    const record = asStringRecord((entry as BatchEntry).presence) ?? {};
+    const record = asRecord((entry as BatchEntry).presence) ?? {};
     return { ...(entry as unknown as Record<string, unknown>), ...record };
 }
 

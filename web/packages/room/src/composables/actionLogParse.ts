@@ -22,6 +22,7 @@ import type {
 } from '@bakawatch/api/generated/types.gen.ts';
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { formatInstantClock, parseInstant } from '@bakawatch/shared/utils/instant.ts';
+import { asRecord, asString } from '@bakawatch/shared/utils/wire.ts';
 
 /** Wire payload of one action, keyed by the action code the entry stores. */
 export interface ActionPayloadMap {
@@ -102,16 +103,6 @@ export interface UnknownActionLogEntry extends ActionLogEntryBase {
 }
 
 export type ActionLogEntry = KnownActionLogEntry | UnknownActionLogEntry;
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : null;
-}
-
-function asString(value: unknown): string | null {
-    return typeof value === 'string' ? value : null;
-}
 
 function isKnownAction(action: string): action is KnownAction {
     return Object.hasOwn(KNOWN_ACTIONS, action);

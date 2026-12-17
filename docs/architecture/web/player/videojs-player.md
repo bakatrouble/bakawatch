@@ -80,7 +80,7 @@ targets the wrapper, while `getMediaElement` hands out the inner element for
 
 | Function | Behaviour | Side effects |
 | --- | --- | --- |
-| `isSameOriginUrl(src)` | Parses against `window.location.href` and compares origins | none |
+| `isSameOriginUrl(src)` (shared `utils/wire.ts`) | Parses against `window.location.href` and compares origins; an unparseable `src` is logged and counts as cross-origin | `console.error` on a bad URL |
 | `playableCaptions` (computed) | Drops tracks with empty `src` or a cross-origin `src` | none |
 | `wantedCaptionLabel()` | `captionLabelForSelection(props.caption, props.captions)`: the engine label of the wanted track | none |
 | `streamIdForHeight(height)` | Inverse of `heightForStreamId` over `props.streams` | none |

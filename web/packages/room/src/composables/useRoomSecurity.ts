@@ -20,6 +20,7 @@ import {
     parseSponsorSettings,
 } from '@bakawatch/player/sponsorblock.ts';
 import { parseRoomErrorText, unwrapPayload } from '@bakawatch/playlist/composables/usePlaylist.ts';
+import { asRecord } from '@bakawatch/shared/utils/wire.ts';
 import { onUnmounted, ref } from 'vue';
 
 export type DefaultJoinRole = 'guest' | 'cohost';
@@ -40,12 +41,6 @@ const defaultRoomSecurity: RoomSecurity = {
     joinPasswordEnabled: false,
     joinPasswordUpdatedAt: null,
 };
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : null;
-}
 
 function copyJoinPassword(source: Record<string, unknown>, partial: Partial<RoomSecurity>): void {
     if (typeof source.joinPasswordEnabled === 'boolean') {

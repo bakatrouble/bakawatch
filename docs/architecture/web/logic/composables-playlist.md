@@ -113,7 +113,8 @@ Pure readers; no Vue, no socket.
 | `snapshotDisplayNames(frame)` | `WireMessage` | `Map<string, string>` | Display names keyed by user id from `frame.participants`, accepting an array (needs `userId` and `username`) or an id-keyed map. |
 | `describePlaylistRow(item)` | `PlaylistRowInput \| null \| undefined` | `PlaylistRowView` | Label falls back name → source URL → playable URL → `''`. `ready`: text `'ready'`, thumbnail and duration shown. `resolving`: `'Resolving...'`, both hidden. `error`: ingest error text or `'error'`, both hidden. Anything else: the status string or `'unknown'`, both hidden. |
 
-Internals: `asRecord`, `asString`, `asFiniteNumber` (defensive coercions);
+Internals: the shared wire readers `asRecord`, `asString`, `asFiniteNumber`
+(`shared/utils/wire.ts`; `asRecord` rejects arrays);
 `parsePreviewEntry(raw, fallbackIndex)`; `nonBlank(value)` (trimmed string or
 `null`).
 
@@ -200,7 +201,8 @@ without an import cycle.
 | `parseActionLog(frame)` | `[]` unless `frame.actionLog` is an array; parses each row in received order (newest first); `roomId` fallback is `frame.roomId` or `''`. |
 | `formatLogTime(at)` | `HH:MM:SS` in the local timezone, zero-padded (`utils/instant`). |
 
-Internals: `asRecord`, `asString`, `isKnownAction`, `payloadOf` (the parse
+Internals: the shared wire readers `asRecord`, `asString` (`shared/utils/wire.ts`),
+`isKnownAction`, `payloadOf` (the parse
 boundary that pairs `action` with `ActionPayloadMap[action]`), `errorOf`.
 
 ## `actionLogLabel.ts`

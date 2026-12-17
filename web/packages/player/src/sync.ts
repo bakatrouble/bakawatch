@@ -3,6 +3,7 @@
 // carries the remote-seek lockout the player component enforces.
 import type { RoomRole } from '@bakawatch/api/realtime/wire-types.ts';
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
+import { asString, stringList } from '@bakawatch/shared/utils/wire.ts';
 
 import {
     CATCH_UP_CLEAR_SEC,
@@ -82,10 +83,6 @@ function asNumber(value: unknown): number | null {
     return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function asString(value: unknown): string | null {
-    return typeof value === 'string' ? value : null;
-}
-
 // room:control carries the instant room clock: a boolean `paused` and a
 // position. Returns null unless both are present. A frame missing either
 // must not read as "paused at zero", which would pause the whole room.
@@ -108,12 +105,6 @@ export function toRoomPlayback(message: WireMessage): RoomPlayback | null {
         stallNotice: toStallNotice(message.stallNotice),
         wait: toRoomWait(message.wait),
     };
-}
-
-function stringList(value: unknown): string[] {
-    return Array.isArray(value)
-        ? value.filter((entry): entry is string => typeof entry === 'string' && entry !== '')
-        : [];
 }
 
 // The wire `wait` block; absent or without viewers means no wait.

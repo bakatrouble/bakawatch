@@ -7,6 +7,7 @@
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { type ChapterMark, parseChapters } from '@bakawatch/player/chapters.ts';
 import { type SponsorMark, parseSponsorSegments } from '@bakawatch/player/sponsorblock.ts';
+import { asFiniteNumber, asRecord, asString } from '@bakawatch/shared/utils/wire.ts';
 
 export interface PlaylistPreviewEntry {
     entryId: string;
@@ -65,18 +66,6 @@ export interface PlaylistSnapshotItem {
     // SponsorBlock segments of the item, without the room's modes:
     // the room settings decide what shows (see visibleSponsorMarks).
     sponsorSegments: Omit<SponsorMark, 'mode'>[];
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-    return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null;
-}
-
-function asString(value: unknown): string | null {
-    return typeof value === 'string' ? value : null;
-}
-
-function asFiniteNumber(value: unknown): number | null {
-    return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
 // The inline `payload` object the server nests S2C fields under; null when

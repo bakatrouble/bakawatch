@@ -1,6 +1,7 @@
 // SponsorBlock on the room: parsing of the wire segments, room
 // settings and skip state, plus the seekbar overlay and label helpers. Pure;
 // the skin components draw the result and the server does the skipping.
+import { asRecord } from '@bakawatch/shared/utils/wire.ts';
 
 // Per-category choice of the room. `skip` seeks past the segment on the
 // server, `show` only draws it, `off` neither draws nor skips.
@@ -82,12 +83,6 @@ export const DEFAULT_SPONSOR_SETTINGS: SponsorBlockSettings = {
     ) as Record<string, SponsorMode>,
     enabled: true,
 };
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : null;
-}
 
 function isMode(value: unknown): value is SponsorMode {
     return value === 'skip' || value === 'show' || value === 'off';

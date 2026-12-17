@@ -3,6 +3,7 @@
 // own stored preferences from the snapshot participants map. Pure helpers;
 // the preferences composable owns the socket traffic.
 import type { WireMessage } from '@bakawatch/api/realtime/ws.ts';
+import { asRecord, asString } from '@bakawatch/shared/utils/wire.ts';
 
 // One selectable rendition for an item (server `mediaStreams` entries:
 // `auto` for adaptive manifests, otherwise a concrete `src`).
@@ -62,16 +63,6 @@ export interface StoredMediaPreference {
     streamId: string | null;
     textTrackId: string | null;
     audioTrackId: string | null;
-}
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : null;
-}
-
-function asString(value: unknown): string | null {
-    return typeof value === 'string' ? value : null;
 }
 
 function asId(value: unknown): string | null {

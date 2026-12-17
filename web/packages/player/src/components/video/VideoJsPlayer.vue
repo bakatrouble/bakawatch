@@ -7,6 +7,7 @@ player store. */
 <script setup lang="ts">
 import '@videojs/html/media/hlsjs-video';
 import '@videojs/html/video/player';
+import { isSameOriginUrl } from '@bakawatch/shared/utils/wire.ts';
 import { type VideoPlayerStore, selectQuality, selectTextTrack } from '@videojs/html';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -119,19 +120,6 @@ let unsubscribe: (() => void) | null = null;
 // apart from the user's skin-menu picks (which we adopt + emit).
 let appliedHeight: number | null = null;
 
-// Caption tracks must be same-origin: the server still puts raw upstream
-// URLs (e.g. youtube.com/api/timedtext, no CORS headers) on the wire, and
-// handing one to a track element fails the fetch with a console CORS
-// error. Skipped tracks stay out of the player until they are proxied.
-function isSameOriginUrl(src: string): boolean {
-    try {
-        return new URL(src, window.location.href).origin === window.location.origin;
-    } catch (error) {
-        console.error('[video-player] caption track URL did not parse; skipped', error);
-        return false;
-    }
-}
-
 // The track menu lists the styled tracks and tags each caption with its format.
 provideCaptionMenu(() => ({ selection: props.caption, tracks: props.captions }));
 
@@ -147,6 +135,10 @@ provideQualityMenu(() => ({
     streams: props.streams,
 }));
 
+// Caption tracks must be same-origin: the server still puts raw upstream
+// URLs (e.g. youtube.com/api/timedtext, no CORS headers) on the wire, and
+// handing one to a track element fails the fetch with a console CORS
+// error. Skipped tracks stay out of the player until they are proxied.
 // Styled (ASS/SSA) tracks are drawn by the overlay, never as native cues.
 const playableCaptions = computed(() =>
     props.captions.filter(

@@ -5,15 +5,8 @@
 import type { RoomSocket, WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { unwrapPayload } from '@bakawatch/playlist/composables/playlistMessages.ts';
 import { useRoomToast } from '@bakawatch/shared/composables/useRoomToast.ts';
+import { asFiniteNumber, asString } from '@bakawatch/shared/utils/wire.ts';
 import { onUnmounted } from 'vue';
-
-function asString(value: unknown): string | null {
-    return typeof value === 'string' ? value : null;
-}
-
-function asFiniteNumber(value: unknown): number | null {
-    return typeof value === 'number' && Number.isFinite(value) ? value : null;
-}
 
 function retryWait(retryMs: number | null): string {
     if (retryMs === null || retryMs <= 0) {

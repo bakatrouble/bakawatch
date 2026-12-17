@@ -2,6 +2,7 @@
 // Styled subtitle overlay: draws one ASS/SSA track over the video (the primary or the second
 // track, given as `track`). WebVTT tracks stay on the native cue path (SkinSubtitles); a null
 // track renders nothing.
+import { isSameOriginUrl } from '@bakawatch/shared/utils/wire.ts';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
 import type { AssRenderer } from '../../ass-renderer';
@@ -28,15 +29,6 @@ let attachCount = 0;
 // Bumped on every change so a slow engine load never attaches to a stale video or track.
 let generation = 0;
 let observer: MutationObserver | null = null;
-
-function isSameOriginUrl(src: string): boolean {
-    try {
-        return new URL(src, window.location.href).origin === window.location.origin;
-    } catch (error) {
-        console.error('AssSubtitles.isSameOriginUrl:', error);
-        return false;
-    }
-}
 
 function findMedia(): HTMLVideoElement | null {
     const host = rootRef.value?.closest('video-player');

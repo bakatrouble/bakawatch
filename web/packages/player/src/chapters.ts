@@ -1,6 +1,7 @@
 // Chapters of the current playlist item: parsing of the item's
 // `chapters` wire entries and the seekbar layout built from them. Pure helpers;
 // the skin components draw the result.
+import { asRecord } from '@bakawatch/shared/utils/wire.ts';
 
 // One chapter on the item timeline, in seconds (the player's unit).
 export interface ChapterMark {
@@ -25,12 +26,6 @@ interface SeekSegment {
 
 // Width of the clear gap at each chapter boundary, in CSS pixels (half per side).
 const CHAPTER_GAP_PX = 1;
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-    return typeof value === 'object' && value !== null && !Array.isArray(value)
-        ? (value as Record<string, unknown>)
-        : null;
-}
 
 // One wire chapter entry as a mark, or null when the entry is malformed.
 function chapterFromEntry(entry: unknown): ChapterMark | null {
