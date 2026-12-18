@@ -2,6 +2,7 @@
 // length from a shared constant.
 <script setup lang="ts">
 import { useChangePasswordMutation } from '@bakawatch/api/mutations.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { UiInput } from '@bakawatch/ui/components/input/index.ts';
 import * as valibot from 'valibot';
@@ -53,21 +54,23 @@ function validateForm(): boolean {
 }
 
 async function submitChange(): Promise<void> {
-    try {
-        await changePasswordMutation.mutateAsync({
-            currentPassword: hasPassword ? currentPassword.value : undefined,
-            newPassword: newPassword.value,
-        });
-        done.value = hasPassword ? 'Password changed.' : 'Password added.';
-        currentPassword.value = '';
-        newPassword.value = '';
-        confirmPassword.value = '';
-        emit('saved');
-    } catch (error) {
-        errorMessage.value = error instanceof Error ? error.message : 'Password change failed.';
-    } finally {
-        busy.value = false;
-    }
+    await guardedAsync(
+        async () => {
+            await changePasswordMutation.mutateAsync({
+                currentPassword: hasPassword ? currentPassword.value : undefined,
+                newPassword: newPassword.value,
+            });
+            done.value = hasPassword ? 'Password changed.' : 'Password added.';
+            currentPassword.value = '';
+            newPassword.value = '';
+            confirmPassword.value = '';
+            emit('saved');
+        },
+        (error) => {
+            errorMessage.value = error instanceof Error ? error.message : 'Password change failed.';
+        },
+    );
+    busy.value = false;
 }
 
 async function onSubmit(): Promise<void> {

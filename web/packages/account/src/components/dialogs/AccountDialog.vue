@@ -10,6 +10,7 @@ import {
     useUnlinkOidcMutation,
 } from '@bakawatch/api/mutations.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import {
     DialogContent,
@@ -82,50 +83,57 @@ function onLink(): void {
 async function onUnlink(): Promise<void> {
     busy.value = true;
     error.value = '';
-    try {
-        // /api/me lists 'local' exactly when a password is set, so the OIDC
-        // provider is the first other login method (default 'oidc').
-        const provider = session.value.loginMethods.find((method) => method !== 'local') ?? 'oidc';
-        await unlinkOidcMutation.mutateAsync(provider);
-        await refreshSessionAfterAction(fetchMe);
-    } catch (error_) {
-        error.value = error_ instanceof Error ? error_.message : 'Unlink failed.';
-    } finally {
-        busy.value = false;
-    }
+    await guardedAsync(
+        async () => {
+            // /api/me lists 'local' exactly when a password is set, so the OIDC
+            // provider is the first other login method (default 'oidc').
+            const provider =
+                session.value.loginMethods.find((method) => method !== 'local') ?? 'oidc';
+            await unlinkOidcMutation.mutateAsync(provider);
+            await refreshSessionAfterAction(fetchMe);
+        },
+        (error_) => {
+            error.value = error_ instanceof Error ? error_.message : 'Unlink failed.';
+        },
+    );
+    busy.value = false;
 }
 
 async function onLogout(): Promise<void> {
     busy.value = true;
     error.value = '';
-    try {
-        await logoutMutation.mutateAsync();
-        await refreshSessionAfterAction(fetchMe);
-        close();
-        await router.push('/');
-    } catch (error_) {
-        error.value = error_ instanceof Error ? error_.message : 'Logout failed.';
-    } finally {
-        busy.value = false;
-    }
+    await guardedAsync(
+        async () => {
+            await logoutMutation.mutateAsync();
+            await refreshSessionAfterAction(fetchMe);
+            close();
+            await router.push('/');
+        },
+        (error_) => {
+            error.value = error_ instanceof Error ? error_.message : 'Logout failed.';
+        },
+    );
+    busy.value = false;
 }
 
 async function onSaveDisplayName(): Promise<void> {
     displayBusy.value = true;
     displayError.value = '';
     displayDone.value = '';
-    try {
-        const saved = await displayNameMutation.mutateAsync(
-            displayDraft.value.trim() === '' ? null : displayDraft.value,
-        );
-        displayDraft.value = saved ?? '';
-        displayDone.value = saved === null ? 'Display name cleared.' : 'Display name saved.';
-        await refreshSessionAfterAction(fetchMe);
-    } catch (error_) {
-        displayError.value = error_ instanceof Error ? error_.message : 'Save failed.';
-    } finally {
-        displayBusy.value = false;
-    }
+    await guardedAsync(
+        async () => {
+            const saved = await displayNameMutation.mutateAsync(
+                displayDraft.value.trim() === '' ? null : displayDraft.value,
+            );
+            displayDraft.value = saved ?? '';
+            displayDone.value = saved === null ? 'Display name cleared.' : 'Display name saved.';
+            await refreshSessionAfterAction(fetchMe);
+        },
+        (error_) => {
+            displayError.value = error_ instanceof Error ? error_.message : 'Save failed.';
+        },
+    );
+    displayBusy.value = false;
 }
 
 function openConfirm(): void {
@@ -178,13 +186,15 @@ async function onDelete(): Promise<void> {
     if (!beginDelete()) {
         return;
     }
-    try {
-        await submitDelete();
-    } catch (error_) {
-        reportDeleteFailure(error_);
-    } finally {
-        deleteBusy.value = false;
-    }
+    await guardedAsync(
+        async () => {
+            await submitDelete();
+        },
+        (error_) => {
+            reportDeleteFailure(error_);
+        },
+    );
+    deleteBusy.value = false;
 }
 
 // The dialog mounts once in App.vue, so session data is refreshed on

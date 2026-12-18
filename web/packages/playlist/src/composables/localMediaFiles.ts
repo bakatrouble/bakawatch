@@ -82,24 +82,27 @@ export async function persistHandleBestEffort(
     handle: FsFileHandle,
     record: Omit<PersistedHandleRecord, 'handle'>,
 ): Promise<void> {
-    try {
-        const db = await openHandlesDb();
-        try {
-            await new Promise<void>((resolve, reject) => {
-                const tx = db.transaction(IDB_STORE, 'readwrite');
-                tx.addEventListener('complete', () => resolve());
-                tx.addEventListener('error', () =>
-                    reject(tx.error ?? new Error('idb write failed')),
-                );
-                tx.objectStore(IDB_STORE).put({ ...record, handle });
-            });
-        } finally {
-            db.close();
-        }
-    } catch (error) {
-        // Persistence is a bonus; the in-memory File still serves viewers.
-        console.error('localMediaFiles: could not persist the file handle', error);
-    }
+    await guardedAsync(
+        async () => {
+            const db = await openHandlesDb();
+            try {
+                await new Promise<void>((resolve, reject) => {
+                    const tx = db.transaction(IDB_STORE, 'readwrite');
+                    tx.addEventListener('complete', () => resolve());
+                    tx.addEventListener('error', () =>
+                        reject(tx.error ?? new Error('idb write failed')),
+                    );
+                    tx.objectStore(IDB_STORE).put({ ...record, handle });
+                });
+            } finally {
+                db.close();
+            }
+        },
+        (error) => {
+            // Persistence is a bonus; the in-memory File still serves viewers.
+            console.error('localMediaFiles: could not persist the file handle', error);
+        },
+    );
 }
 
 // The persisted handle records of one room (reload-restore flow), read

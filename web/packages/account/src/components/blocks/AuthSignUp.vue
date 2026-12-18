@@ -2,6 +2,7 @@
 import { api } from '@bakawatch/api/index.ts';
 import { useRegisterMutation } from '@bakawatch/api/mutations.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { UiAlert } from '@bakawatch/ui/components/alert/index.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { DialogHeader, DialogTitle } from '@bakawatch/ui/components/dialog/index.ts';
@@ -54,15 +55,17 @@ function onOidc(): void {
 async function submitCredentials(output: { password: string; username: string }): Promise<void> {
     busy.value = true;
     error.value = '';
-    try {
-        await registerMutation.mutateAsync(output);
-        await refreshSessionAfterAction(fetchMe);
-        emit('success');
-    } catch (error_) {
-        error.value = error_ instanceof Error ? error_.message : 'Sign up failed.';
-    } finally {
-        busy.value = false;
-    }
+    await guardedAsync(
+        async () => {
+            await registerMutation.mutateAsync(output);
+            await refreshSessionAfterAction(fetchMe);
+            emit('success');
+        },
+        (error_) => {
+            error.value = error_ instanceof Error ? error_.message : 'Sign up failed.';
+        },
+    );
+    busy.value = false;
 }
 
 async function onSubmit(): Promise<void> {

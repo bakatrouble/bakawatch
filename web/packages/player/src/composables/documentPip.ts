@@ -2,6 +2,7 @@
 // window that the browser keeps on top. The custom elements upgrade in that
 // window and keep their store, so the skin, controls and shortcuts work there.
 // Without the API the callers fall back to the element's own picture-in-picture.
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { ref } from 'vue';
 
 interface DocumentPipApi {
@@ -83,14 +84,16 @@ async function enterDocumentPip(host: HTMLElement): Promise<void> {
         return;
     }
     pending = true;
-    try {
-        await moveHostIntoPipWindow(host, api);
-    } catch (error) {
-        console.error('documentPip.enterDocumentPip:', error);
-        // The browser refused the window (no user activation, or closed); the page keeps the player.
-    } finally {
-        pending = false;
-    }
+    await guardedAsync(
+        async () => {
+            await moveHostIntoPipWindow(host, api);
+        },
+        (error) => {
+            console.error('documentPip.enterDocumentPip:', error);
+            // The browser refused the window (no user activation, or closed); the page keeps the player.
+        },
+    );
+    pending = false;
 }
 
 function adoptHostIntoWindow(host: HTMLElement, win: Window): void {

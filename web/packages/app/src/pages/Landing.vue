@@ -6,6 +6,7 @@ import type { AnonymousRoomPair } from '@bakawatch/api/http/rooms.ts';
 import { ApiError, api } from '@bakawatch/api/index.ts';
 import { ensureAnonymousIdentity } from '@bakawatch/api/realtime/ws.ts';
 import { useSession } from '@bakawatch/core/composables/useSession.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { UiCard } from '@bakawatch/ui/components/card/index.ts';
 import { UiInput } from '@bakawatch/ui/components/input/index.ts';
@@ -57,12 +58,15 @@ function messageOf(caught: unknown): string {
 // Creates the room over REST, then opens it: the room page joins the id.
 async function createAndOpen(roomId: string | null): Promise<void> {
     error.value = '';
-    try {
-        const id = await api.rooms.createRoom(roomId, anonymousPair());
-        await router.push({ name: 'room', params: { id } });
-    } catch (error_) {
-        error.value = messageOf(error_);
-    }
+    await guardedAsync(
+        async () => {
+            const id = await api.rooms.createRoom(roomId, anonymousPair());
+            await router.push({ name: 'room', params: { id } });
+        },
+        (error_) => {
+            error.value = messageOf(error_);
+        },
+    );
 }
 
 // A named room for a logged-in caller: claim the name, or open the room

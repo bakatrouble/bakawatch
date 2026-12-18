@@ -4,6 +4,7 @@ import type { AdminUser } from '@bakawatch/api/index.ts';
 import { useUpdateUserMutation } from '@bakawatch/api/mutations.ts';
 import { useAdminUsersQuery } from '@bakawatch/api/queries.ts';
 import InstantText from '@bakawatch/shared/components/InstantText.vue';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { UiCheckbox } from '@bakawatch/ui/components/checkbox/index.ts';
 import {
     SelectContent,
@@ -39,13 +40,15 @@ async function onUpdate(
 ): Promise<void> {
     busyUid.value = user.uid;
     updateError.value = '';
-    try {
-        await updateUserMutation.mutateAsync({ patch, uid: user.uid });
-    } catch (error_) {
-        updateError.value = error_ instanceof Error ? error_.message : 'Update failed.';
-    } finally {
-        busyUid.value = '';
-    }
+    await guardedAsync(
+        async () => {
+            await updateUserMutation.mutateAsync({ patch, uid: user.uid });
+        },
+        (error_) => {
+            updateError.value = error_ instanceof Error ? error_.message : 'Update failed.';
+        },
+    );
+    busyUid.value = '';
 }
 
 function onRoleSelect(user: AdminUser, value: unknown): void {

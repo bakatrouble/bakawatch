@@ -6,6 +6,7 @@ import { ApiError } from '@bakawatch/api/index.ts';
 import { useDeleteRoomMutation } from '@bakawatch/api/mutations.ts';
 import { useAdminRoomsQuery } from '@bakawatch/api/queries.ts';
 import DeleteRoomDialog from '@bakawatch/room/components/DeleteRoomDialog.vue';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { UiButton } from '@bakawatch/ui/components/button/index.ts';
 import { computed, ref } from 'vue';
 
@@ -49,16 +50,19 @@ async function onConfirmDelete(typed: string): Promise<void> {
     if (!pending.value) {
         return;
     }
+    const target = pending.value;
     busy.value = true;
     deleteError.value = '';
-    try {
-        await deleteRoomMutation.mutateAsync({ confirm: typed, id: pending.value.id });
-        pending.value = null;
-    } catch (error_) {
-        deleteError.value = deleteFailureMessage(error_);
-    } finally {
-        busy.value = false;
-    }
+    await guardedAsync(
+        async () => {
+            await deleteRoomMutation.mutateAsync({ confirm: typed, id: target.id });
+            pending.value = null;
+        },
+        (error_) => {
+            deleteError.value = deleteFailureMessage(error_);
+        },
+    );
+    busy.value = false;
 }
 
 function onCloseDialog(): void {
