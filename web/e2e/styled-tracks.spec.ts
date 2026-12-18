@@ -25,10 +25,14 @@ test('the chosen Russian track is the one the overlay draws', async ({ page }) =
     await page.getByTestId(/^skin-track-option-Полные/).click();
     await togglePlayback(page);
 
-    await expect(primaryOverlay(page)).toHaveAttribute('data-wanted-track', /^ru-/, {
-        timeout: TIMEOUTS.playback,
-    });
-    await expect(primaryOverlay(page)).toHaveAttribute('data-drawn-track', /^ru-/, {
+    // Track ids are `<language>-<n>`; the server's Russian codes are `ru` or `rus`.
+    await expect
+        .poll(() => primaryOverlay(page).getAttribute('data-wanted-track'), {
+            timeout: TIMEOUTS.playback,
+        })
+        .toMatch(/^rus?-/);
+    const wanted = await primaryOverlay(page).getAttribute('data-wanted-track');
+    await expect(primaryOverlay(page)).toHaveAttribute('data-drawn-track', wanted ?? '', {
         timeout: TIMEOUTS.playback,
     });
 });

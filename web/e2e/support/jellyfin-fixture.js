@@ -111,25 +111,27 @@ const JF_MIXED_SUBTITLES = [
     jfSubtitle(6, 'spa', 'Spanish', true),
     jfSubtitle(7, 'fre', 'French', false),
 ];
-// The styled show's track list: a multi-language ASS set plus one SRT, the list a real
-// Erai-raws release gives. English is the default; the others are not flagged.
+// The styled show's track list, copied from the real item (Jellyfin MediaStreams, read
+// 2026-12-18): an external SRT, then ASS tracks. The default flag sits on the untagged
+// 'Надписи' track, not on English. Language codes are Jellyfin's three-letter ones.
 const JF_STYLED_TRACKS = [
-    { codec: 'srt', index: 2, language: 'ja', title: 'jimaku' },
-    { codec: 'ass', index: 3, title: 'Надписи' },
-    { codec: 'ass', index: 4, language: 'ru', title: 'Полные' },
-    { codec: 'ass', index: 5, isDefault: true, language: 'en', title: 'English' },
-    { codec: 'ass', index: 6, language: 'pt', title: 'Portuguese(Brazil)' },
-    { codec: 'ass', index: 7, language: 'es', title: 'Spanish(Latin_America)' },
-    { codec: 'ass', index: 8, language: 'es', title: 'Spanish' },
-    { codec: 'ass', index: 9, language: 'fr', title: 'French' },
-    { codec: 'ass', index: 10, language: 'de', title: 'German' },
-    { codec: 'ass', index: 11, language: 'it', title: 'Italian' },
-    { codec: 'ass', index: 12, language: 'ru', title: 'Russian' },
+    { codec: 'subrip', external: true, index: 0, language: 'jpn', title: 'jimaku' },
+    { codec: 'ass', index: 4, isDefault: true, title: 'Надписи' },
+    { codec: 'ass', index: 5, language: 'rus', title: 'Полные' },
+    { codec: 'ass', index: 6, language: 'eng', title: 'English' },
+    { codec: 'ass', index: 7, language: 'por', title: 'Portuguese(Brazil)' },
+    { codec: 'ass', index: 8, language: 'spa', title: 'Spanish(Latin_America)' },
+    { codec: 'ass', index: 9, language: 'spa', title: 'Spanish' },
+    { codec: 'ass', index: 10, language: 'fra', title: 'French' },
+    { codec: 'ass', index: 11, language: 'deu', title: 'German' },
+    { codec: 'ass', index: 12, language: 'ita', title: 'Italian' },
+    { codec: 'ass', index: 13, language: 'rus', title: 'Russian' },
 ];
 const JF_STYLED_SUBTITLES = JF_STYLED_TRACKS.map((track) => ({
     Codec: track.codec,
     Index: track.index,
     IsDefault: track.isDefault === true,
+    IsExternal: track.external === true,
     Language: track.language,
     Title: track.title,
     Type: 'Subtitle',
@@ -439,7 +441,9 @@ function serveSubtitle(res, rest) {
         return true;
     }
     const track = JF_STYLED_TRACKS.find((entry) => entry.index === index);
-    if (track === undefined || track.codec !== format) {
+    // SubRip is served as .srt.
+    const served = track?.codec === 'subrip' ? 'srt' : track?.codec;
+    if (track === undefined || served !== format) {
         return false;
     }
     if (format === 'ass') {
