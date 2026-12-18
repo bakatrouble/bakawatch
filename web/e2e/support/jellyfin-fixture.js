@@ -453,12 +453,17 @@ function serveSubtitle(res, rest) {
         return false;
     }
     const index = Number(subtitle.groups.index);
-    const format = subtitle.groups.format;
+    const { format } = subtitle.groups;
     if (format === 'vtt') {
         res.writeHead(200, { 'content-type': 'text/vtt' }).end(jfWebVtt(index));
         return true;
     }
-    const track = JF_STYLED_TRACKS.find((entry) => entry.index === index);
+    // The real item's layout: the route serves the file at container position k, and that file
+    // is the stream Jellyfin lists at k + 1 (the external SRT at 0 is the exception). A client
+    // that asks for the listed Index gets the next track's file.
+    const track =
+        JF_STYLED_TRACKS.find((entry) => entry.index === index + 1) ??
+        JF_STYLED_TRACKS.find((entry) => entry.index === index);
     // SubRip is served as .srt.
     const served = track?.codec === 'subrip' ? 'srt' : track?.codec;
     if (track === undefined || served !== format) {

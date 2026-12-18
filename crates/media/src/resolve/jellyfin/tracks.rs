@@ -53,6 +53,8 @@ pub struct MediaStreamDto {
     height: Option<i64>,
     #[serde(default)]
     is_default: bool,
+    #[serde(default)]
+    is_external: bool,
 }
 
 /// One `MediaSources[].MediaAttachments` entry: the embedded files of a source
@@ -145,6 +147,25 @@ fn default_first(mut streams: Vec<&MediaStreamDto>) -> Vec<&MediaStreamDto> {
     let default = streams.remove(position);
     streams.insert(0, default);
     streams
+}
+
+/// The Index of every external subtitle file. Jellyfin lists these before the
+/// embedded streams, so they are the ones that shift the embedded Indexes.
+fn external_indices(subtitles: &[&MediaStreamDto]) -> Vec<i64> {
+    subtitles
+        .iter()
+        .filter(|stream| stream.is_external)
+        .filter_map(|stream| stream.index)
+        .collect()
+}
+
+/// The index the subtitle route serves a stream under. Jellyfin's Index counts the
+/// external subtitle files listed before the stream, but the route serves the file at
+/// the container position, one less per external file (Swiftfin#2437 describes the same
+/// shift for mpv): so the route index is the Index minus the external files before it.
+fn route_index(index: i64, external: &[i64]) -> i64 {
+    let before = external.iter().filter(|&&lower| lower < index).count();
+    index - i64::try_from(before).unwrap_or(0)
 }
 
 fn is_text_codec(codec: Option<&str>) -> bool {
@@ -267,10 +288,11 @@ impl JellyfinServer {
         source_id: &str,
         streams: &[MediaStreamDto],
     ) -> Result<(Vec<TextTrack>, Vec<String>), ResolveFailure> {
-        let (text, image): (Vec<&MediaStreamDto>, Vec<&MediaStreamDto>) =
-            of_kind(streams, "Subtitle")
-                .into_iter()
-                .partition(|stream| is_text_codec(stream.codec.as_deref()));
+        let subtitles = of_kind(streams, "Subtitle");
+        let external = external_indices(&subtitles);
+        let (text, image): (Vec<&MediaStreamDto>, Vec<&MediaStreamDto>) = subtitles
+            .into_iter()
+            .partition(|stream| is_text_codec(stream.codec.as_deref()));
         let unavailable = image
             .into_iter()
             .map(|stream| stream.label("Subtitles"))
@@ -282,8 +304,9 @@ impl JellyfinServer {
             };
             let language = stream.language();
             let format = served_format(stream.codec.as_deref());
+            let route = route_index(index, &external);
             let src = self.keyed_url(
-                &format!("Videos/{item_id}/{source_id}/Subtitles/{index}/Stream.{format}"),
+                &format!("Videos/{item_id}/{source_id}/Subtitles/{route}/Stream.{format}"),
                 &[],
             )?;
             out.push(TextTrack {

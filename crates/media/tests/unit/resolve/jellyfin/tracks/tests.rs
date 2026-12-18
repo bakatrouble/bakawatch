@@ -151,6 +151,44 @@ fn text_subtitles_are_served_as_their_format_and_image_subtitles_are_unavailable
 }
 
 #[test]
+fn embedded_subtitles_are_routed_past_the_external_files_listed_before_them() {
+    // The shape of a real MKV item: one external SRT at Index 0, then the embedded ASS
+    // tracks at Index 4 and 5. The route serves the file one position lower for each.
+    let tracks = (server())
+        .source_tracks(
+            ITEM,
+            SOURCE,
+            &streams(&json!([
+                {"Type": "Subtitle", "Index": 0, "Language": "jpn", "Title": "jimaku",
+                 "Codec": "subrip", "IsExternal": true, "IsDefault": false},
+                {"Type": "Subtitle", "Index": 4, "Title": "Signs", "Codec": "ass",
+                 "IsDefault": true},
+                {"Type": "Subtitle", "Index": 5, "Language": "rus", "Title": "Full",
+                 "Codec": "ass", "IsDefault": false}
+            ])),
+        )
+        .expect("tracks");
+    let srcs: Vec<&str> = tracks.text.iter().map(|t| t.src.as_str()).collect();
+    assert_eq!(
+        srcs,
+        [
+            format!(
+                "https://jf.example/Videos/{ITEM}/{SOURCE}/Subtitles/3/Stream.ass?ApiKey={KEY}"
+            ),
+            format!(
+                "https://jf.example/Videos/{ITEM}/{SOURCE}/Subtitles/0/Stream.vtt?ApiKey={KEY}"
+            ),
+            format!(
+                "https://jf.example/Videos/{ITEM}/{SOURCE}/Subtitles/4/Stream.ass?ApiKey={KEY}"
+            ),
+        ]
+    );
+    // The label still names the stream Jellyfin lists, not the file it routes to.
+    let labels: Vec<&str> = tracks.text.iter().map(|t| t.label.as_str()).collect();
+    assert_eq!(labels, ["Signs", "jimaku", "Full"]);
+}
+
+#[test]
 fn ssa_subtitles_are_served_raw_as_ssa() {
     let tracks = (server())
         .source_tracks(
