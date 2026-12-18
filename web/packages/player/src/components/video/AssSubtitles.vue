@@ -25,6 +25,8 @@ const wantedKey = computed(() => {
 });
 
 let renderer: AssRenderer | null = null;
+// The id of the track the live engine was created with (what is drawn), for the e2e suite.
+const drawnId = ref<string | null>(null);
 let media: HTMLVideoElement | null = null;
 let rendererKey: string | null = null;
 let rendererFonts = 0;
@@ -51,6 +53,7 @@ async function stopRenderer(): Promise<void> {
     const current = renderer;
     renderer = null;
     rendererKey = null;
+    drawnId.value = null;
     if (current !== null) {
         playerLog('ass', 'detach', { fonts: rendererFonts });
         // Engine already torn down: the error is logged and the detach carries on.
@@ -77,6 +80,7 @@ async function attach(el: HTMLVideoElement, token: number): Promise<void> {
     const fonts = track.fonts.filter((url) => isSameOriginUrl(url));
     renderer = createAssRenderer(videoElementOf(el), track.src, fonts);
     rendererKey = wantedKey.value;
+    drawnId.value = track.id;
     rendererFonts = fonts.length;
     // A rebuilt engine clears its canvas: each attach is a possible flicker source.
     playerLog('ass', 'attach', { fonts: rendererFonts, rebuild: attachCount++ > 0 });
@@ -132,5 +136,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div ref="rootRef" class="hidden" aria-hidden="true" />
+    <div
+        ref="rootRef"
+        class="hidden"
+        aria-hidden="true"
+        :data-wanted-track="wanted?.id ?? ''"
+        :data-drawn-track="drawnId ?? ''"
+    />
 </template>

@@ -49,15 +49,13 @@ async function expectCaptionsStayOffThroughPlay(page: Page): Promise<void> {
     await expect.poll(() => showingTracks(page)).toEqual([]);
 }
 
-/** The item's preference does not carry a stale track into the reload. */
+/**
+ * The stored off state survives the reload. A reload mints a new anonymous identity, so the
+ * page is a guest and cannot start playback; the check is on the tracks, not on play state.
+ */
 async function expectCaptionsOffAfterReload(page: Page): Promise<void> {
     await page.reload();
     await expect.poll(() => trackCount(page), { timeout: TIMEOUTS.playback }).toBeGreaterThan(0);
-    await expect.poll(() => showingTracks(page)).toEqual([]);
-    await togglePaused(page, false);
-    await expect
-        .poll(async () => (await mediaInfo(page))?.currentTime ?? 0, { timeout: TIMEOUTS.playback })
-        .toBeGreaterThan(0);
     await expect.poll(() => showingTracks(page)).toEqual([]);
 }
 
@@ -87,8 +85,9 @@ test('subtitles turned off stay off through play/pause, seeks and a reload', asy
     await startAndPause(page);
     await turnCaptionsOff(page);
     await expectCaptionsStayOffThroughPlay(page);
-    await expectCaptionsOffAfterReload(page);
+    // Owner-only steps (skip) come before the reload, which makes the page a guest.
     await expectNextItemKeepsCaptionsOff(page);
+    await expectCaptionsOffAfterReload(page);
 });
 
 test('the next item starts with the subtitle language the viewer chose', async ({ page }) => {

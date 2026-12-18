@@ -111,12 +111,37 @@ const JF_MIXED_SUBTITLES = [
     jfSubtitle(6, 'spa', 'Spanish', true),
     jfSubtitle(7, 'fre', 'French', false),
 ];
+// The styled show's track list: a multi-language ASS set plus one SRT, the list a real
+// Erai-raws release gives. English is the default; the others are not flagged.
+const JF_STYLED_TRACKS = [
+    { codec: 'srt', index: 2, language: 'ja', title: 'jimaku' },
+    { codec: 'ass', index: 3, title: 'Надписи' },
+    { codec: 'ass', index: 4, language: 'ru', title: 'Полные' },
+    { codec: 'ass', index: 5, isDefault: true, language: 'en', title: 'English' },
+    { codec: 'ass', index: 6, language: 'pt', title: 'Portuguese(Brazil)' },
+    { codec: 'ass', index: 7, language: 'es', title: 'Spanish(Latin_America)' },
+    { codec: 'ass', index: 8, language: 'es', title: 'Spanish' },
+    { codec: 'ass', index: 9, language: 'fr', title: 'French' },
+    { codec: 'ass', index: 10, language: 'de', title: 'German' },
+    { codec: 'ass', index: 11, language: 'it', title: 'Italian' },
+    { codec: 'ass', index: 12, language: 'ru', title: 'Russian' },
+];
+const JF_STYLED_SUBTITLES = JF_STYLED_TRACKS.map((track) => ({
+    Codec: track.codec,
+    Index: track.index,
+    IsDefault: track.isDefault === true,
+    Language: track.language,
+    Title: track.title,
+    Type: 'Subtitle',
+}));
+
 // Fetched by id only (the subtitle specs add them by URL); the season and series listings leave
 // them out, so the import specs keep their episode counts.
 const JF_TRACK_CASES = new Set([
     '00000000000000000000000000001005',
     '00000000000000000000000000001006',
     '00000000000000000000000000001007',
+    '00000000000000000000000000001008',
 ]);
 
 const JF_EPISODES = [
@@ -180,6 +205,14 @@ const JF_EPISODES = [
         name: 'Mixed',
         season: 1,
         subtitles: JF_MIXED_SUBTITLES,
+        ticks: 12e9,
+    }),
+    jfEpisode({
+        id: '00000000000000000000000000001008',
+        index: 7,
+        name: 'Styled',
+        season: 1,
+        subtitles: JF_STYLED_SUBTITLES,
         ticks: 12e9,
     }),
 ];
@@ -373,12 +406,49 @@ function serveSegment(mediaDir, res, rest) {
     return true;
 }
 
+// The styled show's own files: each ASS track says its title on screen, so a test can tell
+// the tracks apart by what is drawn. The SRT track is plain text for the same reason.
+function jfStyledAss(track) {
+    return [
+        '[Script Info]',
+        'ScriptType: v4.00+',
+        'PlayResX: 1280',
+        'PlayResY: 720',
+        '',
+        '[V4+ Styles]',
+        'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
+        'Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,20,1',
+        '',
+        '[Events]',
+        'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
+        `Dialogue: 0,0:00:00.00,0:10:00.00,Default,,0,0,0,,${track.title} line`,
+        '',
+    ].join('\n');
+}
+
 function serveSubtitle(res, rest) {
-    const subtitle = /^[0-9a-f]{32}\/Subtitles\/(?<index>[0-9]+)\/Stream\.vtt$/.exec(rest);
+    const subtitle =
+        /^[0-9a-f]{32}\/Subtitles\/(?<index>[0-9]+)\/Stream\.(?<format>vtt|ass|srt)$/.exec(rest);
     if (subtitle === null) {
         return false;
     }
-    res.writeHead(200, { 'content-type': 'text/vtt' }).end(jfWebVtt(Number(subtitle[1])));
+    const index = Number(subtitle.groups.index);
+    const format = subtitle.groups.format;
+    if (format === 'vtt') {
+        res.writeHead(200, { 'content-type': 'text/vtt' }).end(jfWebVtt(index));
+        return true;
+    }
+    const track = JF_STYLED_TRACKS.find((entry) => entry.index === index);
+    if (track === undefined || track.codec !== format) {
+        return false;
+    }
+    if (format === 'ass') {
+        res.writeHead(200, { 'content-type': 'text/x-ssa' }).end(jfStyledAss(track));
+        return true;
+    }
+    res.writeHead(200, { 'content-type': 'application/x-subrip' }).end(
+        `1\n00:00:00,000 --> 00:10:00,000\n${track.title} line\n`,
+    );
     return true;
 }
 
