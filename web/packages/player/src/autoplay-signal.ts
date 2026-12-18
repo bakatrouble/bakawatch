@@ -1,4 +1,4 @@
-import { guarded } from '@bakawatch/shared/utils/guard.ts';
+import { guarded, guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 // Reads the browser's own autoplay signal before the room shows its click-to-play
 // prompt. Only two sources exist and both are partial:
 // - Permissions API `autoplay` (non-standard; Chromium rejects the name, so it is
@@ -30,9 +30,7 @@ function browserEnv(): AutoplayEnv {
 function policyAllows(env: AutoplayEnv): boolean | undefined {
     return guarded(
         'autoplay-signal.policyAllows:',
-        () => {
-            return env.featurePolicy?.allowsFeature('autoplay');
-        },
+        () => env.featurePolicy?.allowsFeature('autoplay'),
         undefined,
     );
 }
@@ -47,18 +45,22 @@ export async function readAutoplaySignal(env: AutoplayEnv = browserEnv()): Promi
     return permissionSignal(env);
 }
 
+// A permission name this browser does not know gives no signal.
 async function permissionSignal(env: AutoplayEnv): Promise<AutoplaySignal> {
-    try {
-        const status = await env.permissions?.query({ name: 'autoplay' });
-        if (status?.state === 'granted') {
-            return 'allowed';
-        }
-        if (status?.state === 'denied') {
-            return 'blocked';
-        }
-    } catch (error) {
-        console.error('autoplay-signal.permissionSignal:', error);
-        // Not a permission name this browser knows: no signal.
-    }
-    return 'unknown';
+    return guardedAsync<AutoplaySignal>(
+        async () => {
+            const status = await env.permissions?.query({ name: 'autoplay' });
+            if (status?.state === 'granted') {
+                return 'allowed';
+            }
+            if (status?.state === 'denied') {
+                return 'blocked';
+            }
+            return 'unknown';
+        },
+        (error) => {
+            console.error('autoplay-signal.permissionSignal:', error);
+            return 'unknown';
+        },
+    );
 }

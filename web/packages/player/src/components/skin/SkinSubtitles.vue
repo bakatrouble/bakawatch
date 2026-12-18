@@ -47,16 +47,18 @@ const bottomStacks = computed(() =>
 
 // Plain text of a cue without its raw payload (no WebVTT text): the DOM's cue HTML.
 function cueFallback(cue: TextTrackCue): string {
-    try {
-        if (typeof (cue as VTTCue).getCueAsHTML === 'function') {
-            const holder = document.createElement('div');
-            holder.append((cue as VTTCue).getCueAsHTML());
-            return holder.textContent ?? '';
-        }
-    } catch (error) {
-        console.error('[skin-subtitles] reading cue HTML failed; cue shows empty', error);
-    }
-    return '';
+    return guarded(
+        '[skin-subtitles] reading cue HTML failed; cue shows empty',
+        () => {
+            if (typeof (cue as VTTCue).getCueAsHTML === 'function') {
+                const holder = document.createElement('div');
+                holder.append((cue as VTTCue).getCueAsHTML());
+                return holder.textContent ?? '';
+            }
+            return '';
+        },
+        '',
+    );
 }
 
 // One cue as karaoke lines. The raw payload keeps its timing tags; words are greyed until
@@ -280,14 +282,17 @@ onMounted(() => {
     // The engine swaps video/hlsjs-video on source changes; re-find then.
     const host = rootRef.value?.closest('video-player');
     if (host && typeof MutationObserver !== 'undefined') {
-        observer = new MutationObserver(() => findMedia());
-        try {
-            observer.observe(host, { childList: true, subtree: true });
-        } catch (error) {
-            console.error(
-                '[skin-subtitles] observing the player for a new media element failed',
-                error,
-            );
+        const mutations = new MutationObserver(() => findMedia());
+        observer = mutations;
+        const observing = guarded(
+            '[skin-subtitles] observing the player for a new media element failed',
+            () => {
+                mutations.observe(host, { childList: true, subtree: true });
+                return true;
+            },
+            false,
+        );
+        if (!observing) {
             observer = null;
         }
     }

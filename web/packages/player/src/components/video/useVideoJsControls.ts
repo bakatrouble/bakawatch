@@ -75,22 +75,27 @@ export function useVideoJsControls(
                             markAutomaticMute(media);
                         }
                         media.muted = true;
-                        try {
-                            const retry = media.play();
-                            if (retry && typeof retry.catch === 'function') {
-                                retry.catch((retryError: unknown) => {
-                                    if (isNotAllowed(retryError)) {
-                                        reportRefused();
-                                        return;
-                                    }
-                                    console.error(
-                                        'useVideoJsControls.play retry (promise):',
-                                        retryError,
-                                    );
-                                });
-                            }
-                        } catch (retryStartError) {
-                            console.error('useVideoJsControls.play retry:', retryStartError);
+                        const retried = guarded(
+                            'useVideoJsControls.play retry:',
+                            () => {
+                                const retry = media.play();
+                                if (retry && typeof retry.catch === 'function') {
+                                    retry.catch((retryError: unknown) => {
+                                        if (isNotAllowed(retryError)) {
+                                            reportRefused();
+                                            return;
+                                        }
+                                        console.error(
+                                            'useVideoJsControls.play retry (promise):',
+                                            retryError,
+                                        );
+                                    });
+                                }
+                                return true;
+                            },
+                            false,
+                        );
+                        if (!retried) {
                             reportRefused();
                         }
                     });

@@ -12,6 +12,7 @@
 import { addPlaylistLocal } from '@bakawatch/api/http/playlist.ts';
 import type { RoomSocket, WireMessage } from '@bakawatch/api/realtime/ws.ts';
 import { ApiError } from '@bakawatch/api/types.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { onMounted, onUnmounted, ref, watch } from 'vue';
 
 import {
@@ -141,20 +142,26 @@ export function useLocalShare(
             file: File,
         ): Promise<string | null> => {
             const duration = await probeLocalDurationSeconds(file);
-            try {
-                await addPlaylistLocal(getRoomId(), {
-                    localMediaId,
-                    mimeType,
-                    name: file.name || 'Local media',
-                    sizeBytes: file.size,
-                    ...(duration !== null ? { durationSeconds: duration } : {}),
-                });
-            } catch (error) {
-                console.error(`[bakawatch] local share: could not queue ${localMediaId}`, error);
-                forgetSharedFile(localMediaId);
-                return error instanceof ApiError ? error.message : 'Could not queue the file.';
-            }
-            return null;
+            return guardedAsync<string | null>(
+                async () => {
+                    await addPlaylistLocal(getRoomId(), {
+                        localMediaId,
+                        mimeType,
+                        name: file.name || 'Local media',
+                        sizeBytes: file.size,
+                        ...(duration !== null ? { durationSeconds: duration } : {}),
+                    });
+                    return null;
+                },
+                (error) => {
+                    console.error(
+                        `[bakawatch] local share: could not queue ${localMediaId}`,
+                        error,
+                    );
+                    forgetSharedFile(localMediaId);
+                    return error instanceof ApiError ? error.message : 'Could not queue the file.';
+                },
+            );
         },
 
         // Read the persisted handles for this room (no gesture needed for the

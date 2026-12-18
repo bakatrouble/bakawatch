@@ -319,31 +319,34 @@ async function pickWithFilePicker(
     pick: (options?: Record<string, unknown>) => Promise<FsFileHandle[]>,
     maxCount: number,
 ): Promise<PickedLocalFile[] | null> {
-    try {
-        const handles = await pick.call(window, {
-            multiple: true,
-            types: PICKER_ACCEPT,
-        });
-        if (!handles || handles.length === 0) {
+    return guardedAsync<PickedLocalFile[] | null>(
+        async () => {
+            const handles = await pick.call(window, {
+                multiple: true,
+                types: PICKER_ACCEPT,
+            });
+            if (!handles || handles.length === 0) {
+                return null;
+            }
+            // Read the files concurrently; Promise.all keeps the picker order.
+            const picked: PickedLocalFile[] = await Promise.all(
+                handles.slice(0, Math.max(1, maxCount)).map(async (handle) => ({
+                    file: await handle.getFile(),
+                    handle,
+                })),
+            );
+            return picked.length > 0 ? picked : null;
+        },
+        (error) => {
+            // Cancelling the picker rejects with AbortError: not a failure.
+            const log =
+                error instanceof DOMException && error.name === 'AbortError'
+                    ? console.info
+                    : console.error;
+            log('localMediaFiles: file picker did not return files', error);
             return null;
-        }
-        // Read the files concurrently; Promise.all keeps the picker order.
-        const picked: PickedLocalFile[] = await Promise.all(
-            handles.slice(0, Math.max(1, maxCount)).map(async (handle) => ({
-                file: await handle.getFile(),
-                handle,
-            })),
-        );
-        return picked.length > 0 ? picked : null;
-    } catch (error) {
-        // Cancelling the picker rejects with AbortError: not a failure.
-        const log =
-            error instanceof DOMException && error.name === 'AbortError'
-                ? console.info
-                : console.error;
-        log('localMediaFiles: file picker did not return files', error);
-        return null;
-    }
+        },
+    );
 }
 
 // Single-file pick for the classic share path.

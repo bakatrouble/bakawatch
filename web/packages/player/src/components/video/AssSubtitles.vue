@@ -2,7 +2,7 @@
 // Styled subtitle overlay: draws one ASS/SSA track over the video (the primary or the second
 // track, given as `track`). WebVTT tracks stay on the native cue path (SkinSubtitles); a null
 // track renders nothing.
-import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
+import { guarded, guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import { isSameOriginUrl } from '@bakawatch/shared/utils/wire.ts';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 
@@ -107,11 +107,17 @@ onMounted(() => {
     // The engine swaps its video element on source changes; re-check when it does.
     const host = rootRef.value?.closest('video-player');
     if (host && typeof MutationObserver !== 'undefined') {
-        observer = new MutationObserver(() => void sync());
-        try {
-            observer.observe(host, { childList: true, subtree: true });
-        } catch (error) {
-            console.error('AssSubtitles.observeHost:', error);
+        const mutations = new MutationObserver(() => void sync());
+        observer = mutations;
+        const observing = guarded(
+            'AssSubtitles.observeHost:',
+            () => {
+                mutations.observe(host, { childList: true, subtree: true });
+                return true;
+            },
+            false,
+        );
+        if (!observing) {
             observer = null;
         }
     }

@@ -166,20 +166,24 @@ async function runImport(
     const roomId = state.getRoomId();
     state.importError.value = '';
     state.importPending.value = true;
-    try {
-        const response = await importPlaylist(roomId, previewId, entryIds);
-        // The answer of a room this page has left must not show on the new one.
-        if (state.getRoomId() === roomId) {
-            applyImportOutcome(state, response.outcome);
-        }
-        return true;
-    } catch (error) {
-        if (state.getRoomId() === roomId) {
-            state.importError.value = error instanceof ApiError ? error.message : 'Import failed.';
-            state.importPending.value = false;
-        }
-        return false;
-    }
+    return guardedAsync<boolean>(
+        async () => {
+            const response = await importPlaylist(roomId, previewId, entryIds);
+            // The answer of a room this page has left must not show on the new one.
+            if (state.getRoomId() === roomId) {
+                applyImportOutcome(state, response.outcome);
+            }
+            return true;
+        },
+        (error) => {
+            if (state.getRoomId() === roomId) {
+                state.importError.value =
+                    error instanceof ApiError ? error.message : 'Import failed.';
+                state.importPending.value = false;
+            }
+            return false;
+        },
+    );
 }
 
 function applyImportOutcome(state: PlaylistState, outcome: ImportOutcome): void {
