@@ -189,6 +189,38 @@ fn embedded_subtitles_are_routed_past_the_external_files_listed_before_them() {
 }
 
 #[test]
+fn external_subtitles_are_served_under_their_own_index() {
+    // Three external ASS files at Index 0, 1 and 2: each is its own file.
+    let tracks = (server())
+        .source_tracks(
+            ITEM,
+            SOURCE,
+            &streams(&json!([
+                {"Type": "Subtitle", "Index": 0, "Language": "jpn", "Title": "jimaku",
+                 "Codec": "ass", "IsExternal": true, "IsDefault": false},
+                {"Type": "Subtitle", "Index": 1, "Language": "rus", "Title": "Rinne",
+                 "Codec": "ass", "IsExternal": true, "IsDefault": true},
+                {"Type": "Subtitle", "Index": 2, "Language": "rus", "Title": "Rinne #2",
+                 "Codec": "ass", "IsExternal": true, "IsDefault": false}
+            ])),
+        )
+        .expect("tracks");
+    let mut routes: Vec<&str> = tracks
+        .text
+        .iter()
+        .map(|t| {
+            t.src
+                .split("/Subtitles/")
+                .nth(1)
+                .and_then(|r| r.split('/').next())
+                .unwrap_or("")
+        })
+        .collect();
+    routes.sort_unstable();
+    assert_eq!(routes, ["0", "1", "2"]);
+}
+
+#[test]
 fn ssa_subtitles_are_served_raw_as_ssa() {
     let tracks = (server())
         .source_tracks(

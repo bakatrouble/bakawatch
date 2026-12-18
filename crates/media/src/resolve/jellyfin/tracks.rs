@@ -162,8 +162,12 @@ fn external_indices(subtitles: &[&MediaStreamDto]) -> Vec<i64> {
 /// The index the subtitle route serves a stream under. Jellyfin's Index counts the
 /// external subtitle files listed before the stream, but the route serves the file at
 /// the container position, one less per external file (Swiftfin#2437 describes the same
-/// shift for mpv): so the route index is the Index minus the external files before it.
-fn route_index(index: i64, external: &[i64]) -> i64 {
+/// shift for mpv): so the route index of an embedded stream is the Index minus the
+/// external files before it. An external file is served under its own Index.
+fn route_index(index: i64, is_external: bool, external: &[i64]) -> i64 {
+    if is_external {
+        return index;
+    }
     let before = external.iter().filter(|&&lower| lower < index).count();
     index - i64::try_from(before).unwrap_or(0)
 }
@@ -304,7 +308,7 @@ impl JellyfinServer {
             };
             let language = stream.language();
             let format = served_format(stream.codec.as_deref());
-            let route = route_index(index, &external);
+            let route = route_index(index, stream.is_external, &external);
             let src = self.keyed_url(
                 &format!("Videos/{item_id}/{source_id}/Subtitles/{route}/Stream.{format}"),
                 &[],
