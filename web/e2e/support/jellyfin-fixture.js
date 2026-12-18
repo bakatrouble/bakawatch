@@ -14,6 +14,17 @@
 // caption specs. Every URL keeps the key so the relay can fetch it.
 import { execFileSync } from 'node:child_process';
 import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+// The styled show ships a font attachment the ASS styles name (Arial). Any TTF works;
+// E2E_FONT_FILE overrides the default system file.
+const JF_FONT_PATH =
+    process.env.E2E_FONT_FILE ?? '/usr/share/fonts/liberation/LiberationSans-Regular.ttf';
+const JF_STYLED_ID = '00000000000000000000000000001008';
+const JF_STYLED_ATTACHMENTS = existsSync(JF_FONT_PATH)
+    ? [
+          { FileName: 'Arial.ttf', Index: 0, MimeType: 'application/x-truetype-font' },
+          { FileName: 'Trebuchet MS.ttf', Index: 1, MimeType: 'application/x-truetype-font' },
+      ]
+    : [];
 import { join } from 'node:path';
 
 export const JELLYFIN_KEY = 'e2e-jellyfin-key';
@@ -117,7 +128,8 @@ const JF_MIXED_SUBTITLES = [
 const JF_STYLED_TRACKS = [
     { codec: 'subrip', external: true, index: 0, language: 'jpn', title: 'jimaku' },
     { codec: 'ass', index: 4, isDefault: true, title: 'Надписи' },
-    { codec: 'ass', index: 5, language: 'rus', title: 'Полные' },
+    // The Russian track names its own font family, so its font set differs from the others.
+    { codec: 'ass', font: 'Trebuchet MS', index: 5, language: 'rus', title: 'Полные' },
     { codec: 'ass', index: 6, language: 'eng', title: 'English' },
     { codec: 'ass', index: 7, language: 'por', title: 'Portuguese(Brazil)' },
     { codec: 'ass', index: 8, language: 'spa', title: 'Spanish(Latin_America)' },
@@ -273,7 +285,13 @@ function jfEpisodeItem(episode) {
     }
     return {
         ...item,
-        MediaSources: [{ Id: episode.Id, MediaStreams: jfEpisodeStreams(episode) }],
+        MediaSources: [
+            {
+                Id: episode.Id,
+                MediaAttachments: episode.Id === JF_STYLED_ID ? JF_STYLED_ATTACHMENTS : [],
+                MediaStreams: jfEpisodeStreams(episode),
+            },
+        ],
     };
 }
 
@@ -419,7 +437,7 @@ function jfStyledAss(track) {
         '',
         '[V4+ Styles]',
         'Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding',
-        'Style: Default,Arial,48,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,20,1',
+        `Style: Default,${track.font ?? 'Arial'},48,&H00FFFFFF,&H000000FF,&H00000000,&H64000000,0,0,0,0,100,100,0,0,1,2,0,2,10,10,20,1`,
         '',
         '[Events]',
         'Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text',
@@ -457,12 +475,28 @@ function serveSubtitle(res, rest) {
 }
 
 /** A playable item's files: master, variants, segments and text subtitles. */
+// The styled show's font attachment: the real font file, served as the attachment index.
+function serveAttachment(res, rest) {
+    const attachment = /^[0-9a-f]{32}\/Attachments\/(?<index>[0-9]+)$/.exec(rest);
+    const known = attachment !== null && [0, 1].includes(Number(attachment.groups.index));
+    if (!known || !existsSync(JF_FONT_PATH)) {
+        return false;
+    }
+    res.writeHead(200, {
+        'content-length': statSync(JF_FONT_PATH).size,
+        'content-type': 'font/ttf',
+    });
+    createReadStream(JF_FONT_PATH).pipe(res);
+    return true;
+}
+
 function serveVideo({ mediaDir, res, rest, url }) {
     const handlers = [
         () => serveMaster(res, url, rest),
         () => serveVariant(res, rest),
         () => serveSegment(mediaDir, res, rest),
         () => serveSubtitle(res, rest),
+        () => serveAttachment(res, rest),
     ];
     for (const handler of handlers) {
         if (handler()) {
