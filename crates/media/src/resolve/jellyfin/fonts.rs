@@ -8,6 +8,8 @@
 //! drops that font, never the item.
 
 use std::collections::{HashMap, HashSet};
+use std::future::Future;
+use std::time::Duration;
 
 use reqwest::StatusCode;
 use serde::Deserialize;
@@ -20,6 +22,10 @@ use crate::fonts::{FontCache, font_url};
 use crate::model::ResolveFailure;
 use crate::upstream::upstream_buffered_client;
 use bakawatch_schema::room::TextTrack;
+
+/// Attempts per request of the font step, and the base wait between them.
+const FETCH_ATTEMPTS: u32 = 3;
+const RETRY_BACKOFF: Duration = Duration::from_millis(300);
 
 /// One entry of `FallbackFont/Fonts`.
 #[derive(Debug, Deserialize)]
@@ -134,9 +140,7 @@ async fn candidates(
             });
         }
     }
-    let fallback: Vec<FallbackFontDto> = get_json(server, "FallbackFont/Fonts", &[])
-        .await
-        .unwrap_or_default();
+    let fallback = fallback_fonts(server).await;
     for font in fallback {
         let path = format!("FallbackFont/Fonts/{}", percent_segment(&font.name));
         if let Ok(url) = server.keyed_url(&path, &[]) {
@@ -149,6 +153,36 @@ async fn candidates(
     out
 }
 
+/// Run a request of the font step, retrying a failure a few times with a
+/// growing wait before giving up.
+async fn fetch_retried<T, F, Fut>(mut attempt: F) -> Result<T, ResolveFailure>
+where
+    F: FnMut() -> Fut,
+    Fut: Future<Output = Result<T, ResolveFailure>>,
+{
+    let mut tries = 1;
+    loop {
+        match attempt().await {
+            Err(error) if tries < FETCH_ATTEMPTS => {
+                tracing::debug!(?error, tries, "font step request failed; retrying");
+                tokio::time::sleep(RETRY_BACKOFF * tries).await;
+                tries += 1;
+            }
+            result => return result,
+        }
+    }
+}
+
+/// The server's fallback font list; a list that stays unavailable is logged.
+async fn fallback_fonts(server: &JellyfinServer) -> Vec<FallbackFontDto> {
+    fetch_retried(|| get_json(server, "FallbackFont/Fonts", &[]))
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!(?error, "Jellyfin fallback font list unavailable");
+            Vec::new()
+        })
+}
+
 /// The static cache URLs of the candidates this track's file names.
 async fn fonts_for(
     candidates: &[Candidate],
@@ -159,7 +193,7 @@ async fn fonts_for(
     let Ok(src) = Url::parse(&track.src) else {
         return Vec::new();
     };
-    let Ok(script) = fetch_bytes(&src).await else {
+    let Ok(script) = fetch_retried(|| fetch_bytes(&src)).await else {
         tracing::warn!("styled subtitle file unavailable; no fonts for this track");
         return Vec::new();
     };
@@ -190,7 +224,7 @@ async fn stored_font(
 
 /// Fetch one candidate font and store it in the cache; `None` drops it.
 async fn store_candidate(candidate: &Candidate, cache: &FontCache) -> Option<String> {
-    let key = match fetch_bytes(&candidate.url).await {
+    let key = match fetch_retried(|| fetch_bytes(&candidate.url)).await {
         Ok(bytes) => cache.store(candidate.url.as_str(), &bytes).await.ok(),
         Err(_) => None,
     };
