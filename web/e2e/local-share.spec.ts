@@ -1,6 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 
-import { CLIP_FILES, TIMEOUTS } from './support/config';
+import { CLIP_FILES } from './support/config';
 import {
     createRandomRoom,
     expectPlaying,
@@ -11,13 +11,12 @@ import {
 
 // Headless Chromium exposes showOpenFilePicker; remove it so the share
 // button uses the documented <input type="file"> fallback, which Playwright
-// can drive with a real file chooser.
+// can drive with a real file chooser. Install it before the first navigation:
+// a reload would mint a new anonymous identity and drop the owner's rights.
 async function useFileInputFallback(page: Page): Promise<void> {
     await page.addInitScript(() => {
         Reflect.deleteProperty(window, 'showOpenFilePicker');
     });
-    await page.reload();
-    await expect(page.getByTestId('playlist-panel')).toBeVisible({ timeout: TIMEOUTS.ui });
 }
 
 async function shareShortClip(page: Page): Promise<void> {
@@ -37,8 +36,8 @@ async function expectGuestSeesNoUnauthorized(page: Page, guest: Page): Promise<v
 }
 
 test('sharing a local file queues it through the REST local-media route', async ({ page }) => {
-    const roomId = await createRandomRoom(page);
     await useFileInputFallback(page);
+    const roomId = await createRandomRoom(page);
 
     const addLocal = page.waitForResponse(
         (response) =>
@@ -65,8 +64,8 @@ test('a guest playing a shared local file sees no Unauthorized toast', async ({
     page,
     browser,
 }) => {
-    const roomId = await createRandomRoom(page);
     await useFileInputFallback(page);
+    const roomId = await createRandomRoom(page);
     await shareShortClip(page);
     await expectReady(page, 0);
 

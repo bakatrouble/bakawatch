@@ -41,7 +41,8 @@ const authorName = computed(() => headerAuthor(mediaAuthor));
 // The media name links to the original page; null keeps it plain text.
 const mediaLink = computed(() => originalMediaLink(mediaSourceUrl));
 
-const { copied, copy } = useClipboard({ copiedDuring: 2000 });
+// Not named `copy`: a setup binding with that name shadows the <copy> icon tag.
+const { copied, copy: copyText } = useClipboard({ copiedDuring: 2000 });
 const panelToggle = ref<ComponentPublicInstance | null>(null);
 
 // The page sends focus back here when the mobile panel closes.
@@ -65,7 +66,7 @@ const playbackIcon = computed(() => {
 });
 
 function copyRoomLink(): void {
-    void copy(`${window.location.origin}/room/${slugProp}`);
+    void copyText(`${window.location.origin}/room/${slugProp}`);
 }
 </script>
 

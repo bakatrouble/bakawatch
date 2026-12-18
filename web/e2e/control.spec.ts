@@ -15,6 +15,7 @@ import {
     expectReady,
     joinRoom,
     mediaState,
+    ownerControlUrl,
 } from './support/helpers';
 
 async function expectPaused(page: Page, paused: boolean): Promise<void> {
@@ -83,12 +84,9 @@ async function openRoomAndViewer(
     return { roomId, viewer, viewerPage };
 }
 
-async function openControlPanel(
-    page: Page,
-    roomId: string,
-): Promise<{ control: Page; panel: Locator }> {
+async function openControlPanel(page: Page): Promise<{ control: Page; panel: Locator }> {
     const control = await page.context().newPage();
-    await control.goto(`/room/${roomId}/control`);
+    await control.goto(await ownerControlUrl(page));
     const panel = control.getByTestId('control-playback-panel');
     await expect(panel).toBeVisible({ timeout: TIMEOUTS.ui });
     return { control, panel };
@@ -118,8 +116,8 @@ async function expectControlsDisabled(panel: Locator): Promise<void> {
 }
 
 test('the control page drives play, seek and rate for the room', async ({ page, browser }) => {
-    const { roomId, viewer, viewerPage } = await openRoomAndViewer(page, browser);
-    const { control, panel } = await openControlPanel(page, roomId);
+    const { viewer, viewerPage } = await openRoomAndViewer(page, browser);
+    const { control, panel } = await openControlPanel(page);
 
     await expectPlayPause(panel, viewerPage, false);
     await expectSeekForward(panel, viewerPage, 8);

@@ -8,6 +8,7 @@ import {
     expectReady,
     joinRoom,
     mediaState,
+    ownerControlUrl,
     togglePlayback,
 } from './support/helpers';
 
@@ -87,13 +88,9 @@ async function expectTransportSyncs(ownerPage: Page, viewerPage: PlayerPage): Pr
 
 /** Seek from the phone remote: +10 s moves both players to the same spot.
  *  Returns the remote page, which the caller closes at the end. */
-async function expectSeekSyncs(
-    ownerPage: Page,
-    viewerPage: PlayerPage,
-    roomId: string,
-): Promise<Page> {
+async function expectSeekSyncs(ownerPage: Page, viewerPage: PlayerPage): Promise<Page> {
     const control = await ownerPage.context().newPage();
-    await control.goto(`/room/${roomId}/control`);
+    await control.goto(await ownerControlUrl(ownerPage));
     await control.getByTestId('control-seek-forward').click();
     await expectTimeAbove(viewerPage, 8);
     await expectTimeAbove(ownerPage, 8);
@@ -141,7 +138,7 @@ test('playback syncs between the owner and a viewer, including seek and late joi
     const room = await openSyncRoom(page, browser);
 
     await expectTransportSyncs(page, room.viewerPage);
-    const control = await expectSeekSyncs(page, room.viewerPage, room.roomId);
+    const control = await expectSeekSyncs(page, room.viewerPage);
     await expectLateJoinSyncs(browser, room.roomId);
 
     await control.close();

@@ -19,13 +19,14 @@ import { controlUrlFor } from '../composables/controlUrl';
 const { canMutate, roomId } = defineProps<{ roomId: string; canMutate: boolean }>();
 
 const { session } = useSession();
-const { copied, copy } = useClipboard({ copiedDuring: 2000 });
+// Not named `copy`: a setup binding with that name shadows the <copy> icon tag.
+const { copied, copy: copyText } = useClipboard({ copiedDuring: 2000 });
 
 const playerUrl = computed(() => `${window.location.origin}/room/${roomId}/player`);
 const controlUrl = computed(() => controlUrlFor(roomId, session.value.status === 'logged-in'));
 
 function copyControlUrl(): void {
-    void copy(controlUrl.value);
+    void copyText(controlUrl.value);
 }
 </script>
 
@@ -76,6 +77,7 @@ function copyControlUrl(): void {
                                 target="_blank"
                                 rel="noopener"
                                 class="embeds-popover-link"
+                                data-testid="embeds-control-link"
                             >
                                 <external-link class="size-3.5" aria-hidden="true" />
                                 Control embed

@@ -46,12 +46,12 @@ interface SeekLog {
 }
 
 async function openSharedLocalFile(page: Page, file: string): Promise<string> {
-    const roomId = await createRandomRoom(page);
+    // Installed before the first navigation: a reload would mint a new
+    // anonymous identity and drop the owner's share rights.
     await page.addInitScript(() => {
         Reflect.deleteProperty(window, 'showOpenFilePicker');
     });
-    await page.reload();
-    await expect(page.getByTestId('playlist-panel')).toBeVisible({ timeout: TIMEOUTS.ui });
+    const roomId = await createRandomRoom(page);
 
     const chooser = page.waitForEvent('filechooser');
     await page.getByTestId('playlist-share-local-file').click();

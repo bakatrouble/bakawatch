@@ -111,6 +111,18 @@ export async function joinRoom(page: Page, roomId: string): Promise<void> {
     });
 }
 
+/** The owner's control URL as the Embeds popover offers it. An anonymous
+ *  owner's identity lives in the URL hash, so a bare /control URL is a guest. */
+export async function ownerControlUrl(ownerPage: Page): Promise<string> {
+    await ownerPage.getByTestId('sidebar-embeds').click();
+    const href = await ownerPage.getByTestId('embeds-control-link').getAttribute('href');
+    await ownerPage.keyboard.press('Escape');
+    if (href === null) {
+        throw new Error('the Embeds popover has no Control embed link');
+    }
+    return new URL(href, ownerPage.url()).href;
+}
+
 /** Queue one media URL through the playlist panel's add form. */
 export async function addMedia(page: Page, url: string): Promise<void> {
     await page.getByTestId('playlist-media-url-input').fill(url);
