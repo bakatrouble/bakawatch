@@ -1,4 +1,4 @@
-import { guarded } from '@bakawatch/shared/utils/guard.ts';
+import { guarded, guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 // Source resolution for the Video.js v10 wrapper: HLS vs progressive by
 // flag, the HEAD probe for proxied extensionless proxy URLs, and the HLS
 // MIME check that picks the hlsjs engine for manifest payloads behind
@@ -21,19 +21,22 @@ function sourceFor(src: string, hls: boolean, mimeType: string | null): LoadedSo
 // MIME type. Ask the proxy for the upstream Content-Type with a HEAD
 // request first.
 async function proxyContentType(src: string): Promise<string | null> {
-    try {
-        const res = await fetch(src, { credentials: 'same-origin', method: 'HEAD' });
-        const type = res.headers.get('content-type')?.split(';')[0].trim() ?? '';
-        const playable =
-            type.startsWith('video/') ||
-            type.startsWith('audio/') ||
-            type === 'application/vnd.apple.mpegurl' ||
-            type === 'application/x-mpegurl';
-        return playable ? type : null;
-    } catch (error) {
-        console.error('video-source.proxyContentType:', error);
-        return null;
-    }
+    return guardedAsync<string | null>(
+        async () => {
+            const res = await fetch(src, { credentials: 'same-origin', method: 'HEAD' });
+            const type = res.headers.get('content-type')?.split(';')[0].trim() ?? '';
+            const playable =
+                type.startsWith('video/') ||
+                type.startsWith('audio/') ||
+                type === 'application/vnd.apple.mpegurl' ||
+                type === 'application/x-mpegurl';
+            return playable ? type : null;
+        },
+        (error) => {
+            console.error('video-source.proxyContentType:', error);
+            return null;
+        },
+    );
 }
 
 export async function sourceForLoaded(
@@ -63,9 +66,7 @@ export function isCrossOriginSource(src: string, pageOrigin: string): boolean {
     }
     return guarded(
         'video-source.isCrossOriginSource:',
-        () => {
-            return new URL(src, pageOrigin).origin !== pageOrigin;
-        },
+        () => new URL(src, pageOrigin).origin !== pageOrigin,
         false,
     );
 }

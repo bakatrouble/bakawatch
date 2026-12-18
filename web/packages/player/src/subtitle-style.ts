@@ -1,8 +1,9 @@
+import { hexToAlpha, hexToRgb } from '@bakawatch/shared/utils/color.ts';
 // Subtitle overlay style settings: persisted user preferences for
 // the Vue-rendered cue overlay (SkinSubtitles.vue). The native <track>
 // drawing is hidden globally (see style.css); this module owns the look of
 // the replacement box.
-import { hexToAlpha, hexToRgb } from '@bakawatch/shared/utils/color.ts';
+import { guarded } from '@bakawatch/shared/utils/guard.ts';
 import { localStorageOrNull } from '@bakawatch/shared/utils/storage.ts';
 import { useStorage } from '@vueuse/core';
 import type { CSSProperties } from 'vue';
@@ -129,14 +130,12 @@ export const subtitleStyle = useStorage<SubtitleStyle>(
     {
         listenToStorageChanges: false,
         serializer: {
-            read: (raw) => {
-                try {
-                    return parseSubtitleStyle(JSON.parse(raw) as unknown);
-                } catch (error) {
-                    console.error('subtitle-style: stored style is not JSON', error);
-                    return { ...DEFAULT_SUBTITLE_STYLE };
-                }
-            },
+            read: (raw) =>
+                guarded(
+                    'subtitle-style: stored style is not JSON',
+                    () => parseSubtitleStyle(JSON.parse(raw) as unknown),
+                    { ...DEFAULT_SUBTITLE_STYLE },
+                ),
             write: serializeSubtitleStyle,
         },
         writeDefaults: false,

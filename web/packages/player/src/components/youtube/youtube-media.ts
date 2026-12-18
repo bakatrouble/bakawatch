@@ -40,19 +40,20 @@ function idFromYoutuBeUrl(url: URL): string | null {
     return id !== '' ? id : null;
 }
 
+// Not a URL: the error is logged and the bare-id check decides.
 function idFromUrl(trimmed: string): string | null {
-    try {
-        const url = new URL(trimmed, window.location.href);
-        if (url.hostname === 'youtu.be') {
-            return idFromYoutuBeUrl(url);
-        }
-        const param = url.searchParams.get('v');
-        return param !== null && param !== '' ? param : null;
-    } catch (error) {
-        console.error('youtube-media.idFromUrl:', error);
-        // Not a URL; the bare-id check decides.
-        return null;
-    }
+    return guarded(
+        'youtube-media.idFromUrl:',
+        () => {
+            const url = new URL(trimmed, window.location.href);
+            if (url.hostname === 'youtu.be') {
+                return idFromYoutuBeUrl(url);
+            }
+            const param = url.searchParams.get('v');
+            return param !== null && param !== '' ? param : null;
+        },
+        null,
+    );
 }
 
 function videoIdFromSrc(src: string): string | null {

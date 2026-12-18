@@ -7,6 +7,7 @@
 
 import { ApiError } from '@bakawatch/api/types.ts';
 import type { Session } from '@bakawatch/core/composables/useSession.ts';
+import { guardedAsync } from '@bakawatch/shared/utils/guard.ts';
 import type { Ref } from 'vue';
 import type { RouteLocationNormalizedLoaded, RouteLocationRaw } from 'vue-router';
 
@@ -22,15 +23,18 @@ async function ensureSession(source: SessionSource): Promise<SessionOutcome> {
     if (source.session.value.status === 'logged-in') {
         return 'logged-in';
     }
-    try {
-        const me = await source.fetchMe();
-        return me.status === 'logged-in' ? 'logged-in' : 'anonymous';
-    } catch (error) {
-        console.error('session load for route guard failed', error);
-        return error instanceof ApiError && error.code === 'not-authenticated'
-            ? 'anonymous'
-            : 'unknown';
-    }
+    return guardedAsync<SessionOutcome>(
+        async () => {
+            const me = await source.fetchMe();
+            return me.status === 'logged-in' ? 'logged-in' : 'anonymous';
+        },
+        (error) => {
+            console.error('session load for route guard failed', error);
+            return error instanceof ApiError && error.code === 'not-authenticated'
+                ? 'anonymous'
+                : 'unknown';
+        },
+    );
 }
 
 export async function authorizeRoute(

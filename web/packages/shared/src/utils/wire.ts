@@ -1,3 +1,4 @@
+import { guarded } from './guard.ts';
 // Defensive readers for values arriving off the wire. Each returns the value
 // when it has the expected shape, otherwise null (or [] for lists), so a
 // malformed field is dropped instead of thrown.
@@ -27,10 +28,9 @@ export function stringList(value: unknown): string[] {
 // Whether `src` resolves to the same origin as `base` (the page by default).
 // An unparseable URL is logged and treated as cross-origin.
 export function isSameOriginUrl(src: string, base: string = window.location.href): boolean {
-    try {
-        return new URL(src, base).origin === new URL(base).origin;
-    } catch (error) {
-        console.error('isSameOriginUrl: URL did not parse; treated as cross-origin', src, error);
-        return false;
-    }
+    return guarded(
+        `isSameOriginUrl: URL did not parse; treated as cross-origin ${src}`,
+        () => new URL(src, base).origin === new URL(base).origin,
+        false,
+    );
 }
