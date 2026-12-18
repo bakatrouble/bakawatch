@@ -192,8 +192,11 @@ function createStatusHandlers(context: MediaEventContext) {
         sync.setMediaError(sync.describeError());
         reportUiError('player', sync.describeError());
         sync.logTransition('error', sync.readTimeSec(), sync.mediaElement()?.error?.code ?? 0);
+        // Only a failure the browser names (a MediaError) is the item's: a
+        // viewer's unexplained error stays on this viewer's own screen, since
+        // the room marks the item failed for everyone.
         const itemId = options.itemId();
-        if (itemId !== null) {
+        if (itemId !== null && sync.mediaElement()?.error) {
             emit('item-error', itemId, sync.describeError());
         }
         emit('presence-change');

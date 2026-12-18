@@ -116,7 +116,7 @@ flowchart LR
 | `sponsorblock:cancel` | `useRoomPlayback.sendSponsorCommand` ← `useSponsorBlockToasts` | `canSend()` |
 | `sponsorblock:undo` | same | `canSend()` |
 | `playlist:advance` | `usePlaylist.advanceItem` (skip), `useRoomPlayback.sendAdvanceEnded` (ended) | skip: caller gated by panel; ended: connected + snapshot |
-| `playlist:item:error` | `useRoomPlayback.sendItemError` (owner or co-host; player failure after its retry) | `canMutate` |
+| `playlist:item:error` | `useRoomPlayback.sendItemError` (owner or co-host; player failure after its retry, only when the browser names a MediaError) | `canMutate` |
 | `playlist:item:duration` | `useRoomPlayback.sendItemDuration` (current item without a known duration, once per item) | `canMutate` |
 | `playlist:item:title` | `useRoomPlayback.sendItemTitle` (YouTube IFrame title, once per item) | `canMutate` |
 | `playlist:preview` | `usePlaylist.requestPreview` | connected (send returns false otherwise) |
