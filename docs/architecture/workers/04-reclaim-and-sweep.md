@@ -1,15 +1,13 @@
 # 04 — Reclaim and sweep tasks
 
-Three process-wide timer tasks start in `src/main.rs` and stop on the shared
-shutdown watch. The third, the owner prune, is described at the end of this
-page. Both act on state nobody asked for: leases whose holder died,
+Two process-wide timer tasks start in `src/main.rs` and stop on the shared
+shutdown watch. Both act on state nobody asked for: leases whose holder died,
 and temporary rooms that stayed empty.
 
 | Task | Spawn fn | Interval | Shutdown |
 |------|----------|----------|----------|
 | Resolve-lease reclaim | `spawn_resolve_reclaim` → `bakawatch_media::ytdlp::spawn_reclaim_task_with_shutdown` | `reclaim_interval_ms(YTDLP_TIMEOUT_MS)` | `hub.shutdown_watcher()` |
 | Temporary-room sweep | `spawn_room_sweep` → `bakawatch_realtime::room::lifecycle::sweep::spawn_sweep_task_with_shutdown` | `REALTIME__TEMP_ROOM_SWEEP_INTERVAL_SECS` (default 600) | `hub.shutdown_watcher()` |
-| Owner prune | `spawn_owner_prune` → `bakawatch_realtime::room::lifecycle::prune::spawn_prune_task_with_shutdown` | 5 s (`PRUNE_PASS_INTERVAL`) | `hub.shutdown_watcher()` |
 
 ## Derived timings
 
@@ -233,9 +231,8 @@ flowchart TD
   deletes, in one `delete_keys` call: the state JSON, the identity hash, the
   presence hash, plus every local-media meta/block key and playlist-preview key
   collected from the room's index sets. It then deletes the room's viewer
-  capabilities, removes the room from `room:index` (freeing the slug) and from
-  removes it
-  from `room:pending-prunes`, and finally removes the SQL registry row.
+  capabilities, removes the room from `room:index` (freeing the slug), and
+  finally removes the SQL registry row.
 - Passes are idempotent: re-running over the same registry deletes nothing new.
 
 ### Messages it sends
@@ -250,7 +247,7 @@ announces nothing. Sockets that join such a room in the same window see
 | Kind | Detail |
 |------|--------|
 | SQL | `rooms.sweep_candidates(cutoff)` reads; `remove_room` deletes registry rows (also for stale rows whose live state is gone) |
-| Valkey | room state, identity, presence, local-media keys and blocks, previews, viewer capabilities, `room:index`, owner index, `room:pending-prunes` |
+| Valkey | room state, identity, presence, local-media keys and blocks, previews, viewer capabilities, `room:index`, owner index |
 | Logs | `info` when any room was deleted (`checked`, `deleted`), `debug` when nothing was; a per-room `debug` with a redacted id |
 | Metrics | none |
 
@@ -271,40 +268,3 @@ mid-pass; a pass in flight finishes first.
   count) is skipped with a warning inside `SqlStore::sweep_candidates` and never
   enters the candidate list, so it is re-read and re-warned on every pass and
   never deleted. The single-room read reports the same row as an error.
-
-## Owner prune (succession)
-
-File: `crates/realtime/src/room/lifecycle/prune.rs`. Started from `src/main.rs`
-`spawn_owner_prune` with `ws_config.room_action_log_limit`, on the shared
-shutdown watch. Not part of the temporary-room sweep: ownership moves, rooms
-are not deleted.
-
-### Trigger
-
-- Queue: the last connected owner's socket leaves (`RoomHub::note_participants_left`
-  keeps the owner's role as an offline entry). `schedule_owner_prune` writes
-  `room:pending-prunes` with the deadline `now + 60 s`. A join into a room with
-  no connected owner queues the same deadline.
-- Timer: the first pass runs at start, then every 5 s (`PRUNE_PASS_INTERVAL`).
-
-### One pass (`prune_once`)
-
-1. `pending_prunes_due(now, 100)`: room ids with deadline at or before now.
-2. Per room: no state, or a connected owner is present again → dequeue.
-3. No successor (`promote_successor` finds no connected co-host or guest) →
-   dequeue, nothing changes.
-4. Otherwise `promote_successor` on a copy, written with `cas_state` on the
-   revision read at step 2. The successor (the oldest connected co-host, else
-   the oldest connected guest) gets the `Owner` role, and the log entry
-   `participant.role` (target = successor, role = `owner`, no actor) is part of
-   that write. On success → dequeue. On a CAS conflict the room stays queued and
-   is judged again on the next pass.
-
-### Side effects
-
-| Kind | Detail |
-|------|--------|
-| Valkey ZSET | `room:pending-prunes` ZADD on the last connected owner's departure (or a join into an ownerless room), ZRANGEBYSCORE and ZREM per pass |
-| Valkey state | participant roles, `generation`, action log, via the CAS |
-| SQL | none: the successor is picked from the room record |
-| Logs | `info` when an owner was promoted; `warn` on a failed pass |

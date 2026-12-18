@@ -927,7 +927,7 @@ components:
         connectedAt:
           type: string
           format: date-time
-          description: Join time; decides prune succession order.
+          description: Join time.
       required:
       - role
       - connectedAt

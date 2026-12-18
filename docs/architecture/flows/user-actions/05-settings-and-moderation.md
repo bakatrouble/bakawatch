@@ -383,5 +383,5 @@ dialog component is reused by the admin room list
   `room:default-role:set`, `room:youtube-iframe:set`, `room:display-name:set`,
   `room:slug:set`); those types no longer exist in the router and would nack
   `invalid_payload`.
-- Owner promotion after a departure has no dedicated UI: the prune path writes
-  a `participant.role` entry with no actor, and Logs shows it as a role change.
+- Ownership never changes on its own: a departed owner keeps the role, and only
+  an owner's explicit role change moves it.

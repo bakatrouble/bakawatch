@@ -1019,7 +1019,7 @@ export type RoomSnapshotMessage = { readonly type: "room:snapshot" } & {
         /** Room role. Owners are equal: any owner may change settings, roles, kick, and manage the playlist, and the room always keeps at least one. Co-hosts may mutate; guests may not. Owner status is the role itself, stored per user id in the room's roles, so there is no single owner field. */
         role: ("owner" | "cohost" | "guest");
         username?: (string | null);
-        /** Join time; decides prune succession order. */
+        /** Join time. */
         connectedAt: string;
       });
     };

@@ -133,7 +133,7 @@ stalled past the cap.
 | --- | --- | --- |
 | `role` | `role` | `Role` |
 | `username` | `username` | Optional, omitted when `None` |
-| `connected_at` | `connectedAt` | RFC 3339 instant; decides prune succession order |
+| `connected_at` | `connectedAt` | RFC 3339 instant |
 | `presence` | flattened | `PresenceFields` at the same level as the participant fields |
 
 `Participant::new(role, connected_at)` sets `username: None` and default

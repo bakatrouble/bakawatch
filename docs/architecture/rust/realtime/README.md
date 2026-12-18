@@ -89,7 +89,7 @@ bakawatch_realtime (lib.rs)
     │   ├── slugs              slug normalize / claim / release
     │   └── sweep              temporary-room sweeper
     ├── moderation             resolve_actor for REST moderation
-    ├── ownership              owner role, promote_successor
+    ├── ownership              owner role
     ├── participant_kick       kick application
     ├── participant_role       role change application
     ├── playback/              play/pause/seek/rate

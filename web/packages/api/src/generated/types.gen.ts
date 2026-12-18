@@ -662,7 +662,7 @@ export type Participant = PresenceFields & {
     role: Role;
     username?: string | null;
     /**
-     * Join time; decides prune succession order.
+     * Join time.
      */
     connectedAt: string;
 };

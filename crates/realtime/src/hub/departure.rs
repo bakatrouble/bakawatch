@@ -10,7 +10,6 @@ use super::RoomHub;
 use super::rooms::Departure;
 use crate::dispatch::presence_batch_event;
 use crate::dispatch::s2c::presence_entries;
-use crate::room::lifecycle::prune::schedule_owner_prune;
 use bakawatch_schema::room::RoomState;
 use bakawatch_schema::room::rules::state::now_ms;
 use bakawatch_schema::shared::FanoutEvent;
@@ -18,8 +17,7 @@ use bakawatch_schema::shared::FanoutEvent;
 impl RoomHub {
     /// Remove each departed user's participant row and fan out the room's
     /// `presence:batch` without waiting for the ticker cadence. Rooms that
-    /// are gone, or that no longer hold the row, are skipped. When the last
-    /// connected owner left, the room is queued for owner succession.
+    /// are gone, or that no longer hold the row, are skipped.
     pub async fn note_participants_left(&self, departed: &[Departure]) {
         let now = now_ms();
         for (room, user) in departed {
@@ -33,12 +31,6 @@ impl RoomHub {
             let Some(state) = self.remove_departed(room, user, now).await else {
                 continue;
             };
-            if state.is_owner(user) && !state.has_connected_owner() {
-                let queued = schedule_owner_prune(self.backend.store(), room, now).await;
-                if let Err(err) = queued {
-                    tracing::warn!(room = %bakawatch_telemetry::redact::redact("roomId", room), "owner prune queue failed: {err:?}");
-                }
-            }
             self.fanout().publish(FanoutEvent::room(
                 room,
                 presence_batch_event(room, presence_entries(&state)),

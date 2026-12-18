@@ -49,7 +49,7 @@ pub struct Participant {
     pub role: Role,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub username: Option<String>,
-    /// Join time; decides prune succession order.
+    /// Join time.
     #[serde(with = "time::serde::rfc3339")]
     pub connected_at: OffsetDateTime,
     /// Presence write-back, flattened so snapshots keep the flat participant shape.

@@ -29,21 +29,6 @@ key `KEYS[1]`. Returns `1`. The owner set `user:{uid}:rooms` is gone.
 Keys: `KEYS[1]` = the set to remove from (`room:index`, or a session index).
 Args: `ARGV[1]` = member. Returns `1`.
 
-### `PENDING_PRUNE_ZREM_SCRIPT`
-
-`return redis.call('ZREM', KEYS[1], ARGV[1])` on `room:pending-prunes`.
-
-### `PENDING_PRUNE_ADD_SCRIPT`
-
-`return redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])`. Keys: `room:pending-prunes`.
-Args: `ARGV[1]` = room id, `ARGV[2]` = prune deadline (unix ms). A second owner
-departure moves the deadline.
-
-### `PENDING_PRUNE_DUE_SCRIPT`
-
-`ZRANGEBYSCORE KEYS[1] -inf ARGV[1] LIMIT 0 ARGV[2]`: room ids whose deadline is
-at or before `ARGV[1]` (unix ms), oldest first, at most `ARGV[2]`.
-
 ### `SWEEP_PREVIEWS_SCRIPT`
 
 Keys: `KEYS[1]` = `playlist:room:{room}:previews`.
@@ -155,7 +140,7 @@ none.
 
 Args: `ARGV[1]` = old slug, `ARGV[2]` = new slug.
 
-Keys, in order (`KEYS[1..11]` are the family keys; `KEYS[12..]` are `(old, new)`
+Keys, in order (`KEYS[1..10]` are the family keys; `KEYS[11..]` are `(old, new)`
 pairs, one per playlist item, `room:{old}:resolved:{item}` and
 `room:{new}:resolved:{item}`):
 
@@ -163,15 +148,13 @@ pairs, one per playlist item, `room:{old}:resolved:{item}` and
 | --- | --- | --- |
 | 1, 2 | `room:{old}:state` | `room:{new}:state` |
 | 3, 4 | `room:{old}:identity` | `room:{new}:identity` |
-| 5 | `room:pending-prunes` | same key (ZSCORE/ZREM/ZADD the member) |
-| 6, 7 | `playlist:room:{old}:previews` | `playlist:room:{new}:previews` |
-| 8, 9 | `media:local:room:{old}:ids` | `media:local:room:{new}:ids` |
-| 10, 11 | `viewer:{old}:members` | `viewer:{new}:members` |
+| 5, 6 | `playlist:room:{old}:previews` | `playlist:room:{new}:previews` |
+| 7, 8 | `media:local:room:{old}:ids` | `media:local:room:{new}:ids` |
+| 9, 10 | `viewer:{old}:members` | `viewer:{new}:members` |
 
 `move_key` renames a scalar key when it exists (`RENAME` overwrites the
 destination). `move_set` copies members with `SADD` and deletes the source.
-The pending-prune member is moved with its ZSet score preserved. The pairs
-loop runs `move_key` for each item. No payload is parsed: the durable rows
+The pairs loop runs `move_key` for each item. No payload is parsed: the durable rows
 already moved in SQL (the foreign keys cascade the slug change).
 
 ## Named operations (`store/ops.rs`)
@@ -186,9 +169,6 @@ unless noted.
 | `room_identity_hash(room_id, user_id)` | `hget` | `room:{id}:identity` field `user_id` | `Option<String>` secret hash |
 | `release_room_slug(slug)` | `RELEASE_SLUG_SCRIPT` | `[room_state, room_index]`, `[slug]` | `()` |
 | `remove_room_from_index(room_id, owner: Option<&str>)` | `INDEX_SREM_SCRIPT` | index + optional owner set, `[room_id]` | `()`; `None` skips the owner set (anonymous owners are never indexed) |
-| `remove_room_from_pending(room_id)` | `PENDING_PRUNE_ZREM_SCRIPT` | `room:pending-prunes`, `[room_id]` | `()` |
-| `mark_room_pending_prune(room_id, deadline_ms)` | `PENDING_PRUNE_ADD_SCRIPT` | `room:pending-prunes`, `[room_id, deadline]` | `()` |
-| `pending_prunes_due(now_ms, limit)` | `PENDING_PRUNE_DUE_SCRIPT` | `room:pending-prunes`, `[now, limit]` | `Vec<String>` room ids |
 
 ### Playlist preview and local media
 

@@ -164,4 +164,4 @@ Commands this crate issues, and where:
 | `SMEMBERS`, `SADD`, `SREM`, `SISMEMBER` | `smembers`, and scripts in `scripts.rs`, `store/ops.rs` |
 | `SETEX` | session scripts |
 | `INCR` | `INCR_WITH_TTL_SCRIPT`, throttle scripts |
-| `RENAME`, `ZSCORE`, `ZADD`, `ZREM` | `RENAME_LIVE_KEYS_SCRIPT`, pending-prune scripts |
+| `RENAME` | `RENAME_LIVE_KEYS_SCRIPT` |

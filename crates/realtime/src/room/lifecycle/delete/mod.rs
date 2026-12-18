@@ -9,8 +9,7 @@
 //! partial state remains and no keyspace SCAN is needed), and the room's
 //! local-media viewer capabilities (swept via the `viewer:{room}:members`
 //! index). It then removes the id
-//! from `room:index` (which frees the slug), from `room:pending-prunes`, and
-//! from the SQL registry
+//! from `room:index` (which frees the slug) and from the SQL registry
 //! ([`RoomsRepo::remove_room`](bakawatch_store::repos::RoomsRepo::remove_room)).
 //! Proxy tokens need no sweep: the media proxy checks the room state key
 //! through [`LiveRoomsRepo`](bakawatch_store::repos::LiveRoomsRepo), so a
@@ -159,7 +158,7 @@ pub async fn delete_room(
 /// ownership check: the state JSON, the identity hash, the local-media
 /// meta/block/owner sets, playlist previews and local-media viewer
 /// capabilities (swept via their per-room index sets, never SCAN), the
-/// `room:index` member, and the `room:pending-prunes` member. The caller
+/// and the `room:index` member. The caller
 /// loads the state first and audits when its own path requires it.
 pub async fn remove_room_data(
     store: &Store,
@@ -204,11 +203,6 @@ pub async fn remove_room_data(
     store
         .live
         .remove_from_index(room_id)
-        .await
-        .map_err(|err| store_err(&err))?;
-    store
-        .live
-        .remove_from_pending(room_id)
         .await
         .map_err(|err| store_err(&err))?;
     Ok(())

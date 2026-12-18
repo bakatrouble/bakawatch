@@ -17,18 +17,6 @@ return 1
 pub const INDEX_SREM_SCRIPT: &str = r"redis.call('SREM', KEYS[1], ARGV[1])
 return 1";
 
-/// Remove the id from `room:pending-prunes`.
-pub const PENDING_PRUNE_ZREM_SCRIPT: &str = r"return redis.call('ZREM', KEYS[1], ARGV[1])";
-
-/// Queue a room for owner succession: `ZADD` the id with the prune deadline
-/// as its score. A second owner departure moves the deadline.
-pub const PENDING_PRUNE_ADD_SCRIPT: &str = r"return redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])";
-
-/// Room ids whose prune deadline is at or before `ARGV[1]`, oldest first, at
-/// most `ARGV[2]` of them.
-pub const PENDING_PRUNE_DUE_SCRIPT: &str =
-    r"return redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, ARGV[2])";
-
 /// Preview-sweep script: read the `playlist:room:{room}:previews` index,
 /// `DEL` each preview key and the index, and return the swept ids.
 pub const SWEEP_PREVIEWS_SCRIPT: &str = r#"local ids = redis.call("SMEMBERS", KEYS[1])
@@ -189,13 +177,11 @@ redis.call("DEL", KEYS[1])
 return #members"#;
 
 /// Move a room's key families to its new slug: the live record, the identity
-/// hash, the pending-prunes member, and the per-room preview, media, and
-/// viewer index sets, and each item's resolved key (`KEYS[12..]` are
+/// hash, and the per-room preview, media, and
+/// viewer index sets, and each item's resolved key (`KEYS[11..]` are
 /// `(old, new)` pairs). No payload parsing: the durable row moved in SQL
 /// already, this only relocates what Valkey holds.
 pub const RENAME_LIVE_KEYS_SCRIPT: &str = r"
-local from = ARGV[1]
-local to = ARGV[2]
 local function move_key(src, dst)
   if redis.call('EXISTS', src) == 1 then
     redis.call('RENAME', src, dst)
@@ -212,16 +198,11 @@ local function move_set(src, dst)
 end
 move_key(KEYS[1], KEYS[2])
 move_key(KEYS[3], KEYS[4])
-local score = redis.call('ZSCORE', KEYS[5], from)
-if score then
-  redis.call('ZREM', KEYS[5], from)
-  redis.call('ZADD', KEYS[5], score, to)
-end
-move_set(KEYS[6], KEYS[7])
-move_set(KEYS[8], KEYS[9])
-move_set(KEYS[10], KEYS[11])
--- Per-item resolved keys: KEYS[12..] are (old, new) pairs, one per item.
-for k = 12, #KEYS, 2 do
+move_set(KEYS[5], KEYS[6])
+move_set(KEYS[7], KEYS[8])
+move_set(KEYS[9], KEYS[10])
+-- Per-item resolved keys: KEYS[11..] are (old, new) pairs, one per item.
+for k = 11, #KEYS, 2 do
   move_key(KEYS[k], KEYS[k + 1])
 end
 return 1

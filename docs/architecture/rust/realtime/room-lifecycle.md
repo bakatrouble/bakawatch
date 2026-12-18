@@ -102,8 +102,8 @@ presence hash, local-media meta/blocks plus per-user owner sets (via
 `media:local:room:{room}:ids`), playlist previews (via
 `playlist:room:{room}:previews`, one script per sweep), local-media viewer
 capabilities (via `viewer:{room}:members`), then the registry entries:
-`room:index`,
-`room:pending-prunes`, and the SQL registry row. Proxy tokens need no sweep:
+`room:index`
+and the SQL registry row. Proxy tokens need no sweep:
 the media proxy checks the room state key, so tokens of a deleted room are
 rejected. No keyspace SCAN is used.
 
@@ -188,22 +188,3 @@ Notes:
   the `confirm` value equals the slug.
 - The socket registry drops a deleted room's membership
   (`RoomRegistry::remove_room`) after the `room:deleted` publish.
-
-## prune.rs — owner succession
-
-Purpose: keep a connected owner in a room that still has participants. Owners
-are equal and hold the role `Owner`; a departed owner keeps the role. When the
-last connected owner leaves, `schedule_owner_prune` (called by the departure
-path, and by the join path when a room has no connected owner) queues the room
-in `room:pending-prunes` for 60 s. `prune_once` (timer, every 5 s) settles the
-due rooms through `RoomState::promote_successor` and `cas_state`. Rooms with a
-connected owner again, rooms without state, and rooms with no connected
-successor leave the queue unchanged.
-
-| Item | Signature | Behaviour |
-| --- | --- | --- |
-| `OWNER_PRUNE_GRACE_MS` | `const i64 = 60_000` | Grace from the last connected owner's departure to succession. |
-| `PRUNE_PASS_INTERVAL` | `const Duration = 5 s` | Timer period of the prune pass. |
-| `schedule_owner_prune` | `async fn (store, room_id, now) -> Result<(), PruneError>` | Queues the room, due `now + 60 s`. |
-| `prune_once` | `async fn (store, now, configured_action_log_limit: u32) -> Result<PruneOutcome, PruneError>` | One pass over at most 100 due rooms. |
-| `spawn_prune_task_with_shutdown` | `fn (store, interval, shutdown, configured_action_log_limit) -> JoinHandle<()>` | Runs `prune_once` now and then per interval until shutdown. |

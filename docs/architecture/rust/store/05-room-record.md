@@ -394,7 +394,7 @@ store failure to `RoomCheckError::Store` (fail closed).
 | --- | --- |
 | `delete_keys(keys)` | `DEL` each key in order; absent keys ignored |
 | `take_room_previews(room_id)` / `take_room_media(room_id)` | Atomic index sweeps (`SWEEP_PREVIEWS_SCRIPT`, `SWEEP_MEDIA_SCRIPT`) |
-| `remove_from_index(room_id, owner)` / `remove_from_pending(room_id)` | Index and pending-prune members |
+| `remove_from_index(room_id, owner)` | Index member |
 
 `crates/realtime/src/room/lifecycle/delete/mod.rs::remove_room_data` uses
 these. It deletes `room:{id}:state`, `room:{id}:identity`, every

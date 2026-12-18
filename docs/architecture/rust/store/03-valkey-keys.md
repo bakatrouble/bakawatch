@@ -17,7 +17,6 @@ visible, the call sites above it).
 | `room:{id}:resolved:{item}` | String, JSON `ResolvedItem` (the resolver output of one playlist item) | none | `room_resolved` | `ROOM_STATE_CAS_SCRIPT` (SET, or DEL when the item returns to pending or is removed), `claim_record` (SET for non-pending items) | `load_states` and `load_resolved` (MGET); moved by `RENAME_LIVE_KEYS_SCRIPT`; deleted by `remove_room_data` |
 | `room:{id}:identity` | Hash, `userId → secret hash` | none | `room_identity` | `LiveRoomsRepo::set_identity_hash` (HSET) | `LiveRoomsRepo::identity_hash`, `Store::room_identity_hash` |
 | `room:index` | Set of room ids | none | `room_index` | `LiveRoomsRepo::claim_record` (SADD) | `LiveRoomsRepo::slug_indexed` (SISMEMBER, test support only); removed by `remove_room_from_index`, `release_room_slug` |
-| `room:pending-prunes` | ZSet, member = room id, score = prune deadline | doc comment: 60 s prune grace | `room_pending_prunes` | `PENDING_PRUNE_ADD_SCRIPT` via `Store::mark_room_pending_prune` (owner departure) | `PENDING_PRUNE_DUE_SCRIPT` via `Store::pending_prunes_due` (prune pass), `PENDING_PRUNE_ZREM_SCRIPT` via `remove_room_from_pending` |
 | `viewer:{roomId}:{userId}` | String, JSON `ViewerCapability` | 3600 s (`VIEWER_CAPABILITY_TTL_SECS`), refreshed on bind | `viewer_capability` | `MediaCacheRepo::viewer_put` (`VIEWER_PUT_SCRIPT`), `viewer_bind` (`VIEWER_BIND_SCRIPT`) | `MediaCacheRepo::viewer_get` (test support only); deleted by `viewer_delete`, `viewer_delete_room` |
 | `viewer:{roomId}:members` | Set of user ids holding a capability | none | `viewer_room_members` | `VIEWER_PUT_SCRIPT` (SADD); `VIEWER_DELETE_SCRIPT` (SREM) | `VIEWER_SWEEP_SCRIPT`, `RENAME_LIVE_KEYS_SCRIPT` (via `move_live_keys`) |
 | `playlist:preview:{previewId}` | String, JSON preview record | 900 s (`PLAYLIST_PREVIEW_TTL_SECS`, caller-supplied) | `playlist_preview` | `LiveRoomsRepo::preview_put_indexed` (`SAVE_PREVIEW_SCRIPT`, SET EX) | `preview_json`, `preview_get`; deleted by `SWEEP_PREVIEWS_SCRIPT` |
@@ -49,12 +48,6 @@ visible, the call sites above it).
 `room:index` is the room-id set used for slug collision checks and listing.
 `LiveRoomsRepo::claim_record` adds to it after the SQL row wins; the SQL row is
 the actual exclusivity guard.
-
-`room:pending-prunes` is a ZSet of rooms in a grace window before owner
-succession. `PENDING_PRUNE_ADD_SCRIPT` writes a member with its deadline when
-the owner leaves (`LiveRoomsRepo::mark_pending_prune`); the prune pass reads
-the due members with `PENDING_PRUNE_DUE_SCRIPT` and removes each one with
-`PENDING_PRUNE_ZREM_SCRIPT` once it is settled.
 
 ### Accounts and audit
 

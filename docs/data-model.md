@@ -204,7 +204,6 @@ erDiagram
 
 | Key | Purpose |
 | --- | --- |
-| `room:pending-prunes` | Rooms queued for owner succession, scored by prune deadline (60 s after the last connected owner leaves) |
 | `playlist:preview:{id}` | Playlist import preview, short-lived |
 | `auth:fail:ip:{ip}`, `auth:fail:user:{name}` | Login failure counters |
 | `media:ytdlp:lock:{hash}` | yt-dlp single-flight extract lock |

@@ -5,16 +5,9 @@
 //! [`RoomState::set_participant_role`](crate::room::RoomState::set_participant_role)
 //! (see `rules::security`), which refuses to demote the last owner.
 //!
-//! A departed owner keeps its role. When no connected owner remains while
-//! participants are still connected, [`RoomState::promote_successor`] gives
-//! the owner role to the oldest connected co-host, then the oldest
-//! connected guest.
+//! A departed owner keeps its role; ownership never changes on its own.
 
-use std::cmp::Ordering;
-
-use crate::instant::from_unix_millis;
-use crate::room::action_detail::{ActionLogDetail, ParticipantTargetDetail};
-use crate::room::{ActionLogEntry, Participant, Role, RoomState};
+use crate::room::{Role, RoomState};
 
 impl RoomState {
     /// Every user id holding the owner role, sorted.
@@ -54,55 +47,4 @@ impl RoomState {
             .values()
             .any(|p| p.role == Role::Owner && p.is_connected())
     }
-
-    /// When no connected owner remains, give the owner role to the successor
-    /// picked by [`Self::successor_candidate`] and log it. Returns the
-    /// promoted user id, or `None` when an owner is connected or no connected
-    /// participant can take the role.
-    pub fn promote_successor(&mut self, now_ms: i64, action_log_limit: usize) -> Option<String> {
-        if self.has_connected_owner() {
-            return None;
-        }
-        let next = self.successor_candidate()?;
-        if let Some(entry) = self.participants.get_mut(&next) {
-            entry.role = Role::Owner;
-        }
-        self.updated_at = from_unix_millis(now_ms);
-        self.generation = self.generation.saturating_add(1);
-        self.append_action_log(
-            ActionLogEntry::with_detail(
-                ActionLogDetail::ParticipantRole(ParticipantTargetDetail {
-                    target_id: next.clone(),
-                    role: Role::Owner,
-                }),
-                None,
-                from_unix_millis(now_ms),
-            ),
-            action_log_limit,
-        );
-        Some(next)
-    }
-
-    /// The connected co-host who joined first, else the connected guest
-    /// who joined first. Ties break on user id.
-    #[must_use]
-    pub fn successor_candidate(&self) -> Option<String> {
-        self.oldest_connected(Role::CoHost)
-            .or_else(|| self.oldest_connected(Role::Guest))
-    }
-
-    fn oldest_connected(&self, role: Role) -> Option<String> {
-        self.participants
-            .iter()
-            .filter(|(_, p)| p.role == role && p.is_connected())
-            .min_by(|a, b| join_order(a.0, a.1, b.0, b.1))
-            .map(|(id, _)| id.clone())
-    }
-}
-
-/// Earliest join first, user id as the tie breaker.
-fn join_order(a_id: &str, a: &Participant, b_id: &str, b: &Participant) -> Ordering {
-    a.connected_at
-        .cmp(&b.connected_at)
-        .then_with(|| a_id.cmp(b_id))
 }

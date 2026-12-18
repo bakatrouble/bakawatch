@@ -96,9 +96,8 @@ merged record on the room state channel on a successful CAS (inside
 
 Purpose: a user is an owner while its participant role is `Role::Owner`. Owners
 are equal; the room record has no owner field. A departed owner keeps its role
-as an offline entry (`Participant::offline`). The room keeps a connected owner
-through succession: when none is connected, the oldest connected co-host
-(then the oldest connected guest) is promoted.
+as an offline entry (`Participant::offline`). Ownership never changes on its
+own: only an owner's role change moves it.
 
 Depends on: `crate::room::state::append_action_log`,
 `bakawatch_schema::room::{ActionLogEntry, Participant, Role, RoomState}`.
@@ -109,8 +108,6 @@ Depends on: `crate::room::state::append_action_log`,
 | `owner_count` | `fn owner_count(&self) -> usize` | Owners, connected or not. |
 | `is_owner` | `fn is_owner(&self, user_id: &str) -> bool` | Role check. |
 | `has_connected_owner` | `fn has_connected_owner(&self) -> bool` | An owner with a socket. |
-| `successor_candidate` | `fn successor_candidate(&self) -> Option<String>` | Oldest connected co-host, else oldest connected guest; ties break on user id. |
-| `promote_successor` | `fn promote_successor(&mut self, now_ms: i64, action_log_limit: usize) -> Option<String>` | `None` while a connected owner exists or no candidate is connected. Otherwise sets the candidate's role to `Owner`, bumps `generation` and `updated_at`, and appends `participant.role` (target = candidate, role = `owner`, no actor). Pure. |
 
 Side effects: mutates state only; the caller persists (fenced CAS write) and
 fans out.
@@ -261,8 +258,3 @@ Depends on: `crate::room::actionlog`,
 
 Side effects: one fenced CAS write; snapshot/admission fan-out plus one
 targeted capabilities event. Errors: `RoleRefusal`.
-
-Owner succession is driven by `room::lifecycle::prune` (see
-[room-lifecycle.md](room-lifecycle.md), section `prune.rs`): the departure of the
-last connected owner queues the room, and the pass calls
-`RoomState::promote_successor`.

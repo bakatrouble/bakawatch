@@ -14,13 +14,11 @@ use crate::valkey::Store;
 use crate::valkey::keys;
 pub use crate::valkey::scripts::{
     BLOCK_TRACK_SCRIPT, INDEX_SREM_SCRIPT, LOCAL_META_PUT_SCRIPT, LOCAL_OWNER_ADD_SCRIPT,
-    PENDING_PRUNE_ZREM_SCRIPT, RELEASE_SLUG_SCRIPT, SAVE_PREVIEW_SCRIPT, SESSION_DELETE_SCRIPT,
-    SESSION_SAVE_SCRIPT, SESSION_WRITE_SCRIPT, SWEEP_MEDIA_SCRIPT, SWEEP_PREVIEWS_SCRIPT,
-    VIEWER_BIND_SCRIPT, VIEWER_DELETE_SCRIPT, VIEWER_PUT_SCRIPT, VIEWER_SWEEP_SCRIPT,
+    RELEASE_SLUG_SCRIPT, SAVE_PREVIEW_SCRIPT, SESSION_DELETE_SCRIPT, SESSION_SAVE_SCRIPT,
+    SESSION_WRITE_SCRIPT, SWEEP_MEDIA_SCRIPT, SWEEP_PREVIEWS_SCRIPT, VIEWER_BIND_SCRIPT,
+    VIEWER_DELETE_SCRIPT, VIEWER_PUT_SCRIPT, VIEWER_SWEEP_SCRIPT,
 };
-use crate::valkey::scripts::{
-    PENDING_PRUNE_ADD_SCRIPT, PENDING_PRUNE_DUE_SCRIPT, SADD_SCRIPT, SET_CONTAINS_SCRIPT,
-};
+use crate::valkey::scripts::{SADD_SCRIPT, SET_CONTAINS_SCRIPT};
 
 impl Store {
     /// The stored secret hash for `user_id` in `room_id`'s identity map,
@@ -56,54 +54,6 @@ impl Store {
         self.eval::<i64>(INDEX_SREM_SCRIPT, &[keys::room_index()], &[room_id])
             .await
             .map(|_| ())
-    }
-
-    /// Queue `room_id` in `room:pending-prunes` with `deadline_ms` as its
-    /// score (the prune deadline). Re-queuing moves the deadline.
-    pub async fn mark_room_pending_prune(
-        &self,
-        room_id: &str,
-        deadline_ms: i64,
-    ) -> Result<(), crate::valkey::StoreError> {
-        let deadline = deadline_ms.to_string();
-        self.eval::<i64>(
-            PENDING_PRUNE_ADD_SCRIPT,
-            &[keys::room_pending_prunes()],
-            &[room_id, deadline.as_str()],
-        )
-        .await
-        .map(|_| ())
-    }
-
-    /// Room ids in `room:pending-prunes` whose deadline is at or before
-    /// `now_ms`, oldest deadline first, at most `limit`.
-    pub async fn pending_prunes_due(
-        &self,
-        now_ms: i64,
-        limit: usize,
-    ) -> Result<Vec<String>, crate::valkey::StoreError> {
-        let now = now_ms.to_string();
-        let limit = limit.to_string();
-        self.eval(
-            PENDING_PRUNE_DUE_SCRIPT,
-            &[keys::room_pending_prunes()],
-            &[now.as_str(), limit.as_str()],
-        )
-        .await
-    }
-
-    /// Remove the id from `room:pending-prunes`.
-    pub async fn remove_room_from_pending(
-        &self,
-        room_id: &str,
-    ) -> Result<(), crate::valkey::StoreError> {
-        self.eval::<i64>(
-            PENDING_PRUNE_ZREM_SCRIPT,
-            &[keys::room_pending_prunes()],
-            &[room_id],
-        )
-        .await
-        .map(|_| ())
     }
 
     /// Atomically sweep one room's playlist previews: read the

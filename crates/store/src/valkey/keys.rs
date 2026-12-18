@@ -40,12 +40,6 @@ pub fn room_index() -> &'static str {
     "room:index"
 }
 
-/// `room:pending-prunes` — ZSET, 60 s prune grace.
-#[must_use]
-pub fn room_pending_prunes() -> &'static str {
-    "room:pending-prunes"
-}
-
 /// `viewer:{roomId}:{userId}` — viewer capability, TTL 3600 s.
 #[must_use]
 pub fn viewer_capability(room_id: &str, user_id: &str) -> String {

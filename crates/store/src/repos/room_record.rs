@@ -216,7 +216,6 @@ impl crate::valkey::Store {
             keys::room_state(new_slug),
             keys::room_identity(old_slug),
             keys::room_identity(new_slug),
-            keys::room_pending_prunes().to_owned(),
             keys::playlist_room_previews(old_slug),
             keys::playlist_room_previews(new_slug),
             keys::local_media_room_ids(old_slug),
