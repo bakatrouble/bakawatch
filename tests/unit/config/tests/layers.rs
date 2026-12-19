@@ -27,7 +27,7 @@ fn nested_env_names_fill_the_sections_and_defaults_fill_the_rest() {
             ("REALTIME__ROOM_PLAYLIST_LIMIT", "20"),
             ("AUTH__ALLOW_ANONYMOUS", "false"),
             ("AUTH__PASSWORD_MIN_LENGTH", "16"),
-            ("TELEMETRY__OTEL_SERVICE_NAME", "bw-test"),
+            ("TELEMETRY__ENVIRONMENT", "bw-test"),
             ("TELEMETRY__LOG_FILTER", "info,bakawatch=debug"),
             ("API__PUBLIC_DOMAIN", "https://app.example"),
             ("PORT", "3999"),
@@ -54,7 +54,7 @@ fn nested_env_names_fill_the_sections_and_defaults_fill_the_rest() {
     assert_eq!(cfg.realtime.room_action_log_limit, 500);
     assert!(!cfg.auth.allow_anonymous);
     assert_eq!(cfg.auth.password_min_length, 16);
-    assert_eq!(cfg.telemetry.otel_service_name, "bw-test");
+    assert_eq!(cfg.telemetry.environment, "bw-test");
     assert_eq!(cfg.telemetry.log_directive(), "info,bakawatch=debug");
     assert_eq!(
         cfg.api.public_domain.as_deref(),

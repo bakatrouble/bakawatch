@@ -7,7 +7,7 @@ How every HTTP endpoint of bakawatch is mounted, authenticated, rate limited, ex
 and which web code calls it.
 
 Scope: the routes built in `crates/api/src/app.rs` (`build_api_router`, `surface`), the
-routes the binary mounts in `src/main.rs` (the WebSocket upgrade, the OTLP proxy, the SPA),
+routes the binary mounts in `src/app.rs` (the WebSocket upgrade, the SPA),
 and the handlers they reach in `crates/api`, `crates/auth`, `crates/realtime`,
 `crates/media`, `crates/store`, `crates/ws`, and the web callers in `web/app`.
 
@@ -29,7 +29,8 @@ Files:
 - [media.md](media.md) — `GET`/`HEAD /api/media/proxy/{token}`, the local-file routes,
   `GET /api/thumbnails/{key}`, `POST /api/media/check`, `POST /api/media/local`.
 - [system-and-websocket.md](system-and-websocket.md) — `GET /api/health`, `GET /api/ready`,
-  the served OpenAPI/AsyncAPI documents, `GET /api/ws`, the OTLP proxy, the SPA and the
+  `GET /api/telemetry`,
+  the served OpenAPI/AsyncAPI documents, `GET /api/ws`, the SPA and the
   `/api` 404 fallback.
 - [background-jobs.md](background-jobs.md) — the work an HTTP request can enqueue: the
   resolve queue, duration and thumbnail probes, stale-upstream refresh, abandoned-lease
@@ -40,8 +41,8 @@ The data layout is summarised in `docs/data-model.md`, configuration in
 
 ## Endpoint index
 
-44 API endpoints are mounted (38 REST operations, each documented in `src/docs/openapi.yaml`,
-plus 6 that the document does not list). One SPA catch-all serves everything outside `/api`.
+39 API endpoints are mounted (35 documented in `src/docs/openapi.yaml`, plus 4 that the
+document does not list). One SPA catch-all serves everything outside `/api`.
 "Auth" is what the handler itself requires; `—` means the route is anonymous (a capability
 token may still be required, noted per file). "Rate" is the tower-governor layer installed
 on the route, if any.
@@ -82,13 +83,12 @@ on the route, if any.
 | 32 | POST | `/api/media/local` | Always `410` (no uploads) | anonymous | — | `routes/local/mod.rs:local_upload_disabled` | yes |
 | 33 | GET | `/api/health` | Liveness + metrics | anonymous | — | `routes/transport/health.rs:health` | yes |
 | 34 | GET | `/api/ready` | Readiness (drain + Valkey) | anonymous | — | `routes/transport/health.rs:ready` | yes |
-| 35 | GET | `/api/thumbnails/{key}` | Serve a cached thumbnail JPEG | anonymous (cache key) | — | `routes/media/thumbnails.rs:serve_thumbnail` | **no** |
-| 36 | GET | `/api/openapi.yaml` | The HTTP document | anonymous | — | `src/openapi.rs:openapi_yaml` | **no** (serves itself) |
-| 37 | GET | `/api/asyncapi.yaml` | The WebSocket document | anonymous | — | `src/openapi.rs:asyncapi_yaml` | **no** (serves itself) |
-| 38 | GET | `/api/ws` | WebSocket upgrade | anonymous, session optional | — (per-message buckets are in-process) | `crates/ws/src/lib.rs:router` → `transport::ws_handler` | **no** (in asyncapi.yaml) |
-| 39 | POST | `/api/otlp/v1/traces` | Browser OTLP traces proxy | anonymous | IP 120/min | `routes/transport/otlp.rs:build_router` | **no** |
-| 40 | POST | `/api/otlp/v1/logs` | Browser OTLP logs proxy | anonymous | IP 120/min | `routes/transport/otlp.rs:build_router` | **no** |
-| 41 | any | every other path | SPA bundle (release) or Vite dev proxy (debug) | anonymous | — | `src/web.rs:spa_router` | n/a |
+| 35 | GET | `/api/telemetry` | Browser Sentry DSN, environment, release, sampling | anonymous | — | `routes/transport/telemetry.rs:telemetry` | yes |
+| 36 | GET | `/api/thumbnails/{key}` | Serve a cached thumbnail JPEG | anonymous (cache key) | — | `routes/media/thumbnails.rs:serve_thumbnail` | **no** |
+| 37 | GET | `/api/openapi.yaml` | The HTTP document | anonymous | — | `src/openapi.rs:openapi_yaml` | **no** (serves itself) |
+| 38 | GET | `/api/asyncapi.yaml` | The WebSocket document | anonymous | — | `src/openapi.rs:asyncapi_yaml` | **no** (serves itself) |
+| 39 | GET | `/api/ws` | WebSocket upgrade | anonymous, session optional | — (per-message buckets are in-process) | `crates/ws/src/lib.rs:router` → `transport::ws_handler` | **no** (in asyncapi.yaml) |
+| 40 | any | every other path | SPA bundle (release) or Vite dev proxy (debug) | anonymous | — | `src/web.rs:spa_router` | n/a |
 
 Not an endpoint: `api_not_found` (`crates/api/src/app.rs`) is the `/api` fallback; every
 unmatched `/api/*` path answers a `404` problem body.
@@ -102,7 +102,6 @@ flowchart TB
     PN --> OG["origin guard (surface)"]
     OG --> A["/api nest"]
     OG --> WS["GET /api/ws"]
-    PN --> OTLP["/api/otlp/v1/traces + logs"]
     PN --> SPA["SPA catch-all"]
   end
   subgraph api["crates/api app.rs build_api_router"]
@@ -121,9 +120,9 @@ flowchart TB
 Order of execution for one request (outermost first):
 
 1. `bakawatch_telemetry::http_span::http_span_middleware` — one `http.server` span
-   (`src/main.rs`, outermost, so it covers every route).
+   (`src/app.rs`, outermost, so it covers every route).
 2. `problem_normalizer` with `PROBLEM_EXEMPT_PATHS` (`crates/api/src/routes/transport/problem.rs`),
-   applied in `src/app.rs:build_app` over the API, WS, OTLP and SPA routes:
+   applied in `src/app.rs:build_app` over the API, WS and SPA routes:
    rewrites non-problem error bodies into problem bodies; skips `HEAD` and `/api/health`,
    `/api/ready`.
 3. `origin_guard::guard_middleware` (`crates/api/src/routes/transport/origin_guard.rs`): rejects
@@ -133,9 +132,8 @@ Order of execution for one request (outermost first):
    handler.
 5. Handler, then the response travels back out through the same layers.
 
-The OTLP proxy and the SPA are merged after `surface`, so the origin guard does not apply to
-them. The problem normalizer does apply to them; the OTLP routes carry their own body cap
-and rate limit, and the SPA has neither.
+The SPA is merged after `surface`, so the origin guard does not apply to it. The problem
+normalizer does apply to it. The SPA has no rate limit.
 
 ## Auth model in one paragraph
 
@@ -166,7 +164,6 @@ method, path shape, and parameter names. Differences found:
 | `GET /api/thumbnails/{key}` | Mounted (`crates/api/src/app.rs` merges `thumbnails::router()`), not in the document. |
 | `GET /api/openapi.yaml`, `GET /api/asyncapi.yaml` | Mounted by `src/openapi.rs`, not described in the document itself. |
 | `GET /api/ws` | Mounted by the binary (`crates/ws/src/lib.rs`), documented in `src/docs/asyncapi.yaml` channel `api_ws`, not in the OpenAPI document. |
-| `POST /api/otlp/v1/traces`, `POST /api/otlp/v1/logs` | Mounted by the binary when `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` is set (`routes/transport/otlp.rs`), not in the document. |
 | `POST /api/media/check` | Documented unconditionally; mounted only when a yt-dlp handle was built (otherwise `/api/media/check` is a `404` problem). |
 | SPA catch-all | Serves `index.html` (release) or proxies the Vite dev server (debug) for every non-`/api` path; not part of the API document. |
 

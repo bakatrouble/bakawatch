@@ -13,11 +13,10 @@ the served router:
 3. `bakawatch_ws::router(ws_state)` adds `GET /api/ws`.
 4. `surface(&config.api, api.merge(ws))` wraps both in the origin guard
    (`crates/api/src/app.rs:surface`). It applies no problem normalizer.
-5. `routes::transport::otlp::router(...)` is merged after the guard (only when the OTLP endpoint is set).
-6. `bakawatch::web::spa_router()` is merged.
-7. `with_problem_layer` wraps everything merged so far (API, WS, OTLP and SPA), so every error
+5. `bakawatch::web::spa_router()` is merged.
+6. `with_problem_layer` wraps everything merged so far (API, WS and SPA), so every error
    answer is a problem body.
-8. `http_span_middleware` is layered over the whole result.
+7. `http_span_middleware` is layered over the whole result.
 
 `serve_inner` also spawns the two startup background tasks before building the app
 (`spawn_resolve_reclaim`, `spawn_room_sweep`; see [background-jobs.md](background-jobs.md)).
@@ -30,6 +29,7 @@ the served router:
 | Router | Routes | State | Session layer |
 |--------|--------|-------|---------------|
 | `health::router` | `GET /health`, `GET /ready` | `HealthState` (store, hub, yt-dlp, rate metrics) | no |
+| `telemetry::router` | `GET /telemetry` | `TelemetryArgs` (browser DSN, environment, sampling) | no |
 | `bakawatch::openapi::router` | `GET /openapi.yaml`, `GET /asyncapi.yaml` | none | no |
 | `proxy::router_with_metrics` | `GET`/`HEAD /media/proxy/{token}` | `ProxyState` + rate layers | no |
 | `thumbnails::router` | `GET /thumbnails/{key}` | `ThumbnailCache::shared()` | no |
@@ -66,8 +66,7 @@ Handlers read configuration once at startup: `AuthConfig` (`local_auth_enabled`,
 `enabled`), `WsConfig` (limits, allow list, Jellyfin servers, resolve pacing). No handler
 reads the environment.
 
-Outside `/api`, the binary mounts `GET /api/ws` (WebSocket upgrade), the two OTLP POST
-paths, and the SPA router. The SPA is configured with `["/api/"]` as its API prefix, so it
+Outside `/api`, the binary mounts `GET /api/ws` (WebSocket upgrade) and the SPA router. The SPA is configured with `["/api/"]` as its API prefix, so it
 never answers an `/api/*` path; those are handled by the nest or its 404 fallback.
 
 ## Session layer and cookie
@@ -167,7 +166,7 @@ the web branches on.
   value becomes `https://<host>`;
 - checks `POST`, `PUT`, `PATCH`, `DELETE` only;
 - `Origin` first, then `Referer`; both absent → allowed (curl, CLI);
-- exempt paths `/api/ws` and anything under `/api/otlp/`;
+- exempt path `/api/ws`;
 - mismatch → `403` `forbidden` with detail "cross-origin request rejected".
 
 ## Rate limits
@@ -179,7 +178,7 @@ buckets; keys come from `crates/ratelimit/src/keys.rs` (`ClientIpExtractor`,
 `crates/api/src/routes/local/gate.rs`). The IP key is `ClientIpExtractor::resolve`: the socket peer address,
 or the leftmost `X-Forwarded-For` entry when the peer is inside `[api] trusted_proxies`
 (default empty: no proxy trusted, the header ignored). The extractor is built once from
-config in `build_api_router` (and in `main` for the OTLP route) and handed to the constructors.
+config in `build_api_router` and handed to the constructors.
 The same resolver serves the login throttle and the local-media gate. The proxy token key is the last non-empty path segment.
 
 | Layer | Key | Sustained | Burst | Applied to | 429 counted as |
@@ -189,7 +188,6 @@ The same resolver serves the login throttle and the local-media gate. The proxy 
 | viewer limit (`keyed_limit_nonzero`) | `uid` query value | 1200/min | 1200 | `GET`/`HEAD /api/media/local/{id}` | not counted |
 | `media_check_limit` | client IP | 10/min | 10 | `POST /api/media/check` | `media::check` |
 | `room_create_limit` | client IP | 120/min | 60 | `POST /api/rooms` | not counted |
-| `otlp_ip_limit` | client IP | 120/min | 120 | both OTLP POST paths | not counted |
 
 A key that cannot be extracted is denied: a missing peer address becomes
 `500 rate_limit_key_unavailable`, and the viewer extractor's missing/blank `uid` becomes

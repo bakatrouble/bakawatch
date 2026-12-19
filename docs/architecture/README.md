@@ -51,7 +51,7 @@ flowchart TD
 | egress | Outbound network guard: DNS/IP filtering, allow lists, forward proxy | [rust/egress](rust/egress/README.md) |
 | auth | Accounts, local password login, OIDC login and link, sessions, admin | [rust/auth](rust/auth/README.md) |
 | ratelimit | HTTP and per-room rate limits, limiter metrics | [rust/ratelimit](rust/ratelimit/README.md) |
-| telemetry | Tracing/OTLP setup, redaction, span and log helpers | [rust/telemetry](rust/telemetry/README.md) |
+| telemetry | Sentry setup, redaction, span helpers | [rust/telemetry](rust/telemetry/README.md) |
 
 ### Frontend (every file and function)
 

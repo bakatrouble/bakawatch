@@ -87,10 +87,18 @@ allow_anonymous = true
 [telemetry]
 # A tracing filter, for example "info,bakawatch=debug".
 log_filter = "info"
-# OTLP/HTTP collector base URL. Traces are off when unset.
-# otel_exporter_otlp_endpoint = "http://otel-collector:4318"
-# The service.name resource attribute.
-otel_service_name = "bakawatch"
+# Sentry DSN of the backend project. Backend telemetry is off when unset.
+# sentry_dsn = "https://<key>@sentry.example/1"
+# Sentry DSN of the browser project. Browser telemetry is off when unset.
+# browser_sentry_dsn = "https://<key>@sentry.example/2"
+# The Sentry environment tag.
+environment = "production"
+# Share of transactions sent, 0 to 1.
+traces_sample_rate = 1.0
+# Share of browser sessions recorded as a replay, 0 to 1.
+replays_session_sample_rate = 0.1
+# Share of the other sessions whose replay is kept when an error happens.
+replays_on_error_sample_rate = 1.0
 
 [api]
 # Public origin for CORS, CSP frame-ancestors and Secure cookies. Unset

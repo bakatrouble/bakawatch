@@ -3,8 +3,7 @@
 Module: `src/main.rs` (the binary; `src/lib.rs` exposes `cli`, `config`,
 `error`, `openapi`, `shutdown`, `web`).
 
-Dependencies: `std`, `clap`, `bakawatch_api::{app, config, routes::transport::otlp,
-session, ws_config}`, `bakawatch_auth::session::accounts::SessionAccounts`,
+Dependencies: `std`, `clap`, `bakawatch_api::{app, config, session, ws_config}`, `bakawatch_auth::session::accounts::SessionAccounts`,
 `bakawatch_realtime::{config, hub::RoomHub}`, `bakawatch_store::Store`,
 `bakawatch_egress`, `bakawatch_media`, `bakawatch_ws`,
 `bakawatch_ratelimit::metrics`, `bakawatch_telemetry::{http_span, init}`, and
@@ -27,7 +26,7 @@ the crate's own `cli`, `config`, `openapi`, `shutdown`, `web` modules.
 | `build_ytdlp` | `async fn build_ytdlp(config: &ServeArgs) -> Option<YtDlp>` | `YtDlp::build(&media.ytdlp_config(valkey_url))`; on error logs `media check disabled: yt-dlp unavailable` and returns `None` (degraded, server still starts). | Spawns/validates the yt-dlp binary; may connect the Valkey cache. |
 | `spawn_resolve_reclaim` | `fn spawn_resolve_reclaim(store: &Store, hub: &RoomHub, ws_config: &WsConfig)` | Interval from `realtime::resolve::reclaim::reclaim_task_interval`; spawns `ytdlp::spawn_reclaim_task_with_shutdown` with the hub's shutdown watch and a closure calling `handle_abandoned_resolve_live(store, serve, room_id, item_id)`. | Background task; re-queues abandoned resolves, may fan snapshots. |
 | `spawn_room_sweep` | `fn spawn_room_sweep(store: &Store, hub: &RoomHub, config: &ServeArgs)` | Spawns `realtime::room::lifecycle::sweep::spawn_sweep_task_with_shutdown` every `temp_room_sweep_interval_secs` with a closure returning `registry.live_rooms()`. | Background task; deletes expired temporary rooms. |
-| `build_app` | `fn build_app(config: &ServeArgs, ws_config: &WsConfig, store: &Store, ytdlp: Option<YtDlp>, hub: &RoomHub, rate_metrics: &RateLimitMetrics) -> Result<axum::Router, ExitCode>` | Builds `ApiConfig`, calls `build_api_router(..., bakawatch::openapi::router())` (error logged, `FAILURE`); builds the WS router with `WsState::new(hub).with_account_resolver(SessionAccounts)` and layers the session cookie on it; `surface(&api, api.merge(ws))`; merges the OTLP proxy when configured (else logs `otlp proxy disabled`); merges the SPA last; layers the `http.server` span last. | Constructs all handlers and layers; reads `OTEL_EXPORTER_OTLP_*HEADERS` via the OTLP router. |
+| `build_app` | `fn build_app(config: &ServeArgs, ws_config: &WsConfig, store: &Store, ytdlp: Option<YtDlp>, hub: &RoomHub, rate_metrics: &RateLimitMetrics) -> Result<axum::Router, ExitCode>` | Builds `ApiConfig`, calls `build_api_router(..., bakawatch::openapi::router())` (error logged, `FAILURE`); builds the WS router with `WsState::new(hub).with_account_resolver(SessionAccounts)` and layers the session cookie on it; `surface(&api, api.merge(ws))`; merges the SPA last; layers the `http.server` span last. | Constructs all handlers and layers. |
 | `serve_app` | `async fn serve_app(app: axum::Router, addr: SocketAddr, hub: RoomHub) -> Result<(), ExitCode>` | Logs `listening` with the URL, binds `0.0.0.0:{port}`, uses `into_make_service_with_connect_info::<SocketAddr>()` (peer address for rate limits and local-file IP binding), serves with `with_graceful_shutdown(wait_for_shutdown_signal → hub.drain())`. A bind or serve error logs and returns `FAILURE`. | Binds the port; serves; drains sockets on shutdown. |
 
 ## Startup sequence
@@ -61,13 +60,13 @@ sequenceDiagram
     M->>YT: YtDlp::build (optional, warn on failure)
     M->>HUB: RoomHub::new(store).with_serve_config(ws_config)
     M->>HUB: spawn resolve reclaim + room sweep (shutdown watch)
-    M->>APP: build_api_router + ws + surface + otlp + spa + http span
+    M->>APP: build_api_router + ws + surface + spa + http span
     APP-->>M: Router
     M->>AX: serve(listener, with_connect_info)
     Note over AX: wait_for_shutdown_signal (Ctrl-C or SIGTERM)
     AX->>HUB: hub.drain()
     AX-->>M: graceful stop
-    M->>T: drop guard (flush exporters)
+    M->>T: drop guard (close the Sentry client)
     M->>EG: drop proxy (abort accept task)
     M-->>M: ExitCode::SUCCESS
 ```
@@ -85,9 +84,9 @@ Order facts:
 5. yt-dlp degrades: without it the media-check route stays unmounted.
 6. Background tasks start before the router is built and hold the hub's
    shutdown watch.
-7. Router assembly order: `/api` nest → WS route (with its own session layer) →
-   origin guard + problem normalizer (`surface`) → OTLP proxy → SPA → the
-   `http.server` span layer last (outermost).
+7. Router assembly order: `/api` nest and WS route (the WS route has its own session
+   layer) → origin guard (`surface`) → SPA merged → problem normalizer over all of them →
+   the `http.server` span layer last (outermost).
 
 ## Graceful shutdown
 
@@ -115,5 +114,4 @@ listens for Ctrl-C only. On non-unix it listens for Ctrl-C.
 What drains, in order of ownership: axum stops accepting and resolves in-flight
 requests; `hub.drain()` makes every socket close and makes `/api/ready` report
 `503` and new upgrades `503`; `serve_inner` returns; `_egress` drops (aborts the
-accept task); `main` returns; `_telemetry` drops (flushes and shuts down the
-batch exporters).
+accept task); `main` returns; `_telemetry` drops (closes the Sentry client).

@@ -1,7 +1,7 @@
-# API routes: health, local media, proxy, thumbnails, OTLP
+# API routes: health, telemetry config, local media, proxy, thumbnails
 
 Modules: `routes/transport/health.rs`, `local.rs`, `local/gate.rs`, `local/range.rs`,
-`media/check.rs`, `media/proxy.rs`, `media/thumbnails.rs`, `transport/otlp.rs`.
+`media/check.rs`, `media/proxy.rs`, `media/thumbnails.rs`, `transport/telemetry.rs`.
 
 | Module | Dependencies |
 | --- | --- |
@@ -12,7 +12,7 @@ Modules: `routes/transport/health.rs`, `local.rs`, `local/gate.rs`, `local/range
 | `media/check.rs` | `axum`, `serde_json`, `bakawatch_egress::{dns, guard}`, `bakawatch_media::{config, resolve::{check, cors_probe}, ytdlp}`, `bakawatch_ratelimit::metrics`, `bakawatch_schema::http`, `crate::ratelimit_layers`, `transport::problem` |
 | `media/proxy.rs` | `axum`, `bakawatch_egress::{dns, guard}`, `bakawatch_media::{config, proxy}`, `bakawatch_ratelimit::metrics`, `bakawatch_realtime::{config, hub::fanout, resolve::stale_refresh}`, `bakawatch_store`, `crate::ratelimit_layers`, `transport::problem` |
 | `media/thumbnails.rs` | `axum`, `bakawatch_media::thumbnail`, `transport::problem` |
-| `transport/otlp.rs` | `axum`, `axum-reverse-proxy`, `rustls`, `bakawatch_telemetry::otlp_headers`, `transport::problem`, `crate::ratelimit_layers` |
+| `transport/telemetry.rs` | `axum`, `bakawatch_schema::http::TelemetryResponse`, `bakawatch_telemetry::{config::TelemetryArgs, init::release}` |
 
 ## `routes/transport/health.rs` — liveness and readiness
 
@@ -105,19 +105,17 @@ The route itself (`/media/proxy/{token}`, GET + HEAD) is created in
 
 Keys are `sha256(source_url)` hex; only keys present in the cache are served.
 
-## `routes/transport/otlp.rs` — same-origin OTLP proxy
+## `routes/transport/telemetry.rs` — `GET /api/telemetry`
+
+Browser telemetry config. The page calls it once, after its first render, and
+starts its Sentry client only when `dsn` is non-null. The DSN is public by design;
+the answer carries no secret. Open route: anonymous, no rate limit, no session
+layer, and no origin check (GET).
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
-| `OTLP_TRACES_PATH` | `pub const &str = "/api/otlp/v1/traces"` | Forwarded traces path. | — |
-| `OTLP_LOGS_PATH` | `pub const &str = "/api/otlp/v1/logs"` | Forwarded logs path. | — |
-| `OTLP_BODY_LIMIT_BYTES` | `pub const usize = 256 * 1024` | Body cap; larger bodies get 413. | — |
-| `cap_body` | `async fn cap_body(req: Request, next: Next) -> Response` (private) | Buffers the body up to the cap and rebuilds the request; over the cap → `problem_for_status(413)`. | Buffers at most 256 KiB per request. |
-| `apply_headers` | `fn apply_headers(target: &mut HeaderMap, headers: &HeaderMap)` (private) | Removes then appends each header, so the proxy's values win over browser-supplied ones. | None. |
-| `attach_headers` | `async fn attach_headers(State(headers): State<HeaderMap>, req, next) -> Response` (private) | Middleware attaching one signal's resolved headers. | None. |
-| `build_router` | `pub fn build_router(traces_target: String, logs_target: String, traces_headers: HeaderMap, logs_headers: HeaderMap) -> Router` | Two `axum_reverse_proxy::ReverseProxy` routers (one per exact path, one header set each), merged, with `cap_body` and `otlp_ip_limit`. Installs the aws-lc-rs rustls provider (idempotent; second install is ignored). | Outbound HTTPS to the collector on request; installs a process-wide TLS provider. |
-| `router` | `pub fn router(endpoint: Option<String>) -> Option<Router>` | Trims the trailing `/`, builds `{base}/v1/traces` and `{base}/v1/logs`, requires both to parse as URIs with an authority; headers from `OTEL_EXPORTER_OTLP_*HEADERS`. `None` when the endpoint is unset, blank or not a valid HTTP base URL. | Reads the process environment for headers. |
+| `telemetry` | `pub async fn telemetry(State(args): State<TelemetryArgs>) -> Json<TelemetryResponse>` | Answers `dsn` (`browser_dsn()`, `null` when unset), `environment` (`environment_name()`), `release` (`init::release()`, `null` when unknown) `traces_sample_rate`, `replays_session_sample_rate` and `replays_on_error_sample_rate` (each clamped to `0..=1`). Always `200`. | None. |
+| `router` | `pub fn router(args: TelemetryArgs) -> Router` | Route `/telemetry` with the settings as state. Merged into the `/api` nest in `build_api_router`. | None. |
 
-Only the two exact paths are forwarded (no path parameter), so no traversal is
-possible. Mounted after the origin guard in `src/main.rs`; browsers call it
-same-origin.
+The response type is `bakawatch_schema::http::TelemetryResponse`
+(`crates/schema/src/http/system.rs`), serialized camelCase.

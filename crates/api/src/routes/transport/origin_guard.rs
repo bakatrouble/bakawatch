@@ -32,10 +32,9 @@ fn is_checked(method: &Method) -> bool {
 }
 
 /// Paths exempt from the check: the WebSocket upgrade (a `GET`, exempt by
-/// method already) and the OTLP browser proxy, which browsers call
-/// same-origin by construction.
+/// method already).
 fn is_exempt(path: &str) -> bool {
-    path == "/api/ws" || path.starts_with("/api/otlp/")
+    path == "/api/ws"
 }
 
 /// Normalize `scheme://authority` (lowercased) out of an `Origin` value or

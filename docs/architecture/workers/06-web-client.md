@@ -256,4 +256,4 @@ Cosmetic, listed so they are not mistaken for state machines:
 - Toast auto-dismiss comes from vue-sonner; the `Toaster` wrapper sets a 4000 ms
   default (`web/app/components/ui/sonner/Sonner.vue`). In-progress toasts pass
   `duration: Infinity` (`web/app/composables/useRoomToast.ts`).
-- Browser OTel batch processors are covered in [01](01-process-lifecycle-and-egress.md#telemetry-batch-exporters).
+- The browser Sentry client's transport is covered in [01](01-process-lifecycle-and-egress.md#telemetry-client).

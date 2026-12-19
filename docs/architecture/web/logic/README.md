@@ -25,7 +25,7 @@ Tests (`*.test.ts`) are out of scope.
 | [composables-misc.md](composables-misc.md) | Room settings (password/role/IFrame/name/slug/SponsorBlock), participant moderation, delete flow, session wrapper, password minimum, hash identity, control URL | `web/app/composables/useRoomSecurity.ts`, `useParticipantModeration.ts`, `useRoomDelete.ts`, `useSession.ts`, `usePasswordMinLength.ts`, `useHashIdentity.ts`, `controlUrl.ts` |
 | [api.md](api.md) | REST client: active API object, shared contracts, Pinia Colada query/mutation definitions, HTTP wrappers per area, problem-details mapping | `web/app/api/**` (without `generated/`) |
 | [router.md](router.md) | Route table, global guard, `/account` redirect entry, navigation telemetry | `web/app/router/index.ts` |
-| [telemetry.md](telemetry.md) | Telemetry gate and lazy SDK loading, OTLP exporters, redaction, the event helper catalogue | `web/app/telemetry/*.ts` |
+| [telemetry.md](telemetry.md) | Telemetry gate and lazy SDK loading, Sentry client, redaction, the event helper catalogue | `web/packages/shared/src/telemetry/*.ts`, `web/packages/api/src/http/telemetry.ts` |
 | [utilities.md](utilities.md) | Room title and media link helpers, stage wait state, my-rooms partition, frontend constants | `web/app/utils/*.ts`, `web/app/constants.ts` |
 
 ## How the modules fit together
@@ -33,7 +33,7 @@ Tests (`*.test.ts`) are out of scope.
 ```mermaid
 flowchart TB
     main["main.ts"] --> router["router/index.ts"]
-    main -->|"dynamic import when enabled"| otel["telemetry/browser.ts"]
+    main -->|"dynamic import when enabled"| sdk["telemetry/browser.ts"]
     router --> session["composables/useSession.ts"]
     router --> accountDialog["stores/account-dialog.ts"]
 
@@ -49,8 +49,8 @@ flowchart TB
     api --> generatedSdk["api/generated/sdk.gen.ts"]
     api --> telemetry
     telemetry --> gate["telemetry/gate.ts"]
-    gate -.->|"emitter registered by"| otel
-    otel --> redact["telemetry/redact.ts"]
+    gate -.->|"emitter registered by"| sdk
+    sdk --> redact["telemetry/redact.ts"]
 ```
 
 Reading order for a newcomer: `realtime.md` (how server frames arrive), then

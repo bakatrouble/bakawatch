@@ -30,7 +30,9 @@ pub use rooms::{CreateRoomRequest, CreateRoomResponse};
 pub use rooms::{CurrentItem, MyRoomRow, MyRoomsResponse};
 pub use rooms::{DeleteRequest, ParticipantKickRequest, ParticipantRoleRequest};
 pub use system::ProblemBody;
-pub use system::{HealthResponse, HealthYtDlp, ReadyResponse, ValkeyStatus, VersionResponse};
+pub use system::{
+    HealthResponse, HealthYtDlp, ReadyResponse, TelemetryResponse, ValkeyStatus, VersionResponse,
+};
 pub use system::{LimitRejections, RateLimitLimits, RateLimitSnapshot};
 
 // Shared anonymous identity pair for REST mutation bodies.

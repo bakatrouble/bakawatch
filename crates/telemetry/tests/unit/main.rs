@@ -6,5 +6,5 @@
 
 mod http_span;
 mod init;
-mod otlp_headers;
 mod redact;
+mod scrub;

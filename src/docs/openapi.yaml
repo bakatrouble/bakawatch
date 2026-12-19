@@ -1732,6 +1732,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/VersionResponse"
+  /api/telemetry:
+    get:
+      summary: Browser telemetry config.
+      operationId: telemetry
+      tags:
+      - Health
+      security: []
+      responses:
+        "200":
+          description: Where and how the browser reports to Sentry; `dsn` is null when off
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TelemetryResponse"
   "/api/media/proxy/{token}":
     get:
       summary: Fetch media bytes through a one-time proxy token.
@@ -3690,6 +3704,44 @@ components:
       - userIds
       - atMs
       description: Notice that a wait ended with viewers still stalled past the cap.
+    TelemetryResponse:
+      type: object
+      properties:
+        dsn:
+          type:
+          - string
+          - "null"
+          description: Public DSN of the browser Sentry project; `null` when telemetry is off.
+        environment:
+          type: string
+          description: Sentry `environment` tag.
+        release:
+          type:
+          - string
+          - "null"
+          description: >-
+            Git revision of the running build, the Sentry `release`; `null` when the
+            revision is unknown.
+        tracesSampleRate:
+          type: number
+          format: float
+          description: Share of transactions sent, 0 to 1.
+        replaysSessionSampleRate:
+          type: number
+          format: float
+          description: Share of sessions recorded as a replay, 0 to 1.
+        replaysOnErrorSampleRate:
+          type: number
+          format: float
+          description: Share of the other sessions whose replay is kept when an error happens, 0 to 1.
+      required:
+      - dsn
+      - environment
+      - release
+      - tracesSampleRate
+      - replaysSessionSampleRate
+      - replaysOnErrorSampleRate
+      description: "`GET /api/telemetry` response body: what the browser needs to report to Sentry. `dsn` is `null` when browser telemetry is off."
     TextTrack:
       type: object
       properties:

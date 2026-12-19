@@ -189,7 +189,7 @@ pub fn normalize_error_response(response: Response) -> Response {
 pub const PROBLEM_EXEMPT_PATHS: &[&str] = &["/api/health", "/api/ready"];
 
 /// Wrap a served router in [`problem_normalizer`] with the health exemptions.
-/// Apply it outermost, after the SPA and OTLP merges, so it covers every
+/// Apply it outermost, after the SPA merge, so it covers every
 /// route the binary serves.
 pub fn with_problem_layer(router: Router) -> Router {
     router.layer(axum::middleware::from_fn_with_state(

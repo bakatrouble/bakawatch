@@ -28,10 +28,6 @@ pub const PROXY_TOKEN_BURST: u32 = 1200;
 pub const MEDIA_CHECK_PER_MINUTE: u32 = 10;
 /// Burst for the media-check limit (one minute of quota).
 pub const MEDIA_CHECK_BURST: u32 = 10;
-/// Sustained rate for `POST /api/otlp/v1/*` (browser telemetry), per client IP.
-pub const OTLP_IP_PER_MINUTE: u32 = 120;
-/// Burst for the OTLP proxy per-IP limit (one minute of quota).
-pub const OTLP_IP_BURST: u32 = 120;
 /// Sustained rate for `POST /api/rooms` (room creation), per client IP. Shared
 /// by every client behind one address, so it is well above the media-check
 /// rate: a creation is cheap (one claim and one row), a burst is not.

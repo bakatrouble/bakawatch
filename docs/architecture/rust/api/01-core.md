@@ -11,7 +11,7 @@ Module declarations only: `app`, `config`, `ratelimit_layers`, `routes`,
 | Module | Dependencies |
 | --- | --- |
 | `app.rs` | `axum`, `crate::config`, `crate::routes` (16 submodules), `routes::transport::problem`, `crate::session`, `bakawatch_auth::{config, session::store}`, `bakawatch_ratelimit::metrics`, `bakawatch_realtime::{config, hub}`, `bakawatch_store` |
-| `config.rs` | `serde`, `bakawatch_auth::config::AuthArgs`, `bakawatch_media::config::MediaArgs` |
+| `config.rs` | `serde`, `bakawatch_auth::config::AuthArgs`, `bakawatch_media::config::MediaArgs`, `bakawatch_telemetry::config::TelemetryArgs` |
 | `session.rs` | `tower_sessions`, `bakawatch_auth::session::{SESSION_TTL_DAYS, store::ValkeySessionStore}`, `bakawatch_store`, `time` |
 | `ws_config.rs` | `bakawatch_auth::config`, `bakawatch_media::config`, `bakawatch_realtime::config`, `bakawatch_store::config` |
 | `routes/mod.rs` | none (module list) |
@@ -34,14 +34,14 @@ Dependencies: `axum`, all `routes` submodules, `session_layer`,
 | --- | --- | --- | --- |
 | `api_not_found` | `async fn api_not_found() -> axum::response::Response` | The `/api` nest's fallback: a `404` problem body. | None. |
 | `auth_group` | `fn auth_group(api: &ApiArgs, auth_args: &AuthArgs, ws_config: &WsConfig, store: &Store, hub: &RoomHub) -> Router` (private) | Builds the nine session-gated router groups (`auth`, `me`, `my_rooms`, `account`, `auth::oidc`, `rooms`, `playlist`, `admin`, `admin::rooms`), each with its own state, merges them and applies `session_layer` to the merged group only. | Clones `Store`, builds `ValkeySessionStore`, `OidcConfig`, room/playlist state with `RoomHub`. No I/O. |
-| `build_api_router` | `pub fn build_api_router(config: &ApiConfig, ws_config: &WsConfig, store: &Store, ytdlp: Option<bakawatch_media::ytdlp::YtDlp>, hub: &RoomHub, rate_metrics: &RateLimitMetrics, docs: Router) -> Result<Router, String>` | Assembles the nest: health + docs + proxy + thumbnails + local upload; media check only when a yt-dlp handle exists; local range + HLS only when `local::range::live_range_service(hub)` returns `Some`; then the session-gated group; then the `/api` 404 fallback. Nests everything under `/api`. | Builds the proxy router (fails on bad config), builds a media-check router (fails on bad allowlist/Jellyfin config/client build). Returns `Err(String)` prefixed `media proxy disabled:` / `media check disabled:` for the caller to log and exit. |
+| `build_api_router` | `pub fn build_api_router(config: &ApiConfig, ws_config: &WsConfig, store: &Store, ytdlp: Option<bakawatch_media::ytdlp::YtDlp>, hub: &RoomHub, rate_metrics: &RateLimitMetrics, docs: Router) -> Result<Router, String>` | Assembles the nest: health + telemetry config + docs + proxy + thumbnails + local upload; media check only when a yt-dlp handle exists; local range + HLS only when `local::range::live_range_service(hub)` returns `Some`; then the session-gated group; then the `/api` 404 fallback. Nests everything under `/api`. | Builds the proxy router (fails on bad config), builds a media-check router (fails on bad allowlist/Jellyfin config/client build). Returns `Err(String)` prefixed `media proxy disabled:` / `media check disabled:` for the caller to log and exit. |
 | `surface` | `pub fn surface(api: &ApiArgs, router: Router) -> Router` | Wraps the API+WS router in the origin guard, then in the problem normalizer (normalizer outermost so guard answers are normalized). | Logs once whether the origin guard is on (`OriginGuard::from_public_domain`). |
 
 Ratchet details:
 
 - The `/api` fallback returns a problem body for unknown paths.
-- `surface` does not include the SPA or OTLP router; the binary merges those
-  after this call (`src/main.rs::build_app`).
+- `surface` does not include the SPA router; the binary merges it after this
+  call (`src/app.rs::build_app`).
 
 ## `config.rs`
 
@@ -50,7 +50,7 @@ Purpose: the API-owned settings and the bundle handed to `build_api_router`.
 | Item | Kind | Fields / purpose |
 | --- | --- | --- |
 | `ApiArgs` | `#[derive(Debug, Clone, Default, Deserialize)] #[serde(default)] pub struct` | `public_domain: Option<String>` (public origin for CORS/CSP/Secure cookie; unset = localhost dev), `embed_frame_ancestors: Option<String>` (extra embed origins, space-separated), `trusted_proxies: Vec<String>` (CIDRs whose `X-Forwarded-For` is trusted; empty = none). `ApiArgs::client_ip() -> Result<ClientIpExtractor, String>` builds the resolver. |
-| `ApiConfig` | `#[derive(Debug, Clone)] pub struct` | `api: ApiArgs`, `auth: AuthArgs`, `media: MediaArgs` — the three owning arg groups `build_api_router` reads. |
+| `ApiConfig` | `#[derive(Debug, Clone)] pub struct` | `api: ApiArgs`, `auth: AuthArgs`, `media: MediaArgs`, `telemetry: TelemetryArgs` — the owning arg groups `build_api_router` reads. `telemetry` feeds `GET /api/telemetry`. |
 
 No functions. No side effects.
 
@@ -81,7 +81,7 @@ Module list only: `account`, `admin`, `auth`, `local`, `media`, `rooms`,
 (`account::{delete, display, me}`, `auth::{oidc, oidc_link}`,
 `local::{gate, range}`, `media::{check, proxy, thumbnails}`,
 `admin::rooms`, `rooms::{create, my_rooms, playlist}`,
-`rooms::playlist::access`, `transport::{health, origin_guard, otlp, problem}`).
+`rooms::playlist::access`, `transport::{health, origin_guard, problem, telemetry}`).
 
 ## `ratelimit_layers.rs` — governor constructors and denial mapping
 
@@ -99,7 +99,6 @@ Dependencies: `tower_governor::GovernorError`,
 | `proxy_token_limit` | `pub fn proxy_token_limit() -> KeyedRateLimitLayer<ProxyTokenExtractor>` | Per-token proxy limit (1200/min, burst 1200). | — |
 | `media_check_limit` | `pub fn media_check_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP media check, 10/min (burst 10). | — |
 | `room_create_limit` | `pub fn room_create_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP room creation (`POST /api/rooms`), 120/min (burst 60). Denials are not counted in `/api/health`. | — |
-| `otlp_ip_limit` | `pub fn otlp_ip_limit(client_ip: ClientIpExtractor) -> KeyedRateLimitLayer<ClientIpExtractor>` | Per-IP OTLP browser proxy, 120/min (burst 120). | — |
 
 Doc-comment numbers in this file (`2400/min (10x the 240/min baseline)`,
 `1200/min (10x)`) and the ones in `crates/ratelimit/src/metrics.rs`

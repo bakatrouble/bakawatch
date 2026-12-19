@@ -45,9 +45,9 @@ async fn main() -> ExitCode {
         }
     };
     let config = loaded.config;
-    // Telemetry owns the subscriber (base fmt output always; OTel layers only
-    // when TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT is set). Installed once,
-    // before any log line. The guard flushes the batch exporters on shutdown.
+    // Telemetry owns the subscriber (base fmt output always; the Sentry client
+    // and layers only when TELEMETRY__SENTRY_DSN is set). Installed once,
+    // before any log line. The guard flushes the queued events on shutdown.
     let _telemetry = config.telemetry.telemetry_config().init();
     // Per-key provenance, secrets redacted; debug level keeps normal runs
     // quiet.

@@ -68,6 +68,9 @@ export default defineConfig({
         },
         {
             command: `bun x vp dev --port ${VITE_PORT} --strictPort --host 127.0.0.1`,
+            // The telemetry spec turns the browser SDK on through a mocked
+            // GET /api/telemetry; the dev build starts it only with this.
+            env: { VITE_TELEMETRY: '1' },
             reuseExistingServer: false,
             stdout: 'pipe',
             timeout: 180_000,

@@ -1,123 +1,131 @@
 # Browser telemetry
 
-Source files (`web/packages/app/src/telemetry/`): `gate.ts`, `browser.ts`, `events.ts`,
-`redact.ts`. Backend-side telemetry is documented in `docs/telemetry.md`; the
-backend proxy is what the browser exports to.
+Source files (`web/packages/shared/src/telemetry/`): `gate.ts`, `browser.ts`, `events.ts`,
+`redact.ts`, `media-span.ts`, `ui-error.ts`. The config fetch is
+`web/packages/api/src/http/telemetry.ts`; the mount-time wiring is in
+`web/packages/app/src/main.ts`. Backend-side telemetry is documented in `docs/telemetry.md`.
 
 ## Why it is split in two
 
-`gate.ts` is tiny and eager: every call site imports it (through `events.ts`),
-and it holds no OpenTelemetry code. The SDK, exporters and instrumentations live
-in `browser.ts`, which `web/packages/app/src/main.ts` loads with a dynamic `import()` **only
-when telemetry is enabled**. That keeps the SDK out of the first-load bundle.
+`gate.ts` is tiny and eager: every call site imports it (through `events.ts`, `media-span.ts`
+and `ui-error.ts`), and it holds no Sentry code. The SDK lives in `browser.ts`, which
+`web/packages/app/src/main.ts` loads with a dynamic `import()` **only when telemetry is
+enabled**, after the app has mounted. That keeps the SDK out of the first-load bundle.
 
 ```mermaid
 flowchart TB
-    main["main.ts"] --> chk{"isTelemetryEnabled()"}
-    chk -- false --> app["createApp / mount"]
-    chk -- true --> dyn["import('./telemetry/browser')"]
-    dyn --> init["initBrowserTelemetry()"]
-    init --> tprov["WebTracerProvider + BatchSpanProcessor"]
-    init --> lprov["LoggerProvider + BatchLogRecordProcessor"]
-    init --> inst["DocumentLoad + Fetch instrumentations"]
-    init --> errs["window error / unhandledrejection listeners"]
+    main["main.ts: app.mount, then isTelemetryEnabled()"] -->|"false"| app["no telemetry"]
+    main -->|"true"| cfg["fetchTelemetryConfig(): GET /api/telemetry"]
+    cfg -->|"dsn null or request fails"| off["SDK not loaded, telemetry off"]
+    cfg -->|"dsn set"| dyn["import('.../telemetry/browser.ts')"]
+    dyn --> init["initBrowserTelemetry(app, router, config)"]
+    init --> sdk["Sentry.init (@sentry/vue): hooks, integrations, sampling"]
     init --> setEmitter["setTelemetryEmitter(emitLog)"]
+    init --> setSpan["setTelemetrySpanRecorder(recordSpan)"]
 
-    events["telemetry/events.ts helpers"] --> emit["gate.emitTelemetryEvent"]
-    emit -->|"emitter null: drop"| drop["no-op"]
-    emit -->|"debug and not VITE_OTEL_LEVEL=debug"| drop
+    events["events.ts helpers, media-span.ts, ui-error.ts"] --> emit["gate.emitTelemetryEvent"]
+    emit -->|"no emitter yet, or debug without VITE_TELEMETRY_LEVEL=debug"| drop["dropped"]
     emit --> emitter["registered emitLog"]
-    emitter --> san["redact.sanitizeAttributes + redactText"]
-    san --> logger["appLogger.emit"]
-    logger --> otlp["POST /api/otlp/v1/logs"]
+    emitter --> san["redact.redactText + sanitizeAttributes"]
+    san --> logger["Sentry.logger[level]"]
 
-    traces["spans from instrumentations / reportError"] --> otlpT["POST /api/otlp/v1/traces"]
+    rec["gate.recordTelemetrySpan"] --> recorder["registered recordSpan"]
+    recorder --> span["Sentry.startSpan (forceTransaction, op ui)"]
+    sdk --> hooks["beforeSend, beforeSendLog, beforeSendSpan, beforeSendTransaction, beforeBreadcrumb"]
 ```
 
-Events raised before the dynamic import resolves are dropped (`emitter === null`)
-— the same behaviour as before the SDK started.
+Events raised before the dynamic import resolves are dropped (`emitter === null`), and a
+span recorded before then returns `undefined`, so `reportUiError` falls back to the all-zero
+trace id.
 
 ## `telemetry/gate.ts`
 
 | Symbol | Behaviour |
 | --- | --- |
-| `isTelemetryEnabled()` | `import.meta.env.PROD \|\| import.meta.env.VITE_OTEL === '1'`. |
+| `isTelemetryEnabled()` | `import.meta.env.PROD \|\| import.meta.env.VITE_TELEMETRY === '1'`. |
 | `TelemetryLevel` | `'debug' \| 'info' \| 'warn' \| 'error'`. |
-| `isDebugTelemetry()` | `import.meta.env.VITE_OTEL_LEVEL === 'debug'`. |
-| `setTelemetryEmitter(next)` | Registers the single emitter; called once by `browser.ts`. |
+| `isDebugTelemetry()` | `import.meta.env.VITE_TELEMETRY_LEVEL === 'debug'` (module-private). |
+| `setTelemetryEmitter(next)` | Registers the single event emitter; called once by `browser.ts`. |
 | `emitTelemetryEvent(event, attributes, level = 'info')` | Drops when no emitter is registered or when `level === 'debug'` and debug is off; otherwise calls the emitter inside `try/catch` (telemetry never throws into the app). |
+| `setTelemetrySpanRecorder(next)` | Registers the single span recorder; called once by `browser.ts`. |
+| `recordTelemetrySpan(name, attributes, failed)` | Returns `undefined` when no recorder is registered; otherwise calls it inside `try/catch` and returns the trace id. |
 
-Module state: `let emitter: TelemetryEmitter | null = null`, where
-`TelemetryEmitter = (event, attributes, level) => void`.
+Module state: `emitter` and `spanRecorder`, both `null` until `browser.ts` starts.
 
 ## `telemetry/browser.ts`
 
-### Constants
+Module doc summary: traces for page loads and router navigations (named after the route) and
+fetch spans; `sentry-trace` and `baggage` only on same-origin requests; events as logs through
+`Sentry.logger`; uncaught errors, unhandled rejections and Vue errors as Sentry issues; session
+replay (see "Session replay" below).
 
-| Name | Value |
-| --- | --- |
-| `SERVICE_NAME` | `'bakawatch-web'` (no `service.version`: the package version is an unreleased placeholder, so it is omitted rather than shipped wrong) |
-| `TRACES_PATH` | `'/api/otlp/v1/traces'` |
-| `LOGS_PATH` | `'/api/otlp/v1/logs'` |
-| `API_PATH_PATTERN` | `/\/api\//` — trace-header propagation target |
-| `OTLP_PROXY_PATTERN` | `/\/api\/otlp\//` — never traced (feedback loop) |
+### Exports
 
-### Exported function
+- `BrowserTelemetryConfig` (interface): `{ dsn: string, environment: string,
+  release: string | null, tracesSampleRate: number, replaysSessionSampleRate: number,
+  replaysOnErrorSampleRate: number }`. The shape of the answer from
+  `GET /api/telemetry`, as mapped by `fetchTelemetryConfig()` (`web/packages/api/src/http/telemetry.ts`),
+  which returns `null` when the DSN is `null` or the request fails.
+- `initBrowserTelemetry(app: App, router, config: BrowserTelemetryConfig): void`:
+  - returns immediately when already started or when `window` is undefined;
+  - sets `started = true`, then inside `guarded('telemetry: browser telemetry did not start', ...)`:
+    - `Sentry.init` with `app`, `dsn`, `environment`, `release` (`null` becomes `undefined`),
+      `tracesSampleRate`, `replaysSessionSampleRate`, `replaysOnErrorSampleRate` (both from the
+      server answer), `traceLifecycle: 'static'`, and
+      `integrations: [Sentry.browserTracingIntegration({ router }),
+      Sentry.replayIntegration({ blockAllMedia: false, maskAllText: false })]`;
+    - the redaction hooks `beforeBreadcrumb`, `beforeSend` (`redactEvent`), `beforeSendLog`
+      (`redactLog`), `beforeSendSpan` (`Sentry.withStaticSpan(redactSpan)`) and
+      `beforeSendTransaction` (`redactEvent`);
+    - `dataCollection` with cookies, HTTP headers, query parameters and user info off, and
+      `httpBodies: []`;
+    - then `setTelemetryEmitter(emitLog)` and `setTelemetrySpanRecorder(recordSpan)`.
+  - Does not check `isTelemetryEnabled()`; the caller (`main.ts`) does.
 
-`initBrowserTelemetry(): void`
+### Session replay
 
-- Returns immediately when already started, when `window` is undefined (SSR), or
-  when `isTelemetryEnabled()` is false. After that guard it sets `started = true`.
-- Builds a resource `{'service.name': 'bakawatch-web'}`.
-- Traces: `SilencingSpanExporter(OTLPTraceExporter({url: location.origin +
-  TRACES_PATH}))` inside a `WebTracerProvider` with a `BatchSpanProcessor`,
-  registered with a `ZoneContextManager`.
-- Logs: `SilencingLogExporter(OTLPLogExporter({url: location.origin +
-  LOGS_PATH}))` inside a `LoggerProvider` with a
-  `BatchLogRecordProcessor`; `logs.setGlobalLoggerProvider(...)`;
-  `appLogger = loggerProvider.getLogger(SERVICE_NAME)`;
-  `setTelemetryEmitter(emitLog)`.
-- Instrumentations: `DocumentLoadInstrumentation`; `FetchInstrumentation` with
-  `propagateTraceHeaderCorsUrls: [API_PATH_PATTERN]`, `ignoreUrls:
-  [OTLP_PROXY_PATTERN]`, and `applyCustomAttributesOnSpan` setting `http.url` to
-  the request URL with the query stripped (`stripQuery`). Request/response
-  bodies are never read.
-- `listenForErrors()`.
-- The whole body is wrapped in `try/catch`: telemetry must never break the app.
-- WebSocket frames are intentionally not instrumented.
+- Sampling comes from the server answer: `replaysSessionSampleRate` (a share of all sessions,
+  default `0.1` server-side) and `replaysOnErrorSampleRate` (the share of the other sessions kept
+  when an error happens, default `1.0`).
+- `maskAllText: false` and `blockAllMedia: false`: page text and media are recorded as shown.
+  This is deliberate for a personal debugging tool. Form inputs are still masked by the replay
+  integration's default input masking, so typed values (passwords included) are not recorded.
+- The redaction hooks (`beforeSend`, `beforeSendLog`, `beforeSendSpan`, `beforeSendTransaction`,
+  `beforeBreadcrumb`) do not see replay content. Query strings, URL fragments and the
+  `sanitizeAttributes` rules apply to events, logs, spans and breadcrumbs only. Anything visible
+  on the page at capture time, including room ids, names in the room and playlist titles, can
+  appear in a replay.
+- `dataCollection` (cookies, headers, bodies, query params, user info all off) is the SDK's
+  setting for its own events; it is not a claim about what the replay recorder captures.
 
-### Internal classes and functions
+### Internal functions
 
 | Name | Purpose |
 | --- | --- |
-| `isNotFoundError(error)` | True when the error has `code === 404` or a message containing `404`. |
-| `ExportCallback` | `(result: ExportResult) => void`. |
-| `SilencingSpanExporter` | Wraps a `SpanExporter`. On a failed export whose error looks like 404 (telemetry off on the server) it sets `disabled` permanently; later exports resolve `SUCCESS` without network, so the batch processor stops retrying. `shutdown()` delegates. |
-| `SilencingLogExporter` | Same for `LogRecordExporter`, plus `forceFlush()`. |
-| `errorParts(error)` | `{name, message, stack?}` for an `Error`, else `{name: 'UnknownError', message: String(error)}`. |
-| `reportError(kind, error)` | Starts a `browser.error` span with `error.kind`/`error.type`, `recordException` (name/message/stack redacted), sets `ERROR` status, ends it; then emits an `ERROR` log with `error.kind`/`error.type` (sanitized). Each block has its own `try/catch`. |
-| `listenForErrors()` | `useEventListener(window, 'error', ...)` → `reportError('uncaught-error', event.error ?? event.message)`; `'unhandledrejection'` → `reportError('unhandled-rejection', event.reason)`. |
-| `severityForLevel(level)` | Maps `debug/info/warn/error` to `SeverityNumber` and text. |
-| `emitLog(event, attributes, level)` | No-op without `appLogger`. Emits one log record: `severity*`, `body: redactText(event)`, attributes `{'event.name': event, ...sanitizeAttributes(attributes)}`. This is the function registered as the gate emitter. |
+| `redactUrls(data)` | Applies `stripQuery` to the string values under `url`, `http.url`, `url.full`, `http.query`, `http.fragment`. |
+| `redactEvent(event)` | `message`, exception values and `request.url` through `redactText` / `stripQuery`; `extra` through `sanitizeAttributes`. Used for errors and transactions. |
+| `redactBreadcrumb(breadcrumb)` | `message` through `redactText`; URL keys in `data` stripped; `data` through `sanitizeAttributes`. |
+| `redactLog(log)` | `message` through `redactText`; `attributes` through `sanitizeAttributes`. |
+| `redactSpan(span)` | `description` through `redactText`; URL keys in `data` stripped. |
+| `emitLog(event, attributes, level)` | Registered as the gate emitter. Calls `Sentry.logger[level]` with `redactText(event)` as the message and `{'event.name': event, ...sanitizeAttributes(attributes)}`. |
+| `recordSpan(name, attributes, failed)` | Registered as the span recorder. `Sentry.startSpan` with `forceTransaction: true`, `op: 'ui'`, sanitized attributes; status code 2 when `failed`; returns the trace id. |
 
-### Export endpoints
-
-Both exporters post to the same origin, through the backend's OTLP proxy. A 404
-means telemetry is off on the server; exports then become local no-ops. The
-collector setup is described in `docs/telemetry.md`.
+Callers of the span recorder: `media-span.ts` (`player.media-error`, `player.media-retry`)
+and `ui-error.ts` (`ui.error`, which also logs the trace id to the console).
 
 ## `telemetry/redact.ts`
 
-Pure functions, no browser or OTel dependency.
+Pure functions, no browser or Sentry dependency.
 
 | Symbol | Purpose |
 | --- | --- |
-| `REDACTED` | `'[REDACTED]'`. |
-| `isSensitiveKey(key)` | `/(password\|secret\|token\|cookie\|auth\|session)/i`. |
 | `stripQuery(rawUrl)` | Cuts at the first `?` or `#`, whichever comes first; unchanged when neither exists. |
 | `redactText(text)` | Removes query strings and fragments from absolute http(s) URLs embedded in free text. |
-| `redactAttributeValue(key, value)` | Sensitive keys → `REDACTED`; strings → `redactText`; anything else unchanged. |
 | `sanitizeAttributes(attributes)` | Maps every entry through `redactAttributeValue`, replacing a throwing entry with `REDACTED`. Never throws. |
+
+Module-private: `REDACTED` (`'[REDACTED]'`), `isSensitiveKey(key)` (matches
+`/(password|secret|token|cookie|auth|session)/i`) and `redactAttributeValue(key, value)`
+(sensitive keys → `REDACTED`; strings → `redactText`; anything else unchanged).
 
 Internal patterns: `URL_QUERY_PATTERN`
 `/(https?:\/\/[^\s?"'#]+)\?[^#'"\s]*/g` and `URL_FRAGMENT_PATTERN`
@@ -191,14 +199,18 @@ they all go through `emitTelemetryEvent`, which may be a no-op.
 | Variable | Effect |
 | --- | --- |
 | `PROD` (Vite built-in) | Telemetry enabled in production builds. |
-| `VITE_OTEL=1` | Enables telemetry in a dev build. |
-| `VITE_OTEL_LEVEL=debug` | Ships `debug`-level events (sync details, seek-preview transitions, presence/preference cadence); otherwise they are dropped in `gate.ts`. |
+| `VITE_TELEMETRY=1` | Enables telemetry in a dev build (only the value `1` counts). |
+| `VITE_TELEMETRY_LEVEL=debug` | Ships `debug`-level events (sync details, seek-preview transitions, presence/preference cadence); otherwise they are dropped in `gate.ts`. |
+
+Where the DSN, environment, release and sampling come from is not an environment variable of
+the page: the server answers them on `GET /api/telemetry`.
 
 ## Failure behaviour summary
 
-- The SDK chunk fails to load → the `import().then(...)` chain in `main.ts` has
-  no rejection handler; events stay dropped (`emitter` null).
-- Exporter answers 404 → that signal is silenced permanently (no retries).
+- `GET /api/telemetry` fails or answers `dsn: null` → no SDK chunk is loaded and events stay
+  dropped (`emitter` null).
+- The SDK chunk fails to load → the `Promise.all(...).then(...)` chain in `main.ts` has no
+  rejection handler; events stay dropped.
+- `Sentry.init` throws → `guarded` logs it; events stay dropped.
 - Any exception inside telemetry code → swallowed.
-- A production build always enables telemetry; `VITE_OTEL` only matters for dev
-  builds (only the value `1` enables it).
+- A production build always enables telemetry; `VITE_TELEMETRY` only matters for dev builds.

@@ -156,16 +156,35 @@ pub struct ServeFlags {
     #[arg(long)]
     pub oidc_redirect_url: Option<String>,
 
-    /// OTLP/HTTP collector base URL
-    /// (`TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT`); telemetry stays off when
-    /// unset.
+    /// Sentry DSN of the backend project (`TELEMETRY__SENTRY_DSN`); backend
+    /// telemetry stays off when unset.
     #[arg(long)]
-    pub otel_exporter_otlp_endpoint: Option<String>,
+    pub sentry_dsn: Option<String>,
 
-    /// `service.name` resource attribute
-    /// (`TELEMETRY__OTEL_SERVICE_NAME`, default `bakawatch`).
+    /// Sentry DSN of the browser project (`TELEMETRY__BROWSER_SENTRY_DSN`);
+    /// browser telemetry stays off when unset.
     #[arg(long)]
-    pub otel_service_name: Option<String>,
+    pub browser_sentry_dsn: Option<String>,
+
+    /// Sentry environment tag (`TELEMETRY__ENVIRONMENT`, default
+    /// `production`).
+    #[arg(long)]
+    pub environment: Option<String>,
+
+    /// Share of transactions sent, 0 to 1
+    /// (`TELEMETRY__TRACES_SAMPLE_RATE`, default `1.0`).
+    #[arg(long)]
+    pub traces_sample_rate: Option<f32>,
+
+    /// Share of browser sessions recorded as a replay, 0 to 1
+    /// (`TELEMETRY__REPLAYS_SESSION_SAMPLE_RATE`, default `0.1`).
+    #[arg(long)]
+    pub replays_session_sample_rate: Option<f32>,
+
+    /// Share of the other browser sessions whose replay is kept on an error,
+    /// 0 to 1 (`TELEMETRY__REPLAYS_ON_ERROR_SAMPLE_RATE`, default `1.0`).
+    #[arg(long)]
+    pub replays_on_error_sample_rate: Option<f32>,
 
     /// Log filter (`TELEMETRY__LOG_FILTER`, default `info`).
     #[arg(long)]
@@ -349,14 +368,34 @@ impl ServeFlags {
     /// `[telemetry]` flags.
     fn telemetry_overrides(&self, cli: CliOverrides) -> CliOverrides {
         cli.set_opt(
-            "--otel-exporter-otlp-endpoint",
-            "telemetry.otel_exporter_otlp_endpoint",
-            self.otel_exporter_otlp_endpoint.clone(),
+            "--sentry-dsn",
+            "telemetry.sentry_dsn",
+            self.sentry_dsn.clone(),
         )
         .set_opt(
-            "--otel-service-name",
-            "telemetry.otel_service_name",
-            self.otel_service_name.clone(),
+            "--browser-sentry-dsn",
+            "telemetry.browser_sentry_dsn",
+            self.browser_sentry_dsn.clone(),
+        )
+        .set_opt(
+            "--environment",
+            "telemetry.environment",
+            self.environment.clone(),
+        )
+        .set_opt(
+            "--traces-sample-rate",
+            "telemetry.traces_sample_rate",
+            self.traces_sample_rate,
+        )
+        .set_opt(
+            "--replays-session-sample-rate",
+            "telemetry.replays_session_sample_rate",
+            self.replays_session_sample_rate,
+        )
+        .set_opt(
+            "--replays-on-error-sample-rate",
+            "telemetry.replays_on_error_sample_rate",
+            self.replays_on_error_sample_rate,
         )
         .set_opt(
             "--log-filter",

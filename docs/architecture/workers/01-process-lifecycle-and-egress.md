@@ -2,7 +2,7 @@
 
 The startup order decides which workers exist at all, and the drop order
 decides how they stop. This file covers both, then the egress proxy's four
-kinds of task and the telemetry exporters.
+kinds of task and the Sentry client.
 
 ## Startup order
 
@@ -11,7 +11,7 @@ step either starts a worker or makes one startable later.
 
 ```mermaid
 flowchart TD
-  A["Cli::parse + config::load"] --> B["telemetry::init (batch exporters)"]
+  A["Cli::parse + config::load"] --> B["telemetry::init (Sentry client, fmt subscriber)"]
   B --> C["validate_config"]
   C --> D["start_egress: Proxy::start (accept loop)"]
   D --> E["ws_config, Store::connect"]
@@ -26,8 +26,8 @@ flowchart TD
 
 Facts behind the diagram:
 
-- Telemetry is installed in `main` before `run_serve`, so the batch exporters
-  exist for the whole serve phase; the returned `_telemetry` guard lives until
+- Telemetry is installed in `main` before `run_serve`, so the Sentry client
+  exists for the whole serve phase; the returned `_telemetry` guard lives until
   `main` returns.
 - `start_egress` runs before any HTTP client or yt-dlp handle is built. Its
   bound address is recorded once in a `OnceLock`
@@ -70,7 +70,7 @@ sequenceDiagram
   W-->>T: receivers observe true
   T-->>T: break loop / return
   AX-->>MAIN: serve returns, new upgrades refused with 503
-  MAIN->>MAIN: drop _egress (abort accept loop), drop _telemetry (flush)
+  MAIN->>MAIN: drop _egress (abort accept loop), drop _telemetry (close Sentry client)
 ```
 
 Details:
@@ -94,8 +94,7 @@ Details:
 - `_egress` is a local in `serve_inner`; dropping `Proxy` aborts the accept
   task. Connection tasks it spawned are not tracked and are cancelled when the
   Tokio runtime shuts down.
-- `_telemetry` drops last: `TelemetryGuard::drop` calls `shutdown()` on the
-  tracer and logger providers, which flushes the batch pipelines.
+- `_telemetry` drops last: dropping `TelemetryGuard` closes the Sentry client.
 
 ## Egress proxy
 
@@ -157,30 +156,22 @@ Failure behaviour for the whole proxy is fail-closed: a refusal is a plain-text
 response with `Connection: close`, and the process never retries a refused
 target on its own.
 
-## Telemetry batch exporters
+## Telemetry client
 
-File: `crates/telemetry/src/init.rs` `init`.
+File: `crates/telemetry/src/init.rs` `TelemetryConfig::init`.
 
-- Only built when `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` is set and
-  non-blank; otherwise only the fmt subscriber is installed and no network
-  client exists.
-- Two providers are built: `SdkTracerProvider` with the span exporter at
-  `/v1/traces`, and `SdkLoggerProvider` with the log exporter at `/v1/logs`.
-  Both use `.with_batch_exporter(...)`, so export happens on the library's own
-  schedule in background tasks the repository does not configure.
-- The providers are also installed globally (`set_tracer_provider`) and the
-  `tracing_opentelemetry` layer plus the log bridge are added to the
-  subscriber registry.
-- Stopping: dropping `TelemetryGuard` calls `shutdown()` on both providers.
-  The guard lives in `main`, so this runs after the HTTP server has drained.
-- Failure behaviour is not observable in this code: exporter errors are
-  handled inside the SDK. A build failure of either exporter downgrades to
-  fmt-only logging and returns `None` (no guard), which is silent apart from
-  the missing telemetry.
+- Only built when `TELEMETRY__SENTRY_DSN` is set, non-blank and parses as a DSN. Otherwise
+  only the fmt subscriber is installed and no Sentry client exists. A DSN that does not
+  parse logs a warning and falls back to the same fmt-only setup.
+- `sentry::init` creates the client with the release, environment, traces sample rate and the
+  `scrub_event` / `scrub_log` hooks. The SDK runs its own transport and log batching on
+  background threads it creates; the repository sets neither their queue sizes nor their
+  timing.
+- The `SpanLayer`, `LogLayer` and `ErrorLayer` (`ERROR` only) join the subscriber registry.
+- Stopping: dropping `TelemetryGuard` closes the Sentry client. The guard lives in `main`,
+  so this runs after the HTTP server has drained.
 
-The browser equivalent is in `web/app/telemetry/browser.ts`: the OTel SDK
-chunk is imported only when the gate allows it, then `BatchSpanProcessor` and
-`BatchLogRecordProcessor` export to same-origin `/api/otlp/v1/*`. Wrapping
-exporters (`SilencingSpanExporter`, `SilencingLogExporter`) permanently disable
-a signal after the first 404 from the proxy, so repeated failing exports stop
-after one round trip. Nothing flushes on page unload.
+The browser equivalent is in `web/packages/shared/src/telemetry/browser.ts`: `Sentry.init`
+(`@sentry/vue`) runs after the first render, only when telemetry is enabled and
+`GET /api/telemetry` returns a DSN. The browser sends to its own Sentry project directly,
+not through the backend. Nothing in the repository flushes on page unload.

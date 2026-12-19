@@ -23,7 +23,6 @@ fn app_for(domain: Option<&str>) -> Router {
                 .head(ok),
         )
         .route("/api/ws", get(ok))
-        .route("/api/otlp/v1/traces", get(ok).post(ok))
         .layer(middleware::from_fn_with_state(guard, guard_middleware))
 }
 
@@ -162,18 +161,6 @@ async fn ws_route_not_blocked() {
         app_for(DOMAIN),
         "GET",
         "/api/ws",
-        &[("origin", "https://evil.example")],
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-}
-
-#[tokio::test]
-async fn otlp_proxy_not_blocked() {
-    let (status, _) = status_of(
-        app_for(DOMAIN),
-        "POST",
-        "/api/otlp/v1/traces",
         &[("origin", "https://evil.example")],
     )
     .await;

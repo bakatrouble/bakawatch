@@ -1486,6 +1486,36 @@ export type StallNotice = {
 };
 
 /**
+ * `GET /api/telemetry` response body: what the browser needs to report to Sentry. `dsn` is `null` when browser telemetry is off.
+ */
+export type TelemetryResponse = {
+    /**
+     * Public DSN of the browser Sentry project; `null` when telemetry is off.
+     */
+    dsn: string | null;
+    /**
+     * Sentry `environment` tag.
+     */
+    environment: string;
+    /**
+     * Git revision of the running build, the Sentry `release`; `null` when the revision is unknown.
+     */
+    release: string | null;
+    /**
+     * Share of transactions sent, 0 to 1.
+     */
+    tracesSampleRate: number;
+    /**
+     * Share of sessions recorded as a replay, 0 to 1.
+     */
+    replaysSessionSampleRate: number;
+    /**
+     * Share of the other sessions whose replay is kept when an error happens, 0 to 1.
+     */
+    replaysOnErrorSampleRate: number;
+};
+
+/**
  * One playlist text track. `serde` is camelCase for later wire use.
  */
 export type TextTrack = {
@@ -3251,6 +3281,22 @@ export type VersionResponses = {
 };
 
 export type VersionResponse2 = VersionResponses[keyof VersionResponses];
+
+export type TelemetryData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/telemetry';
+};
+
+export type TelemetryResponses = {
+    /**
+     * Where and how the browser reports to Sentry; `dsn` is null when off
+     */
+    200: TelemetryResponse;
+};
+
+export type TelemetryResponse2 = TelemetryResponses[keyof TelemetryResponses];
 
 export type ProxyHandlerGetApiMediaProxyTokenData = {
     body?: never;

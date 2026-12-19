@@ -1,15 +1,16 @@
 use bakawatch_telemetry::init::*;
 
-fn test_config(endpoint: Option<&str>) -> TelemetryConfig {
+fn test_config(dsn: Option<&str>) -> TelemetryConfig {
     TelemetryConfig {
-        endpoint: endpoint.map(str::to_owned),
-        service_name: "bakawatch".to_owned(),
+        dsn: dsn.map(str::to_owned),
+        environment: "production".to_owned(),
+        traces_sample_rate: 1.0,
         log_directive: "info".to_owned(),
     }
 }
 
 #[test]
-fn disabled_without_endpoint() {
+fn disabled_without_dsn() {
     let cfg = test_config(None);
     assert!(cfg.init().is_none());
     let blank = test_config(Some("   "));
@@ -17,15 +18,8 @@ fn disabled_without_endpoint() {
 }
 
 #[test]
-fn otlp_signal_url_appends_each_path_once() {
-    assert_eq!(
-        otlp_signal_url("https://collector.test/", "/v1/traces"),
-        "https://collector.test/v1/traces"
-    );
-    assert_eq!(
-        otlp_signal_url("http://alloy:4318", "/v1/logs"),
-        "http://alloy:4318/v1/logs"
-    );
+fn disabled_with_a_value_that_is_not_a_dsn() {
+    assert!(test_config(Some("not a dsn")).init().is_none());
 }
 
 #[test]

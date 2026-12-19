@@ -24,7 +24,7 @@ Modules: `src/config/mod.rs`, `src/config/loader.rs`, `src/config/flags.rs`.
 | `ConfigError` | `#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)] pub enum` | `Missing(&'static str)`, `Invalid { key, value, reason }`, `NoRoomCreators`. `Display` messages name the setting and reason. | — |
 | `bounds` | `fn bounds(key: &'static str, value: u64, lo: u64, hi: Option<u64>) -> Result<(), ConfigError>` (private) | Inclusive range check; the reason string is `must be between {lo} and {hi}` or `must be at least {lo}`. | None. |
 | `ServeArgs::redacted_valkey_url` | `pub fn redacted_valkey_url(&self) -> String` | `STORE__VALKEY_URL` with `user:pass@` replaced by `***@`; `<missing>` when unset; `***` when the value has no `://`. | None. |
-| `ServeArgs::summary` | `pub fn summary(&self) -> String` | One-line startup summary. Never includes the OIDC client secret, the database URL, or URL credentials; proxy URLs are reported as set/unset (`http:{bool}` etc.). Includes port, redacted Valkey URL, public domain, yt-dlp bin/limits, egress listen, caption/iframe flags, the three room limits, import cap, password min, Valkey timeout, sweep interval, private-host allowlist, Jellyfin server count, OIDC/local/anonymous flags, OTLP endpoint-set flag, service name and log filter. | None. |
+| `ServeArgs::summary` | `pub fn summary(&self) -> String` | One-line startup summary. Never includes the OIDC client secret, the database URL, or URL credentials; proxy URLs are reported as set/unset (`http:{bool}` etc.). Includes port, redacted Valkey URL, public domain, yt-dlp bin/limits, egress listen, caption/iframe flags, the three room limits, import cap, password min, Valkey timeout, sweep interval, private-host allowlist, Jellyfin server count, OIDC/local/anonymous flags, Sentry backend and browser DSN-set flags, environment and log filter. | None. |
 | `ServeArgs::validate` | `pub fn validate(&self) -> Result<(), ConfigError>` | Cross-field and range rules (below). | None; pure checks. |
 
 Validation rules in order:
@@ -103,8 +103,12 @@ flag and outrank the environment. Defaults live in each crate's `Default`.
 | `--local-auth-enabled` | `auth.local_auth_enabled` | boolean, default true. |
 | `--allow-anonymous` | `auth.allow_anonymous` | boolean, default true. |
 | `--oidc-issuer` / `--oidc-client-id` / `--oidc-client-secret` / `--oidc-redirect-url` | `auth.oidc_*` | secret never printed. |
-| `--otel-exporter-otlp-endpoint` | `telemetry.otel_exporter_otlp_endpoint` | unset = telemetry off. |
-| `--otel-service-name` | `telemetry.otel_service_name` | default `bakawatch`. |
+| `--sentry-dsn` | `telemetry.sentry_dsn` | Backend Sentry project; unset = backend telemetry off. |
+| `--browser-sentry-dsn` | `telemetry.browser_sentry_dsn` | Browser Sentry project, served by `GET /api/telemetry`; unset = browser telemetry off. |
+| `--environment` | `telemetry.environment` | Sentry `environment` tag, default `production`. |
+| `--traces-sample-rate` | `telemetry.traces_sample_rate` | Share of transactions sent, `0..=1`, default `1.0`. |
+| `--replays-session-sample-rate` | `telemetry.replays_session_sample_rate` | Share of browser sessions recorded as a session replay, `0..=1`, default `0.1`. |
+| `--replays-on-error-sample-rate` | `telemetry.replays_on_error_sample_rate` | Share of the other browser sessions whose replay is kept on an error, `0..=1`, default `1.0`. |
 | `--log-filter` | `telemetry.log_filter` | default `info`. |
 | `--public-domain` | `api.public_domain` | CORS/CSP/Secure-cookie origin. |
 | `--embed-frame-ancestors` | `api.embed_frame_ancestors` | space-separated extra origins. |

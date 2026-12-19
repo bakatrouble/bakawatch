@@ -12,6 +12,7 @@
 use bakawatch_auth::config::AuthArgs;
 use bakawatch_media::config::MediaArgs;
 use bakawatch_ratelimit::keys::ClientIpExtractor;
+use bakawatch_telemetry::config::TelemetryArgs;
 use serde::Deserialize;
 
 /// Domain and embedding settings for the HTTP surface.
@@ -52,4 +53,6 @@ pub struct ApiConfig {
     pub auth: AuthArgs,
     /// SSRF allowlist and yt-dlp settings (media proxy and media check).
     pub media: MediaArgs,
+    /// Sentry settings the browser reads from `GET /api/telemetry`.
+    pub telemetry: TelemetryArgs,
 }

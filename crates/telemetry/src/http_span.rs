@@ -18,8 +18,17 @@ pub async fn http_span_middleware(req: Request, next: Next) -> Response {
         .get::<MatchedPath>()
         .map_or_else(|| "unknown".to_owned(), |m| m.as_str().to_owned());
     let room = room_slug_for_route(&route, req.uri().path());
+    // The Sentry transaction is named `GET /api/rooms/{id}` and continues the
+    // browser's trace when the request carries a `sentry-trace` header.
+    let trace = req
+        .headers()
+        .get("sentry-trace")
+        .and_then(|value| value.to_str().ok());
     let span = tracing::info_span!(
         "http.server",
+        sentry.name = %format!("{method} {route}"),
+        sentry.op = "http.server",
+        sentry.trace = trace,
         http_method = %method,
         http_route = %route,
         room = tracing::field::Empty,

@@ -1,11 +1,11 @@
-# Redaction and OTLP collector headers
+# Redaction and Sentry scrubbing
 
-Modules: `crates/telemetry/src/redact.rs`, `otlp_headers.rs`.
+Modules: `crates/telemetry/src/redact.rs`, `scrub.rs`.
 
 | Module | Dependencies |
 | --- | --- |
 | `redact.rs` | `sha2::{Digest, Sha256}`, `url::Url` |
-| `otlp_headers.rs` | `axum::http::{HeaderMap, HeaderName, HeaderValue}`, `std::env` |
+| `scrub.rs` | `sentry::protocol::{Event, Log, Value}`, `crate::redact` |
 
 ## `redact.rs` — one redaction helper
 
@@ -27,27 +27,24 @@ adds no privacy.
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
-| `redact` | `pub fn redact(key: &str, value: &str) -> String` | Applies the rules above. | Allocates; no I/O. |
+| `redact` | `pub fn redact(key: &str, value: &str) -> String` | Applies the rules above. Call sites in `store`, `media`, `ws` and `auth` use it for span fields and log attributes. | Allocates; no I/O. |
 | `pseudonym` | `fn pseudonym(kind: &str, value: &str) -> String` (private) | SHA-256 of the value, first 4 bytes hex → `{kind}:{8 hex}`. | None. |
 | `redact_proxy_path` | `fn redact_proxy_path(value: &str) -> String` (private) | Replaces the segment after `/api/media/proxy/` with `[REDACTED]`, keeps the rest. | None. |
 | `contains_email` | `fn contains_email(value: &str) -> bool` (private) | Whitespace-split tokens with a local part and a dotted domain, punctuation trimmed (`@` kept). | None. |
 | `host_of_url` | `fn host_of_url(value: &str) -> Option<String>` (private) | Parses an `http`/`https` URL and returns `scheme://host[:port]`. | None. |
 
-## `otlp_headers.rs` — collector auth headers for the browser proxy
+Benchmark: `crates/telemetry/benches/redact.rs`.
 
-The backend exporter reads `OTEL_EXPORTER_OTLP_HEADERS` (and the
-signal-specific `..._TRACES_HEADERS` / `..._LOGS_HEADERS`) itself; the browser
-proxy forwards to the same collector and must attach the same headers. The
-library parser is crate-private, so this module carries a minimal copy: pairs
-`key=value` split on the first `=`, values percent-decoded, malformed pairs
-skipped. It never mutates the environment.
+## `scrub.rs` — Sentry `before_send` hooks
+
+The SDK passes every error event to `scrub_event` and every structured log to
+`scrub_log` before it leaves the process (`init.rs` `ClientOptions`). Both
+return `Some(..)`: nothing is dropped, only text is rewritten. The SDK has no
+hook for transactions, so span fields are redacted where each span is created
+(see [03-spans-logs.md](03-spans-logs.md)).
 
 | Item | Signature | Purpose | Side effects / errors |
 | --- | --- | --- | --- |
-| `GENERIC_HEADERS_VAR` | `pub const &str = "OTEL_EXPORTER_OTLP_HEADERS"` | Fallback variable. | — |
-| `Signal` | `#[derive(Debug, Clone, Copy, PartialEq, Eq)] pub enum` | `Traces`, `Logs`. | — |
-| `Signal::specific_var` | `const fn specific_var(self) -> &'static str` (private) | `OTEL_EXPORTER_OTLP_TRACES_HEADERS` / `OTEL_EXPORTER_OTLP_LOGS_HEADERS`. | None. |
-| `otlp_headers` | `pub fn otlp_headers(signal: Signal) -> HeaderMap` | Resolves through `std::env::var`; empty map when neither variable is set. | Reads the process environment. |
-| `otlp_headers_with` | `pub fn otlp_headers_with(signal: Signal, lookup: impl Fn(&str) -> Option<String>) -> HeaderMap` | Same through an injected lookup (tests). Signal-specific wins; generic is the fallback. | None. |
-| `parse_header_string` | `pub fn parse_header_string(raw: &str) -> HeaderMap` | Parses `key=value,key=value`; skips pairs without `=`, invalid header names and invalid values. Never panics. | None. |
-| `percent_decode` | `fn percent_decode(raw: &str) -> Vec<u8>` (private) | Decodes `%XX`; a `%` not followed by two hex digits is kept literally (lenient, per the spec). | Allocates. |
+| `scrub_value` | `fn scrub_value(key: &str, value: &mut Value)` (private) | Redacts every string under `key`, recursing into objects and arrays; an object member is redacted under its own key. | None. |
+| `scrub_log` | `pub fn scrub_log(log: Log) -> Option<Log>` | Body through `redact("message", ..)`; every attribute through `scrub_value` under its own key. | None. |
+| `scrub_event` | `pub fn scrub_event(event: Event<'static>) -> Option<Event<'static>>` | `message`, `logentry` text and params, every exception value (as `message`), `extra` values under their keys, and `tags` under their keys. | None. |

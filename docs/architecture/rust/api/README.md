@@ -2,12 +2,11 @@
 
 Crate path: `crates/api`. Package `bakawatch-api`, version 0.1.0.
 
-The crate owns everything served under `/api` except the WebSocket upgrade, the
-OTLP browser proxy and the SPA: the REST handlers, the session cookie layer, the
+The crate owns everything served under `/api` except the WebSocket upgrade and
+the SPA: the REST handlers, the session cookie layer, the
 session store adapter, the problem-details responses, the origin guard, and the
 per-route rate-limit layers. It contains no routing decision about the public
-surface order — the binary (`src/main.rs`) composes `/api`, `/api/ws`, the OTLP
-proxy and the SPA.
+surface order — the binary (`src/app.rs`) composes `/api`, `/api/ws` and the SPA.
 
 The doc comment in `crates/api/src/lib.rs` names `login_throttle` as a module;
 no such module exists. The throttle lives in `bakawatch-auth`
@@ -21,7 +20,7 @@ no such module exists. The throttle lives in `bakawatch-auth`
 | [02-problem-origin.md](02-problem-origin.md) | `routes/transport/problem.rs` (RFC 9457 bodies), `routes/transport/origin_guard.rs` (CSRF guard) |
 | [03-routes-auth.md](03-routes-auth.md) | `routes/auth/mod.rs`, `account/me.rs`, `rooms/my_rooms.rs`, `account/mod.rs`, `account/display.rs`, `account/delete.rs`, `admin.rs`, `admin/rooms.rs`, `auth/oidc.rs`, `auth/oidc_link.rs` |
 | [04-routes-rooms.md](04-routes-rooms.md) | `routes/rooms/*`, `routes/rooms/playlist/*`, `routes/rooms/playlist/access.rs` |
-| [05-routes-media.md](05-routes-media.md) | `routes/transport/health.rs`, `local.rs`, `local/gate.rs`, `local/range.rs`, `media/check.rs`, `media/proxy.rs`, `media/thumbnails.rs`, `transport/otlp.rs` |
+| [05-routes-media.md](05-routes-media.md) | `routes/transport/health.rs`, `routes/transport/telemetry.rs`, `local.rs`, `local/gate.rs`, `local/range.rs`, `media/check.rs`, `media/proxy.rs`, `media/thumbnails.rs` |
 | [06-routes.md](06-routes.md) | every HTTP route as a table, plus the router/middleware layering diagram |
 
 ## Module map
@@ -47,7 +46,7 @@ flowchart TD
     routes --> rooms["routes/rooms/*"]
     routes --> playlist["routes/rooms/playlist/*"]
     routes --> media["routes/local/*, routes/media/*"]
-    routes --> otlp["routes/transport/otlp.rs"]
+    routes --> telemetry["routes/transport/telemetry.rs"]
 ```
 
 ## Dependencies
@@ -56,7 +55,7 @@ From `crates/api/Cargo.toml`: `bakawatch-store`, `bakawatch-egress`,
 `bakawatch-media`, `bakawatch-realtime`, `bakawatch-schema`, `bakawatch-auth`,
 `bakawatch-telemetry`, `bakawatch-ratelimit`, `axum`, `tokio`, `tracing`,
 `serde`, `serde_json`, `http`, `tower_governor`, `tower`, `tower-sessions`,
-`time`, `axum-reverse-proxy`, `rustls`, `problemdetails`.
+`time`, `problemdetails`.
 
 The crate depends on `bakawatch-realtime` for the engine hub, room lifecycle
 operations, playlist REST reducers (via `playlist::rest`) and admin room

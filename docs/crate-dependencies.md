@@ -127,8 +127,8 @@ flowchart TD
   settings struct comes from; the cross-field rules live there. It connects the
   store, builds the yt-dlp handle and the engine
   hub, builds the `WsState` with the account resolver, mounts the WS route
-  beside the API, applies `api::app::surface`, and merges the OTLP proxy and
-  the SPA. It also starts the background tasks.
+  beside the API, applies `api::app::surface`, and merges the
+  SPA. It also starts the background tasks.
 
 ## Notes
 

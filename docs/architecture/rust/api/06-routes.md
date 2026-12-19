@@ -1,7 +1,7 @@
 # API routes and middleware layering
 
 Every path is under the `/api` nest built in `crates/api/src/app.rs`; the WS
-route and the SPA are merged by the binary (`src/main.rs::build_app`). Types in
+route and the SPA are merged by the binary (`src/app.rs::build_app`). Types in
 the request/response columns are `bakawatch_schema::http` items unless stated;
 handler paths in the table are relative to `crates/api/src/` unless they name
 another crate.
@@ -12,48 +12,47 @@ another crate.
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | GET | `/api/health` | `routes/transport/health.rs::health` | none | none | — | `HealthResponse` (200, or 503 when Valkey is down) |
 | 2 | GET | `/api/ready` | `routes/transport/health.rs::ready` | none | none | — | `ReadyResponse` (200, or 503 draining / Valkey down) |
-| 3 | GET | `/api/openapi.yaml` | `src/openapi.rs::openapi_yaml` | none | none | — | embedded OpenAPI YAML (`application/yaml`) |
-| 4 | GET | `/api/asyncapi.yaml` | `src/openapi.rs::asyncapi_yaml` | none | none | — | embedded AsyncAPI YAML |
-| 5 | GET, HEAD | `/api/media/proxy/{token}` | `crates/media/src/proxy/routes.rs::handler` (built by `routes/media/proxy.rs`) | none; the token is the capability | per-IP 2400/min + per-token 1200/min | `Range` header optional | upstream media bytes (200/206) or problem |
-| 6 | GET | `/api/thumbnails/{key}` | `routes/media/thumbnails.rs::serve_thumbnail` | none (key = `sha256(source_url)` hex, must be cached) | none | — | `image/jpeg` with long immutable cache header, or 404 |
-| 7 | POST | `/api/media/local` | `routes/local/mod.rs::local_upload_disabled` | none | none | — | always `410` `upload-disabled` |
-| 8 | POST | `/api/media/check` | `routes/media/check.rs::check_handler` | none | 10/min per IP | `MediaCheckBody {url}` | `CheckSuccess` or `CheckFailure` (200); 400 `invalid_url`/`invalid_json`; 429 |
-| 9 | GET, HEAD | `/api/media/local/{id}` | `routes/local/range.rs::local_range_handler` | viewer capability `vt`+`uid` (query), IP-bound; no session | per-viewer `uid` 1200/min + per-IP 2400/min | `LocalQuery {vt, uid}`, `Range` header | bytes (200 full / 206 partial / 416), 403, 404, 410 provider offline, 429, 502, 504 |
-| 10 | POST | `/api/auth/register` | `routes/auth/mod.rs::register` | none | none | `Credentials {username, password}` | `AuthUser` (201); 400, 403, 409, 500 |
-| 11 | POST | `/api/auth/login` | `routes/auth/mod.rs::login` | none; store-backed throttle by IP + username | none (throttle is a handler call, not a layer) | `Credentials` | `AuthUser` (200); 401 uniform, 403, 429 + `Retry-After`, 500 |
-| 12 | POST | `/api/auth/logout` | `routes/auth/mod.rs::logout` | session (optional; always succeeds while local auth is on) | none | — | `LogoutResponse`; 403 when local auth is off, 500 |
-| 13 | GET | `/api/auth/policy` | `routes/auth/mod.rs::policy` | none | none | — | `AuthPolicy {passwordMinLength}` |
-| 14 | GET | `/api/me` | `routes/account/me.rs::me` | session optional (anonymous gets `user: null`) | none | — | `MeResponse`; 500 |
-| 15 | GET | `/api/me/rooms` | `routes/rooms/my_rooms.rs::list_my_rooms` | session required | none | — | `{"rooms": [MyRoomRow]}`; 401, 500 |
-| 16 | POST | `/api/rooms` | `routes/rooms/create.rs::create_room_handler` | session optional, else anonymous `identity` pair; custom slug logged-in only | per-IP 120/min, burst 60 (`room_create_limit`) | `CreateRoomRequest {roomId?, identity?}` | `201 CreateRoomResponse {roomId}`; 400 `slug_invalid`, 401 `unauthenticated`, 403 `create_forbidden` / `custom_slug_requires_login`, 409 `slug_taken`, 429, 500 |
-| 17 | POST | `/api/account/password` | `routes/account/mod.rs::change_password` | session required | none | `PasswordRequest {currentPassword?, newPassword}` | `204`; 400, 401, 403, 500 |
-| 18 | POST | `/api/account/display-name` | `routes/account/display.rs::set_display_name` | session required | none | `DisplayNameBody {displayName?}` | `DisplayNameBody`; 400, 401, 500 |
-| 19 | DELETE | `/api/account` | `routes/account/delete.rs::delete_account` | session required | none | optional `DeleteAccountRequest {currentPassword?, typedUsername?}` | `DeleteAccountResponse`; 400 (incl. `owned_rooms` + `rooms`), 401, 403, 500 |
-| 20 | GET | `/api/admin/users` | `routes/admin/mod.rs::list_users` | admin session | none | `ListQuery {limit, offset}` | `[AdminUserRow]`; 401, 403, 500 |
-| 21 | PATCH | `/api/admin/users/{uid}` | `routes/admin/mod.rs::patch_user` | admin session | none | `PatchUser {siteRole?, disabled?}` | `AdminUserRow`; 400, 401, 403, 404, 500 |
-| 22 | GET | `/api/admin/rooms` | `routes/admin/rooms.rs::list_rooms` | admin session | none | `ListQuery` | `{"rooms": [AdminRoomRow], "total"}`; 401, 403, 500 |
-| 23 | GET | `/api/auth/oidc/login` | `routes/auth/oidc.rs::login` | none | none | — | `302` + `Location`; 404 disabled, 500, 502 |
-| 24 | GET | `/api/auth/oidc/callback` | `routes/auth/oidc.rs::callback` | none (validates `state` against the session) | none | `CallbackQuery {code?, state?, error?}` | `AuthUser` (login or link); 400, 401, 403, 404, 409, 500, 502 |
-| 25 | GET | `/api/auth/oidc/link` | `routes/auth/oidc_link.rs::link` | session required | none | — | `302` + `Location`; 401, 404, 500, 502 |
-| 26 | DELETE | `/api/auth/oidc/link` | `routes/auth/oidc_link.rs::unlink` | session required | none | `ProviderSelect {provider?}` (query or body) | `UnlinkResponse`; 400 `last_login_method`, 401, 404, 500 |
-| 27 | DELETE | `/api/rooms/{id}` | `routes/rooms/mod.rs::delete_room_handler` | owner (session or anonymous `userId`+`userSecret`) or site admin; `confirm` must equal the slug | none | `DeleteRequest {confirm, identity}` | `204`; 400 `confirm_mismatch`, 403, 404, 500 |
-| 28 | PATCH | `/api/rooms/{id}/settings` | `routes/rooms/settings.rs::patch_room_settings` | field-dependent: owner (password, default role, display name, slug), owner+site admin (YouTube IFrame); anonymous owner pair accepted | none | `RoomSettingsPatch` (all optional) | `RoomSnapshotPayload`; 400, 403, 404, 409 `slug_taken`, 500 |
-| 29 | PUT | `/api/rooms/{id}/participants/{userId}/role` | `routes/rooms/role.rs::update_participant_role` | owner only | none | `ParticipantRoleRequest {role, identity}` | `RoomSnapshotPayload`; 400, 403, 404, 500 |
-| 30 | POST | `/api/rooms/{id}/participants/{userId}/kick` | `routes/rooms/kick.rs::kick_participant` | owner (anyone but self) only | none | `ParticipantKickRequest {identity?}` (may be empty) | `RoomSnapshotPayload`; 400, 403, 404, 500 |
-| 31 | POST | `/api/rooms/{id}/playlist/items` | `routes/rooms/playlist/add.rs::add_url_handler` | owner-or-co-host via `playlist::rest` gate (session or anonymous pair) | none | `AddUrlRequest {url, name?, identity}` | `PlaylistItem` (201); 400 `invalid_payload`/`ssrf_blocked`, 403, 404, 409, 500 |
-| 32 | POST | `/api/rooms/{id}/playlist/items/local` | `routes/rooms/playlist/add.rs::add_local_handler` | same gate | none | `AddLocalRequest` | `PlaylistItem` (201); 400, 403, 404, 409, 500 |
-| 33 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | `routes/rooms/playlist/edit.rs::remove_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 34 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | `routes/rooms/playlist/edit.rs::retry_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 35 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | `routes/rooms/playlist/edit.rs::move_handler` | same gate | none | `MoveRequest {toIndex, identity}` | `PlaylistStateResponse`; 400, 403, 404, 500 |
-| 36 | POST | `/api/rooms/{id}/playlist/import` | `routes/rooms/playlist/import.rs::import_handler` | same gate | none | `ImportRequest {previewId, entryIds, identity}` | `ImportResponse {outcome}`; 400, 403, 404, 500 |
-| 37 | POST | `/api/otlp/v1/traces` | reverse proxy (`routes/transport/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 over the cap |
-| 38 | POST | `/api/otlp/v1/logs` | reverse proxy (`routes/transport/otlp.rs::build_router`) | none | 120/min per IP | OTLP/HTTP protobuf, body ≤ 256 KiB | collector response; 413 |
-| 39 | GET | `/api/ws` | `crates/ws/src/transport/mod.rs::ws_handler` (route built in `crates/ws/src/lib.rs::router`) | session optional (anonymous allowed); per-message WS buckets | in-process per-`(room,user)` GCRA buckets per message kind | WebSocket upgrade | `101`; `503` while draining |
-| 40 | GET | any non-`/api` path | `src/web.rs::spa_router` | none | none | — | embedded SPA (release) or Vite proxy (debug) |
+| 3 | GET | `/api/telemetry` | `routes/transport/telemetry.rs::telemetry` | none | none | — | `TelemetryResponse` (200) |
+| 4 | GET | `/api/openapi.yaml` | `src/openapi.rs::openapi_yaml` | none | none | — | embedded OpenAPI YAML (`application/yaml`) |
+| 5 | GET | `/api/asyncapi.yaml` | `src/openapi.rs::asyncapi_yaml` | none | none | — | embedded AsyncAPI YAML |
+| 6 | GET, HEAD | `/api/media/proxy/{token}` | `crates/media/src/proxy/routes.rs::handler` (built by `routes/media/proxy.rs`) | none; the token is the capability | per-IP 2400/min + per-token 1200/min | `Range` header optional | upstream media bytes (200/206) or problem |
+| 7 | GET | `/api/thumbnails/{key}` | `routes/media/thumbnails.rs::serve_thumbnail` | none (key = `sha256(source_url)` hex, must be cached) | none | — | `image/jpeg` with long immutable cache header, or 404 |
+| 8 | POST | `/api/media/local` | `routes/local/mod.rs::local_upload_disabled` | none | none | — | always `410` `upload-disabled` |
+| 9 | POST | `/api/media/check` | `routes/media/check.rs::check_handler` | none | 10/min per IP | `MediaCheckBody {url}` | `CheckSuccess` or `CheckFailure` (200); 400 `invalid_url`/`invalid_json`; 429 |
+| 10 | GET, HEAD | `/api/media/local/{id}` | `routes/local/range.rs::local_range_handler` | viewer capability `vt`+`uid` (query), IP-bound; no session | per-viewer `uid` 1200/min + per-IP 2400/min | `LocalQuery {vt, uid}`, `Range` header | bytes (200 full / 206 partial / 416), 403, 404, 410 provider offline, 429, 502, 504 |
+| 11 | POST | `/api/auth/register` | `routes/auth/mod.rs::register` | none | none | `Credentials {username, password}` | `AuthUser` (201); 400, 403, 409, 500 |
+| 12 | POST | `/api/auth/login` | `routes/auth/mod.rs::login` | none; store-backed throttle by IP + username | none (throttle is a handler call, not a layer) | `Credentials` | `AuthUser` (200); 401 uniform, 403, 429 + `Retry-After`, 500 |
+| 13 | POST | `/api/auth/logout` | `routes/auth/mod.rs::logout` | session (optional; always succeeds while local auth is on) | none | — | `LogoutResponse`; 403 when local auth is off, 500 |
+| 14 | GET | `/api/auth/policy` | `routes/auth/mod.rs::policy` | none | none | — | `AuthPolicy {passwordMinLength}` |
+| 15 | GET | `/api/me` | `routes/account/me.rs::me` | session optional (anonymous gets `user: null`) | none | — | `MeResponse`; 500 |
+| 16 | GET | `/api/me/rooms` | `routes/rooms/my_rooms.rs::list_my_rooms` | session required | none | — | `{"rooms": [MyRoomRow]}`; 401, 500 |
+| 17 | POST | `/api/rooms` | `routes/rooms/create.rs::create_room_handler` | session optional, else anonymous `identity` pair; custom slug logged-in only | per-IP 120/min, burst 60 (`room_create_limit`) | `CreateRoomRequest {roomId?, identity?}` | `201 CreateRoomResponse {roomId}`; 400 `slug_invalid`, 401 `unauthenticated`, 403 `create_forbidden` / `custom_slug_requires_login`, 409 `slug_taken`, 429, 500 |
+| 18 | POST | `/api/account/password` | `routes/account/mod.rs::change_password` | session required | none | `PasswordRequest {currentPassword?, newPassword}` | `204`; 400, 401, 403, 500 |
+| 19 | POST | `/api/account/display-name` | `routes/account/display.rs::set_display_name` | session required | none | `DisplayNameBody {displayName?}` | `DisplayNameBody`; 400, 401, 500 |
+| 20 | DELETE | `/api/account` | `routes/account/delete.rs::delete_account` | session required | none | optional `DeleteAccountRequest {currentPassword?, typedUsername?}` | `DeleteAccountResponse`; 400 (incl. `owned_rooms` + `rooms`), 401, 403, 500 |
+| 21 | GET | `/api/admin/users` | `routes/admin/mod.rs::list_users` | admin session | none | `ListQuery {limit, offset}` | `[AdminUserRow]`; 401, 403, 500 |
+| 22 | PATCH | `/api/admin/users/{uid}` | `routes/admin/mod.rs::patch_user` | admin session | none | `PatchUser {siteRole?, disabled?}` | `AdminUserRow`; 400, 401, 403, 404, 500 |
+| 23 | GET | `/api/admin/rooms` | `routes/admin/rooms.rs::list_rooms` | admin session | none | `ListQuery` | `{"rooms": [AdminRoomRow], "total"}`; 401, 403, 500 |
+| 24 | GET | `/api/auth/oidc/login` | `routes/auth/oidc.rs::login` | none | none | — | `302` + `Location`; 404 disabled, 500, 502 |
+| 25 | GET | `/api/auth/oidc/callback` | `routes/auth/oidc.rs::callback` | none (validates `state` against the session) | none | `CallbackQuery {code?, state?, error?}` | `AuthUser` (login or link); 400, 401, 403, 404, 409, 500, 502 |
+| 26 | GET | `/api/auth/oidc/link` | `routes/auth/oidc_link.rs::link` | session required | none | — | `302` + `Location`; 401, 404, 500, 502 |
+| 27 | DELETE | `/api/auth/oidc/link` | `routes/auth/oidc_link.rs::unlink` | session required | none | `ProviderSelect {provider?}` (query or body) | `UnlinkResponse`; 400 `last_login_method`, 401, 404, 500 |
+| 28 | DELETE | `/api/rooms/{id}` | `routes/rooms/mod.rs::delete_room_handler` | owner (session or anonymous `userId`+`userSecret`) or site admin; `confirm` must equal the slug | none | `DeleteRequest {confirm, identity}` | `204`; 400 `confirm_mismatch`, 403, 404, 500 |
+| 29 | PATCH | `/api/rooms/{id}/settings` | `routes/rooms/settings.rs::patch_room_settings` | field-dependent: owner (password, default role, display name, slug), owner+site admin (YouTube IFrame); anonymous owner pair accepted | none | `RoomSettingsPatch` (all optional) | `RoomSnapshotPayload`; 400, 403, 404, 409 `slug_taken`, 500 |
+| 30 | PUT | `/api/rooms/{id}/participants/{userId}/role` | `routes/rooms/role.rs::update_participant_role` | owner only | none | `ParticipantRoleRequest {role, identity}` | `RoomSnapshotPayload`; 400, 403, 404, 500 |
+| 31 | POST | `/api/rooms/{id}/participants/{userId}/kick` | `routes/rooms/kick.rs::kick_participant` | owner (anyone but self) only | none | `ParticipantKickRequest {identity?}` (may be empty) | `RoomSnapshotPayload`; 400, 403, 404, 500 |
+| 32 | POST | `/api/rooms/{id}/playlist/items` | `routes/rooms/playlist/add.rs::add_url_handler` | owner-or-co-host via `playlist::rest` gate (session or anonymous pair) | none | `AddUrlRequest {url, name?, identity}` | `PlaylistItem` (201); 400 `invalid_payload`/`ssrf_blocked`, 403, 404, 409, 500 |
+| 33 | POST | `/api/rooms/{id}/playlist/items/local` | `routes/rooms/playlist/add.rs::add_local_handler` | same gate | none | `AddLocalRequest` | `PlaylistItem` (201); 400, 403, 404, 409, 500 |
+| 34 | DELETE | `/api/rooms/{id}/playlist/items/{itemId}` | `routes/rooms/playlist/edit.rs::remove_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 35 | POST | `/api/rooms/{id}/playlist/items/{itemId}/retry` | `routes/rooms/playlist/edit.rs::retry_handler` | same gate | none | `PlaylistAuthBody` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 36 | POST | `/api/rooms/{id}/playlist/items/{itemId}/move` | `routes/rooms/playlist/edit.rs::move_handler` | same gate | none | `MoveRequest {toIndex, identity}` | `PlaylistStateResponse`; 400, 403, 404, 500 |
+| 37 | POST | `/api/rooms/{id}/playlist/import` | `routes/rooms/playlist/import.rs::import_handler` | same gate | none | `ImportRequest {previewId, entryIds, identity}` | `ImportResponse {outcome}`; 400, 403, 404, 500 |
+| 38 | GET | `/api/ws` | `crates/ws/src/transport/mod.rs::ws_handler` (route built in `crates/ws/src/lib.rs::router`) | session optional (anonymous allowed); per-message WS buckets | in-process per-`(room,user)` GCRA buckets per message kind | WebSocket upgrade | `101`; `503` while draining |
+| 39 | GET | any non-`/api` path | `src/web.rs::spa_router` | none | none | — | embedded SPA (release) or Vite proxy (debug) |
 
 Notes:
 
-- Row 5's per-IP/per-token numbers come from `crates/ratelimit/src/http.rs`
+- Row 6's per-IP/per-token numbers come from `crates/ratelimit/src/http.rs`
   (`PROXY_IP_PER_MINUTE = 2400`, `PROXY_TOKEN_PER_MINUTE = 1200`). Comments in
   `crates/ratelimit/src/metrics.rs` say 240/min and 120/min; the constants are
   what the layer installs.
@@ -61,7 +60,7 @@ Notes:
   per-`(room,user)` limit runs on the WS `playlist:preview` message
   (`crates/ratelimit/src/room.rs`).
 - Unknown `/api/*` paths answer the nest fallback: a `404` problem body.
-- Routes 3 and 4 are the `docs` router the binary passes into
+- Routes 4 and 5 are the `docs` router the binary passes into
   `build_api_router` (`src/openapi.rs::router`).
 
 ## Middleware layering
@@ -70,15 +69,13 @@ Layer order, outermost first (axum: the last `.layer` added is outermost):
 
 ```mermaid
 flowchart TB
-    req["request"] --> span["http.server span (src/main.rs, outermost)"]
-    span --> spa{"path under /api?"}
+    req["request"] --> span["http.server span (src/app.rs, outermost)"]
+    span --> norm["problem normalizer (with_problem_layer, over API, WS and SPA)"]
+    norm --> spa{"path under /api?"}
     spa -- no --> spaRouter["SPA router: embedded bundle or Vite proxy"]
-    spa -- yes --> pick{"exact /api/otlp/v1/traces or /logs?"}
-    pick -- yes --> otlp["OTLP reverse proxy: per-IP limit + 256 KiB cap"]
-    pick -- no --> norm["problem normalizer (with_problem_layer)"]
-    norm --> guard["origin guard (POST/PUT/PATCH/DELETE)"]
+    spa -- yes --> guard["origin guard (POST/PUT/PATCH/DELETE), inside surface"]
     guard --> nest["/api nest (own 404 fallback)"]
-    nest --> open["open: health, ready, docs, proxy, thumbnails, local upload, media check, local range, HLS"]
+    nest --> open["open: health, ready, telemetry, docs, proxy, thumbnails, local upload, media check, local range"]
     nest --> sess["session layer (bakawatch_session cookie)"]
     sess --> gated["nine gated groups: auth, me, my_rooms, account, oidc, rooms, playlist, admin, admin::rooms"]
     nest --> ws["/api/ws upgrade (session layer applied separately in main.rs)"]
@@ -96,11 +93,8 @@ flowchart LR
 
 Local range: request → per-IP governor (2400/min) → per-viewer governor
 (1200/min, key `uid`) → handler. Media check: request → rejection counter →
-10/min per-IP governor → handler. OTLP: request → per-IP governor (120/min) →
-body cap → reverse proxy.
+10/min per-IP governor → handler.
 
-Factual discrepancy: `routes/transport/problem.rs` says to apply
-`with_problem_layer` "outermost, after the SPA and OTLP merges, so it covers
-every route the binary serves", while `src/main.rs` calls `surface` (which
-includes the normalizer) before merging the OTLP router and the SPA. In the
-code as written the normalizer covers `/api` routes and `/api/ws` only.
+`surface` applies the origin guard to the `/api` nest and the WS route only. The
+problem normalizer is applied later, in `src/app.rs::build_app`, over the whole
+router including the SPA, so every error answer carries the problem body.

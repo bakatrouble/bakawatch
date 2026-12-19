@@ -22,8 +22,8 @@ use crate::config::ServeArgs;
 
 /// Assemble the served router.
 ///
-/// Order: the API and the WS route sit under the origin guard, then the OTLP
-/// proxy and the SPA are merged, then the problem normalizer wraps all of
+/// Order: the API and the WS route sit under the origin guard, then the SPA
+/// is merged, then the problem normalizer wraps all of
 /// them, so every error answer carries the `bakawatch:problem` body. The
 /// per-request span layer is outermost.
 ///
@@ -42,6 +42,7 @@ pub fn build_app(
         api: config.api.clone(),
         auth: config.auth.clone(),
         media: config.media.clone(),
+        telemetry: config.telemetry.clone(),
     };
     let api = api_config.build_api_router(
         ws_config,
@@ -58,26 +59,12 @@ pub fn build_app(
     let ws = bakawatch_ws::router(ws_state)
         .layer(session_layer(store, config.api.public_domain.as_deref()));
     let mut app = config.api.surface(api.merge(ws));
-    // OTLP browser proxy: same-origin POST `/api/otlp/v1/*` to the
-    // collector. Mounted only when the endpoint is set; otherwise 404.
-    // Merged after the origin guard, so it stays unguarded like before.
-    let client_ip = config.api.client_ip()?;
-    match bakawatch_api::routes::transport::otlp::router(
-        config.telemetry.otlp_endpoint(),
-        client_ip,
-    ) {
-        Some(otlp) => app = app.merge(otlp),
-        None => {
-            tracing::info!("otlp proxy disabled: TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT unset");
-        }
-    }
     // Web frontend (SPA): merged last so every API route above keeps
     // priority. Release serves the embedded `web/dist` bundle; debug
     // reverse-proxies the Vite dev server (`WEB_DEV_URL`, default
     // `http://127.0.0.1:5173`). Unknown `/api/*` paths stay 404.
     app = app.merge(crate::web::spa_router());
-    // RFC 9457 normalizer over every route merged above, OTLP and SPA
-    // included.
+    // RFC 9457 normalizer over every route merged above, the SPA included.
     let app = with_problem_layer(app);
     // One `http.server` span per request (method, route template, status).
     // Layered last so it covers every route above.

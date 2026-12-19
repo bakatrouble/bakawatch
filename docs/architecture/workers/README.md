@@ -36,7 +36,7 @@ one-shot `spawn_blocking` calls for hashing.
 | 11 | Egress connection task | `crates/egress/src/proxy/server.rs` `accept_loop` | per connection | accepted socket | connection closed | [01](01-process-lifecycle-and-egress.md#per-connection-tasks) |
 | 12 | Egress tunnel relay | `crates/egress/src/proxy/server.rs` `spawn_relay` | per CONNECT | HTTP upgrade completes | either side closes | [01](01-process-lifecycle-and-egress.md#per-connection-tasks) |
 | 13 | Egress upstream/origin driver | `crates/egress/src/proxy/upstream.rs`, `forward.rs` | per chained request | new hyper client connection | connection ends | [01](01-process-lifecycle-and-egress.md#per-connection-tasks) |
-| 14 | Telemetry batch exporters | `crates/telemetry/src/init.rs` `init` | process | library batch timers | `TelemetryGuard` dropped | [01](01-process-lifecycle-and-egress.md#telemetry-batch-exporters) |
+| 14 | Sentry client transport | `crates/telemetry/src/init.rs` `init` | process | SDK transport and log batching threads | `TelemetryGuard` dropped | [01](01-process-lifecycle-and-egress.md#telemetry-client) |
 | 15 | Socket forwarder | `crates/ws/src/transport/socket.rs` `handle_socket` | per socket | frames, tick, fan-out, drain | close decided | [05](05-socket-transport.md#socket-forwarder) |
 | 16 | Socket writer | `crates/ws/src/transport/socket.rs` `spawn_writer` | per socket | outbound `mpsc` | queue closed | [05](05-socket-transport.md#socket-writer) |
 | 17 | Socket heartbeat | ticker inside worker 15 (`transport/frame.rs`) | per socket | 20 s ping interval | socket closes | [05](05-socket-transport.md#heartbeat-and-clock) |
@@ -62,7 +62,7 @@ flowchart LR
     SWEEP["room sweep task"]
     RECLAIM["resolve reclaim task"]
     EGRESS["egress accept loop"]
-    TEL["OTel batch exporters"]
+    TEL["Sentry client (transport, log batching)"]
   end
 
   subgraph rooms["Per room"]
@@ -136,7 +136,7 @@ flowchart LR
   socket forwarder watch it. The egress accept loop is aborted when the `Proxy`
   handle drops, the resolve queue worker ends when the hub drops, the per-job
   tasks (resolve job, duration/thumbnail, stale refresh) have no shutdown
-  check at all, and the telemetry exporters stop in their guard's `Drop`. All
+  check at all, and the Sentry client closes in its guard's `Drop`. All
   of them end with the process.
 - **No worker in this list records a metric.** The ticker, the sweep, and the
   reclaim pass log counts; none increments a counter or histogram. yt-dlp's
@@ -160,8 +160,8 @@ shutdown calls are in-tree.
 
 | Library | Where configured | Note |
 |---------|------------------|------|
-| `opentelemetry_sdk` batch span/log processors | `crates/telemetry/src/init.rs` `.with_batch_exporter(...)` | export cadence is the library default; `TelemetryGuard::drop` calls `shutdown()` |
-| Browser OTel `BatchSpanProcessor` / `BatchLogRecordProcessor` | `web/app/telemetry/browser.ts` | same; no flush on unload |
+| `sentry` client transport and log batcher | `crates/telemetry/src/init.rs` `sentry::init` | the SDK's own queue and cadence; dropping `TelemetryGuard` closes the client |
+| Browser Sentry client (`@sentry/vue`) transport and log batching | `web/packages/shared/src/telemetry/browser.ts` `Sentry.init` | SDK defaults; the repository adds no flush on unload |
 | `@pinia/colada` | `web/app/main.ts` `app.use(PiniaColada)` with no options | comment states 5 s staleTime and refetch on mount/focus/reconnect |
 | SQL pool maintenance | `crates/store/src/sql/` | the pool type is created there; any idle-reaper behaviour is internal to the library |
 
@@ -169,5 +169,5 @@ shutdown calls are in-tree.
 
 - `docs/architecture/rust/realtime/hub.md` — hub state and fan-out shape
 - `docs/buffering-wait.md` — the wait rules the ticker evaluates
-- `docs/telemetry.md` — exporters and spans
+- `docs/telemetry.md` — Sentry setup and spans
 - `docs/data-model.md` — keys and tables the workers write

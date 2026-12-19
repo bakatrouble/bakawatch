@@ -36,6 +36,7 @@ use bakawatch_store::Store;
 use bakawatch_store::config::StoreArgs;
 use bakawatch_store::repos::media::LocalMediaMeta;
 use bakawatch_store::repos::throttles::LOGIN_MAX_FAILS_PER_IP;
+use bakawatch_telemetry::config::TelemetryArgs;
 
 const PROXY: &str = "10.0.0.2";
 const TRUSTED: &str = "10.0.0.0/8";
@@ -71,6 +72,7 @@ async fn app(trusted: &[&str]) -> (Router, Store) {
         api: api_args.clone(),
         auth,
         media,
+        telemetry: TelemetryArgs::default(),
     };
     let api = config
         .build_api_router(

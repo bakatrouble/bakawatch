@@ -1,7 +1,7 @@
-# System routes, documents, the OTLP proxy, and the WebSocket upgrade
+# System routes, documents, browser telemetry config, and the WebSocket upgrade
 
 `GET /api/health`, `GET /api/ready`, `GET /api/openapi.yaml`, `GET /api/asyncapi.yaml`,
-`GET /api/ws`, `POST /api/otlp/v1/traces`, `POST /api/otlp/v1/logs`, the SPA catch-all, and
+`GET /api/ws`, `GET /api/telemetry`, the SPA catch-all, and
 the `/api` 404 fallback.
 
 ---
@@ -149,29 +149,27 @@ sequenceDiagram
 
 ---
 
-## POST /api/otlp/v1/traces, POST /api/otlp/v1/logs
+## GET /api/telemetry
 
-Same-origin browser proxy to the OTLP collector.
+Browser telemetry config. The page calls it once, after its first render, and starts its
+Sentry client only when `dsn` is not `null`. A failed request is treated as telemetry off.
 
-- **Mounted only** when `TELEMETRY__OTEL_EXPORTER_OTLP_ENDPOINT` is a valid http(s) base URL
-  (`crates/api/src/routes/transport/otlp.rs:router`); otherwise the paths do not exist and answer the
-  `/api` 404 fallback. Merged after `surface`, so the origin guard does not apply; the problem
-  normalizer does (`src/app.rs:build_app`).
-- **Auth**: anonymous. The proxy attaches the collector headers from
-  `OTEL_EXPORTER_OTLP_*HEADERS` per signal (`bakawatch_telemetry::otlp_headers`), replacing
-  any client value for the same header.
-- **Rate limit**: 120/min per IP (`otlp_ip_limit`).
-- **Body cap**: 256 KiB (`OTLP_BODY_LIMIT_BYTES`); a larger body is `413`
-  (`payload_too_large`) before any forwarding.
-- **Responses**: whatever the collector answers (relayed); `413` for an oversized body;
-  `429` over the limit. Exactly two paths are forwarded to `{endpoint}/v1/traces` and
-  `{endpoint}/v1/logs`; there is no path parameter, so no path traversal.
-- Chain: `crates/api/src/routes/transport/otlp.rs:build_router` builds one `axum_reverse_proxy::
-  ReverseProxy` per signal, adds the header middleware, then the `cap_body` middleware and
-  the IP governor.
-- Web: `web/app/telemetry/browser.ts` exports its spans and logs to
-  `/api/otlp/v1/traces` and `/api/otlp/v1/logs` (`TRACES_PATH`, `LOGS_PATH`); `gate.ts`
-  decides whether telemetry is enabled.
+- **Auth**: anonymous. **Rate limit**: none. The route sits in the open part of the `/api`
+  nest, so no session layer applies; `GET` is not one of the methods the origin guard checks.
+- **Response body** (`TelemetryResponse`, `crates/schema/src/http/system.rs`, camelCase):
+  - `dsn`: the public DSN of the browser Sentry project (`TELEMETRY__BROWSER_SENTRY_DSN`),
+    `null` when unset or blank;
+  - `environment`: `TELEMETRY__ENVIRONMENT`, default `production`;
+  - `release`: `BAKAWATCH_GIT_SHA` from the environment, `null` when unset, empty or `unknown`;
+  - `tracesSampleRate`: `TELEMETRY__TRACES_SAMPLE_RATE` clamped to `0..=1`;
+  - `replaysSessionSampleRate`: `TELEMETRY__REPLAYS_SESSION_SAMPLE_RATE` (default `0.1`) clamped to `0..=1`;
+  - `replaysOnErrorSampleRate`: `TELEMETRY__REPLAYS_ON_ERROR_SAMPLE_RATE` (default `1.0`) clamped to `0..=1`.
+- Handler: `crates/api/src/routes/transport/telemetry.rs:telemetry`, reading the `TelemetryArgs`
+  state that `build_api_router` sets from `ApiConfig::telemetry`.
+- Store: none. Always `200`; "telemetry off" is an answer (`dsn: null`), not an error.
+- Consumer: `web/packages/api/src/http/telemetry.ts` (`fetchTelemetryConfig`), called from
+  `web/packages/app/src/main.ts`. The backend never proxies browser telemetry; the browser
+  sends to Sentry directly with this DSN.
 
 ---
 

@@ -153,6 +153,28 @@ pub struct VersionResponse {
     pub revision: String,
 }
 
+/// `GET /api/telemetry` response body: what the browser needs to report to
+/// Sentry. `dsn` is `null` when browser telemetry is off.
+/// @openapi
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryResponse {
+    /// Public DSN of the browser Sentry project; `null` when telemetry is off.
+    pub dsn: Option<String>,
+    /// Sentry `environment` tag.
+    pub environment: String,
+    /// Git revision of the running build, the Sentry `release`; `null` when
+    /// the revision is unknown.
+    pub release: Option<String>,
+    /// Share of transactions sent, 0 to 1.
+    pub traces_sample_rate: f32,
+    /// Share of sessions recorded as a replay, 0 to 1.
+    pub replays_session_sample_rate: f32,
+    /// Share of the other sessions whose replay is kept when an error happens,
+    /// 0 to 1.
+    pub replays_on_error_sample_rate: f32,
+}
+
 /// Valkey reachability as the health and readiness answers report it.
 /// @openapi
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]

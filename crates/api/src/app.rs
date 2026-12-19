@@ -1,7 +1,7 @@
 //! API router assembly: the `/api` nest, and the surface wrapper.
 //!
 //! The binary owns the store connection, the yt-dlp handle, the engine hub,
-//! the WS route, the background tasks, the OTLP proxy, the SPA, and the
+//! the WS route, the background tasks, the SPA, and the
 //! outer layers. This module owns everything under `/api`: it builds the
 //! nested API router with its own 404 fallback. [`surface`] then wraps the
 //! API and the WS route together in the origin guard. The session layer wraps
@@ -18,7 +18,7 @@ use crate::routes::local::{self as local, range as local_range};
 use crate::routes::media::{check as media_check, fonts, proxy, thumbnails};
 use crate::routes::rooms::{self as rooms, create as room_create, my_rooms, playlist};
 use crate::routes::transport::problem::problem_for_status;
-use crate::routes::transport::{health, origin_guard};
+use crate::routes::transport::{health, origin_guard, telemetry};
 use crate::session::session_layer;
 use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::session::store::ValkeySessionStore;
@@ -78,7 +78,7 @@ impl ApiArgs {
     /// The API surface: `router` (the `/api` nest and the WS route) wrapped in
     /// the origin guard. The RFC 9457 normalizer is not applied here: the binary
     /// applies it once to the whole served router (`bakawatch::app::build_app`),
-    /// so the merged OTLP and SPA routes get the problem body too.
+    /// so the merged SPA route gets the problem body too.
     pub fn surface(&self, router: Router) -> Router {
         let origin_guard =
             origin_guard::OriginGuard::from_public_domain(self.public_domain.as_deref());
@@ -122,6 +122,7 @@ impl ApiConfig {
         .map_err(|err| format!("media proxy disabled: {err}"))?;
         let mut api = health::router(health_state)
             .merge(docs)
+            .merge(telemetry::router(self.telemetry.clone()))
             .merge(proxy)
             .merge(thumbnails::router())
             .merge(fonts::router())

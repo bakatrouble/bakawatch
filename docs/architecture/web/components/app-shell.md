@@ -12,28 +12,28 @@ import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 import App from './App.vue';
 import { router } from './router';
-import './style.css';
-import { isTelemetryEnabled } from './telemetry/gate';
+import '@bakawatch/ui/style.css';
+import { isTelemetryEnabled } from '@bakawatch/shared/telemetry/gate.ts';
 ```
 
 Steps, in order:
 
-1. **Telemetry (lines 10-15).** `isTelemetryEnabled()` reads the build/runtime
-   gate. When true, `import('./telemetry/browser')` lazily fetches the
-   OpenTelemetry chunk and then calls `initBrowserTelemetry()`. The import is
-   not awaited, is never done before the first render, and events emitted
-   before the chunk loads are dropped (the comment says this matches the
-   pre-SDK behaviour).
-2. `createApp(App)` creates the application instance from `App.vue`.
-3. `createPinia()` creates the Pinia instance; `app.use(pinia)` registers it.
+1. `createApp(App)` creates the application instance from `App.vue`.
+2. `createPinia()` creates the Pinia instance; `app.use(pinia)` registers it.
    `stores/*` are only usable after this.
-4. `app.use(PiniaColada)` registers the Pinia Colada query/mutation cache with
+3. `app.use(PiniaColada)` registers the Pinia Colada query/mutation cache with
    default options (5 s stale time, refetch on mount/focus/reconnect, per the
    code comment; no custom plugins).
-5. `app.use(router)` registers the vue-router instance exported by
+4. `app.use(router)` registers the vue-router instance exported by
    `router/index.ts`. Route components are lazy `import()` functions, so each
    page is its own chunk.
-6. `app.mount('#app')` mounts into the `#app` element of `web/index.html`.
+5. `app.mount('#app')` mounts into the `#app` element of `web/index.html`.
+6. **Telemetry (after mount).** Runs after `app.mount('#app')`, never before the first
+   render. When `isTelemetryEnabled()` is true it imports
+   `@bakawatch/api/http/telemetry.ts` and `@bakawatch/shared/telemetry/browser.ts`,
+   calls `fetchTelemetryConfig()` (`GET /api/telemetry`), and calls
+   `initBrowserTelemetry(app, router, config)` only when the answer's `dsn` is not `null`.
+   The chain is not awaited. Events emitted before the SDK starts are dropped.
 
 Bootstrap sequence:
 
@@ -41,26 +41,28 @@ Bootstrap sequence:
 sequenceDiagram
     participant HTML as "index.html"
     participant Main as "main.ts"
-    participant Gate as "telemetry/gate.ts"
-    participant Otel as "telemetry/browser.ts (chunk)"
     participant Vue as "Vue app"
+    participant Gate as "telemetry/gate.ts"
+    participant Sdk as "telemetry/browser.ts (chunk)"
     HTML->>Main: load module
-    Main->>Gate: isTelemetryEnabled()
-    alt telemetry enabled
-        Main-)Otel: dynamic import (not awaited)
-        Otel-->>Main: initBrowserTelemetry()
-    end
     Main->>Vue: createApp(App)
     Main->>Vue: use(pinia)
     Main->>Vue: use(PiniaColada)
     Main->>Vue: use(router)
     Main->>Vue: mount('#app')
     Vue->>Vue: App.vue setup + router-view
+    Main->>Gate: isTelemetryEnabled()
+    alt telemetry enabled
+        Main-)Sdk: dynamic import + fetchTelemetryConfig() (not awaited)
+        Sdk-->>Main: initBrowserTelemetry(app, router, config) when dsn is set
+    end
 ```
 
-Error handling: none in `main.ts`. A failure in `initBrowserTelemetry` is not
-caught (the `.then` has no rejection handler); a failure in any `app.use` or in
-`mount` propagates as an uncaught error.
+Error handling: `fetchTelemetryConfig` catches its own errors and answers `null`
+(telemetry stays off). `main.ts` adds no handler to the telemetry promise chain, so a
+rejected import surfaces as an unhandled rejection; `initBrowserTelemetry` wraps its
+start in `guarded(...)`. A failure in any `app.use` or in `mount` propagates as an
+uncaught error.
 
 ## `App.vue` — application shell
 

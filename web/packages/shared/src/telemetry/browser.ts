@@ -1,300 +1,189 @@
 /**
- * Browser telemetry: OpenTelemetry traces and logs shipped to
- * SigNoz through the backend's same-origin OTLP proxy.
+ * Browser telemetry: Sentry traces, logs and errors sent straight to the
+ * browser Sentry project.
  *
- * - Traces: WebTracerProvider + BatchSpanProcessor + OTLP/HTTP exporter at
- *   `<origin>/api/otlp/v1/traces`
- * - Logs: LoggerProvider + BatchLogRecordProcessor + OTLP/HTTP exporter at
- *   `<origin>/api/otlp/v1/logs`
- * - Instrumentations: document load, fetch (same-origin `/api/` only).
- *   WebSocket frames are intentionally not instrumented in this change.
- * - Enabled only in production builds or when `VITE_OTEL=1`.
- * - Log verbosity: `VITE_OTEL_LEVEL=debug` enables debug-level event logs
+ * - Where to report comes from the server (`GET /api/telemetry`, fetched by
+ *   the caller): DSN, environment, release and sampling. No DSN, no SDK.
+ * - Traces: page loads and router navigations (named after the route), plus
+ *   fetch spans. `sentry-trace` and `baggage` go to same-origin requests
+ *   only, so the backend's `http.server` span continues the page's trace.
+ * - Logs: the events from ./events.ts, through `Sentry.logger`.
+ * - Errors: uncaught errors, unhandled rejections and Vue errors become
+ *   Sentry issues.
+ * - Session replay: a share of sessions, and the session of an error. Text and
+ *   media are recorded as they are (this is a personal debugging tool); form
+ *   inputs stay masked, so typed passwords never leave. The redaction hooks
+ *   below do not see replay content.
+ * - Enabled only in production builds or when `VITE_TELEMETRY=1`.
+ * - Log verbosity: `VITE_TELEMETRY_LEVEL=debug` enables debug-level event logs
  *   (sync decisions, seek-preview transitions, presence/ preference cadence);
  *   the default (`info` or unset) ships info and above only.
- * - A 404 from the proxy (telemetry off on the server) disables exporting
- *   silently: no console spam, no retries.
+ * - Everything that leaves goes through ./redact.ts first.
+ *
+ * The SDK starts after the first render, so the Vue integration logs a
+ * dev-only notice that the app is already mounted; only the root render span
+ * is lost, errors and routes are unaffected.
  */
 
-import { type Logger, SeverityNumber, SpanStatusCode, logs, trace } from '@opentelemetry/api';
-import { DocumentLoadInstrumentation } from '@opentelemetry/browser-instrumentation/experimental/document-load';
-import { FetchInstrumentation } from '@opentelemetry/browser-instrumentation/experimental/fetch';
-import { ZoneContextManager } from '@opentelemetry/context-zone';
-import { type ExportResult, ExportResultCode } from '@opentelemetry/core';
-import { OTLPLogExporter } from '@opentelemetry/exporter-logs-otlp-http';
-import { OTLPTraceExporter } from '@opentelemetry/exporter-trace-otlp-http';
-import { resourceFromAttributes } from '@opentelemetry/resources';
-import {
-    BatchLogRecordProcessor,
-    type LogRecordExporter,
-    LoggerProvider,
-    type ReadableLogRecord,
-} from '@opentelemetry/sdk-logs';
-import {
-    BatchSpanProcessor,
-    type ReadableSpan,
-    type SpanExporter,
-    WebTracerProvider,
-} from '@opentelemetry/sdk-trace-web';
-import { useEventListener } from '@vueuse/core';
+import * as Sentry from '@sentry/vue';
+import type { App } from 'vue';
 
 import { guarded } from '../utils/guard.ts';
-import { type TelemetryLevel, isTelemetryEnabled, setTelemetryEmitter } from './gate';
+import { type TelemetryLevel, setTelemetryEmitter, setTelemetrySpanRecorder } from './gate';
 import { redactText, sanitizeAttributes, stripQuery } from './redact';
 
-const SERVICE_NAME = 'bakawatch-web';
-// No service.version: package.json is an unreleased 0.0.0 placeholder and the
-// repo has no vite define or import.meta.env version wiring, so the version is
-// omitted rather than shipping a misleading value.
-const TRACES_PATH = '/api/otlp/v1/traces';
-const LOGS_PATH = '/api/otlp/v1/logs';
-const API_PATH_PATTERN = /\/api\//;
-const OTLP_PROXY_PATTERN = /\/api\/otlp\//;
+/** What `GET /api/telemetry` answers when browser telemetry is on. */
+export interface BrowserTelemetryConfig {
+    dsn: string;
+    environment: string;
+    release: string | null;
+    tracesSampleRate: number;
+    replaysSessionSampleRate: number;
+    replaysOnErrorSampleRate: number;
+}
+
+/** The part of the Vue router the tracing integration reads. */
+type TracingRouter = NonNullable<Parameters<typeof Sentry.browserTracingIntegration>[0]>['router'];
 
 let started = false;
-let appLogger: Logger | undefined = undefined;
 
-function isNotFoundError(error: unknown): boolean {
-    if (typeof error === 'object' && error !== null) {
-        const record = error as { code?: unknown; message?: unknown };
-        if (record.code === 404) {
-            return true;
-        }
-        if (typeof record.message === 'string' && record.message.includes('404')) {
-            return true;
-        }
-    }
-    return false;
-}
+const URL_KEYS = ['url', 'http.url', 'url.full', 'http.query', 'http.fragment'] as const;
 
-type ExportCallback = (result: ExportResult) => void;
-
-/**
- * Wraps an OTLP exporter so a 404 from the proxy (telemetry disabled on the
- * server) permanently and silently disables that signal. Later exports resolve
- * successfully without touching the network, so the batch processors stay
- * quiet instead of retrying forever.
- */
-class SilencingSpanExporter implements SpanExporter {
-    private disabled = false;
-    private readonly inner: SpanExporter;
-
-    constructor(inner: SpanExporter) {
-        this.inner = inner;
-    }
-
-    export(spans: ReadableSpan[], resultCallback: ExportCallback): void {
-        if (this.disabled) {
-            resultCallback({ code: ExportResultCode.SUCCESS });
-            return;
-        }
-        this.inner.export(spans, (result) => {
-            if (result.code === ExportResultCode.FAILED && isNotFoundError(result.error)) {
-                this.disabled = true;
-            }
-            resultCallback(result);
-        });
-    }
-
-    shutdown(): Promise<void> {
-        return this.inner.shutdown();
-    }
-}
-
-class SilencingLogExporter implements LogRecordExporter {
-    private disabled = false;
-    private readonly inner: LogRecordExporter;
-
-    constructor(inner: LogRecordExporter) {
-        this.inner = inner;
-    }
-
-    export(records: ReadableLogRecord[], resultCallback: ExportCallback): void {
-        if (this.disabled) {
-            resultCallback({ code: ExportResultCode.SUCCESS });
-            return;
-        }
-        this.inner.export(records, (result) => {
-            if (result.code === ExportResultCode.FAILED && isNotFoundError(result.error)) {
-                this.disabled = true;
-            }
-            resultCallback(result);
-        });
-    }
-
-    shutdown(): Promise<void> {
-        return this.inner.shutdown();
-    }
-
-    forceFlush(): Promise<void> {
-        return this.inner.forceFlush();
-    }
-}
-
-function errorParts(error: unknown): { name: string; message: string; stack?: string } {
-    if (error instanceof Error) {
-        return { message: error.message, name: error.name || 'Error', stack: error.stack };
-    }
-    return { message: String(error), name: 'UnknownError' };
-}
-
-interface ErrorSpan {
-    kind: string;
-    message: string;
-    name: string;
-    safeBody: string;
-    stack?: string;
-}
-
-function recordErrorSpan(span: ErrorSpan): void {
-    const tracer = trace.getTracer(SERVICE_NAME);
-    const errorSpan = tracer.startSpan('browser.error');
-    errorSpan.setAttribute('error.kind', span.kind);
-    errorSpan.setAttribute('error.type', redactText(span.name));
-    errorSpan.recordException({
-        message: redactText(span.message),
-        name: span.name,
-        stack: span.stack ? redactText(span.stack) : undefined,
-    });
-    errorSpan.setStatus({ code: SpanStatusCode.ERROR, message: span.safeBody });
-    errorSpan.end();
-}
-
-function emitErrorLog(kind: string, name: string, safeBody: string): void {
-    appLogger?.emit({
-        attributes: sanitizeAttributes({ 'error.kind': kind, 'error.type': name }),
-        body: safeBody,
-        severityNumber: SeverityNumber.ERROR,
-        severityText: 'ERROR',
-    });
-}
-
-/** Report an uncaught error both as a span exception event and a log record. */
-function reportError(kind: string, error: unknown): void {
-    const { name, message, stack } = errorParts(error);
-    const safeBody = redactText(`${name}: ${message}`);
-    // Telemetry must never break the app: a failure is logged, not thrown.
-    guarded(
-        'telemetry: could not record the error span',
-        () => recordErrorSpan({ kind, message, name, safeBody, stack }),
-        undefined,
-    );
-    guarded(
-        'telemetry: could not emit the error log',
-        () => emitErrorLog(kind, name, safeBody),
-        undefined,
-    );
-}
-
-function listenForErrors(): void {
-    useEventListener(window, 'error', (event) => {
-        reportError('uncaught-error', event.error ?? event.message);
-    });
-    useEventListener(window, 'unhandledrejection', (event) => {
-        reportError('unhandled-rejection', event.reason);
-    });
-}
-
-function severityForLevel(level: TelemetryLevel): {
-    severityNumber: SeverityNumber;
-    severityText: string;
-} {
-    switch (level) {
-        case 'debug': {
-            return { severityNumber: SeverityNumber.DEBUG, severityText: 'DEBUG' };
-        }
-        case 'warn': {
-            return { severityNumber: SeverityNumber.WARN, severityText: 'WARN' };
-        }
-        case 'error': {
-            return { severityNumber: SeverityNumber.ERROR, severityText: 'ERROR' };
-        }
-        default: {
-            return { severityNumber: SeverityNumber.INFO, severityText: 'INFO' };
-        }
-    }
-}
-
-/** Writes one event log through the OTLP log pipeline (the gate lives in ./gate.ts). */
-function emitLog(event: string, attributes: Record<string, unknown>, level: TelemetryLevel): void {
-    if (!appLogger) {
+function redactUrls(data: Record<string, unknown> | undefined): void {
+    if (data === undefined) {
         return;
     }
-    const { severityNumber, severityText } = severityForLevel(level);
-    appLogger.emit({
-        attributes: { 'event.name': event, ...sanitizeAttributes(attributes) },
-        body: redactText(event),
-        severityNumber,
-        severityText,
-    });
-}
-
-type TelemetryResource = ReturnType<typeof resourceFromAttributes>;
-
-function startTracing(resource: TelemetryResource): void {
-    const traceExporter = new SilencingSpanExporter(
-        new OTLPTraceExporter({ url: `${location.origin}${TRACES_PATH}` }),
-    );
-    const tracerProvider = new WebTracerProvider({
-        resource,
-        spanProcessors: [new BatchSpanProcessor(traceExporter)],
-    });
-    tracerProvider.register({ contextManager: new ZoneContextManager() });
-}
-
-function startLogging(resource: TelemetryResource): void {
-    const logExporter = new SilencingLogExporter(
-        new OTLPLogExporter({ url: `${location.origin}${LOGS_PATH}` }),
-    );
-    const loggerProvider = new LoggerProvider({
-        processors: [new BatchLogRecordProcessor({ exporter: logExporter })],
-        resource,
-    });
-    logs.setGlobalLoggerProvider(loggerProvider);
-    appLogger = loggerProvider.getLogger(SERVICE_NAME);
-    setTelemetryEmitter(emitLog);
-}
-
-function requestUrl(request: unknown): string | undefined {
-    if (typeof request === 'string') {
-        return request;
+    for (const key of URL_KEYS) {
+        const value = data[key];
+        if (typeof value === 'string') {
+            data[key] = stripQuery(value);
+        }
     }
-    return request instanceof Request ? request.url : undefined;
 }
 
-function installInstrumentations(): void {
-    // The browser-instrumentation classes share one base class that starts patching on
-    // enable(), so they are enabled directly instead of through registerInstrumentations.
-    new DocumentLoadInstrumentation().enable();
-    new FetchInstrumentation({
-        // Redact query strings; request/response bodies are never read.
-        applyCustomAttributesOnSpan: (span, request) => {
-            const rawUrl = requestUrl(request);
-            if (typeof rawUrl === 'string') {
-                span.setAttribute('http.url', stripQuery(rawUrl));
-            }
+/** Redact the text of an error or transaction event in place. */
+function redactEvent<E extends Sentry.Event>(event: E): E {
+    if (typeof event.message === 'string') {
+        event.message = redactText(event.message);
+    }
+    for (const exception of event.exception?.values ?? []) {
+        if (typeof exception.value === 'string') {
+            exception.value = redactText(exception.value);
+        }
+    }
+    if (event.request?.url !== undefined) {
+        event.request.url = stripQuery(event.request.url);
+    }
+    if (event.extra !== undefined) {
+        event.extra = sanitizeAttributes(event.extra);
+    }
+    return event;
+}
+
+function redactBreadcrumb(breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrumb {
+    if (typeof breadcrumb.message === 'string') {
+        breadcrumb.message = redactText(breadcrumb.message);
+    }
+    redactUrls(breadcrumb.data);
+    if (breadcrumb.data !== undefined) {
+        breadcrumb.data = sanitizeAttributes(breadcrumb.data);
+    }
+    return breadcrumb;
+}
+
+function redactLog(log: Sentry.Log): Sentry.Log {
+    log.message = redactText(String(log.message));
+    if (log.attributes !== undefined) {
+        log.attributes = sanitizeAttributes(log.attributes);
+    }
+    return log;
+}
+
+type StaticSpan = Parameters<Parameters<typeof Sentry.withStaticSpan>[0]>[0];
+
+function redactSpan(span: StaticSpan): StaticSpan {
+    if (span.description !== undefined) {
+        span.description = redactText(span.description);
+    }
+    redactUrls(span.data);
+    return span;
+}
+
+/** Writes one event log through the Sentry log pipeline (the gate lives in ./gate.ts). */
+function emitLog(event: string, attributes: Record<string, unknown>, level: TelemetryLevel): void {
+    Sentry.logger[level](redactText(event), {
+        'event.name': event,
+        ...sanitizeAttributes(attributes),
+    });
+}
+
+/** One short span as its own root; returns its trace id. */
+function recordSpan(
+    name: string,
+    attributes: Record<string, string | number | boolean>,
+    failed: boolean,
+): string {
+    return Sentry.startSpan(
+        {
+            attributes: sanitizeAttributes(attributes) as Record<string, string | number | boolean>,
+            forceTransaction: true,
+            name,
+            op: 'ui',
         },
-        // Never trace the telemetry proxy itself (feedback loop).
-        ignoreUrls: [OTLP_PROXY_PATTERN],
-        // Propagate W3C traceparent to same-origin backend API calls only.
-        propagateTraceHeaderCorsUrls: [API_PATH_PATTERN],
-    }).enable();
-    listenForErrors();
+        (span) => {
+            if (failed) {
+                span.setStatus({ code: 2, message: name });
+            }
+            return span.spanContext().traceId;
+        },
+    );
 }
 
-export function initBrowserTelemetry(): void {
-    if (started || typeof window === 'undefined' || !isTelemetryEnabled()) {
+/**
+ * Start the Sentry client. A no-op in a build with telemetry off and after the
+ * first call. Telemetry must never break the app: a failure is logged, not thrown.
+ */
+export function initBrowserTelemetry(
+    app: App,
+    router: TracingRouter,
+    config: BrowserTelemetryConfig,
+): void {
+    if (started || typeof window === 'undefined') {
         return;
     }
     started = true;
-    // Telemetry must never break the app: a failure is logged, not thrown.
     guarded(
         'telemetry: browser telemetry did not start',
         () => {
-            const resource = resourceFromAttributes({ 'service.name': SERVICE_NAME });
-            startTracing(resource);
-            startLogging(resource);
-            installInstrumentations();
+            Sentry.init({
+                app,
+                beforeBreadcrumb: redactBreadcrumb,
+                beforeSend: redactEvent,
+                beforeSendLog: redactLog,
+                beforeSendSpan: Sentry.withStaticSpan(redactSpan),
+                beforeSendTransaction: redactEvent,
+                // Cookies, headers, bodies, query strings and user info never leave the browser.
+                dataCollection: {
+                    cookies: false,
+                    httpBodies: [],
+                    httpHeaders: false,
+                    urlQueryParams: false,
+                    userInfo: false,
+                },
+                dsn: config.dsn,
+                environment: config.environment,
+                integrations: [
+                    Sentry.browserTracingIntegration({ router }),
+                    Sentry.replayIntegration({ blockAllMedia: false, maskAllText: false }),
+                ],
+                release: config.release ?? undefined,
+                replaysOnErrorSampleRate: config.replaysOnErrorSampleRate,
+                replaysSessionSampleRate: config.replaysSessionSampleRate,
+                traceLifecycle: 'static',
+                tracesSampleRate: config.tracesSampleRate,
+            });
+            setTelemetryEmitter(emitLog);
+            setTelemetrySpanRecorder(recordSpan);
         },
         undefined,
     );

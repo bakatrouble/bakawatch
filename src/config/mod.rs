@@ -76,7 +76,7 @@ pub struct ServeArgs {
     /// Local auth, anonymous access, and OIDC.
     pub auth: AuthArgs,
 
-    /// OTLP exporter, service name, and log filter.
+    /// Sentry DSNs, environment, sampling and log filter.
     pub telemetry: TelemetryArgs,
 
     /// Public domain and embed settings.
@@ -167,7 +167,7 @@ impl ServeArgs {
              ytdlp_timeout_ms={} egress_listen={} youtube_iframe_default={} \
              room_limits=({}/{}/{}) playlist_import_max_items={} password_min_length={} valkey_op_timeout_ms={} temp_room_sweep_interval_secs={} \
              proxy_allow_private_hosts={:?} jellyfin_servers={} proxy={{http:{},https:{},no_proxy:{}}} \
-             oidc_enabled={} local_auth_enabled={} allow_anonymous={} otel={{endpoint_set:{},service:{:?}}} log_filter={:?}",
+             oidc_enabled={} local_auth_enabled={} allow_anonymous={} sentry={{backend_dsn_set:{},browser_dsn_set:{},environment:{:?}}} log_filter={:?}",
             self.port,
             self.redacted_valkey_url(),
             self.api.public_domain,
@@ -194,8 +194,9 @@ impl ServeArgs {
             self.auth.oidc_enabled(),
             self.auth.local_auth_enabled,
             self.auth.allow_anonymous,
-            self.telemetry.otlp_endpoint().is_some(),
-            self.telemetry.otel_service_name,
+            self.telemetry.backend_dsn().is_some(),
+            self.telemetry.browser_dsn().is_some(),
+            self.telemetry.environment_name(),
             self.telemetry.log_directive(),
         )
     }

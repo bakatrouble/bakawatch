@@ -44,7 +44,7 @@ sequenceDiagram
         M->>DB: Store::connect(valkey, sql)
         M->>H: RoomHub::new(store).with_serve_config
         M->>M: spawn resolve reclaim + room sweep
-        M->>R: build_api_router + ws + otlp + spa
+        M->>R: build_api_router + ws + spa
         M->>AX: serve with connect info
         AX->>AX: wait_for_shutdown_signal then hub.drain()
         AX-->>OS: graceful stop
