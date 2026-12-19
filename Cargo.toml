@@ -28,20 +28,20 @@ axum = { version = "=0.8.9", features = ["ws"] }
 problemdetails = { version = "0.7.0", features = ["axum"] }
 futures-util = "=0.3.34"
 governor = "=0.10.4"
-clap = { version = "=4.6.8", features = ["derive", "env"] }
-tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "net", "process", "io-util", "signal"] }
-tracing = "0.1.44"
-tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+clap = { version = "=4.6.10", features = ["derive", "env"] }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "net", "process", "io-util", "signal"] }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
 rune-config = { version = "=0.2.0" }
-http = "=1.5.0"
+http = "=1.6.0"
 url = "=2.5.9"
-ipnet = "=2.12.2"
-bytes = "=1.12.1"
+ipnet = "=2.12.3"
+bytes = "=1.12.2"
 http-body-util = "=0.1.5"
-hyper = { version = "=1.12.0", features = ["client", "server", "http1"] }
-hyper-util = { version = "=0.1.21", features = ["tokio"] }
+hyper = { version = "=1.13.1", features = ["client", "server", "http1"] }
+hyper-util = { version = "=0.1.22", features = ["tokio"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls", "hickory-dns"] }
 thiserror = "2.0.21"
 tower_governor = "=0.8.0"
@@ -51,14 +51,14 @@ oauth2 = "=5.0.0"
 tower-sessions = "=0.15.0"
 time = { version = "=0.3.55", features = ["serde-well-known"] }
 async-trait = "=0.1.92"
-rand = "=0.10.4"
+rand = "=0.10.5"
 uuid = { version = "=1.29.3", features = ["v4", "serde"] }
 rslock = { version = "=0.10.0", features = ["tokio-comp"] }
 num-traits = "=0.2.19"
 rpassword = "=7.5.5"
 base64 = "=0.23.1"
-sha2 = "=0.11.1"
-tower-http = { version = "=0.6.11", features = ["compression-gzip"] }
+sha2 = "=0.11.3"
+tower-http = { version = "=0.7.1", features = ["compression-gzip"] }
 criterion = "=0.8.2"
 yt-dlp = { git = "https://github.com/bakatrouble/yt-dlp", branch = "bakasync/proxy-fixes", default-features = false, features = ["cache-redis", "hooks", "statistics", "rustls", "hickory-dns"] }
 m3u8-rs = "=6.0.1"
@@ -68,17 +68,17 @@ axum-vite-spa-bundle = { version = "1.3.0", default-features = false }
 flate2 = "=1.1.11"
 sentry = { version = "0.49.6", default-features = false, features = ["backtrace", "contexts", "logs", "panic", "reqwest", "rustls", "tracing"] }
 rustls = "0.23"
-redis = { version = "=1.8.2", features = ["tokio-comp", "connection-manager", "tokio-rustls-comp"] }
+redis = { version = "=1.8.5", features = ["tokio-comp", "connection-manager", "tokio-rustls-comp"] }
 sea-orm = { version = "2.0.4", default-features = false, features = ["macros", "sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls", "with-time", "with-uuid"] }
 sea-orm-migration = { version = "2.0.4", default-features = false, features = ["sqlx-sqlite", "sqlx-postgres", "runtime-tokio-rustls"] }
 petname = { version = "=3.2.0", default-features = false, features = ["default-words", "default-rng"] }
 oas-forge = "=0.2.1"
-serde-saphyr = { version = "=2.0.0", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "=3.1.0", default-features = false, features = ["deserialize"] }
 tempfile = "3"
-testcontainers = "=0.28.0"
-ctor = "=0.8.0"
+testcontainers = "=0.29.2"
+dtor = "=1.0.8"
 tower = { version = "0.5.3", features = ["util"] }
-tokio-tungstenite = "=0.29.0"
+tokio-tungstenite = "=0.30.0"
 hmac = "=0.13.0"
 
 [dependencies]

@@ -3,10 +3,10 @@
 //! [`valkey_test_url`] returns `VALKEY_TEST_URL` when it is set. Otherwise it
 //! starts one `valkey/valkey` container for the test process (testcontainers,
 //! needs Docker) and returns its URL. The container is stopped and removed when
-//! the process exits, normally or not (`ctor` `dtor`; Ctrl-C and SIGTERM are
+//! the process exits, normally or not (`dtor`; Ctrl-C and SIGTERM are
 //! covered by testcontainers' watchdog).
 //!
-//! This crate exists apart from `bakawatch-store` because `ctor`'s `dtor`
+//! This crate exists apart from `bakawatch-store` because the `dtor`
 //! macro needs `unsafe`, which the store's lint table forbids.
 
 use std::sync::{Mutex, OnceLock};
@@ -52,7 +52,7 @@ pub fn valkey_test_url() -> String {
 }
 
 /// Removes the process's container when the test process exits.
-#[ctor::dtor]
+#[dtor::dtor(unsafe)]
 fn stop_valkey_container() {
     if let Ok(mut slot) = VALKEY_CONTAINER.lock()
         && let Some(container) = slot.take()

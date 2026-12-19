@@ -8,9 +8,9 @@ description = "Test-only: one Valkey container per test process, stopped at exit
 
 [dependencies]
 testcontainers = { workspace = true, features = ["blocking", "watchdog"] }
-ctor = { workspace = true, features = ["dtor"] }
+dtor.workspace = true
 
-# Own lint table on purpose: the `dtor` macro in `ctor` expands to
+# Own lint table on purpose: the `dtor` macro expands to
 # `#[allow(unsafe_code)]`, which the workspace `forbid` rejects. This crate is
 # test-only and never linked into release builds.
 [lints.rust]
