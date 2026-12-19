@@ -161,6 +161,9 @@ pub struct VersionResponse {
 pub struct TelemetryResponse {
     /// Public DSN of the browser Sentry project; `null` when telemetry is off.
     pub dsn: Option<String>,
+    /// Same-origin path the browser posts its envelopes to (the Sentry
+    /// `tunnel` option); `null` when telemetry is off.
+    pub tunnel: Option<String>,
     /// Sentry `environment` tag.
     pub environment: String,
     /// Git revision of the running build, the Sentry `release`; `null` when

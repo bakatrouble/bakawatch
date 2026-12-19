@@ -10,11 +10,17 @@ export async function fetchTelemetryConfig(): Promise<BrowserTelemetryConfig | n
     try {
         const result = await telemetrySdk();
         const body = result.data;
-        if (result.error !== undefined || body === undefined || body.dsn === null) {
+        if (
+            result.error !== undefined ||
+            body === undefined ||
+            body.dsn === null ||
+            body.tunnel === null
+        ) {
             return null;
         }
         return {
             dsn: body.dsn,
+            tunnel: body.tunnel,
             environment: body.environment,
             release: body.release,
             replaysOnErrorSampleRate: body.replaysOnErrorSampleRate,

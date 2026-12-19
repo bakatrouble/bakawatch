@@ -5,3 +5,4 @@ pub mod health;
 pub mod origin_guard;
 pub mod problem;
 pub mod telemetry;
+pub mod tunnel;

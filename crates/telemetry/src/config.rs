@@ -16,6 +16,7 @@
 use serde::Deserialize;
 
 use crate::init::TelemetryConfig;
+use crate::tunnel::TunnelTarget;
 
 /// Sentry projects, environment, sampling and log filter.
 #[derive(Debug, Clone, Deserialize)]
@@ -85,6 +86,12 @@ impl TelemetryArgs {
     #[must_use]
     pub fn browser_dsn(&self) -> Option<String> {
         non_blank(self.browser_sentry_dsn.as_deref())
+    }
+
+    /// The browser tunnel's target; `None` without a valid browser DSN.
+    #[must_use]
+    pub fn browser_tunnel(&self) -> Option<TunnelTarget> {
+        self.browser_dsn().and_then(|dsn| TunnelTarget::new(&dsn))
     }
 
     /// Log filter as configured (`TELEMETRY__LOG_FILTER`, default `info`).

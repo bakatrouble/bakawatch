@@ -23,6 +23,7 @@ vi.mock('@sentry/vue', () => sentry);
 
 const config = {
     dsn: 'https://k@sentry.example/2',
+    tunnel: '/api/otlp/v1/traces',
     environment: 'staging',
     release: 'abc123',
     replaysOnErrorSampleRate: 1,
@@ -73,6 +74,7 @@ describe('initBrowserTelemetry', () => {
             replaysOnErrorSampleRate: 1,
             replaysSessionSampleRate: 0.1,
             traceLifecycle: 'static',
+            tunnel: '/api/otlp/v1/traces',
             tracesSampleRate: 0.25,
         });
     });

@@ -1494,6 +1494,10 @@ export type TelemetryResponse = {
      */
     dsn: string | null;
     /**
+     * Same-origin path the browser posts its envelopes to (the Sentry `tunnel` option); `null` when telemetry is off.
+     */
+    tunnel: string | null;
+    /**
      * Sentry `environment` tag.
      */
     environment: string;

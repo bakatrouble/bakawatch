@@ -1,9 +1,11 @@
 /**
- * Browser telemetry: Sentry traces, logs and errors sent straight to the
- * browser Sentry project.
+ * Browser telemetry: Sentry traces, logs, errors and replays for the browser
+ * Sentry project.
  *
  * - Where to report comes from the server (`GET /api/telemetry`, fetched by
- *   the caller): DSN, environment, release and sampling. No DSN, no SDK.
+ *   the caller): DSN, tunnel, environment, release and sampling. No DSN, no SDK.
+ * - Everything goes through the server's tunnel (same-origin), which forwards
+ *   to the Sentry project: content blockers drop direct Sentry requests.
  * - Traces: page loads and router navigations (named after the route), plus
  *   fetch spans. `sentry-trace` and `baggage` go to same-origin requests
  *   only, so the backend's `http.server` span continues the page's trace.
@@ -35,6 +37,8 @@ import { redactText, sanitizeAttributes, stripQuery } from './redact';
 /** What `GET /api/telemetry` answers when browser telemetry is on. */
 export interface BrowserTelemetryConfig {
     dsn: string;
+    /** Same-origin path the SDK posts envelopes to, so content blockers see no Sentry URL. */
+    tunnel: string;
     environment: string;
     release: string | null;
     tracesSampleRate: number;
@@ -177,6 +181,7 @@ export function initBrowserTelemetry(
                     Sentry.replayIntegration({ blockAllMedia: false, maskAllText: false }),
                 ],
                 release: config.release ?? undefined,
+                tunnel: config.tunnel,
                 replaysOnErrorSampleRate: config.replaysOnErrorSampleRate,
                 replaysSessionSampleRate: config.replaysSessionSampleRate,
                 traceLifecycle: 'static',

@@ -3712,6 +3712,13 @@ components:
           - string
           - "null"
           description: Public DSN of the browser Sentry project; `null` when telemetry is off.
+        tunnel:
+          type:
+          - string
+          - "null"
+          description: >-
+            Same-origin path the browser posts its envelopes to (the Sentry `tunnel`
+            option); `null` when telemetry is off.
         environment:
           type: string
           description: Sentry `environment` tag.
@@ -3736,6 +3743,7 @@ components:
           description: Share of the other sessions whose replay is kept when an error happens, 0 to 1.
       required:
       - dsn
+      - tunnel
       - environment
       - release
       - tracesSampleRate

@@ -7,3 +7,4 @@ mod playlist;
 mod rooms;
 mod telemetry;
 mod thumbnails;
+mod tunnel;

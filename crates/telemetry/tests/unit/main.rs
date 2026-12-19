@@ -8,3 +8,4 @@ mod http_span;
 mod init;
 mod redact;
 mod scrub;
+mod tunnel;

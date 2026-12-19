@@ -11,6 +11,7 @@ describe('fetchTelemetryConfig', () => {
         telemetryMock.mockResolvedValueOnce({
             data: {
                 dsn: 'https://k@sentry.example/2',
+                tunnel: '/api/otlp/v1/traces',
                 environment: 'staging',
                 release: 'abc123',
                 replaysOnErrorSampleRate: 1,
@@ -21,6 +22,7 @@ describe('fetchTelemetryConfig', () => {
         });
         await expect(fetchTelemetryConfig()).resolves.toEqual({
             dsn: 'https://k@sentry.example/2',
+            tunnel: '/api/otlp/v1/traces',
             environment: 'staging',
             release: 'abc123',
             replaysOnErrorSampleRate: 1,
@@ -33,6 +35,7 @@ describe('fetchTelemetryConfig', () => {
         telemetryMock.mockResolvedValueOnce({
             data: {
                 dsn: null,
+                tunnel: null,
                 environment: 'production',
                 release: null,
                 replaysOnErrorSampleRate: 1,

@@ -2,13 +2,14 @@ import { expect, test } from '@playwright/test';
 
 import { createRandomRoom } from './support/helpers';
 
-const SENTRY_ORIGIN = 'http://sentry.invalid';
+const TUNNEL = '**/api/otlp/v1/traces';
 
 test('the browser reports to the Sentry project the server names', async ({ page }) => {
     await page.route('**/api/telemetry', (route) =>
         route.fulfill({
             json: {
-                dsn: `http://publickey@sentry.invalid/2`,
+                dsn: 'http://publickey@sentry.invalid/2',
+                tunnel: '/api/otlp/v1/traces',
                 environment: 'e2e',
                 release: null,
                 replaysOnErrorSampleRate: 1,
@@ -18,7 +19,7 @@ test('the browser reports to the Sentry project the server names', async ({ page
         }),
     );
     const itemTypes = new Set<string>();
-    await page.route(`${SENTRY_ORIGIN}/**`, async (route) => {
+    await page.route(TUNNEL, async (route) => {
         const request = route.request();
         if (request.method() === 'POST') {
             const body = request.postDataBuffer()?.toString('latin1') ?? '';
@@ -38,7 +39,7 @@ test('the browser reports to the Sentry project the server names', async ({ page
     });
 
     await createRandomRoom(page);
-    // A page load is a transaction, the SDK's log buffer flushes as logs, and
+    // The envelopes go to the same-origin tunnel. A page load is a transaction, the SDK's log buffer flushes as logs, and
     // a session replay starts with its first segment.
     await expect
         .poll(() => [...itemTypes].toSorted(), { timeout: 30_000 })
@@ -47,7 +48,7 @@ test('the browser reports to the Sentry project the server names', async ({ page
 
 test('the browser starts nothing when the server names no browser project', async ({ page }) => {
     let sent = 0;
-    await page.route(`${SENTRY_ORIGIN}/**`, (route) => {
+    await page.route(TUNNEL, (route) => {
         sent += 1;
         return route.abort();
     });

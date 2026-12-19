@@ -29,6 +29,7 @@ async fn off_without_a_browser_dsn() {
     })
     .await;
     assert!(body["dsn"].is_null());
+    assert!(body["tunnel"].is_null());
     assert_eq!(body["environment"], "production");
 }
 
@@ -45,6 +46,7 @@ async fn reports_the_browser_project_and_sampling() {
     .await;
     assert_eq!(body["dsn"], "https://k@sentry.example/2");
     assert_eq!(body["environment"], "staging");
+    assert_eq!(body["tunnel"], "/api/otlp/v1/traces");
     // Out-of-range sampling is clamped for the page too.
     assert_eq!(body["tracesSampleRate"], 1.0);
     assert_eq!(body["replaysSessionSampleRate"], 0.0);

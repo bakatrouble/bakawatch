@@ -59,7 +59,7 @@ inbound message type and the room slug only.
 ## Browser
 
 The page asks the server where to report: `GET /api/telemetry` answers
-`{ dsn, environment, release, tracesSampleRate, replaysSessionSampleRate, replaysOnErrorSampleRate }`, with `dsn: null` when no
+`{ dsn, tunnel, environment, release, tracesSampleRate, replaysSessionSampleRate, replaysOnErrorSampleRate }`, with `dsn: null` when no
 browser DSN is set. The DSN is public by design, so the answer holds no
 secret. With `dsn: null`, or in a dev build, the Sentry SDK is never loaded.
 
@@ -68,8 +68,19 @@ Browser telemetry runs in production builds, or in any build when
 events (sync decisions, seek-preview transitions, presence and preference
 cadence).
 
-The browser sends straight to Sentry; the server is not in the path. It
-sends:
+The browser posts everything to a same-origin tunnel, `POST /api/otlp/v1/traces`,
+and the server forwards it to the browser project. Content blockers drop
+requests to Sentry servers, so a direct request would never arrive. The tunnel
+exists only when a browser DSN is set (otherwise `404`) and:
+
+- forwards only envelopes whose `dsn` header names the configured browser DSN
+  (anything else is `400`, so it is no open relay);
+- caps a body at 4 MiB (larger is `413`) and a client IP at 300 requests a
+  minute (`429`);
+- answers `502` when the project is unreachable, and relays the project's
+  status, `Retry-After` and `X-Sentry-Rate-Limits` so the SDK backs off.
+
+The page sends:
 
 - page loads and route navigations as transactions named after the route;
 - fetch spans, with `sentry-trace` and `baggage` on same-origin requests only;
@@ -114,6 +125,5 @@ values under keys like `password`, `secret`, `token`, `cookie`, `auth` and
 
 Create two projects (backend, browser) and copy each project's DSN. A
 Rustrak server takes the Sentry envelope on `POST /api/<project>/envelope/`,
-which the SDKs use on their own; no other endpoint is needed. The browser
-posts cross-origin, so the server must answer CORS preflights for the app's
-origin.
+which the SDKs and the tunnel use; no other endpoint is needed. Nothing
+posts cross-origin, so the server needs no CORS settings.

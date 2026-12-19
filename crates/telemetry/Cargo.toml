@@ -13,11 +13,11 @@ tracing.workspace = true
 serde.workspace = true
 tracing-subscriber.workspace = true
 sentry.workspace = true
+serde_json.workspace = true
 rustls.workspace = true
 
 [dev-dependencies]
 criterion.workspace = true
-serde_json.workspace = true
 
 [[bench]]
 name = "redact"

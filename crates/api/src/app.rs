@@ -18,7 +18,7 @@ use crate::routes::local::{self as local, range as local_range};
 use crate::routes::media::{check as media_check, fonts, proxy, thumbnails};
 use crate::routes::rooms::{self as rooms, create as room_create, my_rooms, playlist};
 use crate::routes::transport::problem::problem_for_status;
-use crate::routes::transport::{health, origin_guard, telemetry};
+use crate::routes::transport::{health, origin_guard, telemetry, tunnel};
 use crate::session::session_layer;
 use bakawatch_auth::config::AuthArgs;
 use bakawatch_auth::session::store::ValkeySessionStore;
@@ -144,6 +144,9 @@ impl ApiConfig {
             self.api
                 .auth_group(&self.auth, &client_ip, ws_config, store, hub),
         );
+        if let Some(target) = self.telemetry.browser_tunnel() {
+            api = api.merge(tunnel::router(target, client_ip.clone()));
+        }
         api = api.fallback(api_not_found);
         Ok(Router::new().nest("/api", api))
     }

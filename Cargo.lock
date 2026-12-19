@@ -665,6 +665,7 @@ dependencies = [
  "bakawatch-telemetry",
  "http",
  "problemdetails",
+ "reqwest 0.13.5",
  "serde",
  "serde_json",
  "time",
