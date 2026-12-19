@@ -46,6 +46,7 @@ HTTP (installed by `bakawatch-api::ratelimit_layers`):
 | proxy per IP | `GET/HEAD /api/media/proxy/{token}` | 2400/min | 2400 | client IP |
 | proxy per token | same route | 1200/min | 1200 | path token |
 | media check | `POST /api/media/check` | 10/min | 10 | client IP |
+| telemetry tunnel | `POST /api/otlp/v1/traces` | 300/min | 300 | client IP |
 | playlist preview | not installed on any route | 30/min | 30 | session cookie value |
 
 WS (in-process, per `(room, user)`):

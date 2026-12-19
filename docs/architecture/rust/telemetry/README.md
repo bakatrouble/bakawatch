@@ -12,9 +12,11 @@ The crate never reads the environment for settings; the root loader builds
 `TelemetryArgs` and hands `TelemetryConfig` to `init`. The one exception is
 `BAKAWATCH_GIT_SHA`, read at runtime by `init::release` for the Sentry release.
 
-The browser has its own Sentry project and DSN. The page receives it from
-`GET /api/telemetry` (`crates/api/src/routes/transport/telemetry.rs`); the
-backend never proxies browser traffic.
+The browser has its own Sentry project and DSN. The page receives the DSN, and the
+tunnel path, from `GET /api/telemetry` (`crates/api/src/routes/transport/telemetry.rs`).
+The browser never contacts Sentry directly (content blockers drop those requests): it
+posts its envelopes to the backend tunnel, which forwards only envelopes addressed to the
+browser DSN ([04-tunnel.md](04-tunnel.md)).
 
 ## Files
 
@@ -23,6 +25,7 @@ backend never proxies browser traffic.
 | [01-init-config.md](01-init-config.md) | `config.rs` (`TelemetryArgs`), `init.rs` (subscriber, Sentry client, guard) |
 | [02-redact.md](02-redact.md) | `redact.rs` (one redaction helper), `scrub.rs` (SDK `before_send` hooks) |
 | [03-spans-logs.md](03-spans-logs.md) | `http_span.rs` (`http.server` middleware), `ws_span.rs` (`ws.inbound`) |
+| [04-tunnel.md](04-tunnel.md) | `tunnel.rs` (`TunnelTarget`: envelope check, upstream URL and auth for the browser tunnel) |
 
 ## Module map
 
@@ -34,6 +37,7 @@ flowchart TD
     lib --> ws["ws_span.rs"]
     lib --> redact["redact.rs"]
     lib --> scrub["scrub.rs"]
+    lib --> tunnel["tunnel.rs"]
     config --> init
     init --> scrub
     scrub --> redact
@@ -42,13 +46,13 @@ flowchart TD
 ## `lib.rs`
 
 Module declarations only: `config`, `http_span`, `init`, `redact`, `scrub`,
-`ws_span`. No items. The module doc describes the behaviour above (OFF without a
+`tunnel`, `ws_span`. No items. The module doc describes the behaviour above (OFF without a
 DSN, `TELEMETRY__LOG_FILTER` default `info`).
 
 ## Dependencies
 
 From `crates/telemetry/Cargo.toml`: `sha2`, `url`, `axum`, `tracing`, `serde`,
-`tracing-subscriber`, `sentry` (with its tracing integration: `SpanLayer`,
+`serde_json`, `tracing-subscriber`, `sentry` (with its tracing integration: `SpanLayer`,
 `LogLayer`, `ErrorLayer`), `rustls`. Dev-dependencies: `criterion`, `serde_json`
 (bench `redact`).
 

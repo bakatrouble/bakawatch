@@ -26,6 +26,8 @@ Modules: `crates/ratelimit/src/lib.rs`, `http.rs`, `keys.rs`.
 | `MEDIA_CHECK_BURST` | `pub const u32 = 10` | Media check burst. | — |
 | `ROOM_CREATE_PER_MINUTE` | `pub const u32 = 120` | Room creation (`POST /api/rooms`) sustained rate, per client IP. | — |
 | `ROOM_CREATE_BURST` | `pub const u32 = 60` | Room-create burst. | — |
+| `TELEMETRY_TUNNEL_IP_PER_MINUTE` | `pub const u32 = 300` | Browser telemetry tunnel (`POST /api/otlp/v1/traces`) sustained rate, per client IP. | — |
+| `TELEMETRY_TUNNEL_IP_BURST` | `pub const u32 = 300` | Tunnel burst (one minute of quota). | — |
 | `KeyedRateLimitLayer<K>` | `pub type = GovernorLayer<K, NoOpMiddleware, Body>` | Concrete layer type: extractor `K`, no-op middleware, axum `Body`. | — |
 | `keyed_limit_nonzero<K: KeyExtractor>` | `pub fn keyed_limit_nonzero(per_minute: NonZeroU32, burst: NonZeroU32, extractor: K, on_denied: ...) -> KeyedRateLimitLayer<K>` | Same from proven-nonzero quotas. The `finish()` `None` arm is dead by construction; it logs an error and calls `std::process::exit(1)` instead of running unlimited. | May exit the process on an impossible configuration. |
 

@@ -19,6 +19,7 @@ TOML file, `TelemetryArgs::default`. The root crate holds it as the `telemetry` 
 | `impl Default` | `fn default() -> Self` | The defaults above; both DSNs `None`. | None. |
 | `TelemetryArgs::backend_dsn` | `pub fn backend_dsn(&self) -> Option<String>` | Trimmed `sentry_dsn`; `None` when unset or blank. | None. |
 | `TelemetryArgs::browser_dsn` | `pub fn browser_dsn(&self) -> Option<String>` | Trimmed `browser_sentry_dsn`; `None` when unset or blank. Served by `GET /api/telemetry`. | None. |
+| `TelemetryArgs::browser_tunnel` | `pub fn browser_tunnel(&self) -> Option<TunnelTarget>` | `browser_dsn()` as a `TunnelTarget` (`tunnel.rs`); `None` when unset or not a DSN. See [04-tunnel.md](04-tunnel.md). | None. |
 | `TelemetryArgs::environment_name` | `pub fn environment_name(&self) -> String` | Trimmed `environment`; `production` when blank. | None. |
 | `TelemetryArgs::log_directive` | `pub fn log_directive(&self) -> &str` | Trimmed `log_filter`; `info` when blank. | None. |
 | `TelemetryArgs::telemetry_config` | `pub fn telemetry_config(&self) -> TelemetryConfig` | Bundles the backend DSN, environment, traces sample rate and log directive for `init`. The replay rates are not part of `TelemetryConfig`. | None. |
