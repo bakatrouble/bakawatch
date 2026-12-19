@@ -7,11 +7,11 @@
         "./*": "./src/*"
     },
     "dependencies": {
-        "@pinia/colada": "1.4.9",
-        "pinia": "4.1.0",
-        "vitest": "^5.1.0",
-        "vue": "3.5.45",
-        "vue-sonner": "^2.0.9",
+        "@pinia/colada": "2.0.3",
+        "pinia": "4.1.1",
+        "vitest": "^5.1.2",
+        "vue": "3.5.48",
+        "vue-sonner": "^2.1.0",
         "@bakawatch/api": "workspace:*",
         "@bakawatch/shared": "workspace:*"
     }
